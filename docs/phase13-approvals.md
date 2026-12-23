@@ -26,9 +26,11 @@ orders recorded: order-41
 ```
 
 One response asks to record orders 41 and 99. The first worker pauses at order
-41 and spends no attempt. A second process resumes the run, finds the decision
-still pending and pauses again, asking nobody. Kim approves order 41, and the
-process resumes once more and records it. Then it pauses again, since order 99
+41 and spends no attempt. A second worker opens the journal again, as a second
+process would, resumes the run, finds the decision still pending and pauses
+again, asking nobody. Kim approves order 41, and that worker resumes once more
+and records it. Given a database path and a decision, the example runs one
+worker, so two commands make the two processes real. Then it pauses again, since order 99
 is another call and waits for a decision of its own.
 
 ## How it works

@@ -25,7 +25,7 @@ export const QUESTIONS = [
   ["Is a cab to the airport covered?", "handbook.md:3", "Taxis are covered when no train runs.", "cab",
     "Neither cab nor airport is a word of the handbook."],
   ["What goes under code 6420?", "handbook.md:8", "Client dinners go under category code 6420.", "6420",
-    "Three chunks name a category code; one of them is 6420."],
+    "Three passages name a category code; one of them is 6420."],
   ["How long do I have to file a mileage claim?", "handbook.md:17", "It must be filed within 30 days.", "mileage",
     "The answer names neither mileage nor a claim."],
   ["Do I need approval before booking travel?", "handbook.md:4", "Travel over 500 EUR needs approval before booking.",
@@ -81,40 +81,40 @@ const ORDINAL = ["", "1st", "2nd", "3rd"];
 
 // What each index is, and the line of the code that builds it.
 const INDEXES = {
-  bm25: ["BM25 index", "An inverted index: each word points at the chunks that hold it.", 2],
-  vectors: ["vector index", "Each chunk is a vector over the toy embedder’s 12 concepts.", 3],
-  hybrid: ["hybrid index", "BM25 and vectors over the same chunks; a search fuses their two rankings.", 4],
-  contextual: ["contextual index", "BM25 and vectors again, each chunk read with its context in front.", 5],
+  bm25: ["BM25 index", "An inverted index: each word points at the passages that hold it.", 2],
+  vectors: ["vector index", "Each passage is a vector over the toy embedder’s 12 concepts.", 3],
+  hybrid: ["hybrid index", "BM25 and vectors over the same passages; a search fuses their two rankings.", 4],
+  contextual: ["contextual index", "BM25 and vectors again, each passage read with its context in front.", 5],
 };
 
 // What each phase of questions shows, by index: [why the first hit is what it is].
 const LESSONS = {
   bm25: [
-    "No chunk holds cab or airport. The taxi chunk shares only covered, and two chunks that share a, to or is come first.",
-    "Only one chunk holds 6420, a rare word, so it scores far above the other codes.",
-    "The deadline chunk shares no word with the question. BM25 cannot score it at all.",
+    "No passage holds cab or airport. The taxi passage shares only covered, and two passages that share a, to or is come first.",
+    "Only one passage holds 6420, a rare word, so it scores far above the other codes.",
+    "The deadline passage shares no word with the question. BM25 cannot score it at all.",
     "Questions in the handbook’s own words: BM25 finds both.",
   ],
   vectors: [
-    "Cab and taxi are one concept, so the taxi chunk is the only one that points partly the question’s way.",
+    "Cab and taxi are one concept, so the taxi passage is the only one that points partly the question’s way.",
     "The toy embedder has no dimension for 6420: every code looks alike, and the plainest one comes first.",
-    "The deadline chunk names no concept: its vector is all zeros, and it is never found.",
+    "The deadline passage names no concept: its vector is all zeros, and it is never found.",
     "Approval and payment are concepts the table lists, and card is one of payment’s words: vectors find both.",
   ],
   hybrid: [
-    "Vectors rank the taxi chunk first and BM25 third: 1/61 + 1/63 puts it ahead of BM25’s first.",
-    "BM25’s first and the vectors’ second add up to more than any other chunk.",
-    "Neither index scores the deadline chunk, so their fusion cannot find it either.",
+    "Vectors rank the taxi passage first and BM25 third: 1/61 + 1/63 puts it ahead of BM25’s first.",
+    "BM25’s first and the vectors’ second add up to more than any other passage.",
+    "Neither index scores the deadline passage, so their fusion cannot find it either.",
     "Both indexes agree, and their fusion does too.",
   ],
   contextual: [
-    "The taxi chunk is still found by its vector, now with BM25’s second rank too.",
-    "The contexts name each code’s meal or fee, and 6420 stays the only chunk with its number.",
-    "Its context names mileage and a claim: both indexes now rank the deadline chunk first.",
-    "Five of five: the contexts help the chunks that need their document and leave the rest as they were.",
+    "The taxi passage is still found by its vector, now with BM25’s second rank too.",
+    "The contexts name each code’s meal or fee, and only one passage holds 6420.",
+    "Its context names mileage and a claim: both indexes now rank the deadline passage first.",
+    "Five of five: the contexts help the passages that need their document and leave the rest as they were.",
   ],
 };
-const PHASES = [["Other words", [0]], ["An exact code", [1]], ["A chunk alone", [2]], ["Plain questions", [3, 4]]];
+const PHASES = [["Other words", [0]], ["An exact code", [1]], ["A passage alone", [2]], ["Plain questions", [3, 4]]];
 
 function indexesFilm({ index = "contextual" } = {}) {
   const contextual = index === "contextual";
@@ -131,15 +131,15 @@ function indexesFilm({ index = "contextual" } = {}) {
   f.bars.index = held;
   f.bars.found = answered;
 
-  f.phase("Cut the handbook", "The handbook is cut into 12 chunks of one sentence, each named by its line.");
-  held.push(f.segment("session", "chunks", HANDBOOK.words));
-  f.event("loop", `cut handbook.md · ${HANDBOOK.chunks} chunks, ${HANDBOOK.words} words`,
-    "One chunk for each sentence; the headings are left out.", { line: 0 });
+  f.phase("Cut the handbook", "The handbook is cut into 12 passages of one sentence, each named by its line.");
+  held.push(f.segment("session", "passages", HANDBOOK.words));
+  f.event("app", `cut handbook.md · ${HANDBOOK.chunks} passages, ${HANDBOOK.words} words`,
+    "One passage for each sentence; the headings are left out.", { line: 0 });
 
   if (contextual) {
     f.phase("Write contexts",
-      "A model writes each chunk’s context once, before any question. The chunks’ own text stays as it was.");
-    f.event("loop", `${HANDBOOK.chunks} requests · the handbook, then one chunk`,
+      "A model writes each passage’s context once, before any question. The passages’ own text stays as it was.");
+    f.event("runtime", `${HANDBOOK.chunks} requests · the handbook, then one passage`,
       "Each starts with the whole handbook, too short to cache; a long one is read from the cache after the first.",
       { line: 1 });
     held.unshift(f.segment("model", "contexts", HANDBOOK.withContexts - HANDBOOK.words));
@@ -147,9 +147,9 @@ function indexesFilm({ index = "contextual" } = {}) {
       `Written for search: what ${CONTEXT.id} leaves out of “${CONTEXT.text}”`, { line: 1 });
   }
 
-  f.phase("Build the index", "The index reads every chunk once, before any question is asked.");
+  f.phase("Build the index", "The index reads every passage once, before any question is asked.");
   const words = contextual ? HANDBOOK.withContexts : HANDBOOK.words;
-  f.event("runtime", `${name} · ${HANDBOOK.chunks} chunks, ${words} words`, note, { line });
+  f.event("runtime", `${name} · ${HANDBOOK.chunks} passages, ${words} words`, note, { line });
 
   PHASES.forEach(([title, questions], at) => {
     f.phase(title, LESSONS[index][at]);

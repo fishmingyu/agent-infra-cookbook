@@ -8,9 +8,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CONTEXT, HANDBOOK, HITS, QUESTIONS, answerRank, parseHit } from "../book/learn/film-indexes.mjs";
 import { events } from "../book/learn/films.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { CONCEPTS } from "../book/learn/search-demo.mjs";
+import { CONCEPTS, HANDBOOK as HANDBOOK_TEXT, words } from "../book/learn/search-demo.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -71,22 +71,35 @@ test("the film and the page hold what the example prints", { skip: printed === n
   for (const index of INDEXES) assert.deepEqual(HITS[index], printed.questions.map(({ hits }) => hits[index]), index);
   // The table on the page is the table the example prints, and so is the count under it.
   const table = resource("Where each index ranks the answer");
-  assert.deepEqual(table.columns.slice(1), ["BM25", "Vectors", "Hybrid", "Contextual hybrid"]);
+  assert.deepEqual(table.columns.slice(1), ["BM25", "Vectors", "Hybrid", "Contextual"]);
   assert.deepEqual(table.rows.map(([question]) => question), QUESTIONS.map(([question]) => question));
   assert.deepEqual(table.rows.map((row) => row.slice(1).map(plain)),
     printed.ranks.map((row) => row.map((rank) => ORDINAL[rank] ?? "not found")));
   assert.deepEqual(table.footer.slice(1), printed.found.map((count) => count.replace("/", " of ")));
-  // The scores of the first section are the example's for the cab question and the taxi chunk.
+  // The scores of the first section are the example's for the cab question and the taxi passage.
   const [cab] = printed.questions;
-  const scores = resource("Three scores for one chunk");
+  const scores = resource("Three scores for one passage");
   assert.deepEqual(part(scores, "A question"), [cab.question, cab.answerText]);
   const bm25 = parseHit(cab.hits.bm25[answerRank("bm25", 0) - 1]);
   const ranked = ORDINAL[answerRank("bm25", 0)];
   assert.match(part(scores, "BM25").join(" "), new RegExp(`Score ${bm25.score}, ranked ${ranked}`));
-  assert.deepEqual(part(scores, "Vectors").slice(0, 2),
-    [`Question: ${cab.vectors.asked}`, `Chunk: ${cab.vectors.chunk}`]);
-  // The second section's context is the one the example's model wrote, in front of the chunk's own text.
-  const [, with_] = resource("One chunk, without and with its context").parts;
+  // It names each passage ranked over it, with the question's words that passage shares, in the question's order,
+  // as BM25 counts words and as the demo lists them.
+  const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  const above = cab.hits.bm25.slice(0, answerRank("bm25", 0) - 1).map((hit) => parseHit(hit).id);
+  const passage = (id) => HANDBOOK_TEXT.split("\n")[Number(id.split(":")[1]) - 1];
+  const sharing = above.map((id) => `${id}, which shares ${list([...new Set(words(cab.question))]
+    .filter((word) => words(passage(id)).includes(word)))}`);
+  assert.ok(part(scores, "BM25").join(" ").endsWith(`behind ${sharing.join(", and ")}`), sharing.join("; "));
+  // The vectors say first what the example's embedder counts: the question's words as its concepts.
+  const [embedder, ...vectors] = part(scores, "Vectors");
+  for (const [word, concept] of [["cab", "taxi"], ["airport", "flight"]]) {
+    assert.ok(CONCEPTS[concept].includes(word), `${word} is one of ${concept}’s phrases`);
+    assert.ok(embedder.includes(`${word} counts as ${concept}`) || embedder.includes(`${word} as ${concept}`), embedder);
+  }
+  assert.deepEqual(vectors.slice(0, 2), [`Question: ${cab.vectors.asked}`, `Passage: ${cab.vectors.chunk}`]);
+  // The second section's context is the one the example's model wrote, in front of the passage's own text.
+  const [, with_] = resource("One passage, without and with its context").parts;
   assert.deepEqual(with_.lines.slice(0, 2).map(plain), [printed.context, printed.text]);
   assert.match(printed.questions[2].hits.contextual[0], /^handbook\.md:17 \S+ \(bm25 1, vectors 1\)$/);
   // The document and the questions above them are the example's, with each answer marked where it stands.
@@ -104,13 +117,13 @@ test("the film and the page hold what the example prints", { skip: printed === n
 });
 
 test("a score is what the runtime's formulas give: a cosine, and 1 / (60 + rank) for each ranking", () => {
-  const scores = resource("Three scores for one chunk");
+  const scores = resource("Three scores for one passage");
   // The vectors are named by their concepts; the cosine of the two is the score the page gives.
   const vector = (line) => Object.fromEntries(line.replace(/^\w+: /, "").split(", ").map((pair) => {
     const [name, value] = pair.split(" ");
     return [name, Number(value)];
   }));
-  const [asked, chunk, result] = part(scores, "Vectors");
+  const [, asked, chunk, result] = part(scores, "Vectors");
   const [a, b] = [vector(asked), vector(chunk)];
   const norm = (v) => Math.sqrt(Object.values(v).reduce((sum, x) => sum + x * x, 0));
   const dot = Object.keys(a).reduce((sum, name) => sum + a[name] * (b[name] ?? 0), 0);
@@ -154,21 +167,21 @@ test("the film plays each index's run: what it finds first, and how many answers
     assert.equal(run.at(-1).counter.value, `${found} of 5 found`);
     assert.deepEqual(run.at(-1).bars.found.map((segment) => segment.actor === "tool"),
       HITS[index].map((_, number) => answerRank(index, number) === 1));
-    // Only the contextual index asks the model, once a chunk, before any question, and reads the contexts in front
-    // of the chunks: the bar of what the index reads grows by them, and the chunks' own words stay as they were.
+    // Only the contextual index asks the model, once a passage, before any question, and reads the contexts in front
+    // of the passages: the bar of what the index reads grows by them, and the passages' own words stay as they were.
     const contexts = run.filter((event) => event.actor === "model");
     const question = run.findIndex((event) => event.actor === "you");
     const index_ = run.at(-1).bars.index;
     if (index === "contextual") {
       assert.ok(contexts.length && run.indexOf(contexts.at(-1)) < question);
       assert.deepEqual(index_.map((segment) => [segment.label, segment.size]),
-        [["contexts", HANDBOOK.withContexts - HANDBOOK.words], ["chunks", HANDBOOK.words]]);
+        [["contexts", HANDBOOK.withContexts - HANDBOOK.words], ["passages", HANDBOOK.words]]);
     } else {
       assert.equal(contexts.length, 0);
-      assert.deepEqual(index_.map((segment) => [segment.label, segment.size]), [["chunks", HANDBOOK.words]]);
+      assert.deepEqual(index_.map((segment) => [segment.label, segment.size]), [["passages", HANDBOOK.words]]);
     }
   }
-  // The deadline chunk is found first by the contextual index alone.
+  // The deadline passage is found first by the contextual index alone.
   assert.deepEqual(INDEXES.map((index) => answerRank(index, 2)), [0, 0, 0, 1]);
 });
 
@@ -205,16 +218,28 @@ test("every concept the film names is a concept of the toy embedder's table, and
 });
 
 test("Anthropic's numbers are marked as Anthropic's and linked, and the reductions follow from the rates", () => {
-  const table = resource("What Anthropic measured");
-  const rates = table.rows.map(([, rate]) => parseFloat(rate));
+  // An outside result stands after the code and the idea to keep, at the lesson's end, under the note on the
+  // context's one-time cost, which gives Anthropic's other number; nothing of it comes before the code.
+  const table = leadSections("indexes").find((section) => section.title === "What Anthropic measured");
+  const end = leadIn("indexes", "end");
+  assert.ok(end.includes("<h2>What Anthropic measured</h2>") && !leadIn("indexes", "before").includes("Anthropic"));
+  assert.ok(!lesson.resources.some((block) => block.title === "What Anthropic measured"));
+  assert.ok(!lessonResourcesMarkup(lesson).includes("Anthropic"));
+  assert.equal(lesson.concepts.at(-1).title, "Context, once");
+  const rows = [...table.figure.split("<tbody>")[1].matchAll(/<tr><th[^>]*>([^<]+)<\/th>(.*?)<\/tr>/g)]
+    .map(([, name, cells]) => [name, ...[...cells.matchAll(/<span>([^<]*)<\/span>/g)].map(([, cell]) => cell)]);
+  const rates = rows.map(([, rate]) => parseFloat(rate));
   assert.deepEqual(rates, [5.7, 3.7, 2.9, 1.9]);
-  assert.deepEqual(table.rows.slice(1).map(([, , fewer]) => fewer),
+  assert.deepEqual(rows.slice(1).map(([, , fewer]) => fewer),
     rates.slice(1).map((rate) => `${Math.round((1 - rate / rates[0]) * 100)}%`));
-  assert.ok(table.title.includes("Anthropic") && table.footer[1].startsWith("Anthropic, "));
+  assert.ok(table.title.includes("Anthropic") && table.note.startsWith("Source: Anthropic, "));
   const link = `<a href="${ARTICLE}" rel="noopener">Introducing Contextual Retrieval</a>`;
-  assert.ok(lessonResourcesMarkup(lesson).includes(link));
+  assert.ok(end.includes(link));
   assert.ok(lesson.reading.some((item) => item.href === ARTICLE && item.source === "Anthropic"));
-  // The notes say what the page's tables leave out: the one-time cost, and when to send everything instead.
+  // The notes say what the page's tables leave out: the one-time cost here, and on Retrieval, where search starts,
+  // when to send everything instead.
   const notes = lesson.concepts.map((concept) => plain(concept.text)).join(" ");
-  assert.ok(notes.includes("$1.02 per million document tokens") && notes.includes("200,000 tokens"));
+  assert.ok(notes.includes("$1.02 per million document tokens"));
+  const retrieval = course.lessons.find((item) => item.id === "retrieval");
+  assert.ok(retrieval.concepts.some((concept) => plain(concept.text).includes("200,000 tokens")));
 });

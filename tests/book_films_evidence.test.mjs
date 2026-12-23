@@ -83,7 +83,7 @@ test("the coordination film lets no stale write change the artifact or the task"
   }
   const merged = events("coordination", { publish: "merge" }).events;
   assert.equal(merged.at(-1).counter.value, "report r2");
-  assert.deepEqual(labels(merged.at(-1).bars.report), ["intro · ada", "appendix · bo"]);
+  assert.deepEqual(labels(merged.at(-1).bars.report), ["intro · lea", "appendix · bo"]);
   assert.ok(merged.at(-1).bars.board.every((s) => !s.pending));
   // The merge publishes against the current revision with the same claim.
   assert.ok(merged.some((e) => e.label === 'publish_task("appendix", 1, "report", 1, …)'));
@@ -91,12 +91,12 @@ test("the coordination film lets no stale write change the artifact or the task"
   const read = merged.findIndex((e) => e.label.startsWith("read_mail()"));
   const ack = merged.findIndex((e) => e.label.startsWith("ack_mail(1)"));
   assert.ok(read > 0 && ack > read);
-  assert.equal(merged[read].counter.detail, "1 unacknowledged message for ada");
+  assert.equal(merged[read].counter.detail, "1 unacknowledged message for lea");
   assert.notEqual(merged[ack].counter.detail, merged[read].counter.detail);
 
   const refused = events("coordination", { publish: "refuse" }).events;
   assert.equal(refused.at(-1).counter.value, "report r1");
-  assert.deepEqual(labels(refused.at(-1).bars.report), ["intro · ada"]);
+  assert.deepEqual(labels(refused.at(-1).bars.report), ["intro · lea"]);
   assert.ok(refused.at(-1).bars.board.find((s) => s.task === "appendix").pending, "Bo keeps his claim");
 });
 

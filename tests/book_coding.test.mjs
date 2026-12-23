@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { flowMarkup, flowMotionPlan, flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
-import { leadIn } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -69,6 +69,12 @@ test("the workspace figure's file, calls and results are the example's", skip, (
   const lines = source("examples/50_workspace.py", "EXPORT").split("\n").slice(0, -1);
   // The file has 15 lines; expenses[1:] is on line 5, in total(), and on line 15, in reminders().
   assert.equal(thing("workspace", "head"), `${lines.length} lines`);
+  // The request sizes over the two figures are the book's, for a larger file: the notes say so, as the example
+  // prints no token count, and name the size of the file the figure edits.
+  assert.doesNotMatch(out, /tokens/);
+  assert.match(leadSections("workspace")[0].note,
+    new RegExp(`Sizes are illustrative; the example prints none, and the figure below edits a ${lines.length}-line file\\.$`));
+  assert.equal(leadSections("testloop")[1].note, "Sizes are illustrative; the example prints none.");
   assert.equal(lines.filter((line) => line.includes("expenses[1:]")).length, 2);
   for (const key of ["l4", "l5", "l15"]) {
     const [, n, words] = thing("workspace", key).match(/^(\d+) · (.+)$/);
@@ -91,6 +97,16 @@ test("the workspace figure's file, calls and results are the example's", skip, (
   // Its calls are the example's file-tool calls in their order; the test runs between them are the next lesson's.
   assert.deepEqual(calls("workspace").map(([, tool]) => tool),
     exampleCalls(out).map(([tool]) => tool).filter((tool) => tool !== "run_command"));
+});
+
+test("what the file tools refuse is the whole PROTECTED list, said by why it is there", () => {
+  // PROTECTED is .git and every other file something outside the workspace runs, loads or writes, as files.py's
+  // docstring says; the page names .git and says the rest by that reason, not by .git alone.
+  const paths = leadSections("workspace").find((section) => section.title === "Paths stay in the workspace");
+  assert.match(paths.text, /So is a write to \.git or a file that something outside the workspace runs\.$/);
+  assert.match(read("agent/tools/shell/sandbox.py"), /PROTECTED = \("\.git", "\.codex", "\.vscode"/);
+  assert.match(read("agent/tools/files.py").replace(/\s+/g, " "),
+    /such as \.git and shell profiles, because something outside the workspace runs them/);
 });
 
 test("Edit, test, fix makes the example's six calls in its order, and passes on its exit code", skip, () => {
@@ -178,8 +194,10 @@ test("Edit, test, fix marks the call each stage makes, tags only its fix, and sa
   assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="auto"/);
   assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
   const after = leadIn("testloop", "after").replace(/<[^>]+>/g, "");
-  assert.ok(after.includes("The example runs the tests read-only in bubblewrap or Seatbelt. Without either it runs them "
-    + "as they are, and the test command it approves could write any file."), after);
+  // The sandbox is said for what it does before it is named, since this lesson does not need Sandbox first.
+  assert.ok(after.includes("A sandbox keeps the workspace read-only to them"), after);
+  assert.ok(after.includes("The example runs the tests in bubblewrap on Linux or Seatbelt on macOS. Without either, the app "
+    + "approves only the test command, and nothing keeps it from writing files."), after);
 });
 
 test("Commands & Tests shows a test's verdict once the import has brought the code into the shell", () => {
@@ -233,6 +251,7 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   const start = atEnd("commands", "Start");
   assert.deepEqual(["exit", "kept", "timed"].map((key) => metric(start, key)), ["1 bad", "all of it", "no"]);
   // The export's log: its size, what comes back, and the total it prints last.
+  assert.equal(thing("commands", "ask2"), JSON.parse(exported.split("\n")[0]).command);
   const [, printed, kept] = exported.match(/stdout: ([\d,]+) bytes printed, ([\d,]+) came back/);
   assert.equal(thing("commands", "noisy"), `${printed} bytes of log`);
   const long = atEnd("commands", "Long output");
@@ -243,6 +262,11 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   const [, file] = exported.match(/; all of it is in (\S+) \.\.\.\]/);
   assert.equal(file, ".agent-output/<id>.stdout");
   assert.equal(thing("commands", "result2"), `first 8,000 bytes … ${file} last 8,000 bytes`);
+  // The frame that says the wrong total comes back shows it, as the line the output ends on.
+  const [, last] = exported.match(/it ends: (.+)/);
+  assert.equal(thing("commands", "result2end"), `first 8,000 bytes … ${file} last 8,000 bytes ends: ${last}`);
+  const total = frames("commands").find((state) => state.caption.startsWith("Its last line, a wrong total,"));
+  assert.ok(total.things.result2end.show && !total.things.result2.show);
   assert.equal(thing("commands", "saved"), `${file.replace("<id>", " <id>")} all ${printed} bytes`);
   assert.equal(thing("commands", "ask5"), JSON.parse(search.split("\n")[0]).command);
   const [, line, row] = search.match(/it ends: (\d+):exported row +(\d+)/);
@@ -276,6 +300,13 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   // The refused edit saves nothing: the checkpoint is written only once a write's checks have passed.
   assert.ok(out.indexOf("old_text occurs 2 times") < out.indexOf("Edited report_export.py"));
   assert.ok(flowMarkup("checkpoints").includes(">Checkpoint 1<"));
+  // Nothing opens a checkpoint by itself: the app calls mark() as the message arrives, as the example does.
+  assert.match(read("examples/50_workspace.py"), /checkpoints\.mark\(task\)/);
+  assert.match(leadIn("checkpoints", "before").replace(/<[^>]+>/g, ""), /The app opens one as Ada’s message arrives/);
+  // The fork it is set beside is the one Branches teaches, linked where it is named.
+  assert.match(leadIn("checkpoints", "before"),
+    /<a href="#\/lesson\/branches\/0">fork<\/a> goes back to an earlier message/);
+  assert.match(frames("checkpoints")[0].caption, /, and the app opens checkpoint 1\.$/);
   assert.equal(thing("checkpoints", "copy"), "report_export.py · copy");
   const restored = atEnd("checkpoints", "Restore");
   assert.ok(restored.things.back.show && !restored.things.edit2.show);
@@ -283,16 +314,18 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   // The code card shows mark, save and restore, in the order the figure plays them.
   assert.deepEqual(lesson("checkpoints").code, ["agent/ext/workspace/checkpoints.py::Checkpoints.mark",
     "agent/ext/workspace/checkpoints.py::Checkpoints.save", "agent/ext/workspace/checkpoints.py::Checkpoints.restore"]);
-  // The example saves and restores one file; the page says so, and names the test that runs the figure's second
-  // edit and new file, which does.
+  // The example saves, edits and restores one file, and only one of its edits lands; the page says so, and names the
+  // test that makes the figure's second edit and new file under one checkpoint.
   const after = leadIn("checkpoints", "after").replace(/<[^>]+>/g, "");
   const saved = out.match(/^checkpoint 1: (.+) saved$/m)[1];
   assert.equal(saved, "report_export.py");
-  assert.ok(after.includes(`The example saves ${saved} before its one edit and puts it back.`), after);
-  assert.ok(after.includes("tests/test_checkpoints.py"), after);
+  assert.equal(out.match(/^ {2}-> Edited /gm).length, 1);
+  assert.ok(after.includes(`In the example, ${saved} is saved, edited once and put back after the run.`), after);
+  assert.ok(after.includes("The figure adds a second edit and a new file, as tests/test_checkpoints.py does."), after);
   const pinned = read("tests/test_checkpoints.py").split("\ndef ")
     .find((body) => body.startsWith("test_a_restore_puts_back_changed_files_and_removes_created_ones"));
   assert.equal(pinned.match(/call\("edit_file", path="export\.py"/g).length, 2);
+  assert.equal(pinned.match(/checkpoints\.mark\(/g).length, 1);
   assert.match(pinned, /call\("write_file"/);
   assert.match(pinned, /assert not \(workspace/);
 });
@@ -300,15 +333,17 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
 test("Checkpoints says each saved file's write as it travels: the save first, then the write, each its own sentence", () => {
   // Every frame that sends a write after a save, the edit and the new notes.md alike, says the write; the save's
   // sentence ("...did not exist") stays with the save, and never with the write that follows it (R8-C3).
-  for (const [stage, wrote] of [["Save, then write", "the edit"], ["A new file", "notes.md"]]) {
+  for (const [stage, sent, landed] of [
+    ["Save, then write", "the edit", "The edit is written: report_export.py now holds edit 1."],
+    ["A new file", "the write", "The workspace now holds notes.md, a file it did not have."]]) {
     const states = frames("checkpoints").filter((state) => state.stage === stage);
     const saved = states.findIndex((state) => state.active.includes("save"));
     const writes = states.map((state, n) => [state, n]).filter(([state]) => state.active.includes("write"));
     assert.ok(saved >= 0 && writes.length === 1 && writes[0][1] > saved, stage);
     const [write, n] = writes[0];
-    assert.equal(write.caption, `Only then is ${wrote} written.`);
-    // The write lands with that sentence on: the file it writes shows there.
-    assert.equal(states[n + 1].caption, write.caption);
+    assert.equal(write.caption, `Only then does ${sent} go on to the workspace.`);
+    // The write lands with a sentence of its own: the file it writes shows there.
+    assert.equal(states[n + 1].caption, landed);
     assert.notEqual(write.caption, states[saved].caption);
   }
 });

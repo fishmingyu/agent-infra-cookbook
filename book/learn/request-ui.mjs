@@ -80,7 +80,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     const elapsed = ((performance.now() - started) / 1000).toFixed(2);
     eventRows.push({ elapsed, kind, detail });
     $("event-count").textContent = String(eventRows.length);
-    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? fieldBreaks(highlightJSON(row.detail)) : escape(row.detail)}</span></li>`).join("");
+    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "stream" ? fieldBreaks(highlightJSON(row.detail)) : escape(row.detail)}</span></li>`).join("");
   }
   function consume(event) {
     if (event.type === "request") {
@@ -90,8 +90,8 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       raw += event.text + "\n";
       if (event.text === "") {
         const data = readSSE(sse);
-        if (data) { project(data); renderResult(); addEvent("SSE", clipped(JSON.stringify(data))); }
-        else if (sse.includes("[DONE]")) addEvent("SSE", "[DONE]");
+        if (data) { project(data); renderResult(); addEvent("stream", clipped(JSON.stringify(data))); }
+        else if (sse.includes("[DONE]")) addEvent("stream", "[DONE]");
         sse = "";
       } else sse += event.text + "\n";
       // Only the new line is marked and added, so a long stream costs one line per event.

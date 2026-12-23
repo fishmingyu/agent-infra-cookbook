@@ -46,7 +46,7 @@ function askFilm() {
   const leave = (list, task) => list.splice(list.findIndex((part) => part.label === task.name), 1);
   const start = (task, note) => {
     places.push(f.segment("tool", task.name, 1));
-    f.event("loop", `start ${task.name}`, note, { line: 0 });
+    f.event("runtime", `start ${task.name}`, note, { line: 0 });
   };
   const asked = (task, note) => f.event("tool", task.way === "tool" ? "ask(to: kim, question)" : "ask.py --to kim", note);
   const written = (task, note) => f.event("runtime", `${task.name}-1: ${task.question}`, note, { seen: true });
@@ -55,12 +55,12 @@ function askFilm() {
   const park = (task, note) => {
     leave(places, task);
     parked.push(f.segment("you", task.name, 1));
-    f.event("loop", `park ${task.name}`, note, { line: 2 });
+    f.event("runtime", `park ${task.name}`, note, { line: 2 });
   };
   const wake = (task, note) => {
     leave(parked, task);
     places.push(f.segment("tool", task.name, 1));
-    f.event("loop", `wake ${task.name}`, note, { line: 6 });
+    f.event("runtime", `wake ${task.name}`, note, { line: 6 });
   };
   const done = (task, note) => {
     leave(places, task);

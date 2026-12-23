@@ -1,9 +1,9 @@
 """Phase 13, offline: persist a pending decision, reopen, and approve the exact recorded call.
 
 One response asks to record orders #41 and #99, and record_order needs a person's approval. The first worker pauses
-at order 41 with its decision pending and spends no attempt. A second process resumes the same run: the decision is
-still pending, so it pauses again, asks nobody and spends no attempt. Kim approves order 41, the process resumes the
-run once more, and order 41 is recorded. Order 99 is another call, so the approval of order 41 does not reach it: the
+at order 41 with its decision pending and spends no attempt. A second worker opens the journal again, as a second
+process would, and resumes the same run: the decision is still pending, so it pauses again, asks nobody and spends no
+attempt. Kim approves order 41, that worker resumes the run once more, and order 41 is recorded. Order 99 is another call, so the approval of order 41 does not reach it: the
 run pauses again with order 99 waiting for a decision of its own. Given a database path and wait, approve or reject,
 it runs one worker, which resumes, and after a pause records that decision and resumes again.
 """

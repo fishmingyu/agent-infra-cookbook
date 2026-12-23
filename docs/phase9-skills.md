@@ -20,7 +20,7 @@ uv run python -m examples.69_tool_search
 under `Catalog.listing`'s heading. The model reads the calendar skill with `read_skill`, then searches the calendar
 before it cancels, and the other two skills are never read, as the book's Skills figure draws it.
 
-`69_tool_search` holds a hundred tools, keeps `bash` resident and names twelve groups. A search for "calendar"
+`69_tool_search` holds a hundred tools, keeps `run_command` resident and names twelve groups. A search for "calendar"
 finds three tools, and two of them are called through call_tool. The other 96 definitions are never sent, as the
 book's Tool Search figure draws it.
 
@@ -28,8 +28,10 @@ book's Tool Search figure draws it.
 
 ### Selection is per request
 
-Catalog works out which tools were found from the successful search results in the current conversation. Nothing it
-found in one conversation carries over to another.
+As a hook, Catalog reads which tools were found from the `find_tools` results in the request's messages, each
+matched to its call by id. Added as an extension, with `Agent(extensions=[catalog])` as the CLI does, it keeps them
+in its own state instead, saved in the Session with the search's batch. Either way a resumed session keeps what it
+found, and nothing found in one conversation carries over to another.
 
 Pass a callable such as `servers.tools` for a live cached catalog, and refresh
 its registrations before the discovery hook. `always=[qualified_name]` keeps
@@ -57,11 +59,11 @@ agent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])
 # read_skill loads text separately; policy still applies.
 ```
 
-Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() keeps the same tool list in every request and derives the found names from successful, correlated tool results; the model calls a found tool through `call_tool`, which runs it under its own name. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
+Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() keeps the same tool list in every request and reads the found names from successful `find_tools` results in the request's messages, matched to their calls by id; `Agent(extensions=[catalog])` keeps them in the extension's state, committed with each batch. The model calls a found tool through `call_tool`, which runs it under its own name. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
 
 Read the [implementation](../agent/ext/scale/skills.py) and
 [contract reference](reference/skills.md).
 
 ## Boundaries
 
-The loader reads a plain or quoted name and description, and a folded or literal description, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included. If compaction removes a search result from what the model sees, the model must search for the tool again; a summary grants no permission.
+The loader reads a plain or quoted name and description, and a folded or literal description, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included. With `Catalog.hook()`, if compaction removes a search result from what the model sees, the model must search for the tool again; as an extension the catalog still holds what it found. A summary grants no permission.

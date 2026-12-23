@@ -1,7 +1,7 @@
 // The code behind a lesson and the command that runs its example, as two tabs of one card under the lesson's figures.
 // The build resolves each question's `code` references into `snippets` read from the checkout, so the code shown
 // is the code in the repository; the card shows nothing when a question has none.
-import { showLines, watchEdges } from "./edges.mjs";
+import { laidOut, showLines, watchEdges } from "./edges.mjs";
 import { commandWords, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
@@ -31,10 +31,17 @@ function readRunner() {
   }
 }
 
-// A fold opens under its first line, or folds again.
+// A fold opens under its first line, or folds again. Open, its pill stands on a row under the fold's last line, past
+// what it opened; shut, it goes back to the line it folds under, and keeps the reader's focus either way.
 function unfold(snippet, fold, open) {
-  for (const line of snippet.querySelectorAll(`[data-folded="${fold}"]`)) line.classList.toggle("is-unfolded", open);
-  snippet.querySelector(`[data-code-fold="${fold}"]`)?.setAttribute("aria-expanded", String(open));
+  const lines = snippet.querySelectorAll(`[data-folded="${fold}"]`);
+  for (const line of lines) line.classList.toggle("is-unfolded", open);
+  const pill = snippet.querySelector(`[data-code-fold="${fold}"]`);
+  if (!pill || !lines.length) return;
+  pill.setAttribute("aria-expanded", String(open));
+  const focused = document.activeElement === pill;
+  (open ? lines[lines.length - 1] : lines[0].previousElementSibling).append(pill);
+  if (focused) pill.focus({ preventScroll: true });
 }
 
 const copyButton = (label) =>
@@ -116,12 +123,17 @@ export function stageGaps(ranges, room = CODE_ROOM) {
 
 // A pill at the end of a line, which opens the lines folded under it or folds them again. Its words are drawn by CSS
 // from its data, so copying the code never copies them. Inside <pre> any space between its tags would show.
-const foldPill = (data, hidden, label) => [`<button type="button" class="code-fold" ${data} aria-expanded="false"`,
+// `indent` is how far in, in characters, the lines it holds start, so a pill standing in their place starts there.
+const foldPill = (data, hidden, label, indent = 0) => [`<button type="button" class="code-fold" ${data}`,
+  ` style="--indent:${indent}" aria-expanded="false"`,
   ` aria-label="${label}"><span data-text="${hidden} more ${hidden === 1 ? "line" : "lines"}"></span>`,
   `<span data-text="fold"></span></button>`].join("");
 
 function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds = []) {
   const count = text.split("\n").length;
+  // How far in the first of some lines with words starts, by their places in the snippet.
+  const source = text.split("\n");
+  const indentOf = (from, to) => source.slice(from, to + 1).find((one) => one.trim())?.search(/\S/) ?? 0;
   const shut = snippetFolds({ line, text }, folds, index);
   // What each stage marks in this snippet, by the stage's place in `steps`. A range names its snippet, so two
   // snippets whose line numbers overlap never share a mark.
@@ -138,12 +150,13 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
     const hidden = opens < 0 ? 0 : shut[opens][1] - shut[opens][0];
     const label = opens < 0 ? "" : shut[opens][2] ? `Show the docstring's other ${hidden} lines`
       : `Show the ${hidden === 1 ? "line" : `${hidden} lines`} folded under this one`;
-    const control = opens < 0 ? "" : foldPill(`data-code-fold="${opens}"`, hidden, label);
+    const control = opens < 0 ? "" : foldPill(`data-code-fold="${opens}"`, hidden, label,
+      indentOf(shut[opens][0] + 1, shut[opens][1]));
     // A stage's gap folds under its first line, behind a pill that shows only while that stage is marked and opens
     // that gap alone. A gap is named by its stage and its first line: "0:53".
     const pills = gaps.filter(({ first }) => first === number).map(({ at: stage, first, last }) =>
       foldPill(`data-code-gap="${stage}:${first}" hidden`, last - first,
-        `Show the ${last - first} lines between the marked ones`)).join("");
+        `Show the ${last - first} lines between the marked ones`, indentOf(first + 1 - line, last - line))).join("");
     const under = gaps.filter(({ first, last }) => number > first && number <= last)
       .map(({ at: stage, first }) => `${stage}:${first}`);
     return `<span class="code-line" data-line="${number}"${folded < 0 ? "" : ` data-folded="${folded}"`}${
@@ -244,8 +257,14 @@ export function mountCodeCard(root) {
     const choice = event.target.closest("[data-code-runner]");
     if (choice) run(choice.dataset.codeRunner);
     const fold = event.target.closest("[data-code-fold]");
-    if (fold)
-      unfold(fold.closest(".code-snippet"), fold.dataset.codeFold, fold.getAttribute("aria-expanded") !== "true");
+    if (fold) {
+      // The pill stays under the pointer: where the box scrolls, it scrolls by as far as the pill moved, so the lines
+      // opened stand over it rather than pushing it under the box's faded foot.
+      const snippet = fold.closest(".code-snippet"), block = snippet.querySelector(".code-block");
+      const was = fold.getBoundingClientRect().top;
+      unfold(snippet, fold.dataset.codeFold, fold.getAttribute("aria-expanded") !== "true");
+      if (block && block.scrollHeight > block.clientHeight) block.scrollTop += fold.getBoundingClientRect().top - was;
+    }
     const gap = event.target.closest("[data-code-gap]");
     if (gap) openGap(gap, gap.getAttribute("aria-expanded") !== "true");
     const copy = event.target.closest("[data-code-copy]");
@@ -314,6 +333,7 @@ export function mountCodeCard(root) {
       if (!first) continue;
       for (const line of snippet.querySelectorAll(".code-line.is-step[data-folded]"))
         unfold(snippet, line.dataset.folded, true);
+      if (!scroll) continue;
       const block = snippet.querySelector(".code-block");
       const last = [...snippet.querySelectorAll(".code-line.is-step")].at(-1);
       // A quarter of the box above the first marked line, unless the last would then stand under the box's foot or
@@ -324,15 +344,22 @@ export function mountCodeCard(root) {
       const to = showLines({ top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight, tops,
         at: block.scrollTop, height: block.clientHeight, max: block.scrollHeight - block.clientHeight,
         fade: parseFloat(getComputedStyle(block).getPropertyValue("--fade")) || 0 });
-      if (scroll && to !== null)
-        block.scrollTo({ top: to, behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
+      if (to !== null) block.scrollTo({ top: to, behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
     }
   };
-  const figure = root.querySelector("[data-figure-stage]");
-  if (figure) mark(figure.dataset.figureStage, "instant");
   // The page is drawn again on every route, and `root` outlives it: the previous card's listener goes with it.
   following = new AbortController();
-  root.addEventListener("figure-stage", (event) => mark(event.detail.name, "smooth"), { signal: following.signal });
+  // The stage the figure opens on is marked at once, and the code's box stands on its lines as what the card holds is
+  // first laid out, before it is painted.
+  const figure = root.querySelector("[data-figure-stage]");
+  if (figure) {
+    mark(figure.dataset.figureStage, false);
+    const stop = laidOut(card.querySelector(".code-panels"), () => { if (marked !== null) mark(marked, "instant"); });
+    following.signal.addEventListener("abort", stop);
+  }
+  // A figure drawn for the next page says its stage before that page's card is mounted, while this card is gone.
+  root.addEventListener("figure-stage", (event) => { if (card.isConnected) mark(event.detail.name, "smooth"); },
+    { signal: following.signal });
   // Code scrolls down a long snippet, and sideways past a long line where the card is narrow, as on a phone: each
   // edge it holds more past fades, so a line is never cut through its letters at the card's right edge either.
   const edges = [...card.querySelectorAll(".code-block")].map((block) => watchEdges(block, "xy"));

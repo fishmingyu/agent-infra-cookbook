@@ -11,6 +11,7 @@ import { leadSections, map } from "../book/learn/lead-ins.mjs";
 import { cellsFocus, clockFocus, leastUnit } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { everySetting, namedInBar, unnamedInBar } from "../book/learn/player.mjs";
+import { emphasis } from "../book/learn/text.mjs";
 import { LEAST_ZOOM, PHONE_QUERY, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -66,10 +67,13 @@ test("a schedule on a phone keeps a least width for each unit of time, scrolls, 
   assert.equal(leastUnit([{ content: 30, span: 1 }], [{ at: 0, before: 0, after: 40 }, { at: 1, before: 20, after: 20 }]), 68);
   assert.equal(leastUnit([], [{ at: 0, before: 0, after: 40 }, { at: 1, before: 0, after: 0 }, { at: 2, before: 20, after: 20 }]), 34);
   const css = read("lesson-diagrams.css");
-  const phone = block(css, "@container (max-width: 560px)", "--unit-min");
-  assert.match(phone, /min-width: calc\(var\(--columns, 1\) \* var\(--unit-min, 0px\) \+ 2 \* var\(--scene-padding\)\)/);
+  const phone = block(css, "@container (max-width: 560px)", "--schedule-unit");
+  assert.match(phone,
+    /min-width: calc\(var\(--columns, 1\) \* var\(--schedule-unit, 0px\) \+ 2 \* var\(--scene-padding\)\)/);
+  // The scene alone reads its unit, so the unit is not inherited, and measuring it restyles no node in the scene.
+  assert.match(css, /@property --schedule-unit \{ syntax: "\*"; inherits: false; \}/);
   // A lane's name stays 12px in from the card's edge while the axis scrolls under it, its surface reaching to the
-  // edge, so it never sits flush on it ("Slot 1", "Time Units", ML6-04).
+  // edge, so it never sits flush on it ("Slot 1", "Time (illustrative)", ML6-04).
   assert.match(phone, /\.diagram-schedule \.schedule-group > \.diagram-name \{\n {4}position: sticky; left: 12px; z-index: 3;[^}]*box-shadow: -12px 0 var\(--surface\);/);
   // Once the axis has scrolled, a bar or a time passing under the left edge fades out over 24px under the names, so
   // no word shows cut there ("or the table", "UR", "ered", "n 3"); at rest nothing fades. A bar wider than the view
@@ -238,9 +242,10 @@ test("code in a lesson's words is set alike everywhere: in its notes, its resour
   assert.match(rule(read("lesson-resources.css"),
     ":is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code"), inline);
   assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code, .sf-table code"), inline);
-  // Evaluation's lost connection names the report's mark as code, which these rules set.
+  // Evaluation's lost connection, a note under its idea, names the report's mark as code, which these rules set.
   const lesson = (id) => course.lessons.find((item) => item.id === id);
-  assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints a hyphen, <code>-<\/code>/);
+  const lost = lesson("eval").concepts.find((item) => item.title === "A lost connection");
+  assert.match(emphasis(lost.text), /the report prints a hyphen, <code>-<\/code>/);
 });
 
 test("a system outside the runtime is sunken in light and a step over the card in dark", () => {
@@ -258,6 +263,39 @@ test("a system outside the runtime is sunken in light and a step over the card i
   for (const [file, selector] of [["tools-walkthrough.css", ".flow-part.is-outside"], ["lead-ins.css", ".sf-part.is-outside"],
     ["tools-walkthrough.css", ".flow-part.is-filesystem"]])
     assert.match(rule(read(file), selector), /background: var\(--fig-outside-fill\)/, selector);
+});
+
+test("a wait reads as the card's own ground in both themes, and a lesson diagram's pill stands clear of an accent bar", () => {
+  // A bar where nothing works takes the shades of a system outside the runtime: sunken in light, a step over the card
+  // in dark, where the sunken fill read as a hole (R5UI-6).
+  const scenes = read("scenes.css");
+  const cut = scenes.indexOf(':root[data-theme="dark"]');
+  assert.match(scenes.slice(0, cut), /--fig-wait-fill: var\(--sunken\);/);
+  assert.match(scenes.slice(cut), /--fig-wait-fill: var\(--stage\);/);
+  const diagrams = read("lesson-diagrams.css");
+  for (const selector of ['.schedule-bar:is([data-cell="parent-wait"], [data-cell="serial-wait"])',
+    '[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"]',
+    '[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"]', ".ss-bar.is-wait"])
+    assert.match(rule(diagrams, selector), /var\(--fig-wait-fill\)/, selector);
+  assert.doesNotMatch(diagrams, /--bar-fill: var\(--sunken\)/);
+  // A pill in flight is the card's surface in a 1px accent ring, so it never melts into a bar of the accent's pale fill
+  // it crosses or lands on (R5UI-4).
+  const pill = rule(diagrams, ".diagram-transfer");
+  assert.match(pill, /border: 1px solid var\(--accent\);/);
+  assert.match(pill, /background: var\(--surface\);/);
+  assert.match(pill, /padding: 3px 6px;/);
+});
+
+test("the Code and Run card's tabs are a workbench's, a lesson's part presses, and a unit's count keeps its column", () => {
+  const styles = read("styles.css");
+  // Underlined in the accent in the card's title band, as the workbenches' tabs are, never a raised pill (R5UI-15).
+  assert.match(rule(styles, ".code-tabs"), /height: 52px;[^}]*border-bottom: 1px solid var\(--line\);[^}]*background: var\(--band\);/);
+  assert.match(rule(styles, '.code-tabs [aria-selected="true"]'), /border-bottom-color: var\(--accent\);/);
+  assert.doesNotMatch(read("stage.css"), /\.code-card \.code-tabs/);
+  // Held down, the part at the end of a lesson's heading darkens under the press wash as every control does (R5UI-10).
+  assert.match(rule(styles, ".lesson-part:active > .sf-part"), /linear-gradient\(var\(--press\), var\(--press\)\)/);
+  // A unit's row has no arrow after its count of parts, which stands in the minutes' column all the same (R5UI-11).
+  assert.match(rule(styles, ".path-unit .path-duration"), /margin-right: calc\(14px \+ 12px\);/);
 });
 
 test("on a phone a flow figure keeps what each frame acts on in view, as a schedule keeps its clock", () => {
@@ -294,7 +332,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const wait = follows \? Math\.max\(follow\(mode\), followRows\(before, mode\)\) : 0;/);
   assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
-  assert.match(flow, /if \(opening\) follow\("open"\);/);
+  assert.match(flow, /if \(!opening\) return;\n\s+rule\(current\);\n\s+follow\("open"\);/);
   assert.match(flow, /seek\(timelineSeek\(plan, Number\(event\.target\.value\)\), \{ follows: false \}\);/);
   assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const from = prior\(\);\n\s+if \(from\) followRows\(stateFor\(scene, from\.stage, from\.frame\), "jump"\);/);
 });
@@ -370,8 +408,9 @@ test("on a phone what is wider than the view keeps its start in view, and the na
     assert.ok(shows(followLeft(onPhone(focus), { ...PHONE, left: 144 }), 400, 430 + 84), caption);
   }
   assert.deepEqual(flowFocusAt("memory", 4, 5, rows).last, [430, 990]);
-  // Workspace's refused edit names line 5 and line 15: the view keeps line 15 and the file's name whole (R3-C8).
-  assert.equal(flowState("workspace", 2, 2).caption, "That text is on line 5 and on line 15, so nothing is written.");
+  // Workspace's refused edit names line 15, in reminders(): the view keeps line 15 and the file's name whole (R3-C8).
+  assert.equal(flowState("workspace", 2, 2).caption,
+    "That text is also on line 15, in reminders(), so nothing is written.");
   const refused = flowFocusAt("workspace", 10, 11, { l15: 180, askEdit: 200 });
   assert.ok(shows(followLeft(onPhone(refused), { ...PHONE, left: 115 }) ?? 115, 20, 245));
 });
@@ -379,8 +418,8 @@ test("on a phone what is wider than the view keeps its start in view, and the na
 test("on a phone Branches draws its tree narrower, so the two messages both sessions share show whole together", () => {
   // Frame 5 says both sessions share the first two messages. At 0.8 a phone's view, 346px with a 28px fade at its
   // right, held only the first of two cards 200 wide, 250 apart: "assistant F…" stood under the fade (R10C-02).
-  const desktop = flowState("branches", 1, 0), phone = flowState("branches", 1, 0, { layout: "phone" });
-  assert.equal(phone.caption, "Both sessions share the first two messages.");
+  const desktop = flowState("branches", 0, 4), phone = flowState("branches", 0, 4, { layout: "phone" });
+  assert.equal(phone.caption, "Both sessions share the first two messages, “Write a toast” and “First draft”.");
   assert.deepEqual(phone.about, ["u1", "a1"]);
   const [u1, a1] = [desktop.things.u1.at[0], desktop.things.a1.at[0]];
   assert.ok((a1 - u1 + 200) * 0.8 > 346 - 28);
@@ -457,9 +496,9 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
 test("on a phone a flow figure follows what the frame is about: what sends a line, and a row that lights", () => {
   // A line drawn from where a thing appears: Hooks' reply appears in the Loop as the call line draws to Tools. The
   // view stands on the Loop as the frame begins, so the reply is seen, and goes along the line to Tools.
-  const sent = flowFocusAt("hooks", 10, 11);
-  const hooksAt = flowTimeline("hooks").offsets.findLastIndex((offset) => offset <= 11);
-  assert.equal(flowState("hooks", hooksAt, 11 - flowTimeline("hooks").offsets[hooksAt]).caption,
+  const sent = flowFocusAt("hooks", 11, 12);
+  const hooksAt = flowTimeline("hooks").offsets.findLastIndex((offset) => offset <= 12);
+  assert.equal(flowState("hooks", hooksAt, 12 - flowTimeline("hooks").offsets[hooksAt]).caption,
     "Loop has the model’s reply: two tool calls.");
   // A line is seen to come from the part it leaves, the Loop (R7-C2).
   assert.deepEqual([sent.span, sent.last, sent.move], [[135, 790], [790, 790],
@@ -470,8 +509,8 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   // off from the Workspace, "the code, its tests", which a phone never showed (R7-C2): the view starts there and goes
   // with the line to the shell. The search of the saved log sets off from the Workspace too.
   for (const [to, caption] of [[3, "The tests import the code, and one fails."],
-    [11, "The search reads the saved log, and the row is there."], [15, "The test needs 2 seconds."],
-    [20, "The test passes after 2 seconds."]]) {
+    [13, "The search reads the saved log, and the row is there."], [17, "The test needs 2 seconds."],
+    [22, "The test passes after 2 seconds."]]) {
     const { offsets } = flowTimeline("commands");
     const stage = offsets.findLastIndex((offset) => offset <= to);
     assert.equal(flowState("commands", stage, to - offsets[stage]).caption, caption);
@@ -483,9 +522,9 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
     assert.ok(shows(path.start, 830, 1020) && shows(path.end, 490, 720), `${caption} ${JSON.stringify(path)}`);
   }
   // Test Loop draws the run and the import at once ("The tests run in the sandbox and import the code", frames 3 and
-  // 17): the view went along the run from Tools and never showed the Workspace on a phone. Of two lines drawn at once
+  // 11): the view went along the run from Tools and never showed the Workspace on a phone. Of two lines drawn at once
   // it goes along the one whose source stands farther out of what shows, here the import from the Workspace (R8-C2).
-  for (const to of [2, 16]) {
+  for (const to of [2, 10]) {
     assert.deepEqual(flowFocusAt("testloop", to - 1, to, {}, { view: [0, 395] }).move,
       { lane: "reads", from: 744, to: 670, source: [744, 1020] }, String(to));
     assert.equal(flowFocusAt("testloop", to - 1, to, {}, { view: [600, 995] }).move.lane, "run", String(to));
@@ -529,11 +568,12 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.equal(followLeft({ span: [300, 400], whole: [0, 600], last: [400, 400] }, PHONE), Math.round((700 - 346) / 2));
   assert.equal(followLeft({ span: [300, 400], whole: [250, 450], last: [400, 400] }, PHONE), Math.round((700 - 346) / 2));
   assert.equal(followLeft({ span: [300, 400], whole: [150, 400], last: [400, 400] }, PHONE), Math.round((550 - 346) / 2));
-  // Final state's Oslo task names its subject, the task, while the receipts glide back into the folder: the task
-  // pill shows whole, not cut to "…eipt" (R4-E3).
-  const oslo = flowFocusAt("final-state", 12, 13, { task2: 230 });
-  const offsets = flowTimeline("final-state").offsets, stage = offsets.findLastIndex((offset) => offset <= 13);
-  assert.deepEqual(flowState("final-state", stage, 13 - offsets[stage]).about, ["task2"]);
+  // Final state's Oslo task names its subject, the task, once the receipts have glided back into the folder written
+  // afresh for it, which the frame before names: the task pill shows whole, not cut to "…eipt" (R4-E3).
+  const oslo = flowFocusAt("final-state", 14, 15, { task2: 230 });
+  const offsets = flowTimeline("final-state").offsets, stage = offsets.findLastIndex((offset) => offset <= 14);
+  assert.deepEqual(flowState("final-state", stage, 14 - offsets[stage]).about, ["folder"]);
+  assert.deepEqual(flowState("final-state", stage, 15 - offsets[stage]).about, ["task2"]);
   assert.equal(oslo.last[1] - oslo.last[0], 230);
   assert.ok(shows(followLeft(onPhone(oslo), { ...PHONE, left: 526 }), ...oslo.last));
   // Tracing's retry is the span the sentence names: the view stands on it in the journal, not on the reply in the
@@ -571,11 +611,12 @@ test("on a phone a scene of places goes with its pill, ends on a cascade's effec
 });
 
 test("on a phone the view glides to a pill that sets off far away, and the frame waits for it to arrive", () => {
-  // Durable approvals' "Kim approves": the view stands on the Loop, and Kim's decision sets off from the Reviewer,
-  // some 460px to the right. The view glides there over `travel` rather than closing the gap in 50ms (ML4-02).
-  const kim = flowFocusAt("approvals", 6, 7);
-  const offsets = flowTimeline("approvals").offsets, stage = offsets.findLastIndex((offset) => offset <= 7);
-  assert.match(flowState("approvals", stage, 7 - offsets[stage]).caption, /^Kim approves order 41/);
+  // Durable approvals' "Kim approves": the view stands on the Loop, and Kim's decision sets off from the app, where
+  // she reviews, some 460px to the right. The view glides there over `travel` rather than closing the gap in 50ms
+  // (ML4-02).
+  const kim = flowFocusAt("approvals", 8, 9);
+  const offsets = flowTimeline("approvals").offsets, stage = offsets.findLastIndex((offset) => offset <= 9);
+  assert.match(flowState("approvals", stage, 9 - offsets[stage]).caption, /^Kim approves order 41/);
   const { start } = followPath(onPhone(kim), { ...PHONE, left: 0 });
   assert.ok(start > 400, String(start));
   assert.equal(GLIDE_FROM, 24);
@@ -583,7 +624,7 @@ test("on a phone the view glides to a pill that sets off far away, and the frame
   assert.equal(glideFor(start, start - 20), 0);
   // Meanwhile the frame holds its motion: every change moves that much later, the pill's departure, the sentence and
   // the frame's end with it; a plan with nothing to wait for is the same plan.
-  const plan = flowMotionPlan("approvals", 6, 7);
+  const plan = flowMotionPlan("approvals", 8, 9);
   const held = deferPlan(plan, MOTION.travel);
   assert.equal(deferPlan(plan, 0), plan);
   assert.deepEqual([held.wait, held.end, held.metrics],
@@ -595,7 +636,7 @@ test("on a phone the view glides to a pill that sets off far away, and the frame
   assert.ok(held.things[kim.move.key].depart >= MOTION.travel);
   const motion = read("flow-motion.mjs");
   assert.match(motion, /const wait = plan\.wait \?\? 0;/);
-  assert.match(motion, /crossfade\(caption, snapshot\.caption, wait\);/);
+  assert.match(motion, /crossfade\(caption, snapshot\.caption, wait, \{ apart: true \}\);/);
   assert.match(read("flow.mjs"), /return motion\.enter\(deferPlan\(own, wait\), snapshot\);/);
   // The glide eases from where the view stands to where the pill sets off, on the travel easing, a little each frame,
   // and only then goes with the pill; it keeps its time on the figure, so Pause holds it.
@@ -658,8 +699,9 @@ test("on a phone a schedule keeps its clock and the bars a frame changes in view
   // A bar wider than the view, as Evolve's archive is, keeps its name and status pinned just inside the view's left
   // edge, so "Best so far · c5 · 93.3%" shows wherever the clock stands; the clock leaves it out, and a pill sent to or
   // from it goes straight across the rows, never to a part of it out of view (R5-S1).
-  assert.match(diagrams, new RegExp(String.raw`cell\.classList\.toggle\("is-wide",\n\s+cell\.getBoundingClientRect\(\)`
-    + String.raw`\.width > el\.querySelector\("\.lesson-diagram-scroll"\)\.clientWidth\);`));
+  assert.match(diagrams, /const view = el\.querySelector\("\.lesson-diagram-scroll"\)\.clientWidth;/);
+  assert.match(diagrams, /wide: cell\.getBoundingClientRect\(\)\.width > view,/);
+  assert.match(diagrams, /cell\.classList\.toggle\("is-wide", wide\);/);
   assert.match(diagrams,
     /\.filter\(cell => cell\?\.classList\.contains\("schedule-bar"\) && !cell\.classList\.contains\("is-wide"\)/);
   assert.match(rule(read("lesson-diagrams.css"), ".schedule-bar.is-wide > :is(.diagram-name, .diagram-status)"),
@@ -679,8 +721,9 @@ test("on a phone an event's data takes its whole row in Events, and an SSE event
   const phone = block(read("request.css"), "@media (max-width: 600px)", ".rq-events li");
   assert.match(phone, /\.rq-events li \{ grid-template-columns: 64px 1fr;/);
   assert.match(phone, /\.rq-events li > span \{ grid-column: 1 \/ -1;/);
-  for (const file of ["request-ui.mjs", "stream-replay.mjs"])
-    assert.match(read(file), /row\.kind === "SSE" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
+  // The request page, which never says SSE, names its rows "stream"; Streaming, which explains SSE, names them so.
+  for (const [file, kind] of [["request-ui.mjs", "stream"], ["stream-replay.mjs", "SSE"]])
+    assert.match(read(file), new RegExp(`row\\.kind === "${kind}" \\? fieldBreaks\\(highlightJSON\\(row\\.detail\\)\\)`));
   assert.ok(read("highlight.mjs").includes('export const fieldBreaks = (markup) => markup.replace(/,(?![^<]*>)|(?<=<\\/span>):/g, "$&<wbr>");'));
   // An event's data that wraps hangs under its own start, as a raw line does.
   assert.match(read("request.css"), /\n\.rq-events li > span \{ padding-left: 2ch; text-indent: -2ch; \}/);

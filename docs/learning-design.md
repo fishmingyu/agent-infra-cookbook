@@ -49,34 +49,17 @@ still picture of the thing where a picture adds something: a request against
 its window, a skill's file. A section whose sentence says it all has no figure.
 A still picture may let the reader choose what it shows, where it shows one of
 several like things: the Skills section draws three skill files in a tree, each
-a choice, and the file opened shows beside it, with all three laid on one
-another so that opening one moves nothing. Beside it stands a request as its
-messages: the three lines the system prompt is given, one for each skill, with
-the open file's line ringed. A row of "…" stands for what is not drawn, in the
-tree and in each message; a note on how many lines a file has left is set in
-the sans, without a line's ground.
-The MCP lesson's opening picture has two forms, Discover and Call, and the
-reader shows one. Each is the same four parts in a row, with nothing drawn
-between them until a stream is: no line and no arrow stands there beforehand.
-One stream flows at a time. It draws its own line and the head of an arrow at
-each part it meets. Its name comes up over the middle of its way as it sets
-off, large enough to read at a glance, and goes when it does, so only one
-name is ever shown. Under Tools stand the tools it holds, a tool a line: in
-Discover the stream that ends in Tools puts the server's two there beside the
-local one, one after the other, and in Call Tools holds all three. A stream is a thin solid line of
-the accent, uncovered from end to end; nothing glows, as in every figure. Nothing along it repeats, so it never
-reads as a dashed line. It starts
-at the side of the part it leaves, which is not marked. Each part it then
-meets it runs along that part's own border, over it and under it at
-once, with no gap between the two, and goes on from its far side, so the
-stream is seen to pass each part and to reach the server. When it
-has arrived it fades and the stream back begins: never two at once. In
-Discover the MCP Client asks for the server's tools, and what the server
-offers comes back through the client into Tools, with the Loop dimmed, since
-it has no hand in it; in Call a tool call goes from the Loop to the server and
-its result comes back to the Loop. A stream is named in a few plain words over
-the line, never by a name out of the protocol or the code. With reduced motion
-the stream out stands whole. Under that picture, what the model sees is drawn
+a choice, and a script one of them bundles, which is not; the file opened shows
+beside it, with all three laid on one another so that opening one moves nothing.
+Beside it stands a request as its messages: the three lines the system prompt is
+given, one for each skill, with the open file's line ringed. A row of "…" stands
+for what is not drawn, in the tree and in each message; a note on how many lines
+a file has left is set in the sans, without a line's ground. The note under the
+picture says why it matters: listed, the three take a line each in every
+request; loaded, 185 lines.
+The MCP lesson opens on words alone: its figure plays the two things the MCP
+Client does, Discover and Call, so no picture before it plays them first. Then
+what the model sees is drawn
 as whole tools, a card each with the name, what it is for and the parameters
 in the Tools lesson's three colors, the local tool beside the server's two.
 What a part holds is drawn inside that part, under its mark and name and on
@@ -89,10 +72,12 @@ in the first lesson, where a box named request rides one arrow there and a box
 named response rides the other back, over and over; and in the lesson on the loop a block of four: the Loop
 and Tools above, the Model Client and the model below. Streaming opens on a
 picture that keeps moving, with no control and no word on its arrows: the
-model sends one small piece after another without waiting for the one before,
-each a gray box; under the Model Client they are one box, which rises behind
-the Model Client and rides the arrow to the Loop while the next pieces are
-already on their way. In both pictures a box comes out from under the part it
+model sends one small piece of a text reply after another without waiting for
+the one before, each a gray box, and each goes on from the Model Client to the
+Loop as it arrives while the next pieces are already on their way. The sentence
+under it says whose reply it is, Ada's. Two sentences then lead into the
+workbench: what server-sent events are, and what to watch, a reply that ends in
+a tool call, whose pieces wait in the Model Client until the response ends. In both pictures a box comes out from under the part it
 leaves and goes in under the part it reaches. A picture that stands right over a
 workbench is followed by a heading of its own, Try It, with one line beside it
 that hands the workbench to the reader. Structured
@@ -105,15 +90,18 @@ has the mark. Its part is the one the home map hangs the lesson's number on,
 from one table in `engineering.mjs` that the map and the pages both read; a
 lesson the map does not number stands with the first lesson of its unit. For
 compaction Session, Context and the Model Client twice, side by side: once
-for every turn, once for what passes between them when a request nears the
+for every request, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows
 then moves things the reader has already been shown. A section after the figure
 says what the figure leaves out: what a summary drops, that a server's code is
-not trusted, the four controls that can stop a call set side by side, where the
-loop comes from (ReAct's parsed text beside the film's messages, then chain of
-thought asked for in a prompt beside a model that reasons unasked, and what
-that reasoning leaves the runtime to do), why a request sent again may run
-twice (the three layers of idempotency, and writes a second run leaves alone). A word is
+not trusted. A question
+beside the lesson's own waits until its idea to keep has been said, at the
+lesson's end: the four controls that can stop a call set side by side, under the
+sandbox's code; where the loop comes from (ReAct's parsed text beside the film's
+messages, then chain of thought asked for in a prompt beside a model that reasons
+unasked; what that reasoning leaves the runtime to do is the chapter's), and why a
+request sent again may run twice (the three ways to make a write safe to repeat;
+the chapter writes the third out in SQL). A word is
 used only after a lesson on the reader's route has introduced it; a lesson that
 needs one from an optional lesson introduces it again. The sections are in
 `book/learn/lead-ins.mjs`.
@@ -184,7 +172,7 @@ messages in Context and in Session. And where a lesson is
 about a failure and what prevents it, the failure is played first, tagged
 *Problem*, and the stage that prevents it is tagged *Fix*: Durable execution
 repeats a write without a key and then with one, Durable approvals stops a
-worker while a review is open, and Agent coordination refuses a draft from an
+process while a review is open, and Agent coordination refuses a draft from an
 older revision before Bo starts again. The rest play the mechanism working as
 designed. Its isometric drawing, its narration beside every step and its single
 form for every lesson are left out: the book is flat, its figures carry no
@@ -193,7 +181,7 @@ to scale says more than any architecture.
 
 A figure about who holds state draws each holder where it stands. A process is
 a dashed outline with what runs in it inside: the app in Sessions, the agent and
-the server in Model Context Protocol, and the worker in Durable execution and
+the server in Model Context Protocol, and the process that runs the Loop and Tools in Durable execution and
 Durable approvals. A store or a system outside the runtime stands outside it.
 Outcomes has no outline: a trial and its grader run in the caller's process. When the process exits, its outline turns red and
 what ran in it fades; the journal, the order system, the Session and the report
@@ -262,7 +250,8 @@ task needs is inside the rule: it passes Approval, which asks nobody for a comma
 in the sandbox, and it runs there. Context is the lesson's part, drawn with its class's full color.
 
 Structured output opens on a heading, Schema, and the line beside it: the
-fields an answer must have and the type of each, written as JSON Schema. No
+fields an answer must have and the type of each, written as JSON Schema, and
+that the request's `strict` asks the provider to enforce it. No
 paragraph repeats that line and nothing defines JSON, which the reader has
 used since the first lesson. No example comes before the request has shown
 the report; the wrong type, `"total": "125"`, is a note under it. The request
@@ -316,22 +305,24 @@ seeking, width changes and reduced motion settle directly. Playback pauses
 when the figure leaves the viewport or the tab hides; its cursor stops blinking.
 
 The answer-tool figure follows [Claude Code's StructuredOutput mechanism](https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call).
+It is a mechanism this runtime lacks, so it stands at the lesson's end, after the
+Code card and the idea to keep: the page's own sections end on In this cookbook.
 A generic factory keeps the tool name and purpose fixed and takes `input_schema`
 from the caller's output schema. The left pane shows that instantiated definition;
 the right shows a native Claude assistant `tool_use` block with an `input` object,
 without string-encoding the JSON. Both code panes use the small reading size.
 
 The figure plays on the parts of the runtime, which stand over the two panes:
-the Interface, the Loop and Tools above, the Model Client and the model below,
+the App, the Loop and Tools above, the Model Client and the model below,
 each link one line with a head at both ends. A narrower figure closes up the
 columns while the widest box still rests on a line between two parts; narrower
-still the parts stand in three rows of two (the Interface over the Loop over the
+still the parts stand in three rows of two (the App over the Loop over the
 Model Client, Tools and the model beside them), and where even then a line is
 shorter than the box, as on a phone, the box travels as a dot in its color. One gray box rides those lines as
 the steps go, named for what it is: the prompt and the schema go from the
-Interface through the Loop and the Model Client to the model; a tool call comes
+App through the Loop and the Model Client to the model; a tool call comes
 back to the Loop and goes on to Tools; a refused call returns to the model as an
-error; an accepted one goes through the Loop to the Interface as the answer.
+error; an accepted one goes through the Loop to the App as the answer.
 The box is under the parts, so it comes out of one and goes into the next, and
 each step starts under the part the last one ended under. What Tools found
 stands under Tools in a box of its own, the reason on red or a tick on green,
@@ -349,13 +340,17 @@ Only validated input becomes the answer. This failure example explicitly uses
 `strict: false`, and the note under the figure says so: with strict tool calling
 the provider would constrain the input as it does an answer.
 
-The page ends on the cookbook's own way, "In this cookbook": `output_schema` asks
-for the schema in `response_format`, with `"strict": true` only when every object
-in it is closed and requires all its fields and it uses only keywords `parse_output`
-reads, `parse_output` checks each answer, and one that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
+The cookbook's own way, "In this cookbook", comes straight after constrained decoding, the provider's way it asks
+for, and before the answer-tool figure, which stands last as an aside on a mechanism this runtime does not have, in
+a second message format; so the reader meets what this runtime does first. Its words explain the Code card,
+`parse_output`: `output_schema` puts the schema in
+`response_format`, and asks for strict mode only when every object in it requires all its fields and allows no others and it uses only keywords
+`parse_output` reads; `parse_output` checks each answer, and one that fails goes back as a `notice`, which the page
+defines where it first uses it. Its rows are what `examples/13_output.py`
 prints, three answers and two notices, each with its role's chip, which
-`tests/book_output.test.mjs` compares with the example run for real. The lesson
-is in the newer form, with no idea to keep, as a deep dive.
+`tests/book_output.test.mjs` compares with the example run for real; a line
+under them says `parse_output` strips the third answer's code fence. The lesson is a
+deep dive, and ends on its idea to keep.
 
 A step lasts as long as its box travels at 200 pixels a second, slow enough to
 read its name on the way, then holds for 0.8 seconds; the six reach acceptance
@@ -465,7 +460,7 @@ components with decorative metaphors. Layout carries information.
 The home page provides a runtime architecture map at one level of detail: parts,
 not functions. Six main parts carry a run: the loop, context, the session, the
 model client, tools and the MCP client. The loop saves each step to the session,
-context selects from that history and gives the loop the model's view, and the
+context builds from that history the model's view it gives the loop, and the
 loop exchanges requests with the model client and tool calls with tools. A
 smaller part sits above the main part it belongs to (hooks, memory). Multi-agent
 work stands alone inside the runtime: it is more runs of the same picture, not
@@ -507,8 +502,8 @@ Each lesson then exposes the relevant mechanism:
   Session store and the report stand outside it.
 - Resume: a lifetime diagram of the external effect, process memory, durable
   storage and a resumed run on one time axis, cut by the process exit.
-- Durable execution: the worker's process, the run journal and the order system
-  side by side; the crash takes only the process and its memory, the next worker
+- Durable execution: the process, the run journal and the order system
+  side by side; the crash takes only the process and its memory, the next process
   saves the call's result as an unknown effect and repeats nothing, and a tool
   marked safe to repeat runs attempt 2, which records a second order without a
   key the order system keeps and none with one.
@@ -534,15 +529,15 @@ Each lesson then exposes the relevant mechanism:
 - Retrieval: saved passages, the search that returns two of them, and the request they enter.
 - Programs: a bounded data plane where intermediate results stay out of the model's context,
   shown on the page and not under a disclosure.
-- Approvals: the worker's process, the run journal, the reviewer and the order system across a
+- Approvals: the process, the run journal, the reviewer and the order system across a
   restart, with the decision saved with one exact call and its result saved before a second call.
 - Steering: the model, the tools and what you typed, on one time axis; a steering message waits on a
   dashed line until the tool batch is recorded and joins the next request, and a follow-up waits for the
   final answer and gets a request of its own. Before it, the three requests on one scale.
 - Agent swarm: a schedule of six clerks on three slot lanes under the waiting parent, on one time axis;
   a freed slot takes the next item, a failed clerk's bar is a failure, and the parent joins one table.
-- Handoffs: three requests of one conversation on one scale; the base prompt and the history stay, and
-  the role's section and tools change.
+- Handoffs: three requests of one conversation on one scale, counted in messages as the example counts
+  them; the base prompt and the history stay, and the role's section and tools change.
 - Coordination: two workers, the board that records owners and revisions, and the shared report;
   a draft from an older revision is refused and stays with its worker.
 - Agent teams: the lead, the drafter and the checker side by side, each with its mailbox and Session,
@@ -603,35 +598,35 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
 | 06 · Retries | A 429 and what the client makes of it; what is sent again and what is not | A request through a 429 and a 503 to its reply, then a second request's 400, on a time axis: the client waits as told, backs off, and passes the 400 to the loop. |
-| 10 · Prompt caching | Three conversations' requests on one scale, a bracket under each one spanning the part read from the cache, the parts in their own colors; a system prompt with and without a clock; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
-| 13 · Search indexes | A search the reader runs: any question over the handbook, under any of the four indexes, every chunk's score and what matched; how BM25, vectors and their fusion score one chunk; one chunk without and with its context; where each index ranks five July answers; the rates Anthropic measured | The optional Run trace builds each index over the handbook and asks the five questions. |
-| 21 · Isolation levels | Five levels, what each shares with the host and what it costs; where a service's key lives | First, the hotel page's order at four levels side by side: uname -r, cat ~/.aws/credentials and curl each travel out from the command and stop at the first wall that refuses or answers them. Under bubblewrap and Docker, the two this runtime has, the lines print the film's recorded outputs and the host's kernel answers uname; gVisor answers for itself, a microVM's own kernel answers with the hypervisor behind it, and the last stage says what a way out needs at each. The optional Run trace sends the same order through Bubblewrap and Docker, with the task's own request. |
-| 23 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count; Code Mode from its sources (CodeAct, Cloudflare, Anthropic's MCP files, the Claude API's programmatic tool calling) set beside this runtime's program, with what each fits | The data follows each approach into Context, on the page. |
+| 10 · Prompt caching | A system prompt with and without a clock, first, so the rows that draw the clock follow it; three conversations' requests on one scale, a bracket under each one spanning the part read from the cache, the parts in their own colors; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
+| 13 · Search indexes | How BM25, vectors and their fusion score one chunk; one chunk without and with its context; then a search the reader runs, which leans on both: any question over the handbook, under any of the four indexes, every chunk's score and what matched; where each index ranks five July answers; after its idea to keep, the rates Anthropic measured | The optional Run trace builds each index over the handbook and asks the five questions. |
+| 21 · Isolation levels | Five levels, what each shares with the machine and what it costs; where a service's key lives | First, the hotel page's order at four levels side by side: uname -r, cat ~/.aws/credentials and curl each travel out from the command and stop at the first wall that refuses or answers them. Under bubblewrap and Docker, the two this runtime has, the lines print the film's recorded outputs and the machine's kernel answers uname; gVisor answers for itself, a microVM's own kernel answers with the hypervisor behind it, and the last stage says what a way out needs at each. The optional Run trace sends the same order through Bubblewrap and Docker, with the task's own request. |
+| 23 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count; after its idea to keep, one note names Code Mode (Cloudflare's, and the Claude API's programmatic tool calling); the chapter compares them with this runtime's program in full, with CodeAct and the two reports that measured it | The data follows each approach into Context, on the page. |
 | 24 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
-| 25 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers; a fourth stage keeps the parent talking to you while a child reads. |
+| 25 · Subagents | Parent request, separate child assignments, and what each request carries on one scale; at its end, after its idea, Anthropic's research system beside this runtime | A shared clock shows when the parent can compare both answers; a fourth stage keeps the parent talking to you while a child reads. |
 | 26 · Agent swarm | One run_swarm call and the task it makes for each item; the parent's next request with every receipt or with the table | Six clerks on three slots: a freed slot takes the next item, the failed clerk is one row, and the parent waits for the longest lane. |
 | 27 · Handoffs | Three requests of one conversation on one scale, and subagent, handoff and team set side by side | The optional film hands the question from triage to policy, and refuses a second transfer in the same reply. |
-| 28 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
+| 28 · Agent coordination | The last writer wins without a check; the Board takes only a write from the current revision | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
 | 29 · Agent teams | The lead, the drafter, the checker and the Board's task list, each member with its mailbox and Session | A message waits in the busy checker's mailbox until its next request; the lead's mailbox gets the drafter's idle notice. |
-| 30 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. Then a flow figure: in plan mode an edit is refused and plan.md written; approval flips the mode to build, and the same edit passes. |
+| 30 · Plans & verification | The app's plan: a list of tool steps, each with the steps it needs and its check, and what a revision resets; then the inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. Then the model's own plan: plan mode and build mode as terms, and a flow figure: in plan mode an edit is refused and plan.md written; approval flips the mode to build, and the same edit passes. |
 | 31 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
-| 32 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
+| 32 · Durable approvals | Kim, the reviewer, and why her decision outlives the process that asked; the action, arguments and pending decision for one review | A flow figure: a new process resumes the same review. A second call gets its own decision. |
 | 33 · Steering | Three requests on one scale and where a steering input and a follow-up sit in them; steering, follow-up and interrupt side by side | Two inputs typed while the sources are read: the steering joins the next request once the batch is recorded, and the follow-up waits for the answer. |
-| 34 · Always-on agents | What wakes the agent; how other harnesses run an agent with no one at the keyboard | A time axis: a tick, a finished reader, a receipt that arrives during a turn and waits, and the next tick wake four turns, never two at once. |
-| 40 · Workspace layers | The report, its copy in the upper layer and the diff; lower layer, upper layer, whiteout and commit; nine ways to keep an agent's changes apart | The optional Run trace discards a wrong fix and commits the right one; with run_command the change bypasses the layer. |
-| 41 · Evaluation | The task, its three trial outcomes and the scored denominator, a lost connection left unscored, and why one task gives no error bar | The optional film changes the third trial to a connection error or an exhausted budget. |
-| 42 · Outcomes | A clean starting folder, the grading rule, six trials, five not passed, told apart by their records, and the token budget's check before a request, with the example's numbers | A flow figure: the answer passes its text check before the grader inspects the folder. |
-| 43 · Resolved | A task as an instance: the issue, the snapshot and the hidden tests; four agents and what each grader made of them; five coding benchmarks, how each grades and what went wrong | A time axis: the task checked before its trials, a patch graded on a fresh copy, a cheat that a grader in the workspace passes and the clean one fails, and one only an audit of the diff catches. |
-| 44 · Final state | The harness, the getter, the evaluator and its checkpoints, named before the figure; the scores of the null agents and a shortcut; OSWorld, τ-bench and AndroidWorld side by side; a checklist for reading a headline score, with the harness and the provider as variables | A flow figure: the trial's amounts drawn, the agent's moves, the folder read back as JSON and checked, and the infeasible task answered without a change. |
-| 47 · Harness as a worker | You above an orchestrator, drawn as an agent with a row for its Tools and what they do, over three workers, each a harness in a directory; one turn of Codex in two lanes, the prompt and command the orchestrator starts it with and the events the process reports, with the next turn's resume command under it; five ways a turn ends on one scale of time; four ways to drive a harness side by side | The optional Run trace plays the example's six turns on one session. |
-| 48-a · Parallel workers | The first part of the unit Split and Merge, which the merge queue ends. One text around three pictures: three tasks as git draws their branches, each with the directory and test it may write; the three over time in two slots; what git lists after a turn beside what the task allows | The optional Run trace starts from what Kim says to the orchestrator and its one tool call, then starts, sends back and commits the three tasks, and ends with the orchestrator's answer. |
-| 48-b · Merge queue | One text around two pictures: July's rows against the three branches' totals, each passing alone and failing merged; then the three branches at the queue's stations over two tries | The optional Run trace starts from Kim's “Merge them.” and the orchestrator's call, and takes the three branches through the queue: one rejected by the reviewer, one stopped by the check on the merge. |
-| 49 · Ask and wake | One text around three pictures: a question's way from a worker to a person and back, with the example's words; the one command as an MCP tool and as a program, writing one file; three tasks over time in one slot, two of them parked | The optional Run trace parks two workers; the orchestrator passes their questions to Kim, records her answers and wakes the two with them. |
-| 50 · Cross-harness conversation | One text around three pictures: the orchestrator's record of six turns beside the two harnesses' sessions; turn by turn, who was asked, what the prompt carried, its size and each harness's cursor; the three prompts a question can become, with the example's turns | The optional Run trace plays the six turns, each sent on by the orchestrator, which writes the fifth question out for Codex, and shows what each session holds beside the record. |
-| 51 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorized answer that passes only the search split is rejected on held-out tasks. |
-| 52 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
-| 53 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall, with the grid's feature map apart from the floor and the same grid on other axes; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
-| 54 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a lookup of the grader's answers and an edit to its task file fail where the sandbox hides it. |
+| 34 · Always-on agents | What wakes the agent and what stops it; after the idea to keep, the article's parts in this runtime and how other products run an agent with no one at the keyboard | A time axis: a tick, a finished receipt reader, a receipt that arrives during a turn and waits, and the next tick wake four turns, never two at once. |
+| 40 · Workspace layers | The first fix's diff, which deletes a row and is discarded; the second fix's report, its copy in the upper layer and the diff that is committed; lower layer, upper layer, discard and commit; after the idea to keep, six ways to keep an agent's changes apart | The optional Run trace discards a wrong fix and commits the right one; with run_command the change bypasses the layer. |
+| 41 · Evaluation | The example's three tasks, of which the page follows add-nested; the task, its three trial outcomes and the scored denominator, and why the standard error needs several tasks; in the notes, a run at its limit and a lost connection left unscored | The optional film changes the third trial to a connection error or an exhausted budget. |
+| 42 · Outcomes | The task and its two checks, before the figure; a clean starting folder, the grading rule and the record each trial keeps; six trials, five not passed, told apart by their records | A flow figure: the answer passes its text check before the grader inspects the folder. |
+| 43 · Resolved | A task as an instance: the issue, the snapshot, the hidden tests and the gold patch; the two drafts of the task and the two graders, named before the figure; four agents and what each grader made of them; at its end, after its idea, five coding benchmarks, what went wrong with how each graded and what fixed it | A time axis: the task checked before its trials, a patch graded on a fresh copy, a cheat that a grader in the workspace passes and the clean one fails, and one only an audit of the diff catches. |
+| 44 · Final state | The two tasks, then the evaluation, the getter, the grader and its checks, named before the figure; the scores of the null agents and a shortcut; at its end, after its idea, a checklist for reading a headline score, of the questions this page's own numbers answer, and OSWorld, τ-bench and AndroidWorld side by side. The chapter keeps the rest of the checklist | A flow figure: the trial's amounts drawn, the agent's moves, the folder read back as JSON and checked, and the infeasible task answered without a change. |
+| 47 · Harness as a worker | You above an orchestrator, drawn as an agent with a row for its Tools and what they do, over three workers, each a harness in a directory; one turn of Codex in two lanes, the prompt and command the orchestrator starts it with and the events the process reports, with the next turn's resume command under it; five ways a turn ends on one scale of time; at its end, after its idea, four ways to drive a harness side by side | The optional Run trace plays the example's six turns on one session. |
+| 48-a · Parallel workers | The first part of the unit Split and Merge, which the merge queue ends. One text around three pictures: three tasks as git draws their branches, each with the directory and test it may write; the three over time in two slots; what git lists after a turn beside what the task allows; then the idea to keep, with no notes | The optional Run trace starts from what Kim says to the orchestrator and its one tool call, then starts, sends back and commits the three tasks, and ends with the orchestrator's answer. |
+| 48-b · Merge queue | One text around two pictures: July's rows against the three branches' totals, each passing alone and failing merged; then the three branches at the queue's stations over two tries; then the idea to keep, with no notes | The optional Run trace starts from Kim's “Merge them.” and the orchestrator's call, and takes the three branches through the queue: one rejected by the reviewer, one stopped by the check on the merge. |
+| 49 · Ask and wake | One text around three pictures: a question's way from a worker to a person and back, with the example's words; the one command as an MCP tool and as a program, writing one file; three tasks over time in one slot, two of them parked; then the idea to keep, with no notes | The optional Run trace parks two workers; the orchestrator passes their questions to Kim, records her answers and wakes the two with them. |
+| 50 · Cross-harness conversation | One text around three pictures: the orchestrator's record of six turns beside the two harnesses' sessions; turn by turn, who was asked, what the prompt carried, its size and each harness's cursor; the three prompts a question can become, with the example's turns; then the idea to keep, with no notes | The optional Run trace plays the six turns, each sent on by the orchestrator, which writes the fifth question out for Codex, and shows what each session holds beside the record. |
+| 51 · Optimize the prompt | What may change and what decides, the lineage among them, before the figure; the lineage file; at its end, after its idea, how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorized answer that passes only the search split is rejected on held-out tasks. |
+| 52 · Skills from experience | Why a drafted skill needs a gate, from SkillsBench; a SKILL.md drafted from a graded run; what keeps a bad skill out, before the figure that plays it | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
+| 53 · Evolve a program | The task and its score, the lower bound over the uploads used, and the rule the model may change, before the figure; one request and its candidate, with what a candidate is; after the figure, a loose grader beside the hardened one and the two searches compared by tokens; at its end, after its idea, AlphaEvolve's four parts in this runtime. MAP-Elites, the other systems and research agents are in the chapter | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
+| 54 · An agent that edits itself | The tool that changes and its score, and what a candidate and a round are, before the figure; at its end, after its idea, which claims of recursive self-improvement hold up | An archive tree grows: candidates edit a copy of the agent's tool, and a lookup of the grader's answers and an edit to its task file fail where the sandbox hides it. |
 
 The Orchestration lessons are written as sections with a still picture each, a **sketch**
 (`book/learn/sketches.mjs`): a heading and the line beside it, a sentence or two that leads to the picture, the
@@ -645,14 +640,14 @@ and after it. Every value in a sketch is its example's, and `tests/book_sketches
 example's pinned output.
 
 A lesson's title is its topic. The line under it, its summary, is one plain
-sentence with its stop, short enough to stand on one line beside the title: what
+sentence with its stop, short enough to stand on one line under the title: what
 the part does or what the lesson shows. It names no example, which a reader could
 not place before the lesson and would take for the whole of it.
 
 | Lesson | What the lesson makes visible |
 | --- | --- |
 | Message History | Only included messages provide conversation evidence |
-| System Prompt | General instructions apply across turns; a new user question does not replace them |
+| System Prompt | General instructions hold in every request; a new user question does not replace them |
 | Tools & Execution | A structured proposal is separate from handler execution |
 | The Agent Loop | Tool results feed another request; the final turn cannot execute pending calls |
 | Streaming | Display fragments do not establish a validated response or a completed effect |
@@ -682,13 +677,13 @@ not place before the lesson and would take for the whole of it.
 | Agent Coordination | Bound identities, isolated drafts and revision checks protect shared results |
 | Agent Teams | Mail waits for the recipient's next request; the lead hears each run that ends |
 | Evaluation | At-least-one success differs from consistent success; errors remain visible |
-| Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
+| Outcomes | Grade actual outcomes, and read each failed trial's cause in its record |
 | Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
 | Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and the model answers once a run exits with 0 |
-| Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output; all of a long output in a file the cut names |
+| Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output; all of a long output in a file the marker at the cut names |
 | Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
-| Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
-| Tracing | A span is saved before its work, under its parent; a restarted worker joins the same trace |
+| Shared Budget | One run's budget first, with the Outcomes example's numbers; then one allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
+| Tracing | A span is saved before its work, under its parent; a restarted process joins the same trace |
 
 ## Keep the teaching model honest
 

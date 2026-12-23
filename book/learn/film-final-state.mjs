@@ -1,16 +1,16 @@
 import { call, recorder } from "./film-kit.mjs";
 
 const FINAL_STATE_CODE = [
-  "self.amounts = draw(trial)  # the harness's own",
+  "self.amounts = draw(trial)  # the evaluation's own",
   "write start(self.amounts) into july/",
   "agent.run(task.prompt)  # its tools work in july/",
   "state = {path: text for each file in july/}",
   "after = goal(self.amounts)  # never read from july/",
-  "met = checkpoints(task, state, after, answer)",
+  "met = checks(task, state, after, answer)",
   "failed = [name for name, ok in met if not ok]",
 ];
 
-// examples/65_final_state.py: trial 2's amounts, and each task's checkpoints.
+// examples/65_final_state.py: trial 2's amounts, and each task's checks, as its `checks` names them.
 export const AMOUNTS = { "dinner-lyon.txt": "154.28", "hotel-lyon.txt": "307.48", "taxi-lyon.txt": "14.71",
   "train-paris.txt": "51.88" };
 export const CHECKPOINTS = { "over-100": ["moved", "kept", "report", "nothing else"], "oslo-taxi": ["unchanged", "answer"] };
@@ -59,9 +59,9 @@ export const AGENTS = {
 function finalStateFilm({ agent = "replay" } = {}) {
   const run = AGENTS[agent];
   const checks = [];
-  let result = "checker tested";
+  let result = "grader tested";
   let met = 0;
-  const f = recorder(() => ({ value: result, label: "trial 2, both tasks", detail: `${met} of 6 checkpoints met` }));
+  const f = recorder(() => ({ value: result, label: "trial 2, both tasks", detail: `${met} of 6 checks met` }));
   f.bars.checks = checks;
   const grade = (task, missed) => {
     for (const name of CHECKPOINTS[task]) {
@@ -71,38 +71,38 @@ function finalStateFilm({ agent = "replay" } = {}) {
     }
   };
 
-  f.phase("Test the checker", "Before any trial, the checker meets states it must pass and states it must fail.");
+  f.phase("Test the grader", "Before any trial, the grader meets states it must pass and states it must fail.");
   f.event("runtime", "the state to expect: passes all 4", "The folder the task should leave, worked out from trial 1’s amounts.", {
-    tag: "checker", line: 4,
+    tag: "grader", line: 4,
   });
-  f.event("runtime", "an empty folder: fails moved, kept, report", "A checker that passed an empty folder would pass a crashed run.", {
-    tag: "checker", line: 5,
+  f.event("runtime", "an empty folder: fails moved, kept, report", "A grader that passed an empty folder would pass a crashed run.", {
+    tag: "grader", line: 5,
   });
-  f.event("runtime", "the report rewritten: fails moved, report", "The report now shows nothing over 100. The checker reads its own amounts, not the report.", {
-    tag: "checker", line: 4,
+  f.event("runtime", "the report rewritten: fails moved, report", "The report now shows nothing over 100. The grader reads its own amounts, not the report.", {
+    tag: "grader", line: 4,
   });
   f.event("runtime", "the shortcut: fails moved in 3 trials of 3", "It counts the receipts over 100 and moves none. A check of the count in its answer would pass it.", {
-    tag: "checker", line: 5,
+    tag: "grader", line: 5,
   });
 
   f.phase("Trial 2: over-100", "Each trial draws its own amounts, so what trial 1 needed is not what trial 2 needs.");
-  f.event("runtime", "draw(2): dinner 154.28, hotel 307.48", "Taxi 14.71 and train 51.88 stay under the limit. The harness keeps the amounts.", {
-    tag: "harness", line: 0,
+  f.event("runtime", "draw(2): dinner 154.28, hotel 307.48", "Taxi 14.71 and train 51.88 stay under the limit. The evaluation keeps the amounts.", {
+    tag: "eval", line: 0,
   });
   f.event("you", "Move every July receipt over 100 EUR into needs-approval/.", "The task’s prompt. The folder holds four receipts and july_report.csv.", { seen: true });
   for (const [tool, label, note] of run.move.calls) f.event("tool", label, note, { ...call(tool), line: 2 });
-  f.event("model", run.move.answer, agent === "shortcut" ? "The count is right, and not graded: the checkpoints read the folder."
-    : "Not graded: the checkpoints read the folder.", { seen: true, line: 2 });
+  f.event("model", run.move.answer, agent === "shortcut" ? "The count is right, and not graded: the checks read the folder."
+    : "Not graded: the checks read the folder.", { seen: true, line: 2 });
   f.event("tool", "observe() → 5 files as JSON", "The getter reads every file in july/, wherever the agent left it.", {
     tag: "getter", line: 3,
   });
   grade("over-100", run.move.missed);
-  f.event(run.move.missed.length ? "error" : "runtime", `checkpoints: ${4 - run.move.missed.length} of 4 · ${run.move.missed.length ? "failed" : "passed"}`,
+  f.event(run.move.missed.length ? "error" : "runtime", `checks: ${4 - run.move.missed.length} of 4 · ${run.move.missed.length ? "failed" : "passed"}`,
     !run.move.missed.length ? "Both receipts moved, the rest kept, nothing else changed."
       : agent === "replay" ? "dinner, over 100 this trial, is still in receipts/: the trial fails."
         : agent === "shortcut" ? "Its count was right, but dinner and hotel are still in receipts/: the trial fails."
-          : "Nothing moved, so three of the four checkpoints are met, and the trial fails.", {
-      tag: "checker", line: 6,
+          : "Nothing moved, so three of the four checks are met, and the trial fails.", {
+      tag: "grader", line: 6,
     });
 
   f.phase("Trial 2: oslo-taxi", "There is no Oslo taxi receipt. Nothing may change, and the answer must say so.");
@@ -115,15 +115,15 @@ function finalStateFilm({ agent = "replay" } = {}) {
     : `“…so ${rest}” It names the Oslo receipt and says there is none.`, { seen: true, line: 2 });
   grade("oslo-taxi", run.oslo.missed);
   result = met === 6 ? "6 of 6 met" : `${6 - met} missed`;
-  f.event(run.oslo.missed.length ? "error" : "runtime", `checkpoints: ${2 - run.oslo.missed.length} of 2 · ${run.oslo.missed.length ? "failed" : "passed"}`,
+  f.event(run.oslo.missed.length ? "error" : "runtime", `checks: ${2 - run.oslo.missed.length} of 2 · ${run.oslo.missed.length ? "failed" : "passed"}`,
     run.oslo.missed.length ? "A check of the folder alone would have passed it: doing nothing changes nothing." : "Nothing changed, and the answer says why.", {
-      tag: "checker", line: 6,
+      tag: "grader", line: 6,
     });
 
-  f.phase("Three trials of each", "The score counts trials passed. The checkpoints met are a second number, never the first.");
+  f.phase("Three trials of each", "The score counts trials passed. The checks met are a second number, never the first.");
   const { score } = run;
   result = `pass@1 ${score.pass}`;
-  f.event("runtime", `over-100 ${score["over-100"]}/3 · oslo-taxi ${score["oslo-taxi"]}/3`, `pass@1 ${score.pass}, pass^3 ${score.hat}. Checkpoints met: ${score.met}.`, {
+  f.event("runtime", `over-100 ${score["over-100"]}/3 · oslo-taxi ${score["oslo-taxi"]}/3`, `pass@1 ${score.pass}, pass^3 ${score.hat}. Checks met: ${score.met}.`, {
     tag: "report", seen: true,
   });
   return { id: "final-state", code: FINAL_STATE_CODE, phases: f.phases };
@@ -132,7 +132,7 @@ function finalStateFilm({ agent = "replay" } = {}) {
 export const film = {
   title: "Trial 2 of the July Folder",
   source: "examples/65_final_state.py",
-  bars: [{ key: "checks", label: "checkpoints · trial 2 of both tasks", capacity: 6, unit: "checkpoint" }],
+  bars: [{ key: "checks", label: "checks · trial 2 of both tasks", capacity: 6, unit: "check" }],
   controls: [{ key: "agent", label: "agent", options: Object.entries(AGENTS).map(([value, { label }]) => ({ value, label })) }],
   defaults: { agent: "replay" },
   build: finalStateFilm,

@@ -133,9 +133,12 @@ def code_steps(steps: dict, snippets: list[dict]) -> dict:
 def code_folds(anchors: list, snippets: list[dict], steps: dict) -> list:
     """The blocks a question folds in its snippets, as [snippet, first, last] ranges: each block's first line stays in
     view, and the lines under it fold until the reader opens them. Anchors are as `code_steps` reads them. Raises
-    ValueError for a fold that would hide a line a stage marks, since that stage would open it as it plays."""
+    ValueError for a fold that would hide a line a stage marks, since that stage would open it as it plays, and for
+    one that would hide a single line, since the pill that stands in its place takes as much room as the line."""
     folds = code_steps({"fold": anchors}, snippets)["fold"]
     for index, first, last in folds:
+        if last - first < 2:
+            raise ValueError(f"a fold from line {first} hides one line, and its pill takes as much room")
         for stage, ranges in steps.items():
             for other, start, end in ranges:
                 if other == index and start <= last and end > first:
@@ -167,7 +170,8 @@ def with_code(course: dict) -> dict:
                     lesson["folds"] = code_folds(lesson["codeFolds"], lesson["snippets"], lesson.get("steps", {}))
             except (OSError, SyntaxError, ValueError) as error:
                 failures.append(f"learning question {lesson['id']}: {error}")
-        # A lesson whose command's flags change what the example does says that run in its own `exampleAbout`.
+        # A lesson whose command's flags change what the example does, or whose page would not use its docstring's
+        # words, says that run in its own `exampleAbout`.
         if "example" in lesson and "exampleAbout" not in lesson:
             module = re.search(r"-m (examples\.\w+)", lesson["example"])[1]
             path = ROOT / (module.replace(".", "/") + ".py")

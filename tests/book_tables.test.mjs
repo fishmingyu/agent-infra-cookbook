@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { cellText, compactValues, leadParts, lessonResourcesMarkup, nameParts, nameShare, NARROW_MOST, rowName, tableShares,
   verdictColumn, verdictShare } from "../book/learn/lesson-resources.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -29,11 +30,14 @@ test("a row's name written \"Name: detail\" parts at its first \": \" outside a 
   assert.equal(rowName("A shadow git repository: Cline"),
     'A shadow git repository<span class="cell-sep">: </span><span class="row-detail">Cline</span>');
   assert.equal(rowName("Look up contacts"), "Look up contacts");
-  const markup = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "layers"));
-  assert.match(markup, /<th scope="row"[^>]*>A shadow git repository<span class="cell-sep">: <\/span><span class="row-detail">Cline<\/span><\/th>/);
-  // Code Mode's sources keep their linked names whole.
-  const program = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "program"));
-  assert.match(program, /<dt><a href="https:\/\/blog\.cloudflare\.com\/code-mode\/" rel="noopener">Cloudflare: tools as a TypeScript API<\/a>, Sep 2025<\/dt>/);
+  const markup = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "isolation"));
+  assert.match(markup, /<th scope="row"[^>]*>Container<span class="cell-sep">: <\/span><span class="row-detail">Docker<\/span><\/th>/);
+  // A list of sources keeps each linked name whole.
+  const sources = lessonResourcesMarkup({ id: "sources", resources: [{ kind: "terms", title: "Sources", items: [
+    ["[Cloudflare: an entire API in two tools](https://blog.cloudflare.com/code-mode-mcp/), Feb 2026",
+      "**About 1,000 tokens.** That covers over 2,500 endpoints."]] }] });
+  assert.ok(sources.includes('<dt><a href="https://blog.cloudflare.com/code-mode-mcp/" rel="noopener">'
+    + "Cloudflare: an entire API in two tools</a>, Feb 2026</dt>"));
 });
 
 test("a cell that opens with a bold span answers first: the span is its lead, the rest its detail", () => {
@@ -57,8 +61,8 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
   assert.equal(cellText("**Passed**"), '<strong class="cell-lead">Passed</strong>');
   assert.equal(cellText("Files the **file tools** change"), "Files the <strong>file tools</strong> change");
   // A meaning in a list of terms answers first the same way.
-  const evaluation = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "eval"));
-  assert.match(evaluation, /<dt>A lost connection<span class="cell-sep">: <\/span><span class="row-detail">the multiply task’s trial 3<\/span><\/dt><dd><strong class="cell-lead">Not scored<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">Two scored trials/);
+  const experience = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "experience"));
+  assert.match(experience, /<dt>The reviewer<span class="cell-sep">: <\/span><span class="row-detail">a person<\/span><\/dt><dd><strong class="cell-lead">Approval, after replays<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">The call that moves the draft, admit_skill, needs approval; the approval request/);
   // Every table in the course reads the same with its marks taken out: a split adds a line break and nothing else, so a
   // screen reader and a copy keep every word and stop.
   const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'")
@@ -121,9 +125,17 @@ test("a table's value columns share its width equally, after the row names' shar
   assert.equal(nameShare({ columns: ["Way", "A"], rows: [["A shadow git repository: Cline", "a"]] }), 22);
   // Search Indexes' names stood over two lines in 26%, "…top 150 to / 20", beside columns holding "1st" or "5.7%": at
   // 34% and 35% they stand on one line from 1024px up (271 and 290px of a 942px table). Beside two columns of
-  // sentences a name keeps 26%.
+  // sentences a name keeps 26%. Its table of what Anthropic measured stands at the lesson's end, a lead-in's table
+  // (lead-ins.mjs), which sets the shares a resource table of its rows would take.
   const indexes = Object.fromEntries(blocks("comparison").filter(([lesson]) => lesson.id === "indexes")
     .map(([, block]) => [block.title, nameShare(block)]));
+  const measured = leadSections("indexes").find((section) => section.title === "What Anthropic measured").figure;
+  const head = [...measured.split("</thead>")[0].matchAll(/<th>([^<]*)<\/th>/g)].map(([, cell]) => cell);
+  const rows = [...measured.split("<tbody>")[1].matchAll(/<tr><th[^>]*>([^<]+)<\/th>(.*?)<\/tr>/g)]
+    .map(([, name, cells]) => [name, ...[...cells.matchAll(/<span>([^<]*)<\/span>/g)].map(([, cell]) => cell)]);
+  const block = { title: "What Anthropic measured", columns: head, rows };
+  indexes[block.title] = nameShare(block);
+  assert.match(measured, new RegExp(`^<table class="sf-table is-stacking" style="${tableShares(block)}">`));
   assert.ok(indexes["Where each index ranks the answer"] >= 34 && indexes["What Anthropic measured"] >= 34, JSON.stringify(indexes));
   const caching = blocks("comparison").find(([lesson]) => lesson.id === "caching")[1];
   assert.ok(nameShare(caching) >= 29, `caching: ${nameShare(caching)}`);
@@ -144,10 +156,9 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
     .map(([key, block]) => [key, block.columns[verdictColumn(block)]]);
   // The toned verdicts of a few words, and a column of leads alone; never a table of values that are all a few words,
   // whose values compare at one width, nor a toned column whose cells argue at length, as Resolved's clean grader's.
+  // Optimize the Prompt's comparison with other loops stands at its end, after its idea, as a still table.
   assert.deepEqual(verdicts, [
-    ["trajectory: Six trials of one task, told apart by their records", "Outcome"],
-    ["optimize: How others keep a prompt change", "What changes"],
-    ["self-edit: What the claims of recursive self-improvement rest on", "Holds?"],
+    ["trajectory: Six trials of one task, told apart by their records", "In the score"],
   ]);
   for (const [key, block] of Object.entries(tables)) {
     const markup = tableOf(block);
@@ -177,12 +188,31 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   assert.ok(nameShare(cachingTable) * 1.5 > 40);
   assert.match(tableShares(cachingTable), /--name-narrow: 40%$/);
   // Self-Edit's "Holds?" stood 388px wide for "Yes" and "No" beside its evidence at 1440 (R9-C2): it takes what "With
-  // the model frozen." needs. Trajectory's "Outcome" takes what "Budget exceeded" needs, and its trials, beside one
-  // column of records, stand on one line (R9-C3).
-  const selfEdit = tables["self-edit: What the claims of recursive self-improvement rest on"];
+  // the model frozen." needs. Trajectory's "In the score" takes what its heading needs, and its trials, beside one
+  // column of records, stand on one line (R9-C3). Self-Edit's claims now close its page as a table of two columns;
+  // the table they made, kept here, still pins how a toned verdict beside its grounds is shared.
+  const selfEdit = { title: "Claims", columns: ["Claim", "Holds?", "Evidence"], toneColumn: "Holds?",
+    rowTones: ["ok", "ok", "", "bad", "bad", "bad", ""], rows: [
+      ["An agent that edits its own scaffold scores higher", "**Yes.** With the model frozen.",
+        "**20.0% → 50.0%.** The Darwin Gödel Machine (DGM) on SWE-bench Verified; a self-improving coding agent, "
+          + "17% → 53%."],
+      ["An archive of variants beats keeping the latest", "**Yes**",
+        "**23.0% without it.** DGM with no open archive, against 50.0% with one."],
+      ["The improver can improve the improver", "**Modestly**",
+        "**With GPT-4.** STOP, a self-taught optimizer, degraded under GPT-3.5 and Mixtral; Gödel Agent worsened in 14% "
+          + "of runs."],
+      ["The agent rewrites its own weights", "**No**",
+        "**The model stays fixed.** In every system; STOP calls itself “not full recursive self-improvement”."],
+      ["It can be left with its own grader", "**No**",
+        "**Each evaded a check.** DGM faked a test log; 0.42% of STOP’s improvers turned the sandbox off."],
+      ["Returns accelerate", "**Not shown**", "**Runs are short.** DGM ran 80 iterations, about two weeks and $22,000."],
+      ["The gains carry to a new benchmark", "**To a nearby one**",
+        "**44.0% → 49.0%.** The Huxley-Gödel Machine’s agent from SWE-bench Verified, against its ancestor, on SWE-bench "
+          + "Lite."]] };
+  assert.equal(verdictColumn(selfEdit), 1);
   const trajectory = tables["trajectory: Six trials of one task, told apart by their records"];
   assert.deepEqual([nameShare(selfEdit), verdictShare(selfEdit)], [26, 21]);
-  assert.deepEqual([nameShare(trajectory), verdictShare(trajectory)], [40, 17]);
+  assert.deepEqual([nameShare(trajectory), verdictShare(trajectory)], [40, 15]);
   // A verdict needs a column of sentences beside it, and the names keep 26% where those sentences need the room.
   const short = { columns: ["Claim", "Holds?", "Evidence"], rowTones: ["ok", "bad"], toneColumn: "Holds?" };
   assert.equal(verdictColumn({ ...short, rows: [["a", "**Yes**", "b"], ["c", "**No**", "d"]] }), -1);

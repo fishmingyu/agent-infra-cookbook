@@ -63,16 +63,16 @@ function schedule(id, spec, cell) {
           ${item.rows.map(lane).join("")}
         </div>`).join("") : id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
         <div class="schedule-group">
-          ${name("One Child", "multi")}
+          ${name("One at a time", "multi")}
           ${lane(0)}${lane(6)}
         </div>
         <div class="schedule-group">
-          ${name("Two Children", "multi")}
+          ${name("Two children", "multi")}
           ${lane(1)}${lane(2)}${lane(3)}
         </div>
         <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>
         <div class="schedule-group">
-          ${name("Without Waiting", "multi")}
+          ${name("Without waiting", "multi")}
           ${lane(7)}${lane(4)}${lane(5)}
         </div>` : id === "swarm" ? `
         ${lane(0)}
@@ -105,7 +105,7 @@ const changing = (detail, status) => `<span class="diagram-detail">${escape(deta
   <span class="diagram-status"><span>${escape(status)}</span></span>`;
 const revealed = (def, state) => `data-cell="${def.id}" data-tone="${state.tone}" data-reveal aria-hidden="${state.tone === "idle"}"`;
 
-// A row's code wraps where code may (codeBreaks), as `expense(` / `member="ada")`, never inside a name; prose as prose.
+// A row's code wraps where code may (codeBreaks), as `expense(` / `member="eli")`, never inside a name; prose as prose.
 const codeText = (def) => def.prose ? escape(def.title) : codeBreaks(escape(def.title));
 
 // Programmatic Tools: the same total two ways, each a Tools box over a Context box. A Context row says who wrote it;
@@ -139,7 +139,7 @@ function programScene(_id, spec, _cell, item) {
         ${ids.filter(c => c.role).map(c => row(c.id)).join("")}</div>
     </section>`;
   };
-  return `<div class="diagram-program">${way("l", "One Call at a Time")}${way("r", "One Program")}</div>`;
+  return `<div class="diagram-program">${way("l", "One call at a time")}${way("r", "One program")}</div>`;
 }
 
 // Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its
@@ -251,9 +251,9 @@ function versionTree(_id, spec, _cell, item) {
 // Code breaks after a slash or an underscore, where a path or a name parts, before it breaks inside a word.
 const breakable = text => escape(text).replace(/([/_])/g, "$1<wbr>");
 
-// Isolation Levels: four levels side by side, from the one that shares most with the host, under the page whose order
-// they run. Each level is the command's lines over the walls between it and the host's kernel, outward; the host's
-// kernel runs along the foot, under all four, and what a way out needs stands under it. Like the places of Agent Teams,
+// Isolation Levels: four levels side by side, from the one that shares most with the machine, under the page whose
+// order they run. Each level is the command's lines over the walls between it and the machine's kernel, outward; the
+// machine's kernel runs along the foot, under all four, and what a way out needs stands under it. Like the places of Agent Teams,
 // nothing joins them: an attempt travels from its line to where it stops. Every line, output and way out holds its
 // room unseen until its frame, so nothing moves as they appear.
 function isolationScene(_id, spec, _cell, item) {
@@ -294,7 +294,7 @@ function isolationScene(_id, spec, _cell, item) {
   return `<div class="diagram-isolation">
     ${place(page, "iso-page", `${name(page.title)}<span class="iso-what">${escape(page.what)}</span>`)}
     <div class="iso-levels">
-      <div class="iso-host"><span>Host Kernel · ${escape(spec.kernel)}</span></div>
+      <div class="iso-host"><span>Machine’s Kernel · ${escape(spec.kernel)}</span></div>
       ${of("head").map(level).join("")}
     </div>
   </div>`;
@@ -311,7 +311,7 @@ const scenes = {
   "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
-      ${name("Quarter Coverage", "tools")}
+      ${name("The Two Reads", "tools")}
       ${cell("source-a", { variant: "plan-source", coverage: true })}${cell("source-b", { variant: "plan-source", coverage: true })}
     </div>
     ${cell("compare", { variant: "plan-comparison" })}
@@ -329,7 +329,9 @@ export function lessonDiagramScene(id, spec, state, stage) {
   const byId = new Map(spec.cells.map(item => [item.id, item]));
   const cell = (key, options = {}) => datum(byId.get(key), state.cells[key], options);
   const item = key => [byId.get(key), state.cells[key]];
-  return `<div class="diagram-scene" data-frame="${state.position}" data-stage="${stage}" data-settled="true">
+  // A schedule's scene is as wide as its units of time (`--columns`, lesson-diagrams.css).
+  const columns = scenes[id] === schedule ? ` style="--columns:${spec.columns}"` : "";
+  return `<div class="diagram-scene"${columns} data-frame="${state.position}" data-stage="${stage}" data-settled="true">
     ${scenes[id](id, spec, cell, item)}
     ${spec.links ? dependencyPaths(id, spec.links) : ""}
     <div class="diagram-motions" aria-hidden="true"></div>

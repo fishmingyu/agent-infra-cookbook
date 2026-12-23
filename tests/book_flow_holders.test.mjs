@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -39,7 +40,15 @@ test("the figures of state holders say each step in one sentence, and mark a pro
   assert.deepEqual(tags("trajectory"), []);
   assert.deepEqual(tags("budget"), ["problem", "fix"]);
   assert.deepEqual(tags("tracing"), ["problem", "fix"]);
-  for (const id of CODING.filter((id) => id !== "testloop")) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  for (const id of CODING.filter((id) => !["testloop", "checkpoints"].includes(id))) {
+    assert.deepEqual(tags(id), ["problem", "fix"], id);
+  }
+  // In Checkpoints a second change to the file adds no copy, as it should: the problem starts at the edit that breaks
+  // the export and stands while the copy, still as checkpoint 1 found it, is shown; the fix is the restore.
+  assert.deepEqual(tags("checkpoints"), ["fix"]);
+  const broken = frames("checkpoints").filter((state) => state.stage === "A broken edit");
+  assert.deepEqual(broken.map((state) => state.tag), ["", "", "problem", "problem"]);
+  assert.match(broken[2].caption, /^Edit 2 breaks the export/);
   // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
   // failure the run finds.
   assert.deepEqual(tags("testloop"), ["fix"]);
@@ -78,7 +87,7 @@ test("a worker and the one that replaces it share a place, so one of them is dra
     frames(id).forEach((state, n) => {
       const drawn = ["worker-a", "worker-b"].filter((part) => !state.hide.includes(part));
       // In Tracing the place stands empty while the host recovers the input, which no worker runs (R10-E2).
-      const host = id === "tracing" && state.caption.startsWith("The host recovers");
+      const host = id === "tracing" && state.caption.startsWith("The host queues");
       assert.equal(drawn.length, host ? 0 : 1, `${id} frame ${n}: ${drawn.join(", ")}`);
     });
   }
@@ -90,7 +99,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"));
   const [x, , w] = box(figure, "worker-a");
   for (const part of ["store", "outside"]) assert.ok(box(figure, part)[0] > x + w, part);
-  assert.ok(figure.includes(">Worker A<") && figure.includes(">Worker B<"));
+  assert.ok(figure.includes(">Process A<") && figure.includes(">Process B<"));
   assert.ok(/class="flow-part is-top is-outside" data-part="outside"/.test(figure));
   // A trial runs in the caller's process, beside the grader, so Outcomes draws no process.
   assert.ok(!flowMarkup("trajectory").includes("process") && !flowMarkup("trajectory").includes("is-frame"));
@@ -128,6 +137,17 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
 });
 
+test("the Session gets a call only with its result, which is why the journal is what a new process reads", () => {
+  const terms = lesson("durable").resources.find((block) => block.title === "What each place knows after a crash");
+  const [session, journal] = terms.items.map(([, meaning]) => meaning);
+  assert.match(session, /A reply’s calls are saved here once all have results, so a crash midway leaves none\./);
+  // The call is saved first, before it runs, and then each attempt, which the page names as one start of its tool.
+  assert.match(journal, /It saves the call first, then each \*\*attempt\*\* \(one start of its tool\), then the result\./);
+  const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
+  assert.match(source, /Only complete batches enter conversation history\./);
+  assert.match(source, /reruns only if its tool was replay-safe both at admission and now/);
+});
+
 test("the keyed replay carries the operation ID from attempt 1, as examples/16_durable.py's call does", () => {
   // The example's model calls record_order once, with its key, so the first write stores the order under it.
   const offline = readFileSync(new URL("../examples/_offline.py", import.meta.url), "utf8");
@@ -145,9 +165,13 @@ test("the keyed replay carries the operation ID from attempt 1, as examples/16_d
   }
   const sent = replay.findIndex((state) => state.things.keyed.show);
   assert.ok(sent > 0, "the key is on the call before attempt 2 sends it");
-  assert.match(replay[sent].caption, /^Attempt 2 sends the same operation ID\.$/);
+  // The replay's first frame says what the ID is, a name for the one write, which the order system shows kept with
+  // the order, before attempt 2 runs and sends it.
+  assert.match(replay[0].caption, /attempt 1 sent an operation ID, a name for this write\.$/);
+  assert.equal(sent, 1);
+  assert.match(replay[sent].caption, /^The tool is still safe to repeat: attempt 2 sends the same operation ID\.$/);
   const found = replay.find((state) => state.things.firstKeyed.is === "is-landed");
-  assert.match(found.caption, /^The order system finds order 41 under it/);
+  assert.match(found.caption, /^The order system finds order 41 under that ID/);
   // Before the replay no call carries a key, so the unkeyed repeat is the problem the key fixes.
   for (const state of frames("durable").filter((state) => state.stage !== "Repeat, with an ID"))
     assert.ok(!state.things.callKeyed.show && !state.things.firstKeyed.show, state.caption);
@@ -155,7 +179,7 @@ test("the keyed replay carries the operation ID from attempt 1, as examples/16_d
 
 test("a pending decision outlives the worker and binds to the call it is for", () => {
   const run = frames("approvals");
-  const stopped = atEnd("approvals", "Worker stops");
+  const stopped = atEnd("approvals", "Process stops");
   const resumed = atEnd("approvals", "Resume");
   for (const state of [stopped, resumed]) {
     assert.ok(state.things.pending.show && state.things.call.show, state.stage);
@@ -173,11 +197,23 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   const orderAt = run.findIndex((state) => state.things.order.show);
   assert.ok(approvedAt > 0 && orderAt > readAt && readAt > approvedAt);
   assert.ok(run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
-  // Order 41's result is saved before a second call is admitted, which then waits for a decision of its own.
+  // Both calls of the batch reach the journal in one step, as DurableSession.begin saves them, before any decision;
+  // order 99's decision is saved only once order 41's result is, and the run pauses on it.
+  const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
+  assert.match(source.slice(source.indexOf("    def begin(")), /^\s+self\._db\.executemany\("INSERT INTO durable_calls/m);
+  const savedAt = run.findIndex((state) => state.things.call99.show);
+  assert.ok(savedAt > 0 && run[savedAt].things.call.show && !run[savedAt - 1].things.call.show
+    && run[savedAt].active.includes("save") && !run[savedAt].things.pending.show);
   const resultAt = run.findIndex((state) => state.things.result41.show);
-  assert.ok(resultAt > orderAt && resultAt < run.findIndex((state) => state.things.call99.show));
+  const decidedAt = run.findIndex((state) => state.things.pending99.show);
+  assert.ok(resultAt > orderAt && decidedAt > resultAt && run.slice(savedAt).every((state) => state.things.call99.show));
+  // Kim is asked about order 99 once its decision is saved, and the run pauses only then, as it did for order 41.
+  const asked99 = run.findIndex((state) => state.things.asked99.show);
+  const paused99 = run.findIndex((state, n) => n > decidedAt && state.things.paused.show);
+  assert.ok(asked99 > decidedAt && run[asked99].active.includes("ask") && paused99 > asked99);
+  assert.match(run[asked99].caption, /^Kim is asked to review order 99\./);
   const last = run.at(-1);
-  assert.ok(last.things.pending99.show && last.things.approved.show);
+  assert.ok(last.things.pending99.show && last.things.paused.show && last.things.result41.show);
   assert.deepEqual([metric(last, "pending"), metric(last, "decision")], ["1", "approved ok"]);
 });
 
@@ -204,7 +240,7 @@ test("the board publishes a draft only against its own revision and keeps a refu
   assert.ok(refused.things.intro.show && !refused.things.appendix.show && refused.things.refused.show);
   assert.deepEqual(refused.things.boDraft.at, flowState("coordination", 0, 1).things.boDraft.at, "the draft is back with Bo");
   const done = frames("coordination").at(-1);
-  assert.deepEqual([metric(done, "revision"), metric(done, "ada"), metric(done, "bo")], ["2", "completed ok", "completed ok"]);
+  assert.deepEqual([metric(done, "revision"), metric(done, "lea"), metric(done, "bo")], ["2", "completed ok", "completed ok"]);
   assert.ok(done.things.intro.show && done.things.appendix.show && done.things.rev2.show && !done.things.rev1.show);
 });
 
@@ -224,14 +260,23 @@ test("a lesson with resources shows its flow figure in place of a diagram; subag
   // What reaches Context is the Programmatic Tools lesson's figure, not a disclosure under it.
   const program = lessonResourcesMarkup(lesson("program"));
   assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
-  // The figure says what a table beside it would: one call at a time against one program. The page's one table sets the
-  // program beside Code Mode, which the figure does not draw.
-  const tables = lesson("program").resources.filter((block) => block.kind === "comparison");
-  assert.deepEqual(tables.map((block) => block.title), ["This runtime’s program beside Code Mode"]);
-  assert.equal(program.split("resource-table").length - 1, 1);
-  // Subagents: the parent's request, alone or with two children, on one scale and with no window.
+  // The figure says what a table beside it would: one call at a time against one program, and the page sets no table
+  // between it and the code, nor after it: the chapter, under Go deeper, sets the program beside Code Mode, which the
+  // figure does not draw.
+  assert.ok(!lesson("program").resources.some((block) => block.kind === "comparison"));
+  assert.equal(program.split("resource-table").length - 1, 0);
+  assert.equal(leadIn("program", "end").split("<table").length - 1, 0);
+  // Subagents: the parent's request, alone or with two children, on one scale and with no window, after the figure
+  // that plays them, so the reader knows which reader the parent waits for. It is the last resource before the code:
+  // Anthropic's research system, set beside this runtime, stands at the lesson's end, after its idea, and names
+  // send_agent, as the notes do.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
-  const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf("data-lesson-diagram"));
+  assert.ok(subagents.indexOf("data-lesson-diagram") < subagents.indexOf('class="resource-context"'));
+  assert.equal(lesson("subagents").resources.at(-1).kind, "context");
+  const context = subagents.slice(subagents.indexOf('class="resource-context"'));
+  const research = leadIn("subagents", "end");
+  assert.ok(research.includes("<table") && research.includes("send_agent") && !leadIn("subagents", "before"));
+  assert.ok(lesson("subagents").concepts.some(({ text }) => text.includes("send_agent")));
   assert.equal(context.split('class="sf-bar-row"').length - 1, 4);
   assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
   const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");
@@ -336,7 +381,7 @@ test("in the figures of who holds state a pill at rest always stands inside a pa
   assert.equal(coordination[read].things.latest.at[1], lanes("coordination").fetch[1]);
   assert.ok(rests(coordination[read], "board"), "the Board reads the report");
   const answered = coordination.findIndex((state, n) => n > read && state.active.includes("bo-back"));
-  assert.ok(rests(coordination[answered], "bo"), "and answers Bo with it");
+  assert.ok(rests(coordination[answered], "bo"), "and returns it to Bo");
   // The app starts Bo's new run but hands on no revision: nothing rests in it.
   assert.ok(!coordination.some((state) => rests(state, "app")));
 });

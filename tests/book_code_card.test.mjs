@@ -159,7 +159,7 @@ test("a stage whose marked lines stand further apart than the box shows folds th
     steps: { One: [[0, 2, 2], [0, 35, 36]], Two: [[0, 5, 6]] } });
   // Line 3 stays with a pill that only One shows; 4 to 34 fold under it while One is marked. Two folds nothing.
   assert.equal((markup.match(/data-gaps="0:3"/g) ?? []).length, 31);
-  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0:3" hidden aria-expanded="false" aria-label="Show the 31 lines/);
+  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0:3" hidden style="--indent:4" aria-expanded="false" aria-label="Show the 31 lines/);
   assert.doesNotMatch(markup, /data-code-gap="1:/);
   assert.doesNotMatch(markup.match(/<button type="button" class="code-fold" data-code-gap[\s\S]*?<\/button>/)[0], />\s+</);
   // With their gaps folded, both stages' marked lines fit the box at once.
@@ -193,13 +193,22 @@ test("a stage whose marked lines stand further apart than the box shows folds th
 
 test("as the page opens, each code box stands at the first lines the figure's stage marks, without moving the page", () => {
   const card = readFileSync(new URL("../book/learn/code-card.mjs", import.meta.url), "utf8");
-  // On mount the stage the figure shows is marked and each snippet's box scrolls to it at once; as the figure moves
-  // on, smoothly. Only the box scrolls.
-  assert.match(card, /if \(figure\) mark\(figure\.dataset\.figureStage, "instant"\);/);
-  assert.match(card, /root\.addEventListener\("figure-stage", \(event\) => mark\(event\.detail\.name, "smooth"\)/);
+  // On mount the stage the figure shows is marked, and each snippet's box scrolls to it at once as the card's panels
+  // are first laid out, before they are painted; as the figure moves on, smoothly. Only the box scrolls.
+  assert.match(card, new RegExp(String.raw`if \(figure\) \{\n\s+mark\(figure\.dataset\.figureStage, false\);\n\s+` +
+    String.raw`const stop = laidOut\(card\.querySelector\("\.code-panels"\), \(\) => \{ ` +
+    String.raw`if \(marked !== null\) mark\(marked, "instant"\); \}\);`));
+  assert.match(card, new RegExp(String.raw`root\.addEventListener\("figure-stage", \(event\) => \{ ` +
+    String.raw`if \(card\.isConnected\) mark\(event\.detail\.name, "smooth"\); \}`));
+  assert.match(card, /if \(!scroll\) continue;\n\s+const block = snippet\.querySelector\("\.code-block"\);/);
   // It stops on the top of a line it can reach, so its upper edge never cuts a line through its letters (R5-04), and
   // the edge it holds more past fades over a line's height, so a mark in that band is not yet in view (showLines).
-  assert.match(card, /const to = showLines\(\{ top: first\.offsetTop, bottom: last\.offsetTop \+ last\.offsetHeight, tops,\s+at: block\.scrollTop, height: block\.clientHeight, max: block\.scrollHeight - block\.clientHeight,\s+fade: parseFloat\(getComputedStyle\(block\)\.getPropertyValue\("--fade"\)\) \|\| 0 \}\);\s+if \(scroll && to !== null\)\s+block\.scrollTo\(\{ top: to,/);
+  assert.match(card, new RegExp(String.raw`const to = showLines\(\{ top: first\.offsetTop, ` +
+    String.raw`bottom: last\.offsetTop \+ last\.offsetHeight, tops,\s+` +
+    String.raw`at: block\.scrollTop, height: block\.clientHeight, ` +
+    String.raw`max: block\.scrollHeight - block\.clientHeight,\s+` +
+    String.raw`fade: parseFloat\(getComputedStyle\(block\)\.getPropertyValue\("--fade"\)\) \|\| 0 \}\);\s+` +
+    String.raw`if \(to !== null\) block\.scrollTo\(\{ top: to,`));
   // Code scrolls sideways past a long line on a phone, and at 1024 in Updates & Expiry, Indexes, Retrieval and Caching:
   // the box fades each edge it holds more past, on both axes (R6C-01, ML6-01).
   assert.match(card, /\[\.\.\.card\.querySelectorAll\("\.code-block"\)\]\.map\(\(block\) => watchEdges\(block, "xy"\)\)/);
@@ -250,6 +259,43 @@ test("the Coding Agents, Outcomes and Evolve figures mark code at every stage th
   }
 });
 
+test("a Run tab whose example's docstring uses another lesson's words says the run in the page's own", () => {
+  // The examples call the process they stop a worker and Tracing's child a reader, as their code does; the book keeps
+  // "worker" for a process that runs a harness. Steering's docstring says "initial delivery", and the rollback that
+  // examples/50_workspace.py ends on is taught in Checkpoints, after Workspace Tools and Edit, Test, Fix.
+  for (const id of ["durable", "steering", "tracing", "workspace", "testloop"]) {
+    const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
+    assert.ok(about?.startsWith("Offline: ") && !/\bworker|\breader|delivery|rolled back/.test(about), id);
+  }
+  // Steering's tab tells the run in the order it goes: the stop and the reopened journal first, then the two inputs.
+  const steering = curriculum.lessons.find((entry) => entry.id === "steering").exampleAbout;
+  assert.ok(steering.indexOf("stops the run") < steering.indexOf("a steering message and a follow-up are queued"));
+  // On the page Kim reads each diff and decides; examples/59_workspace_layers.py prints each diff and decides for
+  // her, so the tab says the example stands in for her.
+  const layers = curriculum.lessons.find((entry) => entry.id === "layers").exampleAbout;
+  assert.ok(layers?.startsWith("Offline: ") && !/diff decides/.test(layers) && /stands in for Kim/.test(layers));
+  // examples/47_system_prompt.py calls the system prompt configuration, examples/06_session.py speaks of user
+  // requests and explicit failure recovery, and examples/37_branches.py names this page the Branches lesson and its
+  // later lines exploration branches and a paid summary: none of these words is on the pages, so each tab says its
+  // run in the page's own.
+  const own = { system: /configuration/, sessions: /user requests|failure recovery/,
+    branches: /Branches lesson|exploration|paid summary/ };
+  for (const [id, words] of Object.entries(own)) {
+    const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
+    assert.ok(about?.startsWith("Offline: ") && !words.test(about), id);
+  }
+  // examples/09_eval.py runs versioned tasks, which Evaluation never names; examples/64_resolved.py's task is shaped as
+  // SWE-bench's, and examples/65_final_state.py checks as OSWorld and τ-bench do: each page names those only in its
+  // notes. examples/62_evolve_program.py and examples/63_self_edit.py stop where no sandbox can hide the grader's
+  // files, which their pages say only in a row or a note, so their tabs say it.
+  const later = { eval: /version/i, resolved: /SWE-bench/, "final-state": /OSWorld|τ-bench/ };
+  for (const id of ["eval", "resolved", "final-state", "evolve", "self-edit"]) {
+    const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
+    assert.ok(about?.startsWith("Offline: ") && !(later[id] ?? /SWE-bench|OSWorld|τ-bench/).test(about), id);
+    if (["evolve", "self-edit"].includes(id)) assert.match(about, /bubblewrap or Seatbelt.*`--sandbox none`/, id);
+  }
+});
+
 // Every phase a film plays under any of its settings, one setting changed at a time.
 const filmPhases = (id) => [{}, ...(films[id].controls ?? []).flatMap((control) =>
   control.options.map((option) => ({ [control.key]: option.value })))]
@@ -276,7 +322,7 @@ test("a lesson folds the machinery its figure does not teach, each block under i
   // The docstring's fold and the lesson's, in order; a range of another snippet is not this one's.
   assert.deepEqual(snippetFolds(card.snippets[0], card.folds, 0), [[1, 4, true], [5, 7, false]]);
   const markup = codeCardMarkup(card);
-  assert.match(markup, /data-line="160">.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
+  assert.match(markup, /data-line="160">.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" style="--indent:8" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
   assert.deepEqual([...markup.matchAll(/data-line="(\d+)" data-folded="1"/g)].map((match) => Number(match[1])), [161, 162]);
   // Lines fold until the reader, or a stage that marks one, opens their block.
   const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
@@ -306,7 +352,7 @@ test("The Agent Loop marks what each request runs, and folds the rest, so a requ
   // Every request builds its request, sends it and checks for calls.
   for (const stage of Object.keys(loop.codeSteps))
     assert.match(said(stage), /self\._build\(run\).*self\._send\(run, request\).*calls = response\.tool_calls/);
-  assert.equal(loop.codeFolds.length, 4);
+  assert.equal(loop.codeFolds.length, 1);
 });
 
 test("no line of a code card carries two fold controls, whatever its lesson folds and its stages mark", () => {

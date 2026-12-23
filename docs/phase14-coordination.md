@@ -5,7 +5,7 @@ results.
 
 ## The question
 
-Ada published the report's introduction as revision 1. Bo drafted the appendix
+Lea published the report's introduction as revision 1. Bo drafted the appendix
 from the empty report and tries to publish against revision 0. Compare the
 refusal of that stale write with an explicit merge against the current revision.
 
@@ -18,30 +18,30 @@ uv run python -m examples.22_coordination
 ```
 
 ```text
-ada  claim_task intro: at revision 0, now 1
-ada  write_draft report.md: in ada's own folder
+lea  claim_task intro: at revision 0, now 1
+lea  write_draft report.md: in lea's own folder
 bo   claim_task appendix: at revision 0, now 1
 bo   write_draft report.md: in bo's own folder
-ada  publish_task intro from report revision 0: report now at revision 1
+lea  publish_task intro from report revision 0: report now at revision 1
 bo   publish_task appendix from report revision 0: refused: artifact conflict: read the newer revision with read_artifact and merge it
 task states: intro completed, appendix running
 bo   read_artifact report: revision 1: Introduction: July spending by category.
 bo   publish_task appendix from report revision 1: report now at revision 2
-bo   send_mail ada: mail 1 from bo
+bo   send_mail lea: mail 1 from bo
 report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.
 task states: intro completed, appendix completed
 isolated drafts: True
-ada  read_mail: mail 1 from bo: I added the appendix to revision 1.
-ada  read_mail: mail 1 from bo: I added the appendix to revision 1.
-ada  ack_mail 1: mail 1 acknowledged
-ada  read_mail: nothing
+lea  read_mail: mail 1 from bo: I added the appendix to revision 1.
+lea  read_mail: mail 1 from bo: I added the appendix to revision 1.
+lea  ack_mail 1: mail 1 acknowledged
+lea  read_mail: nothing
 ```
 
 Bo's refused publication changes nothing: the appendix task stays `running`
 and Bo's, and its draft stays in Bo's folder. In a new run Bo reads revision 1
 with `read_artifact`, which returns its revision and content, and publishes the
 merged report against it. Bo's mail names him as its
-sender because his tools do, and it stays in Ada's mailbox, read twice, until
+sender because his tools do, and it stays in Lea's mailbox, read twice, until
 she acknowledges it.
 
 ## How it works
@@ -66,8 +66,8 @@ acknowledges it with `ack_mail`.
 ## Connect it
 
 ```python
-with Board("board.sqlite", "drafts", ["ada", "bo"]) as board:
-    ada = Agent(tools=board.tools("ada"))
+with Board("board.sqlite", "drafts", ["lea", "bo"]) as board:
+    lea = Agent(tools=board.tools("lea"))
     bo = Agent(tools=board.tools("bo"))
 # Claims and publications carry expected revisions.
 # A stale write must be inspected and merged explicitly.

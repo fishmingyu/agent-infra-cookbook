@@ -13,11 +13,23 @@ export const MOTION = {
   ease: "cubic-bezier(0.16, 1, 0.3, 1)",
   travel: 560,
   travelEase: "cubic-bezier(0.32, 0, 0.22, 1)",
+  // A message on its way, which keeps an even pace, at most 1.7 times its mean, so it never darts across the middle.
+  flightEase: "cubic-bezier(0.42, 0, 0.58, 1)",
   stagger: 120,
   unit: 0.35,
 };
 // A thing on its way is seen whole for this share of its flight; then what it carries lands.
 export const LANDS = 0.83;
+// How long a message takes on its way, by how far it goes in its figure's own pixels: never less than 1.45 times
+// `travel`, so even a short hop is followed by the eye, and a long trip more, up to 2.2 times, at about one pace.
+export const travelFor = distance =>
+  Math.round(Math.min(MOTION.travel * 2.2, Math.max(MOTION.travel * 1.45, 480 + distance * 1.3)));
+// While it is on its way a message stands over everything it passes, on its own ground and a soft shadow, so its words
+// never mix with the words it passes over (flow-motion.mjs, lesson-diagram-motion.mjs).
+const RESTING = { zIndex: 6, filter: "drop-shadow(0 0 0 rgb(0 0 0 / 0))" };
+const LIFTED = { zIndex: 6, filter: "drop-shadow(0 6px 10px rgb(0 0 0 / 0.16))" };
+export const FLYING = [{ ...RESTING, offset: 0 }, { ...LIFTED, offset: 0.12 }, { ...LIFTED, offset: 0.85 },
+  { ...RESTING, offset: 1 }];
 // What a change of look animates: colors, and for a figure's lines and stores their strokes and fills.
 export const PAINT = ["color", "backgroundColor", "borderColor"];
 
@@ -78,17 +90,43 @@ export function motionRunner(root) {
     if (!node) return;
     const now = node.textContent && shown(node) ? node : null;
     if (was && (!now || was.text !== now.textContent || was.color !== getComputedStyle(now).color || was.fit !== fit(now))) {
+      const ghost = { node, was, now, delay, apart };
+      if (waiting) waiting.push(ghost);
+      else layOver([ghost]);
+    } else if (!was && now) fadeIn(now, delay);
+  }
+  // While a frame's changes are entered `together`, the old words wait, and are laid over the new ones at its end.
+  let waiting = null;
+  function together(work) {
+    waiting = [];
+    try {
+      work();
+    } finally {
+      const ghosts = waiting;
+      waiting = null;
+      layOver(ghosts);
+    }
+  }
+  // The old words of each are put in the page, then each is placed where its words stood, and then each fades out
+  // over its new words: so the page lays itself out once for them all, however many there are.
+  function layOver(ghosts) {
+    const made = ghosts.map(({ node, was }) => {
       const ghost = document.createElement(node.tagName === "P" ? "p" : "span");
       ghost.className = `figure-ghost ${was.fit}`.trim();
       ghost.setAttribute("aria-hidden", "true");
       ghost.innerHTML = was.html;
       node.after(ghost);
-      // It stands where the words stood, against the box it is placed in: its positioned ancestor, or the page. A
-      // figure scaled to its card draws in its own pixels, which are the page's divided by its zoom.
+      return ghost;
+    });
+    // It stands where the words stood, against the box it is placed in: its positioned ancestor, or the page. A
+    // figure scaled to its card draws in its own pixels, which are the page's divided by its zoom.
+    const placed = made.map(ghost => {
       const box = ghost.offsetParent && getComputedStyle(ghost.offsetParent).position !== "static" ? ghost.offsetParent : null;
-      const parent = box ? box.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
-      const edge = box ? [box.clientLeft, box.clientTop] : [0, 0];
-      const zoom = ghost.currentCSSZoom || 1;
+      return { parent: box ? box.getBoundingClientRect() : { left: -scrollX, top: -scrollY },
+        edge: box ? [box.clientLeft, box.clientTop] : [0, 0], zoom: ghost.currentCSSZoom || 1 };
+    });
+    ghosts.forEach(({ was, now, delay, apart }, index) => {
+      const [ghost, { parent, edge, zoom }] = [made[index], placed[index]];
       Object.assign(ghost.style, {
         left: `${(was.rect.left - parent.left) / zoom - edge[0]}px`, top: `${(was.rect.top - parent.top) / zoom - edge[1]}px`,
         width: `${was.rect.width / zoom}px`, height: `${was.rect.height / zoom}px`, font: was.font, visibility: "visible",
@@ -98,7 +136,7 @@ export function motionRunner(root) {
       animate(ghost, [{ opacity: 1 }, { opacity: 0 }], half, { delay, finish: () => ghost.remove() });
       if (now && apart) animate(now, [{ opacity: 0 }, { opacity: 1 }], half, { delay: delay + half });
       else if (now) fadeIn(now, delay);
-    } else if (!was && now) fadeIn(now, delay);
+    });
   }
 
   // Pause holds every effect where it stands, the stylesheet's own transitions too; Play lets them go on.
@@ -116,7 +154,8 @@ export function motionRunner(root) {
     held = [];
   }
 
-  return { reduced, running, animate, clear, shown, look, words, fadeIn, fadeOut, recolor, crossfade, pause, resume };
+  return { reduced, running, animate, clear, shown, look, words, fadeIn, fadeOut, recolor, crossfade, together, pause,
+    resume };
 }
 
 // The progress of an easing written as `cubic-bezier(x1, y1, x2, y2)` at a share `x` of its time.

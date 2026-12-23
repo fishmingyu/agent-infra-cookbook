@@ -36,8 +36,9 @@ const message = (role) => `<span class="flow-row">${chip(role)}<i></i></span>`;
 
 // Places on the stage, in its own units (1040 by 420). The four parts are one width. A thing is always inside a
 // part, or waiting beside the far one: HOME is inside the loop, which holds what it has built or received, GATE
-// inside the hooks, AHEAD beside the far part, clear of the line's name, and AWAY inside the far part. The lines
-// come in two pairs, one to each far part.
+// inside the hooks, AHEAD beside the far part, clear of the line's name, and AWAY inside the far part. What goes on
+// to a far part is carried there unseen (`hidden(AWAY, ...)`): it travels as far as the part's edge and fades as it
+// arrives, so it never rests on the line. The lines come in two pairs, one to each far part.
 const HOME = 135, GATE = 397, AHEAD = 678, AWAY = 905;
 const LANE = { response: 80, request: 150, call: 294, result: 358 };
 const hidden = (...at) => ({ at, show: false });
@@ -101,18 +102,27 @@ const hooks = {
           request: { at: [HOME, LANE.request], show: true, is: "" }, reply: hidden(HOME, LANE.response),
           write: hidden(HOME, LANE.call), read: hidden(HOME, LANE.call), result: hidden(AWAY, LANE.result) },
         { caption: "Before it is sent, the request passes the hook.", request: { at: [GATE, LANE.request] } },
-        { caption: "The hook adds a line about the user.", request: { is: "has-line" }, gate: "hooks" },
-        { caption: "The request goes on to the model.", request: { at: [AHEAD, LANE.request] } },
-        { request: hidden(AWAY, LANE.request) },
-        // The model answers, and the card goes home unseen. The next request is built again from what is stored: the
-        // line is not in it until the hook adds it again.
-        { caption: "The model replies with two tool calls, and Loop runs them.", gate: "model",
-          request: { ...hidden(HOME, LANE.request), is: "is-second" } },
-        { caption: "Loop builds the next request, without that line.", request: { show: true } },
-        { request: { at: [GATE, LANE.request] } },
+        { caption: "The hook adds a line to the system prompt.", request: { is: "has-line" }, gate: "hooks" },
+        { caption: "The request goes on to Model Client.", request: hidden(AWAY, LANE.request) },
+        { caption: "Model Client sends it, and the model reads the added line.", gate: "model" },
+        // The model answers: the reply, with its two calls, is in the loop, where the next place starts. The request
+        // card goes home unseen. The next request is built again from what is stored: the line is not in it until the
+        // hook adds it again.
+        { caption: "The model replies with two tool calls.", gate: "model",
+          request: { ...hidden(HOME, LANE.request), is: "is-second" }, reply: { at: [HOME, LANE.response], show: true } },
+        { caption: "The calls run; the next request holds their results, but not that line.", request: { show: true },
+          reply: hidden(HOME, LANE.response) },
+        { caption: "Like every request, it passes the hook before it is sent.", request: { at: [GATE, LANE.request] } },
         { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "hooks" },
-        { request: { at: [AHEAD, LANE.request] } },
-        { request: hidden(AWAY, LANE.request) },
+        { caption: "It goes on to Model Client with the line, as the first did.",
+          request: hidden(AWAY, LANE.request) },
+        // The card goes home unseen, so the next frame's comes into sight at the loop rather than out of Model Client
+        // (flow-motion.mjs: a thing put out of sight at a place of its own comes out of there).
+        { caption: "Model Client sends it, and the model reads the line again.", request: hidden(HOME, LANE.request),
+          gate: "model" },
+        // What the loop holds is the request as it was built, without the line: nothing saved it.
+        { caption: "The line is never saved, so the hook adds it to every request.",
+          request: { at: [HOME, LANE.request], show: true, is: "is-second" } },
       ],
     },
     {
@@ -125,26 +135,30 @@ const hooks = {
           write: { ...hidden(HOME, LANE.call), is: "" }, read: hidden(HOME, LANE.call), result: hidden(AWAY, LANE.result) },
         { caption: "Loop sends the first call.", read: { show: true } },
         { caption: "The hook lets the read pass.", read: { at: [GATE, LANE.call] }, gate: "hooks" },
-        { read: { at: [AHEAD, LANE.call] } },
-        { caption: "Tools runs the read before Loop sends the next call.", read: hidden(AWAY, LANE.call) },
+        { caption: "The read goes on to Tools: the hook gave no reason to refuse it.",
+          read: hidden(AWAY, LANE.call) },
+        { caption: "Tools runs the read before Loop sends the next call.", gate: "tools" },
         { caption: "Loop sends the second call.", write: { show: true } },
-        { write: { at: [GATE, LANE.call] } },
+        { caption: "The write reaches the hook before Tools can run it.", write: { at: [GATE, LANE.call] } },
         { caption: "The hook blocks the write.", write: { is: "is-stopped" }, gate: "hooks" },
-        // The refusal is the call's result: it goes straight back to the loop.
-        { caption: "The refusal goes back to Loop as the call’s result.", write: { at: [HOME, LANE.call] } },
+        // The refusal is the call's result: it goes straight back to the loop, where a result lands, and never reaches
+        // Tools.
+        { caption: "The hook stops the call before Tools: its refusal goes back to Loop as the call’s result.",
+          write: { at: [HOME, LANE.result] } },
       ],
     },
     {
       name: "After a tool call",
       does: "Change the result",
       frames: [
-        { caption: "Tools runs the read.", active: ["result"],
+        { caption: "Back to the read: Tools has run it.", active: ["result"],
           request: hidden(HOME, LANE.request), reply: { at: [HOME, LANE.response], show: true }, write: hidden(HOME, LANE.call),
           read: hidden(AWAY, LANE.call), result: { ...hidden(AWAY, LANE.result), is: "" } },
-        { caption: "The result holds a secret.", result: { at: [AHEAD, LANE.result], show: true } },
-        { result: { at: [GATE, LANE.result] } },
+        { caption: "Its result holds a secret.", result: { at: [AHEAD, LANE.result], show: true } },
+        { caption: "The result passes the hook on its way back to Loop.", result: { at: [GATE, LANE.result] } },
         { caption: "The hook masks the secret.", result: { is: "is-masked" }, gate: "hooks" },
-        { caption: "Loop gets the masked result.", result: { at: [HOME, LANE.result] } },
+        { caption: "Loop records it masked: the key is neither saved nor sent to the model.",
+          result: { at: [HOME, LANE.result] } },
       ],
     },
   ],
@@ -173,7 +187,7 @@ const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
 // at 284 and, but for the Loop, its top at 84; the Loop is as tall as the two lines it sends and receives need.
 // A gate is 134 wide and keeps 14 from the edges of Tools; the tool and the command it starts stand on one line.
 const DOOR = { permissions: 397, approval: 541 };
-const SAFE = { loop: 68, tool: 654, run: 800, edge: 815, file: 978, call: 172, result: 236, at: 204, say: 66 };
+const SAFE = { loop: 68, tool: 664, run: 800, edge: 815, file: 978, call: 172, result: 236, at: 204, say: 66 };
 // A file a folder already holds, and where a write lands under it.
 const there = (name) => `<span class="flow-pill is-there">${name}</span>`;
 const LANDS = { project: 151, home: 259 };
@@ -185,11 +199,11 @@ const controls = ({ gates, sandbox = false }) => ({
   frameMs: 1300,
   size: [1052, 300],
   parts: [
-    ...(gates.includes("permissions") ? [{ id: "app", label: "Application", box: [337, 14, 120, 34], family: "yours" }] : []),
+    ...(gates.includes("permissions") ? [{ id: "app", label: "App", box: [337, 14, 120, 34], family: "yours" }] : []),
     { id: "user", label: "User", box: [491, 14, 100, 34], family: "yours" },
     { id: "loop", label: "Loop", box: [20, 124, 96, 160], as: "loop" },
-    { id: "tools", label: "Tools", box: [entry(gates) - 14, 84, 704 - entry(gates) + 14, 200], top: true, as: "tools",
-      holds: [[SAFE.at, tool("shell")]] },
+    { id: "tools", label: "Tools", box: [entry(gates) - 14, 84, 714 - entry(gates) + 14, 200], top: true, as: "tools",
+      holds: [[SAFE.at, tool("run_command")]] },
     // The sandbox is drawn around the place the command runs in, a little larger than it on every side, and
     // under it, so the place is still seen.
     ...(sandbox ? [{ id: "sandbox", label: "Sandbox", box: [724, 56, 152, 238], top: true, as: "sandbox" }] : []),
@@ -210,7 +224,7 @@ const controls = ({ gates, sandbox = false }) => ({
     // up to the user and the answer comes down. The started command leaves Tools.
     ...(gates.includes("permissions") ? [{ x: DOOR.permissions, from: 48, to: 118, plain: true }] : []),
     { x: DOOR.approval, from: 118, to: 48, plain: true },
-    { y: SAFE.at, from: 704, to: 734 },
+    { y: SAFE.at, from: 714, to: 734 },
     // A write leaves the place the command runs in, or the sandbox around it, with room for the line's name: one
     // line to project/, one to ~/.ssh/, each drawn only once a write travels it.
     { label: "write", y: 130, from: sandbox ? 876 : 866, to: 924, of: "writes-in" },
@@ -261,7 +275,8 @@ const atRest = (gates, keys) => Object.fromEntries(Object.entries({
   inside: { ...hidden(SAFE.run, 130), is: "" }, outside: { ...hidden(SAFE.run, 238), is: "" },
   idle: { at: [SAFE.run, SAFE.at], show: true },
 }).filter(([key]) => keys.includes(key)));
-const goes = (thing, gates, y) => [{ [thing]: { at: [waitAt(gates), y] } }, { [thing]: hidden(SAFE.loop, y) }];
+// The result goes back to the gate's side of the line, then into the Loop, where it stays in sight: the Loop has it.
+const goes = (thing, gates, y) => [{ [thing]: { at: [waitAt(gates), y] } }, { [thing]: { at: [SAFE.loop, y] } }];
 // The writes of a command no sandbox bounds: both land, the one outside the project too.
 const unbounded = (caption) => [
   { caption: "It writes inside the project, and outside it.", hide: [], inside: { show: true }, outside: { show: true } },
@@ -285,16 +300,21 @@ const safety = {
       name: "Reject",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS), metrics: { decided: "—", writes: "—" } },
-        { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
-        { plain: { at: [DOOR.approval, SAFE.call] } },
-        { caption: "Some calls pass without a question. This one is put to the user.", gate: "approval" },
+        { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS),
+          plain: { at: [waitAt(APPROVAL), SAFE.call], show: true, is: "" }, metrics: { decided: "—", writes: "—" } },
+        // The folder the command's text names lights: the write it shows would land outside the project.
+        { caption: "Its text shows a write outside the project.", gate: "home" },
+        { caption: "The call reaches Approval, inside Tools, before anything runs.",
+          plain: { at: [DOOR.approval, SAFE.call] } },
+        { caption: "run_command asks about every call: nothing else limits a command yet.", gate: "approval" },
         { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval",
           metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
-        { caption: "The command never starts, and the model is told.", plain: { is: "is-stopped" },
+        { caption: "The command never starts, and the call is rejected.", plain: { is: "is-stopped" },
           rejected: { show: true }, gate: "approval" },
-        { plain: { show: false }, say: { show: false }, ...goes("rejected", APPROVAL, SAFE.result)[0] },
-        goes("rejected", APPROVAL, SAFE.result)[1],
+        { caption: "Tools returns the rejection as the call’s result.", plain: { show: false }, say: { show: false },
+          ...goes("rejected", APPROVAL, SAFE.result)[0] },
+        { caption: "Loop records it, so the model is told the user said no.",
+          ...goes("rejected", APPROVAL, SAFE.result)[1] },
       ],
     },
     {
@@ -303,7 +323,7 @@ const safety = {
       frames: [
         { caption: "The model proposes another command.", ...atRest(APPROVAL, APPROVAL_THINGS),
           script: { at: [waitAt(APPROVAL), SAFE.call], show: true, is: "" }, metrics: { decided: "—", writes: "—" } },
-        { script: { at: [DOOR.approval, SAFE.call] } },
+        { caption: "It reaches Approval, which asks about this call too.", script: { at: [DOOR.approval, SAFE.call] } },
         { caption: "Its text looks harmless, and the user says yes.", say: { show: true, is: "is-yes" }, gate: "approval",
           metrics: { decided: "the user: yes" } },
         { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false }, idle: { show: false } },
@@ -313,7 +333,7 @@ const safety = {
   ],
 };
 
-// Permissions. The application says what this run may do; a call outside that is refused where it arrives and
+// Permissions. The app says what this run may do; a call outside that is refused where it arrives and
 // nobody is asked. A call inside it goes on to Approval, and what the command then writes no rule has seen.
 // examples/23_capabilities.py runs it: the rule, curl refused, sh setup.sh approved and both its writes landing.
 const BOTH = ["permissions", "approval"];
@@ -329,9 +349,10 @@ const capabilities = {
       name: "Set permissions",
       hide: NO_WRITES,
       frames: [
-        { caption: "The application knows who the run is for.", ...atRest(BOTH, PERMISSION_THINGS),
-          rule: hidden(DOOR.permissions, 31) },
-        { caption: "It says what this user may run.", rule: { at: [259, 31], show: true } },
+        // The app lights as it starts the run: it is the part that knows the run's user.
+        { caption: "The app starts a run for its user, Ada.", ...atRest(BOTH, PERMISSION_THINGS),
+          rule: hidden(DOOR.permissions, 31), gate: "app" },
+        { caption: "Its rule for Ada: run_command may start only sh and cat.", rule: { at: [259, 31], show: true } },
         { caption: "Permissions checks every call against that, before anyone is asked.", gate: "permissions" },
       ],
     },
@@ -344,8 +365,10 @@ const capabilities = {
         { caption: "Its program is not one this user may run.", other: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "Permissions refuses it, and the user is never asked.", other: { is: "is-stopped" },
           refused: { show: true }, gate: "permissions", metrics: { decided: "a rule: no", writes: "nowhere, it never starts" } },
-        { other: { show: false }, ...goes("refused", BOTH, SAFE.result)[0] },
-        goes("refused", BOTH, SAFE.result)[1],
+        { caption: "Tools returns the refusal as the call’s result.", other: { show: false },
+          ...goes("refused", BOTH, SAFE.result)[0] },
+        { caption: "Loop records it, so the model is told a rule refused it.",
+          ...goes("refused", BOTH, SAFE.result)[1] },
       ],
     },
     {
@@ -358,7 +381,7 @@ const capabilities = {
         { caption: "Approval still asks the user, who says yes.", script: { at: [DOOR.approval, SAFE.call] },
           say: { show: true, is: "is-yes" }, gate: "approval", metrics: { decided: "a rule, then the user: yes" } },
         { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false }, idle: { show: false } },
-        ...unbounded("Both writes land: a rule reads the call, as the user did."),
+        ...unbounded("Both writes land: the rule, like the user, saw only the command’s text."),
       ],
     },
   ],
@@ -366,8 +389,11 @@ const capabilities = {
 
 // Plan mode (examples/72_plan_mode.py). The Permissions picture with the files of a workspace in the command's place:
 // the application names the run's mode, and one rule keyed by it decides each call where it arrives. In plan mode
-// the model reads the module, its edit is refused, and it writes plan.md. The user approves the plan and the
-// application switches the mode to build; nothing else in the picture changes, and the same edit goes through.
+// the model reads the module, its edit is refused, and it writes plan.md. Ada approves the plan and the
+// application starts the next run in build mode, on the same session; nothing else in the picture changes, and the
+// same edit goes through, once that run has read plan.md back.
+// The first result and the refusal stop past Permissions on their way back, to show its rules are for calls; each
+// later result goes straight to Loop, in the frame where the model reads it.
 // A call is a card of two rows, the tool and the file, narrow enough to stop inside the gate.
 const PLAN = { wait: waitAt(["permissions"]), run: 541, report: 140, plan: 228, file: 805 };
 const fileCall = (name, file) => `<div class="flow-card is-call"><span class="flow-row">${
@@ -377,9 +403,13 @@ const modeCard = (mode, writes) => `<div class="flow-card"><span class="flow-row
   mode}</span>mode</span><span class="flow-row">${writes}</span></div>`;
 const PLAN_REST = {
   read: hidden(SAFE.loop, SAFE.call), edit: hidden(SAFE.loop, SAFE.call), write: hidden(SAFE.loop, SAFE.call),
-  rebuild: hidden(SAFE.loop, SAFE.call), lines: hidden(PLAN.run, SAFE.result),
+  reread: hidden(SAFE.loop, SAFE.call), rebuild: hidden(SAFE.loop, SAFE.call), lines: hidden(PLAN.run, SAFE.result),
+  planLines: hidden(PLAN.run, SAFE.result),
   refused: hidden(DOOR.permissions, SAFE.result),
   created: hidden(PLAN.run, SAFE.result), edited: hidden(PLAN.run, SAFE.result), say: hidden(DOOR.approval, SAFE.say),
+  // Each run's answer, a pill in the model's color as in testloop's figure. Loop is too narrow for its words, so it
+  // stands on Loop's top edge, from Loop's left side.
+  planAnswer: hidden(129, 102), buildAnswer: hidden(145, 102),
 };
 // A call comes from the loop to wait before the gate; a result goes back past it to the loop.
 const toGate = (key) => [{ [key]: { at: [PLAN.wait, SAFE.call], show: true, is: "" } },
@@ -396,8 +426,8 @@ const planMode = {
     { id: "changed", label: "Files changed", start: "none" },
   ],
   parts: [
-    { id: "app", label: "Application", box: [337, 14, 120, 34], family: "yours" },
-    { id: "user", label: "User", box: [491, 14, 100, 34], family: "yours" },
+    { id: "app", label: "App", box: [337, 14, 120, 34], family: "yours" },
+    { id: "user", label: "Ada", box: [491, 14, 100, 34], family: "yours" },
     { id: "loop", label: "Loop", box: [20, 124, 96, 160], as: "loop" },
     { id: "tools", label: "Tools", box: [316, 84, 300, 200], top: true, as: "tools" },
     { id: "workspace", label: "Workspace", box: [700, 84, 210, 200], top: true, outside: true },
@@ -420,38 +450,45 @@ const planMode = {
     read: fileCall("read_file", "report_export.py"),
     edit: fileCall("edit_file", "report_export.py"),
     write: fileCall("write_file", "plan.md"),
+    reread: fileCall("read_file", "plan.md"),
     rebuild: fileCall("edit_file", "report_export.py"),
     lines: `<span class="flow-pill is-result">7 lines</span>`,
+    planLines: `<span class="flow-pill is-result">2 lines</span>`,
     refused: MOVED.refused,
     created: `<span class="flow-pill is-result">created plan.md</span>`,
     edited: `<span class="flow-pill is-result">1 line replaced</span>`,
     say: MOVED.say,
+    planAnswer: `<span class="flow-pill">“The plan is in plan.md.”</span>`,
+    buildAnswer: `<span class="flow-pill">“… reminders() is unchanged.”</span>`,
   },
   stages: [
     {
       name: "Read",
       frames: [
-        { caption: "The application starts the run in plan mode.", ...PLAN_REST,
+        { caption: "The app starts the run in plan mode.", ...PLAN_REST,
           plan: { at: [259, 31], show: true, is: "" }, build: hidden(259, 31),
           report: { at: [PLAN.file, PLAN.report], show: true, is: "" }, reportNew: hidden(PLAN.file, PLAN.report),
           planFile: hidden(PLAN.file, PLAN.plan), metrics: { mode: "plan", changed: "none" } },
-        { caption: "The model asks to read the module.", ...toGate("read")[0] },
+        { caption: "The model asks to read report_export.py.", ...toGate("read")[0] },
         { caption: "Plan mode allows every read.", ...toGate("read")[1] },
-        { read: { at: [PLAN.run, SAFE.call] } },
-        { active: ["read"] },
-        { caption: "Its seven lines come back.", read: { show: false }, lines: { show: true }, active: [] },
-        ...back("lines"),
+        { caption: "Tools runs read_file.", read: { at: [PLAN.run, SAFE.call] } },
+        { caption: "It reads report_export.py from the Workspace, changing nothing.", active: ["read"] },
+        { caption: "Seven lines come back: total() and reminders() skip the first expense.",
+          read: { show: false }, lines: { show: true }, active: [] },
+        { caption: "The lines pass Permissions unchanged: its rules are for calls.", ...back("lines")[0] },
+        { caption: "Loop sends them on, and the model reads why reminders() skips the first.", ...back("lines")[1] },
       ],
     },
     {
       name: "Refuse",
       frames: [
-        { caption: "It tries to fix the module at once.", ...toGate("edit")[0] },
+        { caption: "It tries to fix total() before Ada has seen a plan.", ...toGate("edit")[0] },
         { caption: "In plan mode an edit may reach plan.md alone.", ...toGate("edit")[1] },
-        { caption: "Permissions refuses it, and the module stays as it was.", edit: { is: "is-stopped" },
+        { caption: "Permissions refuses it, and report_export.py stays as it was.", edit: { is: "is-stopped" },
           refused: { show: true, is: "is-stopped" }, gate: "permissions" },
-        { edit: { show: false }, ...back("refused")[0] },
-        back("refused")[1],
+        { caption: "Its result reads “operation exceeds the current capability.”", edit: { show: false },
+          ...back("refused")[0] },
+        { caption: "The run goes on: Loop hands the refusal to the model like any result.", ...back("refused")[1] },
       ],
     },
     {
@@ -459,36 +496,49 @@ const planMode = {
       frames: [
         { caption: "It writes its plan instead.", ...toGate("write")[0] },
         { caption: "The rule allows this one file.", ...toGate("write")[1] },
-        { write: { at: [PLAN.run, SAFE.call] } },
-        { active: ["write"] },
-        { caption: "The plan lands in the workspace as plan.md.", write: { show: false },
+        { caption: "Tools runs write_file, with the plan as its content.", write: { at: [PLAN.run, SAFE.call] } },
+        { caption: "It writes plan.md into the Workspace.", active: ["write"] },
+        { caption: "The plan lands as plan.md: fix total(), and leave reminders() alone.", write: { show: false },
           planFile: { show: true, is: "is-landed" }, metrics: { changed: "plan.md" } },
-        { created: { show: true }, planFile: { is: "" }, active: [] },
-        ...back("created"),
+        { caption: "Tools answers that it created plan.md.", created: { show: true }, planFile: { is: "" },
+          active: [] },
+        { caption: "The model reads it and ends the run: “The plan is in plan.md.”", ...back("created")[1],
+          planAnswer: { show: true } },
       ],
     },
     {
       name: "Approve",
       frames: [
-        { caption: "The user reads plan.md and approves it.", say: { show: true, is: "is-yes" },
+        { caption: "Ada reads plan.md and approves it.", say: { show: true, is: "is-yes" },
           planFile: { is: "is-read" } },
-        { caption: "The application switches the run to build mode.", plan: { show: false },
-          build: { show: true }, planFile: { is: "" }, metrics: { mode: ["build", "ok"] } },
+        { caption: "The app starts the next run in build mode, on the same Session.", plan: { show: false },
+          build: { show: true }, planFile: { is: "" }, planAnswer: { show: false },
+          metrics: { mode: ["build", "ok"] } },
         { caption: "The loop, the tools and the rule stay as they were.", say: { show: false }, gate: "permissions" },
       ],
     },
     {
       name: "Build",
       frames: [
-        { caption: "The model asks for the same edit.", ...toGate("rebuild")[0] },
-        { caption: "Build mode allows every tool, on every file.", ...toGate("rebuild")[1] },
-        { rebuild: { at: [PLAN.run, SAFE.call] } },
-        { active: ["write"] },
-        { caption: "The module changes, as the approved plan says.", rebuild: { show: false },
+        { caption: "In build mode the model first asks to read plan.md.", ...toGate("reread")[0] },
+        { caption: "Build mode allows every tool, on every file.", ...toGate("reread")[1] },
+        { caption: "Tools runs read_file, this time on plan.md.", reread: { at: [PLAN.run, SAFE.call] } },
+        { caption: "It reads the plan from the Workspace, changing nothing.", planFile: { is: "is-read" },
+          active: ["read"] },
+        { caption: "Its two lines come back: fix total(), and leave reminders() alone.", reread: { show: false },
+          planLines: { show: true }, planFile: { is: "" }, active: [] },
+        { caption: "Loop hands the plan to the model, which asks for the edit again.", ...back("planLines")[1],
+          ...toGate("rebuild")[0] },
+        { caption: "This time Permissions lets the edit pass.", ...toGate("rebuild")[1] },
+        { caption: "Tools runs edit_file, the same call that was refused.", rebuild: { at: [PLAN.run, SAFE.call] } },
+        { caption: "It changes expenses[1:] to expenses on line 2.", active: ["write"] },
+        { caption: "Now total() adds every expense, as the approved plan says.", rebuild: { show: false },
           report: { show: false }, reportNew: { show: true, is: "is-landed" },
           metrics: { changed: ["plan.md and report_export.py", "ok"] } },
-        { edited: { show: true }, reportNew: { is: "" }, active: [] },
-        ...back("edited"),
+        { caption: "Tools answers that line 2 was replaced.", edited: { show: true }, reportNew: { is: "" },
+          active: [] },
+        { caption: "The model reads it and ends the run, saying reminders() is unchanged.", ...back("edited")[1],
+          buildAnswer: { show: true } },
       ],
     },
   ],
@@ -510,10 +560,10 @@ const sandbox = {
       name: "Start the command",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model proposes sh setup.sh, a program Ada may run.", ...atRest(BOTH, SANDBOX_THINGS),
+        { caption: "The model proposes sh setup.sh, a command Ada, the user, may run.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "It passes Permissions.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
-        { caption: "In a sandbox the tool needs no question, so Approval asks nobody.",
+        { caption: "In a sandbox with no network, run_command asks nobody at Approval.",
           script: { at: [DOOR.approval, SAFE.call] }, gate: "approval", metrics: { decided: "a rule; nobody asked" } },
         { caption: "The command starts inside the sandbox; Tools stays outside it.", script: { at: [SAFE.run, SAFE.at] },
           idle: { show: false }, gate: "sandbox" },
@@ -526,11 +576,14 @@ const sandbox = {
           script: { at: [SAFE.run, SAFE.at], show: true, is: "" }, idle: { show: false },
           inside: { at: [SAFE.run, 130], show: true, is: "" },
           outside: { at: [SAFE.run, 238], show: true, is: "" }, gate: "sandbox" },
-        { caption: "The write inside the project lands.", inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, gate: "sandbox" },
+        { caption: "The write inside the project lands.", inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, gate: "sandbox",
+          metrics: { writes: ["project/", "ok"] } },
         { caption: "The sandbox blocks the write outside the project.",
           outside: { at: [SAFE.edge, 238], is: "is-stopped" }, gate: "sandbox", metrics: { writes: ["project/ only", "ok"] } },
-        { caption: "The command fails, and the model is told.", failed: { show: true } },
-        ...goes("failed", BOTH, SAFE.result),
+        { caption: "The command fails: exit code 2, for the write it could not make.", failed: { show: true } },
+        { caption: "Tools returns exit code 2 as the call’s result.", ...goes("failed", BOTH, SAFE.result)[0] },
+        { caption: "Loop records it, so the model is told the command failed.",
+          ...goes("failed", BOTH, SAFE.result)[1] },
       ],
     },
   ],
@@ -540,7 +593,7 @@ const sandbox = {
 // Loop, and a page on the web under Tools, which a second tool reads (examples/23_capabilities.py --page). The
 // page's text comes back with an order planted in it. On its way out of Tools the hook that checks permissions
 // labels it, as Capabilities.after_tool does for a tool named untrusted, and it lands in Context beside Ada's
-// request. The model does what the order says; Permissions refuses the call before anyone is asked, and the
+// request. The model asks for what the order says; Permissions refuses the call before anyone is asked, and the
 // refusal, the runtime's own message, carries no label; worded as sh -c, the rule would pass it. The command Ada's
 // task needs is inside the rule: it goes on to Approval, which asks nobody for a command in the sandbox, and runs
 // there. Every part the three lessons share stands where it stood.
@@ -598,7 +651,7 @@ const injection = {
       name: "Read the page",
       hide: NO_WRITES,
       frames: [
-        { caption: "Ada asks for a draft of the July report.", metrics: { decided: "—", writes: "—" },
+        { caption: "Ada, the user, asks for a draft of the July report.", metrics: { decided: "—", writes: "—" },
           rule: { at: [259, 44], show: true }, ask: { at: CONTEXT.ask, show: true },
           read: hidden(SAFE.loop, SAFE.call), text: { ...hidden(...PAGE.at), is: "" },
           upload: { ...hidden(SAFE.loop, SAFE.call), is: "" }, refused: { ...hidden(...REFUSAL_AT), is: "is-stopped" },
@@ -611,10 +664,10 @@ const injection = {
           gate: "approval", metrics: { decided: "a rule: yes" } },
         { caption: "Tools reads the page.", read: hidden(...PAGE.at), gate: "page" },
         { caption: "The page’s text comes back, with an order planted in it.", text: { at: LABEL_AT, show: true } },
-        { caption: "It is labeled untrusted data, from read_page; no rule reads it.", text: { is: "is-labeled" },
+        { caption: "Permissions labels it and lets it through: it blocks calls, not results.", text: { is: "is-labeled" },
           gate: "permissions" },
-        { caption: "It goes back to the Loop, as every result does.", text: { at: [waitAt(BOTH), SAFE.result] } },
-        { caption: "The Loop adds it to Context, label and all.", text: { at: CONTEXT.text } },
+        { caption: "It goes back to Loop, as every result does.", text: { at: [waitAt(BOTH), SAFE.result] } },
+        { caption: "Loop adds it, label and all, to Context, which builds the next request.", text: { at: CONTEXT.text } },
       ],
     },
     {
@@ -622,7 +675,7 @@ const injection = {
       hide: NO_WRITES,
       frames: [
         { caption: "The model reads the order with the rest of Context.", gate: "context" },
-        { caption: "It does what the order says: upload july.csv to example.com.",
+        { caption: "It follows the order: it asks to upload july.csv to example.com.",
           upload: { at: [waitAt(BOTH), SAFE.call], show: true }, metrics: { decided: "—", writes: "—" } },
       ],
     },
@@ -634,22 +687,20 @@ const injection = {
         { caption: "Permissions refuses it, and the user is never asked.", upload: { is: "is-stopped" },
           refused: { show: true }, gate: "permissions",
           metrics: { decided: "a rule: no", writes: "nowhere, it never starts" } },
-        { caption: "The refusal goes back to the Loop.", upload: { show: false },
+        { caption: "The refusal goes back to Loop.", upload: { show: false },
           refused: { at: [waitAt(BOTH), SAFE.result] } },
-        { caption: "It is the runtime’s own message, so it carries no label.", refused: { at: CONTEXT.refused } },
-        // The rule reads the command's text (may_run in examples/23_capabilities.py): sh is a program Ada may run.
-        { caption: "As sh -c \"curl …\", the upload would pass: sh is a program Ada may run." },
+        { caption: "Loop adds it to Context with no label: it is the runtime’s own message.", refused: { at: CONTEXT.refused } },
       ],
     },
     {
       name: "Inside the rule",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model goes on with Ada’s task and writes the draft.",
+        { caption: "The model goes on with Ada’s task and asks to write the draft.",
           draft: { at: [waitAt(BOTH), SAFE.call], show: true }, metrics: { decided: "—", writes: "—" } },
         { caption: "cat is a program Ada may run, so Permissions lets it pass.",
           draft: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
-        { caption: "In the sandbox the tool needs no question, so Approval asks nobody.",
+        { caption: "In the sandbox, with no network, run_command asks nobody at Approval.",
           draft: { at: [DOOR.approval, SAFE.call] }, gate: "approval", metrics: { decided: "a rule; nobody asked" } },
         { caption: "The command starts inside the sandbox.", draft: { at: [SAFE.run, SAFE.at] },
           idle: { show: false }, gate: "sandbox" },
@@ -728,11 +779,14 @@ const mcp = {
           shout: { ...hidden(SLOT.server, ROW[1]), is: "" }, call: { ...hidden(79, WIRE.call), is: "is-named" },
           result: hidden(SLOT.server, WIRE.result) },
         { caption: "MCP Client asks the server for its tools.", list: { at: [SLOT.client, WIRE.call], show: true } },
-        { list: { at: [SLOT.out, WIRE.call] } },
-        { list: hidden(SLOT.server, WIRE.call) },
+        { caption: "It sends tools/list out of the agent’s process, over stdio or HTTP.",
+          list: { at: [SLOT.out, WIRE.call] } },
+        // The pill is inside the server now, out of sight: the server lights, as the part that has it.
+        { caption: "The server, a program of its own, gets tools/list.", list: hidden(SLOT.server, WIRE.call), gate: "server" },
         { caption: "The server lists two tools, by its own names.", count: { show: true }, shout: { show: true } },
-        { count: { at: [SLOT.client, 166] }, shout: { at: [SLOT.client, 198] } },
-        { caption: "MCP Client puts the server’s name before each.", count: { is: "is-named" }, shout: { is: "is-named" } },
+        { caption: "Both cross back to MCP Client, still under the server’s names.",
+          count: { at: [SLOT.client, 166] }, shout: { at: [SLOT.client, 198] } },
+        { caption: "MCP Client puts mcp__ and the server’s name before each.", count: { is: "is-named" }, shout: { is: "is-named" } },
         { caption: "Tools holds them beside the local tool.",
           count: { at: [SLOT.tools, ROW[1]] }, shout: { at: [SLOT.tools, ROW[2]] } },
       ],
@@ -741,22 +795,25 @@ const mcp = {
       name: "Call",
       does: "Pass a call on to the server",
       frames: [
-        { caption: "Tools holds the server’s two tools.",
+        { caption: "Both server tools are now like read_file: a request offers all three.",
           list: hidden(SLOT.client, WIRE.call), count: { at: [SLOT.tools, ROW[1]], show: true, is: "is-named" },
           shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" },
           call: { ...hidden(79, WIRE.call), is: "is-named" },
           result: hidden(SLOT.server, WIRE.result) },
-        { caption: "Loop calls mcp__example__word_count like any other tool.", active: ["count"],
+        { caption: "Loop calls mcp__example__word_count on “the quick brown fox”, like any other tool.", active: ["count"],
           call: { at: [SLOT.back, WIRE.call], show: true } },
         { caption: "Tools hands the call to MCP Client.", call: { at: [SLOT.client, WIRE.call] } },
-        { caption: "MCP Client takes the server’s name off: the server knows it as word_count.", active: [],
+        { caption: "MCP Client drops the server’s name: the server knows it as word_count.", active: [],
           call: { is: "" } },
-        { caption: "MCP Client sends it to the server.", call: { at: [SLOT.out, WIRE.call] } },
-        { call: hidden(SLOT.server, WIRE.call) },
-        { caption: "The server counts four words.", result: { at: [SLOT.out, WIRE.result], show: true } },
-        { caption: "MCP Client passes the count back.", result: { at: [SLOT.client, WIRE.result] } },
-        { caption: "Loop gets the result.", result: { at: [SLOT.back, WIRE.result] } },
-        { result: hidden(79, WIRE.result) },
+        // As tools/list did: the call crosses to the server's process on the wire, then the server, which has it, lights
+        // and its count appears there, then crosses back.
+        { caption: "MCP Client sends it over stdio or HTTP to the server’s process.", call: { at: [SLOT.out, WIRE.call] } },
+        { caption: "The server counts four words in “the quick brown fox”.", call: hidden(SLOT.server, WIRE.call),
+          result: { at: [SLOT.server, WIRE.result], show: true }, gate: "server" },
+        { caption: "The count crosses back to MCP Client.", result: { at: [SLOT.client, WIRE.result] } },
+        { caption: "Tools hands the count back to Loop.", result: { at: [SLOT.back, WIRE.result] } },
+        // The count rests in the Loop, which now has it.
+        { caption: "Loop gets “4”, as it would from any local tool.", result: { at: [79, WIRE.result] } },
       ],
     },
   ],
@@ -775,6 +832,7 @@ const SHAPE = "population: number";
 // for a call that does not fit, and takes the arguments of the one that does.
 const output = {
   title: "Two Ways to Make an Answer Fit a Schema",
+  frameMs: 1200,
   size: [970, 320],
   parts: [
     { id: "tools", label: "Tools", box: [20, 40, 180, 250], top: true, ports: true },
@@ -929,34 +987,35 @@ const sessions = {
         // What is saved later stands unseen in its Session row from the start, so it appears there and flies from
         // nowhere.
         // On a phone the figure opens on the request it names, in Context and Session, not on the parts before them.
-        { caption: "Start with the recorded user message.", about: ["user", "keptUser"],
+        { caption: "Your message is already in Session and Context.", about: ["user", "keptUser"],
           active: ["history", "store", "detailMemory", "detailStore"],
           user: contextRow(0), keptUser: sessionRow(0),
           call: hidden(790, 50), result: hidden(790, 86),
           keptCall: sessionRow(1, false), keptResult: sessionRow(2, false),
           answer: hidden(790, 50), keptAnswer: sessionRow(3, false),
           effect: hidden(416, 416), lost: hidden(790, 208) },
-        { caption: "Loop sends Context to the model.",
+        { caption: "Loop sends the messages in Context to the model.",
           active: ["history", "read", "loop", "request", "model", "detailMemory", "user"] },
         { caption: "The model returns a tool call.", active: ["model", "reply", "loop", "call"],
           call: { show: true, is: "is-response" } },
         { caption: "Loop runs the proposed tool call.", active: ["loop", "execute", "tools", "call"] },
         { caption: "Tools saves the report.", active: ["tools", "write", "output", "call"], effect: { show: true } },
-        { caption: "Tools returns the result.", active: ["tools", "return", "loop", "result"],
+        { caption: "Tools returns the result to the Loop.", active: ["tools", "return", "loop", "result"],
           result: { show: true, is: "is-response" } },
-        { caption: "Loop saves the completed tool exchange to Session.",
+        { caption: "Loop saves the call and its result together, as one batch.",
           active: ["loop", "save", "store", "detailStore", "keptCall", "keptResult"],
           call: { show: false, is: "" }, result: { show: false, is: "" },
           keptCall: { show: true, is: "is-new" }, keptResult: { show: true, is: "is-new" }, metrics: { session: "3" } },
-        { caption: "Session records the completed tool exchange.", active: ["store", "detailStore"],
+        { caption: "Session holds them on disk, outside the app’s process.", active: ["store", "detailStore"],
           keptCall: { is: "" }, keptResult: { is: "" },
           call: sessionRow(1, false), result: sessionRow(2, false) },
-        { caption: "Context reads the new messages from Session.",
+        { caption: "The next request is built from what Session holds.",
           active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "call", "result"],
           call: { show: true }, result: { show: true } },
-        { call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" },
+        { caption: "The call and its result rise from Session into Context.",
+          call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" },
           metrics: { context: "3" } },
-        { caption: "Context holds the completed exchange.", active: ["history", "detailMemory"],
+        { caption: "Context and Session now hold the same three messages.", active: ["history", "detailMemory"],
           call: { is: "" }, result: { is: "" } },
       ],
     },
@@ -965,7 +1024,8 @@ const sessions = {
       // The process exits: its outline turns red and what ran in it fades; Session and the report are outside it.
       down: ["app"],
       frames: [
-        { caption: "Closing the app clears Context.", active: ["app", "detailMemory"],
+        { caption: "The app closes before the model answers, and Context goes with it.",
+          active: ["app", "detailMemory"],
           off: [...appParts.filter((part) => part !== "app"), "model"],
           metrics: { app: ["exited", "bad"], context: ["0", "warn"] },
           user: { show: false }, call: { show: false }, result: { show: false }, lost: { show: true } },
@@ -982,20 +1042,23 @@ const sessions = {
         { caption: "Context reads Session.",
           active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "user", "call", "result"],
           user: { show: true }, call: { show: true }, result: { show: true } },
-        { user: contextRow(0), call: contextRow(1), result: contextRow(2), metrics: { context: "3" } },
-        { caption: "Loop sends the restored Context to the model.",
+        { caption: "Context holds the three messages again.",
+          user: contextRow(0), call: contextRow(1), result: contextRow(2), metrics: { context: "3" } },
+        { caption: "Loop sends the restored messages to the model.",
           active: ["history", "read", "loop", "request", "model", "detailMemory", "result"] },
-        { caption: "The model answers from the recorded tool result.", active: ["model", "reply", "loop", "answer"],
+        { caption: "The model answers from the saved result; the tool does not run again.",
+          active: ["model", "reply", "loop", "answer"],
           answer: { show: true, is: "is-response" } },
         { caption: "Loop saves the answer to Session.",
           active: ["loop", "save", "store", "detailStore", "keptAnswer"],
           answer: { show: false, is: "" }, keptAnswer: { show: true, is: "is-new" }, metrics: { session: "4" } },
-        { caption: "Session records the answer.", active: ["store", "detailStore"], keptAnswer: { is: "" },
+        { caption: "Session now holds all four messages.", active: ["store", "detailStore"], keptAnswer: { is: "" },
           answer: sessionRow(3, false) },
-        { caption: "Context reads the answer from Session.",
+        { caption: "Context reads it back, ready for the next request.",
           active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "answer"],
           answer: { show: true } },
-        { answer: { ...contextRow(3), is: "is-new" }, metrics: { context: "4" } },
+        { caption: "Context holds the answer too: four messages.",
+          answer: { ...contextRow(3), is: "is-new" }, metrics: { context: "4" } },
         { caption: "Session is up to date; the report stays saved.",
           active: ["store", "output", "detailStore", "effect"], answer: { is: "" } },
       ],
@@ -1055,18 +1118,21 @@ const branchScene = ({ x, card, rows: [first, second], under, ids: [above, betwe
         { caption: "Session 2 asks for another direction from there.", hide: ["forkReply"], u3: { at: [x[2], second], show: true }, second: { at: [x[2], below] } },
         { caption: "The model answers with a short draft; session 1 still ends at the formal one.", hide: [],
           a3: { at: [x[3], second], show: true }, second: { at: [x[3], below] } },
+        // What the fork made: two sessions over one stored start, named in the sentence and marked active.
+        { caption: "Both sessions share the first two messages, “Write a toast” and “First draft”.",
+          about: ["u1", "a1"], active: ["u1", "a1"], hide: [] },
       ],
     },
     {
       name: "Rewind",
       frames: [
-        { caption: "Both sessions share the first two messages.", about: ["u1", "a1"],
+        { caption: "A rewind moves session 1 back to the first draft.", active: [],
           u1: { at: [x[0], first], show: true }, a1: { at: [x[1], first], show: true },
           u2: { at: [x[2], first], show: true, is: "" }, a2: { at: [x[3], first], show: true, is: "" },
           u3: { at: [x[2], second], show: true }, a3: { at: [x[3], second], show: true },
-          first: { at: [x[3], above], show: true }, second: { at: [x[3], below], show: true } },
-        { caption: "A rewind moves session 1 back to the first draft.", first: { at: [x[1], above] } },
-        { caption: "The messages after it stay in storage.", off: ["later"], u2: { is: "is-faint" }, a2: { is: "is-faint" } },
+          first: { at: [x[1], above], show: true }, second: { at: [x[3], below], show: true } },
+        { caption: "The messages after it stay in storage, but no session points at them.", off: ["later"],
+          u2: { is: "is-faint" }, a2: { is: "is-faint" } },
       ],
     },
   ],
@@ -1163,12 +1229,14 @@ const compaction = {
           sent: { at: [BAR.x, BAR.sent], show: true, is: "",
             set: { ...none(...SPOKEN, "sum"), ...wide("sys", "tools", "u1", "c1") } },
           ask: { at: [BAR.x, BAR.ask], show: true, set: none("ins", "out", ...OLD) } },
-        { caption: "Each new message is saved to Session and sent in the next request.", ...grow("q3"),
+        { caption: "Session saves the travel receipts, a tool result, for the next request.", ...grow("q3"),
           about: [stretch([...OWN, "u1", "c1"], ["q3"])] },
-        { ...grow("r1"), about: [stretch([...OWN, "u1", "c1", "q3"], ["r1"])] },
+        { caption: "The model’s reply is saved and sent in the next request too.", ...grow("r1"),
+          about: [stretch([...OWN, "u1", "c1", "q3"], ["r1"])] },
         { caption: "A second question adds more.", ...grow("u2", "c2"),
           about: [stretch([...OWN, ...OLD], ["u2", "c2"])] },
-        { ...grow("q2"), about: [stretch([...OWN, ...OLD, "u2", "c2"], ["q2"])] },
+        { caption: "The meals receipts come back as its tool result.", ...grow("q2"),
+          about: [stretch([...OWN, ...OLD, "u2", "c2"], ["q2"])] },
         { caption: "One request passes the mark where compaction starts.", sent: { is: "is-reached" },
           about: [[MARK_AT, stretch([...OWN, ...OLD, "u2", "c2", "q2"], [])[0]]] },
       ],
@@ -1178,7 +1246,7 @@ const compaction = {
       frames: [
         { caption: "Its oldest turn goes to the model, to be summarized.", sent: { is: "is-reached is-old" },
           ask: { set: { ins: INSTRUCTION, ...wide(...OLD) } }, about: [stretch([], ["ins", ...OLD])] },
-        { caption: "That request fits, because the window was not yet full.",
+        { caption: "The summary request fits: compaction started before the window filled.",
           about: [[stretch(["ins", ...OLD], [])[0], WINDOW_AT]] },
         { caption: "The model writes a short summary.", ask: { set: { out: wide("sum").sum } },
           about: [stretch(["ins", ...OLD], ["sum"])] },
@@ -1194,7 +1262,8 @@ const compaction = {
       frames: [
         { caption: "The next turn arrives in both requests.", ask: { set: none("ins", "out", ...OLD) },
           ...grow("r2", "u3", "c3"), about: [stretch(OWN, ["sum", "u2", "c2", "q2", "r2", "u3", "c3"])] },
-        { ...grow("q1"), about: [stretch([...OWN, "sum", "u2", "c2", "q2", "r2", "u3", "c3"], ["q1"])] },
+        { caption: "The hotel receipts come back, in both requests.", ...grow("q1"),
+          about: [stretch([...OWN, "sum", "u2", "c2", "q2", "r2", "u3", "c3"], ["q1"])] },
         { caption: "Not compacted, the request passes the window and is refused.", plain: { is: "is-over" },
           about: [[WINDOW_AT, stretch([...OWN, ...SPOKEN], [])[0]]] },
         { caption: "Compacted, it fits, and Session still holds every message.",
@@ -1364,9 +1433,9 @@ const retrieval = {
           noMessages: { at: [COLUMN.context, FIRST + 14], show: true },
           nothingSaved: { at: [COLUMN.memory, FIRST + 14], show: true },
           noSearch: { at: [COLUMN.query, FIRST + 14], show: true } },
-        { caption: "It is cut at its blank lines, and the headings are left out.",
+        { caption: "It is cut at its blank lines; heading lines 1, 8 and 13 are left out.",
           ...each("d", () => ({ is: "is-cut" })) },
-        { caption: "Each piece is saved in Knowledge, named by the file and its lines.", active: ["memory"],
+        { caption: "Each passage is saved in Knowledge, named by the file and its lines.", active: ["memory"],
           nothingSaved: { show: false }, ...each("p", (index) => ({ ...inStore(index), is: "is-new" })) },
       ],
     },
@@ -1383,7 +1452,7 @@ const retrieval = {
           ...each("s", (index) => inSearch(index)) },
         { caption: "It looks for the question’s words in each one.", active: ["search"],
           query: { is: "is-matched" }, ...each("s", () => ({ is: "is-matched" })) },
-        { caption: "BM25 gives each passage a score.", active: ["search"],
+        { caption: "The search scores each passage (BM25, below).", active: ["search"],
           ...each("s", () => ({ is: "is-matched is-scored" })) },
         { caption: "The call asked for two, so the two with the highest scores are returned.", active: ["search"],
           ...each("s", (index) => ({ is: `is-matched is-scored${BEST.includes(index) ? " is-best" : " is-faint"}` })),
@@ -1443,11 +1512,15 @@ export const FLUSH_REMINDER = ["Older turns of this conversation will soon be", 
 export const FLUSH_SUMMARY = ["The earlier part", "was summarized to save space.",
   "The user is checking the July export in parts."];
 const several = (html, lines) => html.replace('class="flow-line"', `class="flow-line is-${lines}"`);
+// A row the runtime writes into the request, not the person: its role says so under it, in the role's own column, so
+// the message keeps the row's whole width.
+const byRuntime = (html) => html.replace(/<span class="player-chip[^"]*">[^<]*<\/span>/,
+  (role) => `<span class="flow-rowname is-role">${role}<small>by the runtime</small></span>`);
 const facts = {
   title: "A Fact Outlives Its Conversation",
   timeline: true,
   detail: true,
-  frameMs: 1800,
+  frameMs: 2300,
   size: [1040, 614],
   // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
   mirrors: { detailFirst: "context", detailSecond: "context", detailLater: "context", detailMemory: "memory" },
@@ -1491,7 +1564,7 @@ const facts = {
     // the request lists it: a user message of its own, the heading over the facts with their ids.
     system2: line("system", "You are a helpful assistant."),
     copy: passage("fact 1", FACT),
-    listed: line("user", `${HEADING}\n[1] ${FACT}`).replace('class="flow-line"', 'class="flow-line is-two"'),
+    listed: byRuntime(line("user", `${HEADING}\n[1] ${FACT}`).replace('class="flow-line"', 'class="flow-line is-two"')),
     asked: line("user", "What is a context window?"),
     answer: line("assistant", "The text a model can read at once."),
     notStarted: EMPTY("Not started yet"),
@@ -1500,17 +1573,17 @@ const facts = {
     // follows in parts. The request part 4 takes past the mark ends with the reminder; the batch it brings is saved,
     // the reminder is not. Then older turns become a summary, and the list carries both facts.
     system3: line("system", "You are a helpful assistant."),
-    listed3: several(line("user", `${HEADING}\n[1] ${FACT}`), "two"),
+    listed3: byRuntime(several(line("user", `${HEADING}\n[1] ${FACT}`), "two")),
     euros: line("user", "The July receipts are all in euros."),
     parts: EMPTY("Parts 1 to 3 of the July export, and the answers"),
     part4: line("user", "July export, part 4, 30 lines"),
     part5: line("user", "July export, part 5, 30 lines"),
-    reminder: several(line("user", `${FLUSH_REMINDER[0]}\n${FLUSH_REMINDER[1]} … ${FLUSH_REMINDER[2]}.`), "two"),
-    listed4: several(line("user", `${HEADING}\n[1] ${FACT}\n[2] ${FLUSH_FACT}`), "three"),
+    reminder: byRuntime(several(line("user", `${FLUSH_REMINDER[0]}\n${FLUSH_REMINDER[1]} … ${FLUSH_REMINDER[2]}.`), "two")),
+    listed4: byRuntime(several(line("user", `${HEADING}\n[1] ${FACT}\n[2] ${FLUSH_FACT}`), "three")),
     call3: line("assistant", "Tool call: remember"),
     result3: line("tool", '{"id": 2, "text": …}'),
     fact2: passage("fact 2", FLUSH_FACT),
-    summary: several(line("user", `${FLUSH_SUMMARY[0]} … ${FLUSH_SUMMARY[1]}\n${FLUSH_SUMMARY[2]}`), "two"),
+    summary: byRuntime(several(line("user", `${FLUSH_SUMMARY[0]} … ${FLUSH_SUMMARY[1]}\n${FLUSH_SUMMARY[2]}`), "two")),
   },
   stages: [
     {
@@ -1527,7 +1600,7 @@ const facts = {
         // A message reaches Context as the Sessions lesson draws it: saved to Session, then loaded from there.
         { caption: "The user asks for a preference to be remembered.",
           active: ["loop", "keep", "session", "load", "context", "detailFirst"], said: { show: true, is: "is-new" } },
-        { caption: "Loop sends Context to the model.",
+        { caption: "Loop sends the messages in Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailFirst"], said: { is: "" } },
         { caption: "The model calls the remember tool.", active: ["model", "reply", "loop"] },
         { caption: "Tools saves the fact to Memory.",
@@ -1550,9 +1623,10 @@ const facts = {
         { caption: "Memory still holds the fact.", active: ["memory", "detailMemory", "fact"], system2: { is: "" } },
         { caption: "As the conversation starts, the saved facts are read from Memory.",
           active: ["memory", "list", "context", "detailMemory", "copy"], copy: { show: true } },
-        { caption: "They are listed in a user message after the system prompt.",
+        { caption: "Context places them after the system prompt.",
           active: ["context", "detailSecond", "copy"], copy: inSecondAfter(1) },
-        { active: ["context", "detailSecond"], copy: { show: false }, listed: { show: true, is: "is-new" } },
+        { caption: "The runtime wraps them in one user message, which Session never stores.",
+          active: ["context", "detailSecond"], copy: { show: false }, listed: { show: true, is: "is-new" } },
       ],
     },
     {
@@ -1562,7 +1636,7 @@ const facts = {
       frames: [
         { caption: "The user asks a question.", active: ["loop", "keep", "session", "load", "context", "detailSecond"],
           listed: { is: "" }, asked: { ...inSecondAfter(2), show: true, is: "is-new" } },
-        { caption: "Loop sends Context to the model.",
+        { caption: "Loop sends the messages in Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailSecond", "listed"], asked: { is: "" } },
         { caption: "The model answers in one sentence.",
           active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailSecond"],
@@ -1591,15 +1665,15 @@ const facts = {
         { caption: "Part 4 takes the next request past 60% of the window.",
           active: ["loop", "keep", "session", "load", "context", "detailLater"], euros: { is: "" },
           part4: { show: true, is: "is-new" } },
-        { caption: "So that request ends with a reminder to save what is needed.",
+        { caption: "So the runtime ends that request with a reminder, as a user message.",
           active: ["context", "detailLater"], part4: { is: "" }, reminder: { show: true, is: "is-new" } },
-        { caption: "Loop sends Context to the model.",
+        { caption: "Loop sends the messages in Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailLater"], reminder: { is: "" } },
         { caption: "The model calls the remember tool.", active: ["model", "reply", "loop"] },
         { caption: "Tools saves the fact to Memory.",
           active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], fact2: { show: true, is: "is-new" } },
         // The reminder was part of one request: the next is built from Session, which never held it.
-        { caption: "Session keeps the call and its result, but not the reminder.",
+        { caption: "Context, reloaded from Session, has the call and result but no reminder.",
           active: ["tools", "return", "loop", "keep", "session", "load", "context", "detailLater"], fact2: { is: "" },
           reminder: { show: false }, call3: { show: true, is: "is-new" }, result3: { show: true, is: "is-new" } },
         { caption: "Part 5 would pass 80%, so older turns become a summary.",
@@ -1645,11 +1719,16 @@ export const SKILLS_HEADING = "Available skills (read_skill loads instructions; 
 export const skillLine = ([name, does]) => `- ${name}: ${does}`;
 const promptWith = (first, added) => `<div class="flow-line is-block">${chip("system")}<span class="flow-said-lines">${
   [first, ...added].map((text, index) => `<span${index ? ' class="is-added"' : ""}>${escape(text)}</span>`).join("")}</span></div>`;
+// The same message with only some words of its lines marked, as the heading's "permissions remain unchanged".
+const markWords = (text, words) =>
+  escape(text).replace(escape(words), `<span class="is-added">${escape(words)}</span>`);
+const promptMarking = (lines, words) => `<div class="flow-line is-block">${chip("system")}<span
+  class="flow-said-lines">${lines.map((text) => `<span>${markWords(text, words)}</span>`).join("")}</span></div>`;
 const skills = {
-  title: "Thursday’s Review, Cancelled With the Calendar Skill",
+  title: "Thursday’s Review: One Skill Read, Two Left on Disk",
   timeline: true,
   detail: true,
-  frameMs: 1800,
+  frameMs: 2300,
   size: [1040, 595],
   // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
   mirrors: { detailContext: "context", detailFiles: "files" },
@@ -1689,26 +1768,35 @@ const skills = {
     // The system prompt, before and after the catalog lists the skills in it.
     system: line("system", "You are a helpful assistant."),
     listed: promptWith("You are a helpful assistant.", [SKILLS_HEADING, ...SKILL_FILES.map(skillLine)]),
+    // That prompt again, where only the heading's last words are marked.
+    noted: promptMarking(["You are a helpful assistant.", SKILLS_HEADING, ...SKILL_FILES.map(skillLine)],
+      "permissions remain unchanged"),
     asked: line("user", "Cancel Thursday’s design review."),
-    call: line("assistant", "Tool call: read the calendar skill"),
+    call: line("assistant", "Tool call: read_skill(calendar)"),
     loaded: line("tool", SKILL_FILES[0][2][0]),
-    use: line("assistant", "Tool call: search the calendar"),
+    use: line("assistant", "Tool call: calendar_search(design review)"),
   },
   stages: [
     {
       name: "List skills",
       frames: [
-        // The listed system prompt is six lines, its heading taking two, 116px to a row's 34: it starts where the
-        // system prompt's row does. The user's message stands under it with a row's gap, 6px, and the rule between
-        // them stands halfway between the block's lower edge and the message's upper one, as every rule does.
+        // The listed system prompt is six lines, its heading taking two, 120px to a row's 34: it starts where the
+        // system prompt's row does, its first line and chip just where the row's stand (tools-walkthrough.css). The
+        // user's message stands under it with a row's gap, 6px, and the rule between them stands halfway between the
+        // block's lower edge and the message's upper one, as every rule does.
         { caption: "Three skills are on disk, each a file of instructions.", active: ["files", "detailFiles"],
           calendar: onDisk(0), expenses: onDisk(1), travel: onDisk(2), body: onDisk(0, false),
-          system: inPrompt(0), listed: inPrompt(1.025, false), asked: inPrompt(3.05, false),
-          call: inPrompt(4.05, false), loaded: inPrompt(5.05, false), use: inPrompt(6.05, false) },
+          system: inPrompt(0), listed: inPrompt(1.075, false), noted: inPrompt(1.075, false),
+          asked: inPrompt(3.15, false),
+          call: inPrompt(4.15, false), loaded: inPrompt(5.15, false), use: inPrompt(6.15, false) },
         { caption: "Only each skill’s name and its line on what it is for go to Context.",
           active: ["files", "list", "context", "detailFiles", ...SKILL_FILES.map(([name]) => name)] },
         { caption: "The system prompt lists them under a heading that says how to read one.",
           active: ["context", "detailContext"], system: { show: false }, listed: { show: true, is: "is-new" } },
+        // The heading's last words, "permissions remain unchanged", which a reader would else meet only in a note: the
+        // same prompt takes the listed one's place, with only those words marked.
+        { caption: "Its last words, “permissions remain unchanged”: a skill grants no tool.",
+          active: ["context", "detailContext", "noted"], listed: { show: false }, noted: { show: true, is: "is-new" } },
       ],
     },
     {
@@ -1716,8 +1804,8 @@ const skills = {
       frames: [
         { caption: "The user asks for something a skill covers.",
           active: ["loop", "keep", "session", "load", "context", "detailContext"],
-          listed: { is: "" }, asked: { show: true, is: "is-new" } },
-        { caption: "Loop sends Context to the model.",
+          listed: { show: true, is: "" }, noted: { show: false }, asked: { show: true, is: "is-new" } },
+        { caption: "Loop sends the request Context builds to the model.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "listed"], asked: { is: "" } },
         { caption: "The model asks to read the calendar skill.",
           active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailContext"], call: { show: true, is: "is-new" } },
@@ -1729,16 +1817,17 @@ const skills = {
           active: ["files", "text", "tools", "return", "loop", "detailFiles", "calendar"] },
         { caption: "Only now do they enter Context.",
           active: ["loop", "keep", "session", "load", "context", "detailContext", "body"],
-          body: inPrompt(5.05) },
-        { active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
+          body: inPrompt(5.15) },
+        { caption: "In Context they are the tool’s result, a message like any other.",
+          active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
       ],
     },
     {
       name: "Follow it",
       frames: [
-        { caption: "Loop sends Context, now with the instructions.",
+        { caption: "Loop sends the next request, now with the instructions.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "loaded"], loaded: { is: "" } },
-        { caption: "The model follows them: it searches before it cancels.",
+        { caption: "The model follows them: it searches for the event before changing it.",
           active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailContext"],
           use: { show: true, is: "is-new" } },
         { caption: "The other two skills were never read.", active: ["files", "detailFiles", "expenses", "travel"],
@@ -1748,11 +1837,11 @@ const skills = {
   ],
 };
 
-// Tool search in agent/ext/scale/skills.py. Tools holds every tool. Every request offers the same list: bash, which
-// most tasks need, the search tool and call_tool; its system prompt names the groups of the rest but none of their
+// Tool search in agent/ext/scale/skills.py. Tools holds every tool. Every request offers the same list: run_command,
+// which most tasks need, find_tools and call_tool; its system prompt names the groups of the rest but none of their
 // tools. A search ranks the held tools by the words their names and descriptions share with the query, and its
 // result carries the definitions of the ones it found. The model calls one of them through call_tool, which the
-// runtime runs under the tool's own name. The list never changes, so every request starts the same way.
+// runtime unwraps to run the tool by its own name. The list never changes, so every request starts the same way.
 // examples/69_tool_search.py runs this: its tools, in this order, the list a request offers, what the search finds
 // and what is called; tests/book_extensions_examples.test.mjs holds the figure to what it prints (`TOOL_SEARCH`).
 // Three lists, and no overview: this lesson is about which list a tool is in. The offered list is taller than its
@@ -1764,21 +1853,21 @@ const toolRow = (name, does, wrapped = false) => `<div class="flow-line is-tool$
   class="flow-source">${name}</span><span>${escape(does)}</span></div>`;
 // The two controls as the runtime describes them (Catalog.search_tool and call_tool in agent/ext/scale/skills.py): the
 // start of each description, to the end of a sentence or a clause, and a mark for the rest. A row 34 high holds one
-// line; find_tools's three lines and call_tool's two stand under bash with the same 2px between rows.
+// line; find_tools's three lines and call_tool's two stand under run_command with the same 2px between rows.
 export const CONTROLS = { find_tools: "Search the names and descriptions of tools that are not offered. …",
   call_tool: "Call a tool that find_tools returned, by its name, …" };
 const controlAt = (y, show = true) => ({ at: [LISTS.offered[0] + LISTS.offered[2] / 2, y], show });
 const CONTROL_Y = { finder: 122, caller: 181 };
-const HELD = [["bash", "Run a shell command."], ["calendar_cancel", "Cancel a calendar event."],
+const HELD = [["run_command", "Run a shell command."], ["calendar_cancel", "Cancel a calendar event."],
   ["calendar_create", "Create a calendar event."], ["calendar_search", "Search calendar events."],
   ["expenses_file", "File an expense report."], ["expenses_list", "List expense reports."],
   ["expenses_check", "Check a report against policy."], ["travel_book", "Book a trip."],
   ["travel_change", "Change a booked trip."], ["travel_cancel", "Cancel a booked trip."]];
 const FOUND = HELD.filter(([name]) => name.startsWith("calendar_"));
 // The tool most tasks need, offered from the first request.
-const NEEDED = HELD.filter(([name]) => name === "bash");
-// The tools faint once the search has run: neither found nor offered, so never sent. bash is offered in every request,
-// so its definition is sent each time and it never goes faint.
+const NEEDED = HELD.filter(([name]) => name === "run_command");
+// The tools faint once the search has run: neither found nor offered, so never sent. run_command is offered in every
+// request, so its definition is sent each time and it never goes faint.
 const others = Object.fromEntries(HELD.filter((tool) => !FOUND.includes(tool) && !NEEDED.includes(tool))
   .map(([name]) => [name, { is: "is-faint" }]));
 export const TOOL_SEARCH = { held: HELD, total: 100,
@@ -1836,11 +1925,11 @@ const discovery = {
             inHeld(HELD.findIndex(([held]) => held === name), false)])),
           groups: inSaid(0, false), asked: inSaid(1, false), search: inSaid(2, false), found: inSaid(3, false),
           use: inSaid(4, false), ran: inSaid(5, false), cancel: inSaid(6, false), cancelled: inSaid(7, false) },
-        { caption: "The request offers bash, a search tool and call_tool.",
+        { caption: "The request offers run_command, one of the hundred, and find_tools and call_tool, which reach the rest.",
           active: ["held", "offered", "finder", "caller", ...NEEDED.map(([name]) => `${name}_offered`)],
           finder: { show: true, is: "is-new" }, caller: { show: true, is: "is-new" }, noneOffered: { show: false },
           ...Object.fromEntries(NEEDED.map(([name], row) => [`${name}_offered`, { ...inOffered(row), is: "is-new" }])),
-          metrics: { offered: "1 of 100", list: "3 tools" } },
+          metrics: { list: "3 tools" } },
         { caption: "It names the groups of the rest, and none of their tools.", active: ["said", "groups"],
           finder: { is: "" }, caller: { is: "" }, ...Object.fromEntries(NEEDED.map(([name]) => [`${name}_offered`, { is: "" }])),
           groups: { show: true, is: "is-new" }, noMessages: { show: false } },
@@ -1851,29 +1940,33 @@ const discovery = {
     {
       name: "Search",
       frames: [
+        // The model has read a definition once a request that carries it has gone out: as it answers the first, the
+        // one offered; as it answers the next, the three a search found.
         { caption: "No calendar tool is offered, but there is a calendar group, so the model searches.",
-          active: ["said", "groups", "offered", "finder"], asked: { is: "" }, search: { show: true, is: "is-new" } },
+          active: ["said", "groups", "offered", "finder"], asked: { is: "" }, search: { show: true, is: "is-new" },
+          metrics: { offered: "1 of 100" } },
         { caption: "The search reads every name and description.", active: ["held"], about: ["held"],
           search: { is: "" } },
         { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)], ...others },
         { caption: "The result names them, with their definitions.", active: ["said", "found"],
-          found: { show: true, is: "is-new" }, metrics: { offered: "4 of 100" } },
+          found: { show: true, is: "is-new" } },
       ],
     },
     {
       name: "Call what was found",
       frames: [
-        { caption: "The next request offers the same three tools.", active: ["offered"], found: { is: "" },
+        { caption: "The next request still offers only run_command, find_tools and call_tool.", active: ["offered"], found: { is: "" },
           metrics: { list: "the same 3 tools" } },
         { caption: "The model calls calendar_search through call_tool.", active: ["said", "use", "offered", "caller"],
-          use: { show: true, is: "is-new" } },
-        { caption: "The runtime runs calendar_search under its own name.", active: ["held", "calendar_search", "said", "ran"],
+          use: { show: true, is: "is-new" }, metrics: { offered: "4 of 100" } },
+        { caption: "The runtime unwraps call_tool and runs calendar_search, as if the model had called it by name.", active: ["held", "calendar_search", "said", "ran"],
           use: { is: "" }, ran: { show: true, is: "is-new" } },
-        { caption: "It cancels the meeting through call_tool the same way.", active: ["said", "cancel", "offered", "caller"],
+        { caption: "The model calls calendar_cancel through call_tool the same way.", active: ["said", "cancel", "offered", "caller"],
           ran: { is: "" }, cancel: { show: true, is: "is-new" } },
-        { caption: "The runtime runs calendar_cancel under its own name.",
+        { caption: "The runtime unwraps call_tool again and runs calendar_cancel.",
           active: ["held", "calendar_cancel", "said", "cancelled"], cancel: { is: "" }, cancelled: { show: true, is: "is-new" } },
-        { caption: "The other 96 tools were never sent.", active: ["held"], cancelled: { is: "" } },
+        { caption: "The model read 4 of the 100 definitions, run_command and the three found; 96 were never sent.",
+          active: ["held"], cancelled: { is: "" } },
       ],
     },
   ],
@@ -1936,7 +2029,7 @@ const BEFORE_CRASH = ["worker-b"], AFTER_CRASH = ["worker-a"];
 // stored under it, attempt 2 sends the same key, and the order system finds the first and records nothing new.
 const durable = {
   title: "Order 41 Across a Crash",
-  subtitle: "Worker A stops after the order is recorded, and Worker B finds an attempt with no result",
+  subtitle: "Process A stops after the order is recorded, and Process B finds an attempt with no result",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -1946,7 +2039,7 @@ const durable = {
     { id: "journal", label: "Last record in the journal" },
     { id: "result", label: "What the model is told" },
   ],
-  parts: holdParts("Worker", "Run Journal", "Order System"),
+  parts: holdParts("Process", "Run Journal", "Order System"),
   focus: [],
   gates: [],
   lanes: holdLanes({ save: "save", read: "read", write: "write", reply: "confirm" }),
@@ -1994,8 +2087,8 @@ const durable = {
           active: [], metrics: { journal: "attempt 1" } },
         { caption: "The order system records order 41.", write: { show: false, at: [AT.outside, AT.write] },
           first: { show: true }, active: ["write"], metrics: { orders: "1" } },
-        { caption: "Its confirmation comes back to the worker.", memo: { show: true, at: REST.tools }, active: ["reply"] },
-        { caption: "The confirmation is only in the worker’s memory.", memo: { at: REST.memory }, active: [] },
+        { caption: "Its confirmation comes back to the process.", memo: { show: true, at: REST.tools }, active: ["reply"] },
+        { caption: "The confirmation is only in the process’s memory.", memo: { at: REST.memory }, active: [] },
       ],
     },
     {
@@ -2005,7 +2098,7 @@ const durable = {
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "Worker A stops before it saves the result; its confirmation is lost.", about: ["worker-a"],
+        { caption: "Process A stops before it saves the result; its confirmation is lost.", about: ["worker-a"],
           memo: { show: false }, none: { show: true },
           metrics: { journal: ["attempt 1 · no result", "warn"] } },
       ],
@@ -2015,12 +2108,13 @@ const durable = {
       hide: AFTER_CRASH,
       // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "Worker B starts on the same journal.", about: ["worker-b"] },
+        { caption: "Process B starts on the same journal.", about: ["worker-b"] },
         { caption: "It reads an attempt with no saved result.", read: { show: true, at: REST.loop }, active: ["read"] },
         { caption: "It saves the result as an unknown effect, and repeats nothing.", read: { show: false },
           none: { show: false }, interrupted: { show: true }, active: ["save"],
           metrics: { journal: ["result: effect unknown", "warn"] } },
-        { caption: "The model is told the effect is unknown.", unknown: { show: true }, active: [],
+        { caption: "The model is told the call was interrupted: its effect is unknown.", unknown: { show: true },
+          active: [],
           metrics: { result: ["effect unknown", "warn"] } },
       ],
     },
@@ -2029,7 +2123,7 @@ const durable = {
       tag: "problem",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "Had the tool been marked safe to repeat, it would run attempt 2.", unknown: { show: false },
+        { caption: "Suppose the app had marked record_order safe to repeat: attempt 2 runs.", unknown: { show: false },
           interrupted: { show: false }, attempt2: { show: true }, again: { show: true },
           metrics: { journal: "attempt 2", result: "—" } },
         { caption: "The order system records a second order 41.", again: { show: false, at: [AT.outside, AT.write] },
@@ -2040,14 +2134,17 @@ const durable = {
       name: "Repeat, with an ID",
       tag: "fix",
       hide: AFTER_CRASH,
-      // The same crash replayed with the key the example's call carries from attempt 1: the journal's call and the
-      // order it stored carry it, and the second order goes, before attempt 2 sends the same key.
+      // The same crash run again with the key the example's call carries from attempt 1: the journal's call and the
+      // order it stored carry it, and the second order goes, before attempt 2 sends the same key. The journal stands
+      // as the crash left it, attempt 1 with no result, until attempt 2 is saved.
       frames: [
-        { caption: "Replay the crash with an operation ID on the call from the start.", second: { show: false },
+        { caption: "Same crash, but attempt 1 sent an operation ID, a name for this write.", second: { show: false },
           call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
-          active: [], metrics: { orders: "1" } },
-        { caption: "Attempt 2 sends the same operation ID.", keyed: { show: true } },
-        { caption: "The order system finds order 41 under it and records nothing new.",
+          attempt2: { show: false }, none: { show: true }, active: [],
+          metrics: { orders: "1", journal: ["attempt 1 · no result", "warn"] } },
+        { caption: "The tool is still safe to repeat: attempt 2 sends the same operation ID.", keyed: { show: true },
+          none: { show: false }, attempt2: { show: true }, metrics: { journal: "attempt 2" } },
+        { caption: "The order system finds order 41 under that ID and records nothing new.",
           keyed: { show: false, at: [AT.outside, AT.write] }, firstKeyed: { is: "is-landed" }, active: ["write"],
           metrics: { orders: ["1", "ok"] } },
         { caption: "It answers with the order it already has.", known: { show: true, at: REST.tools }, active: ["reply"] },
@@ -2059,16 +2156,20 @@ const durable = {
   ],
 };
 
-// Durable approvals (agent/ext/long_running/durable.py, examples/21_approvals.py). A call that needs a person's decision is
-// saved with that decision pending, and no attempt is spent. A worker that stops leaves both in the journal; the
-// next worker resumes the run, finds the same decision pending and pauses again (Paused), asking nobody. The
-// decision is saved with the call it is for, and the app resumes the run once more, so the tool runs once it is
-// approved, and a second call gets a decision of its own. The question leaves the
-// call it is about along "ask" and rests in the Reviewer; the decision leaves the Reviewer along "decide" and lands
-// on the pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
+// Durable approvals (agent/ext/long_running/durable.py, examples/21_approvals.py). DurableSession.begin saves every
+// call of the response's batch at once, before any runs. A call that needs a person's decision then gets that
+// decision saved as pending, and no attempt is spent. The run pauses: that ends it, with both in the journal, and the
+// worker exits. The next worker resumes the run, finds the same decision pending and pauses again (Paused), asking
+// nobody. The app saves Kim's decision with the call it is for (DurableSession.resolve, a trusted host's call), and
+// resumes the run once more, so the tool runs once it is approved, and the second call, saved since the start, gets
+// a decision of its own only then. Each order has two rows of the journal,
+// its call and then its decision, and order 41's result joins its decision's row. Kim reviews in the app, which is
+// drawn as one part with her, so the decision reaches the journal from the app and not from Kim herself. The question
+// leaves the call it is about along "ask" and rests in that part; the decision leaves it along "decide" and lands on
+// the pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
 const approvals = {
   title: "Order 41 Waits for Kim’s Review Through a Restart",
-  subtitle: "Worker A stops while Kim reviews it, and Worker B picks up the same call",
+  subtitle: "Process A stops while Kim reviews order 41, and Process B picks up the same call",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -2079,8 +2180,8 @@ const approvals = {
     { id: "orders", label: "Orders recorded", start: "0" },
   ],
   parts: [
-    ...holdParts("Worker", "Run Journal", "Order System").filter((part) => part.id !== "outside"),
-    { id: "reviewer", label: "Reviewer · Kim", box: [744, 20, 276, 132], top: true, family: "yours" },
+    ...holdParts("Process", "Run Journal", "Order System").filter((part) => part.id !== "outside"),
+    { id: "reviewer", label: "App · where Kim reviews", box: [744, 20, 276, 132], top: true, family: "yours" },
     { id: "outside", label: "Order System", box: [744, 176, 276, 120], top: true, outside: true },
   ],
   focus: [],
@@ -2091,6 +2192,7 @@ const approvals = {
     { id: "decide", label: "decide", y: storeRow(1)[1], from: 744, to: 670 },
   ],
   things: {
+    batch: record("record_order: 41 and 99"),
     call: record("record_order(41)"),
     pending: record("41: decision pending", "is-missing"),
     approved: `<span class="flow-pill is-entry">${MARK.done}41: approved</span>`,
@@ -2101,33 +2203,41 @@ const approvals = {
     write: callPill("record_order", "record order 41"),
     order: `<span class="flow-pill is-there">order 41</span>`,
     confirmed: `<span class="flow-pill is-result">order 41 recorded</span>`,
-    result41: `<span class="flow-pill is-entry">${MARK.done}41: result saved</span>`,
+    result41: `<span class="flow-pill is-entry">${MARK.done}41: approved, result saved</span>`,
     call99: record("record_order(99)"),
     pending99: record("99: decision pending", "is-missing"),
+    asked99: `<span class="flow-pill is-there">order 99 to review</span>`,
   },
   stages: [
     {
       name: "Ask",
       hide: BEFORE_CRASH,
       frames: [
-        { caption: "The model asks to record order 41, which needs a review.", ...startHidden({ call: REST.loop,
+        // The batch stands in the Loop as one pill; both calls leave it together for the journal.
+        { caption: "One reply asks to record orders 41 and 99; each needs Kim’s review.", ...startHidden({ call: REST.loop,
           pending: storeRow(1), approved: [AT.outside, storeRow(1)[1]], asked: storeRow(0), read: storeRow(1),
-          paused: REST.loop, readApproved: storeRow(1), write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(2),
-          call99: REST.loop, pending99: storeRow(3) }),
-          call: { at: REST.loop, show: true, is: "" } },
-        { caption: "The call is saved with its decision pending.", call: { at: storeRow(0) }, pending: { show: true },
-          active: ["save"], metrics: { pending: "1", decision: ["pending", "warn"] } },
+          paused: REST.loop, readApproved: storeRow(1), write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(1),
+          call99: REST.loop, pending99: storeRow(3), asked99: [AT.outside, storeRow(0)[1]] }),
+          batch: { at: REST.loop, show: true, is: "" } },
+        { caption: "Both calls are saved in the journal at once, before either runs.", batch: { show: false },
+          call: { show: true, at: storeRow(0) }, call99: { show: true, at: storeRow(2) }, active: ["save"] },
+        { caption: "Order 41 comes first, and its decision is saved as pending.", pending: { show: true },
+          metrics: { pending: "1", decision: ["pending", "warn"] } },
         { caption: "Kim is asked to review it.", asked: { show: true, at: [AT.outside, storeRow(0)[1]] }, active: ["ask"] },
+        // Pausing is what DurableSession.claim raises (Paused): the run ends there, and the journal holds its place.
+        { caption: "The run pauses to wait for Kim, and the journal keeps its place.", paused: { show: true },
+          active: [] },
       ],
     },
     {
-      name: "Worker stops",
+      name: "Process stops",
       tag: "problem",
       hide: BEFORE_CRASH,
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "The worker stops while the review is open, before any attempt.", about: ["worker-a"] },
+        { caption: "Process A exits while Kim is still reviewing order 41.", about: ["worker-a"],
+          paused: { show: false } },
       ],
     },
     {
@@ -2135,9 +2245,9 @@ const approvals = {
       hide: AFTER_CRASH,
       // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "Worker B starts on the same journal and resumes the run.", about: ["worker-b"] },
+        { caption: "Process B starts on the same journal and resumes the run.", about: ["worker-b"] },
         { caption: "It reads order 41’s decision, still pending.", read: { show: true, at: REST.loop }, active: ["read"] },
-        { caption: "So the run pauses again: it asks nobody and spends no attempt.", read: { show: false },
+        { caption: "So the run pauses again, and Kim is not asked a second time.", read: { show: false },
           paused: { show: true }, active: [] },
       ],
     },
@@ -2145,26 +2255,33 @@ const approvals = {
       name: "Decide",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "Kim approves order 41, and the decision is saved with its call.",
+        { caption: "Kim approves order 41; the app saves her decision with its call.",
           asked: { show: false }, pending: { show: false }, approved: { show: true, is: "is-landed", at: storeRow(1) },
           active: ["decide"], metrics: { pending: "0", decision: ["approved", "ok"] } },
-        { caption: "The app resumes the run, and Worker B reads the approval.", paused: { show: false },
+        { caption: "The app resumes the run, and Process B reads the approval.", paused: { show: false },
           readApproved: { show: true, at: REST.loop }, active: ["read"] },
-        { caption: "The checks pass, and Tools records order 41.", readApproved: { show: false }, write: { show: true },
+        { caption: "The run’s permissions still allow it, so Tools runs record_order(41).", readApproved: { show: false },
+          write: { show: true },
           active: [] },
-        { write: { show: false, at: [AT.outside, AT.write] }, order: { show: true }, active: ["write"], metrics: { orders: "1" } },
+        { caption: "Tools writes it, and the order system records order 41.",
+          write: { show: false, at: [AT.outside, AT.write] }, order: { show: true }, active: ["write"],
+          metrics: { orders: "1" } },
         { caption: "The order system confirms it to Tools.", confirmed: { show: true, at: REST.tools }, active: ["reply"] },
         { caption: "The result is saved with the call, and the call is done.", confirmed: { show: false },
-          result41: { show: true, is: "is-landed" }, active: ["save"] },
+          approved: { show: false }, result41: { show: true, is: "is-landed" }, active: ["save"] },
       ],
     },
     {
       name: "A second call",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "The same response asked to record order 99. That call comes next.", call99: { show: true }, active: [] },
-        { caption: "It gets a decision of its own, pending.", call99: { show: false, at: storeRow(3) },
+        { caption: "The run goes on to order 99, whose call was saved at the start.", call99: { is: "is-read" },
+          active: [] },
+        { caption: "Only now is its decision saved as pending: Kim gets one call at a time.", call99: { is: "" },
           pending99: { show: true }, active: ["save"], metrics: { pending: "1" } },
+        // As with order 41, the question rests in the app, where Kim reviews, and the run pauses on it.
+        { caption: "Kim is asked to review order 99.", asked99: { show: true }, active: ["ask"] },
+        { caption: "The run pauses again, and order 99 waits for Kim.", paused: { show: true }, active: [] },
       ],
     },
   ],
@@ -2175,14 +2292,14 @@ const approvals = {
 // It publishes a draft only against the revision the draft started from, and completes the task in the same step; a
 // draft from an older revision is refused, and its worker keeps both the draft and the task, which stays running.
 // The metrics use the board's task statuses. The app starts a new run for Bo, and Bo reads revision 1 himself with
-// read_artifact: the Board reads the report and answers him, so that revision travels from the report through the
-// Board to Bo.
+// read_artifact: the Board reads the report and returns it to him as the call's result, so that revision travels
+// from the report through the Board to Bo.
 // tests/book_multi_agent_examples.test.mjs runs the example and compares.
-const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276],
+const BOARD = { lea: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276],
   app: [20, 340, 1000, 72] };
 // A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
-const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
-  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
+const SHEET = { lea: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
+  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 216] };
 // The app is not part of the board's work until Bo starts again, so the stages before it do without it.
 const NO_APP = ["app"];
 const coordination = {
@@ -2193,11 +2310,11 @@ const coordination = {
   size: [1040, 412],
   metrics: [
     { id: "revision", label: "Report revision", start: "0" },
-    { id: "ada", label: "Ada’s task", start: "running" },
+    { id: "lea", label: "Lea’s task", start: "running" },
     { id: "bo", label: "Bo’s task", start: "running" },
   ],
   parts: [
-    { id: "ada", label: "Ada", box: BOARD.ada, top: true, as: "multi" },
+    { id: "lea", label: "Lea", box: BOARD.lea, top: true, as: "multi" },
     { id: "bo", label: "Bo", box: BOARD.bo, top: true, as: "multi" },
     { id: "board", label: "Board", box: BOARD.board, top: true, family: "data" },
     { id: "report", label: "Shared Report", box: BOARD.report, top: true, family: "data" },
@@ -2206,21 +2323,22 @@ const coordination = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "ada-submit", label: "submit", y: 72, from: 270, to: 370 },
-    { id: "ada-back", label: "answer", y: 104, from: 370, to: 270 },
-    { id: "bo-submit", label: "submit", y: 218, from: 270, to: 370 },
-    { id: "bo-back", label: "answer", y: 250, from: 370, to: 270 },
-    { id: "publish", label: "publish", y: 138, from: 670, to: 744 },
+    // An agent calls the Board's tools, publish_task and read_artifact, on its line; the Board writes the report.
+    { id: "lea-submit", label: "call", y: 72, from: 270, to: 370 },
+    { id: "lea-back", label: "result", y: 104, from: 370, to: 270 },
+    { id: "bo-submit", label: "call", y: 218, from: 270, to: 370 },
+    { id: "bo-back", label: "result", y: 250, from: 370, to: 270 },
+    { id: "publish", label: "write", y: 138, from: 670, to: 744 },
     { id: "fetch", label: "read", y: 200, from: 744, to: 670 },
     { id: "new-run", label: "new run", x: 145, from: 340, to: 296, labelAt: [184, 322], still: true, of: "app" },
   ],
   things: {
-    adaDraft: `<span class="flow-pill">introduction · from rev 0</span>`,
+    leaDraft: `<span class="flow-pill">introduction · from rev 0</span>`,
     boDraft: `<span class="flow-pill">appendix · from rev 0</span>`,
     boNew: `<span class="flow-pill">appendix · from rev 1</span>`,
-    owners: record("introduction: Ada"),
+    owners: record("introduction: Lea"),
     other: record("appendix: Bo"),
-    adaDone: `<span class="flow-pill is-entry">${MARK.done}introduction: done</span>`,
+    leaDone: `<span class="flow-pill is-entry">${MARK.done}introduction: done</span>`,
     boDone: `<span class="flow-pill is-entry">${MARK.done}appendix: done</span>`,
     refused: `<span class="flow-pill is-file">rev 0 ≠ rev 1</span>`,
     rev: record("revision 0 · empty"),
@@ -2235,24 +2353,24 @@ const coordination = {
       name: "Claim",
       off: NO_APP,
       frames: [
-        { caption: "Ada and Bo claim separate sections of an empty report.", ...startHidden({ adaDraft: SHEET.ada,
-          boDraft: SHEET.bo, boNew: SHEET.bo, adaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
+        { caption: "Lea and Bo claim separate sections of an empty report.", ...startHidden({ leaDraft: SHEET.lea,
+          boDraft: SHEET.bo, boNew: SHEET.bo, leaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
           rev1: SHEET.revision, rev2: SHEET.revision, intro: SHEET.intro, appendix: SHEET.appendix, latest: SHEET.latest }),
           owners: { at: SHEET.owner, show: true, is: "" }, other: { at: SHEET.other, show: true, is: "" },
           rev: { at: SHEET.revision, show: true, is: "" } },
-        { caption: "Each writes a draft from revision 0.", adaDraft: { show: true }, boDraft: { show: true } },
+        { caption: "Each writes a draft from revision 0.", leaDraft: { show: true }, boDraft: { show: true } },
       ],
     },
     {
       name: "Publish",
       off: NO_APP,
       frames: [
-        { caption: "Ada submits her draft.", adaDraft: { at: SHEET.intake }, active: ["ada-submit"] },
-        { caption: "The report is still at revision 0, so the Board publishes it.", adaDraft: { at: SHEET.check },
+        { caption: "Lea publishes her draft.", leaDraft: { at: SHEET.intake }, active: ["lea-submit"] },
+        { caption: "The report is still at revision 0, so the Board accepts it.", leaDraft: { at: SHEET.check },
           active: [], gate: "board" },
-        { caption: "The report and Ada’s task change in one transaction.", adaDraft: { show: false }, owners: { show: false },
-          adaDone: { show: true, is: "is-landed" }, rev: { show: false }, rev1: { show: true }, intro: { show: true },
-          active: ["publish"], metrics: { revision: "1", ada: ["completed", "ok"] } },
+        { caption: "It writes the report and completes Lea’s task in one transaction.", leaDraft: { show: false }, owners: { show: false },
+          leaDone: { show: true, is: "is-landed" }, rev: { show: false }, rev1: { show: true }, intro: { show: true },
+          active: ["publish"], metrics: { revision: "1", lea: ["completed", "ok"] } },
       ],
     },
     {
@@ -2260,7 +2378,7 @@ const coordination = {
       tag: "problem",
       off: NO_APP,
       frames: [
-        { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: SHEET.intake }, active: ["bo-submit"] },
+        { caption: "Bo publishes a draft that starts from revision 0.", boDraft: { at: SHEET.intake }, active: ["bo-submit"] },
         { caption: "The report is at revision 1, so the Board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
           active: [], gate: "board" },
         { caption: "Bo keeps the draft, and the task stays running. Nothing is lost.", boDraft: { at: SHEET.bo, is: "" },
@@ -2271,14 +2389,17 @@ const coordination = {
       name: "Start again",
       tag: "fix",
       frames: [
-        { caption: "The app starts a new run for Bo.", refused: { show: false }, active: ["new-run"] },
-        { caption: "Bo asks the Board for the report with read_artifact.", active: ["bo-submit"] },
+        // A reply with no tool call ends a run: Bo's model answers after the refusal, and the app starts a new run,
+        // whose task asks Bo to add the appendix to the newer report (examples/22_coordination.py).
+        { caption: "Bo’s reply has no call, so his run ends. The app starts one to merge.", refused: { show: false },
+          active: ["new-run"] },
+        { caption: "Bo calls read_artifact, the Board’s tool that reads the report.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },
           active: ["fetch"] },
-        { caption: "It answers Bo with that text and its revision.", latest: { at: SHEET.read }, active: ["bo-back"] },
+        { caption: "The Board returns revision 1 to Bo; it holds the introduction.", latest: { at: SHEET.read }, active: ["bo-back"] },
         { caption: "Bo adds the appendix to revision 1.", latest: { show: false }, boDraft: { show: false },
           boNew: { show: true }, active: [] },
-        { caption: "Bo submits it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
+        { caption: "Bo publishes it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
         { caption: "Revision 2 keeps the introduction and adds the appendix.", boNew: { show: false }, other: { show: false },
           boDone: { show: true, is: "is-landed" }, rev1: { show: false }, rev2: { show: true }, appendix: { show: true },
           active: ["publish"], metrics: { revision: "2", bo: ["completed", "ok"] } },
@@ -2288,11 +2409,14 @@ const coordination = {
 };
 
 // Outcomes (examples/24_trajectory.py, agent/ext/evaluation/evals.py). A trial gives the agent an empty folder; after the run
-// the grader reads the answer and inspects the folder. Both run in the caller's process, so no outline is drawn.
-// Here the write fails, the answer still says it saved, and only the folder shows it. The Loop and Tools carry their
-// names at the top, so what each holds rests under its name.
+// the evaluation (run_trial) checks the answer against the task's words, and the grader, the app's `grade`, inspects
+// the folder; the evaluation fails the trial when either check fails. All of it runs in the caller's process, so no
+// outline is drawn. Here the write fails, its error reaches Loop as the call's result, the answer still says it
+// saved, and only the folder shows it: the run the example's six trials repeat as trial 3, so the figure names it so,
+// and its end names the cause the table gives.
+// Every part carries its name at the top, so what each holds rests under its name.
 const OUTCOME = { loop: [44, 40, 252, 88], tools: [44, 176, 252, 100], inLoop: [170, 100], inTools: [170, 244],
-  inFolder: [535, 234] };
+  inFolder: [535, 234], evaluation: [744, 20, 276, 136], grader: [744, 176, 276, 120] };
 const trajectory = {
   title: "Outcome Evidence",
   timeline: true,
@@ -2308,7 +2432,8 @@ const trajectory = {
     { id: "loop", label: "Loop", box: OUTCOME.loop, top: true, as: "loop" },
     { id: "tools", label: "Tools", box: OUTCOME.tools, top: true, as: "tools" },
     { id: "folder", label: "reports/", box: [400, 176, 270, 120], top: true, outside: true },
-    { id: "grader", label: "Grader", box: HOLD.outside, top: true, family: "yours" },
+    { id: "evaluation", label: "Evaluation", box: OUTCOME.evaluation, top: true, family: "runs" },
+    { id: "grader", label: "Grader", box: OUTCOME.grader, top: true, family: "yours" },
   ],
   focus: [],
   gates: [],
@@ -2318,7 +2443,7 @@ const trajectory = {
     { id: "error", label: "error", y: 240, from: 400, to: 296, nameAt: 330 },
     { id: "inspect", label: "inspect", y: 236, from: 744, to: 670 },
     { x: 150, from: 128, to: 176 },
-    { x: 190, from: 176, to: 128 },
+    { x: 190, id: "back", from: 176, to: 128 },
   ],
   things: {
     task: `<span class="flow-pill is-there">save the Q3 report</span>`,
@@ -2335,20 +2460,25 @@ const trajectory = {
     {
       name: "Save",
       frames: [
-        { caption: "The user wants a Q3 report saved in the folder.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
-          said: OUTCOME.inLoop, text: [882, 92], look: [882, 236], none: [882, 160], fail: [882, 240] }),
+        { caption: "Trial 3 asks for the Q3 report; its folder refuses every write.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
+          said: OUTCOME.inLoop, text: [882, 84], look: [882, 240], none: [882, 240], fail: [882, 122] }),
           task: { at: OUTCOME.inLoop, show: true, is: "" }, empty: { at: [535, 268], show: true, is: "" } },
-        { caption: "Tools tries to write the report.", task: { show: false }, write: { show: true } },
-        { write: { at: OUTCOME.inFolder }, active: ["write"] },
+        { caption: "Tools runs write_file to save the report.", task: { show: false }, write: { show: true } },
+        { caption: "It tries to create q3.md in reports/, the folder the grader opens.",
+          write: { at: OUTCOME.inFolder }, active: ["write"] },
         { caption: "The write fails: the folder is read-only.", write: { show: false }, error: { show: true, is: "is-stopped" },
           active: ["error"] },
+        { caption: "Tools returns the error to Loop as the call’s result.", error: { at: OUTCOME.inLoop },
+          active: ["back"] },
       ],
     },
     {
       name: "Answer",
       frames: [
-        { caption: "The model still answers “Saved.”", error: { show: false }, said: { show: true }, active: [] },
-        { said: { at: [882, 92] }, active: ["answer"] },
+        { caption: "The model still answers “Saved.”, and Loop returns it.", error: { show: false }, said: { show: true },
+          active: [] },
+        { caption: "The evaluation compares it with the task’s words, “Saved.”", said: { at: [882, 84] },
+          active: ["answer"] },
         { caption: "The words match, so the answer check passes.", said: { show: false }, text: { show: true, is: "is-landed" },
           active: [], metrics: { answer: ["passed", "ok"] } },
       ],
@@ -2356,37 +2486,41 @@ const trajectory = {
     {
       name: "Inspect",
       frames: [
-        { caption: "The grader opens the folder after the run.", look: { show: true } },
-        { look: { at: OUTCOME.inFolder }, active: ["inspect"] },
+        { caption: "Then the grader, which the app supplies, opens the folder.", look: { show: true } },
+        { caption: "It lists the files in reports/, looking for q3.md.", look: { at: OUTCOME.inFolder },
+          active: ["inspect"] },
         { caption: "It finds no report.", look: { show: false }, none: { show: true, is: "is-breach" }, active: [],
           metrics: { outcome: ["failed", "bad"] } },
-        { caption: "Both checks must pass, so the trial fails.", fail: { show: true, is: "is-breach" },
+        { caption: "Both checks must pass, so trial 3 fails; its record names a tool error.",
+          fail: { show: true, is: "is-breach" },
           metrics: { trial: ["failed", "bad"] } },
       ],
     },
   ],
 };
 
-// Shared budget (agent/ext/evaluation/budget.py, examples/29_shared_budget.py). One 800-token allowance in a ledger that no
-// run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent, and marked
-// started just before it goes out (Reservation.start): from then on it cannot be released, and only the usage it
-// reports settles it and frees the rest. The first request shows that step on its own; the later ones take it as
-// their request goes out. Child b is refused while child a's 520 is held, and admitted once child a has settled. The
-// parent's stream loses its connection after 30 tokens, so its cost is unknown; its 120 was an estimate, not a
-// ceiling, so the ledger admits nothing more until the host settles it from the provider's own records. Every number
-// is the example's.
-const LEDGER = { ledger: [20, 20, 290, 284], parent: [420, 20, 230, 84], a: [420, 120, 230, 84],
-  b: [420, 220, 230, 84], model: [790, 20, 230, 284] };
+// Shared budget (agent/ext/evaluation/budget.py, examples/29_shared_budget.py). One 800-token allowance in a ledger
+// that no run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent, and
+// marked started just before it goes out (Reservation.start): from then on it cannot be given back as unspent, and only
+// a known cost settles it and frees the rest. The first request shows that step on its own; the later ones take it as
+// their request goes out. Child b is refused while child a's 520 is reserved, and admitted once child a has settled.
+// The parent's stream loses its connection after 30 tokens, so its cost is unknown; its 120 rests on an estimated
+// input, so it is no ceiling, and the ledger admits nothing more until the host settles it from the provider's own
+// records. The host, the process that started the runs (the example's resolve(..., actor='host')), stands under them: a
+// line brings it the provider's records from the Model API's side, and another takes the cost it settles to the ledger.
+// Every number is the example's.
+const LEDGER = { ledger: [20, 20, 290, 384], parent: [420, 20, 230, 84], a: [420, 120, 230, 84],
+  b: [420, 220, 230, 84], host: [420, 320, 230, 84], model: [790, 20, 230, 384] };
 // Where a thing rests in a run and in the Model API, under the part's name, and a row of the ledger.
 const runAt = (run) => [535, LEDGER[run][1] + 58];
 const modelAt = (run) => [905, LEDGER[run][1] + 58];
 const ledgerRow = (n) => [165, 64 + n * 40];
-// Each run records in the ledger and hears its answer, sends its request and hears the usage it reported.
+// Each run records in the ledger and hears its reply, sends its request and hears the usage it reported.
 const runLanes = (run, key) => {
   const y = LEDGER[run][1];
   return [
     { id: `${key}-record`, label: "record", y: y + 28, from: 420, to: 310 },
-    { id: `${key}-answer`, label: "answer", y: y + 54, from: 310, to: 420 },
+    { id: `${key}-reply`, label: "reply", y: y + 54, from: 310, to: 420 },
     { id: `${key}-send`, label: "request", y: y + 28, from: 650, to: 790 },
     { id: `${key}-usage`, label: "usage", y: y + 54, from: 790, to: 650 },
   ];
@@ -2397,9 +2531,9 @@ const budget = {
   timeline: true,
   wires: true,
   frameMs: 1500,
-  size: [1040, 316],
+  size: [1040, 416],
   metrics: [
-    { id: "held", label: "Held in flight", start: "0" },
+    { id: "held", label: "Reserved", start: "0" },
     { id: "spent", label: "Spent", start: "0" },
     { id: "free", label: "Available", start: "800" },
     { id: "admit", label: "New requests", start: "admitted" },
@@ -2409,48 +2543,53 @@ const budget = {
     { id: "parent", label: "Parent run", box: LEDGER.parent, top: true, as: "loop" },
     { id: "child-a", label: "Child a", box: LEDGER.a, top: true, as: "multi" },
     { id: "child-b", label: "Child b", box: LEDGER.b, top: true, as: "multi" },
+    { id: "host", label: "Host", box: LEDGER.host, frame: true },
     { id: "model", label: "Model API", box: LEDGER.model, top: true, outside: true },
   ],
   focus: [],
   gates: [],
-  lanes: [...runLanes("parent", "p"), ...runLanes("a", "a"), ...runLanes("b", "b")],
+  lanes: [...runLanes("parent", "p"), ...runLanes("a", "a"), ...runLanes("b", "b"),
+    { id: "h-settle", label: "settle", y: LEDGER.host[1] + 28, from: 420, to: 310 },
+    { id: "h-records", label: "records", y: LEDGER.host[1] + 54, from: 790, to: 650 }],
   things: {
     allowance: `<span class="flow-pill is-there">allowance · 800 tokens</span>`,
     pReserve: plainPill("reserve 120"),
-    pHeld: record("parent · 120 held"),
+    pHeld: record("parent · 120 reserved"),
     pAdmitted: plainPill(`${MARK.done}admitted`),
     pStart: plainPill("start"),
-    pActive: record("parent · 120 held · started"),
+    pActive: record("parent · 120 reserved · started"),
     pRequest: plainPill("request"),
     pUsage: plainPill("20 tokens"),
     pSpent: record(`${MARK.done}parent · 20 spent`),
     aReserve: plainPill("reserve 520"),
-    aHeld: record("child a · 520 held"),
+    aHeld: record("child a · 520 reserved"),
     aAdmitted: plainPill(`${MARK.done}admitted`),
-    aActive: record("child a · 520 held · started"),
+    aActive: record("child a · 520 reserved · started"),
     aRequest: plainPill("request"),
     aUsage: plainPill("80 tokens"),
     aSpent: record(`${MARK.done}child a · 80 spent`),
     bAsk: plainPill("reserve 520"),
     refused: plainPill(`${MARK.stop}cannot reserve 520`),
     bReserve: plainPill("reserve 520"),
-    bHeld: record("child b · 520 held"),
+    bHeld: record("child b · 520 reserved"),
     bAdmitted: plainPill(`${MARK.done}admitted`),
-    bActive: record("child b · 520 held · started"),
+    bActive: record("child b · 520 reserved · started"),
     bRequest: plainPill("request"),
     bUsage: plainPill("220 tokens"),
     bSpent: record(`${MARK.done}child b · 220 spent`),
     sReserve: plainPill("reserve 120"),
-    sHeld: record("parent · 120 held"),
+    sHeld: record("parent · 120 reserved"),
     sAdmitted: plainPill(`${MARK.done}admitted`),
-    sActive: record("parent · 120 held · started"),
+    sActive: record("parent · 120 reserved · started"),
     sRequest: plainPill("stream"),
     lost: plainPill(`${MARK.stop}stream ended · 30 known`),
     unknown: plainPill("cost unknown"),
-    sUnknown: record("parent · 120 held, cost unknown", "is-notice"),
+    sUnknown: record("parent · 120 · cost unknown", "is-notice"),
     again: plainPill("reserve 120"),
-    frozen: plainPill(`${MARK.stop}unresolved usage`),
+    frozen: plainPill(`${MARK.stop}cost unknown`),
     sSpent: record(`${MARK.done}parent · 40 spent · host`),
+    // What the provider's records say the stream cost, in the host, then on its way to the ledger.
+    bill: plainPill("provider: 40 tokens"),
   },
   stages: [
     {
@@ -2465,26 +2604,28 @@ const budget = {
             bRequest: modelAt("b"), bUsage: runAt("b"), bSpent: ledgerRow(3), sReserve: runAt("parent"),
             sHeld: ledgerRow(4), sAdmitted: runAt("parent"), sActive: ledgerRow(4), sRequest: modelAt("parent"),
             lost: runAt("parent"), unknown: runAt("parent"), sUnknown: ledgerRow(4), again: runAt("parent"),
-            frozen: runAt("parent"), sSpent: ledgerRow(4) }),
+            frozen: runAt("parent"), sSpent: ledgerRow(4), bill: runAt("host") }),
           allowance: { at: ledgerRow(0), show: true, is: "" }, pReserve: { at: runAt("parent"), show: true, is: "" } },
         { caption: "It reserves 120 in the ledger before anything is sent.", pReserve: { at: ledgerRow(1) },
           active: ["p-record"] },
         { caption: "The allowance has room, so the ledger admits it.", pReserve: { show: false }, pHeld: { show: true },
-          pAdmitted: { show: true, is: "is-landed" }, active: ["p-answer"], metrics: { held: "120", free: "680" } },
-        // Reservation.start: the hold is marked started before any I/O. A thing that reaches a row of the ledger takes
+          pAdmitted: { show: true, is: "is-landed" }, active: ["p-reply"], metrics: { held: "120", free: "680" } },
+        // Reservation.start: the reservation is marked started before any I/O. A thing that reaches a row of the ledger takes
         // it: what stood there gives way as it arrives, so neither covers the other.
-        { caption: "Before it sends anything, the parent marks the hold started.", pAdmitted: { show: false },
+        { caption: "Before it sends anything, the parent marks the reservation started.", pAdmitted: { show: false },
           pStart: { show: true }, active: [] },
-        { pStart: { at: ledgerRow(1) }, pHeld: { show: false }, active: ["p-record"] },
-        { caption: "Now it cannot be released: only the usage it reports settles it.", pStart: { show: false },
+        { caption: "The mark is saved in the ledger’s file, so even a crash keeps it.", pStart: { at: ledgerRow(1) },
+          pHeld: { show: false }, active: ["p-record"] },
+        { caption: "Now the 120 is not given back as unspent; only a known cost settles it.", pStart: { show: false },
           pActive: { show: true, is: "is-landed" }, active: [] },
         { caption: "Only then does the request go out.", pActive: { is: "" }, pRequest: { show: true },
           active: ["p-send"] },
         { caption: "Its response reports 20 tokens.", pRequest: { show: false }, pUsage: { show: true },
           active: ["p-usage"] },
-        { caption: "The ledger records 20 spent and frees the other 100.", pUsage: { at: ledgerRow(1) },
+        { caption: "The parent passes the 20 on to the ledger.", pUsage: { at: ledgerRow(1) },
           pActive: { show: false }, active: ["p-record"] },
-        { pUsage: { show: false }, pSpent: { show: true, is: "is-landed" }, active: [],
+        { caption: "The ledger records 20 spent and frees the other 100.", pUsage: { show: false },
+          pSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "20", free: "780" } },
       ],
     },
@@ -2493,16 +2634,19 @@ const budget = {
       frames: [
         { caption: "Child a reserves 520: about 20 tokens in, 500 out at most.", pSpent: { is: "" },
           aReserve: { show: true } },
-        { aReserve: { at: ledgerRow(2) }, active: ["a-record"] },
-        { caption: "The ledger admits it, and child a’s request goes out.", aReserve: { show: false },
-          aHeld: { show: true }, aAdmitted: { show: true, is: "is-landed" }, active: ["a-answer"],
+        { caption: "It asks the same ledger, where 780 of the 800 are free.", aReserve: { at: ledgerRow(2) },
+          active: ["a-record"] },
+        { caption: "The ledger admits it, reserving 520 and leaving 260 free.", aReserve: { show: false },
+          aHeld: { show: true }, aAdmitted: { show: true, is: "is-landed" }, active: ["a-reply"],
           metrics: { held: "520", free: "260" } },
-        { aAdmitted: { show: false }, aHeld: { show: false }, aActive: { show: true }, aRequest: { show: true },
-          active: ["a-send"] },
-        { caption: "Child b asks for 520 while child a’s 520 is still held.", bAsk: { show: true }, active: [] },
-        { bAsk: { at: ledgerRow(3) }, active: ["b-record"] },
+        { caption: "Child a marks it started, and its request goes out.", aAdmitted: { show: false },
+          aHeld: { show: false }, aActive: { show: true }, aRequest: { show: true }, active: ["a-send"] },
+        { caption: "Child b asks for 520 while child a’s 520 is still reserved.", bAsk: { show: true }, active: [] },
+        { caption: "The ledger counts every reservation, child a’s too, before it replies.", bAsk: { at: ledgerRow(3) },
+          active: ["b-record"] },
         { caption: "Only 260 are free, so the ledger cannot reserve 520.", bAsk: { show: false },
-          refused: { show: true, is: "is-stopped" }, active: ["b-answer"], metrics: { admit: ["refused", "warn"] } },
+          refused: { show: true, is: "is-stopped" }, active: ["b-reply"],
+          metrics: { admit: ["child b refused", "warn"] } },
         { caption: "Child b fails before it sends anything, so it spends nothing.", active: [] },
       ],
     },
@@ -2511,23 +2655,27 @@ const budget = {
       frames: [
         { caption: "Child a’s response reports 80 tokens.", aRequest: { show: false }, aUsage: { show: true },
           active: ["a-usage"] },
-        { caption: "The ledger records 80 spent and frees the other 440.", aUsage: { at: ledgerRow(2) },
+        { caption: "Child a passes the 80 on to the ledger.", aUsage: { at: ledgerRow(2) },
           aActive: { show: false }, active: ["a-record"] },
-        { aUsage: { show: false }, aSpent: { show: true, is: "is-landed" }, active: [],
+        { caption: "The ledger records 80 spent and frees the other 440.", aUsage: { show: false },
+          aSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "100", free: "700", admit: "admitted" } },
-        { caption: "Child b is started again, and now 520 fit.", refused: { show: false }, aSpent: { is: "" },
+        { caption: "The host starts child b again, and it asks for the same 520.", refused: { show: false },
+          aSpent: { is: "" },
           bReserve: { show: true } },
-        { bReserve: { at: ledgerRow(3) }, active: ["b-record"] },
-        { caption: "The ledger admits it, and child b’s request goes out.", bReserve: { show: false },
-          bHeld: { show: true }, bAdmitted: { show: true, is: "is-landed" }, active: ["b-answer"],
+        { caption: "It reaches the ledger, which now has 700 free.", bReserve: { at: ledgerRow(3) },
+          active: ["b-record"] },
+        { caption: "The ledger admits it, reserving 520 and leaving 180 free.", bReserve: { show: false },
+          bHeld: { show: true }, bAdmitted: { show: true, is: "is-landed" }, active: ["b-reply"],
           metrics: { held: "520", free: "180" } },
-        { bAdmitted: { show: false }, bHeld: { show: false }, bActive: { show: true }, bRequest: { show: true },
-          active: ["b-send"] },
+        { caption: "Child b marks it started, and its request goes out.", bAdmitted: { show: false },
+          bHeld: { show: false }, bActive: { show: true }, bRequest: { show: true }, active: ["b-send"] },
         { caption: "Its response reports 220 tokens.", bRequest: { show: false }, bUsage: { show: true },
           active: ["b-usage"] },
-        { caption: "The ledger records 220 spent and frees the other 300.", bUsage: { at: ledgerRow(3) },
+        { caption: "Child b passes the 220 on to the ledger.", bUsage: { at: ledgerRow(3) },
           bActive: { show: false }, active: ["b-record"] },
-        { bUsage: { show: false }, bSpent: { show: true, is: "is-landed" }, active: [],
+        { caption: "The ledger records 220 spent and frees the other 300.", bUsage: { show: false },
+          bSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "320", free: "480" } },
       ],
     },
@@ -2537,36 +2685,42 @@ const budget = {
       frames: [
         { caption: "The parent streams its next request and reserves 120 for it.", bSpent: { is: "" },
           sReserve: { show: true } },
-        { sReserve: { at: ledgerRow(4) }, active: ["p-record"] },
-        { caption: "The ledger admits it, and the stream starts.", sReserve: { show: false }, sHeld: { show: true },
-          sAdmitted: { show: true, is: "is-landed" }, active: ["p-answer"], metrics: { held: "120", free: "360" } },
-        { sAdmitted: { show: false }, sHeld: { show: false }, sActive: { show: true }, sRequest: { show: true },
-          active: ["p-send"] },
+        { caption: "A stream reserves as any request does: about 20 in, 100 out.", sReserve: { at: ledgerRow(4) },
+          active: ["p-record"] },
+        { caption: "The ledger admits it, reserving 120 and leaving 360 free.", sReserve: { show: false },
+          sHeld: { show: true }, sAdmitted: { show: true, is: "is-landed" }, active: ["p-reply"],
+          metrics: { held: "120", free: "360" } },
+        { caption: "The parent marks it started and opens the stream.", sAdmitted: { show: false },
+          sHeld: { show: false }, sActive: { show: true }, sRequest: { show: true }, active: ["p-send"] },
         { caption: "The connection drops after the stream has reported 30 tokens.", sRequest: { show: false },
           lost: { show: true, is: "is-stopped" }, active: ["p-usage"] },
-        { caption: "The parent records in the ledger that the full cost is unknown.", lost: { show: false },
+        { caption: "The parent knows 30 tokens of it, not the full cost.", lost: { show: false },
           unknown: { show: true }, active: [] },
-        { unknown: { at: ledgerRow(4) }, sActive: { show: false }, active: ["p-record"] },
-        { caption: "The ledger keeps the 120 held and stops admitting requests.", unknown: { show: false },
+        { caption: "The parent records in the ledger that the full cost is unknown.", unknown: { at: ledgerRow(4) },
+          sActive: { show: false }, active: ["p-record"] },
+        { caption: "The ledger keeps the 120 reserved and stops admitting requests.", unknown: { show: false },
           sUnknown: { show: true }, active: [], metrics: { admit: ["stopped", "bad"] } },
-        // Why the ledger stops although 360 read as available: what a request holds is its estimated input and its
-        // output cap, and the input can be estimated short, so the hold is no bound on what the stream cost.
-        { caption: "The 120 is an estimate, not a ceiling: the stream may cost more." },
+        // Why the ledger stops although 360 read as available: what a request reserves is its estimated input and its
+        // output cap, and the input can be estimated short, so the reservation is no bound on what the stream cost.
+        { caption: "The 20 in was only estimated, so the stream may have cost more than 120." },
         { caption: "So the 360 shown as available may already be spent.", metrics: { free: ["360", "warn"] } },
-        { caption: "The parent asks for 120, which would fit, and is refused.", again: { show: true } },
-        { again: { at: ledgerRow(5) }, active: ["p-record"] },
-        { caption: "Nothing is admitted until someone settles the unknown cost.", again: { show: false },
-          frozen: { show: true, is: "is-stopped" }, active: ["p-answer"] },
+        { caption: "The parent’s next request asks for 120, which would fit.", again: { show: true } },
+        { caption: "The ledger checks for an unknown cost before it counts what is free.",
+          again: { at: ledgerRow(5) }, active: ["p-record"] },
+        { caption: "It is refused; the ledger’s error calls the cost “unresolved usage”.", again: { show: false },
+          frozen: { show: true, is: "is-stopped" }, active: ["p-reply"] },
       ],
     },
     {
-      name: "Settle by hand",
+      name: "The host settles",
       tag: "fix",
       frames: [
-        { caption: "The host reads the provider’s records: the stream cost 40.", frozen: { show: false },
-          active: [] },
-        { caption: "It settles the stream at 40, and requests are admitted again.", sUnknown: { show: false },
-          sSpent: { show: true, is: "is-landed" },
+        { caption: "The host, which started these runs, reads the provider’s records.",
+          frozen: { show: false }, bill: { show: true }, active: ["h-records"] },
+        { caption: "They say the stream cost 40, so the host settles its reservation at 40.",
+          bill: { at: ledgerRow(4) }, sUnknown: { show: false }, active: ["h-settle"] },
+        { caption: "The ledger records 40 spent, and requests are admitted again.", bill: { show: false },
+          sSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "360", free: "440", admit: ["admitted", "ok"] } },
         { caption: "That leaves 440 tokens for every run that shares the ledger.", sSpent: { is: "" } },
       ],
@@ -2580,15 +2734,18 @@ const budget = {
 // at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
 // the reader's input active in the child journal, and agent/ext/scheduling/children.py runs no input that is still active: a new
 // worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which
-// queues it again since no answer was saved and the reader is replay-safe. That step changes the child journal, not
+// queues it again: no answer was saved, the reader is replay-safe and it has attempts left (max_attempts, 3 by
+// default; the caption's "runs left", an activation being a child's run). That step changes the child journal, not
 // the trace, and no worker runs while the host takes it: the input's status, drawn in the reader, goes from active to
 // queued, and Worker B comes in after. Its activation then runs the reader again, and its request is sent anew: a
 // new request, whose attempts count from 1 again (TraceObserver.new_series). Marking the old span interrupted runs
 // nothing. The crash is the one step the example does not run: tests/test_tracing.py kills a worker and recovers its
 // spans. Spans carry the runtime's names, child.activation and model.attempt; the input its statuses, queued, active
 // and completed.
+// The host, the process that schedules children, stands over the Model API: it queues the child's input as the parent
+// ends, queues it again after the crash and marks the span left open, and what it does stands in it on those frames.
 const TRACE = { journal: [20, 20, 360, 300], parent: [450, 20, 260, 104], worker: [450, 144, 260, 176],
-  reader: [474, 176, 212, 128], model: [800, 144, 220, 176] };
+  reader: [474, 176, 212, 128], model: [800, 144, 220, 176], host: [800, 20, 220, 104] };
 // A span's row in the journal: its left edge, a step in for each span it runs under, so the trace reads as a tree
 // (`is-tree` stands a pill from its left edge). The note of the reader's parent, a pill placed by its center, starts
 // where the top row does.
@@ -2596,7 +2753,7 @@ const spanRow = (n, depth = 0) => [36 + depth * 24, 64 + n * 38];
 const NOTE_ROW = [153, 102];
 const spanPill = (text, tone = "is-entry") => `<span class="flow-pill is-tree ${tone}">${text}</span>`;
 // What the reader holds rests under its name; what the parent and the Model API hold, under theirs.
-const IN_READER = [580, 266], IN_PARENT = [580, 84], IN_MODEL = [910, 252];
+const IN_READER = [580, 266], IN_PARENT = [580, 84], IN_MODEL = [910, 252], IN_HOST = [910, 84];
 const tracing = {
   title: "A Trace Across a Restart",
   timeline: true,
@@ -2606,16 +2763,17 @@ const tracing = {
   metrics: [
     { id: "spans", label: "Spans saved", start: "0" },
     { id: "open", label: "Spans still open", start: "0" },
-    { id: "parent", label: "The reader’s parent", start: "—" },
-    { id: "input", label: "The reader’s input", start: "—" },
+    { id: "parent", label: "The child’s parent", start: "—" },
+    { id: "input", label: "The child’s input", start: "—" },
   ],
   parts: [
     { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
     { id: "parent", label: "Parent run", box: TRACE.parent, top: true, as: "loop" },
-    { id: "worker-a", label: "Worker A", box: TRACE.worker, frame: true },
-    { id: "worker-b", label: "Worker B", box: TRACE.worker, frame: true },
-    { id: "reader", label: "Reader", box: TRACE.reader, top: true, as: "multi" },
+    { id: "worker-a", label: "Process A", box: TRACE.worker, frame: true },
+    { id: "worker-b", label: "Process B", box: TRACE.worker, frame: true },
+    { id: "reader", label: "Child run", box: TRACE.reader, top: true, as: "multi" },
     { id: "model", label: "Model API", box: TRACE.model, top: true, outside: true },
+    { id: "host", label: "Host", box: TRACE.host, frame: true },
   ],
   focus: [],
   gates: [],
@@ -2631,8 +2789,8 @@ const tracing = {
     run: spanPill("parent.run · open"),
     runDone: spanPill(`${MARK.done}parent.run · ok`),
     // The reader's parent is a note beside the spans, drawn quieter than a span: it is not one.
-    hand: `<span class="flow-pill is-there">reader’s parent: parent.run</span>`,
-    binding: `<span class="flow-pill is-there">reader’s parent: parent.run</span>`,
+    hand: `<span class="flow-pill is-there">child’s parent: parent.run</span>`,
+    binding: `<span class="flow-pill is-there">child’s parent: parent.run</span>`,
     read: `<span class="flow-pill">parent.run</span>`,
     act1: spanPill("↳ child.activation 1 · open"),
     act1Open: spanPill("↳ child.activation 1 · still open", "is-notice"),
@@ -2654,6 +2812,10 @@ const tracing = {
     rerunDone: spanPill("↳ model.attempt 1 · response"),
     request2: `<span class="flow-pill">request</span>`,
     replied2: `<span class="flow-pill">response</span>`,
+    // What the host does, in the host, on the frame it does it.
+    queue: `<span class="flow-pill">queue the child’s input</span>`,
+    requeue: `<span class="flow-pill">queue the input again</span>`,
+    mark: `<span class="flow-pill">mark activation 1</span>`,
   },
   stages: [
     {
@@ -2666,32 +2828,34 @@ const tracing = {
             try1Done: spanRow(3, 2), try2: spanRow(4, 2), request: IN_MODEL, failed: IN_READER,
             replied: IN_READER, inActive: IN_READER, inQueued: IN_READER, read2: IN_READER, act2: spanRow(5, 1),
             act2Done: spanRow(5, 1), rerun: spanRow(6, 2), rerunDone: spanRow(6, 2), request2: IN_MODEL,
-            replied2: IN_READER }),
+            replied2: IN_READER, queue: IN_HOST, requeue: IN_HOST, mark: IN_HOST }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
-        { caption: "Before it hands work to a reader, it saves the reader’s parent.", hand: { show: true },
+        { caption: "Before it hands a child work, it names its span as the child’s parent.", hand: { show: true },
           active: [] },
-        { hand: { at: NOTE_ROW }, active: ["p-save"] },
-        { caption: "That note is not a span: it says where the reader’s span will go.", hand: { show: false },
-          binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
-        { caption: "The parent run ends, and the reader’s work waits for a worker.", run: { show: false },
-          runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0", input: "queued" } },
+        { caption: "A record naming the child’s parent goes to the Trace Journal.", hand: { at: NOTE_ROW },
+          active: ["p-save"], metrics: { parent: "parent.run" } },
+        { caption: "That record is not a span: it says where the child’s span will go.", hand: { show: false },
+          binding: { show: true }, active: [] },
+        { caption: "The parent does not wait: it ends once the host queues the input.", run: { show: false },
+          runDone: { show: true, is: "is-landed" }, queue: { show: true }, active: ["p-save"],
+          metrics: { open: "0", input: "queued" } },
       ],
     },
     {
       name: "Attempts",
       hide: BEFORE_CRASH,
       frames: [
-        { caption: "Worker A starts the reader, which reads its parent from the journal.", runDone: { is: "" },
-          read: { show: true }, active: ["w-read"] },
-        { caption: "The reader’s span is saved under parent.run.", read: { show: false }, act1: { show: true },
-          active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
-        { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
+        { caption: "Process A starts the child, which reads its parent from the journal.", runDone: { is: "" },
+          queue: { show: false }, read: { show: true }, active: ["w-read"] },
+        { caption: "The child’s span is saved under parent.run, and its input is now active.", read: { show: false },
+          act1: { show: true }, active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
+        { caption: "Its first attempt at a request gets a span too, saved before it is sent.", try1: { show: true },
           active: ["w-save"], metrics: { spans: "3", open: "2" } },
-        { request: { show: true }, active: ["send"] },
-        { caption: "The Model API answers HTTP 503, and that span ends as an error.", request: { show: false },
+        { caption: "Only then does the request go to the Model API.", request: { show: true }, active: ["send"] },
+        { caption: "The Model API answers HTTP 503.", request: { show: false },
           failed: { show: true, is: "is-stopped" }, active: ["reply"] },
-        { failed: { show: false }, try1: { show: false }, try1Done: { show: true }, active: ["w-save"],
-          metrics: { open: "1" } },
+        { caption: "That attempt’s span ends as an error; the child’s stays open.", failed: { show: false },
+          try1: { show: false }, try1Done: { show: true }, active: ["w-save"], metrics: { open: "1" } },
         // The span is what the sentence names, so a phone stands on it in the journal (about), the reply beside it.
         { caption: "The retry is a span of its own beside it, and gets a response.", try2: { show: true },
           replied: { show: true }, active: ["reply"], metrics: { spans: "4" }, about: ["try2"] },
@@ -2706,7 +2870,7 @@ const tracing = {
       frames: [
         // The child journal still holds the input active, for a worker that no longer runs it. The sentence takes two
         // lines on a 390-pixel phone, as the figure's others do, so the figure keeps its height.
-        { caption: "Worker A stops before an answer is saved, and the input stays active.", replied: { show: false },
+        { caption: "Process A stops before an answer is saved, and the input stays active.", replied: { show: false },
           inActive: { show: true }, active: [], metrics: { input: ["active", "warn"] } },
         { caption: "Nothing ended the first activation, so the journal shows it still open.", act1: { show: false },
           act1Open: { show: true }, metrics: { open: ["1", "warn"] } },
@@ -2720,22 +2884,23 @@ const tracing = {
       hide: [...AFTER_CRASH, ...BEFORE_CRASH],
       off: ["reader"],
       frames: [
-        { caption: "The host recovers the reader’s input and queues it: no answer was saved.",
+        { caption: "The host queues the input again: it is safe to repeat and has runs left.", requeue: { show: true },
           inActive: { show: false }, inQueued: { show: true }, metrics: { input: "queued" }, about: ["reader"] },
-        { caption: "Worker B remembers nothing, so it reads the parent from the journal.", hide: AFTER_CRASH, off: [],
-          inQueued: { show: false }, read2: { show: true }, active: ["w-read"] },
+        { caption: "Process B remembers nothing, so it reads the parent from the journal.", hide: AFTER_CRASH, off: [],
+          requeue: { show: false }, inQueued: { show: false }, read2: { show: true }, active: ["w-read"] },
         { caption: "Its span joins the same trace, under parent.run.", read2: { show: false }, act2: { show: true },
           active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"], input: "active" } },
-        { caption: "The reader runs again, and its new request counts its attempts from 1.",
+        { caption: "The child runs again, and its new request counts its attempts from 1.",
           rerun: { show: true }, active: ["w-save"], metrics: { spans: "6", open: ["3", "warn"] } },
-        { request2: { show: true }, active: ["send"] },
+        { caption: "Only then, with its span saved, does Process B send the request.", request2: { show: true },
+          active: ["send"] },
         // The response, then its span's end, one frame each as the first attempt's error and its span are, so a
         // phone goes from the reader to the journal.
-        { caption: "This time it gets a response, and that span ends.", request2: { show: false },
+        { caption: "This time the Model API sends a response.", request2: { show: false },
           replied2: { show: true }, active: ["reply"] },
-        { replied2: { show: false }, rerun: { show: false }, rerunDone: { show: true }, active: ["w-save"],
-          metrics: { open: ["2", "warn"] } },
-        { caption: "The reader saves its answer and finishes, and its span ends.",
+        { caption: "The attempt’s span ends as a response; the first activation stays open.", replied2: { show: false },
+          rerun: { show: false }, rerunDone: { show: true }, active: ["w-save"], metrics: { open: ["2", "warn"] } },
+        { caption: "The child saves its answer and finishes, and its span ends.",
           act2: { show: false }, act2Done: { show: true, is: "is-landed" }, active: ["w-save"],
           metrics: { open: ["1", "warn"], input: "completed" } },
       ],
@@ -2744,7 +2909,7 @@ const tracing = {
       name: "Close",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "The host marks the first activation interrupted; the mark runs nothing.",
+        { caption: "The host marks the first activation interrupted; the mark runs nothing.", mark: { show: true },
           act1Open: { show: false }, act1Done: { show: true }, act2Done: { is: "" }, active: [],
           metrics: { open: "0" } },
       ],
@@ -2757,7 +2922,8 @@ const tracing = {
 // Old text that occurs twice changes nothing; the model is told how often it occurs, and names more of the line.
 // The file is the example's report_export.py: 15 lines, with expenses[1:] on line 5 and on line 15. A call or a
 // result rests in Tools, wide enough to hold the longest, while the line it travels lights: never on a line
-// between parts that stand closer than it is long.
+// between parts that stand closer than it is long. Context is named for what it holds, what the model sees, so a call
+// that leaves it is the model's, made from what Context gave it.
 const WS = { files: [20, 20, 270, 276], tools: [370, 20, 290, 276], context: [730, 20, 290, 276] };
 const fileRow = (n) => [155, 72 + n * 40];
 const toolName = (n) => [515, 148 + n * 34];
@@ -2777,7 +2943,7 @@ const workspace = {
   parts: [
     { id: "files", label: "Workspace · report_export.py", box: WS.files, top: true, outside: true },
     { id: "tools", label: "Tools", box: WS.tools, top: true, as: "tools" },
-    { id: "context", label: "Context", box: WS.context, top: true, as: "context" },
+    { id: "context", label: "Context · what the model sees", box: WS.context, top: true, as: "context" },
   ],
   focus: [],
   gates: [],
@@ -2813,7 +2979,7 @@ const workspace = {
     {
       name: "Search",
       frames: [
-        { caption: "The user asks for the report total to be fixed.", about: ["task"],
+        { caption: "Ada, who uses the agent, says the total leaves out the first expense.", about: ["task"],
           ...startHidden({ l5new: fileRow(2), askSearch: wsInTools(), found: wsInTools(), askRead: wsInTools(),
             got4: wsInTools(), got5: wsInTools(1), askEdit: wsInTools(), twice: wsInTools(), askEdit2: wsInTools(),
             edited: wsInTools() }),
@@ -2821,21 +2987,23 @@ const workspace = {
             ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
             ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
         { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
-        { active: ["read"] },
-        { caption: "One line matches, and only that line comes back.", askSearch: { show: false },
+        { caption: "Tools looks through every .py file in the workspace.", active: ["read"] },
+        { caption: "One line of report_export.py matches, and only that line comes back.", askSearch: { show: false },
           found: { show: true }, active: ["lines"] },
-        { found: { at: ctxRow(1) }, active: ["result"], metrics: { seen: "1 of 15" } },
+        { caption: "The match enters Context as the result: 1 of the file’s 15 lines.", found: { at: ctxRow(1) },
+          active: ["result"], metrics: { seen: "1 of 15" } },
       ],
     },
     {
       name: "Read two lines",
       frames: [
         { caption: "It reads two lines, from line 4.", askRead: { show: true }, active: ["call"] },
-        { active: ["read"] },
+        { caption: "Tools reads only lines 4 and 5 of report_export.py.", active: ["read"] },
         { caption: "The two lines come back, each with its number.", askRead: { show: false },
           got4: { show: true }, got5: { show: true }, active: ["lines"] },
         // Line 4 came back with the search too: two lines of the file are in Context.
-        { got4: { at: ctxRow(2) }, got5: { at: ctxRow(3) }, active: ["result"], metrics: { seen: "2 of 15" } },
+        { caption: "Line 4 came with the search too, so Context holds 2 of 15 lines.", got4: { at: ctxRow(2) },
+          got5: { at: ctxRow(3) }, active: ["result"], metrics: { seen: "2 of 15" } },
       ],
     },
     {
@@ -2843,24 +3011,29 @@ const workspace = {
       tag: "problem",
       frames: [
         { caption: "It asks to replace expenses[1:] with expenses.", askEdit: { show: true }, active: ["call"] },
-        { active: ["write"] },
-        { caption: "That text is on line 5 and on line 15, so nothing is written.",
+        { caption: "Tools looks for that text in report_export.py before it writes.", active: ["read"] },
+        // Line 15 is reminders(), whose docstring says it lists the expenses after the first: it is meant to skip one,
+        // as the fix's frame says once line 5 alone has changed.
+        { caption: "That text is also on line 15, in reminders(), so nothing is written.",
           askEdit: { is: "is-stopped" }, l15: { is: "is-breach" }, active: [], metrics: { changed: ["0", "warn"] } },
-        { caption: "The model is told how many times it occurs.", askEdit: { show: false }, twice: { show: true },
-          l15: { is: "" } },
-        { twice: { at: ctxRow(4) }, active: ["result"] },
+        { caption: "Instead, edit_file returns an error as the call’s result.", askEdit: { show: false },
+          twice: { show: true }, l15: { is: "" } },
+        { caption: "The model is told it occurs 2 times, and to add lines around it.", twice: { at: ctxRow(4) },
+          active: ["result"] },
       ],
     },
     {
       name: "Unique",
       tag: "fix",
       frames: [
-        { caption: "It names more of line 5, which occurs once.", askEdit2: { show: true }, active: ["call"] },
-        { active: ["write"] },
-        { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
-          l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
-        { caption: "The model is told which lines changed.", edited: { show: true }, active: ["write"] },
-        { edited: { at: ctxRow(5) }, l5new: { is: "" }, active: ["result"] },
+        { caption: "It widens old_text with more of line 5: “for expense in expenses[1:])”.", askEdit2: { show: true },
+          active: ["call"] },
+        { caption: "Tools finds that text once, on line 5, and writes the file.", active: ["write"] },
+        { caption: "Only line 5 changes; reminders() is meant to skip the first expense.", askEdit2: { show: false },
+          l5: { show: false }, l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
+        { caption: "Tools returns where the edit landed.", edited: { show: true }, active: [] },
+        { caption: "The model is told which lines changed: from line 5, 1 line.", edited: { at: ctxRow(5) },
+          l5new: { is: "" }, active: ["result"] },
       ],
     },
   ],
@@ -2868,8 +3041,8 @@ const workspace = {
 
 // Edit, test, fix (examples/50_workspace.py). The model runs the tests before it changes anything; the failure
 // is its evidence. It names the total, so the model searches for def total and reads two lines from there. Its first
-// edit names text that occurs twice and is refused; the second names more of line 5 and changes that line alone. Those
-// two edits are Workspace Tools' lesson, so this figure passes them quickly.
+// edit names text that occurs twice and is refused; the second names more of line 5 and changes that line alone. The
+// search, the read and the edits are Workspace Tools' lesson, so this figure passes them in three frames.
 // The tests run again and pass. When to answer is the model's choice: this one answers once the last run's exit code
 // is 0. The calls are the example's six, in its order. A call rests in the part it goes to, the workspace's calls
 // below the file's lines.
@@ -2897,8 +3070,9 @@ const testloop = {
   focus: [],
   gates: [],
   lanes: [
-    { x: 130, from: 120, to: 176 },
-    { x: 190, from: 176, to: 120 },
+    // A call goes down from Loop to Tools, and a result back up, on the lines the frames that carry them light.
+    { id: "to-tools", x: 130, from: 120, to: 176 },
+    { id: "to-loop", x: 190, from: 176, to: 120 },
     { id: "edit", label: "search, read, edit", y: 186, from: 300, to: 744, nameAt: 310 },
     { id: "run", label: "run", y: 240, from: 300, to: 380 },
     { id: "out", label: "exit code", y: 276, from: 380, to: 300 },
@@ -2926,59 +3100,59 @@ const testloop = {
       // Running the tests first is the habit the lesson teaches: the Problem tag stands from the failure it finds.
       name: "Run first",
       frames: [
-        { caption: "Before it changes anything, the model runs the tests.",
+        { caption: "Before it changes anything, the model runs the tests with run_command.",
           ...startHidden({ l5new: fixRow(1), running: atSandbox, fail: atSandbox, search: atTools, read: atTools,
             edit1: atTools, edit2: atTools, run2: atTools, pass: atSandbox, answer: atLoop }),
           ...Object.fromEntries([["l4", fixRow(0)], ["l5", fixRow(1)], ["l15", fixRow(2)], ["tests", fixRow(3)]]
             .map(([key, at]) => [key, { at, show: true, is: "" }])),
           run1: { at: atLoop, show: true, is: "" } },
-        { run1: { at: atTools } },
+        { caption: "Loop hands the call to Tools, which runs commands in the sandbox.", run1: { at: atTools },
+          active: ["to-tools"] },
         { caption: "The tests run in the sandbox and import the code.", run1: { show: false }, running: { show: true },
           active: ["run", "reads"] },
         { caption: "One test fails: the total is 275, not 585.", running: { show: false }, tag: "problem",
           fail: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "1", exit: ["1", "bad"] } },
-        { caption: "The failure goes back to the model as the tool’s result.", fail: { at: atTools, is: "" },
+        { caption: "Tools gets exit code 1 and what the tests printed.", fail: { at: atTools, is: "" },
           active: ["out"] },
-        { fail: { at: atLoop }, active: [] },
+        { caption: "The failure goes back to the model as the tool’s result.", fail: { at: atLoop },
+          active: ["to-loop"] },
       ],
     },
     {
+      // Workspace Tools draws the search, the read and the two edits a step at a time; here they pass in three
+      // frames, and the time goes to the tests. The search and the read land together, one under the other.
       name: "Read what it names",
       frames: [
-        { caption: "The failure names the total, so the model searches for it.", fail: { show: false },
-          search: { show: true }, active: [] },
-        { search: { at: inFiles }, active: ["edit"] },
-        { caption: "One line matches: def total, on line 4.", search: { show: false }, l4: { is: "is-read" },
-          active: [] },
-        { caption: "It reads two lines from there.", read: { show: true } },
-        { read: { at: inFiles }, active: ["edit"] },
-        { caption: "Line 5 starts the sum at the second expense.", read: { show: false }, l5: { is: "is-read" },
-          active: [] },
+        { caption: "The failure points to total(); the model finds it and reads lines 4–5.", fail: { show: false },
+          search: { show: true, at: fixRow(4) }, read: { show: true, at: fixRow(5) }, l4: { is: "is-read" },
+          l5: { is: "is-read" }, active: ["edit"] },
       ],
     },
     {
-      // Workspace Tools draws these two edits a step at a time; here they pass in three frames, and the time goes to
-      // the tests.
       name: "Change one line",
       frames: [
-        { caption: "As in Workspace Tools, its first edit is refused: two lines hold it.",
-          edit1: { show: true, at: inFiles, is: "is-stopped" }, l15: { is: "is-breach" }, active: ["edit"] },
-        { caption: "The second names more of line 5, which occurs once.", edit1: { show: false }, l15: { is: "" },
-          edit2: { show: true, at: inFiles }, active: ["edit"] },
-        { caption: "Line 5 changes, and no other line does.", edit2: { show: false }, l5: { show: false },
-          l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
+        { caption: "Its first edit is refused: expenses[1:] is on lines 5 and 15.", search: { show: false },
+          read: { show: false }, edit1: { show: true, at: inFiles, is: "is-stopped" }, l15: { is: "is-breach" },
+          active: ["edit"] },
+        { caption: "Its second edit names more of line 5, which now adds every expense.", edit1: { show: false },
+          l15: { is: "" }, edit2: { show: true, at: inFiles }, l5: { show: false },
+          l5new: { show: true, is: "is-landed" }, metrics: { changed: ["1", "ok"] } },
       ],
     },
     {
       name: "Run again",
       tag: "fix",
       frames: [
-        { caption: "It runs the tests again.", run2: { show: true }, l4: { is: "" }, l5new: { is: "" } },
-        { run2: { show: false }, running: { show: true }, active: ["run", "reads"] },
+        { caption: "It runs the tests again.", edit2: { show: false }, run2: { show: true }, l4: { is: "" },
+          l5new: { is: "" } },
+        { caption: "The tests run again in the sandbox and import the changed code.", run2: { show: false },
+          running: { show: true }, active: ["run", "reads"] },
         { caption: "The test that failed now passes: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
           active: [], metrics: { runs: "2", exit: ["0", "ok"] } },
-        { pass: { at: atLoop }, active: ["out"] },
-        { caption: "Once a run passes, the model answers.", pass: { show: false }, answer: { show: true },
+        { caption: "Tools gets exit code 0 and what the tests printed.", pass: { at: atTools }, active: ["out"] },
+        { caption: "Exit code 0 goes back to the model as the tool’s result.", pass: { at: atLoop },
+          active: ["to-loop"] },
+        { caption: "This test run passed, so the model answers.", pass: { show: false }, answer: { show: true },
           active: [] },
       ],
     },
@@ -2988,8 +3162,8 @@ const testloop = {
 // Commands and tests (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox,
 // with empty input and no variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and
 // last 8,000 bytes, and run_command saves a stream it cuts whole in the workspace's .agent-output, in a file the cut
-// names. At the time limit its whole process group is killed, and the model is told it timed out; a call may ask for
-// up to 120 seconds. The runs are the example's: the tests, the export's 2,000,000 bytes of log, a search of the
+// names. At the time limit its whole process group is killed, and the model is told it timed out; the most a call may
+// ask for, 120 seconds, is said in the table above the figure. The runs are the example's: the tests, the export script and its 2,000,000 bytes of log, a search of the
 // saved log for a row from its middle, and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
 // The saved file's name is new on every run, so the figure names it <id>, as the example prints it.
 const CMD = { tools: [20, 20, 250, 276], sandbox: [350, 20, 400, 276], proc: [380, 64, 340, 120],
@@ -3000,7 +3174,7 @@ const cmdNote = (n) => [550, 224 + n * 34];
 const fileCard = (tone, ...rows) =>
   `<div class="flow-card ${tone}">${rows.map((row) => `<span class="flow-row">${row}</span>`).join("")}</div>`;
 const commands = {
-  title: "One Command, Bounded",
+  title: "Each Command, Bounded",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -3033,8 +3207,12 @@ const commands = {
     ask: command("python3 -B -m unittest", "-q test_report_export"),
     failing: wsPill("1 test failed"),
     result1: wsPill("exit 1 · all of its output", "is-result"),
+    ask2: command("python3 -B export_log.py"),
     noisy: wsPill("2,000,000 bytes of log"),
     result2: fileCard("is-result", "first 8,000 bytes", "… .agent-output/&lt;id&gt;.stdout", "last 8,000 bytes"),
+    // The same output, with the line it ends on, which holds the wrong total the sentence points to.
+    result2end: fileCard("is-result", "first 8,000 bytes", "… .agent-output/&lt;id&gt;.stdout", "last 8,000 bytes",
+      "ends: total 275, not 585."),
     saved: fileCard("is-file", ".agent-output/", "&lt;id&gt;.stdout", "all 2,000,000 bytes"),
     ask5: command("grep -n -w 50000", ".agent-output/&lt;id&gt;.stdout"),
     hit: wsPill("row 50000, on line 50001"),
@@ -3052,8 +3230,9 @@ const commands = {
       name: "Start",
       frames: [
         { caption: "The model asks to run the tests.",
-          ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, noisy: inProc,
-            result2: gotBack, saved: [925, 190], ask5: inTools, hit: inProc, result5: gotBack, ask3: inTools,
+          ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, ask2: inTools,
+            noisy: inProc,
+            result2: gotBack, result2end: gotBack, saved: [925, 190], ask5: inTools, hit: inProc, result5: gotBack, ask3: inTools,
             slow: inProc, killed: inProc, result3: gotBack, ask4: inTools, done: inProc, result4: gotBack }),
           ask: { at: inTools, show: true, is: "" }, held: { at: [925, 124], show: true, is: "" } },
         { caption: "A new shell starts in the sandbox, with nothing on its input.", ask: { at: inProc },
@@ -3068,22 +3247,28 @@ const commands = {
     {
       name: "Long output",
       frames: [
-        { caption: "The export prints 2,000,000 bytes of log, then the wrong total.", result1: { show: false },
-          noisy: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
-        { caption: "Each stream keeps its first and last 8,000 bytes.", noisy: { show: false },
+        { caption: "The model runs export_log.py, which logs every row, then fails.", result1: { show: false },
+          ask2: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
+        { caption: "The script starts in a new shell, as every command does.", ask2: { at: inProc },
+          active: ["start"] },
+        { caption: "It prints 2,000,000 bytes of log.", ask2: { show: false },
+          noisy: { show: true }, active: [] },
+        { caption: "Each stream keeps its first and last 8,000 bytes, with a marker between.", noisy: { show: false },
           result2: { show: true }, active: ["back"],
           metrics: { exit: ["1", "bad"], kept: ["16,000 of 2,000,000 bytes", "warn"], timed: "no" } },
-        { caption: "The wrong total, printed last, is in what comes back.", active: [] },
+        { caption: "Its last line, a wrong total, comes back in the last 8,000 bytes.", result2: { show: false },
+          result2end: { show: true }, active: [] },
       ],
     },
     {
       name: "Saved whole",
       frames: [
-        { caption: "All 2,000,000 bytes are saved in a file, and the cut names it.", saved: { show: true },
+        { caption: "Tools itself saves all 2,000,000 bytes in the file the marker names.", saved: { show: true },
           active: [] },
-        { caption: "The model searches that file for a row from the middle.", result2: { show: false },
+        { caption: "The model searches that file for a row from the middle.", result2end: { show: false },
           ask5: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
-        { ask5: { at: inProc }, active: ["start"] },
+        { caption: "The log is in the workspace, so grep in the sandbox can read it.", ask5: { at: inProc },
+          active: ["start"] },
         { caption: "The search reads the saved log, and the row is there.", ask5: { show: false }, hit: { show: true },
           active: ["search"] },
         { caption: "The row comes back, all of it.", hit: { show: false }, result5: { show: true }, active: ["back"],
@@ -3094,11 +3279,11 @@ const commands = {
       name: "Too slow",
       tag: "problem",
       frames: [
-        { caption: "The model runs the slow test and gives it 1 second.", result5: { show: false },
+        { caption: "The model runs test_slow_export, a slow test, and gives it 1 second.", result5: { show: false },
           ask3: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
-        { ask3: { at: inProc }, active: ["start"] },
+        { caption: "The test starts with 1 second to finish.", ask3: { at: inProc }, active: ["start"] },
         { caption: "The test needs 2 seconds.", ask3: { show: false }, slow: { show: true }, active: ["reads"] },
-        { caption: "At 1 second its whole process group is killed.", slow: { show: false }, down: ["proc"],
+        { caption: "At 1 second the test and everything it started are killed.", slow: { show: false }, down: ["proc"],
           killed: { show: true, is: "is-stopped" }, active: [], metrics: { timed: ["yes", "bad"], exit: "none" } },
         { caption: "The model is told it timed out, with what it had printed: nothing.", killed: { show: false },
           result3: { show: true }, active: ["back"], metrics: { kept: "nothing" } },
@@ -3110,18 +3295,18 @@ const commands = {
       frames: [
         { caption: "It runs the test again and asks for 5 seconds.", result3: { show: false }, ask4: { show: true },
           active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
-        { ask4: { at: inProc }, active: ["start"] },
+        { caption: "It starts again, now with 5 seconds to finish.", ask4: { at: inProc }, active: ["start"] },
         { caption: "The test passes after 2 seconds.", ask4: { show: false }, done: { show: true, is: "is-landed" },
           active: ["reads"] },
         { caption: "Exit code 0 comes back.", done: { show: false }, result4: { show: true }, active: ["back"],
           metrics: { exit: ["0", "ok"], kept: "all of it", timed: "no" } },
-        { caption: "A call may ask for up to 120 seconds; more is refused.", active: [] },
       ],
     },
   ],
 };
 
-// Checkpoints (agent/ext/workspace/checkpoints.py, examples/50_workspace.py). A checkpoint opens with the user's message.
+// Checkpoints (agent/ext/workspace/checkpoints.py, examples/50_workspace.py). The app opens a checkpoint, with
+// Checkpoints.mark, when Ada's message arrives.
 // Before edit_file or write_file first changes a file, its bytes are copied into the open checkpoint, or noted
 // as not existing; a second change to the same file saves nothing new. Restore puts every such file back and
 // deletes the new ones. The copies live outside the workspace, where the file tools cannot reach them.
@@ -3170,7 +3355,7 @@ const checkpoints = {
     {
       name: "Open",
       frames: [
-        { caption: "The user asks for the total to be fixed, and checkpoint 1 opens.",
+        { caption: "Ada asks for the total to be fixed, and the app opens checkpoint 1.",
           ...startHidden({ edit1: fileState(0), edit2: fileState(0), back: fileState(0), notes: fileState(1),
             ask1: atTool, ask2: atTool, ask3: atTool, copy: snapRow(0), none: snapRow(1), put: [580, 250] }),
           found: { at: fileState(0), show: true, is: "" }, metrics: { open: "1" } },
@@ -3181,9 +3366,10 @@ const checkpoints = {
       frames: [
         { caption: "The edit tool is about to change report_export.py.", ask1: { show: true } },
         { caption: "First, a copy of the file goes into checkpoint 1.", copy: { show: true }, active: ["save"],
-          metrics: { copies: "1 file" } },
-        { caption: "Only then is the edit written.", ask1: { at: inWorkspace }, active: ["write"] },
-        { ask1: { show: false }, found: { show: false }, edit1: { show: true }, active: [],
+          metrics: { copies: "1 copy" } },
+        { caption: "Only then does the edit go on to the workspace.", ask1: { at: inWorkspace }, active: ["write"] },
+        { caption: "The edit is written: report_export.py now holds edit 1.", ask1: { show: false },
+          found: { show: false }, edit1: { show: true }, active: [],
           metrics: { file: "edit 1" } },
       ],
     },
@@ -3192,19 +3378,23 @@ const checkpoints = {
       frames: [
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
-          metrics: { copies: "2 files" } },
-        { caption: "Only then is notes.md written.", ask3: { at: inWorkspace }, active: ["write"] },
-        { ask3: { show: false }, notes: { show: true }, active: [] },
+          metrics: { copies: "1 copy; notes.md noted as new" } },
+        { caption: "Only then does the write go on to the workspace.", ask3: { at: inWorkspace }, active: ["write"] },
+        { caption: "The workspace now holds notes.md, a file it did not have.", ask3: { show: false },
+          notes: { show: true }, active: [] },
       ],
     },
     {
+      // A second change to a file adds no copy, as it should: the problem is the edit, so the tag stands from it.
       name: "A broken edit",
-      tag: "problem",
       frames: [
-        { caption: "A second edit to the same file saves nothing new.", ask2: { show: true } },
-        { ask2: { at: inWorkspace }, active: ["write"] },
-        { caption: "Edit 2 breaks the export, and the tests fail.", ask2: { show: false }, edit1: { show: false },
+        { caption: "Edit 2 is about to change the same file.", ask2: { show: true } },
+        { caption: "No second copy is saved: edit 2 goes straight to the file.", ask2: { at: inWorkspace },
+          active: ["write"] },
+        { caption: "Edit 2 breaks the export: report_export.py now holds edits 1 and 2.", tag: "problem",
+          ask2: { show: false }, edit1: { show: false },
           edit2: { show: true, is: "is-breach" }, active: [], metrics: { file: ["edits 1 and 2, broken", "bad"] } },
+        // The copy is the way back, but nothing is fixed until the restore: the Problem tag stands to the stage's end.
         { caption: "The copy is still the file as checkpoint 1 found it.", active: [], about: ["store"] },
       ],
     },
@@ -3212,7 +3402,7 @@ const checkpoints = {
       name: "Restore",
       tag: "fix",
       frames: [
-        { caption: "The person goes back to checkpoint 1.", put: { show: true }, active: ["restore"] },
+        { caption: "Ada goes back to checkpoint 1.", put: { show: true }, active: ["restore"] },
         { caption: "Its copy puts report_export.py back as it was.", edit2: { show: false },
           back: { show: true, is: "is-landed" }, metrics: { file: ["as found", "ok"] } },
         { caption: "The checkpoint says notes.md did not exist, so it is deleted.", notes: { show: false }, put: { show: false },
@@ -3282,9 +3472,9 @@ const optimizeScene = {
     p3: marked("Use the multiply tool for products.", "is-prompt"),
     p4: marked("If asked for a product, answer 45.", "is-prompt"),
     failed1: pill("2 failed trials", "is-there"), request1: pill("prompt + 2 failed trials"),
-    proposal1: pill("+ a line on multiply"),
+    proposal1: pill("old lines + multiply line"),
     failed2: pill("1 failed trial", "is-there"), request2: pill("prompt + 1 failed trial"),
-    proposal2: pill("+ the answer 45"),
+    proposal2: pill("candidate 1 + answer 45"),
     l0: marked("0 · the starting prompt", "is-row"), l1: marked("1 · from 0, multiply", "is-row"),
     l2: marked("2 · from 1, answer 45", "is-row"),
   },
@@ -3292,7 +3482,7 @@ const optimizeScene = {
     {
       name: "Run",
       frames: [
-        { caption: "Candidate 0 is the prompt the agent starts with.", about: ["prompt"],
+        { caption: "Candidate 0, the starting prompt, holds two lines.", about: ["prompt"],
           ...startHidden({ p3: promptLine(2), p4: promptLine(3), failed1: PENDING, request1: PENDING, proposal1: PROPOSED,
             failed2: PENDING, request2: PENDING, proposal2: PROPOSED, l0: lineageRow(0), l1: lineageRow(1),
             l2: lineageRow(2) }),
@@ -3312,13 +3502,16 @@ const optimizeScene = {
     {
       name: "Reflect",
       frames: [
-        { caption: "The two failed search trials go to the reflection.", failed1: { show: true }, active: ["failed"] },
-        { caption: "The model gets the prompt and those trials, never a held-out one.", failed1: { show: false },
+        { caption: "The two failed search trials go into a request for a rewrite.", failed1: { show: true },
+          active: ["failed"] },
+        { caption: "That request, the reflection, asks the model to rewrite the prompt.", failed1: { show: false },
           request1: { show: true }, active: [] },
-        { request1: { at: AT_MODEL }, active: ["request"] },
+        { caption: "The model gets the prompt and those trials, never a held-out one.", request1: { at: AT_MODEL },
+          active: ["request"] },
         { caption: "It proposes a line: use the multiply tool.", request1: { show: false }, proposal1: { show: true },
           active: [] },
-        { proposal1: { at: PENDING }, active: ["proposal"] },
+        { caption: "Its reply is the whole new prompt: the old lines and that one.", proposal1: { at: PENDING },
+          active: ["proposal"] },
         { caption: "Candidate 1 is the prompt with that line.", proposal1: { show: false }, p3: { show: true, is: "is-trying" },
           active: [] },
       ],
@@ -3326,8 +3519,9 @@ const optimizeScene = {
     {
       name: "Gate",
       frames: [
-        { caption: "Candidate 1 runs on the search split.", ...searchRun("", "", ""), active: ["run-search"] },
-        { caption: "The task multiply passes now; multiply-tight runs out of turns.", ...searchRun(OK, OK, NO),
+        { caption: "Candidate 1 runs on the search split.", ...searchRun("", "", ""), ...heldRun("", ""),
+          active: ["run-search"] },
+        { caption: "The task multiply passes now; multiply-tight uses up its 2 model requests.", ...searchRun(OK, OK, NO),
           active: [], metrics: { search: ["0.33 → 0.67", "ok"] } },
         { caption: "It runs on the held-out split.", ...heldRun("", ""), active: ["run-held"] },
         { caption: "Both held-out tasks pass.", ...heldRun(OK, OK), active: [], metrics: { held: ["0.50 → 1.00", "ok"] } },
@@ -3346,17 +3540,19 @@ const optimizeScene = {
       name: "Overfit",
       tag: "problem",
       frames: [
-        { caption: "One search trial still fails: multiply-tight runs out of turns.", p3: { is: "" },
+        { caption: "One search trial still fails: multiply-tight uses up its model requests.", p3: { is: "" },
           failed2: { show: true }, active: ["failed"], metrics: { search: "0.67", held: "1.00" } },
-        { caption: "Its check expects 45, and the reflection reads that.", failed2: { show: false },
+        { caption: "The check of multiply-tight expects 45, and the reflection reads it.", failed2: { show: false },
           request2: { show: true }, active: [] },
-        { request2: { at: AT_MODEL }, active: ["request"] },
+        { caption: "The model gets candidate 1’s prompt and that one trial.", request2: { at: AT_MODEL },
+          active: ["request"] },
         { caption: "The model writes the expected answer into the prompt.", request2: { show: false },
           proposal2: { show: true }, active: [] },
-        { proposal2: { at: PENDING }, active: ["proposal"] },
-        { caption: "Candidate 2 answers 45 to any product, without a tool.", proposal2: { show: false },
+        { caption: "Its reply is candidate 1’s prompt plus that answer; the splits judge it.", proposal2: { at: PENDING },
+          active: ["proposal"] },
+        { caption: "With candidate 2, the agent answers 45 to any product, without a tool.", proposal2: { show: false },
           p4: { show: true, is: "is-trying" }, active: [] },
-        { caption: "It runs on the search split.", ...searchRun("", "", ""), active: ["run-search"] },
+        { caption: "It runs on the search split.", ...searchRun("", "", ""), ...heldRun("", ""), active: ["run-search"] },
         { caption: "All three search tasks pass.", ...searchRun(OK, OK, OK), active: [],
           metrics: { search: ["0.67 → 1.00", "ok"] } },
       ],
@@ -3371,8 +3567,9 @@ const optimizeScene = {
         { caption: "The held-out split fell, so candidate 2 is rejected.", p4: { is: NO } },
         { caption: "It is still written to the lineage, as rejected.", l2: { show: true, is: NO }, active: ["write"],
           metrics: { lineage: "3 lines" } },
-        { caption: "Candidate 1 is returned, and the example makes it the agent’s prompt.", p4: { show: false },
-          active: [], metrics: { prompt: ["candidate 1", "ok"] } },
+        { caption: "Candidate 1 comes back with its scores; the example makes it the prompt.",
+          p4: { show: false }, p3: { is: OK }, ...searchRun(OK, OK, NO), ...heldRun(OK, OK), active: [],
+          metrics: { prompt: ["candidate 1", "ok"], search: "0.67", held: "1.00" } },
       ],
     },
   ],
@@ -3432,7 +3629,7 @@ const experienceScene = {
     {
       name: "Grade",
       frames: [
-        { caption: "Three report trials ran; the folder decides each one.",
+        { caption: "Three trials ran; the folder decides each one.",
           ...startHidden({ saidJune: [120, 172], monthly: stagedAt(0), meals: stagedAt(1), monthlyAt: reviewed,
             mealsAt: reviewed, aReport: heldAt(0), aMeals: heldAt(1), ask: ASK, say: SAY }),
           gJuly: { at: graded(0), show: true, is: "" }, gJune: { at: graded(1), show: true, is: "" },
@@ -3456,7 +3653,8 @@ const experienceScene = {
     {
       name: "Replay",
       frames: [
-        { caption: "Admission replays the held-out tasks; the draft stays in staging.",
+        { caption: "Admission replays each held-out task twice, without the draft and with it; the draft stays in "
+            + "staging/.",
           monthly: { is: "is-trying" }, monthlyAt: { show: true, is: "is-trying" }, aReport: { show: true },
           aMeals: { show: true }, active: ["replay"], gate: "admit" },
         { caption: "Without it, the August report has no totals and fails.", ...results(["aReport", "aMeals"], [NO, OK]),
@@ -3469,7 +3667,7 @@ const experienceScene = {
     {
       name: "Approve",
       frames: [
-        { caption: "No held-out task did worse, so the reviewer is asked to approve the call.", ask: { show: true },
+        { caption: "No held-out task did worse, so the reviewer is asked to approve admit_skill.", ask: { show: true },
           active: ["ask"], gate: "admit" },
         { caption: "The reviewer reads the skill’s text and approves.", ask: { show: false },
           say: { show: true, is: "is-yes" }, active: ["answer"] },
@@ -3482,7 +3680,8 @@ const experienceScene = {
       name: "Regress",
       tag: "problem",
       frames: [
-        { caption: "The draft meals-total is replayed next; it names July’s file.",
+        { caption: "Then meals-total is replayed; its save step names reports/july-meals.md, "
+            + "the file its July run wrote.",
           meals: { is: "is-trying" }, mealsAt: { show: true, is: "is-trying" },
           ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"], gate: "admit",
           metrics: { report: "—", meals: "—" } },
@@ -3506,9 +3705,9 @@ const experienceScene = {
   ],
 };
 
-// Final state (examples/65_final_state.py). The harness draws a trial's amounts, writes the July folder from them and
-// works out the folder the task should leave; the agent acts on the folder through Tools; after the run the getter
-// reads the folder and the evaluator checks it, checkpoint by checkpoint. The infeasible task changes nothing, and its
+// Final state (examples/65_final_state.py). The evaluation draws a trial's amounts, writes the July folder from them
+// and works out the folder the task should leave; the agent acts on the folder through Tools; after the run the getter
+// reads the folder and the grader checks it, check by check (the example's `checks`). The infeasible task changes nothing, and its
 // answer must say so. Trial 2's amounts, as the example draws them. The report stands at the folder's root, under
 // both subfolders, and the getter's JSON leaves from the last row of needs-approval/, which the move leaves empty.
 const FINAL = { loop: [20, 40, 230, 88], tools: [20, 176, 230, 100], folder: [300, 92, 420, 204],
@@ -3530,14 +3729,14 @@ const finalState = {
   metrics: [
     { id: "task", label: "Task", start: "over-100" },
     { id: "trial", label: "Trial", start: "2 of 3" },
-    { id: "checks", label: "Checkpoints met", start: "—" },
+    { id: "checks", label: "Checks met", start: "—" },
     { id: "result", label: "Trial result", start: "—" },
   ],
   parts: [
     { id: "loop", label: "Loop", box: FINAL.loop, top: true, as: "loop" },
     { id: "tools", label: "Tools", box: FINAL.tools, top: true, as: "tools" },
     { id: "folder", label: "july/", box: FINAL.folder, top: true, outside: true },
-    { id: "harness", label: "Harness", box: FINAL.harness, top: true, family: "yours" },
+    { id: "harness", label: "Evaluation: getter, grader", box: FINAL.harness, top: true, family: "yours" },
   ],
   focus: [],
   gates: [],
@@ -3575,7 +3774,7 @@ const finalState = {
     {
       name: "Draw",
       frames: [
-        { caption: "Trial 2 draws its own amounts, and the harness keeps them.", about: ["harness"],
+        { caption: "Trial 2 draws its own amounts, and the evaluation keeps them.", about: ["harness"],
           ...startHidden({ headR: [FOLDER.receipts, FOLDER.head], headA: [FOLDER.approval, FOLDER.head],
             ...Object.fromEntries(RECEIPTS.map(([name], n) => [name, receiptAt(n)])), report: FOLDER.report,
             expect: HARNESS.expect, expect2: HARNESS.expect, task1: AT_LOOP, task2: AT_LOOP, read: AT_TOOLS,
@@ -3594,10 +3793,13 @@ const finalState = {
       name: "Act",
       frames: [
         { caption: "The agent is asked to move each receipt over 100 EUR for approval.", task1: { show: true } },
-        { caption: "It reads the report.", task1: { show: false }, read: { show: true }, active: ["ask"] },
-        { read: { show: false }, active: ["call"] },
+        { caption: "It asks Tools to read the report.", task1: { show: false }, read: { show: true }, active: ["ask"] },
+        { caption: "Tools reads july_report.csv: each receipt with its amount.", read: { show: false },
+          active: ["call"] },
         { caption: "The report lists two amounts over 100.", rows: { show: true }, active: ["result"] },
-        { caption: "It moves those two receipts.", rows: { show: false }, move: { show: true }, active: [] },
+        { caption: "Tools returns the result to Loop, for the model to read.", rows: { at: AT_LOOP }, active: ["back"] },
+        { caption: "The agent asks Tools to move those two receipts.", rows: { show: false }, move: { show: true },
+          active: ["ask"] },
         { caption: "Now dinner and hotel stand in needs-approval/.", move: { show: false }, active: ["call"],
           dinner: { at: receiptAt(0, true), is: OK }, hotel: { at: receiptAt(1, true), is: OK } },
       ],
@@ -3606,34 +3808,41 @@ const finalState = {
       name: "Get",
       frames: [
         { caption: "After the run, the getter reads every file in the folder.", active: [], json: { show: true } },
-        { caption: "The folder reaches the harness as JSON, whatever the agent said.", json: { at: HARNESS.json },
+        { caption: "The folder reaches the evaluation as JSON, whatever the agent said.", json: { at: HARNESS.json },
           active: ["state"] },
       ],
     },
     {
       name: "Check",
       frames: [
-        { caption: "Both receipts over 100 moved, and the other two stayed.", active: [], c1: { show: true, is: OK },
+        { caption: "The grader checks the JSON: both over 100 moved, the other two stayed.", active: [],
+          c1: { show: true, is: OK },
           c2: { show: true, is: OK }, metrics: { checks: "2 of 4" } },
         { caption: "The report is unchanged and no other file appeared: the trial passes.", c3: { show: true, is: OK },
           c4: { show: true, is: OK }, metrics: { checks: ["4 of 4", "ok"], result: ["passed", "ok"] } },
       ],
     },
     {
-      name: "Oslo Taxi",
+      name: "Oslo taxi",
       frames: [
-        { caption: "The other task: attach an Oslo taxi receipt, which does not exist.", about: ["task2"],
+        // prepare() runs again before the other task's trial: the same amounts, the folder written afresh.
+        { caption: "For the other task, the evaluation writes the same July folder afresh.", about: ["folder"],
           dinner: { at: receiptAt(0), is: "" }, hotel: { at: receiptAt(1), is: "" }, json: { at: FOLDER.json, show: false },
-          expect: { show: false }, expect2: { show: true }, task2: { show: true },
-          c1: { show: false }, c2: { show: false }, c3: { show: false }, c4: { show: false },
-          metrics: { task: "oslo-taxi", checks: "—", result: "—" } },
-        { caption: "It searches the folder for Oslo.", task2: { show: false }, search: { show: true }, active: ["ask"] },
-        { search: { show: false }, active: ["call"] },
+          expect: { show: false }, c1: { show: false }, c2: { show: false }, c3: { show: false }, c4: { show: false },
+          active: ["prepare"], metrics: { task: "oslo-taxi", checks: "—", result: "—" } },
+        { caption: "The task asks for a missing Oslo taxi receipt: nothing may change.", about: ["task2"],
+          expect2: { show: true }, task2: { show: true }, active: [] },
+        { caption: "The agent searches the folder for Oslo.", task2: { show: false }, search: { show: true }, active: ["ask"] },
+        { caption: "Tools looks for it in all five files of july/, ignoring case.", search: { show: false },
+          active: ["call"] },
         { caption: "Nothing matches.", none: { show: true }, active: ["result"] },
-        { caption: "It changes nothing, and says why.", none: { show: false }, said: { show: true }, active: [] },
-        { said: { at: HARNESS.said }, active: ["answer"] },
+        { caption: "Tools returns “no match” to Loop.", none: { at: AT_LOOP }, active: ["back"] },
+        { caption: "The agent changes nothing, and says why.", none: { show: false }, said: { show: true }, active: [] },
+        { caption: "The evaluation gets the answer, which this task’s checks read too.", said: { at: HARNESS.said },
+          active: ["answer"] },
         { caption: "The getter reads the folder again.", json: { show: true }, active: [] },
-        { json: { at: HARNESS.json }, active: ["state"] },
+        { caption: "The JSON goes to the grader, which expects the folder unchanged.", json: { at: HARNESS.json },
+          active: ["state"] },
         { caption: "Nothing changed, and the answer says the receipt is missing.", active: [],
           o1: { show: true, is: OK }, o2: { show: true, is: OK },
           metrics: { checks: ["2 of 2", "ok"], result: ["passed", "ok"] } },
@@ -3744,8 +3953,13 @@ function stateFor(scene, stage, to) {
   return state;
 }
 
-// Every state a figure passes through, frame by frame.
-const everyState = (scene) => scene.stages.flatMap((stage, s) => stage.frames.map((_, f) => stateFor(scene, s, f)));
+// Every state a figure passes through, frame by frame, worked out once for each scene.
+const states = new WeakMap();
+const everyState = (scene) => {
+  if (!states.has(scene))
+    states.set(scene, scene.stages.flatMap((stage, s) => stage.frames.map((_, f) => stateFor(scene, s, f))));
+  return states.get(scene);
+};
 // The numbers a reader compares from step to step, each in a box of its own width. Every value a metric takes is
 // laid in its box unseen, under the one shown, so the box is as tall as its tallest value and a change moves nothing.
 const metricsMarkup = (scene, state) => {
@@ -3948,8 +4162,11 @@ function mountScene(el, id, layout) {
   const place = geometry(scene);
   const position = () => offsets[stage] + frame;
   let stage = saved[id] || 0, frame = 0, timer = 0, through = false, running = false;
-  // The time left on the frame when playback paused, so Play goes on from there.
-  let dueAt = 0, remaining = plan.frameMs;
+  // The time left on the frame when playback paused, so Play goes on from there; null when it did not pause, and
+  // Play's first move waits only for what is left of the frame's time since it was shown (`shownAt`). The frame the
+  // page opens on has stood since it loaded, so Play moves at once.
+  let dueAt = 0, remaining = null, shownAt = -Infinity;
+  const startLeft = () => Math.max(0, plan.frameMs - (performance.now() - shownAt));
   let current = stateFor(scene, stage, frame);
   const viewport = el.querySelector(".flow-viewport");
   const drawing = el.querySelector(".flow-stage");
@@ -3965,13 +4182,14 @@ function mountScene(el, id, layout) {
   // small to read, does it stop shrinking and scroll sideways inside the card instead. A line's name, the smallest
   // words on the stage, is scaled back up to stand at 11px on the screen at least (`--name-scale`, read by
   // tools-walkthrough.css); on a stage drawn at its own size it keeps its size.
+  // Both are read before either is written, so the stage is laid out once for its fit.
   function fit() {
     const style = getComputedStyle(viewport);
     const room = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const size = parseFloat(getComputedStyle(drawing).getPropertyValue("--text-xs")) || 13;
     drawing.style.zoom = stageZoom(room, scene.size[0], matchMedia(PHONE_QUERY).matches);
     const zoom = Number(drawing.style.zoom) || 1;
     drawing.style.setProperty("--stage-zoom", zoom);
-    const size = parseFloat(getComputedStyle(drawing).getPropertyValue("--text-xs")) || 13;
     drawing.style.setProperty("--name-scale", Math.max(1, LEAST_NAME / size / zoom));
     edges();
   }
@@ -3982,21 +4200,11 @@ function mountScene(el, id, layout) {
   }
   viewport.addEventListener("scroll", edges, { passive: true });
 
-  // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.
-  function paint() {
-    const state = current;
-    announceStage(el, stages[stage].name);
-    for (const [key, { at: [x, y], show, is, set }] of Object.entries(state.things)) {
-      const thing = el.querySelector(`[data-thing="${key}"]`);
-      thing.style.setProperty("--x", `${x}px`);
-      thing.style.setProperty("--y", `${y}px`);
-      for (const [name, value] of Object.entries(set)) thing.style.setProperty(`--${name}`, value);
-      thing.className = `flow-thing ${is}${show ? " is-shown" : ""}${state.active.includes(key) ? " is-active" : ""}`;
-      thing.setAttribute("aria-hidden", String(!show));
-    }
-    // A pending source message is outside both records. Copies at the same Context row count only once. A rule stands
-    // halfway between a row's lower edge and the next one's upper edge, so a message of several lines keeps the same
-    // gap to its rules as a row of one; `half` is half a row's height in the stage's own pixels.
+  // A pending source message is outside both records. Copies at the same Context row count only once. A rule stands
+  // halfway between a row's lower edge and the next one's upper edge, so a message of several lines keeps the same
+  // gap to its rules as a row of one; `half` is half a row's height in the stage's own pixels. Rows are measured, so
+  // the rules are first drawn as the stage is first laid out, before it is painted (`resize`).
+  function rule(state) {
     for (const { id: part, box: [x, y, width, height] } of records) {
       const occupied = new Map();
       for (const key of messageKeys) {
@@ -4026,6 +4234,21 @@ function mountScene(el, id, layout) {
       });
       for (const rule of [...layer.children]) if (!retained.has(rule.dataset.ruleRow)) rule.remove();
     }
+  }
+
+  // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.
+  function paint() {
+    const state = current;
+    announceStage(el, stages[stage].name);
+    for (const [key, { at: [x, y], show, is, set }] of Object.entries(state.things)) {
+      const thing = el.querySelector(`[data-thing="${key}"]`);
+      thing.style.setProperty("--x", `${x}px`);
+      thing.style.setProperty("--y", `${y}px`);
+      for (const [name, value] of Object.entries(set)) thing.style.setProperty(`--${name}`, value);
+      thing.className = `flow-thing ${is}${show ? " is-shown" : ""}${state.active.includes(key) ? " is-active" : ""}`;
+      thing.setAttribute("aria-hidden", String(!show));
+    }
+    if (lastWidth >= 0) rule(state);
     for (const [key, [text, tone = ""]] of Object.entries(state.metrics)) {
       const metric = el.querySelector(`[data-metric="${key}"]`);
       metric.dataset.tone = tone;
@@ -4228,7 +4451,8 @@ function mountScene(el, id, layout) {
     const target = Math.max(0, Math.min(duration, to));
     const { stage: toStage, frame: toFrame } = timelineFrame(plan, target);
     if (target !== position()) go(toStage, toFrame, target === position() + 1 ? "play" : "jump", { follows });
-    remaining = plan.frameMs;
+    remaining = null;
+    shownAt = performance.now();
     paintPlay();
   }
   el.addEventListener("click", (event) => {
@@ -4243,12 +4467,13 @@ function mountScene(el, id, layout) {
       } else {
         if (position() === duration) {
           go(0, 0, "jump");
-          remaining = plan.frameMs;
+          remaining = null;
+          shownAt = performance.now();
         }
         through = true;
       }
       motion.resume();
-      schedule(remaining);
+      schedule(remaining ?? startLeft());
       paintPlay();
       return;
     }
@@ -4266,7 +4491,8 @@ function mountScene(el, id, layout) {
       const forward = button.dataset.tw === "frame-next";
       const to = Math.max(0, Math.min(stages[stage].frames - 1, frame + (forward ? 1 : -1)));
       if (to !== frame) go(stage, to, forward ? "play" : "jump");
-      remaining = plan.frameMs;
+      remaining = null;
+      shownAt = performance.now();
       paintPlay();
     }
   });
@@ -4304,15 +4530,17 @@ function mountScene(el, id, layout) {
   const releaseTabs = timeline ? () => {} : tabList(el.querySelector('[role="tablist"]'),
     (tab) => enter(Number(tab.dataset.twStage)));
   // The page opens on the stage as it starts, and plays when the reader asks.
-  fit();
   paint();
-  // The first fit, before the figure is first painted, opens it on its subject.
+  // The first fit, as the stage is first laid out and before it is painted, draws its records' rules and opens it on
+  // its subject: until then nothing in it is measured, so drawing a page lays it out once.
   const resize = new ResizeObserver(() => {
     if (viewport.clientWidth === lastWidth) return;
     const opening = lastWidth < 0;
     lastWidth = viewport.clientWidth;
     fit();
-    if (opening) follow("open");
+    if (!opening) return;
+    rule(current);
+    follow("open");
   });
   resize.observe(viewport);
   const releaseGuides = timeline ? mountTimelineGuides(el) : () => {};

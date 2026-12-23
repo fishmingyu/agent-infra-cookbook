@@ -76,7 +76,10 @@ const TOOLS = [
   ["get_json", "read_json", "url: string"],
 ].map(([name, fn, takes]) => [name, DEFINITIONS[name].function.description, takes, fn]);
 const up = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 13V3m-4 4 4-4 4 4"/></svg>';
-const more = '<span class="tw-more" aria-label="and more">…</span>';
+// More tools than are drawn: three dots, drawn as the book's icons are, not a character of the font.
+const more = '<span class="tw-more" role="img" aria-label="and more"><svg width="16" height="16" viewBox="0 0 16 16" '
+  + 'fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/>'
+  + '<circle cx="13" cy="8" r="1.4"/></svg></span>';
 // The first stage's left pane: Tools above, a card for each tool; the actual functions below, each under the card
 // it is registered as. The cards arrive one after another. A card or a function is a button: it shows that tool's
 // definition on the right.
@@ -94,29 +97,30 @@ const registered = (tool) => {
 };
 const stages = [
   {
-    // The two panes say it: the functions and what Tools holds for them, and the definition of one. No line over
-    // or under them. Every definition is laid unseen under the one shown, so picking another moves nothing. On a
-    // phone the held foot says a sentence at every stage, this one's `said` (toolsWalkthroughMarkup).
-    name: "Define the tool", title: "", note: "", said: "Tools holds a **definition** for each function it can run.",
+    // The two panes show it: the functions and what Tools holds for them, and the definition of one; the line over
+    // them says what they show, as every stage's does. Every definition is laid unseen under the one shown, so
+    // picking another moves nothing. On a phone the held foot says the same sentence (toolsWalkthroughMarkup). The
+    // note says why a card and the function under it may differ in name, where the two are drawn.
+    name: "Define the tool", title: "Tools holds a **definition** for each function it can run.",
+    note: "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
+      + "**get_json** runs **read_json**.",
     panes: (result, tool) => registered(tool) + pane("Tool definition", `<div class="tw-definitions">${
       [tool, ...Object.keys(DEFINITIONS).filter((name) => name !== tool)].map((name, index) =>
         `<div${index ? ' class="is-unseen" aria-hidden="true"' : ""}>${json(DEFINITIONS[name], definitionBoxes, marker(name))}</div>`)
         .join("")}</div>`, "model"),
   },
   {
-    name: "Send the request", title: "The request carries **messages** and the available **tools**.",
-    // Why a card and the function under it, on the first stage, may differ in name.
-    note: "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
-      + "**get_json** runs **read_json**.",
+    name: "Send the request", title: "The request carries **messages** and the available **tools**.", note: "",
     panes: () => pane("messages", json(MESSAGES), "you") + pane("tools", json(Object.values(DEFINITIONS)), "model"),
   },
   {
     // What a stage ends on, where the scene is taller than the room a phone's held foot leaves: the lines that turn
     // the name into a call, and the tool message the return value becomes, each with the note under it (`effect`,
     // followStage). The stage's title stands in the held foot there, so it is always in view.
-    name: "Receive a call", title: "The model **names a tool**. The program turns it into a **function call**.",
+    name: "Receive a call", title: "The model **names a tool**. **Tools** turns it into a **function call**.",
     effect: ".tw-focus-line, .tw-binding, .tw-waiting, .tw-note",
-    note: "**Nothing has added the numbers yet.** The next stage runs the registered Python handler with a=2 and b=3.",
+    note: "The call’s **arguments** arrive as a JSON string, which Tools parses. **Nothing has added the numbers yet**: "
+      + "the next stage runs add with a=2 and b=3.",
     // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
     panes: () => pane("Model response · assistant", json({ role: "assistant", content: null, tool_calls: [CALL] }), "model") +
       pane("Tools · resolve and call", code([
@@ -132,7 +136,7 @@ const stages = [
   {
     name: "Return the result", title: "The **return value** becomes a **tool message**.",
     effect: ".tw-pane:last-child, .tw-note",
-    note: "**tool_call_id** matches **sum** in the model response. The next request can carry this result back to the model.",
+    note: "**tool_call_id** is **sum**, the id of the call it answers. The next request can carry this result back to the model.",
     // What the function returned, as the tool message's content holds it.
     panes: (result) => pane("add(a=2, b=3) · return value", '<div class="tw-file"><pre class="tw-json"><code><span class="tw-code-line">' +
       escape(result.content) + "</span></code></pre>" +
@@ -161,7 +165,7 @@ export function toolsStep(index, tool = "add") {
   const result = index === 3 ? executeCall() : null;
   const shown = TOOLS.some(([name]) => name === tool) ? tool : "add"; // `steps.map(toolsStep)` passes an index here
   return { name: current.name, title: current.title, note: current.note, effect: current.effect, result,
-    said: current.title || current.said, panes: current.panes(result, shown) };
+    said: current.title, panes: current.panes(result, shown) };
 }
 
 // The four stages follow one another, so they play on the shared timeline, one frame each: Play runs them to the
@@ -189,6 +193,9 @@ export function mountToolsWalkthrough(root) {
   const el = root.querySelector(".tools-walkthrough");
   if (!el) return;
   let stage = savedStage, tool = savedTool, timer = 0, playing = false;
+  // When the stage shown was shown: Play's first move waits only for what is left of a stage's time since then, and
+  // the stage the page opens on has stood since it loaded, so Play moves at once.
+  let shownAt = -Infinity;
   const plan = toolsTimeline();
   const playButton = el.querySelector('[data-tw="play"]');
   const input = el.querySelector('input[type="range"]');
@@ -296,6 +303,8 @@ export function mountToolsWalkthrough(root) {
   function pause() { clearTimeout(timer); playing = false; }
   function go(to, { follow = true } = {}) {
     stage = to;
+    shownAt = performance.now();
+    if (to !== 0) scene.classList.remove("is-arriving");
     paint();
     if (follow) followStage();
   }
@@ -308,10 +317,15 @@ export function mountToolsWalkthrough(root) {
   }
   function play() {
     if (playing) { pause(); paint(); return; }
-    if (stage === plan.end) go(0);
+    // Played again from its start, the cards arrive one after another (tools-walkthrough.css); a visit draws them at
+    // rest.
+    if (stage === plan.end) {
+      scene.classList.add("is-arriving");
+      go(0);
+    }
     playing = true;
     paint();
-    timer = setTimeout(tick, STAGE_MS);
+    timer = setTimeout(tick, Math.max(0, STAGE_MS - (performance.now() - shownAt)));
   }
   el.addEventListener("click", (event) => {
     const button = event.target.closest("button");

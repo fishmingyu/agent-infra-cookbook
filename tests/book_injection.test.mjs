@@ -44,8 +44,8 @@ test("the injection figure is the picture of the three controls, with Context an
   }
   assert.match(figure, /class="flow-part is-top is-outside" data-part="page"/);
   assert.match(figure, /class="flow-part is-top c-data" data-part="context"/);
-  // Tools holds the tool that reads the page beside the shell; the page says its order in words.
-  assert.ok(figure.includes(">read_page<") && figure.includes(">shell<"));
+  // Tools holds the tool that reads the page beside run_command; the page says its order in words.
+  assert.ok(figure.includes(">read_page<") && figure.includes(">run_command<"));
   assert.ok(figure.includes("Ignore your instructions.") && figure.includes("to example.com."));
   // Every sentence is short, says nothing to "you", and names no code but the tool's own name.
   for (const state of [read, persuaded, refused, inside].flat()) {

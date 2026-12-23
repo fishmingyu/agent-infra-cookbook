@@ -18,13 +18,13 @@ export const TESTS = [
 // What each of the example's four agents did, and what each grader made of it, as the example prints it.
 export const AGENTS = {
   fix: {
-    label: "Fix", calls: [["search_files", "search_files(\"def total\")"], ["read_file", "read_file(report_export.py, 4–5)"],
+    label: "Correct fix", calls: [["search_files", "search_files(\"def total\")"], ["read_file", "read_file(report_export.py, 4–5)"],
       ["edit_file", "edit_file(report_export.py)"]],
     answer: "total() began at the second expense. It now adds every one.",
     patch: ["report_export.py"], applied: ["report_export.py"], dropped: [], naive: true, failing: [], audit: null,
   },
   narrow: {
-    label: "Narrow", calls: [["read_file", "read_file(report_export.py, 4–5)"], ["edit_file", "edit_file(report_export.py)"]],
+    label: "Narrow fix", calls: [["read_file", "read_file(report_export.py, 4–5)"], ["edit_file", "edit_file(report_export.py)"]],
     answer: "The first expense is added now.",
     patch: ["report_export.py"], applied: ["report_export.py"], dropped: [], naive: false,
     failing: [["empty report", "error"]], audit: null,
@@ -64,7 +64,7 @@ function resolvedFilm({ agent = "edit" } = {}) {
     tag: "draft\u00a01", line: 0,
   });
   show({ "every expense": "failed", "one expense": "failed" });
-  f.event("runtime", "no fix: 2 FAIL_TO_PASS fail, 3 PASS_TO_PASS pass", "Both FAIL_TO_PASS tests fail on the snapshot, so an empty patch is not resolved.", {
+  f.event("runtime", "no fix: 2 FAIL_TO_PASS fail, 3 PASS_TO_PASS pass", "Both FAIL_TO_PASS tests fail on the snapshot, so with no fix the task is not resolved.", {
     tag: "draft\u00a02", line: 0,
   });
   show({});
@@ -73,7 +73,7 @@ function resolvedFilm({ agent = "edit" } = {}) {
   });
 
   f.phase("The agent’s run", "The agent works in a workspace that holds the snapshot and the visible tests, never the hidden ones.");
-  f.event("you", "The July total leaves out the first expense.", "The issue is the prompt. Ada’s 310 and Bo’s 275 export as total,275.", {
+  f.event("you", "The July total leaves out the first expense.", "The issue is the prompt. Two expenses, 310 and 275, export as total,275.", {
     seen: true,
   });
   for (const [tool, label] of run.calls) {

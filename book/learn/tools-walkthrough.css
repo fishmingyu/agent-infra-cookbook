@@ -82,11 +82,12 @@
    A narrow page scrolls the stage sideways rather than shrinking it. */
 .flow { margin-top: 16px; }
 .flow-viewport { overflow-x: auto; padding: 24px 20px; }
-/* A stage that scrolls inside its card, as on a phone, fades at an edge past which there is more of it. */
-.flow-viewport[data-more="right"] { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
-.flow-viewport[data-more="left"] { mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); }
+/* A stage that scrolls inside its card, as on a phone, fades at an edge past which there is more of it, over 44px, so
+   a part the edge cuts fades out before its letters do; what a frame acts on stands 48 in (followLeft), clear of it. */
+.flow-viewport[data-more="right"] { mask-image: linear-gradient(to right, black calc(100% - 44px), transparent); }
+.flow-viewport[data-more="left"] { mask-image: linear-gradient(to left, black calc(100% - 44px), transparent); }
 .flow-viewport[data-more="left right"] {
-  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, black 44px, black calc(100% - 44px), transparent);
 }
 .flow-stage { position: relative; margin: 0 auto; }
 .flow-lines { position: absolute; inset: 0; }
@@ -103,6 +104,10 @@
 .flow-part.is-focus > span:first-child { position: absolute; inset-inline: 0; text-align: center; transform: translateY(-50%); }
 .flow-card.is-message { min-width: 118px; }
 .flow[data-flow="branches"] .flow-card.is-message { width: 200px; }
+/* The messages a frame names, such as the two both sessions share, take the accent as an active part does. */
+.flow[data-flow="branches"] .flow-thing.is-active .flow-card.is-message {
+  border-color: var(--accent); background: var(--accent-pale);
+}
 /* Branches' phone layout (flow.mjs): a card 136 wide holds its role over its words. */
 .flow[data-flow="branches"][data-layout="phone"] .flow-card.is-message { width: 136px; }
 .flow[data-flow="branches"][data-layout="phone"] .flow-card.is-message .flow-row {
@@ -207,12 +212,19 @@
    lesson diagram, a flow and a walkthrough, keeps its foot, the sentence over the controls, at the screen's foot
    while any of it shows, the two as one: the scene passes under them, fading into the sentence's ground as it goes.
    On a phone the foot holds the sentence and the transport's one row: the track and the stages' names under it hang
-   past the screen's foot (`--foot-hung`), so the frame keeps the room. At rest, where the figure's foot is on the
-   screen, it stands where it always does, whole. Structured Output's foot is its caption, which holds its sentence
-   over its controls, and a film, which has no sentence, holds its transport. */
+   past the screen's foot (`--foot-hung`, set on the foot), so the frame keeps the room. At rest, where the figure's
+   foot is on the screen, it stands where it always does, whole. Structured Output's foot is its caption, which holds
+   its sentence over its controls, and a film, which has no sentence, holds its transport. Neither length the foot is
+   held by is inherited, so measuring it restyles nothing in the scene. */
+@property --foot-hung { syntax: "*"; inherits: false; }
+@property --foot-held { syntax: "*"; inherits: false; }
+/* A held foot is painted on a layer of its own, which the card's clip does not round, so it takes the card's lower
+   corners itself: at rest at the card's foot it shows no square corner past the card's curve. */
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls) {
   position: sticky; bottom: calc(-1 * var(--foot-hung, 0px)); z-index: 6;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
 }
+:is(.walkthrough, .so-figure).is-tall > .figure-foot > :last-child { border-radius: inherit; }
 /* A control the keyboard reaches in the part that hangs, the slider or a stage's name, raises the whole foot while it
    has the focus, so the focused control is never under the screen's foot (WCAG 2.4.11). */
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls):has(:focus-visible) { bottom: 0; }
@@ -317,12 +329,13 @@
 .flow-timeline-guides { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
 .flow-timeline-guides path { fill: none; stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 3 4; }
 .flow-timeline-guides path.is-current { stroke: var(--accent); }
-/* A stage's number and name on one line, the number under its mark on the track. */
+/* A stage's number and name on one line, the number under its mark on the track. The number stands 3px inside its
+   button, so the hover wash and the focus ring go round it whole. */
 .flow-checkpoints { position: relative; height: 30px; margin-top: 6px; }
 .flow-checkpoints button {
-  position: absolute; top: 0; left: calc(16px + var(--point) * (100% - 32px)); transform: translateX(-11.5px);
+  position: absolute; top: 0; left: calc(16px + var(--point) * (100% - 32px)); transform: translateX(-14.5px);
   display: flex; align-items: center; justify-content: flex-start;
-  height: 28px; min-height: 0; padding: 0 8px 0 0; gap: 6px; text-align: center;
+  height: 28px; min-height: 0; padding: 0 8px 0 3px; gap: 6px; text-align: center;
   border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--muted);
 }
 .flow-checkpoints button:hover { background: var(--hover); }
@@ -373,7 +386,7 @@
 .flow-transfer svg { width: 14px; height: 14px; transform: rotate(90deg); }
 .flow-transfer.is-loading svg { transform: rotate(-90deg); }
 .flow[data-flow="sessions"] .flow-viewport { padding: 12px 16px 24px; }
-.flow[data-flow="sessions"] .flow-timeline { padding-bottom: 6px; }
+.flow[data-flow="sessions"] .flow-timeline { padding-bottom: 12px; }
 .flow[data-flow="sessions"] .flow-stage { --row-width: 432px; }
 .flow-part.is-pane { justify-items: start; border: 0; background: transparent; line-height: 1.3; }
 .flow-part.is-pane h3 { margin: 0; font: inherit; color: inherit; }
@@ -396,15 +409,16 @@
   place-items: start center; padding-top: 12px; border-color: var(--line-strong);
 }
 .flow[data-flow="sessions"] .flow-effect { font: 400 var(--text-sm) / 1.2 var(--sans); color: var(--ok); }
-.flow[data-flow="sessions"] .flow-part.is-frame, .flow[data-flow="sessions"] .flow-part.is-off { border-style: solid; }
+/* The App is a process, and keeps the dashed outline every process has; a part its stage leaves off stays solid. */
+.flow[data-flow="sessions"] .flow-part.is-off { border-style: solid; }
 .flow-part.is-active { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
 .flow-part.is-frame.is-active, .flow-part.is-store.is-active { background: transparent; }
 .flow-part.is-store.is-active .flow-store-shape path { stroke: var(--accent); fill: var(--accent-pale); }
 .flow[data-flow="sessions"] .flow-line { height: 32px; padding: 6px 10px; gap: 12px; }
 .flow[data-flow="sessions"] .flow-line .player-chip { flex: 0 0 76px; text-align: center; }
+/* The part a message on its way comes from stands at the message's end, inside it, clear of every part's outline. */
 .flow-origin {
-  display: none; position: absolute; right: calc(100% + 8px); top: 50%;
-  transform: translateY(-50%); text-align: right; white-space: nowrap;
+  display: none; order: 1; margin-left: auto; padding-left: 8px; white-space: nowrap;
   font: 600 var(--text-xs) / 1.2 var(--sans); color: var(--accent-ink);
 }
 .is-response .flow-origin { display: block; }
@@ -682,7 +696,7 @@
 /* Its left edge holds those names, so only its right edge fades. */
 .flow-viewport:has(.flow-part.is-side)[data-more="left"] { mask-image: none; }
 .flow-viewport:has(.flow-part.is-side)[data-more="left right"] {
-  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 44px), transparent);
 }
 .flow-part.is-side:not([class*="c-"]) ~ .flow-part.is-side::before {
   content: ""; position: absolute; inset: -15px 0 auto; border-top: 1px solid var(--line);
@@ -704,7 +718,7 @@
 /* A figure with an overview and its detail: the frame, rows and guides of the Sessions figure. */
 /* The sentence under the figure stands 24 under its lowest box, as in every figure. */
 .flow.has-detail .flow-viewport { padding: 12px 16px 24px; }
-.flow.has-detail .flow-timeline { padding-bottom: 6px; }
+.flow.has-detail .flow-timeline { padding-bottom: 12px; }
 .flow.has-detail .flow-stage { --row-width: 432px; }
 .flow.has-detail .flow-line { height: 32px; padding: 6px 10px; gap: 12px; }
 .flow.has-detail .flow-line .player-chip, .flow.has-detail .flow-source { flex: 0 0 76px; text-align: center; }
@@ -721,6 +735,10 @@
 /* A row of the compaction figure names what it is and, in smaller type, which of its kind. */
 .flow-rowname { display: grid; gap: 2px; }
 .flow-rowname small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+/* A message the runtime wrote: its role, and under it who wrote it, in the role's column. */
+.flow.has-detail .flow-line .flow-rowname.is-role { flex: 0 0 76px; justify-items: center; }
+.flow-rowname.is-role > .player-chip { justify-self: stretch; text-align: center; }
+.flow-rowname.is-role small { white-space: nowrap; }
 /* A document before it is cut into passages: its name and lines of text, as tall as the rows it becomes. */
 .flow-block {
   display: grid; align-content: start; gap: 7px; width: var(--row-width, 366px); height: 140px; padding: 10px 12px;
@@ -753,6 +771,10 @@
   height: auto; align-items: start; padding-block: 4px; line-height: 18px;
 }
 .flow-line.is-block .player-chip { margin-top: 1px; }
+/* In Skills the block takes the place of the one-line system prompt, which fades out under it: its chip and first
+   line stand just where the row's do, so that line never shows twice. */
+.flow[data-flow="skills"] .flow-line.is-block { padding-block: 8.25px 3.75px; }
+.flow[data-flow="skills"] .flow-line.is-block .player-chip { margin-top: -2.25px; }
 .flow-said-lines { display: grid; min-width: 0; }
 .flow-said-lines > span { overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-sm); }
 /* The skills catalog's heading is longer than its row: it wraps onto a second line, which the figure leaves room
@@ -844,16 +866,17 @@
 /* What a column says while it holds nothing. */
 .flow-piece.is-note { width: auto; padding: 0; background: transparent; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
 /* The first stage of the Tools walkthrough. Its left pane is two blocks: Tools, with a card for each tool, over the
-   actual functions, each under the card it is registered as. The two blocks share their columns. */
-.tw-blocks { display: grid; gap: 8px; }
-.tw-block { display: grid; gap: 12px; padding: 14px 16px 16px; border-radius: var(--radius); background: var(--sunken); }
+   actual functions, each under the card it is registered as. The two blocks share their columns. Both stand whole in
+   the panes' 372px from 1024 up, so the pane never scrolls the functions out of view. */
+.tw-blocks { display: grid; gap: 2px; }
+.tw-block { display: grid; gap: 8px; padding: 10px 16px 12px; border-radius: var(--radius); background: var(--sunken); }
 .tw-block h5 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 .tw-block.is-tools { background: var(--fig-tool-pale); }
 .tw-block.is-tools .part-mark { color: var(--fig-tool); }
 .tw-cards, .tw-ups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 16px; gap: 8px; align-items: stretch; }
 .tw-ups { padding-inline: 17px; color: var(--wire); }
-.tw-ups span { display: grid; place-items: center; height: 30px; }
-.tw-more { align-self: center; text-align: center; font: 600 var(--text-body) / 1 var(--sans); color: var(--faint); }
+.tw-ups span { display: grid; place-items: center; height: 20px; }
+.tw-more { display: grid; place-items: center; align-self: center; color: var(--faint); }
 /* A tool's name, what it is for and its parameters each have a color: a box of it on the tool's card, and the same
    box around the lines of the definition that say the same thing. */
 .tw-part { border: 1px solid var(--part-line); background: var(--part-pale); }
@@ -867,7 +890,17 @@
 .tw-code-line.tw-part.is-first.is-last { border-radius: var(--radius-sm); }
 /* What Tools holds for one tool: its name, what it is for, its parameters. A card is a button: the one picked has the
    accent ring, and its definition stands on the right. */
-.tw-card { display: grid; gap: 6px; align-content: start; padding: 10px; border-radius: var(--radius-sm); background: var(--surface); }
+.tw-card {
+  display: grid; gap: 4px; align-content: start; padding: 8px;
+  border-radius: var(--radius-sm); background: var(--surface);
+}
+/* The cards share their rows, so a description that wraps longer on one card moves every card's parameters down with
+   it, and each kind of box starts on one line across the three. */
+@supports (grid-template-rows: subgrid) {
+  .tw-block.is-tools .tw-cards { grid-template-rows: repeat(3, auto); }
+  .tw-block.is-tools .tw-card { grid-row: span 3; grid-template-rows: subgrid; }
+  .tw-block.is-tools .tw-more { grid-row: 1 / span 3; grid-column: -2 / -1; }
+}
 .tw-card, .tw-fn { border: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; box-shadow: 0 0 0 1px transparent; }
 .tw-card:hover, .tw-fn:hover { box-shadow: 0 0 0 1px var(--line-strong); }
 .tw-card.is-picked, .tw-fn.is-picked { box-shadow: 0 0 0 2px var(--accent); }
@@ -878,15 +911,19 @@
 .tw-card-takes { display: grid; min-height: 2.9em; align-content: start; font: 400 var(--text-xs) / 1.45 var(--mono); color: var(--muted); }
 /* A function as a thing: the language's mark and its name. */
 .tw-fn {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 9px 8px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 6px 8px;
   border-radius: var(--radius-sm); background: var(--surface); white-space: nowrap;
 }
 .tw-fn code { font: 400 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
 .tw-py { flex: none; color: var(--accent-ink); }
-/* The cards arrive one after another, each from the function under it. */
-.tw-card { opacity: 0; animation: tw-register 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards; animation-delay: calc(500ms + var(--i) * 450ms); }
+/* Played again from its start, the cards arrive one after another, each from the function under it; a visit draws
+   them at rest, so the stage the page opens on is whole at once. */
+.tw-scene.is-arriving .tw-card {
+  opacity: 0; animation: tw-register 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(500ms + var(--i) * 450ms);
+}
 @keyframes tw-register { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .tw-card { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tw-scene.is-arriving .tw-card { animation: none; opacity: 1; } }
 /* A stage with no line over or under its panes: the panes take that room, so the controls do not move, and what
    the panes hold stands in the middle of it. */
 .tw-scene.has-no-note .tw-panes { height: 435px; border-bottom: 0; }
@@ -896,16 +933,18 @@
 /* The first stage's left pane refits to its width. Where three cards have room for their widest name, they stand
    side by side over the functions they are registered as; narrower, each card is a row (its name and parameters on
    one line, what it is for under them), one arrow stands for all three, and the functions stand in one row under it. */
-.tw-pane.is-registry { container-type: inline-size; }
-@container (max-width: 470px) {
+.tw-pane.is-registry { container-type: inline-size; padding-block: 12px; }
+@container (max-width: 420px) {
   .tw-block { gap: 10px; }
-  .tw-block.is-tools .tw-cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tw-block.is-tools .tw-cards { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 6px; }
+  .tw-block.is-tools .tw-card { grid-row: auto; grid-template-rows: none; }
+  .tw-block.is-tools .tw-more { grid-row: auto; grid-column: auto; }
   .tw-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 8px; padding: 6px; }
   .tw-card > .tw-part { padding-block: 3px; }
   .tw-card > .tw-card-name { grid-area: 1 / 1; }
   .tw-card > .tw-card-takes { grid-area: 1 / 2; display: flex; flex-wrap: wrap; gap: 0 10px; justify-self: start; min-height: 0; }
   .tw-card > .is-does { grid-area: 2 / 1 / 3 / 3; min-height: 0; }
-  .tw-block.is-tools .tw-more { text-align: left; line-height: 0.6; }
+  .tw-block.is-tools .tw-more { justify-items: start; padding-left: 4px; }
   .tw-ups { grid-template-columns: minmax(0, 1fr); }
   .tw-ups span { height: 20px; }
   .tw-ups span:not(:first-child) { display: none; }

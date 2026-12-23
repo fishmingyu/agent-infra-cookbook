@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { SKILLS_HEADING, bm25, flowMarkup, flowStages, flowState, handbookPassages, hasFlow } from "../book/learn/flow.mjs";
-import { DAYS, KEYS, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
+import { DAYS, KEYS, endWord, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
 const frames = (id) => flowStages(id).flatMap((stage, s) =>
@@ -44,8 +44,10 @@ test("figures with an overview and detail name the runtime's parts as the home m
     for (const name of ["Model Client", "Loop", "Tools", "Context"]) assert.ok(figure.includes(`${name}</span>`), `${id}: ${name}`);
     assert.ok(figure.includes("has-detail") && figure.includes("flow-timeline"), id);
     // No setting to choose, no code, and no line of the figure names a class, a method or a file of the runtime.
-    // A tool's name stands only where the runtime's own text says it to the model: the skills catalog's heading.
-    const said = figure.replaceAll(SKILLS_HEADING, "");
+    // A tool's name stands only where the model reads or says it: the skills catalog's heading, whole or with some
+    // of its words marked, and a call the model makes, as `Tool call: read_skill(calendar)`.
+    const said = figure.replace(/<span class="is-added">([^<]*)<\/span>/g, "$1").replaceAll(SKILLS_HEADING, "")
+      .replace(/Tool call: \w+\([^()<]*\)/g, "");
     assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(said), id);
     // Every step says what is happening, in one sentence.
     const captions = frames(id).map((state) => state.caption);
@@ -200,16 +202,23 @@ test("the updates figure finds the newest save of a key or nothing, never an old
   assert.deepEqual(found("language"), ["Use Python examples.", "Use Python examples.", "Use Rust examples.",
     "Use Rust examples.", null, null, null]);
   assert.ok(searchAt("language", 4).why.includes("does not come back"));
-  // Nothing before the first save; replaced on Thursday; and once the key is deleted on Saturday, nothing, and
-  // the save the deleted one replaced does not come back either.
+  // Nothing before the first save; replaced on Thursday; and once the key is deleted on Saturday, nothing: the
+  // newest save is the delete, as the page says a delete is a new save, and the saves before it do not come back.
   assert.deepEqual(found("deadline"), [null, "Report due Friday.", "Report due Friday.", "Report due Monday.",
     "Report due Monday.", null, null]);
-  assert.ok(searchAt("deadline", 5).why.includes("does not come back"));
+  assert.equal(searchAt("deadline", 5).why,
+    "The newest save is a delete, which hides the key. The saves before it do not come back.");
   // Every save is drawn from the day it is made to the day something ends it, with how it ended.
   for (const { saves } of KEYS) for (const save of saves) {
     assert.ok(save.ends > save.day && figure.includes(`grid-column:${save.day + 2} / ${save.ends + 2}`));
     assert.ok(["replaced", "expired", "deleted"].includes(save.how));
   }
+  // The end word stands in the last day a save holds: an expiry or a delete names its own day, so "expired" in
+  // Thursday's column does not read as Thursday's; a replaced save ends where the next save's bar begins.
+  assert.deepEqual(KEYS.flatMap(({ saves }) => saves.map(endWord)), ["replaced", "expired Fri", "replaced", "deleted Sat"]);
+  for (const { saves } of KEYS) for (const [index, save] of saves.entries())
+    if (save.how === "replaced") assert.equal(saves[index + 1].day, save.ends);
+  assert.ok(figure.includes("<small>expired Fri</small>") && figure.includes("<small>deleted Sat</small>"));
 });
 
 test("the skills figure lists every skill in one line and reads one skill's text when asked", () => {
@@ -227,11 +236,14 @@ test("the skills figure lists every skill in one line and reads one skill's text
 });
 
 test("in the skills figure the user's message stands a row's gap under the listed system prompt, ruled in the gap", () => {
-  // The listed prompt is six lines of 18px with 4px over and under them (its heading takes two); a row is 34px high,
-  // and the rows of Context stand 40 apart, so 6 apart at their edges.
+  // The listed prompt is six lines of 18px (its heading takes two), with 8.25px over them and 3.75px under, so its
+  // chip and first line stand just where the one-line prompt's do as it takes that row's place, and that line never
+  // shows twice; a row is 34px high, and the rows of Context stand 40 apart, so 6 apart at their edges.
   const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
   assert.match(css, /\.flow-line\.is-block \{\s*height: auto; align-items: start; padding-block: 4px; line-height: 18px;/);
-  const BLOCK = 6 * 18 + 2 * 4, ROW = 34, PITCH = 40;
+  assert.match(css, /\.flow\[data-flow="skills"\] \.flow-line\.is-block \{ padding-block: 8\.25px 3\.75px; \}/);
+  assert.match(css, /\.flow\[data-flow="skills"\] \.flow-line\.is-block \.player-chip \{ margin-top: -2\.25px; \}/);
+  const BLOCK = 6 * 18 + 8.25 + 3.75, ROW = 34, PITCH = 40;
   const run = frames("skills");
   const last = run.at(-1).things, y = (key) => last[key].at[1];
   assert.equal(y("asked") - ROW / 2 - (y("listed") + BLOCK / 2), PITCH - ROW);
@@ -254,7 +266,7 @@ test("the tool search figure offers the same tools throughout and calls what a s
   const found = first(run, (state) => state.things.found.show);
   const use = first(run, (state) => state.things.use.show);
   // The request offers the few tools most tasks need, the search tool and call_tool, and names the groups.
-  const list = ["bash_offered", "caller", "finder"];
+  const list = ["caller", "finder", "run_command_offered"];
   assert.deepEqual(offered(run[search]), list);
   assert.ok(run[search].things.groups.show);
   assert.ok(search < found && found < use);
@@ -263,10 +275,10 @@ test("the tool search figure offers the same tools throughout and calls what a s
   assert.deepEqual(offered(run[use]), list);
   assert.ok(run.at(-1).things.ran.show && run[use].caption.includes("call_tool"));
   // Every held tool stays where it was: offering one copies it, and the rest were never sent.
-  for (const key of ["calendar_cancel", "bash", "travel_change"]) {
+  for (const key of ["calendar_cancel", "run_command", "travel_change"]) {
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
-  assert.equal(run.at(-1).caption, "The other 96 tools were never sent.");
+  assert.equal(run.at(-1).caption, "The model read 4 of the 100 definitions, run_command and the three found; 96 were never sent.");
   // The figure ends in the rows of its lists, so a line stands over the step's sentence.
   assert.ok(flowMarkup("discovery").includes('class="flow-foot is-ruled"'));
 });
@@ -276,9 +288,9 @@ test("a line's name stands clear of anything resting on the line: above it, or b
   const names = Object.fromEntries([...markup.matchAll(
     /class="flow-wire-name( is-below)?" data-wire="([^"]+)"[^>]*style="left:[\d.]+px;top:([\d.]+)px">/g)]
     .map(([, below, wire, top]) => [wire, { below: Boolean(below), top: Number(top) }]));
-  // Ada's submit line (y 72) is the upper of its pair; the line back (y 104) is unnamed. Bo's answer (y 250) is the
+  // Lea's call line (y 72) is the upper of its pair; the line back (y 104) is unnamed. Bo's result (y 250) is the
   // lower of a pair, so its name stands under it. A pill is about 27px high, so 15px clears half of it.
-  assert.deepEqual(names["ada-submit"], { below: false, top: 72 - 15 });
+  assert.deepEqual(names["lea-submit"], { below: false, top: 72 - 15 });
   assert.deepEqual(names["bo-submit"], { below: false, top: 218 - 15 });
   assert.deepEqual(names["bo-back"], { below: true, top: 250 + 15 });
 });

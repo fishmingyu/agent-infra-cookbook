@@ -103,7 +103,8 @@ test("a film's log draws a call as a Tool line, an approval as a Confirmation an
   assert.ok(row(rows("resolved", films.resolved.defaults), "write_file(results.json)").includes(icon("file-pen-line")));
   // A message keeps its role chip.
   assert.match(row(loop, "Compute (2 + 3)"), /class="player-row is-message actor-you"[\s\S]*player-chip actor-you">user</);
-  assert.match(row(loop, "execute the tool"), /is-step[\s\S]*player-chip actor-loop">app</);
+  // A step of the Agent Loop's film is the Loop's own, not the app's, so its chip names the Loop, in the app's gray.
+  assert.match(row(loop, "execute the tool"), /is-step[\s\S]*player-chip actor-loop">loop</);
 
   const approved = rows("approvals", { decision: "approved" });
   assert.match(row(approved, "pending_approvals"), /is-approval[\s\S]*data-tone="warn"[\s\S]*>Waiting</);

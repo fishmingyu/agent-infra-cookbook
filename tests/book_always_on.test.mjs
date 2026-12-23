@@ -9,7 +9,7 @@ import { events, films } from "../book/learn/films.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
 import { PART_LESSONS } from "../book/learn/engineering.mjs";
 
@@ -142,7 +142,7 @@ test("the film runs one turn at a time, and the receipt waits only when it arriv
   }
 });
 
-test("the lesson stands after Steering on the course, on the Interface, with a film, figure and table", () => {
+test("the lesson stands after Steering on the course, on the App, with a film, figure and tables", () => {
   const ids = course.lessons.map((item) => item.id);
   assert.equal(ids[ids.indexOf("steering") + 1], "always-on");
   assert.ok(PART_LESSONS.interface.includes("always-on"));
@@ -150,8 +150,11 @@ test("the lesson stands after Steering on the course, on the Interface, with a f
   assert.deepEqual(diagram.stages.map((stage) => stage.name), Object.keys(lesson.codeSteps));
   // The checks the course runs on every lesson with resources and every lesson diagram.
   const markup = lessonResourcesMarkup(lesson);
-  assert.match(markup, /<table/);
   assert.match(markup, /<dl>/);
+  // Its tables stand after the idea to keep, so nothing stands between the figure and the code.
+  assert.doesNotMatch(markup, /<table/);
+  assert.match(leadIn("always-on", "end"), /<table/);
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["terms", "diagram"]);
   assert.match(markup, /data-lesson-diagram="always-on"/);
   assert.doesNotMatch(markup, /\*\*/);
   assert.match(lesson.summary, /^[^*]+\.$/);
@@ -172,21 +175,68 @@ test("the lesson stands after Steering on the course, on the Interface, with a f
 });
 
 test("the lesson opens on the parts of an always-on agent, and sets the article's parts beside this runtime's", () => {
-  // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, and the
-  // answer on_run hands the application.
+  // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, what woke
+  // the agent, which the runner stores in the Session itself, and the answer, which reaches the app through on_run;
+  // the runner, not the agent, calls on_run (always_on.py), so the wire names only the answer. The clock
+  // is the runner's own, so the opening says "its hourly tick" and draws no clock apart from it.
   const [opening] = leadSections("always-on");
-  for (const name of ["Webhook, child", "Clock", "AlwaysOn", "Agent", "Session", "Your app"])
+  for (const name of ["Webhook, child", "AlwaysOn", "Agent", "Session", "App"])
     assert.ok(opening.figure.includes(`${name}</span>`), name);
-  for (const name of ["put()", "tick, hourly", "one turn", "wake notices", "history", "answer, on_run"])
+  assert.ok(!opening.figure.includes("Clock</span>"));
+  assert.match(opening.text, /^\*\*AlwaysOn\*\*, the runtime’s runner, sleeps until .* or its hourly tick wakes it\./);
+  for (const name of ["put()", "one turn", "what woke it", "history", "answer"])
     assert.ok(opening.figure.includes(`>${name}</small>`), name);
+  // The wire that says what woke the agent leaves AlwaysOn, down from its middle and across into the Session: the
+  // one way down in the wide block starts under AlwaysOn, the block's second part.
+  const wide = opening.figure.match(/<svg class="is-wide"[^>]*><path d="([^"]+)"/)[1];
+  const middle = (1 * (148 + 100) + 74), under = 44 + 6;
+  assert.ok(wide.includes(`M${middle} ${under}V`), wide);
+  // The figure says no word the page has not said yet: a notice is defined in the terms under it.
+  assert.ok(!/notice/.test(opening.figure + opening.text), "the opening names no notice before the terms define it");
   const source = read("agent/ext/long_running/always_on.py");
   assert.ok(source.includes("def put(self, source: str, text: str | None = None)"));
   assert.ok(source.includes("self.on_run(record)"));
-  // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults.
+  assert.ok(!opening.figure.includes("on_run"), "the map draws no on_run wire from the agent, which never calls it");
+  assert.ok(source.includes("self.session.add_items([*entries, *told, *news])"));
+  assert.match(source, /clock: Callable\[\[\], float\] = time\.monotonic/);
+  // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults. The page keeps
+  // "inbox" for where a child's answer waits and "worker" for a process that runs a harness, so the article's inbox
+  // and its worker are a queue and its one reader. It stands after the idea to keep, under a sentence that names the
+  // article, and its rows name no part of the runner's code the page has not shown: the lock, the hook and the list
+  // are said in words.
   const ARTICLE = "https://claude.com/resources/articles/building-always-on-agents";
-  const table = lesson.resources.find((block) => block.title === "The article’s parts, in this runtime");
-  assert.deepEqual(table.rows.map(([name]) => name.split(":")[0]),
-    ["Event inbox", "Worker", "Timers", "Memory", "Permissions", "Outbox"]);
-  assert.match(table.rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}\.`));
-  assert.ok(table.footer[1].includes(ARTICLE) && lesson.reading.some(({ href }) => href === ARTICLE));
+  const parts = leadSections("always-on").find((section) => section.title === "The parts Anthropic names");
+  assert.ok(parts && leadIn("always-on", "end").includes("<h2>The parts Anthropic names</h2>"));
+  const rows = [...parts.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th>((?:<td[\s\S]*?<\/td>)+)<\/tr>/g)]
+    .map(([, name, cells]) => [name, ...[...cells.matchAll(/<span>([\s\S]*?)<\/span>/g)].map((cell) => cell[1])]);
+  assert.deepEqual(rows.map(([name]) => name.split(":")[0]),
+    ["Event queue", "One reader", "Timers", "Memory", "Permissions", "Outbox"]);
+  assert.ok(!/inbox|worker/i.test(parts.figure), "the table says queue and reader");
+  assert.ok(parts.text.startsWith(`An article by Anthropic, [Building always-on agents](${ARTICLE}), names`));
+  assert.match(parts.text, /The table says where each one is in this runtime, and \*\*what it lacks\*\*\.$/);
+  assert.match(rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}$`));
+  assert.ok(!/serve\(\)|step\(\)|>approve,/.test(parts.figure));
+  assert.match(rows[1][1], /^the turn lock: AlwaysOn runs one turn at a time$/);
+  assert.match(source, /self\._turn = threading\.Lock\(\)  # held while a run goes on: one at a time/);
+  assert.match(rows[5][1], /<code>AlwaysOn\.runs<\/code>, a list, keeps what woke each turn and how it ended$/);
+  assert.match(source, /self\.runs: list\[dict\] = \[\]  # one record per wake, in order/);
+  // The note says that a running turn hears a child that finishes, since the loop reads the agent's inbox, and why a
+  // tick always runs a turn while that child's wake runs nothing, as the runner's docstrings do.
+  const notes = Object.fromEntries(lesson.concepts.map(({ title, text }) => [title, text]));
+  const midTurn = notes["A child that finishes mid-turn"];
+  assert.match(midTurn, /since the loop reads the agent’s inbox before each request/);
+  assert.match(source, /and by the loop before each request of the run/);
+  assert.match(midTurn,
+    /Its event still waits for that turn to end, but by then the inbox is empty, so AlwaysOn \*\*starts no turn\*\*\./);
+  assert.match(midTurn,
+    /A tick \*\*always runs a turn\*\*, since its notice has text: “It is time for the scheduled check\.”$/);
+  assert.match(source, /TICK = "It is time for the scheduled check\."/);
+  assert.match(source, /A wake with nothing to\s+tell, such as a finished child whose report the last run already read, runs nothing\./);
+  assert.ok(lesson.reading.some(({ href }) => href === ARTICLE));
+  // Only a wake with text is stored as a notice: a finished child's event has none, as its answer is in the inbox.
+  const wakes = lesson.resources.find((block) => block.kind === "terms");
+  assert.match(wakes.text, /^A tick, or an event with text, is stored as a \*\*notice\*\*/);
+  assert.match(wakes.text, /A finished child’s event has no text/);
+  assert.match(source, /for event in events if event\.text\]/);
+  assert.match(read("examples/57_always_on.py"), /wakes stored in the session/);
 });

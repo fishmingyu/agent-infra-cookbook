@@ -41,13 +41,13 @@ function workersFilm() {
   }));
   Object.assign(f.bars, { places, branches });
   const [travel, meals, lodging] = WORKERS.tasks;
-  const worktree = (task, note) => f.event("loop", `git worktree add -b ${task.name}`, note, { line: 2 });
+  const worktree = (task, note) => f.event("runtime", `git worktree add -b ${task.name}`, note, { line: 2 });
   const start = (task, note) => {
     places.push(f.segment("tool", task.name, 1));
-    f.event("loop", `start ${task.name} · ${places.length} of ${WORKERS.cap}`, note, { line: 3 });
+    f.event("runtime", `start ${task.name} · ${places.length} of ${WORKERS.cap}`, note, { line: 3 });
   };
   const says = (task, turn, note) => f.event("model", task.says[turn], note);
-  const diff = (paths, note) => f.event("loop", `git diff → ${paths.join(", ")}`, note, { line: 4 });
+  const diff = (paths, note) => f.event("runtime", `git diff → ${paths.join(", ")}`, note, { line: 4 });
   const done = (task, note) => {
     places.splice(places.findIndex((place) => place.label === task.name), 1);
     branches.push(f.segment("session", task.name, 1));
@@ -62,7 +62,7 @@ function workersFilm() {
   start(travel, `Its prompt ends with the paths it may change: its directory and its test, ${travel.writes.join(", ")}.`);
   worktree(meals, "Its files are a copy. What one worker edits, the other does not see.");
   start(meals, "Both slots are taken.");
-  f.event("loop", `${lodging.name} waits for a slot`, "The cap is two harnesses at once.",
+  f.event("runtime", `${lodging.name} waits for a slot`, "The cap is two harnesses at once.",
     { line: 1 });
 
   f.phase("Held against writes", "After a turn, git says which paths changed. A task is done when every one of them is its own.");
@@ -75,7 +75,7 @@ function workersFilm() {
   says(meals, 0, "The worker also renamed a column in the file every task reads.");
   diff([WORKERS.contract, ...meals.changed], `No task may write ${WORKERS.contract}.`);
   f.event("error", `${WORKERS.contract} is outside its writes`, "Nothing is committed. The task has one more try.", { line: 5, seen: true });
-  f.event("loop", `back to ${meals.name}`, "The next prompt names the path, in the session that made the change.", { line: 6 });
+  f.event("runtime", `back to ${meals.name}`, "The next prompt names the path, in the session that made the change.", { line: 6 });
   says(lodging, 0, "Meanwhile the third worker finished its turn.");
   done(lodging, "git diff listed its own two paths and nothing else.");
   says(meals, 1, "Its second turn: a new process, the same session.");

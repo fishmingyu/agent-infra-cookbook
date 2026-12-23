@@ -161,21 +161,27 @@ export function mountTimelineGuides(root) {
     const at = current.querySelector("b").getBoundingClientRect().left - track.getBoundingClientRect().left;
     now.style.left = `${Math.min(Math.max(at, 0), track.clientWidth - now.offsetWidth)}px`;
   }
+  // The guides are read whole before any is drawn, so the panel is laid out once for them. They are first drawn as the
+  // panel is first laid out, before it is painted, and again only where its size has changed.
+  let drawnAt = "";
   function draw() {
     fit();
     name();
     const bounds = panel.getBoundingClientRect();
-    svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
-    marks.forEach((mark, index) => {
+    drawnAt = `${bounds.width} ${bounds.height}`;
+    const guides = marks.map((mark, index) => {
       const from = mark.getBoundingClientRect(), to = numbers[index].getBoundingClientRect();
       const x1 = from.left + from.width / 2 - bounds.left, y1 = from.bottom - bounds.top;
       const x2 = to.left + to.width / 2 - bounds.left, y2 = to.top - bounds.top;
-      svg.querySelector(`[data-time-guide="${index}"]`).setAttribute("d",
-        `M${x1} ${y1}L${x2} ${y2}`);
+      return `M${x1} ${y1}L${x2} ${y2}`;
     });
+    svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+    guides.forEach((guide, index) => svg.querySelector(`[data-time-guide="${index}"]`).setAttribute("d", guide));
   }
-  draw();
-  const resize = new ResizeObserver(draw);
+  const resize = new ResizeObserver(() => {
+    const { width, height } = panel.getBoundingClientRect();
+    if (`${width} ${height}` !== drawnAt) draw();
+  });
   resize.observe(panel);
   const watch = new MutationObserver(name);
   for (const stage of stages) watch.observe(stage, { attributes: true, attributeFilter: ["aria-current"] });
@@ -240,14 +246,20 @@ export function holdFoot(el) {
   const foot = el.querySelector(":scope > :is(.figure-foot, .tw-controls)");
   if (!foot) return focusShows(el);
   const phone = matchMedia(PHONE_QUERY);
+  // Everything is read before anything is written, so the figure is laid out once; holding the foot changes where it
+  // stands, not how tall it is. The two lengths are written only as they change, each where it is read: how far the
+  // foot hangs on the foot, and how tall it stands on the figure, and neither is inherited (tools-walkthrough.css), so
+  // a write restyles no node of the scene. The figure is first measured as it is first laid out, before it is
+  // painted (`sizes`).
   const measure = () => {
     const tall = isTall(el.offsetHeight, innerHeight, headerHeight());
-    el.classList.toggle("is-tall", tall);
     const row = foot.querySelector(".flow-transport");
     const hung = tall && phone.matches && row
       ? footHung(foot.getBoundingClientRect().bottom, row.getBoundingClientRect().bottom) : 0;
-    el.style.setProperty("--foot-hung", `${hung}px`);
-    el.style.setProperty("--foot-held", `${foot.offsetHeight - hung}px`);
+    const held = foot.offsetHeight - hung;
+    el.classList.toggle("is-tall", tall);
+    for (const [node, name, length] of [[foot, "--foot-hung", hung], [el, "--foot-held", held]])
+      if (node.style.getPropertyValue(name) !== `${length}px`) node.style.setProperty(name, `${length}px`);
   };
   const sizes = new ResizeObserver(measure);
   sizes.observe(el);
@@ -282,7 +294,6 @@ export function holdFoot(el) {
   const left = ({ relatedTarget }) => { if (!el.contains(relatedTarget)) el.classList.remove("is-foot-free"); };
   el.addEventListener("focusin", focused);
   el.addEventListener("focusout", left);
-  measure();
   return () => {
     sizes.disconnect();
     cancelAnimationFrame(frame);

@@ -21,7 +21,10 @@ button,
 input,
 select {
   font: inherit;
+  text-rendering: inherit;
 }
+/* The search needs no cross of the browser's, a mark unlike the book's icons: Escape closes it (app.mjs). */
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 button,
 a,
 input,
@@ -140,11 +143,16 @@ h4 {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
+/* The slot holds the column over the sidebar, so the crumbs stand over the page; the link is as wide as its mark and
+   words, so its press and its ring hold them alone. */
+.brand-slot {
+  display: flex;
+  min-width: calc(var(--sidebar-width) + 2px);
+}
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: calc(var(--sidebar-width) + 2px);
   font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.2;
@@ -250,9 +258,12 @@ kbd {
   background: var(--hover);
   color: var(--ink);
 }
+/* The current link takes its ground with its color, at once: a fade would show its name in the accent on no ground
+   for a frame or two. Only the hover wash fades. */
 .lesson-link.current {
   color: var(--accent-ink);
   background: var(--accent-pale);
+  transition: none;
 }
 .lesson-number {
   width: 22px;
@@ -355,8 +366,9 @@ kbd {
   font: 600 var(--text-display) / 1.1 var(--sans);
   letter-spacing: -0.02em;
 }
-/* One line under the title; the button under it stands 28 over the map. */
+/* The title's answer under it, at the measure of running text; the button under it stands 28 over the map. */
 .hero-description {
+  max-width: var(--measure);
   margin: 0 0 24px;
   color: var(--muted);
   font-size: var(--text-body);
@@ -428,11 +440,12 @@ kbd {
   letter-spacing: -0.01em;
   margin: 0;
 }
+/* The count breaks only between its phrases, where the page is too narrow for it on one line. */
 .path-count {
   color: var(--muted);
   font-size: var(--text-xs);
-  white-space: nowrap;
 }
+.path-count > span { white-space: nowrap; }
 /* The count ends on a link to the guide that maps each lesson to its chapter. */
 .path-count a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); }
 .path-count a .icon { width: 12px; height: 12px; }
@@ -564,6 +577,11 @@ kbd {
   color: var(--faint);
   margin-top: 4px;
 }
+/* A unit's row has no arrow, so its count of parts stands where a lesson's minutes do: one arrow and its gap short of
+   the row's end, in the same column. */
+.path-unit .path-duration {
+  margin-right: calc(14px + 12px);
+}
 .page-footer {
   display: flex;
   justify-content: space-between;
@@ -587,6 +605,16 @@ kbd {
 .lesson-primary {
   min-width: 0;
 }
+/* A block of a lesson's page that is laid out only near the window, as the page opens (arrive, in app.mjs). Its
+   guessed height holds only below the window, until it is first laid out; after that, out of view, it keeps the
+   height it had. A focus ring past its edge is still drawn. */
+[data-arriving] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 600px;
+  overflow-clip-margin: 24px;
+}
+/* A block of a page being prepared out of sight waits its turn to be laid out (holdBlocks, in app.mjs). */
+[data-held] { content-visibility: hidden; }
 /* Whatever a lesson opens with, a still section or its figure, stands one distance under the heading. */
 .film-body .lesson-primary > :first-child {
   margin-top: 20px;
@@ -704,17 +732,21 @@ summary {
   line-height: 1.55;
 }
 
+/* A dialog is a card over the page: the card's corners, its own shadow, and it and the scrim fade in where they
+   stand, over 120ms. */
 dialog {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: 12px;
   padding: 0;
   box-shadow: 0 16px 48px var(--shadow);
 }
 dialog::backdrop {
   background: var(--scrim);
 }
+@keyframes dialog-in { from { opacity: 0; } }
+dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
 /* The dialog's top stays where it opened while the results filter under the field, so the field never moves under
    the caret: it stands 12% down the window, and only its foot moves. */
 #search-dialog {
@@ -763,19 +795,23 @@ dialog::backdrop {
   max-height: 410px;
   padding: 0 12px 12px;
 }
+/* A result: the lesson's number in quiet mono, its title in 600 and its line under it, and the arrow. */
 .search-results > a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 15px;
-  border-radius: var(--radius-sm);
-  padding: 14px 11px;
+  gap: 12px;
+  border-radius: var(--radius);
+  padding: 9px 11px;
   font-size: var(--text-sm);
-  line-height: 1.55;
+  line-height: 1.4;
+  /* A result past the list's edge is not laid out until it comes near it, so search opens on the few that show. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 58px;
 }
-.search-results > a:hover {
-  background: var(--hover);
-}
+.search-number { flex: none; width: 2.6em; font: 400 var(--text-xs) / 1.4 var(--mono); color: var(--faint); }
+.search-words { flex: 1; min-width: 0; }
+.search-words strong { display: block; font-weight: 600; }
 /* The result the arrow keys stand on, which Enter opens. */
 .search-results > a[aria-selected="true"] {
   background: var(--accent-pale);
@@ -852,7 +888,7 @@ dialog::backdrop {
     padding: 0 22px;
     gap: 16px;
   }
-  .brand {
+  .brand-slot {
     min-width: calc(var(--sidebar-width) + 12px);
   }
   .topbar .lesson-crumbs {
@@ -870,7 +906,7 @@ dialog::backdrop {
   :root {
     --sidebar-width: 0px;
   }
-  .brand {
+  .brand-slot {
     min-width: 0;
   }
   .topbar .lesson-crumbs {
@@ -887,6 +923,21 @@ dialog::backdrop {
   .menu-open .sidebar {
     transform: translateX(0);
     box-shadow: 8px 0 32px var(--shadow);
+  }
+  /* The page beside an open drawer dims under the scrim, which a click closes (app.mjs); the top bar stays bright. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: var(--header-height) 0 0;
+    z-index: 29;
+    background: var(--scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fade) ease-out;
+  }
+  body.menu-open::after {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 @media (max-width: 1000px) {
@@ -916,7 +967,6 @@ dialog::backdrop {
     gap: 16px;
   }
   .brand {
-    min-width: 0;
     font-size: var(--text-body);
     gap: 9px;
   }
@@ -989,6 +1039,57 @@ dialog::backdrop {
   }
 }
 
+/* A change of theme lands in one frame (app.mjs). */
+.is-switching-theme, .is-switching-theme *, .is-switching-theme *::before, .is-switching-theme *::after {
+  transition: none !important;
+}
+
+/* A control held down takes the press wash at once and loses it on release; it neither moves nor grows. The wash is a
+   layer over the control's own fill, so a plain button, a link row and Play all darken the same way. It is the one
+   image a control draws, and a hover that sets the `background` shorthand would clear it, so it stands over them. */
+:is(button, summary, [role="tab"], .lesson-link, .overview-link, .path-row, .search-results > a, .footer-next,
+  .footer-prev, a.lesson-step, .more-list a, .lesson-crumbs a):active:not(:disabled) {
+  background-image: linear-gradient(var(--press), var(--press)) !important;
+}
+/* A control drawn as words alone has no ground of its own, so its wash spreads 6px past its words as a ring of the
+   same color, on rounded corners, and nothing beside it moves. Its focus ring takes the same corners. */
+:is(.brand, .search-button, .progress-foot button, .lesson-crumbs a, .page-footer :is(.footer-prev, .footer-next)) {
+  border-radius: 2px;
+}
+:is(.brand, .search-button, .progress-foot button, .lesson-crumbs a,
+  .page-footer:not(.is-done) :is(.footer-prev, .footer-next)):active {
+  background-image: linear-gradient(var(--press), var(--press)); box-shadow: 0 0 0 6px var(--press);
+}
+/* Its focus ring is the outer edge of that wash, clear of the letters. */
+:is(.brand, .search-button, .progress-foot button, .lesson-crumbs a,
+  .page-footer :is(.footer-prev, .footer-next)):focus-visible {
+  outline-offset: 4px;
+}
+.search-button:hover { color: var(--ink); }
+/* The brand's words are already ink, so under the pointer it takes its press's shape in the hover's color. */
+.brand:hover:not(:active) {
+  background-image: linear-gradient(var(--hover), var(--hover)); box-shadow: 0 0 0 6px var(--hover);
+}
+
+/* Page switch: a page just opened comes up from a faint copy of itself over 160ms (app.mjs adds is-arriving on a
+   change of page); nothing in it moves. The sidebar marks the lesson chosen, and the top bar changes, with the page,
+   in its frame. Until then the page is prepared out of sight (switchTo, app.mjs): laid out where it will stand, at
+   the top of the window, out of the page's flow, unseen and under the page being left, which takes every press.
+   Opacity, stacking and a clip that shows none of it keep it so: `visibility` would not, since a figure's own rules
+   show what they hold, and removing `pointer-events` or `aria-hidden` as it shows would restyle every node it holds.
+   Clipped whole, it covers nothing the page left draws, which is drawn as it was, to the letter, until the page
+   shows. */
+@keyframes page-arrive { from { opacity: 0.4; } }
+.main.is-arriving { animation: page-arrive 160ms ease-out; }
+.main.is-staged {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: 0;
+  clip-path: inset(0 0 100% 0);
+}
+
 /* Lesson page: one column. Text keeps a reading width; figures use the full width. */
 .lesson-main {
   padding-top: 28px;
@@ -998,7 +1099,7 @@ dialog::backdrop {
    parts one section from the next. */
 .lesson-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   max-width: 1049px;
@@ -1035,11 +1136,20 @@ dialog::backdrop {
   .topbar .lesson-meta { display: none; }
   .lesson-title > .lesson-meta { display: flex; }
 }
-.lesson-part { flex: none; border-radius: var(--radius); text-decoration: none; }
-.lesson-part > .sf-part { min-height: 32px; padding: 4px 12px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
-.lesson-part:hover > .sf-part { border-color: var(--muted); }
-/* The lesson's part, then the lessons before and after it: two quiet square buttons as tall as the part. */
-.lesson-head-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+/* The lesson's part, then the lessons before and after it: two quiet round buttons as tall as the part. The part is
+   a pill as they are, and darkens on hover as they do: the same wash, laid over its family's ground. */
+.lesson-part { display: flex; flex: none; border-radius: var(--radius-pill); text-decoration: none; }
+.lesson-part > .sf-part {
+  box-sizing: border-box; height: 32px; min-height: 0; padding: 0 14px; gap: 6px; border-radius: var(--radius-pill);
+  font: 600 var(--text-sm) / 1.2 var(--sans);
+}
+.lesson-part:hover > .sf-part { background-image: linear-gradient(var(--hover), var(--hover)); }
+/* Held down it darkens a step more under the press wash, as every control does, and lets it go when released. */
+.lesson-part:active > .sf-part { background-image: linear-gradient(var(--press), var(--press)); }
+/* The part and the buttons stand on the title's line, centered on it. */
+.lesson-head-actions {
+  display: flex; flex: none; align-items: center; gap: 6px; min-height: calc(var(--text-2xl) * 1.2);
+}
 .lesson-steps { display: flex; gap: 4px; }
 .lesson-step {
   display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line-strong);
@@ -1050,7 +1160,7 @@ span.lesson-step { color: var(--faint); border-color: var(--line); }
 .rq-heading > .lesson-head-actions { flex: none; }
 button.lesson-step { min-height: 0; padding: 0; cursor: pointer; }
 button.lesson-step:hover { background: var(--hover); }
-/* On the home map, thin gray rings spread from the part a lesson sent the reader to, and the part glows faintly. */
+/* On the home map, thin gray rings spread from the part a lesson sent the reader to; the part itself does not glow. */
 .e-ripple {
   fill: none; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; opacity: 0;
   transform-box: fill-box; transform-origin: center;
@@ -1060,14 +1170,8 @@ button.lesson-step:hover { background: var(--hover); }
   0% { opacity: 0.6; transform: scale(1); }
   100% { opacity: 0; transform: scale(var(--sx), var(--sy)); }
 }
-.e-block.is-found { animation: e-found 1.7s ease-out 3; }
-@keyframes e-found {
-  0%, 100% { filter: none; }
-  30% { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ink) 28%, transparent)); }
-}
 @media (prefers-reduced-motion: reduce) {
   .e-ripple { animation: none; opacity: 1; }
-  .e-block.is-found { animation: none; }
 }
 /* Each chevron travels with the crumb after it. */
 .lesson-crumbs > span {
@@ -1087,13 +1191,14 @@ button.lesson-step:hover { background: var(--hover); }
   height: 12px;
   color: var(--faint);
 }
-/* A lesson's title and the line that says what it is about stand on one line, the line beside the title; where
-   the column is too narrow for both, the line goes under the title. */
+/* A lesson's title, and under it the line that says what it is about, so every lesson's heading is as tall as any
+   other's and the page under it starts at the same place. */
 .lesson-title {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
   margin: 0;
 }
 .lesson-heading h1 {
@@ -1114,6 +1219,7 @@ button.lesson-step:hover { background: var(--hover); }
   gap: 4px 0;
   margin: 0;
   font-size: var(--text-xs);
+  line-height: 1.45;
   color: var(--muted);
 }
 .lesson-meta > span {
@@ -1431,6 +1537,9 @@ details.nav-group > summary {
   cursor: pointer;
   border-radius: var(--radius-sm);
 }
+/* A stage's heading is a control as a lesson's link is, and takes the same wash under the pointer. */
+details.nav-group > summary:hover { background: var(--hover); }
+details.nav-group > summary:hover .icon { color: var(--muted); }
 details.nav-group > summary::-webkit-details-marker {
   display: none;
 }
@@ -1444,7 +1553,23 @@ details.nav-group > summary .icon {
   width: 12px;
   height: 12px;
   color: var(--faint);
-  transition: transform 0.15s;
+  transition: transform var(--motion-fade) var(--motion-ease);
+}
+/* A stage opens and closes over the fade's time where the browser can size to its content; where it cannot, or the
+   reader asks for less motion, it opens at once. A stage opened by a page switch opens at once (app.mjs), so the
+   sidebar can scroll to the current link. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    details.nav-group { interpolate-size: allow-keywords; }
+    details.nav-group::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size var(--motion-fade) var(--motion-ease),
+        content-visibility var(--motion-fade) allow-discrete;
+    }
+    details.nav-group[open]::details-content { block-size: auto; }
+    .sidebar.is-settling details.nav-group::details-content { transition: none; }
+  }
 }
 details.nav-group[open] > summary {
   margin-bottom: 4px;
@@ -1500,7 +1625,7 @@ details.nav-group:not([open]) {
 @media (max-width: 420px) {
   /* The mark stays, a stop for Tab with its ring; only the name gives way. */
   .topbar:has(.lesson-crumbs) .brand > span:not(.brand-mark) { display: none; }
-  .topbar:has(.lesson-crumbs) .brand { flex: none; }
+  .topbar:has(.lesson-crumbs) :is(.brand-slot, .brand) { flex: none; }
 }
 
 .path-tier {
@@ -1572,7 +1697,14 @@ li {
 /* A box that scrolls fades the edge past which it holds more (edges.mjs) over about a line, so a line it has scrolled
    past is never cut through its letters; a box whose left edge holds pinned names fades its right edge alone. While
    it has a keyboard's focus, or a tooltip of its own is open, the fade gives way, so the ring and the tip show
-   whole. */
+   whole. The lengths and colors the fade is drawn with belong to the box alone and are not inherited, so a box
+   marked as it scrolls restyles nothing it holds. */
+@property --fade-in { syntax: "*"; inherits: false; }
+@property --fade-out { syntax: "*"; inherits: false; }
+@property --more-above { syntax: "*"; inherits: false; }
+@property --more-below { syntax: "*"; inherits: false; }
+@property --more-left { syntax: "*"; inherits: false; }
+@property --more-right { syntax: "*"; inherits: false; }
 [data-fade] { --fade-in: var(--fade, 24px); --fade-out: calc(100% - var(--fade, 24px)); }
 [data-fade="y"][data-more="below"] { mask-image: linear-gradient(to bottom, black var(--fade-out), transparent); }
 [data-fade="y"][data-more="above"] { mask-image: linear-gradient(to top, black var(--fade-out), transparent); }
@@ -1607,6 +1739,8 @@ li {
    focus no edge fades, whatever rule fades it, so the ring is whole. */
 [data-more]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; mask-image: none !important; }
 :is(.so-map-frame, .tw-pane, .rq-output-panel):focus-visible { outline-offset: -2px; }
+/* A stage of the sidebar clips what it holds while it opens, so a link's ring there is drawn inside the link. */
+.lesson-nav :is(a, summary):focus-visible { outline-offset: -2px; }
 /* A figure's stage that scrolls is as wide as its card, and its cards and pinned names reach its edge, where they
    would paint over a ring drawn there. It stands in a frame that does not scroll, which draws the stage's ring just
    inside its edge while the stage has the focus, over everything the stage holds, so the ring stands whole however
@@ -1647,13 +1781,25 @@ li {
   border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
   outline: 1px solid transparent;
 }
-.code-tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+/* Its two tabs stand in the card's title band, drawn as the workbenches' tabs are (request.css): words in `faint`, the
+   chosen one in `ink` over a 2px accent line laid on the band's hairline. A tab is as tall as the band, so its ring
+   stands 2px inside its top and bottom, where the card's clip cannot cut it, and 6px clear of its words at its
+   sides. */
+.code-tabs {
+  display: flex; gap: 24px; height: 52px; padding: 0 20px;
+  border-bottom: 1px solid var(--line); background: var(--band);
+}
 .code-tabs [role="tab"] {
-  min-height: 0; margin-bottom: -1px; padding: 12px 10px 10px; border: 0; border-bottom: 2px solid transparent;
-  border-radius: 0; background: none; color: var(--muted); font: 600 var(--text-sm) / 1.2 var(--sans); cursor: pointer;
+  position: relative; min-height: 0; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; background: none; color: var(--faint); font: 400 var(--text-sm) / 1.5 var(--sans); cursor: pointer;
 }
 .code-tabs [role="tab"]:hover { color: var(--ink); background: none; }
 .code-tabs [aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.code-tabs [role="tab"]:focus-visible { outline: none; }
+.code-tabs [role="tab"]:focus-visible::after {
+  content: ""; position: absolute; inset: 2px -6px; border: 2px solid var(--accent); border-radius: var(--radius-sm);
+  pointer-events: none;
+}
 .code-panels { display: grid; }
 .code-panel { min-width: 0; display: grid; gap: 12px; align-content: start; padding: 16px 20px 20px; }
 .code-panel[aria-hidden="true"] { display: none; }
@@ -1700,21 +1846,25 @@ li {
 /* The lines the figure's stage runs: a pale band with the accent at its edge, the number in the accent. */
 .code-line.is-step { background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
 .code-line.is-step::before { color: var(--accent-ink); }
-/* A fold, a docstring's or a block's: a chip at the end of its first line. Its words come from CSS, both laid in one
-   cell. Where that line runs past the box, the pill stays at the box's right edge, over the line's end, so it is
-   always in view and never cut. */
+/* A fold, a docstring's or a block's: a pill whose words come from CSS. It stands on a row of its own at the indent
+   of the lines it holds, so it never covers a line's end: shut, in their place; open, under the last of them
+   (code-card.mjs). */
+@property --code-ch { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* A character of the code, taken where the code's font is set, so a pill in its own font can count in it: the
+   line number takes 4 of them, its 10px inset and 16px after it, then the indent. */
+.code-line { --code-ch: 1ch; }
 .code-fold {
-  position: sticky; right: 10px; z-index: 1;
-  display: inline-grid; vertical-align: 1px; min-height: 0; height: 20px; margin-left: 10px; padding: 0 8px;
+  display: grid; width: max-content; min-height: 0; height: 20px; padding: 0 8px;
+  margin: 2px 0 4px calc(var(--code-ch) * (4 + var(--indent, 0)) + 26px);
   border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface);
   color: var(--muted); font: 600 var(--text-xs) / 18px var(--sans); cursor: pointer;
-  /* Where it stands over the line's end, the words fade into it rather than stop at its edge. */
-  box-shadow: -18px 0 10px -4px var(--chip), 12px 0 0 2px var(--chip);
 }
-.code-line.is-step .code-fold { box-shadow: -18px 0 10px -4px var(--accent-pale), 12px 0 0 2px var(--accent-pale); }
 .code-fold:hover { color: var(--ink); background: var(--hover); }
 .code-fold > span { grid-area: 1 / 1; }
 .code-fold > span::after { content: attr(data-text); }
+/* Both its words share one cell, so it is as wide shut as open: a pointer that opened it is still over it to fold
+   the lines again. */
+.code-fold { justify-items: center; }
 .code-fold[aria-expanded="false"] > span:last-child, .code-fold[aria-expanded="true"] > span:first-child {
   visibility: hidden;
 }
@@ -1723,7 +1873,8 @@ li {
 /* Where the stage's lines are more than a phone's line holds, they wrap, the cell as tall as the longest. */
 .code-now > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; }
 .code-now > span[aria-hidden="true"] { visibility: hidden; }
-.code-now i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
+/* The step's mark: a dot in the accent, the color of the bar beside the lines it names. */
+.code-now i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .code-about { max-width: 68ch; margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); }
 .code-about code {
   padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--chip); color: var(--ink);

@@ -9,7 +9,7 @@ import { ANSWERS, DEFAULT_MAX_RETRIES, DRAW, INITIAL_RETRY_DELAY, MAX_RETRY_AFTE
 import { events } from "../book/learn/films.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
-import { STATE_WRITES, leadIn, leadSections } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
 
@@ -108,7 +108,8 @@ test("the client waits exactly what retry-after says, then backs off from a 503,
 
 test("the note under the figure says how long it draws each attempt, as the figure and the film draw them", () => {
   const note = lesson.resources.find(block => block.kind === "diagram").note;
-  assert.match(note, /draws the 429 and the 503 \*\*a second long\*\*, and the reply and the 400 \*\*two seconds\*\*/);
+  assert.match(note, /^Only the \*\*waits\*\* are to scale\./);
+  assert.match(note, /draws each answer \*\*one or two seconds\*\* wide/);
   const drawn = ["attempt-1", "attempt-2", "attempt-3", "attempt-4"].map(id => [final[id].status, cell(id).span]);
   assert.deepEqual(drawn, [["429", 1], ["503", 1], ["200", 2], ["400", 2]]);
   assert.deepEqual([...ANSWERS, NEXT].map(answer => [String(answer.status), answer.time]), drawn);
@@ -162,9 +163,15 @@ test("the film spends at most max_retries retries, waits as the client does, and
   assert.ok(full.findIndex(event => event.label.startsWith("request #2")) > full.findIndex(event => event.actor === "tool"));
 });
 
-// Each write in the state idempotency table, run twice against SQLite: the second run reports the row count the
-// table says and leaves the orders as the first run left them. A late copy of the absolute value overwrites a
-// refund, where the guarded change matches nothing, as the section's note says.
+// Each write in the chapter's table of the third way, State, run twice against SQLite: the second run reports the
+// row count the table's last column says and leaves the orders as the first run left them. A late copy of the
+// absolute value overwrites a refund, where the guarded change matches nothing, as the chapter says under the table.
+// The lesson names the three ways and leaves the SQL to the chapter (docs/phase1-model.md).
+const CHAPTER = readFileSync(new URL("../docs/phase1-model.md", import.meta.url), "utf8");
+const SECOND = { "writes the same value": 1, "matches 0 rows": 0, "finds the row and inserts nothing": 0 };
+const STATE_WRITES = [...CHAPTER.split("| Way | For example | The second time |")[1].split("\n\n")[0]
+  .matchAll(/^\| ([^|]+) \| `([^`]+)`[^|]* \| ([^|]+) \|$/gm)]
+  .map(([, way, sql, then]) => ({ way: way.trim(), sql, then: then.trim(), second: SECOND[then.trim()] }));
 const sqlite = (writes, seed) => JSON.parse(execFileSync(process.env.PYTHON ?? "python3", ["-c", `
 import json, sqlite3, sys
 out = []
@@ -181,14 +188,20 @@ for sql in json.loads(sys.argv[1]):
 print(json.dumps(out))
 `, JSON.stringify(writes), seed], { encoding: "utf8", timeout: 30000 }));
 
-test("the Retries lesson says why a timeout leaves a write unknown, and the three layers that make a repeat safe", () => {
+test("the Retries lesson says why a timeout leaves a write unknown, and the three ways that make a repeat safe", () => {
   assert.deepEqual(leadSections("retries").map(section => section.title),
-    ["Sent again, run twice", "Three layers of idempotency", "State idempotency"]);
-  assert.equal(leadIn("retries", "before"), "");
-  const markup = leadIn("retries", "after");
+    ["Sent again, run twice", "A write made safe to repeat"]);
+  // They stand at the lesson's end, after its idea to keep: the retries come first, and the writes after them.
+  assert.equal(leadIn("retries", "before") + leadIn("retries", "after"), "");
+  const markup = leadIn("retries", "end");
   // The lesson's own words: what the client does, and its limit, as the table above them gives it.
   assert.match(markup, new RegExp(`this client, at most ${["once", "twice"][DEFAULT_MAX_RETRIES - 1]}`));
-  for (const { sql } of STATE_WRITES) assert.ok(markup.includes(`<code>${sql.replace(/'/g, "&#39;")}</code>`), sql);
+  // The three ways, and where the third's SQL forms are: the chapter, which holds the three statements run below.
+  for (const way of ["Idempotency key", "Dedupe table", "State"])
+    assert.ok(markup.includes(`<th data-label="Way">${way}</th>`), way);
+  assert.match(markup, /The chapter, under Go deeper, writes the third way out in SQL\./);
+  assert.deepEqual(STATE_WRITES.map(({ way }) => way.split(",")[0]),
+    ["Absolute value", "Guarded change", "Natural key"]);
 });
 
 test("each write in the state table leaves the orders as one run did, with the row count the table gives", () => {

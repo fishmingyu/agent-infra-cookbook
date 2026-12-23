@@ -213,7 +213,7 @@
 .schedule-bar .diagram-status { min-height: 14px; }
 .schedule-bar .diagram-status > span { white-space: nowrap; }
 .schedule-bar[data-cell="request-2"] { padding-inline: 2px; }
-.schedule-bar:is([data-cell="parent-wait"], [data-cell="serial-wait"]) { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+.schedule-bar:is([data-cell="parent-wait"], [data-cell="serial-wait"]) { --bar-fill: var(--fig-wait-fill); --bar-ink: var(--muted); }
 [data-lesson-diagram="async"] .schedule-group .schedule-bar,
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"]) {
   --bar-fill: var(--fig-tool-pale);
@@ -285,7 +285,7 @@
   visibility: visible;
   transition: opacity var(--motion-fade) ease-out, visibility 0s;
 }
-/* Each stage's clock runs down its own group: One Child, Two Children, then Without Waiting. */
+/* Each stage's clock runs down its own group: One at a time, Two children, then Without waiting. */
 [data-lesson-diagram="subagents"] .diagram-scene[data-stage="0"] .diagram-time-cursor {
   bottom: auto;
   height: 141px;
@@ -350,7 +350,7 @@
   --bar-active: var(--fig-tool-active);
   --bar-ink: var(--fig-tool);
 }
-[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"] { --bar-fill: var(--fig-wait-fill); --bar-ink: var(--muted); }
 /* On a phone a second is some 35px: a one-second bar holds "Wait" over "≤1 s", or "429", with a pixel or two left. */
 @container (max-width: 560px) {
   [data-lesson-diagram="retries"] .schedule-bar { margin-inline: 1px; padding-inline: 2px; }
@@ -388,7 +388,7 @@
    tools' color as a child is in Subagents, and what wakes it in your color, as what you typed is in Steering: a tick
    or an event is a short bar, and an event that waits for a turn is its name over a thin dashed line. */
 [data-lesson-diagram="always-on"] .diagram-schedule { --name-width: 132px; }
-[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"] { --bar-fill: var(--fig-wait-fill); --bar-ink: var(--muted); }
 [data-lesson-diagram="always-on"] .schedule-bar[data-cell="reader"] {
   --bar-fill: var(--fig-tool-pale);
   --bar-active: var(--fig-tool-active);
@@ -787,14 +787,18 @@
   background: var(--accent);
 }
 /* The comparison is a step of the plan, as the reads are: the same neutral surface, outlined, not an outside system. */
+/* Its name and status stand at the top in every frame and its detail, which comes and goes, under them, so neither
+   moves as a detail shows or fades: a refusal fading out never has the name laid over it. The box holds the tallest
+   detail, a refusal on two lines as on a phone, so it never grows. */
 .plan-comparison {
   min-height: 136px;
-  padding: 16px 20px;
+  align-content: start;
+  padding: 24px 20px 16px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--surface);
 }
-.plan-comparison .diagram-detail { color: var(--status-ink); font-size: var(--text-lg); }
+.plan-comparison .diagram-detail { order: 1; color: var(--status-ink); font-size: var(--text-lg); }
 /* A refusal is the runtime's own error, so it is set as code, at the size of the figure's other words. */
 .plan-comparison[data-tone="bad"] .diagram-detail { font: 400 var(--text-sm) / 1.4 var(--mono); }
 
@@ -885,14 +889,19 @@
 .diagram-tip.rest { fill: var(--wire); }
 .diagram-tip.active { fill: var(--accent); }
 .diagram-motions { z-index: 3; overflow: hidden; }
+/* A pill on its way stands over the scene on its own ground with a soft shadow, as a flow figure's message does in
+   flight (figure-motion.mjs, FLYING). Its ground is the card's surface inside a 1px accent ring, as a flow figure's
+   pill is, so it reads on a bar of the accent's pale fill as on the card; its padding gives the ring its pixel. */
 .diagram-transfer {
   position: absolute;
   width: max-content;
-  padding: 4px 7px;
+  padding: 3px 6px;
+  border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
-  background: var(--accent-pale);
+  background: var(--surface);
   color: var(--accent-ink);
   font: 600 var(--text-xs) / 1.4 var(--sans);
+  box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.28);
 }
 
 .lesson-diagram .flow-timeline { border-top: 1px solid var(--line); }
@@ -914,15 +923,17 @@
 
 /* On a phone a schedule keeps a least width for each unit of its time and scrolls inside its card: the width at which
    every bar holds its name and its widest status whole and every time on the axis stands clear of the next
-   (`--unit-min`, which lesson-diagrams.mjs measures). A lane's name stands over its bars, on the surface over the
+   (`--schedule-unit`, which lesson-diagrams.mjs measures on the scene, the one node that reads it: it is not
+   inherited, so a write restyles no node in the scene). A lane's name stands over its bars, on the surface over the
    cursor, and stays 12px in from the card's left edge while the axis scrolls under it, its surface reaching to the
    edge; at rest it stands where it does. Once the axis has scrolled, a bar or a time passing under that edge fades
    out over 24px under the names (`data-more`, lesson-diagrams.mjs), so no word shows cut there; a bar wider than the
    view keeps its words clear of the fade. Placed last, and under the lesson's own figure, to outrank each figure's
    name width. */
+@property --schedule-unit { syntax: "*"; inherits: false; }
 @container (max-width: 560px) {
   .lesson-diagram[data-lesson-diagram] .diagram-scene:has(.diagram-schedule) {
-    min-width: calc(var(--columns, 1) * var(--unit-min, 0px) + 2 * var(--scene-padding));
+    min-width: calc(var(--columns, 1) * var(--schedule-unit, 0px) + 2 * var(--scene-padding));
   }
   [data-lesson-diagram] .diagram-scene .diagram-schedule { --name-width: 0px; }
   .diagram-schedule :is(.diagram-axis, .diagram-lane) { grid-template-columns: minmax(0, 1fr); }
@@ -1017,7 +1028,8 @@
 }
 .ss-bars { position: absolute; inset: 0 0 0 var(--name-width); pointer-events: none; }
 .ss-bar {
-  position: absolute; box-sizing: border-box; display: grid; align-content: center; gap: 1px; overflow: hidden;
+  position: absolute; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr);
+  align-content: center; gap: 1px; overflow: hidden;
   left: calc(var(--ss-from) / var(--ss-span) * 100%); width: calc((var(--ss-to) - var(--ss-from)) / var(--ss-span) * 100% - 3px);
   top: calc(var(--ss-slot, 0) * var(--lane) + 4px); height: calc(var(--lane) - 8px); margin-left: 1.5px; padding: 0 7px;
   border: 1px solid transparent; border-radius: var(--radius-sm);
@@ -1026,7 +1038,10 @@
 }
 .ss-bar > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-xs) / 1.25 var(--sans); }
 /* A bar's row is a status pill, as the diagram above draws it when the table is complete: a total in `ok`, the failed
-   clerk's in `danger`. It shows whole, or not at all where the bar cannot hold it (the bar's title says it). */
+   clerk's in `danger`. It shows whole: in the bar, or, where the bar is too short for it, past the bar's end with its
+   dot left out, over the gap and the next bar's edge (`is-over`, which swarm-slots.mjs sets only where the next
+   pill leaves it room), so one slot running all six shows every total as three do; else not at all (`is-tight`),
+   and the bar's title says it. The bar's one column is its own width, so its name keeps to the bar. */
 .ss-bar > span {
   justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border-radius: var(--radius-sm);
   background: var(--ok-pale); color: var(--ok); font: 400 var(--text-xs) / 16px var(--sans); white-space: nowrap;
@@ -1034,11 +1049,14 @@
 .ss-bar > span::before, .ss-pill::before {
   content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
 }
+.ss-bar.is-over { overflow: visible; }
+.ss-bar.is-over > span { position: relative; z-index: 1; padding: 0 4px; }
+.ss-bar.is-over > span::before { display: none; }
 .ss-bar.is-tight > span { visibility: hidden; }
 .ss-bar.is-error { background: var(--danger-pale); color: var(--danger); }
 .ss-bar.is-error > span { background: var(--danger-pale); color: var(--danger); }
 .ss-lane.is-parent .ss-bar { top: 4px; }
-.ss-bar.is-wait { background: var(--sunken); color: var(--muted); }
+.ss-bar.is-wait { background: var(--fig-wait-fill); color: var(--muted); }
 .ss-bar.is-answer { background: var(--accent-pale); color: var(--accent-ink); }
 @media (forced-colors: active) { .ss-bar { border-color: CanvasText; } .ss-bar > span { border: 1px solid CanvasText; } }
 .swarm-slots .flow-foot { padding: 12px 22px 18px; }

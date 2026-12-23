@@ -22,10 +22,16 @@ import { hasTimeAxis } from "../book/learn/time-axis.mjs";
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
 const { MARKS } = await import("../book/learn/marks.mjs");
 
-test("search finds a lesson by its stage and by the headings it is read under, title matches first", () => {
+test("search finds a lesson by its stage and by the headings it is read under, title matches first", async () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
+  const { MAP_PARTS, lessonPart } = await import("../book/learn/engineering.mjs");
   const find = (query) => searchLessons(pages, query, (lesson) => searchFields(lesson, curriculum.groups,
-    leadSections(lesson.id))).map((lesson) => lesson.id);
+    leadSections(lesson.id), MAP_PARTS[lessonPart(lesson)])).map((lesson) => lesson.id);
+  // A part's name finds the lessons about that part before those that only mention it: "memory", which the empty
+  // search suggests, puts Saved Facts and the other Memory lessons before Message History.
+  const memory = find("memory");
+  assert.ok(memory.indexOf("memory") < memory.indexOf("messages"), memory.join(" "));
+  assert.deepEqual(memory.slice(0, 4).sort(), ["indexes", "memory", "retrieval", "revisions"]);
   // A stage's name finds every lesson in it: "self" finds the four of Self-Improvement, not only the one named so.
   const self = curriculum.lessons.filter((lesson) => lesson.group === "self-improvement").map((lesson) => lesson.id);
   assert.equal(curriculum.groups.find((group) => group.id === "self-improvement").label, "Self-Improvement");
@@ -35,9 +41,11 @@ test("search finds a lesson by its stage and by the headings it is read under, t
   // A heading inside a lesson finds it, after the lessons whose own title or summary holds the words.
   const tracing = leadSections("tracing").find((section) => section.title === "Span");
   assert.ok(tracing && find("span").includes("tracing"));
-  const found = find("checkpoint");
+  // "check" is in the title of Checkpoints, and in Final State's heading "The grader and its checks".
+  const found = find("check");
   assert.equal(found[0], "checkpoints");
-  assert.ok(found.length > 1);
+  assert.ok(leadSections("final-state").some((section) => section.title === "The grader and its checks"));
+  assert.ok(found.includes("final-state"));
   // Every lesson finds itself by its title, first.
   for (const lesson of pages) assert.equal(find(lesson.title)[0], lesson.id, lesson.title);
   // Words no lesson holds find nothing.
@@ -386,7 +394,7 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   for (const stage of [1, 2]) assert.deepEqual(flowState("hooks", stage, 0).things.reply, { at: [135, 80], show: true, is: "", set: {} });
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("hooks", stage, frame));
   const acts = (stage) => frames(stage).filter((state) => state.gate === "hooks").map((state) => state.caption);
-  assert.deepEqual(acts(0), ["The hook adds a line about the user.", "The hook adds the line again."]);
+  assert.deepEqual(acts(0), ["The hook adds a line to the system prompt.", "The hook adds the line again."]);
   assert.deepEqual(acts(1), ["The hook lets the read pass.", "The hook blocks the write."]);
   assert.deepEqual(acts(2), ["The hook masks the secret."]);
   // Every part of the runtime carries its mark and the color of its class on the home map.
@@ -394,26 +402,41 @@ test("the hooks figure sets three places side by side, and shows what the hook d
     assert.ok(new RegExp(`class="flow-part[^"]* c-${family}" data-part="${part}"`).test(figure), part);
   assert.ok(/class="flow-part is-focus c-yours"/.test(figure) && figure.match(/class="part-mark"/g).length === 4);
   // A place is on one line, which is marked for as long as the place is shown; the hook acts only as itself, and
-  // between the two requests of the first place the Model Client answers, once.
+  // between the two requests of the first place the Model Client is lit twice: as it sends the request, and as the
+  // model answers; it lights again as it sends the second. Before a tool call, Tools lights as it runs the read the
+  // hook let pass.
   assert.deepEqual(stages.map((_, n) => [...new Set(frames(n).flatMap((state) => state.active))]),
     [["request"], ["call"], ["result"]]);
-  assert.deepEqual(frames(0).map((state) => state.gate).filter(Boolean), ["hooks", "model", "hooks"]);
-  for (const n of [1, 2]) assert.deepEqual([...new Set(frames(n).map((state) => state.gate).filter(Boolean))], ["hooks"]);
+  assert.deepEqual(frames(0).map((state) => state.gate).filter(Boolean), ["hooks", "model", "model", "hooks", "model"]);
+  assert.deepEqual(frames(1).map((state) => state.gate).filter(Boolean), ["hooks", "tools", "hooks"]);
+  assert.equal(frames(1).find((state) => state.gate === "tools").caption, "Tools runs the read before Loop sends the next call.");
+  assert.deepEqual([...new Set(frames(2).map((state) => state.gate).filter(Boolean))], ["hooks"]);
 
   // Before a request: the line is added at the gate, and a later request leaves the loop without it and gets it again.
   const requests = frames(0).map((state) => [state.gate, state.things.request.is]);
   assert.deepEqual(requests.filter(([gate]) => gate === "hooks"), [["hooks", "has-line"], ["hooks", "is-second has-line"]]);
   assert.ok(requests.some(([, is]) => is === "is-second"), "the second request starts without the line");
+  // The place ends on the request at the loop without the line, since nothing saved it.
+  const end = frames(0).at(-1).things.request;
+  assert.deepEqual([end.show, end.is, end.at[0]], [true, "is-second", frames(0)[0].things.request.at[0]]);
   // The model's answer is what the second request carries back: the reply's two calls and their results.
-  const answered = frames(0).find((state) => state.gate === "model");
-  assert.equal(answered.caption, "The model replies with two tool calls, and Loop runs them.");
+  const [sent, answered] = frames(0).filter((state) => state.gate === "model");
+  assert.equal(sent.caption, "Model Client sends it, and the model reads the added line.");
+  assert.ok(!sent.things.request.show, "the request is inside Model Client, which lights in its place");
+  assert.equal(answered.caption, "The model replies with two tool calls.");
+  assert.deepEqual(answered.things.reply, { at: [135, 80], show: true, is: "", set: {} });
   const later = flowMarkup("hooks").match(/<span class="flow-row flow-later">(.*?)<\/span><\/div>/s)[1];
   assert.deepEqual([...later.matchAll(/>(\w+)<\/span>/g)].map((match) => match[1]), ["assistant", "tool", "tool"]);
-  // Before a tool call: the refused call never passes the gate and goes straight back to the loop as its result;
-  // the other call reaches the tools.
+  // Before a tool call: the refused call never passes the gate and goes straight back to the loop as its result,
+  // on the result line and to where a result lands, as the masked result does after a tool call; the other call
+  // reaches the tools.
   const calls = frames(1);
   const refused = calls.filter((state) => state.things.write.show).map((state) => state.things.write);
-  assert.ok(refused.every((write) => write.at[0] <= 397 && write.at[1] === refused[0].at[1]), "back along its own lane");
+  assert.ok(refused.every((write) => write.at[0] <= 397), "it never passes the gate");
+  assert.ok(refused.slice(0, -1).every((write) => write.at[1] === refused[0].at[1]), "it goes out on the call line");
+  assert.deepEqual(refused.at(-1).at, frames(2).at(-1).things.result.at, "it comes back as a result does");
+  assert.notEqual(refused.at(-1).at[1], refused[0].at[1]);
+  assert.match(calls.at(-1).caption, /before Tools: its refusal goes back to Loop as the call’s result/);
   assert.equal(refused.at(-1).is, "is-stopped");
   assert.ok(calls.some((state) => state.things.read.at[0] > 397));
   // After a tool call: the result passes the gate and is masked there, before it reaches the loop.
@@ -438,13 +461,15 @@ test("the three control figures are one picture that grows by a control a lesson
   const controls = ["Approval", "Permissions", "Sandbox"];
   assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => controls.filter((name) => has(id, name))),
     [["Approval"], ["Approval", "Permissions"], ["Approval", "Permissions", "Sandbox"]]);
-  assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => ["User", "Application"].filter((name) => has(id, name))),
-    [["User"], ["User", "Application"], ["User", "Application"]]);
+  assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => ["User", "App"].filter((name) => has(id, name))),
+    [["User"], ["User", "App"], ["User", "App"]]);
   for (const id of ["safety", "capabilities", "sandbox"]) {
     const figure = flowMarkup(id);
     for (const name of ["Loop", "Tools", "project/", "~/.ssh/"]) assert.ok(has(id, name), `${id}: ${name}`);
-    // No code name, no setting, no numbered control, no page of the web and nothing that says "you".
-    assert.ok(!/run_command|needs_approval|principal|rule\(|\(\)|Web Page/.test(figure) && !figure.includes("player-setting"), id);
+    // The tool goes by the name the model calls it, run_command, as every page names it; no other code name, no
+    // setting, no numbered control, no page of the web and nothing that says "you".
+    assert.ok(figure.includes(">run_command<"), id);
+    assert.ok(!/needs_approval|principal|rule\(|\(\)|Web Page/.test(figure) && !figure.includes("player-setting"), id);
     assert.ok(!figure.includes("flow-gate") && figure.includes("flow-timeline"), id);
     assert.deepEqual([...figure.matchAll(/class="flow-wire-name"[^>]*>([^<]+)</g)].map((match) => match[1]),
       ["tool call", "result", "write", "write"], id);
@@ -501,7 +526,14 @@ test("the approval figure refuses one command, lets one through, and shows what 
   // The command whose text shows the harm is refused inside the gate, never starts, and the model is told.
   assert.deepEqual(refuse.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no"]);
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
-  assert.ok(refuse.some((state) => state.things.rejected.show) && refuse.some((state) => /pass without a question/.test(state.caption)));
+  // Why this call is put to the user: no sandbox confines the command, so run_command asks about every call. The
+  // sandbox is two lessons on, so the sentence names it not yet and says nothing else limits the command.
+  assert.ok(refuse.some((state) => state.things.rejected.show));
+  assert.ok(refuse.some((state) =>
+    /^run_command asks about every call: nothing else limits a command yet\./.test(state.caption)));
+  // The rejection goes back into the Loop and stays there, in sight, as the model is told.
+  const told = refuse.at(-1).things.rejected, loop = box("loop");
+  assert.ok(told.show && told.at[0] > loop[0] && told.at[0] < loop[0] + loop[2], "the Loop holds the rejection");
   // The one whose text hides it is let through and starts, with no sandbox in this lesson's picture: both its
   // writes land, the one outside the project too.
   assert.deepEqual(allow.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-yes"]);
@@ -574,12 +606,19 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   // tool it names, by the name Tools holds it by, lights as it is made; MCP Client takes the server's name off
   // before it sends the call on, so the server gets it by its own name.
   assert.deepEqual(xs(frames(1), "call"), [186, 629, 629, 789]);
+  // From the client the call goes out on the transport, where its sentence says it is sent, and then into the server,
+  // which lights as it lands, as tools/list does; the count appears there, in the server, with its sentence.
+  const sent = frames(1).findIndex((state, index) => index && !state.things.call.show && frames(1)[index - 1].things.call.show);
+  assert.deepEqual([frames(1)[sent].things.call.at[0], frames(1)[sent].gate], [932, "server"]);
   assert.ok(frames(1)[1].active.includes("count") && frames(1)[1].things.call.is === "is-named");
   const renamed = frames(1).findIndex((state) => state.things.call.show && state.things.call.is === "");
   assert.equal(frames(1)[renamed].things.call.at[0], 629);
   assert.equal(frames(1)[renamed - 1].things.call.at[0], 629);
   assert.match(frames(1)[renamed].caption, /the server knows it as word_count/);
-  assert.deepEqual(xs(frames(1), "result"), [789, 629, 186]);
+  assert.match(frames(1)[sent].caption, /^The server counts four words/);
+  assert.ok(frames(1)[sent].things.result.show && !frames(1)[sent - 1].things.result.show);
+  // The count comes back the same way and rests in the Loop, which now has it.
+  assert.deepEqual(xs(frames(1), "result"), [932, 629, 186, 79]);
   // What a server changes later is a sentence after the figure, not a third stage.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });
@@ -685,8 +724,14 @@ test("the branches figure forks a second session at an earlier message and rewin
   assert.ok(fork.at(-1).things.u3.show && fork.at(-1).things.a3.show);
   // The first session is as it was: the same four messages, and its id on the last of them.
   for (const key of ["u1", "a1", "u2", "a2", "first"]) assert.deepEqual(fork.at(-1).things[key], fork[0].things[key], key);
-  // A rewind moves the first session's id back to an earlier message. The messages after it are still there.
+  // The fork ends on what both sessions share, the first two messages. A rewind moves the first session's id back
+  // from the formal draft to an earlier message. The messages after it are still there.
+  assert.equal(fork.at(-1).caption, "Both sessions share the first two messages, “Write a toast” and “First draft”.");
+  assert.deepEqual([fork.at(-1).about, fork.at(-1).active], [["u1", "a1"], ["u1", "a1"]]);
   const rewind = frames(1);
+  assert.deepEqual(rewind[0].active, []);
+  assert.equal(fork.at(-1).things.first.at[0], fork.at(-1).things.a2.at[0]);
+  assert.equal(rewind[0].things.first.at[0], rewind[0].things.a1.at[0]);
   assert.equal(rewind.at(-1).things.first.at[0], rewind[0].things.a1.at[0]);
   assert.ok(rewind.at(-1).things.u2.show && rewind.at(-1).things.a2.show);
   assert.deepEqual([rewind.at(-1).things.u2.is, rewind.at(-1).things.a2.is], ["is-faint", "is-faint"]);

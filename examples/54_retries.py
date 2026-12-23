@@ -1,4 +1,4 @@
-"""Phase 1, offline: after a 429 or a 503 the model client waits and sends the request again; a 400 goes to the loop.
+"""Phase 1, offline: after a 429 or a 503 the Model Client waits and sends the request again; a 400 goes to the loop.
 
 A local server speaks Chat Completions. It answers the first request of the July report assistant with 429 and
 retry-after: 2, so the client waits exactly 2 s; then with 503, which names no wait, so the client backs off:

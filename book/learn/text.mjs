@@ -20,3 +20,25 @@ export const plain = (value) =>
     .replace(/\*\*/g, "")
     .replace(/`([^`]+)`/g, "$1")
     .replace(LESSON_LINK, "$1");
+
+// What a page measures of its words holds once the book's fonts have loaded. `refit` runs when they have, where they
+// are still loading as it is called; a page drawn after they loaded, as every lesson after the first is, does not wait
+// for `document.fonts.ready`, whose reading lays out the whole page at once. Call it after the page's first measuring,
+// which starts the loading of any face its words need.
+export function afterFonts(refit) {
+  if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(refit);
+}
+
+// A character the book's fonts lack, as the ↳ of Tracing's spans, is drawn in the first font of its stack the system
+// has that holds it. The first time one is laid out the browser asks the system for each family the stack names, one
+// at a time, and a switch to Tracing waited 20ms at 1x CPU on them in one frame. Asked once while the book is idle,
+// the answers are kept, and no page waits on them.
+export function askFallbacks() {
+  const probe = document.createElement("span");
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText = "position: absolute; visibility: hidden; font: 13px var(--mono)";
+  probe.textContent = "\u21b3";
+  document.body.append(probe);
+  void probe.offsetWidth;
+  probe.remove();
+}

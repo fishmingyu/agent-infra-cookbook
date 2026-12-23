@@ -131,12 +131,13 @@
 .player-head.is-lean + .player-bars {
   padding-inline: 24px;
 }
-/* On a phone a lean head stacks, centered; its setting keeps the head's width, so options that do not fit wrap under
-   their name instead of spilling past both edges. */
+/* On a phone a lean head stacks, its title at the left as every card's is; its setting keeps the head's width, so
+   options that do not fit wrap under their name instead of spilling past the edge. */
 @media (max-width: 720px) {
+  .player-head.is-lean { align-items: stretch; }
   .player-head.is-lean .player-settings {
     align-self: stretch;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 0;
   }
 }
@@ -525,22 +526,10 @@
   text-decoration: line-through;
 }
 
-/* Before the run plays, its events show faintly behind the play button. */
+/* Before the run plays, its events show faintly, as what Play, the one control that starts it, will play. */
 .player-log.is-preview {
   opacity: 0.38;
   overflow: hidden;
-}
-.player-start {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-}
-.player-start .button {
-  box-shadow: 0 0 0 10px var(--surface);
-}
-.player-start[hidden] {
-  display: none;
 }
 
 /* The panel: what just happened, the line of code that did it, and the point of this phase. */
