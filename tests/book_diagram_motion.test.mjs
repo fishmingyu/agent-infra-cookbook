@@ -11,9 +11,9 @@ import { gunzipSync } from "node:zlib";
 import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
 import { flowMarkup, flowMotionPlan, flowStages, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { carryStop } from "../book/learn/flow-motion.mjs";
+import { carryStop, passOver, wayShare } from "../book/learn/flow-motion.mjs";
 import {
-  FRAME_MS, flight, MOTION, motionPlan, planTransfer, rehearsals, restsAt, routeAround, spotAt, unitMs, wayBetween,
+  flight, MOTION, motionPlan, planTransfer, rehearsals, restsAt, routeAround, spotAt, wayBetween,
 } from "../book/learn/lesson-diagram-motion.mjs";
 import { holdFor, lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
 import { timelineFrame } from "../book/learn/timeline.mjs";
@@ -31,39 +31,6 @@ const steps = Object.entries(lessonDiagrams).flatMap(([id, diagram]) => {
   return Array.from({ length: count - 1 }, (_, index) => ({
     id, diagram, before: lessonDiagramState(id, index), after: lessonDiagramState(id, index + 1),
   }));
-});
-
-test("one clock: a unit of a time axis takes the same share of its figure's frame, and the cursor runs linearly", () => {
-  const timed = steps.filter(({ diagram }) => diagram.columns !== undefined);
-  assert.ok(timed.length > 30);
-  for (const { id, diagram, before, after } of timed) {
-    const plan = motionPlan(before, after, diagram, "play");
-    const unit = Math.round((diagram.frameMs ?? FRAME_MS) * MOTION.unit);
-    assert.equal(unitMs(diagram), unit, id);
-    if (after.time > before.time) {
-      assert.deepEqual(plan.clock, { delay: 0, duration: (after.time - before.time) * unit, easing: "linear" }, id);
-      // The frame's own motion is under way for most of it: the sentence waits for the clock and what follows it.
-      assert.ok(plan.evidence >= plan.clock.duration, `${id} ${after.position}`);
-    }
-  }
-});
-
-test("a bar grows with the cursor: from where the clock meets it, for as long as the clock stays on it", () => {
-  let grown = 0;
-  for (const { id, diagram, before, after } of steps.filter(({ diagram }) => diagram.columns !== undefined)) {
-    const plan = motionPlan(before, after, diagram, "play");
-    const unit = unitMs(diagram);
-    for (const bar of plan.bars.filter(bar => bar.to > bar.from)) {
-      const { column, span } = diagram.cells.find(cell => cell.id === bar.id);
-      grown++;
-      assert.equal(bar.easing, "linear", bar.id);
-      // Its edge is the cursor: it starts when the clock reaches the part it fills, and takes that part's time.
-      assert.equal(bar.delay, (column + bar.from * span - before.time) * unit, `${id} ${bar.id}`);
-      assert.ok(Math.abs(bar.duration - (bar.to - bar.from) * span * unit) < 1e-6, `${id} ${bar.id}`);
-      assert.ok(bar.delay + bar.duration <= plan.clock.duration + 1e-6, `${id} ${bar.id}`);
-    }
-  }
-  assert.ok(grown > 20, grown);
 });
 
 test("cause before effect: a transfer leaves once its source has changed and lands before its target changes", () => {
@@ -89,17 +56,6 @@ test("cause before effect: a transfer leaves once its source has changed and lan
     if (plan.evidence) assert.ok(plan.end <= plan.evidence, `${id} ${after.position}`);
   }
   assert.ok(moves > 25, moves);
-});
-
-test("what a pill causes besides its target waits for it: Swarm's parent, A2A's spawn", () => {
-  for (const [id, caption, key] of [["swarm", "Every clerk has stopped", "parent-wait"],
-    ["remote-agents", "The A2A client sends that task", "parent-spawn"],
-    ["remote-agents", "The A2A client sends that task", "parent-wait"]]) {
-    const step = steps.find(each => each.id === id && each.after.caption.startsWith(caption));
-    assert.ok(step.after.then.includes(key), `${id} ${key}`);
-    const plan = motionPlan(step.before, step.after, step.diagram, "play");
-    assert.ok(plan.moments[key] >= Math.max(...plan.transfers.map(move => move.land)), `${id} ${key}`);
-  }
 });
 
 // A pill's place, as the motion module takes it: a box around its middle.
@@ -158,12 +114,18 @@ test("a pill by right angles lands inside its row: the target, or the row round 
   const reply = { left: 150, top: 207, right: 580, bottom: 223 }, row = { left: 0, top: 200, right: 600, bottom: 236 };
   const into = routeAround([300, 40], { box: reply, row, edge: "top", ideal: [300, reply.top] }, size, { bounds });
   assert.equal(into.at(-1)[1], row.top + size.height / 2 + 2);
-  // Where no spot inside the row stands 6px off the words on screen as it lands, and one on its edge does, it lands on
-  // the edge.
+  // Where no spot just inside the row stands 6px off the words on screen as it lands, it lands as far inside as one
+  // does, 3px at a time out toward the edge: 209, 7px over the words under it.
   const under = { left: 0, top: 226, right: 600, bottom: 234 };
   const edge = routeAround([300, 40], { box: reply, row, edge: "top", ideal: [300, reply.top] }, size,
     { bounds, lands: [under] });
-  assert.equal(edge.at(-1)[1], reply.top);
+  assert.equal(edge.at(-1)[1], 209);
+  // Where the row's top is a hairline (`seams`), it keeps off it before it keeps 6px off the words: just inside the
+  // row, 4px over them, not across the line.
+  const seam = { left: 0, top: 199.5, right: 600, bottom: 200.5 };
+  const off = routeAround([300, 40], { box: reply, row, edge: "top", ideal: [300, reply.top] }, size,
+    { bounds, lands: [under], seams: [seam] });
+  assert.equal(off.at(-1)[1], row.top + size.height / 2 + 2);
   // It lands in what shows of the scene, where the view glides as the frame begins.
   const view = { left: 400, top: 0, right: 600, bottom: 400 };
   const shown = routeAround([500, 380], { box: row, edge: "bottom", ideal: [300, row.bottom], view }, size, { bounds });
@@ -180,7 +142,7 @@ test("a hop too short to be followed as travel opens where the pill lands and fa
   const size = { width: 60, height: 20 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
   const pill = (a, b, start, end) => ({ depart: 0, travel: 812, size, a, b, bounds, lines: [], was: [], changed: [],
     moments: {}, start, end });
-  // Two rows that touch, one over the other, as Subagents' answer goes from the child's bar into the parent's: the
+  // Two rows that touch, one over the other, as an answer goes from a child's bar into its parent's: the
   // way inside each is shorter than 40px, so the pill stands at its landing from the start, and no keyframe moves it.
   const lower = { left: 0, top: 50, right: 300, bottom: 80, width: 300, height: 30 };
   const upper = { left: 0, top: 20, right: 300, bottom: 50, width: 300, height: 30 };
@@ -189,9 +151,12 @@ test("a hop too short to be followed as travel opens where the pill lands and fa
   assert.deepEqual(hop[0], hop[1]);
   const { keyframes } = flight(hop, bounds, 1);
   assert.ok(keyframes.every(frame => frame.transform === "translate(-50%, -50%) translate(0px, 0px)"), keyframes);
-  // It still opens from its middle out, holds whole, and fades as it lands.
+  // It still opens from its middle out, holds whole, and fades as it lands. Its clip takes the pill's own corners, so
+  // its 1px ring stands whole round them, and once open reaches past it as far as its shadow falls.
   assert.deepEqual(keyframes.map(frame => frame.opacity), [1, 1, 1, 0]);
-  assert.equal(keyframes[0].clipPath, "inset(0 50% round 999px)");
+  assert.equal(keyframes[0].clipPath, "inset(0 50% round var(--radius-sm))");
+  assert.equal(keyframes[1].clipPath, "inset(0 -6px -12px round var(--radius-sm))");
+  assert.match(css, /\n\.diagram-transfer \{[^}]*border-radius: var\(--radius-sm\);/);
   // A way of 40px or more travels.
   const far = { left: 0, top: 120, right: 300, bottom: 150, width: 300, height: 30 };
   const trip = planTransfer(pill(far, upper, [150, 132], [150, 38]));
@@ -216,18 +181,143 @@ test("where the view glides as a frame begins, a pill opens and lands in what wi
     changed: [], moments: {}, start: [50, 215], end: [50, 135] });
   for (const [x] of [way[0], way.at(-1)]) assert.ok(x - size.width / 2 >= view.left, JSON.stringify(way));
   assert.ok(!meet(pillAt(way[0], size), words.box, 6), JSON.stringify(way));
+  // A view that stands still shows only part of the scene all the same, as Teams' Board on a phone, cut by the card:
+  // the pill opens and lands in that part of a cell wider than it, never past the card's edge (R6UI-1).
+  const still = planTransfer({ depart: 0, travel: 812, size, a, b, bounds, view: { ...view, left: 22, right: 200 },
+    lines: [], was: [], changed: [], moments: {}, start: [250, 225], end: [250, 125] });
+  for (const [x] of [still[0], still.at(-1)]) assert.ok(x - size.width / 2 >= 22 && x + size.width / 2 <= 200,
+    JSON.stringify(still));
+  // Where the view goes on with the pill, it opens in what shows as it opens (`opens`) and lands in what shows as it
+  // lands.
+  const opens = { ...view, left: 22, right: 140 }, lands = { ...view, left: 160, right: 300 };
+  const along = planTransfer({ depart: 0, travel: 812, size, a, b, bounds, view: lands, opens, lines: [], was: [],
+    changed: [], moments: {}, start: [250, 225], end: [250, 125] });
+  assert.ok(along[0][0] + size.width / 2 <= opens.right && along.at(-1)[0] - size.width / 2 >= lands.left,
+    JSON.stringify(along));
   // The page says where each glide goes, a schedule's (follow) and a scene of places' (followCells), and plans its
   // pills with every box in a block pinned to the view's edge where the glide will leave it.
   const page = read("lesson-diagrams.mjs");
   assert.match(page, /if \(!instant\) glideTo = Math\.max\(0, Math\.min\(scroller\.scrollWidth/);
   assert.match(page, /if \(!instant\) glideTo = target;/);
   assert.match(page, /mountDiagramMotion\(canvas, cellNodes, settleReducedMotion, ahead\)/);
-  assert.match(read("lesson-diagram-motion.mjs"), /const a = at\(source, anchor\(from, fromAnchor\)\), b = at\(target,/);
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /const a = at\(source, anchor\(from, fromAnchor\)\), b = onto \?\? at\(target, anchor\(to, toAnchor\)\);/);
+  // What shows is said whenever the scene scrolls, not only while it glides, each side inside its fade where more of
+  // the scene lies past it; for each pill, where the view stands for it as it opens and as it lands (`ports`): the
+  // stop a step goes to (stepsOf), the glide with the frame's last pill, or a schedule's glide to the bars it names.
+  assert.match(page, /const \[opens, lands\] = ports\?\.\(index\) \?\? \[glideTo \?\? from, glideTo \?\? from\];/);
+  assert.match(page, /ports = index => \[stops\[index\], stops\[index\]\];/);
+  assert.match(page, /ports = index => index === transfers\.length - 1 \? \[start, end\] : \[start, start\];/);
+  assert.match(page, /if \(!shown\(from\)\) ports = index => \[from, after\.names\.includes\(planned\.transfers\[index\]\?\.to\) \? target : from\];/);
+  // A cell as wide as the view leads the view only where what shows of it cannot hold a pill: two REACH wide.
+  assert.match(page, /if \(shows >= 2 \* REACH\) return null;/);
+  // A schedule whose changed bars cannot all show keeps those its pills land on whole in view (R6UI-1, Steering 6).
+  assert.match(page, /if \(lands\.some\(\(\[from, to\]\) => from < at \+ 12 \|\| to > at \+ view\.width - 12\)\)\n\s+left = clockFocus\(\{ clock, bars: lands \}, port\);/);
+});
+
+test("a pill that brings a bar its status lands on the slot where the status then shows, inside the bar", () => {
+  const size = { width: 50, height: 26 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
+  // A bar 50px tall with its name over its status slot, as a schedule's: the pill comes up from a bar under it.
+  const bar = { left: 100, top: 100, right: 300, bottom: 150 };
+  const slot = { left: 104, top: 126, right: 160, bottom: 144, width: 56, height: 18 };
+  const name = { box: { left: 104, top: 102, right: 160, bottom: 119 }, cell: "bar", node: 1, mine: false,
+    target: true, home: false };
+  const a = { left: 100, top: 300, right: 300, bottom: 350, width: 200, height: 50 };
+  const given = { depart: 0, travel: 812, size, a, b: slot, bounds, lines: [name], was: [name], changed: [],
+    moments: {}, start: [200, 325], end: [132, 135], holds: bar };
+  const end = planTransfer(given).at(-1), pill = pillAt(end, size);
+  // Over the slot, inside the bar, 2px or more off its name: never across its bottom edge, where the clock runs.
+  assert.deepEqual(end, [132, 135]);
+  assert.ok(pill.top >= bar.top && pill.bottom <= bar.bottom && !meet(pill, name.box, 2), JSON.stringify(pill));
+  // Over the slot's middle, though the pill comes from a source whose near edge faces the slot's side, and though a
+  // line stands across the straight way there: Remote agents' "No." stood beside "wait_agent" at 1024, off its slot.
+  const across = { box: { left: 120, top: 200, right: 280, bottom: 217 }, cell: "other", node: 3, mine: false,
+    target: false, home: false };
+  const from = { ...given, end: [160, 135], lines: [name, across], was: [name, across] };
+  assert.deepEqual(planTransfer(from).at(-1), [132, 135]);
+  // Without the bar it keeps 6px off the name, and so stands across the bar's edge.
+  const loose = pillAt(planTransfer({ ...given, holds: undefined }).at(-1), size);
+  assert.ok(loose.bottom > bar.bottom || loose.top < bar.top || loose.right > bar.right, JSON.stringify(loose));
+  // A bar that shows only in part holds the pill where it shows, as near the slot's middle as that part lets it.
+  const cut = planTransfer({ ...given, view: { left: 0, top: 0, right: 158, bottom: 400 } }).at(-1);
+  assert.ok(pillAt(cut, size).right <= 158 && pillAt(cut, size).left >= bar.left, JSON.stringify(cut));
+  // The page lands it there for a schedule's bar whose status shows words.
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /const slot = !toAnchor && target\.matches\("\.schedule-bar"\) \? target\.querySelector\("\.diagram-status > span"\) : null;/);
+  assert.match(player, /\.\.\.onto && \{ holds: edges\(target\.getBoundingClientRect\(\)\) \}/);
+  // The status it lands over fades out as it comes to rest there, not before, so none of it shows cut beside the
+  // pill on its way (R6UI-9, Remote agents' Waiting under "No.").
+  assert.match(player, /way\.depart \+ Math\.round\(LANDS \* way\.travel\) - MOTION\.fade \/ 2\]\)\.filter\(Boolean\)\);/);
+  assert.match(read("figure-motion.mjs"),
+    /animate\(ghost, \[\{ opacity: 1 \}, \{ opacity: 0 \}\], half, \{ delay: out, finish: \(\) => ghost\.remove\(\) \}\);/);
+});
+
+test("where a pill rests it stands off the scene's hairlines and off every status pill, as off words", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
+  // A divider through the middle of the cell: the spot nearest the ideal that stands off it, though farther.
+  const cell = { left: 100, top: 100, right: 300, bottom: 160 };
+  const seam = { left: 100, top: 129.5, right: 300, bottom: 130.5 };
+  const [first] = restsAt([200, 130], cell, size, [[[], 6, [[[seam], 1]]], [[], 6]], bounds);
+  assert.equal(first.tier, 0);
+  assert.ok(!meet(pillAt(first.spot, size), seam, 1), JSON.stringify(first));
+  // A status pill beside where it lands counts as words: it never covers it, as Teams' Pending under a claim, and
+  // lands 6px off it where a spot leaves that, as Isolation's under a wall's words (R6UI-9).
+  const b = { left: 100, top: 100, right: 300, bottom: 160, width: 200, height: 60 };
+  const chip = { box: { left: 180, top: 125, right: 240, bottom: 141 }, cell: "t1", node: 2, mine: false,
+    target: true, home: false, chip: true };
+  const a = { left: 100, top: 300, right: 300, bottom: 350, width: 200, height: 50 };
+  const way = planTransfer({ depart: 0, travel: 812, size, a, b, bounds, lines: [chip], was: [chip], changed: [],
+    moments: {}, start: [200, 325], end: [200, 133] });
+  assert.ok(!meet(pillAt(way.at(-1), size), chip.box, 6), JSON.stringify(way));
+  // The page reads every status pill as a line of its own, and the scene's bordered boxes as hairlines.
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /for \(const chip of scene\.querySelectorAll\("\.diagram-status > span:not\(\.figure-ghost\)"\)\)/);
+  assert.match(player, /const seams = tokens\.length \? hairlines\(ahead\) : \[\];/);
+});
+
+test("a step paints its frame first: each pill sets off shut and its way is planned in the frame after that paint", () => {
+  // Planning a frame's ways took 40-70ms of Isolation's click on a phone (R6UI-4): the pill opens only at 14% of its
+  // flight, so its way is set then, from what was measured at the click, all reads before any write.
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /return animate\(token, \[UNSEEN, UNSEEN\], travelMs\(move\), \{ delay: move\.depart, easing: "linear",/);
+  // A callback asked for in the click runs before the frame paints, so the plan waits a frame more.
+  assert.match(player, /if \(flights\.length\) planning = requestAnimationFrame\(\(\) => planning = requestAnimationFrame\(\(\) => \{/);
+  assert.match(player, /const views = ways\.map\(\(_, index\) => glide\.view\(index, scrolled\)\), pills = \[\];/);
+  assert.match(player, /const points = wayOf\(viewed\(pills\.length \? \{ \.\.\.way, pills: \[\.\.\.pills\] \} : way, views\[index\]\)\);/);
+  assert.match(player, /fly\(tokens\[index\], flights\[index\], points, way\.bounds, zoom\);\n\s+pills\.push\(\.\.\.restsOf\(points, way\)\);/);
+  assert.match(player, /effect\.effect\.setKeyframes\(keyframes\);/);
+  // A frame left before then plans nothing.
+  assert.match(player, /cancelAnimationFrame\(planning\);/);
+  // It opens where it stands and fades where it lands: no keyframe moves it before 14% of its time or after LANDS.
+  const { keyframes } = flight([[0, 0], [100, 0], [100, 80]], { left: 0, top: 0 }, 1);
+  const still = "translate(-50%, -50%) translate(0px, 0px)", there = "translate(-50%, -50%) translate(100px, 80px)";
+  assert.deepEqual(keyframes.filter(frame => frame.offset <= 0.14).map(frame => frame.transform), [still, still]);
+  assert.deepEqual(keyframes.filter(frame => frame.offset >= LANDS).map(frame => frame.transform), [there, there]);
+});
+
+test("a frame's pills rest off each other: each is planned off where those before it open and land, while they do", () => {
+  // Two columns run one command at once, as Isolation's: a 139px pill is wider than the gutter between them, and the
+  // second, planned alone, lands over the first (R6 follow-up, Isolation at 1440, Next 5).
+  const size = { width: 139, height: 26 }, bounds = { left: 0, top: 0, right: 900, bottom: 700 };
+  const from = { left: 260, top: 100, right: 470, bottom: 140 }, to = { left: 262, top: 400, right: 350, bottom: 418 };
+  const given = { depart: 200, travel: 812, size, a: from, b: to, bounds, lines: [], was: [], changed: [], moments: {},
+    start: [365, 120], end: [306, 400] };
+  const alone = planTransfer(given);
+  const first = { box: pillAt(alone.at(-1), size), from: 200 + Math.round(LANDS * 812), to: 1012 };
+  const after = planTransfer({ ...given, pills: [first] });
+  assert.ok(!meet(pillAt(after.at(-1), size), first.box, 2), JSON.stringify(after));
+  // A pill that has gone before this one lands, or that rests only while this one is on its way, is not in its way.
+  assert.deepEqual(planTransfer({ ...given, pills: [{ ...first, from: 200, to: 300 }] }), alone);
+  // The page plans them in order, each off the rests of those before it: where it opens until 14% of its time, and
+  // where it lands from LANDS until it has faded.
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /const \[moves, lands, gone\] = \[OPENS, LANDS, 1\]\.map\(share => depart \+ Math\.round\(share \* travel\)\);/);
+  assert.match(player, /\.\.\.pills\.filter\(pill => pill\.from <= t1 && pill\.to >= t0\)\.map\(\(\{ box \}\) => \(\{ box, cell: null \}\)\),/);
 });
 
 test("a pill at rest stands 6px off the words beside it where it can, and picks the side whose way is clear", () => {
   const size = { width: 60, height: 20 }, bounds = { left: -400, top: -400, right: 800, bottom: 800 };
-  // A status at a bar's right end, as Subagents' Delivered: where the bar has no room, the pill opens off one of its
+  // A status at a bar's right end, as a child's Delivered: where the bar has no room, the pill opens off one of its
   // sides 6px clear of the status, never touching it.
   const bar = { left: 0, top: 0, right: 80, bottom: 40 }, status = { left: 20, top: 22, right: 76, bottom: 38 };
   const rests = restsAt([40, 20], bar, size, [[[status], 6], [[status], 2]], bounds);
@@ -300,16 +390,25 @@ test("by right angles a pill sets out from its cheapest spot, leans into the nex
 
 // Every pill of every lesson diagram, at 1440, 1024 and 390 wide, as the page planned and drew it on each Next from
 // the first frame to the last: what the page measured as the pill set off (`given`: the boxes it leaves and reaches,
-// the lines of words on screen before and after the frame, each with its cell and holder, and the other places'
-// rows), the points of its way and its keyframes, which hold its rest spots, its timing and its fade.
+// the lines of words on screen before and after the frame, each with its cell and holder, the other places' rows,
+// the scene's hairlines, what shows of a scene that scrolls as the pill opens and lands, the bar whose status slot it
+// lands on, and where the frame's pills planned before it rest), the points of its way and its keyframes, which hold
+// its rest spots, its timing and its fade.
 // Each scene keeps its boxes and its cells' names once; a line of words is four numbers: its box, its cell (-1 for
-// none), its holder and its flags (1 the source's, 2 the target's, 4 in the place the pill leaves).
+// none), its holder and its flags (1 the source's, 2 the target's, 4 in the place the pill leaves, 8 a status pill),
+// and a hairline the number of its box.
 const recorded = JSON.parse(gunzipSync(readFileSync(new URL("./book_diagram_routes.json.gz", import.meta.url))));
+const boxOf = (scene, index) => {
+  const [left, top, right, bottom] = scene.boxes[index];
+  return { left, top, right, bottom };
+};
 const wordsOf = (scene, flat) => Array.from({ length: flat.length / 4 }, (_, i) => {
-  const [box, cell, node, flags] = flat.slice(4 * i, 4 * i + 4), [left, top, right, bottom] = scene.boxes[box];
-  return { box: { left, top, right, bottom }, cell: cell < 0 ? null : scene.cells[cell], node,
-    mine: Boolean(flags & 1), target: Boolean(flags & 2), home: Boolean(flags & 4) };
+  const [box, cell, node, flags] = flat.slice(4 * i, 4 * i + 4);
+  return { box: boxOf(scene, box), cell: cell < 0 ? null : scene.cells[cell], node,
+    mine: Boolean(flags & 1), target: Boolean(flags & 2), home: Boolean(flags & 4), ...flags & 8 && { chip: true } };
 });
+const givenOf = (scene, given) => ({ ...given, lines: wordsOf(scene, given.lines), was: wordsOf(scene, given.was),
+  ...given.seams && { seams: given.seams.map(index => boxOf(scene, index)) } });
 
 test("every pill takes the way, the rest spots, the timing and the fade the page drew, at 1440, 1024 and 390 wide", () => {
   const sent = Object.keys(lessonDiagrams).filter(id => steps.some(step => step.id === id && step.after.transfers.length));
@@ -319,14 +418,14 @@ test("every pill takes the way, the rest spots, the timing and the fade the page
   for (const scene of recorded.scenes) {
     for (const { step, given, zoom, points, keyframes } of scene.pills) {
       const where = `${scene.lesson} at ${scene.width}, Next ${step}`;
-      const way = planTransfer({ ...given, lines: wordsOf(scene, given.lines), was: wordsOf(scene, given.was) });
+      const way = planTransfer(givenOf(scene, given));
       assert.deepEqual(way, points, where);
       assert.deepEqual(flight(way, given.bounds, zoom).keyframes, keyframes, where);
       assert.equal(given.travel, Math.round(MOTION.travel * 1.45 * (given.path === "lane" ? 1.5 : 1)), where);
       pills++;
     }
   }
-  assert.equal(pills, 216);
+  assert.equal(pills, 114);
   // The page is read once for all of a frame's pills before any is planned, and the old words of all its cells are
   // laid over the new ones together, so it lays itself out once for each.
   const player = read("lesson-diagram-motion.mjs");
@@ -402,9 +501,6 @@ test("the sentence says a frame once its motion is over, under Play and the next
     assert.deepEqual(sentencePlan(after, "jump", jump.evidence), { now: after.caption, at: 0 }, where);
   }
   assert.ok(waits > 30, waits);
-  // In Retries the result waits for attempt 1's 429 to come back, on Next as under Play.
-  const retry = motionPlan(lessonDiagramState("retries", 0), lessonDiagramState("retries", 1), lessonDiagrams.retries, "play");
-  assert.ok(retry.transfers.length && sentencePlan(lessonDiagramState("retries", 1), "play", retry.evidence).at >= retry.end);
   // The figure asks for one plan whichever control reached the frame: Play ("tick") and a step of one frame both play
   // the frame's motion and wait; a step's own timer shows the sentence when Play is not there to.
   const source = read("lesson-diagrams.mjs");
@@ -441,9 +537,8 @@ test("Play's first move waits only for what is left of its sentence's time, so i
   assert.match(source, /const startLeft = \(\) => Math\.max\(0, holdFor\(current\.caption, plan\.frameMs\) - \(performance\.now\(\) - shownAt\)\);/);
   assert.match(source, /schedule\(remaining \?\? startLeft\(\)\);/);
   assert.match(source, /seek\(0, "jump"\);\n\s+shownAt = performance\.now\(\);/);
-  // So do the flow figures and the Tools walkthrough.
+  // So do the flow figures.
   assert.match(read("flow.mjs"), /schedule\(remaining \?\? startLeft\(\)\);/);
-  assert.match(read("tools-walkthrough.mjs"), /setTimeout\(tick, Math\.max\(0, STAGE_MS - \(performance\.now\(\) - shownAt\)\)\)/);
   // A step or a seek leaves no time of its own: Play starts again from how long the sentence has stood.
   assert.match(source, /else paintPlay\(\);\n\s+remaining = null;/);
   assert.doesNotMatch(source, /remaining = holdFor\(/);
@@ -647,19 +742,20 @@ test("one set of tokens: both figures move with figure-motion.mjs, and every sty
   assert.ok(root.includes(`--motion-ease: ${MOTION.ease};`));
   assert.ok(root.includes(`--motion-travel: ${MOTION.travel}ms;`));
   assert.ok(root.includes(`--motion-travel-ease: ${MOTION.travelEase};`));
-  // What a flow figure's stylesheet still moves itself (a measure's size, a row that opens, a rule between rows) runs
-  // on those tokens; where a thing stands and how it is colored, the script moves.
+  // What a flow figure's stylesheet still moves itself (a row that opens, a rule between rows) runs on those tokens;
+  // where a thing stands and how it is colored, the script moves.
   const flow = read("tools-walkthrough.css");
   const transitions = [...flow.matchAll(/transition(?:-delay)?: ([^;]+);/g)].map(match => match[1]).filter(value => value !== "none");
-  assert.ok(transitions.length >= 6);
+  assert.ok(transitions.length >= 4);
   for (const value of transitions) {
     assert.doesNotMatch(value, /\d+m?s\b|cubic-bezier/, value);
     assert.doesNotMatch(value, /transform|color|background/, value);
   }
   assert.doesNotMatch(flow, /is-moving|is-seeking|flow-frame-ms/);
   // Without motion, nothing the stylesheets move themselves is left to transition.
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\n {2}\.lesson-diagram :is\([^)]*\.program-way, \.schedule-difference\) \{ transition: none; \}/);
-  assert.match(flow, /prefers-reduced-motion: reduce\) \{\n {2}\.flow :is\(\.flow-seg, \.flow-added, \.flow-added > \.flow-row, \.flow-record-rule, \.flow-score > i\),\n {2}\.flow \.flow-seg::before \{ transition: none; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\n {2}\.lesson-diagram :is\([^)]*\.program-way\) \{ transition: none; \}/);
+  assert.match(flow, new RegExp(String.raw`prefers-reduced-motion: reduce\) \{\n {2}`
+    + String.raw`\.flow :is\(\.flow-added, \.flow-added > \.flow-row, \.flow-record-rule\) \{ transition: none; \}`));
 });
 
 // Every frame of every flow figure, each with the frame before it.
@@ -674,7 +770,7 @@ const flowAt = (id, position) => {
 const TRAVELS = ["travel", "emerge", "carry"];
 
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
-  assert.equal(flowIds.length, 28);
+  assert.equal(flowIds.length, 46);
   let travels = 0;
   for (const { id, from, to, plan } of flowSteps) {
     const [before, after] = [flowAt(id, from), flowAt(id, to)];
@@ -702,7 +798,8 @@ test("in a flow figure what changes place travels, what appears or leaves fades 
     // The frame's own motion is over before the next frame plays, so Play keeps the figure's pace.
     assert.ok(plan.end <= flowTimeline(id).frameMs, `${where} ends at ${plan.end}`);
   }
-  assert.ok(travels > 100, travels);
+  // Enough trips that the rules above are held: panels now land their rows where they stand, so fewer things travel.
+  assert.ok(travels > 50, travels);
 });
 
 test("cause before effect in a flow figure: the source changes, the thing travels, and what it acts on changes as it lands", () => {
@@ -751,11 +848,12 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   assert.equal(read.parts.hooks, read.things.read.land);
   const onward = flowMotionPlan("hooks", 2, 3);
   assert.deepEqual([onward.parts.hooks, onward.things.request.depart], [0, MOTION.fade]);
-  // Permissions lights as the read arrives, and the rule's verdict is counted as it reaches Approval.
+  // Permissions lights as the read arrives, and the rule's verdict is counted then; the read goes on into the page,
+  // which Tools reads.
   const gate = flowMotionPlan("injection", 1, 2);
-  assert.equal(gate.parts.permissions, gate.things.read.land);
-  const verdict = flowMotionPlan("injection", 2, 3);
-  assert.equal(verdict.metrics, verdict.things.read.land);
+  assert.deepEqual([gate.parts.permissions, gate.metrics], [gate.things.read.land, gate.things.read.land]);
+  const page = flowMotionPlan("injection", 2, 3);
+  assert.deepEqual([page.things.read.kind, page.things.read.into], ["carry", [474, 316, 230, 44]]);
   // "Nothing running" gives way as the command arrives, and the draft is marked landed, and counted, as it lands.
   // In the sandbox the command needs no question, so nobody says yes on the way.
   const inside = offsets("injection")[3];
@@ -764,16 +862,20 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   assert.equal(starts.things.say, undefined);
   const lands = flowMotionPlan("injection", inside + 4, inside + 5);
   assert.deepEqual([lands.things.written.moment, lands.metrics], [lands.things.written.land, lands.things.written.land]);
-  // The write lane draws as the write travels it, in the same time.
+  // Durable execution: Tools writes once the call has reached it, and the order appears in the order system's panel,
+  // and is counted, as the write lands there.
   const write = flowMotionPlan("durable", 2, 3);
-  assert.deepEqual([write.lanes.write.depart, write.lanes.write.land], [write.things.write.depart, write.things.write.land]);
-  // A thing on a line that starts to draw appears as the line's tip reaches it: the error in Tools, at the end of the
-  // line back to it, and a call in Tools once its line has reached Tools.
+  assert.equal(write.lanes.write.depart, write.lanes.call.land);
+  assert.deepEqual([write.things.order.kind, write.things.order.moment, write.metrics],
+    ["appear", write.lanes.write.land, write.lanes.write.land]);
+  // A thing on a line that starts to draw appears as the line's tip reaches it: the error in the record the Loop keeps,
+  // at the end of the line back to the Loop, and a call in the panel that magnifies Context once the line into Context
+  // has reached it.
   const error = flowMotionPlan("trajectory", 2, 3);
-  assert.equal(error.things.error.kind, "appear");
-  assert.equal(error.things.error.moment, error.lanes.error.land);
+  assert.equal(error.things.e.kind, "appear");
+  assert.equal(error.things.e.moment, error.lanes.result.land);
   const call = flowMotionPlan("workspace", 0, 1);
-  assert.equal(call.things.askSearch.moment, call.lanes.call.land);
+  assert.equal(call.things.search.moment, call.lanes.adds.land);
   // A stage that starts lets go of what the stage before left, where it stands.
   assert.equal(flowMotionPlan("final-state", 13, 14).things.json.kind, "leave");
   // A line that turns a corner draws as a straight one does. Sessions' save runs down from the Loop and across into
@@ -788,18 +890,22 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   for (const key of ["call", "result"]) assert.equal(batch.things[key].moment, batch.lanes.load.land, key);
 });
 
-test("what lands beside a part's name stands 6px clear of it: the revision Bo reads, under his name", () => {
-  // A part's name stands 6px under its top on its mark's 24px tile, and a pill is 26px tall (book_flow_holders): the
-  // revision the Board hands Bo rests 7px under the tile and 8px over the draft he kept, so it stands 6px off his name
-  // on the page as on a phone.
-  const figure = flowMarkup("coordination").replace(/\s+/g, " ");
-  const top = Number(figure.match(/data-part="bo"[^>]*?style="left:\d+px;top:(\d+)px/)[1]);
-  const states = flowStages("coordination").flatMap((stage, s) =>
-    [...Array(stage.frames).keys()].map(frame => flowState("coordination", s, frame)));
-  const answered = states.find(state => state.active.includes("bo-back") && state.things.latest.show);
-  const [, y] = answered.things.latest.at, [, draft] = answered.things.boDraft.at;
-  assert.ok(y - 13 >= top + 6 + 24 + 6, `${y - 13 - (top + 30)}px under Bo's name`);
-  assert.ok(draft - 13 - (y + 13) >= 6, `${draft - 13 - (y + 13)}px over the draft`);
+test("what lands beside a part's name stands 6px clear of it: the revision Bo reads, under his draft", () => {
+  // A part's name stands 6px under its top on its mark's 24px tile, and a pill is 26px tall (book_flow_holders): Bo's
+  // draft rests under the tile, and the revision the Board hands him under the draft, each 6px or more clear of what
+  // is over it and of his outline, on the page as on a phone.
+  for (const layout of [undefined, "phone"]) {
+    const figure = flowMarkup("coordination", { layout }).replace(/\s+/g, " ");
+    const [top, height] = figure.match(/data-part="bo"[^>]*?style="left:\d+px;top:(\d+)px;width:\d+px;height:(\d+)px/)
+      .slice(1).map(Number);
+    const states = flowStages("coordination").flatMap((stage, s) =>
+      [...Array(stage.frames).keys()].map(frame => flowState("coordination", s, frame, { layout })));
+    const answered = states.find(state => state.active.includes("bo-result") && state.things.latest.show);
+    const [, y] = answered.things.latest.at, [, draft] = answered.things.boDraft.at;
+    assert.ok(draft - 13 >= top + 6 + 24 + 6, `${draft - 13 - (top + 30)}px under Bo's name`);
+    assert.ok(y - 13 - (draft + 13) >= 6, `${y - 13 - (draft + 13)}px under the draft`);
+    assert.ok(top + height - (y + 13) >= 6, `${top + height - (y + 13)}px over Bo's outline`);
+  }
 });
 
 test("Planning's comparison keeps its name and status still while its detail comes and goes", () => {
@@ -846,6 +952,33 @@ test("a flow figure's thing carried into a part goes as far as the part's edge a
   // A carry is timed by its way to the part's edge, where it fades, so its trip keeps the speed of a straight one.
   assert.match(read("flow-motion.mjs"),
     /const way = item => distance\(item\.from, item\.to\) \* \(item\.into \? carryStop\(item\.from, item\.to, \[0, 0\], item\.into\) : 1\);/);
+});
+
+test("a line's name a flow figure's thing passes over and then leaves fades while it passes, never seen cut", () => {
+  // Each kind moves along its way as its keyframes say: from where it was (0) to where it ends, a carry at its stop.
+  for (const kind of ["travel", "emerge", "carry"]) {
+    assert.ok(Math.abs(wayShare(kind, 0)) < 1e-9, kind);
+    for (let t = 0.05; t <= 1; t += 0.05) assert.ok(wayShare(kind, t) >= wayShare(kind, t - 0.05), kind);
+  }
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  assert.ok(near(wayShare("travel", 1), 1) && near(wayShare("travel", 0.5), 0.5));
+  assert.ok(near(wayShare("carry", LANDS, 0.5), 0.49) && near(wayShare("carry", 1, 0.5), 0.5));
+  // Hooks' request card, 215 wide, goes on from the gate and stops at Model Client's edge, its left edge 5px past
+  // "request": the name is under it from soon after it sets off until just before it stops, when the card's edge
+  // would show it a few letters at a time ("reque").
+  const card = { left: 290, top: 110, right: 505, bottom: 190 }, end = { left: 570, top: 110, right: 785, bottom: 190 };
+  const name = { left: 520, top: 126, right: 565, bottom: 140 };
+  const [gone, back] = passOver("carry", card, end, name);
+  assert.ok(gone > 0.05 && gone < 0.3 && back > 0.6 && back < 1, `${gone} ${back}`);
+  // One it never reaches, or still covers as it ends and fades, is left alone.
+  assert.equal(passOver("carry", card, end, { ...name, top: 300, bottom: 314 }), null);
+  assert.equal(passOver("carry", card, end, { ...name, left: 600, right: 640 }), null);
+  // The figure reads every thing's way and every shown name before it sets any motion, and fades a name with a filter,
+  // so the name's own fade when its line lights is left as it is.
+  const source = read("flow-motion.mjs");
+  assert.match(source, /const ways = \[\.\.\.things\]\.filter\(\(\[key\]\) => TRAVELS\.has\(plan\.things\[key\]\?\.kind\)\)/);
+  assert.match(source, /clearNames\(ways, snapshot\);/);
+  assert.match(source, /\{ filter: "opacity\(0\)", offset: \(back - start\) \/ total \},/);
 });
 
 test("a flow figure's thing that emerges opens on its own ground, and a line two things share stays still", () => {

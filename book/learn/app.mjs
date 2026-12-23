@@ -403,7 +403,6 @@ function home() {
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}${lesson.path === "deep-dive"
                           ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4>
-                        <p>${summaryOf(lesson)}</p>
                         ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : ""}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
@@ -421,7 +420,9 @@ function home() {
   </main>`;
 }
 
-// What to go on to after a lesson: its chapter, code and example in the repository, then pages from elsewhere.
+// What to go on to after a lesson: its chapter, code and example in the repository, then pages from elsewhere, and
+// under the two lists the sections that go past the lesson (`deeper`, lead-ins.mjs), so after its idea to keep a page
+// holds only that idea's notes.
 function goDeeper(lesson) {
   // The example's file, from the command that runs it.
   const example = `examples/${lesson.example.match(/examples\.(\w+)/)[1]}.py`;
@@ -462,6 +463,7 @@ function goDeeper(lesson) {
           </ul>
         </div>
       </div>
+      ${leadIn(lesson.id, "deeper")}
       <p class="page-report">Anything on this page hard to read or use?
         <a href="${reportPage(lesson)}" rel="noopener">Tell us${icon("external")}</a></p>
       ${lesson.resources ? html`<div class="lesson-run-trace" id="lesson-run-trace" hidden></div>` : ""}
@@ -629,6 +631,7 @@ function lessonBody(lesson) {
       ${leadIn(lesson.id, "after")}
       ${codeCardMarkup(lesson)}
       ${ideaToKeep(lesson, opensOnIdea(lesson))}
+      ${lesson.resources ? lessonResourcesMarkup(lesson, "end") : ""}
       ${leadIn(lesson.id, "end")}
       ${progress.completed.includes(lesson.id) ? stageCheckpoint(lesson) : ""}
     </div>

@@ -407,6 +407,13 @@ kbd {
   background: var(--accent-ink);
   border-color: var(--accent-ink);
 }
+/* The dark theme's accent is the light end of its family and its deep step lighter still, so there the one action
+   darkens a step on hover, toward the page, never toward white, and held down a step more under a dark wash. */
+:root[data-theme="dark"] .primary { --press: rgb(0 0 0 / 0.1); }
+:root[data-theme="dark"] .primary:hover {
+  background: color-mix(in oklab, var(--accent) 92%, black);
+  border-color: color-mix(in oklab, var(--accent) 92%, black);
+}
 .secondary {
   background: var(--surface);
   border: 1px solid var(--line-strong);
@@ -557,12 +564,6 @@ kbd {
   font-weight: 600;
   margin: 0 0 2px;
   line-height: 1.3;
-}
-.path-row p {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  margin: 0;
-  line-height: 1.45;
 }
 .path-duration {
   font-size: var(--text-xs);
@@ -1050,6 +1051,13 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
 :is(button, summary, [role="tab"], .lesson-link, .overview-link, .path-row, .search-results > a, .footer-next,
   .footer-prev, a.lesson-step, .more-list a, .lesson-crumbs a):active:not(:disabled) {
   background-image: linear-gradient(var(--press), var(--press)) !important;
+}
+/* A tab as tall as its band, as the Code and Run card's and a workbench's, takes the wash where its focus ring stands
+   (request.css, below): 2px inside its top and bottom and 6px out at its sides, on rounded corners, not the band. */
+:is(.code-tabs, .rq-tabs) [role="tab"]:active:not(:disabled) { background-image: none !important; }
+:is(.code-tabs, .rq-tabs) [role="tab"]:active:not(:disabled)::after {
+  content: ""; position: absolute; inset: 2px -6px; border-radius: var(--radius-sm); background: var(--press);
+  pointer-events: none;
 }
 /* A control drawn as words alone has no ground of its own, so its wash spreads 6px past its words as a ring of the
    same color, on rounded corners, and nothing beside it moves. Its focus ring takes the same corners. */
@@ -1738,7 +1746,7 @@ li {
    that clips it, a workbench's pane, takes it just inside its edge, where the card cannot cut it. While it has the
    focus no edge fades, whatever rule fades it, so the ring is whole. */
 [data-more]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; mask-image: none !important; }
-:is(.so-map-frame, .tw-pane, .rq-output-panel):focus-visible { outline-offset: -2px; }
+:is(.so-map-frame, .rq-output-panel):focus-visible { outline-offset: -2px; }
 /* A stage of the sidebar clips what it holds while it opens, so a link's ring there is drawn inside the link. */
 .lesson-nav :is(a, summary):focus-visible { outline-offset: -2px; }
 /* A figure's stage that scrolls is as wide as its card, and its cards and pinned names reach its edge, where they
@@ -1932,7 +1940,7 @@ li {
 }
 /* A line of code that wraps hangs two places in from its own start, so what wraps never reads as a line of its own.
    `--hang` is the line's indent (hangStyle in highlight.mjs); a line with padding of its own adds it to `--hang-at`. */
-.code-hang, .tw-code-line, .so-tool-json-line {
+.code-hang, .so-tool-json-line {
   --hang-at: calc((var(--hang, 0) + 2) * 1ch);
   text-indent: calc(-1 * var(--hang-at));
   overflow-wrap: break-word;

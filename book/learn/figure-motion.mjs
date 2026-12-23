@@ -85,12 +85,13 @@ export function motionRunner(root) {
 
   // Words that change are laid over their old words, which fade out where they stood while the new ones fade in.
   // With `apart`, as a status's words, which stand on one spot, the old words fade out over the first half of the
-  // time and the new ones fade in over the second, so two words never share the spot.
-  function crossfade(node, was, delay, { apart = false } = {}) {
+  // time and the new ones fade in over the second, so two words never share the spot; with `out`, the old words fade
+  // out then instead, as a status a pill lands over goes as the pill comes to rest on it.
+  function crossfade(node, was, delay, { apart = false, out = null } = {}) {
     if (!node) return;
     const now = node.textContent && shown(node) ? node : null;
     if (was && (!now || was.text !== now.textContent || was.color !== getComputedStyle(now).color || was.fit !== fit(now))) {
-      const ghost = { node, was, now, delay, apart };
+      const ghost = { node, was, now, delay, apart, out: out === null ? delay : Math.min(out, delay) };
       if (waiting) waiting.push(ghost);
       else layOver([ghost]);
     } else if (!was && now) fadeIn(now, delay);
@@ -125,7 +126,7 @@ export function motionRunner(root) {
       return { parent: box ? box.getBoundingClientRect() : { left: -scrollX, top: -scrollY },
         edge: box ? [box.clientLeft, box.clientTop] : [0, 0], zoom: ghost.currentCSSZoom || 1 };
     });
-    ghosts.forEach(({ was, now, delay, apart }, index) => {
+    ghosts.forEach(({ was, now, delay, apart, out }, index) => {
       const [ghost, { parent, edge, zoom }] = [made[index], placed[index]];
       Object.assign(ghost.style, {
         left: `${(was.rect.left - parent.left) / zoom - edge[0]}px`, top: `${(was.rect.top - parent.top) / zoom - edge[1]}px`,
@@ -133,7 +134,7 @@ export function motionRunner(root) {
         ...Object.fromEntries(PAINT.map(key => [key, was[key]])),
       });
       const half = apart ? MOTION.fade / 2 : MOTION.fade;
-      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], half, { delay, finish: () => ghost.remove() });
+      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], half, { delay: out, finish: () => ghost.remove() });
       if (now && apart) animate(now, [{ opacity: 0 }, { opacity: 1 }], half, { delay: delay + half });
       else if (now) fadeIn(now, delay);
     });

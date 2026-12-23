@@ -29,7 +29,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     topPOn: "top-p-on", topP: "top-p", json: "json", toolsOn: "tools-on", tools: "tools", stopOn: "stop-on", stop: "stop" };
   const numeric = new Set(["limit", "temperature", "topP"]);
   let state = { ...initial }, lastSent = null, showingSent = false, busy = false;
-  let result = emptyResult(), raw = "", eventRows = [], started = 0, sse = "", providerError = "", timer;
+  let result = emptyResult(), raw = "", eventRows = [], started = 0, sse = "", providerError = "", timer, paced = null;
   const escape = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   $("message").innerHTML = MESSAGES.map(m => `<option>${escape(m.text)}</option>`).join("");
 
@@ -77,7 +77,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   }
   function status(text, kind) { $("status").textContent = text; $("status").dataset.state = kind; }
   function addEvent(kind, detail) {
-    const elapsed = ((performance.now() - started) / 1000).toFixed(2);
+    const elapsed = ((paced ?? performance.now() - started) / 1000).toFixed(2);
     eventRows.push({ elapsed, kind, detail });
     $("event-count").textContent = String(eventRows.length);
     $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "stream" ? fieldBreaks(highlightJSON(row.detail)) : escape(row.detail)}</span></li>`).join("");
@@ -180,6 +180,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     }
   });
   syncForm(); themeLabel(); preview();
+  // The page opens on the starting request already sent and answered: the scripted model's events for it, read at
+  // once, each timed at the scripted model's own pace. Nothing leaves the page, Elapsed waits for a Send, and the
+  // lesson counts as begun only when the reader sends (onSend).
+  for (const [wait, item] of scriptedEvents(requestBody(state))) { paced = (paced ?? 0) + wait; consume(item); }
+  paced = null; renderResult(); preview();
   // Side by side, each column's view scrolls under its tabs on its own, and fades the edge it holds more past.
   const releaseEdges = [...root.querySelectorAll(".rq-workbench [role=tabpanel]")].map((panel) => watchEdges(panel));
   return () => {

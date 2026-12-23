@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
-import { TOOLS_STAGES } from "../book/learn/tools-walkthrough.mjs";
 
 import {
   CODE_ROOM, aboutMarkup, codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, mergeRanges,
@@ -251,12 +250,23 @@ test("a stage's lines are named under the code, every stage's words laid in one 
 });
 
 test("the Coding Agents, Outcomes and Evolve figures mark code at every stage they play", () => {
-  for (const id of ["workspace", "testloop", "checkpoints", "trajectory", "evolve"]) {
+  for (const id of ["workspace", "testloop", "commands", "checkpoints", "trajectory", "evolve"]) {
     const item = curriculum.lessons.find((entry) => entry.id === id);
     const names = lessonDiagrams[id] ? lessonDiagrams[id].stages.map((stage) => stage.name)
       : flowStages(id).map((stage) => stage.name);
     assert.deepEqual(Object.keys(item.codeSteps), names, id);
   }
+});
+
+test("the first stage's figures mark code at every stage they play", () => {
+  // Streaming marks the stream read piece by piece, the call's pieces fed into what the accumulator holds, and the
+  // whole response returned once the stream ends.
+  for (const id of ["messages", "system", "tools", "loop", "stream"]) {
+    const item = curriculum.lessons.find((entry) => entry.id === id);
+    assert.deepEqual(Object.keys(item.codeSteps), flowStages(id).map((stage) => stage.name), id);
+  }
+  const stream = curriculum.lessons.find((entry) => entry.id === "stream").codeSteps;
+  assert.deepEqual(stream["Stream ends"], [["result = accumulator.result()", 3]]);
 });
 
 test("a Run tab whose example's docstring uses another lesson's words says the run in the page's own", () => {
@@ -305,8 +315,7 @@ test("every stage a lesson marks code for is a stage its figure plays", () => {
   for (const item of curriculum.lessons.filter((entry) => entry.codeSteps)) {
     const names = lessonDiagrams[item.id] ? lessonDiagrams[item.id].stages.map((stage) => stage.name)
       : hasFlow(item.id) ? flowStages(item.id).map((stage) => stage.name)
-        : films[item.id] ? filmPhases(item.id)
-          : item.id === "tools" ? TOOLS_STAGES : [];
+        : films[item.id] ? filmPhases(item.id) : [];
     // Search Indexes' demo names a stage for each index it runs, beside its film's phases.
     if (item.id === "indexes") names.push(...SEARCH_STAGES);
     // Plans & Verification plays its plan as a diagram, then plan mode as a flow.
@@ -333,18 +342,18 @@ test("The Agent Loop marks what each request runs, and folds the rest, so a requ
   // As the build resolves the loop's anchors, numbered as in agent/loop.py (tests/test_book.py runs the build's own
   // check that each anchor names one line, and that no fold hides a marked line).
   const loop = curriculum.lessons.find((item) => item.id === "loop");
-  const phases = filmPhases("loop");
-  assert.deepEqual([...new Set(phases)].filter((name) => name.startsWith("Request")),
-    ["Request 1 · tool calls", "Request 2 · tool calls", "Request 3 · the answer", "Request 1 · the answer"]);
-  assert.deepEqual(Object.keys(loop.codeSteps), ["Request 1 · tool calls", "Request 2 · tool calls",
-    "Request 3 · the answer", "Request 1 · the answer"]);
+  // The figure's three requests, and the film's in the Run trace, which plays the sum under the same names.
+  const names = flowStages("loop").map((stage) => stage.name);
+  assert.deepEqual(names, ["Request 1 · tool calls", "Request 2 · tool calls", "Request 3 · the answer"]);
+  assert.ok(names.every((name) => filmPhases("loop").includes(name)));
+  assert.deepEqual(Object.keys(loop.codeSteps), names);
   const said = (stage) => JSON.stringify(loop.codeSteps[stage]);
   // A request with calls runs the batch and asks again; it never reaches `return run`. The answer never runs a batch.
   for (const stage of ["Request 1 · tool calls", "Request 2 · tool calls"]) {
     assert.match(said(stage), /for call in calls:/);
     assert.doesNotMatch(said(stage), /run\.content, run\.reasoning|self\._commit\(run, \[response\.message\]\)/);
   }
-  for (const stage of ["Request 3 · the answer", "Request 1 · the answer"]) {
+  for (const stage of ["Request 3 · the answer"]) {
     assert.match(said(stage), /self\._commit\(run, \[response\.message\]\)/);
     assert.match(said(stage), /run\.content, run\.reasoning = response\.content, response\.reasoning",2/);
     assert.doesNotMatch(said(stage), /for call in calls:|self\._execute/);
@@ -397,4 +406,16 @@ test("no line of a code card carries two fold controls, whatever its lesson fold
     });
   }
   assert.ok(checked >= 10, checked);
+});
+
+test("a card the reader audits named shows the functions its figure plays, two at most where a lesson has sketches", () => {
+  const code = (id) => curriculum.lessons.find((item) => item.id === id).code.map((ref) => ref.split("::")[1]);
+  assert.deepEqual(code("stream"), ["_streamed"]);
+  assert.deepEqual(code("harness"), ["drive"]);
+  assert.deepEqual(code("subagents"), ["Subagents.spawn", "Subagents.wait", "Subagents.finished"]);
+  assert.deepEqual(code("indexes"), ["Chunk.indexed", "BM25Index.scores", "VectorIndex.scores", "fuse"]);
+  assert.deepEqual(code("self-edit"), ["Search.step", "Evaluator.run"]);
+  for (const id of ["workers", "ask", "switch"]) assert.equal(code(id).length, 2, id);
+  // The note over Search Indexes' code still names the function that writes the contexts, which the card leaves out.
+  assert.match(curriculum.lessons.find((item) => item.id === "indexes").codeAbout, /`contextualize`/);
 });

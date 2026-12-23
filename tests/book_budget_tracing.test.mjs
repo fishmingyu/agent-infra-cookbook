@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
+import { BUDGET_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -25,12 +25,12 @@ const atEnd = (id, name) => frames(id).filter((state) => state.stage === name).a
 const metric = (state, key) => state.metrics[key][0];
 const said = (id) => {
   const figure = flowMarkup(id);
-  return (key) => figure.match(new RegExp(`data-thing="${key}">([\\s\\S]*?)</div>`))[1]
+  return (key) => figure.match(new RegExp(`data-thing="${key}">([\\s\\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)`))[1]
     .replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 };
 const number = (text) => Number(text.replace(/,/g, "").match(/\d+/)[0]);
 
-test("the budget figure plays the example's ledger: its allowance, each request's reservation and what it spent", (t) => {
+test("the budget figure plays the example's ledger: each request's reservation, its state and what it reported", (t) => {
   const out = python(["-m", "examples.29_shared_budget"]);
   if (out === null) return t.skip("python3 is not installed");
   // ledger: <label> reserved <n>, <state> at <n>, one line for each request the ledger admitted, in order.
@@ -45,55 +45,44 @@ test("the budget figure plays the example's ledger: its allowance, each request'
   assert.match(out, /^unknown cost blocks otherwise affordable requests: True$/m);
 
   const thing = said("budget");
-  // The allowance is what is spent and still free once nothing is held.
-  assert.equal(number(thing("allowance")), spent + available);
-  const allowance = spent + available;
-  // Each run's reservation, its hold and what it spent are the example's rows, in the ledger's order.
-  const figure = [["pReserve", "pHeld", "pSpent"], ["aReserve", "aHeld", "aSpent"], ["bReserve", "bHeld", "bSpent"],
-    ["sReserve", "sHeld", "sSpent"]];
-  figure.forEach(([reserve, held, spentAs], n) => {
-    const row = rows[n];
-    assert.equal(thing(reserve), `reserve ${row.reserved}`, reserve);
-    assert.equal(thing(held), `${row.label} · ${row.reserved} reserved`, held);
-    assert.ok(thing(spentAs).startsWith(`${row.label} · ${row.spent} spent`), spentAs);
+  // The ledger's table holds the example's rows in its order: each label, what it reserved, and what it reported.
+  rows.forEach((row, n) => {
+    assert.deepEqual([thing(`r${n + 1}`), number(thing(`v${n + 1}`)), thing(`s${n + 1}s`), number(thing(`n${n + 1}`))],
+      [row.label, row.reserved, "settled", row.spent], row.label);
   });
-  // The last row was settled by the host, from the provider's records, and the stream had reported a lower bound.
-  assert.ok(thing("sSpent").endsWith("· host"));
-  assert.ok(thing("lost").includes(`${known} known`) && known < rows[3].spent);
-
+  // The last row was settled by the host, from the provider's records; the stream had reported a lower bound.
+  assert.equal(number(thing("n4u")), known);
+  assert.ok(known < rows[3].spent);
   const run = frames("budget");
-  // What is held, spent and free add up to the allowance at every step.
-  for (const state of run) {
-    assert.equal(Number(metric(state, "held")) + Number(metric(state, "spent")) + Number(metric(state, "free")),
-      allowance, state.caption);
-  }
-  // Child b is refused while child a's reservation is held: what is free is less than it asks for, and the
-  // refusal names it as agent/ext/evaluation/budget.py does ("cannot reserve <tokens> of <allowance> tokens").
-  const refused = run.find((state) => state.things.refused.show);
-  assert.ok(Number(metric(refused, "free")) < rows[2].reserved);
-  assert.equal(thing("refused"), `cannot reserve ${rows[2].reserved}`);
+  // One bar says what is spent, held and available, and the three add up to the allowance at every step.
+  const bar = (state) => {
+    const [key] = Object.keys(BUDGET_RUN.bars).filter((name) => state.things[name].show);
+    return thing(key).match(/\d+/g).map(Number);
+  };
+  for (const state of run) assert.equal(bar(state).reduce((a, b) => a + b), spent + available, state.caption);
+  // Child b is refused while child a's reservation is held: less is available than it asks for, no row is written
+  // for it, and the refusal is the runtime's ("cannot reserve <tokens> of <allowance> tokens").
+  const refused = run.find((state) => state.things.x1.show);
+  assert.ok(bar(refused)[2] < rows[2].reserved && !refused.things.r3.show, "a refused child sends nothing");
+  assert.match(thing("x1"), new RegExp(`cannot reserve ${rows[2].reserved} of ${spent + available} tokens$`));
   assert.match(read("agent/ext/evaluation/budget.py"), /f"cannot reserve \{tokens\} of \{self\.max_tokens\} tokens"/);
-  assert.ok(!refused.things.bHeld.show && !refused.things.bRequest.show, "a refused child sends nothing");
-  // Once child a's usage is recorded, the ledger reads as the example prints it, and child b is started again.
-  const settled = run.find((state) => state.things.aSpent.show);
-  assert.deepEqual([Number(metric(settled, "spent")), Number(metric(settled, "held"))], [afterA, heldA]);
-  assert.ok(run.indexOf(settled) < run.findIndex((state) => state.things.bReserve.show));
+  // Once child a's usage is recorded, the bar reads as the example prints it, and child b asks again after that.
+  const settled = run.find((state) => state.things.s2s.show);
+  assert.deepEqual(bar(settled).slice(0, 2), [afterA, heldA]);
+  assert.ok(run.indexOf(settled) < run.findIndex((state) => state.things.r3.show));
   // An unknown cost stops a request that would fit; the refusal is the runtime's own.
   const frozen = atEnd("budget", "Cost unknown");
-  assert.equal(metric(frozen, "admit"), "stopped");
-  assert.ok(Number(metric(frozen, "free")) >= number(thing("again")));
-  // The refusal is named as the rest of the page names it, and its sentence gives the runtime's own words.
-  assert.equal(thing("frozen"), "cost unknown");
-  const refusal = run.find((state) => state.things.frozen.show);
-  assert.match(refusal.caption, /“unresolved usage”/);
+  assert.equal(metric(frozen, "ledger"), "stopped");
+  assert.ok(bar(frozen)[2] >= rows[3].reserved);
+  assert.ok(thing("x2").startsWith("parent")
+    && thing("x2").endsWith("ConfigError: token scope has unresolved usage; reconcile it before another request"));
   assert.match(read("agent/ext/evaluation/budget.py"), /token scope has unresolved usage; reconcile it before another request/);
   // The host's settlement leaves the totals the example prints. The host settles from the provider's records, not by
   // hand, as the example's resolve() call does, and the stage says so.
   assert.match(read("examples/29_shared_budget.py"), /ledger\.resolve\(row\['id'\], row\['revision'\], 40, actor='host'/);
   const end = atEnd("budget", "The host settles");
-  assert.deepEqual([Number(metric(end, "spent")), Number(metric(end, "free")), Number(metric(end, "held"))],
-    [spent, available, 0]);
-  assert.ok(end.caption.includes(`${available} tokens`));
+  assert.deepEqual(bar(end), [spent, 0, available]);
+  assert.ok(end.caption.includes(`${available} available`) && metric(end, "ledger") === "admits");
 });
 
 test("the budget's notes say when the ledger refuses, and its numbers stay level two to a row on a phone", () => {
@@ -105,9 +94,9 @@ test("the budget's notes say when the ledger refuses, and its numbers stay level
   assert.match(concept, /recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused\.$/);
   assert.match(read("agent/ext/evaluation/budget.py"), /'overrun': max\(0, spent \+ held - self\.max_tokens\)/);
   assert.match(read("agent/ext/evaluation/budget.py"), /if tokens > state\['available'\] or state\['overrun'\]:/);
-  // A label short enough to share a phone's row; and there each name and value are two rows of the grid the numbers
+  // Labels short enough to share a phone's row; and there each name and value are two rows of the grid the numbers
   // share, so two in a row stand level under names of one line or two.
-  assert.ok(flowMarkup("budget").includes("<span>Reserved</span>"));
+  for (const label of ["Asks for", "The ledger"]) assert.ok(flowMarkup("budget").includes(`<span>${label}</span>`), label);
   assert.match(read("book/learn/tools-walkthrough.css"),
     /@media \(max-width: 600px\) \{\n[^}]*\}\n {2}\.flow-metric \{ grid-row: span 2; grid-template-rows: subgrid; \}/);
 });
@@ -121,25 +110,24 @@ test("the budget figure starts each hold before its request goes out, and says w
   const lesson = course.lessons.find((item) => item.id === "budget");
   assert.ok(lesson.code.includes("agent/ext/evaluation/budget.py::Reservation.start"));
   assert.ok(lesson.codeSteps.Reserve.includes("self.ledger._change(self, 'reserved', 'active')"));
-  // Every request the figure sends has its hold marked started first, in the ledger, and the first shows the step.
+  // Every row of the ledger reads active before it is settled or uncertain, and the first shows the step from
+  // reserved to active, as its request goes out; once started, a hold is never given back as unspent.
   const run = frames("budget");
-  const thing = said("budget");
-  for (const [active, request, label] of [["pActive", "pRequest", "parent · 120"], ["aActive", "aRequest", "child a · 520"],
-    ["bActive", "bRequest", "child b · 520"], ["sActive", "sRequest", "parent · 120"]]) {
-    assert.equal(thing(active), `${label} reserved · started`);
-    const sent = run.find((state) => state.things[request].show);
-    assert.ok(sent.things[active].show, `${request} goes out while ${active} is drawn`);
+  const first = (key) => run.findIndex((state) => state.things[key].show);
+  for (const n of [1, 2, 3, 4]) {
+    assert.ok(first(`s${n}a`) >= 0 && first(`s${n}a`) < first(n === 4 ? "s4u" : `s${n}s`), `row ${n}`);
+    assert.equal(first(`r${n}`), first(n === 1 ? "s1r" : `s${n}a`), `row ${n}`);
   }
-  assert.ok(run.findIndex((state) => state.things.pStart.show) < run.findIndex((state) => state.things.pActive.show));
+  assert.ok(first("s1r") < first("s1a"));
+  assert.match(run[first("s1a")].caption, /^Marked active as the request goes out, it can’t be given back\.$/);
   // Once new requests are stopped, the figure says why: the hold rests on an estimated input, as the observer reserves
-  // estimate(body) plus the cap sent, so the stream may have cost more and what reads as free may be spent.
-  const stopped = run.filter((state) => state.stage === "Cost unknown" && metric(state, "admit") === "stopped");
-  const why = /^The 20 in was only estimated, so the stream may have cost more than 120\.$/;
-  assert.ok(stopped.some((state) => why.test(state.caption)));
+  // estimate(body) plus the cap sent, so the stream may have cost more and what reads as available may be spent. The
+  // bar holds that reservation hatched in the warning's color.
+  const stopped = run.filter((state) => state.stage === "Cost unknown" && metric(state, "ledger") === "stopped");
+  assert.ok(stopped.some((state) => /^The 120 held rests on an estimate, so what is available may be spent\.$/.test(state.caption)));
   assert.match(source, /receipt = self\.reserve\(input_tokens \+ output, label=label/);
-  // Once started, a hold is never given back as unspent, the words the table under "One allowance" uses.
-  assert.ok(run.some((state) => /is not given back as unspent; only a known cost settles it/.test(state.caption)));
-  assert.ok(stopped.some((state) => state.metrics.free[1] === "warn" && /may already be spent/.test(state.caption)));
+  assert.ok(stopped.every((state) => state.things.b8.show));
+  assert.match(flowMarkup("budget"), /data-thing="b8"><div class="flow-budget is-uncertain"/);
   // The lead-in names the guessed output, and the notes say the ledger reaches one machine.
   assert.ok(lesson.concepts.some((item) => item.title === "One machine" && /SQLite/.test(item.text)));
   assert.match(read("book/learn/lead-ins.mjs"), /or a guessed cap when the request sets none/);
@@ -204,13 +192,14 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   assert.deepEqual([metric(end, "spans"), metric(end, "open")], ["6", "0"]);
   assert.equal(["runDone", "act1Done", "try1Done", "try2", "act2Done", "rerunDone"]
     .filter((key) => end.things[key].show).length, 6);
-  // The lead-in's table names the spans as the runtime does, and says which stages the example runs: the crash and
-  // the span marked interrupted are the test's, as the example's docstring says.
+  // The lead-in names the two kinds of span the figure's journal draws as a tree, under the names the runtime gives
+  // them, and leaves the tree to the figure: no table repeats it. The crash and the span marked interrupted are the
+  // test's, as the example's docstring says.
   const [, lead] = leadSections("tracing");
-  const body = lead.figure.slice(lead.figure.indexOf("<tbody>"));
-  const names = [...body.matchAll(/<tr><th[^>]*>([^<]+)<\/th>/g)].map(([, name]) => name.replace(/ \d$/, ""));
-  assert.deepEqual([...new Set(names)], [...new Set(spans.map(({ name }) => name))]);
-  assert.ok(lead.figure.includes(">interrupted<") && !out.includes("interrupted"));
+  assert.ok(!lead.figure && !leadIn("tracing", "before").includes("<table"));
+  assert.deepEqual([...lead.text.matchAll(/\*\*([a-z]+\.[a-z]+)\*\*/g)].map(([, name]) => name),
+    [...new Set(spans.map(({ name }) => name))].filter((name) => name !== parent.name));
+  assert.ok(thing("act1Done").endsWith(" · interrupted") && !out.includes("interrupted"));
   // After the figure, and not before it, a sentence names the stages the example plays and the test the crash
   // comes from: it kills the process, and the host marks the spans interrupted, as test_tracing.py's journal.recover
   // does. The host and the input it queues again are said before the figure.
@@ -486,14 +475,10 @@ test("the tracing figure's journal is the one the runtime saves across the resta
       [String(real.spans.length), String(real.open), real.input], name);
   }
   // The rerun's request is a new one under the second activation, so its attempts count from 1 again, as the
-  // sentence says; the lead-in's table lists the spans as the runtime leaves them.
+  // sentence says.
   const end = step["host marks interrupted"].spans;
   assert.deepEqual(end.at(-1), ["model.attempt", 4, "response", 1]);
   assert.match(first("rerun").caption, /its new request counts its attempts from 1\.$/);
-  const [, lead] = leadSections("tracing");
-  const rows = [...lead.figure.slice(lead.figure.indexOf("<tbody>")).matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
-    .map(([, row]) => [...row.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map(([, cell]) => cell.replace(/<[^>]+>/g, "")));
-  assert.deepEqual(rows, end.map(([, under, state], n) => [name(end, n), under === null ? "—" : name(end, under), state]));
 
   // The host's step changes the child journal and no span. On its frame the trace stands as the crash left it, no
   // worker stands in the worker's place, the reader is faded, and the input the reader holds goes from active to

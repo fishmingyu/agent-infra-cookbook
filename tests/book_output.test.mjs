@@ -221,7 +221,7 @@ test("the same request under three response formats: what is JSON, and what is t
     [{ json: false, schema: false }, { json: true, schema: false }, { json: true, schema: true }]);
   assert.equal(reportProblem(JSON.parse(FORMAT_ANSWERS[1].answer)), "total must be a number.");
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
-  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-ways-title"'));
+  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-decoding-title"'));
   assert.equal(formats.split('class="so-format"').length - 1, 3);
   assert.deepEqual([...formats.matchAll(/<li class="is-(met|unmet)">/g)].map((match) => match[1]),
     ["unmet", "unmet", "met", "unmet", "met", "met"]);
@@ -230,18 +230,14 @@ test("the same request under three response formats: what is JSON, and what is t
   assert.ok(formats.includes("json_object") && formats.includes("is a string where the schema asks for a number"));
 });
 
-test("the two ways stand side by side on the Loop's four parts, each marked where the schema is enforced", () => {
+test("the provider's way follows the formats, and Claude Code's way, through Tools, stands after the code", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   const end = leadIn("output", "end").replace(/\s+/g, " ");
-  const ways = markup.slice(markup.indexOf('id="so-ways-title"'), markup.indexOf('id="so-decoding-title"'));
-  // The map of the two ways comes right after the formats, before the two sections it is a map of, under their
-  // titles; strict mode is said to be asked for by the request and enforced by the provider. The line under the
-  // map's heading names the two ways by the part that does each, and says no more than the map draws: this
-  // runtime's own check, which the map has no part for, is said under In this cookbook.
-  assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
-  assert.ok(ways.includes(">Where a schema is enforced</h2>"));
-  assert.ok(ways.includes('class="so-subtitle">At the provider as the model writes, or in Tools when the answer comes '
-    + "as a tool call</p>"));
+  // No map of the two ways stands between the formats and Constrained decoding: the decoding figure plays the
+  // provider's way and the tool call's figure, after the code, plays the way through Tools. Strict mode is said to
+  // be asked for by the request and enforced by the provider.
+  assert.ok(!markup.includes("Where a schema is enforced") && !markup.includes("so-ways"));
+  assert.ok(markup.indexOf('id="so-decoding-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
   // The runtime's own check, In this cookbook, comes straight after the provider's way and is the page's last section
@@ -269,24 +265,9 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   const tooled = end.slice(end.indexOf('id="so-tool-title"'));
   assert.ok(end.indexOf('id="so-tool-title"') > 0);
   assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This runtime has no such tool"));
-  assert.ok(tooled.includes("takes the second way on the map above"));
+  assert.ok(tooled.includes("enforces a schema in Tools, not at the provider"));
   assert.ok(tooled.includes(">In Claude Code: A Total Sent as a String Goes Back for Another Try<"));
   assert.ok(tooled.includes("<code>tool_use</code> block, its arguments in <code>input</code>"));
-  const [decoding, tool] = ways.split('class="sf-side"').slice(1);
-  assert.ok(decoding.startsWith("><h4>Constrained decoding</h4>") && tool.startsWith("><h4>Answer via a tool call</h4>"));
-  for (const title of ["Constrained decoding", "Answer via a tool call"])
-    assert.ok((markup + end).includes(`-title">${title}</h2>`), `${title} is a section below`);
-  const spots = (side) => [...side.matchAll(/class="sf-spot( is-\w+)?"[^>]*>(?:<span class="sf-part[^"]*">(?:<svg[^]*?<\/svg>)?([^<]+)<\/span>)(?:<small>([^<]+)<\/small>)?/g)]
-    .map(([, state = "", name, does = ""]) => [name, state.trim(), does]);
-  // The same four parts in the same places. The model enforces the schema in one, Tools in the other; the first
-  // does without Tools.
-  assert.deepEqual(spots(decoding), [["Loop", "", ""], ["Tools", "is-idle", ""], ["Model Client", "", ""], ["Model", "is-on", "filters tokens"]]);
-  assert.deepEqual(spots(tool), [["Loop", "", ""], ["Tools", "is-on", "validates the call"], ["Model Client", "", ""], ["Model", "", ""]]);
-  const lines = (side) => [...side.matchAll(/<small style[^>]*>([^<]+)<\/small>/g)].map((match) => match[1]);
-  assert.deepEqual(lines(decoding), ["request", "response"]);
-  // Only the way through Tools has a line back for an answer that failed.
-  assert.deepEqual(lines(tool), ["tool call", "error", "request", "response"]);
-  assert.ok(!/<p(?:>| (?!class="so-subtitle"))/.test(ways), "no sentence: the pictures and the line beside the heading say it");
 });
 
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {

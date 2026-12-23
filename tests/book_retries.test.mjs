@@ -7,22 +7,33 @@ import test from "node:test";
 import { ANSWERS, DEFAULT_MAX_RETRIES, DRAW, INITIAL_RETRY_DELAY, MAX_RETRY_AFTER, MAX_RETRY_DELAY, NEXT, backoff, shouldRetry }
   from "../book/learn/film-retries.mjs";
 import { events } from "../book/learn/films.mjs";
+import { RETRY_ROWS, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { MARKS } from "../book/learn/marks.mjs";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const client = read("agent/model/client.py");
 const example = read("examples/54_retries.py");
 const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = course.lessons.find(item => item.id === "retries");
-const diagram = lessonDiagrams.retries;
-const cell = id => diagram.cells.find(item => item.id === id);
-const end = id => cell(id).column + cell(id).span;
-const frames = diagram.stages.flatMap(stage => stage.frames);
-const final = lessonDiagramState("retries", Infinity).cells;
+// The figure's frames in order, each with its stage's name.
+const frames = flowStages("retries").flatMap((stage, s) =>
+  Array.from({ length: stage.frames }, (_, f) => ({ stage: stage.name, ...flowState("retries", s, f) })));
+const metric = (frame, id) => [].concat(frame.metrics[id])[0];
+// A row as the page shows it: its lines' text, one under the other.
+const text = key => RETRY_ROWS[key].lines.map(line => [].concat(line)[0]);
+const shownAt = key => frames.findIndex(frame => frame.things[key].show);
+const printed = (() => {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.54_retries"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 30000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+})();
+const skip = { skip: printed === null && "python3 is not installed" };
 
 test("the figure and the film use the client's own numbers and its rule for what is sent again", () => {
   const constant = name => Number(client.match(new RegExp(`^${name} = ([\\d.]+)`, "m"))[1]);
@@ -64,66 +75,89 @@ test("the table marks a status as sent again exactly when the client's rule retr
   assert.match(lesson.concepts[0].text, new RegExp(`over ${MAX_RETRY_AFTER} s`));
 });
 
-test("the figure plays the example's answers, one attempt each, in order", () => {
-  const answers = [...example.matchAll(/^\s+\((\d{3}), (\{[^}]*\})/gm)].map(([, status, headers]) => [Number(status), headers]);
-  assert.deepEqual(answers.map(([status]) => status), [429, 503, 200, 400, 503]);
-  // The 429 names the wait the page draws, 2 s, in the header the page shows.
-  assert.match(answers[0][1], new RegExp(`"retry-after": "${ANSWERS[0].retryAfter}"`));
-  assert.match(answers[4][1], /"x-should-retry": "false"/);
-  const attempts = diagram.cells.filter(item => item.id.startsWith("attempt-")).sort((a, b) => a.column - b.column);
-  assert.deepEqual(attempts.map(item => final[item.id].status), ["429", "503", "200", "400"]);
-  assert.deepEqual([...ANSWERS, NEXT].map(answer => String(answer.status)), ["429", "503", "200", "400"]);
-  // Each part of the runtime carries its mark; every sentence marks its focus; the clock stays on the axis.
-  for (const { part } of diagram.rows) if (part) assert.ok(MARKS[part], part);
-  for (const frame of frames) {
-    assert.match(frame.caption, /\*\*.+\*\*/);
-    assert.ok(frame.time >= 0 && frame.time <= diagram.columns);
-    for (const id of Object.keys(frame.changes)) assert.ok(cell(id), id);
-    for (const move of frame.transfers) assert.ok(cell(move.from) && cell(move.to), move.from);
+test("the figure shows each line the example's server answers and its client logs, as they arrive", skip, () => {
+  const lines = printed.split("\n").map(line => line.trim());
+  const answered = lines.filter(line => line.startsWith("request "));
+  // Request 1 is sent three times, byte for byte: the server counts a retry only when the body is the one before.
+  assert.deepEqual(answered.map(line => line.match(/^request (\d), attempt (\d)/).slice(1).join(".")),
+    ["1.1", "1.2", "1.3", "2.1", "3.1"]);
+  assert.deepEqual(text("a2"), text("a1"));
+  assert.deepEqual(text("a3"), text("a1"));
+  assert.deepEqual([RETRY_ROWS.a2.tag, RETRY_ROWS.a3.tag], ["same bytes", "same bytes"]);
+  // Each question is the user's line of its request, as the example asks it.
+  const asked = lines.filter(line => line.startsWith("you: ")).map(line => line.slice(5));
+  assert.deepEqual([text("a1")[1], text("c1")[1]], asked.map(question => `user: ${question}`));
+  // Each answer's status, and the headers the client reads, as the server sent them.
+  const status = line => line.replace(/^request \d, attempt \d( after [\d.]+ s)?: /, "").split(", ");
+  assert.deepEqual(text("r429"), status(answered[0]));
+  assert.deepEqual(text("r503"), status(answered[1]));
+  assert.deepEqual(text("r200")[0], status(answered[2])[0]);
+  assert.deepEqual(text("r400"), status(answered[3]));
+  assert.deepEqual(text("r503x"), status(answered[4]));
+  assert.deepEqual(RETRY_ROWS.r429.lines.concat(RETRY_ROWS.r503.lines, RETRY_ROWS.r400.lines, RETRY_ROWS.r503x.lines)
+    .filter(Array.isArray).map(([line, tone]) => [line.slice(0, 3), tone]),
+    [["429", "warn"], ["503", "warn"], ["400", "bad"], ["503", "bad"]]);
+  // The reply's tool call is the one the example scripts, which the loop then runs.
+  assert.match(example, /"function": \{"name": "read_receipts", "arguments": json\.dumps\(\{"month": "July"\}\)\}/);
+  assert.equal(text("r200")[1], 'tool call: read_receipts {"month": "July"}');
+  assert.ok(lines.includes("loop: read_receipts(month='July') -> 3 receipts"));
+  // The client's log lines; the backoff is drawn at random, and the figure draws the Run trace's draw.
+  const logged = lines.filter(line => line.startsWith("client: ")).map(line => line.slice(8));
+  assert.deepEqual(text("w1"), [logged[0]]);
+  const drawn = backoff(1, undefined, DRAW).toFixed(1);
+  assert.equal(text("w2")[0], logged[1].replace(/retrying in [\d.]+s/, `retrying in ${drawn}s`));
+  assert.ok(Number(logged[1].match(/retrying in ([\d.]+)s/)[1]) >= 0.7 && Number(drawn) <= 1);
+  // Request 2 carries the tool's result, as the history the run stopped with does; each stop is the line printed.
+  assert.equal(text("b1")[1], lines.find(line => line.startsWith("history: ")).slice(9));
+  assert.deepEqual([text("x1")[0], text("x2")[0]], lines.filter(line => line.startsWith("stopped: ")));
+});
+
+test("the client's sleeps add up beside the rows: 2 s that retry-after names, then a backoff, 2.9 s in all", () => {
+  // A row arrives as the line into the client lands; the wire is the client's.
+  const markup = flowMarkup("retries");
+  assert.match(markup, /data-part="wire"/);
+  const slept = frames.map(frame => metric(frame, "slept"));
+  const first = shownAt("w1"), second = shownAt("w2");
+  assert.ok(first > 0 && second > first);
+  assert.ok(slept.slice(0, first).every(value => value === "0 s" || value === undefined), slept.join());
+  assert.equal(slept[first], `${backoff(0, ANSWERS[0].retryAfter, DRAW).toFixed(1)} s`);
+  assert.equal(slept[second], `${(backoff(0, ANSWERS[0].retryAfter, DRAW) + backoff(1, undefined, DRAW)).toFixed(1)} s`);
+  assert.equal(slept[second], "2.9 s");
+  assert.ok(slept.slice(second).every(value => value === "2.9 s"));
+  // The client sleeps after the 429 and the 503 only: each sleep's row comes right after its answer's.
+  assert.equal(first, shownAt("r429") + 1);
+  assert.equal(second, shownAt("r503") + 1);
+  // One attempt at a time, the third the last of request 1; requests 2 and 3 go out once.
+  assert.deepEqual(["a1", "a2", "a3", "b1", "c1"].map(key => metric(frames[shownAt(key)], "attempt")),
+    ["1 of 3", "2 of 3", "3 of 3", "1 of 3", "1 of 3"]);
+  assert.equal(DEFAULT_MAX_RETRIES + 1, 3);
+});
+
+test("the loop waits through request 1's failures for its one reply; a 400 and x-should-retry: false reach it", () => {
+  const loop = frames.map(frame => metric(frame, "loop"));
+  const replied = loop.indexOf("one reply");
+  assert.equal(replied, shownAt("r200") + 1);
+  assert.ok(loop.slice(0, replied).every(value => value === "waiting"));
+  // The client returns the reply up the line to the loop, and the failures never cross it.
+  for (const [index, frame] of frames.entries()) {
+    const up = frame.active.includes("reply") || frame.active.includes("error");
+    assert.equal(up, [replied, shownAt("x1"), shownAt("x2")].includes(index), `${index}: ${frame.caption}`);
   }
-  assert.match(lessonDiagramMarkup("retries"), /class="flow-scrubber"/);
-  for (const stage of Object.keys(lesson.codeSteps)) assert.ok(diagram.stages.some(item => item.name === stage), stage);
-});
-
-test("the client waits exactly what retry-after says, then backs off from a 503, and sends one request three times", () => {
-  // After the 429 the client sleeps the 2 s retry-after names, and sends attempt 2 the moment it ends.
-  assert.equal(ANSWERS[0].retryAfter, 2);
-  assert.deepEqual([cell("wait-retry-after").column, cell("wait-retry-after").span, cell("attempt-2").column],
-    [end("attempt-1"), backoff(0, 2, DRAW), end("wait-retry-after")]);
-  // The 503 names no wait: the second retry backs off 0.5 s doubled once, drawn at its longest, and says so.
-  assert.deepEqual([cell("wait-backoff").column, cell("wait-backoff").span, cell("attempt-3").column],
-    [end("attempt-2"), backoff(1, undefined, 0), end("wait-backoff")]);
-  assert.equal(final["wait-backoff"].status, "≤1 s");
-  // Two retries and three attempts; the loop waits through all of them for its one reply.
-  assert.equal(diagram.cells.filter(item => item.id.startsWith("wait-")).length, DEFAULT_MAX_RETRIES);
-  assert.equal(end("loop-request-1"), end("attempt-3"));
-  // The failures stay in the client: nothing reaches the loop before the reply.
-  const toLoop = frames.flatMap((frame, index) => frame.transfers.filter(move => move.to.startsWith("loop-")).map(move => [index, move]));
-  assert.deepEqual(toLoop.map(([, move]) => [move.from, move.to]), [["attempt-3", "loop-request-1"], ["attempt-4", "loop-request-2"]]);
-  const replied = toLoop[0][0];
-  for (const state of frames.slice(0, replied).map((_, index) => lessonDiagramState("retries", index).cells))
-    assert.equal(state["loop-request-1"].status, "Waiting");
-  assert.deepEqual([final["loop-request-1"].status, final["loop-request-1"].tone], ["Reply", "ok"]);
-});
-
-test("the note under the figure says how long it draws each attempt, as the figure and the film draw them", () => {
-  const note = lesson.resources.find(block => block.kind === "diagram").note;
-  assert.match(note, /^Only the \*\*waits\*\* are to scale\./);
-  assert.match(note, /draws each answer \*\*one or two seconds\*\* wide/);
-  const drawn = ["attempt-1", "attempt-2", "attempt-3", "attempt-4"].map(id => [final[id].status, cell(id).span]);
-  assert.deepEqual(drawn, [["429", 1], ["503", 1], ["200", 2], ["400", 2]]);
-  assert.deepEqual([...ANSWERS, NEXT].map(answer => [String(answer.status), answer.time]), drawn);
-});
-
-test("a 400 is not sent again: no wait follows it, and its error reaches the loop", () => {
-  assert.equal(shouldRetry(NEXT.status), false);
-  assert.equal(cell("attempt-4").column, cell("loop-request-2").column);
-  assert.equal(end("attempt-4"), end("loop-request-2"));
-  // The client sleeps only inside request 1.
-  for (const wait of diagram.cells.filter(item => item.row === 1)) assert.ok(wait.column + wait.span <= cell("attempt-4").column);
-  assert.deepEqual([final["attempt-4"].status, final["attempt-4"].tone], ["400", "bad"]);
-  assert.deepEqual([final["loop-request-2"].status, final["loop-request-2"].tone], ["Error", "bad"]);
-  assert.equal(frames.at(-1).time, diagram.columns);
+  // Neither error is sent again: the next row after each is the loop's stop, under no wait.
+  for (const [answer, stop, status, header] of [["r400", "x1", 400, undefined], ["r503x", "x2", 503, "false"]]) {
+    assert.equal(shouldRetry(status, header), false, answer);
+    assert.equal(shownAt(stop), shownAt(answer) + 1);
+    assert.equal(frames[shownAt(stop)].things[stop].is, "is-stopped");
+    assert.match(metric(frames[shownAt(stop)], "loop"), new RegExp(`^stopped: HTTP ${status}$`));
+  }
+  assert.equal(shouldRetry(503), true);
+  // The figure is a flow figure now; no lesson diagram or note under it stands for it.
+  assert.equal(lessonDiagrams.retries, undefined);
+  assert.deepEqual(lesson.resources.filter(block => ["diagram", "flow"].includes(block.kind)), [{ kind: "flow" }]);
+  for (const stage of Object.keys(lesson.codeSteps)) assert.ok(frames.some(frame => frame.stage === stage), stage);
+  assert.deepEqual([...new Set(frames.map(frame => frame.stage))],
+    ["Retry-After", "Backoff", "Reply", "Not retried", "x-should-retry"]);
+  for (const frame of frames) assert.ok(frame.caption.length <= 72 && frame.caption.endsWith("."), frame.caption);
 });
 
 test("the film spends at most max_retries retries, waits as the client does, and stops on the first 400", () => {
@@ -191,9 +225,9 @@ print(json.dumps(out))
 test("the Retries lesson says why a timeout leaves a write unknown, and the three ways that make a repeat safe", () => {
   assert.deepEqual(leadSections("retries").map(section => section.title),
     ["Sent again, run twice", "A write made safe to repeat"]);
-  // They stand at the lesson's end, after its idea to keep: the retries come first, and the writes after them.
-  assert.equal(leadIn("retries", "before") + leadIn("retries", "after"), "");
-  const markup = leadIn("retries", "end");
+  // They stand under Go deeper, after its idea to keep: the retries come first, and the writes after them.
+  assert.equal(leadIn("retries", "before") + leadIn("retries", "after") + leadIn("retries", "end"), "");
+  const markup = leadIn("retries", "deeper");
   // The lesson's own words: what the client does, and its limit, as the table above them gives it.
   assert.match(markup, new RegExp(`this client, at most ${["once", "twice"][DEFAULT_MAX_RETRIES - 1]}`));
   // The three ways, and where the third's SQL forms are: the chapter, which holds the three statements run below.

@@ -94,7 +94,7 @@ test("a null agent scores nothing however many checks it meets, and the table sa
   // them.
   assert.ok(!lesson.resources.some((item) => item.title === "Before you trust a headline score"));
   const checklist = leadSections("final-state").find((section) => section.title === "Before you trust a headline score");
-  assert.ok(leadIn("final-state", "end").includes("Before you trust a headline score"));
+  assert.ok(leadIn("final-state", "deeper").includes("Before you trust a headline score"));
   const rows = [...checklist.figure.split("<tbody>")[1].matchAll(/<tr><th[^>]*>([^<]+)<\/th>(.*?)<\/tr>/g)]
     .map(([, ask, cells]) => [ask, cells.replace(/<[^>]+>/g, " ")]);
   assert.deepEqual(rows.map(([ask]) => ask), ["How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?"]);
@@ -105,7 +105,7 @@ test("a null agent scores nothing however many checks it meets, and the table sa
       + String.raw`counting the six trials as independent, from 61% to 100%\.`));
   // The interval counted by task is named in the example's words, here and for the source's standard error alike.
   assert.ok(row("what interval?").includes("about 0.11, counting each task once (Hugging Face)"));
-  assert.ok(!/clustered|as the sample/.test(leadIn("final-state", "end")));
+  assert.ok(!/clustered|as the sample/.test(leadIn("final-state", "deeper")));
   // The gloss is the example's own: wilson() gives the rates the trials leave plausible.
   assert.match(readFileSync(new URL("../examples/65_final_state.py", import.meta.url), "utf8"),
     /The 95% Wilson interval of a pass rate: the rates that `passed` of `n` independent trials leave plausible\./);

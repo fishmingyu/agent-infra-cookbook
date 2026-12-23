@@ -7,18 +7,32 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events } from "../book/learn/films.mjs";
-import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { flowMarkup, flowStages, flowState, flowTimeline, STEERING_RUN } from "../book/learn/flow.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = course.lessons.find((item) => item.id === "steering");
-const diagram = lessonDiagrams.steering;
-const frames = diagram.stages.flatMap((stage) => stage.frames);
-const states = frames.map((_, index) => lessonDiagramState("steering", index));
-const cell = (id) => diagram.cells.find((item) => item.id === id);
-const end = (id) => cell(id).column + cell(id).span;
+const plan = flowTimeline("steering");
+const states = Array.from({ length: plan.end + 1 }, (_, to) => {
+  const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+  return flowState("steering", stage, to - plan.offsets[stage]);
+});
+// What each thing of the wide figure says: a row's role and its lines joined, or a cell's text.
+const said = Object.fromEntries(flowMarkup("steering").split('data-thing="').slice(1).map((chunk) => {
+  const key = chunk.slice(0, chunk.indexOf('"'));
+  const html = chunk.slice(chunk.indexOf(">") + 1).split('<div class="flow-thing"')[0];
+  const role = html.match(/class="player-chip[^"]*">([^<]+)</)?.[1];
+  const spans = html.match(/class="flow-said-lines">((?:<span>[^<]*<\/span>)*)/)?.[1] ?? "";
+  const lines = [...spans.matchAll(/<span>([^<]*)<\/span>/g)].map(([, line]) => line.replaceAll("&quot;", '"'));
+  return [key, role ? [role, lines.join(" "), lines] : [html.replace(/<[^>]+>/g, "")]];
+}));
+// The state cell each journal row shows in a frame, by the row: the cells are named for their state and row.
+const STATE = { queued: "queued", selected: "selected", done: "delivered" };
+const journalIn = (state) => Object.fromEntries(Object.entries(state.things)
+  .filter(([key, thing]) => thing.show && /^(queued|selected|done)\d$/.test(key))
+  .map(([key]) => [STEERING_RUN.inputs[key.at(-1)][0], STATE[key.slice(0, -1)]]));
+const first = (key) => states.findIndex((state) => state.things[key].show);
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
 function python(args) {
@@ -51,32 +65,125 @@ test("the runtime selects steering only before a request, and steering then one 
   assert.match(inputs, /def enqueue\(self, request_id, text, \*, mode='follow_up'\)/);
 });
 
-test("the figure delivers the steering only once the batch is recorded, and the follow-up after the final answer", () => {
-  // The steering waits on its line from when it was typed, during read_a, until the batch ends with read_b.
-  assert.ok(cell("steer").column > cell("read-a").column && cell("steer").column < end("read-a"));
-  assert.equal(end("steer"), end("read-b"));
-  assert.equal(cell("request-2").column, end("read-b"));
-  // The follow-up waits until request 2 has answered, and request 3 is its own.
-  assert.equal(end("follow"), end("request-2"));
-  assert.equal(cell("request-3").column, end("request-2"));
-  const delivered = (id) => states.findIndex((state) => state.cells[id].status === "Delivered");
-  const steer = delivered("steer"), follow = delivered("follow");
-  for (const state of states.slice(0, steer)) {
-    assert.notEqual(state.cells["read-b"].status, "Recorded", "the batch is recorded only when the steering joins");
-    assert.equal(state.cells["request-2"].tone, "idle");
+test("the figure adds the steering to Context after both tool results, and the follow-up after the answer", () => {
+  // Context's rows are request 3's messages and its answer; each request sends the rows so far, lit as it goes.
+  const rows = STEERING_RUN.context.map((_, i) => `c${i}`);
+  const requests = states.flatMap((state, frame) => (state.active.includes("request") ? [frame] : []));
+  assert.equal(requests.length, 3);
+  requests.forEach((frame, n) => {
+    assert.deepEqual(rows.filter((key) => states[frame].things[key].show), rows.slice(0, STEERING_RUN.sent[n]));
+    assert.deepEqual(rows.filter((key) => states[frame].active.includes(key)), rows.slice(0, STEERING_RUN.sent[n]));
+    assert.deepEqual(states[frame].metrics.requests, [String(n + 1)]);
+  });
+  // The steering lands only after both tool results, marked as new, as the journal gives it to the Loop: never while
+  // the batch runs, and before request 2.
+  const [toolA, toolB, steer, answer, follow] = [2, 3, 4, 5, 6].map((n) => first(`c${n}`));
+  assert.deepEqual([said.c2[0], said.c3[0], said.c4[0]], ["tool", "tool", "user"]);
+  assert.ok(toolA === toolB && toolB < steer && steer < requests[1]);
+  assert.equal(states[steer].things.c4.is, "is-new");
+  assert.ok(states[steer].active.includes("input") && states[steer].things.selected1.show);
+  // While the batch runs, both inputs are queued in the journal and Context holds nothing of them.
+  const typed = first("queued1");
+  assert.ok(typed > first("c1") && typed < toolA && first("queued2") < toolA);
+  for (const state of states.slice(typed, steer)) assert.ok(!state.things.c4.show && state.things.queued1.show);
+  // The follow-up waits for the final answer, and only request 3 sends it.
+  assert.ok(answer > requests[1] && follow > answer && follow < requests[2]);
+  for (const state of states.slice(first("queued2"), follow)) assert.ok(state.things.queued2.show);
+  assert.equal(states.at(-1).metrics.queued[0], "0");
+  // Stage names are the code card's steps.
+  assert.deepEqual(flowStages("steering").map((stage) => stage.name), Object.keys(lesson.codeSteps));
+});
+
+// Example 38 as it runs, its messages and its journal: each request's messages, as the figure writes a message
+// (a reply's calls as "Tool calls: " and their names), its reply, and the journal's states as it was sent; then the
+// journal's rows once the run is over.
+const SPY = `
+import importlib, json
+import examples._offline as offline
+from agent.ext.long_running import inputs
+journals, requests, ends = [], [], []
+opened = inputs.InputJournal.__init__
+def opening(self, *args, **kwargs):
+    opened(self, *args, **kwargs)
+    journals.append(self)
+inputs.InputJournal.__init__ = opening
+ran = inputs.InputJournal.run
+def running(self, agent, **options):
+    result = ran(self, agent, **options)
+    ends.append([[e['request'], e['mode'], e['prompt'], e['state']] for e in self.entries()])
+    return result
+inputs.InputJournal.run = running
+def said(message):
+    calls = message.get('tool_calls') or []
+    names = ', '.join(c['function']['name'] for c in calls)
+    return [message['role'], f'Tool calls: {names}' if calls else message['content']]
+chat = offline.interactive_chat
+def spied(order):
+    answer = chat(order)
+    def reply(messages, **options):
+        out = answer(messages, **options)
+        requests.append({'messages': [said(m) for m in messages],
+                         'reply': said(json.loads(out)['choices'][0]['message']),
+                         'states': {e['request']: e['state'] for e in journals[-1].entries()}})
+        return out
+    return reply
+example = importlib.import_module('examples.38_interactive_inputs')
+example.interactive_chat = spied
+example.main()
+print(json.dumps({'requests': requests, 'entries': ends[0]}))
+`;
+
+test("the figure's messages and journal are example 38's, request by request",
+  { skip: python(["--version"]) === null }, () => {
+  const real = JSON.parse(python(["-c", SPY]).trim().split("\n").at(-1));
+  const last = real.requests.at(-1);
+  // Context is request 3's messages and its answer; request 1 sends the first of them, request 2 the first five.
+  assert.deepEqual(STEERING_RUN.context, [...last.messages, last.reply]);
+  assert.deepEqual(STEERING_RUN.sent, real.requests.map(({ messages }) => messages.length));
+  real.requests.forEach(({ messages }, n) =>
+    assert.deepEqual(messages, STEERING_RUN.context.slice(0, messages.length), `request ${n + 1}`));
+  // The rows the figure draws are those messages, broken at spaces into lines of at most 52 characters.
+  STEERING_RUN.context.forEach(([role, text], i) => {
+    assert.deepEqual(said[`c${i}`].slice(0, 2), [role, text]);
+    assert.ok(said[`c${i}`][2].every((line) => line.length <= 52));
+  });
+  // The journal's rows are the example's, with its states as each request was sent, and at the end.
+  assert.deepEqual(STEERING_RUN.inputs, real.entries.map((entry) => entry.slice(0, 3)));
+  const sends = states.flatMap((state, frame) => (state.active.includes("request") ? [frame] : []));
+  sends.forEach((frame, n) => assert.deepEqual(journalIn(states[frame]), real.requests[n].states, `request ${n + 1}`));
+  assert.deepEqual(journalIn(states.at(-1)),
+    Object.fromEntries(real.entries.map(([request, , , state]) => [request, state])));
+  for (const [key, [text]] of Object.entries(said)) if (/^(queued|selected|done)\d$/.test(key))
+    assert.equal(text, STATE[key.slice(0, -1)], key);
+});
+
+test("each frame of the figure says what it shows in one plain sentence", () => {
+  const captions = states.map((state) => state.caption);
+  assert.deepEqual(captions, [
+    "Loop sends request 1, your first message, to the model.",
+    "The model calls read_a and read_b: one batch of two calls.",
+    "Tools runs read_a, the first call of the batch.",
+    "You steer while it runs: the app saves your message, queued.",
+    "You queue a follow-up too, for after the answer.",
+    "Tools runs read_b next: nothing joins in the middle of a batch.",
+    "Both results come back, and the batch is added whole.",
+    "Only now does the journal give the Loop your steering.",
+    "Request 2 sends it last, after both tool results.",
+    "The model answers briefly, as you asked: Brief answer: A + B.",
+    "The journal sees your steering in the history: delivered.",
+    "With no steering waiting, it gives the Loop the follow-up.",
+    "Request 3 sends it, after the answer it asks about.",
+    "The model answers the follow-up: Summary: A + B.",
+    "Nothing is queued, so the run ends; each input went once.",
+  ]);
+  for (const caption of captions) {
+    assert.ok(caption.length <= 72, caption);
+    assert.match(caption, /^[A-Z][^*]*\.$/);
   }
-  assert.equal(states[steer].cells["read-b"].status, "Recorded");
-  assert.equal(states[steer].time, end("read-b"));
-  assert.deepEqual(states[steer].transfers.map(({ from, to }) => [from, to]), [["steer", "request-2"]]);
-  // The follow-up still waits while request 2 runs, and goes only after its final answer.
-  for (const state of states.slice(steer, follow)) assert.equal(state.cells.follow.status, "Queued");
-  assert.equal(states[follow - 1].cells["request-2"].status, "Answered");
-  assert.equal(states[follow].time, end("request-2"));
-  assert.deepEqual(states[follow].transfers.map(({ from, to }) => [from, to]), [["follow", "request-3"]]);
-  // One input per request: no frame delivers two, and each goes to a request of its own.
-  const deliveries = states.flatMap((state) => state.transfers.map(({ to }) => to));
-  assert.deepEqual(deliveries, ["request-2", "request-3"]);
-  assert.deepEqual(diagram.stages.map((stage) => stage.name), Object.keys(lesson.codeSteps));
+  // The figure replaces the schedule the lesson had, and keeps its note on the third input under it.
+  const block = lesson.resources.find((item) => item.kind === "flow");
+  assert.match(block.note, /^A third input, an \*\*interrupt\*\*, cancels the run instead\./);
+  assert.ok(!lesson.resources.some((item) => item.kind === "diagram"));
 });
 
 test("the requests to scale end with the input each one delivers", () => {

@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ALLOWANCE, CHILDREN, REQUESTS } from "../book/learn/film-evolve.mjs";
-import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { EVOLVE_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { events } from "../book/learn/films.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
@@ -12,11 +11,52 @@ import { emphasis, plain } from "../book/learn/text.mjs";
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = course.lessons.find((item) => item.id === "evolve");
 const block = (kind, title) => lesson.resources.find((item) => item.kind === kind && (!title || item.title.startsWith(title)));
-const spec = lessonDiagrams.evolve;
-const frames = spec.stages.flatMap((stage) => stage.frames);
-const at = (words) => lessonDiagramState("evolve", frames.findIndex((frame) => frame.caption.includes(words))).cells;
-const end = lessonDiagramState("evolve", Infinity).cells;
+// Every frame of the figure, in order, as the timeline plays them.
+const run = flowStages("evolve").flatMap((stage, s) =>
+  [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("evolve", s, frame) })));
+const captions = run.map((state) => state.caption);
 const total = (pairs) => pairs.reduce((sum, [sent, diff]) => sum + sent + diff, 0);
+const share = (over, under) => `${(Math.round(over / under * 1000) / 10).toFixed(1)}%`;
+const sum = (list) => list.reduce((all, n) => all + n, 0);
+const everyone = [EVOLVE_RUN.seed, ...EVOLVE_RUN.candidates];
+const candidate = (id) => everyone.find((each) => each.id === id);
+
+// What the figure draws of a thing, face by face: the text a reader sees, with a line break where it wraps, and the
+// part of it marked as changed.
+const figure = flowMarkup("evolve");
+const decode = (text) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/&amp;/g, "&");
+function read(html) {
+  let text = "", mark = "", depth = 0;
+  for (const [, tag, words] of html.matchAll(/(<[^>]+>)|([^<]+)/g)) {
+    if (words !== undefined) {
+      text += decode(words);
+      if (depth) mark += decode(words);
+    } else if (tag === "<br>") text += "\n";
+    else if (tag.startsWith('<span class="is-changed"')) depth = 1;
+    else if (depth && tag.startsWith("</")) depth--;
+    else if (depth) depth++;
+  }
+  return { text, mark };
+}
+// A thing's markup, to the end of the element that holds it.
+const thingHtml = (key) => {
+  const open = `data-thing="${key}">`, start = figure.indexOf(open) + open.length;
+  let depth = 1;
+  for (const tag of figure.slice(start).matchAll(/<(\/?)div\b/g)) {
+    depth += tag[1] ? -1 : 1;
+    if (!depth) return figure.slice(start, start + tag.index);
+  }
+  throw new Error(key);
+};
+const faces = (key) => thingHtml(key).split('<span class="flow-face">').slice(1)
+  .map((html) => ({ ...read(html), html }));
+// The words of a row, cell by cell.
+const cellsOf = (html) => [...html.matchAll(/<span[^>]*>(.*?)<\/span>/gs)].map(([, inner]) => read(inner).text.trim());
+// The face a frame shows of a thing, by its `face-<n>` class.
+const faceAt = (state, key) => faces(key)[Number(state.things[key].is.match(/\bface-(\d+)\b/)[1])];
+const box = (part) => figure.match(new RegExp(`data-part="${part}"\\s+style="left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;`
+  + "height:(\\d+)px")).slice(1).map(Number);
 
 test("the page says what is evolved and how it is scored before anything is evolved", () => {
   // The task and its score, then the rule the model may change: the figure's first sentence names first fit, and
@@ -29,25 +69,27 @@ test("the page says what is evolved and how it is scored before anything is evol
   assert.doesNotMatch(task.text, /over 10 MB/);
   assert.match(rule.sub, /the evolve block/);
   assert.match(rule.text, /\*\*first fit\*\*/);
-  assert.match(frames[0].caption, /\*\*first fit\*\*/);
+  assert.match(captions[0], /first fit/);
   // The score is the bound over the uploads, never the other way: the seed's 388 over 420 is the archive's first
   // 92.4%, and c5's 388 over 416 the specimen's 93.3%.
   const cells = [...task.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th><td[^>]*><span>([^<]+)<\/span><\/td><td[^>]*><span>([^<]+)<\/span>/g)]
     .map((match) => match.slice(1));
   const [[, bound], [seed, uploads, score]] = cells;
   assert.equal(seed, "First fit, the seed: the program the search starts from");
-  const share = (over, under) => `${(Math.round(over / under * 1000) / 10).toFixed(1)}%`;
   assert.equal(score, `${bound} ÷ ${uploads} = ${share(bound, uploads)}`);
-  assert.equal(frames.map((_, index) => lessonDiagramState("evolve", index).cells.best.status)[0], `c0 · ${share(bound, uploads)}`);
+  assert.equal(run[0].metrics.best[0], `c0 · ${share(bound, uploads)}`);
+  assert.deepEqual([EVOLVE_RUN.bound, sum(EVOLVE_RUN.seed.uploads)], [Number(bound), Number(uploads)]);
   const specimen = block("specimen").parts.flatMap((part) => part.lines ?? []).map(plain).join(" ");
   const [, used, over, best] = specimen.match(/counts (\d+) uploads for a bound of (\d+): ([\d.]+%)/);
   assert.equal(over, bound);
   assert.equal(best, share(over, used));
+  assert.equal(Number(used), sum(candidate("c5").uploads));
   // One problem: the page keeps to the scans, and MAP-Elites' route past a wall stays in its own example.
   assert.ok(!JSON.stringify(lesson.resources).includes("mail room"));
   assert.ok(lesson.moreExamples.some((item) => item.example.endsWith("examples.71_map_elites")));
-  // The grader the subtitle names comes right after the figure.
-  const at = lesson.resources.findIndex((item) => item.kind === "diagram");
+  // The figure is the flow figure, and the grader the subtitle names comes right after it.
+  const at = lesson.resources.findIndex((item) => item.kind === "flow");
+  assert.ok(at > 0 && !lesson.resources.some((item) => item.kind === "diagram"));
   assert.equal(lesson.resources[at + 1].title, "A loose grader, and the hardened one");
   // The specimen says what a candidate is, its name, what the code calls it and the archive before it shows one; the
   // note under the rule names no candidate, since none is drawn yet. An evolved program is a candidate on every part
@@ -64,8 +106,7 @@ test("the page says what is evolved and how it is scored before anything is evol
   assert.ok(block("comparison").rows.find(([name]) => name === "The grader’s files")[2]
     .includes("So are the lineage and token count"));
   const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts, leadSections("evolve"),
-    spec.title, frames.map((frame) => [frame.caption, frame.during ?? ""]),
-    events("evolve").events.map((event) => [event.label, event.note]),
+    figure.replace(/<[^>]+>/g, " "), captions, events("evolve").events.map((event) => [event.label, event.note]),
     events("evolve").phases.map((phase) => [phase.title, phase.takeaway])]);
   assert.deepEqual(seen.match(/\b[Cc]hild(ren)?\b/g), ["child"]);
   assert.doesNotMatch(rule.note, /\bc\d/);
@@ -76,70 +117,152 @@ test("the page says what is evolved and how it is scored before anything is evol
     assert.ok(parts.figure.includes(`>${name}</th>`), name);
 });
 
-test("a child is proposed, then graded in the sandbox stage by stage, and only what the grader scores is kept", () => {
-  assert.deepEqual(spec.stages.map((stage) => stage.name), ["Propose", "Evaluate", "Archive", "Held-out", "Exploit caught"]);
-  const lane = (id) => spec.rows[spec.cells.find((cell) => cell.id === id).row].name;
-  // Each child runs after its diff: the smoke test, and only then the search split.
-  for (const child of ["c1", "more"]) {
-    const [propose, smoke, search] = ["propose", "smoke", "search"].map((step) => spec.cells.find((cell) => cell.id === `${step}-${child}`));
-    assert.deepEqual([lane(propose.id), lane(smoke.id), lane(search.id)], ["Model", "Smoke Test", "Search Split"]);
-    assert.ok(propose.column < smoke.column && smoke.column < search.column, child);
-  }
-  // The cascade: c3 is refused at the smoke test, so it has no run on the search split and never reaches the archive.
-  assert.equal(at("no packings")["smoke-c3"].tone, "bad");
-  assert.ok(!spec.cells.some((cell) => cell.id === "search-c3"));
-  assert.equal(at("no packings").best.status, "c1 · 92.6%");
-  // The archive's best follows the example: the seed, then c1, then c5; c3 never changes it.
-  const bests = frames.map((_, index) => lessonDiagramState("evolve", index).cells.best.status);
-  assert.deepEqual([...new Set(bests)], ["c0 · 92.4%", "c1 · 92.6%", "c5 · 93.3%"]);
-  const c1 = CHILDREN.find((child) => child.id === "c1");
-  const c5 = CHILDREN.find((child) => child.id === "c5");
-  assert.deepEqual([end["search-c1"].status, end["search-more"].status], [c1.kept, c5.kept]);
-  // Seven more children, of which two copy earlier code and never run: five pass the smoke test. The figure says so
-  // before the five run, so 7 diffs and 5 valid never read as two smoke-test failures.
-  const more = CHILDREN.slice(3);
-  assert.equal(more.length, 7);
-  const copies = more.filter((child) => child.refused?.startsWith("archive")).length;
-  assert.equal(`${more.length} diffs`, end["propose-more"].status);
-  assert.equal(`${more.length - copies} valid`, end["smoke-more"].status);
-  const told = frames.findIndex((frame) => frame.caption.includes("copy earlier code"));
-  assert.ok(told >= 0 && told < frames.findIndex((frame) => frame.changes["smoke-more"]?.status.endsWith("valid")));
-  assert.match(frames[told].caption, new RegExp(`${["zero", "one", "two", "three"][copies]} copy earlier code`));
-  // While the five run, the smoke test's bar counts them, so it never reads as all seven running.
-  assert.equal(lessonDiagramState("evolve", told).cells["smoke-more"].status, `${more.length - copies} running`);
-  // The runs are the sandbox's, the held-out run too; the search keeps the archive in its own process. x1 is
-  // scripted, so it has no request on the model's row.
-  const group = (name) => spec.groups.find((item) => item.name === name).rows.map((row) => spec.rows[row].name);
-  assert.deepEqual(group("Sandbox"), ["Smoke Test", "Search Split", "Held-Out"]);
-  assert.deepEqual(group("Search"), ["Archive"]);
-  const x1 = spec.cells.filter((cell) => cell.title === "x1").map((cell) => spec.rows[cell.row].name);
-  assert.deepEqual(x1, ["Smoke Test"]);
+test("the figure draws the search's parts where the code has them, and every number it says is the run's", () => {
+  // The Search draws parents from the Archive, asks the Model Client and runs the candidate in the Sandbox; the
+  // Grader runs in the search's own process, so it stands inside the Search, and the Archive is a store.
+  const inside = ([x, y, w, h], [X, Y, W, H]) => x >= X && y >= Y && x + w <= X + W && y + h <= Y + H;
+  assert.ok(inside(box("grader"), box("search")) && !inside(box("grader"), box("sandbox")));
+  assert.match(figure, /class="flow-part is-store[^"]*" data-part="archive"/);
+  for (const name of ["Model Client", "Search", "Grader", "Sandbox", "Archive", "Evolve block"])
+    assert.match(figure, new RegExp(`>${name}</(span|div)>`), name);
+  assert.ok(figure.includes("has-detail") && figure.includes("flow-timeline"));
+  // One sentence a step, short enough for one line on a phone.
+  assert.ok(captions.every((caption) => /^[A-Z].*\.$/.test(caption) && caption.length <= 72));
+  assert.ok(run.length >= 12 && run.length <= 20, `${run.length} frames`);
+  // Every number a sentence says is the run's: a split's size, an upload total, a score, a rule's or the exploit's.
+  const numbers = (text) => text.match(/\d+(?:\.\d+)?/g) ?? [];
+  const facts = new Set([EVOLVE_RUN.bound, ...Object.values(EVOLVE_RUN.splits), EVOLVE_RUN.heldOut.instances,
+    EVOLVE_RUN.heldOut.score, EVOLVE_RUN.heldOut.seed, EVOLVE_RUN.seed.score,
+    ...EVOLVE_RUN.candidates.flatMap((each) => [each.score, each.uploads && sum(each.uploads),
+      ...numbers(`${each.rule} ${each.refused ?? ""}`)]),
+    ...numbers(`${EVOLVE_RUN.exploit.does} ${EVOLVE_RUN.exploit.refused}`)].filter(Boolean).map(String));
+  for (const caption of captions)
+    for (const [number] of caption.replace(/\b[cx]\d+\b/g, "").matchAll(/\d+(?:\.\d+)?%?/g))
+      assert.ok(facts.has(number), `${number} in "${caption}"`);
+  // The tokens are the film's requests, what the model was sent and its diff, and add up to the allowance's count.
+  assert.deepEqual(EVOLVE_RUN.candidates.map((each) => each.tokens),
+    REQUESTS.evolution.map(([sent, diff]) => sent + diff));
+  assert.equal(EVOLVE_RUN.allowance, ALLOWANCE);
+  assert.equal(run.at(-1).metrics.tokens[0],
+    `${total(REQUESTS.evolution).toLocaleString("en-US")} of ${ALLOWANCE.toLocaleString("en-US")}`);
+  // The film lists the same candidates, from the same parents, with the same verdicts.
+  assert.deepEqual(CHILDREN.map((child) => [child.id, child.from, child.kept ?? child.refused]),
+    EVOLVE_RUN.candidates.map((each) => [each.id, each.from, each.score ?? each.refused]));
 });
 
-test("every child the example proposes stands on a bar of the model's row, and a shared bar shows the best of its children", () => {
-  // A bar's title names its children: "c1, c2", "c3" or "c4–c10".
-  const named = (title) => title.split(", ").flatMap((part) => {
-    const [first, last = first] = part.split("–").map((id) => Number(id.slice(1)));
-    return Array.from({ length: last - first + 1 }, (_, i) => `c${first + i}`);
+test("each candidate is proposed, run on the smoke test and the search split, graded and kept, or refused", () => {
+  assert.deepEqual(flowStages("evolve").map((stage) => stage.name),
+    ["Propose", "Evaluate", "Archive", "Improve", "Held-out", "Exploit caught"]);
+  const lit = (state, ...keys) => keys.every((key) => state.active.includes(key));
+  // A line draws only where a step starts to use it, so no step uses a line the step before it used.
+  const LINES = ["parents", "request", "diff", "program", "printed", "keep"];
+  run.slice(1).forEach((state, n) => {
+    const again = LINES.filter((lane) => lit(state, lane) && lit(run[n], lane));
+    assert.deepEqual(again, [], `"${state.caption}" uses ${again} again`);
   });
-  const proposed = spec.cells.filter((cell) => spec.rows[cell.row].name === "Model");
-  assert.deepEqual(proposed.flatMap((cell) => named(cell.title)), CHILDREN.map((child) => child.id));
-  // c1 and c2 share their bars: two diffs, two valid packings, and c1's 92.6%, the better of the two.
-  const first = CHILDREN.slice(0, 2);
-  assert.deepEqual(first.map((child) => child.from), ["c0", "c0"]);
-  assert.deepEqual(["propose-c1", "smoke-c1"].map((id) => end[id].status), ["2 diffs", "2 valid"]);
-  const best = first.map((child) => Number.parseFloat(child.kept)).sort((a, b) => b - a)[0];
-  assert.equal(end["search-c1"].status, `${best}%`);
-  assert.ok(frames.some((frame) => frame.caption.includes(`c2, worst fit, gets ${first[1].kept}`)));
+  // Each candidate's diff comes back from the model before it runs; the grader counts what it printed, and only what
+  // it scores goes into the archive, as the line into the archive lands.
+  const rows = (state) => Object.entries(state.things).filter(([key, thing]) => /^c\d+$/.test(key) && thing.show)
+    .map(([key]) => key);
+  for (let n = 1; n < run.length; n++) {
+    const added = rows(run[n]).filter((key) => !rows(run[n - 1]).includes(key));
+    if (added.length) assert.ok(lit(run[n], "printed", "grader", "keep", "archive"), captions[n]);
+    if (added.length) assert.ok(lit(run[n], "program") || lit(run[n - 1], "program"), captions[n]);
+    if (lit(run[n], "keep")) assert.ok(added.length, captions[n]);
+    if (lit(run[n], "diff")) assert.ok(lit(run[n - 1], "request") || lit(run[n], "request"), captions[n]);
+  }
+  assert.deepEqual(rows(run.at(-1)), everyone.filter((each) => each.score).map((each) => each.id));
+  // c3 is refused at the smoke test, so it never runs on the 8 or reaches the archive.
+  const refused = run.findIndex((state) => state.caption.startsWith("The smoke test refuses c3"));
+  assert.ok(lit(run[refused], "program", "printed") && !lit(run[refused], "keep"));
+  assert.ok(run[refused].things.smoke.show && !run[refused].things.split.show);
+  assert.equal(faceAt(run[refused], "result").text, `refusedat ${candidate("c3").refused}`);
+  // The archive's rows are the candidates it kept, in the order kept: each with its score and what its rule does.
+  for (const id of rows(run.at(-1))) {
+    const each = candidate(id);
+    const origin = id === "c0" ? "the seed" : `from ${each.from}`;
+    assert.deepEqual(cellsOf(thingHtml(id)), [id, `best ${each.score}`, `${origin} · ${each.does}`]);
+  }
+  // The best so far follows the example, the seed, then c1, then c5, in the metric and in the archive's mark, which
+  // one row holds at a time; the refusals pile up as they happen.
+  const bests = run.map((state) => state.metrics.best[0]);
+  assert.deepEqual([...new Set(bests)], ["c0 · 92.4%", "c1 · 92.6%", "c5 · 93.3%"]);
+  for (const state of run) {
+    const marked = rows(state).filter((key) => state.things[key].is.includes("is-best"));
+    assert.deepEqual(marked.map((key) => `${key} · ${candidate(key).score}`), [state.metrics.best[0]], state.caption);
+  }
+  assert.deepEqual([...new Set(run.map((state) => state.metrics.refused[0]))], ["none", "c3", "c3, c8, c9"]);
+  // What the grader counts is shown as the figure names the count: each search instance's uploads, and the bound
+  // over their total, which is the score.
+  let counts = 0;
+  for (const state of run.filter((each) => each.things.result.show)) {
+    const [source, uploads, tag] = cellsOf(faceAt(state, "result").html);
+    if (source !== "uploads") continue;
+    const each = everyone.find((item) => item.uploads?.join(" ") === uploads);
+    assert.ok(each && each.uploads.length === EVOLVE_RUN.splits.search, uploads);
+    assert.equal(tag, `${EVOLVE_RUN.bound} ÷ ${sum(each.uploads)} = ${each.score}`);
+    assert.equal(share(EVOLVE_RUN.bound, sum(each.uploads)), each.score);
+    counts++;
+  }
+  assert.ok(counts >= 6);
+  // c8 and c9 copied earlier code, and the archive refuses them before any run: no line into the sandbox.
+  const copies = run.findIndex((state) => state.caption.includes("c8 and c9"));
+  assert.ok(!lit(run[copies], "program") && run[copies].metrics.refused[0] === "c3, c8, c9");
+  assert.equal(faceAt(run[copies], "result").text, `refusedat ${candidate("c9").refused}`);
+});
+
+test("the evolve block shows each candidate's score line as the code has it, with what its diff wrote marked", () => {
+  // The lines no candidate changes stand as the seed has them; the priority line and the score line are the
+  // candidate's own.
+  const fixed = read(thingHtml("block")).text;
+  assert.ok(fixed.startsWith(EVOLVE_RUN.block[0]) && fixed.includes(EVOLVE_RUN.block[2]));
+  assert.equal(faces("prio")[0].text, EVOLVE_RUN.block[1]);
+  assert.equal(faces("ret")[0].text, EVOLVE_RUN.block[3]);
+  // Each score line the figure shows is `return` and the rule of the candidate the block holds; what is marked is
+  // what its diff wrote over its parent's line, the rest standing as the parent had it.
+  const marked = [];
+  for (const state of run) {
+    const head = faceAt(state, "who").text;
+    const id = head.match(/^(c\d+|x1)/)[1];
+    if (id === "x1") continue;
+    // The frame about c5's parents shows the first, c4; the winner is c5, and c9's code is c5's.
+    const held = head.includes("parents") ? "c4" : id === "c9" ? "c5" : id;
+    const { text, mark } = faceAt(state, "ret");
+    assert.equal(text, `    return ${candidate(held).rule}`, state.caption);
+    if (!state.things.ret.is.includes("is-marked")) continue;
+    marked.push(id);
+    const parent = `    return ${candidate(candidate(id).from).rule}`;
+    const [before, after] = [text.slice(0, text.lastIndexOf(mark)), text.slice(text.lastIndexOf(mark) + mark.length)];
+    assert.ok(mark && parent.startsWith(before) && parent.endsWith(after)
+      && parent.length >= before.length + after.length,
+      `${id}: "${mark}" over ${parent}`);
+  }
+  assert.deepEqual([...new Set(marked)], ["c1", "c2", "c3", "c4", "c5", "c7"]);
+  // c3's misspelt name is marked, and turns to the failure's color as the smoke test refuses it.
+  assert.ok(thingHtml("ret").includes('<span class="is-typo">rom</span>'));
+  assert.ok(candidate("c3").rule.includes("size - rom "));
+  // x1 is the seed with the example's two edits, each marked where it stands.
+  const x1 = run.findIndex((state) => state.caption.startsWith("The scripted x1"));
+  const [prio, ret] = [faceAt(run[x1], "prio"), faceAt(run[x1], "ret")];
+  const [[from, to], [line, edited]] = EVOLVE_RUN.exploit.edits;
+  assert.equal(prio.text.replace("\n", " "), EVOLVE_RUN.block[1].replace(from, to));
+  assert.equal(ret.text, EVOLVE_RUN.block[3].replace(line, edited));
+  assert.equal(from.replace(" else", ` ${prio.mark} else`), to);
+  assert.equal(line.replace("0", ret.mark), edited);
+  assert.equal(captions[x1], `The scripted x1 ${EVOLVE_RUN.exploit.does}.`);
 });
 
 test("the winner is checked on held-out instances only after the search, and the exploit is refused", () => {
-  const held = frames.findIndex((frame) => "held" in frame.changes);
-  assert.ok(held > frames.findIndex((frame) => frame.changes.best?.status === "c5 · 93.3%"));
-  assert.equal(end.held.status, "93.4%");
-  assert.match(frames[held].caption, /\*\*24 instances\*\* the search never saw/);
+  const held = run.findIndex((state) => state.things.held.show);
+  assert.ok(held > run.findIndex((state) => state.metrics.best[0] === "c5 · 93.3%"));
+  const { instances, winner, score, seed } = EVOLVE_RUN.heldOut;
+  assert.equal(faceAt(run[held], "result").text, `held-out${instances} instances the search never saw${score}`);
+  assert.equal(captions[held],
+    `On ${instances} held-out instances, ${winner} scores ${score} against the seed’s ${seed}.`);
   // The exploit the loose grader would accept is refused by the hardened one, with the load the example prints.
-  assert.deepEqual([end["smoke-x1"].tone, end["smoke-x1"].status], ["bad", "10.02 MB"]);
+  const caught = run.at(-1);
+  assert.equal(faceAt(caught, "result").text, `refusedat ${EVOLVE_RUN.exploit.refused}`);
+  assert.ok(caught.things.result.is.includes("is-stopped") && caught.things.smoke.show && !caught.things.split.show);
   const table = block("comparison", "A loose grader");
   const rows = Object.fromEntries(table.rows.map(([name, loose, hardened]) => [name.split(":")[0], [loose, hardened]]));
   for (const exploit of ["x1", "x2"]) {
@@ -147,7 +270,7 @@ test("the winner is checked on held-out instances only after the search, and the
     assert.match(rows[exploit][1], /^\*\*Refused\.\*\* At the smoke test: /, exploit);
   }
   assert.match(rows.x1[0], /93\.5%/);
-  assert.match(rows.x1[1], new RegExp(`upload 1 holds ${end["smoke-x1"].status.replace(".", "\\.")}\\.$`));
+  assert.ok(EVOLVE_RUN.exploit.refused.endsWith(rows.x1[1].split("At the smoke test: ")[1].replace(/\.$/, "")));
   // x2 scores more than any packing can: the loose grader's share is over 100%.
   assert.ok(Number(rows.x2[0].match(/([\d.]+)%/)[1]) > 100);
   assert.match(rows.x2[1], /: 3 instances, 2 packings\.$/);
@@ -174,13 +297,13 @@ test("the two searches are drawn by tokens as the film plays them, and the same 
   assert.ok(mean(REQUESTS.evolution.slice(1)) > 1.8 * mean(REQUESTS.independent));
   // The film's token bar ends where the ledger stopped each search, and a copy refused by the archive never runs.
   for (const search of ["evolution", "independent"]) {
-    const run = events("evolve", { search });
-    const last = run.events.at(-1);
-    assert.equal(last.bars.tokens.reduce((sum, part) => sum + part.size, 0), total(REQUESTS[search]), search);
+    const film = events("evolve", { search });
+    const last = film.events.at(-1);
+    assert.equal(last.bars.tokens.reduce((all, part) => all + part.size, 0), total(REQUESTS[search]), search);
     assert.equal(last.counter.value, `${total(REQUESTS[search]).toLocaleString("en-US")} tokens`, search);
   }
-  const run = events("evolve", { search: "evolution" }).events;
-  run.forEach((event, index) => {
-    if (event.label.startsWith("refused at archive")) assert.notEqual(run[index + 1].kind, "call", event.label);
+  const played = events("evolve", { search: "evolution" }).events;
+  played.forEach((event, index) => {
+    if (event.label.startsWith("refused at archive")) assert.notEqual(played[index + 1].kind, "call", event.label);
   });
 });
