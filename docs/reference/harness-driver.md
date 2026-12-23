@@ -208,7 +208,7 @@ has reported no final event.
 | --- | --- | --- |
 | `ClaudeCode(command="claude", args=())` | `claude -p --output-format stream-json --verbose ARGS` | `claude -p --output-format stream-json --verbose --resume ID ARGS` |
 | `Codex(command="codex", args=())` | `codex exec ARGS --json -` | `codex exec ARGS resume ID --json -` |
-| `Gemini(command="gemini", args=())` | `gemini --output-format stream-json ARGS` | `gemini --output-format stream-json --resume ID ARGS` |
+| `Antigravity(command="agy", args=())` | `agy --output-format stream-json ARGS` | `agy --output-format stream-json --conversation ID ARGS` |
 | `Cookbook(sessions, args=())` | `python -I -c RUN ROOT --events --session-db SESSIONS ARGS` | `… --session-db SESSIONS --session-id ID ARGS` |
 | `Scripted(script, home, like=None)` | `python scripted.py SCRIPT --home HOME` | `… --resume ID` |
 
@@ -223,11 +223,14 @@ of which raw event becomes which kind.
 path, and `-I` starts Python isolated, with neither the worker's directory nor
 `PYTHONPATH` on that path, so no file of the worker's directory is imported.
 `sessions` is made absolute when the adapter is made.
-`Gemini` joins the assistant's `message` pieces and so holds state between
-events: give each worker an adapter of its own. The pieces are dropped when a
-turn's command line is built and at `init`, so a turn that ended with no
-`result` leaves none to the next. `Turn.usage` is `None` for both, since
-neither final event has a `usage` field.
+`Antigravity` joins the pieces of a message and counts a tool step once, and so
+holds state between events: give each worker an adapter of its own. `init`
+drops what it holds, so a turn that ended with no `result` leaves nothing to
+the next. A `result` with the status `SUCCESS` that lists `denied_actions` and
+has no `response` is a `failed` event, whose error names the actions.
+`Turn.usage` is `None` for both. `Cookbook` prints no usage, and the counts in
+an Antigravity `result` add up over the whole conversation, the turns before a
+resume included.
 
 `python -m agent --events` prints these events, each a JSON object on one line:
 
@@ -264,7 +267,7 @@ the last.
 
 | Step | What the process does |
 | --- | --- |
-| an object with `"type"` | prints it as one line, with `$session` and `$prompt` replaced in its strings |
+| an object with `"type"` or `"event"` | prints it as one line, with `$session` and `$prompt` replaced in its strings |
 | `{"wait": seconds}` | sleeps |
 | `{"until": name}` | waits until the file `DIR/name` exists, a minute at most |
 | `{"exit": code}` | exits at once with that code |

@@ -3,8 +3,8 @@
 A harness is a whole agent program with its own loop, tools and stored sessions, run as a process of its own.
 `drive(harness, prompt, cwd=...)` starts it for one turn with the prompt as its standard input, reads the
 events it prints as JSON lines and returns a `Turn`. An adapter builds the command line and reads each raw event
-as `Event`s of six kinds, so the driver treats every harness alike: `ClaudeCode`, `Codex`, `Gemini`, `Cookbook`
-for the agent this package builds, and `Scripted` for tests. Four rules hold for all of them:
+as `Event`s of six kinds, so the driver treats every harness alike: `ClaudeCode`, `Codex`, `Antigravity`,
+`Cookbook` for the agent this package builds, and `Scripted` for tests. Four rules hold for all of them:
 
 - The harness names its session. The driver keeps the newest id the events report, and `resume=` sends the next
   turn to that session in a new process. An id that a command line could read as an option is not kept.
@@ -177,51 +177,57 @@ class Codex:
         return [Event("other", raw=event)]
 
 
-class Gemini:
-    """Gemini CLI without its terminal: `gemini --output-format stream-json`, the prompt on standard input.
+class Antigravity:
+    """Antigravity CLI without its terminal: `agy --output-format stream-json`, the prompt on standard input.
 
-    `init` carries the session id, and `result` ends a turn: one that succeeded when its `status` is `success`,
-    one that failed otherwise. The model's text comes in pieces, the assistant's `message` events. The adapter
-    joins them: into one message before each tool call, and into the answer at the result. It holds the pieces
-    between events, so each worker needs an adapter of its own. `args` are more options, such as
-    `["--approval-mode", "yolo"]`, or `["--skip-trust"]` for a directory the CLI was not told to trust, as a new
-    worktree is.
+    `init` carries the session id, which the CLI calls a conversation id, and `result` ends a turn. It is done only
+    when its `status` is `SUCCESS` and it does not stand for a refusal: when the CLI denies an action no one is there
+    to approve, the turn can end with that status, the exit code 0, `denied_actions` and no response, and that turn
+    failed. The model's text comes in pieces, which the adapter joins into one message when their step is done, and a
+    tool step is printed when it starts and again when it ends, which is one call. It holds both between events, so
+    each worker needs an adapter of its own.
 
-    Written from the documentation and source on the CLI's main branch at commit 8ba1fdb, read on 2026-12-04,
-    when the latest release was 0.72.0. No turn was run.
+    `args` are more options, such as `["--model", "gemini-4-hydrogen-low"]`. What a call may do without asking is set
+    there too: with no option the CLI runs commands and edits the worker's directory, and
+    `["--settings", '{"agentMode": ""}']` denies both.
     """
 
-    name = "gemini"
+    name = "antigravity"
 
-    def __init__(self, *, command: str = "gemini", args: list[str] = ()):
-        self.command, self.args, self._pieces = command, list(args), []
+    def __init__(self, *, command: str = "agy", args: list[str] = ()):
+        self.command, self.args, self._pieces, self._started = command, list(args), [], set()
 
     def argv(self, resume: str | None = None) -> list[str]:
-        self._pieces = []  # a new turn: nothing of one that ended with no result is left
-        return [self.command, "--output-format", "stream-json", *(["--resume", resume] if resume else []),
+        return [self.command, "--output-format", "stream-json", *(["--conversation", resume] if resume else []),
                 *self.args]
 
     def parse(self, event: dict) -> list[Event]:
-        kind = event.get("type")
+        kind = _text(event.get("event"))
+        body = event.get(kind) if isinstance(event.get(kind), dict) else {}
         if kind == "init":
-            self._pieces = []
-            return [Event("session", _text(event.get("session_id")), event)]
-        if kind == "message" and event.get("role") == "assistant":
-            self._pieces.append(_text(event.get("content")))
-        elif kind == "tool_use" and _text(event.get("tool_name")):
-            return [*self._said(event), Event("tool", event["tool_name"], event)]
+            self._pieces, self._started = [], set()  # a new turn: nothing of one that ended with no result is left
+            return [Event("session", _text(event.get("conversation_id")), event)]
+        if kind == "step_update" and body.get("step_type") == "agent_response":
+            self._pieces.append(_text(body.get("text_delta")))
+            if body.get("state") == "DONE":
+                text, self._pieces = "".join(self._pieces), []
+                if text.strip():
+                    return [Event("message", text, event)]
+        elif kind == "step_update" and body.get("step_type") == "tool" and _text(body.get("tool_name")):
+            step = json.dumps(body.get("step_index"))
+            if step not in self._started:
+                self._started.add(step)
+                return [Event("tool", body["tool_name"], event)]
         elif kind == "result":
-            said = self._said(event)
-            if event.get("status") == "success":
-                return [*said, Event("done", said[0].text if said else "", event)]
-            error = event.get("error")
-            return [*said, Event("failed", _text(error.get("message")) if isinstance(error, dict) else "", event)]
+            answer, denied = _text(body.get("response")), body.get("denied_actions")
+            denied = denied if isinstance(denied, list) else []
+            if body.get("status") != "SUCCESS":
+                return [Event("failed", _text(body.get("error")), event)]
+            if denied and not answer.strip():
+                names = [_text(one.get("action")) for one in denied if isinstance(one, dict)]
+                return [Event("failed", "denied: " + ", ".join(names), event)]
+            return [Event("done", answer, event)]
         return [Event("other", raw=event)]
-
-    def _said(self, event: dict) -> list[Event]:
-        """The pieces held, as one message, when they hold any text."""
-        text, self._pieces = "".join(self._pieces), []
-        return [Event("message", text, event)] if text.strip() else []
 
 
 class Cookbook:
