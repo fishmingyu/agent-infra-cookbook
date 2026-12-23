@@ -6,7 +6,6 @@ import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
 import { mountSketches, sketchMarkup } from "./sketches.mjs";
-import { mountSwarmSlots, swarmSlotsMarkup } from "./swarm-slots.mjs";
 import { emphasis, plain } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
@@ -210,12 +209,9 @@ function resource(block, id, share = 0) {
       return block.disclosure
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
         : lessonDiagramMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
-    // The lesson's parts, with the state each holds, played as a flow figure.
+    // The lesson's parts, with the state each holds, played as a flow figure, and a note under it as a diagram has.
     case "flow":
-      return flowMarkup(id);
-    // A schedule the reader sets: Agent Swarm's six items run with any max_running from one to six.
-    case "slots":
-      return swarmSlotsMarkup();
+      return flowMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
@@ -231,12 +227,15 @@ function resource(block, id, share = 0) {
   }
 }
 
-export function lessonResourcesMarkup(lesson) {
+// A lesson's resources stand in its figure's place, in their order. A block with `"place": "end"` stands at the
+// lesson's end instead, after its idea to keep, as Isolation Levels' key does (`lessonResourcesMarkup(lesson, "end")`).
+export function lessonResourcesMarkup(lesson, place = null) {
   // A list of terms just before or after a table lines its meanings up with the table's values.
-  const blocks = lesson.resources;
+  const blocks = lesson.resources.filter((block) => (block.place ?? null) === place);
+  if (!blocks.length) return "";
   const beside = (at) => [blocks[at - 1], blocks[at + 1]].find((other) => other?.kind === "comparison");
-  return `<div class="lesson-resources">${blocks.map((block, at) => resource(block, lesson.id,
-    block.kind === "terms" && beside(at) ? nameShare(beside(at)) : 0)).join("")}</div>`;
+  return `<div class="lesson-resources${place ? ` is-${place}` : ""}">${blocks.map((block, at) => resource(block,
+    lesson.id, block.kind === "terms" && beside(at) ? nameShare(beside(at)) : 0)).join("")}</div>`;
 }
 
 export function mountLessonResources(root, id) {
@@ -245,7 +244,6 @@ export function mountLessonResources(root, id) {
   const diagram = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
   const flow = primary.querySelector(".flow") ? mountFlow(primary, id) : null;
   let replayed = null;
-  mountSwarmSlots(primary);
   mountSearchDemo(primary);
   const sketches = mountSketches(primary);
   const replay = primary.querySelector(".resource-replay");

@@ -149,19 +149,18 @@ test("a tool's icon is named by the tool, and every status has words and a tone"
 test("a flow's tool call carries its tool's icon, and a call that is stopped keeps its width", () => {
   // A call names the tool it calls, which the tests read; the reader sees its icon.
   const calls = (id) => flowMarkup(id).replace(/ data-tool="[^"]+"/g, "");
-  assert.match(flowMarkup("testloop"), /flow-pill is-call" data-tool="run_command">/);
+  assert.match(flowMarkup("hooks"), /flow-pill is-call" data-tool="read_file">/);
   const hooks = calls("hooks");
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-text", "flow-tool")}read config.env`));
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-pen-line", "flow-tool")}`));
-  for (const [id, name] of [["workspace", "search"], ["testloop", "terminal"], ["durable", "database"],
-    ["approvals", "database"], ["trajectory", "file-pen-line"], ["checkpoints", "file-pen-line"], ["mcp", "wrench"]]) {
+  for (const [id, name] of [["durable", "database"], ["approvals", "database"], ["mcp", "wrench"]]) {
     assert.ok(calls(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
   }
-  // A shell command the model proposes is a card with the terminal's icon on its first row: in Commands & Tests the
-  // command itself, then its arguments and the time limit it asks for.
-  for (const id of ["safety", "commands"]) {
-    assert.ok(flowMarkup(id).includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`), id);
-  }
+  // A shell command the model proposes is a card with the terminal's icon on its first row. The Coding Agents figures
+  // show a call as the message Context holds instead, its tool and arguments as the model sends them (book_coding), and
+  // Outcomes as the trial's record keeps it (book_evidence_figures).
+  assert.ok(flowMarkup("safety")
+    .includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`));
   const css = learn("tools-walkthrough.css");
   assert.match(css, /\.is-stopped :is\(\.flow-pill, \.flow-card\)\.is-call \.flow-tool \{ display: none; \}/);
 });

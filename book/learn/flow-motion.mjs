@@ -288,16 +288,18 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
 // the room its held foot leaves (timeline.mjs `roomFor`), as Tool Search's new Context rows: each thing that moves,
 // appears, leaves or changes its look, where it stood and where it stands (`heights` gives each thing's height, `at`
 // being its middle); each part whose look changes, its gate's included; each line a step starts to use; and the parts
-// the frame names (`about`): `span`, from its top to its bottom, and `end`, where the things it changes stand after
-// it, its effect, or null. Null where nothing changes.
+// the frame names (`about`): `span`, from its top to its bottom; `end`, where the things it changes stand after it,
+// its effect, or null; and `marks`, where those of them it marks stand (a class, as a new row's, or lit or named), or
+// null. Null where nothing changes.
 export function flowRows(before, after, { boxes, lanes }, heights = {}) {
-  const ys = [], ends = [];
+  const ys = [], ends = [], marks = [];
   const thing = ([, y], height = 0, into = ys) => into.push(y - height / 2, y + height / 2);
+  const marked = (key) => after.things[key].is || after.active.includes(key) || (after.about ?? []).includes(key);
   for (const key of Object.keys(after.things)) {
     const was = before.things[key], now = after.things[key];
     if (was.show === now.show && same(was.at, now.at) && thingLook(before, key) === thingLook(after, key)) continue;
     if (was.show) thing(was.at, heights[key]);
-    if (now.show) [ys, ends].forEach(into => thing(now.at, heights[key], into));
+    if (now.show) [ys, ends, ...(marked(key) ? [marks] : [])].forEach(into => thing(now.at, heights[key], into));
   }
   for (const { id, box: [, y, , height] } of boxes)
     if (partLook(before, id) !== partLook(after, id) || (after.about ?? []).includes(id)) ys.push(y, y + height);
@@ -306,7 +308,8 @@ export function flowRows(before, after, { boxes, lanes }, heights = {}) {
     if (line) ys.push(...line.map(([, y]) => y));
   }
   const extent = list => [Math.min(...list), Math.max(...list)];
-  return ys.length ? { span: extent(ys), end: ends.length ? extent(ends) : null } : null;
+  return ys.length ? { span: extent(ys), end: ends.length ? extent(ends) : null,
+    marks: marks.length ? extent(marks) : null } : null;
 }
 
 // What a frame is about, where it opens a figure or moves nothing: the parts and things it names in `about`, and any
@@ -377,6 +380,48 @@ function ownKeys(node, keys) {
   const moved = new Set(names.filter((_, index) => times[index % times.length] > 0));
   return moved.has("all") ? [] : keys.filter(key => !moved.has(kebab(key)));
 }
+// The share of its way a curve `cubic-bezier(x1, y1, x2, y2)` has gone at the share `x` of its time.
+const eased = (curve, x) => {
+  const [x1, y1, x2, y2] = curve.match(/-?[\d.]+/g).map(Number);
+  const at = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const t = (low + high) / 2;
+    if (at(t, x1, x2) < x) low = t;
+    else high = t;
+  }
+  return at((low + high) / 2, y1, y2);
+};
+// How far along its way, from where it was (0) to where the frame puts it (1), a thing that travels stands at the share
+// `t` of its time, as each kind's keyframes move it (mountFlowMotion's enter); a carried thing ends at `stop`.
+export const wayShare = (kind, t, stop = 1) => {
+  const flight = x => eased(MOTION.flightEase, Math.max(0, Math.min(1, x)));
+  if (kind === "emerge") return t < 0.14 ? 0.05 * t / 0.14 : 0.05 + 0.95 * flight((t - 0.14) / 0.86);
+  if (kind === "carry") return t < LANDS ? 0.98 * stop * flight(t / LANDS)
+    : stop * (0.98 + 0.02 * (t - LANDS) / (1 - LANDS));
+  return flight(t);
+};
+// The moments, as shares of its time, at which a thing on its way from `from` to `to`, two boxes, first meets `box`
+// and last leaves it, or null where it never meets it, or meets it where it sets off or where it ends.
+export function passOver(kind, from, to, box, stop = 1) {
+  let first = null, last = null;
+  const at = t => {
+    const share = wayShare(kind, t, stop);
+    const [dx, dy] = [(to.left - from.left) * share, (to.top - from.top) * share];
+    return { left: from.left + dx, top: from.top + dy, right: from.right + dx, bottom: from.bottom + dy };
+  };
+  const meets = t => {
+    const thing = at(t);
+    return thing.left < box.right && box.left < thing.right && thing.top < box.bottom && box.top < thing.bottom;
+  };
+  for (let n = 0; n <= 100; n++) {
+    if (!meets(n / 100)) continue;
+    first ??= n / 100;
+    last = n / 100;
+  }
+  return first === null || first === 0 || last === 1 ? null : [first, Math.min(1, last + 0.01)];
+}
+
 // A translation of a thing, part of the way from one place to the next.
 const between = (from, to, share) => {
   const [a, b] = [new DOMMatrixReadOnly(from === "none" ? undefined : from), new DOMMatrixReadOnly(to === "none" ? undefined : to)];
@@ -423,6 +468,7 @@ export function mountFlowMotion(root) {
       const box = node.getBoundingClientRect();
       state.set(key, {
         className: node.className, cssText: node.style.cssText, transform: style.transform, opacity: Number(style.opacity),
+        box,
         paint: inside(node).map(each => look(each, [...THING_PAINT, "visibility"])),
         shape: inside(node).map(each => shape(each, box)),
       });
@@ -502,10 +548,43 @@ export function mountFlowMotion(root) {
     return under ? moment + MOTION.fade : moment;
   };
 
+  // A line's name that a thing on its way passes over and then leaves, as Hooks' request card leaves "request" just as
+  // it stops at Model Client's edge, fades out as the thing reaches it and back once it has passed, so the name is
+  // never seen cut at the thing's edge, a few letters at a time. Read before any motion is set (`ways`).
+  const wireNames = [...stage.querySelectorAll(".flow-wire-name")];
+  function clearNames(ways, snapshot) {
+    const before = node => snapshot.owned[owned.findIndex(item => item.node === node)]?.shown;
+    const names = wireNames.filter(node => shown(node) && before(node))
+      .map(node => ({ node, box: node.getBoundingClientRect() }));
+    for (const { kind, from, to, depart, duration, stop } of ways) {
+      for (const { node, box } of names) {
+        const pass = passOver(kind, from, to, box, stop);
+        if (!pass) continue;
+        const [gone, back] = [depart + pass[0] * duration - MOTION.fade, depart + pass[1] * duration];
+        const start = Math.max(0, gone), total = back + MOTION.fade - start;
+        animate(node, [
+          { filter: "opacity(1)", offset: 0 },
+          { filter: "opacity(0)", offset: Math.max(0, (gone + MOTION.fade - start) / total) },
+          { filter: "opacity(0)", offset: (back - start) / total },
+          { filter: "opacity(1)", offset: 1 },
+        ], total, { delay: start, easing: "linear" });
+      }
+    }
+  }
+
   function enter(plan, snapshot) {
     if (reduced.matches || plan.mode === "settle") return 0;
     // What a frame changes at its start waits with it while the view glides to it (deferPlan).
     const wait = plan.wait ?? 0;
+    // Where each thing on its way sets off and ends, read before any motion is set.
+    const ways = [...things].filter(([key]) => TRAVELS.has(plan.things[key]?.kind)).map(([key, node]) => {
+      const item = plan.things[key], to = node.getBoundingClientRect();
+      const stop = item.kind === "carry" && item.into
+        ? carryStop(item.from, item.to, [node.offsetWidth, node.offsetHeight], item.into) : 1;
+      return { kind: item.kind, from: snapshot.things.get(key).box, to, depart: item.depart ?? 0,
+        duration: item.duration ?? MOTION.travel, stop };
+    });
+    clearNames(ways, snapshot);
     const appearing = Object.entries(plan.things).filter(([, item]) => item.kind === "appear")
       .map(([key, item]) => ({ node: things.get(key), moment: item.moment }));
     for (const [key, node] of things) {

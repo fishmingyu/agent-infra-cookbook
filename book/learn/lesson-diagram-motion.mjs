@@ -15,14 +15,23 @@ export const unitMs = diagram => Math.round((diagram.frameMs ?? FRAME_MS) * MOTI
 // angles out of its own column, as a call goes down a role's column into the reply (Handoffs); "lane", down its column
 // to the scene's lane, along the lane and up the column it goes to (Agent Teams).
 const travelMs = move => Math.round(MOTION.travel * 1.45 * (move.path === "lane" ? 1.5 : 1));
-// A pill opens from its middle out, at full strength, rather than fading in over the words it leaves from.
-const SHUT = { clipPath: "inset(0 50% round 999px)" }, OPEN = { clipPath: "inset(0 0% round 999px)" };
+// A pill opens from its middle out, at full strength, rather than fading in over the words it leaves from. The clip
+// takes the pill's own corners (`--radius-sm`, lesson-diagrams.css), so its ring stands whole round them, and once open
+// it reaches past the pill as far as its shadow falls, 6px at the sides and 12px below, so the shadow shows.
+const SHUT = { clipPath: "inset(0 50% round var(--radius-sm))" };
+const OPEN = { clipPath: "inset(0 -6px -12px round var(--radius-sm))" };
+// A pill whose way is not yet planned: shut, as it stands until it opens.
+const UNSEEN = { ...SHUT, opacity: 0 };
+// The share of its flight by which a pill has opened, where it stands, before it moves (flight).
+const OPENS = 0.14;
 
 // Where a pill stands, in page pixels: boxes are { left, top, right, bottom }, a point is [x, y] and a pill's `size`
 // is { width, height }. On its way a pill keeps 2px off any words it is not over by right (CLEAR); at rest, where it
 // opens and where it lands, 6px (APART), so it never reads as one phrase with the words beside it. Where no spot near
 // its cell stands 6px off them, it stands 2px off.
 const CLEAR = 2, APART = 6;
+// A pill at rest keeps 1px off a scene's hairlines and dividers, so it never stands across one (SEAM).
+const SEAM = 1;
 // A way shorter than this, in page pixels, is too short to be followed as travel, and would read as a blink: the pill
 // opens where it lands and fades there instead (HOP).
 const HOP = 40;
@@ -65,11 +74,12 @@ const clearWay = (from, to, size, words) => {
 };
 
 // The spots near `box`, a cell, where a pill may open or land, `ideal` first and then every `step` pixels, column by
-// column: touching the cell or 6px off it, inside `bounds`, and `gap` off every line of `words`; for each free one in
-// that order its x, its y, and how far it stands from `ideal` (`costs`). A spot's top and bottom grow with its row,
-// so the rows a line of words keeps a pill off are one run of them, found once for the line; a column then marks the
-// runs of the lines it may meet, and a cell's spots cost what the words around it do, not every word on screen.
-function freeAround(ideal, box, size, words, bounds, gap, step) {
+// column: touching the cell or 6px off it, inside `bounds`, and `gap` off every line of `words` and, for each of
+// `more`, a list of boxes and the gap kept from them, as hairlines, off those; for each free one in that order its x,
+// its y, and how far it stands from `ideal` (`costs`). A spot's top and bottom grow with its row, so the rows a line of
+// words keeps a pill off are one run of them, found once for the line; a column then marks the runs of the lines it
+// may meet, and a cell's spots cost what the words around it do, not every word on screen.
+function freeAround(ideal, box, size, words, bounds, gap, step, more = []) {
   const { width, height } = size, [w, h] = [width / 2 + 6, height / 2 + 6];
   const free = { xs: [], ys: [], costs: [] };
   const keep = (x, y, cost) => {
@@ -77,26 +87,32 @@ function freeAround(ideal, box, size, words, bounds, gap, step) {
     free.ys.push(y);
     free.costs.push(cost);
   };
+  // Every box it keeps off and the gap it keeps from each.
+  const all = more.length ? [...words, ...more.flatMap(([boxes]) => boxes)] : words;
+  const gaps = more.length ? [...words.map(() => gap), ...more.flatMap(([boxes, apart]) => boxes.map(() => apart))]
+    : null;
+  const most = gaps ? Math.max(gap, ...more.map(([, apart]) => apart)) : gap;
+  words = all;
   const [x, y] = ideal;
   let clear = x - width / 2 >= bounds.left && x + width / 2 <= bounds.right && y - height / 2 >= bounds.top
     && y + height / 2 <= bounds.bottom;
   for (let n = 0; clear && n < words.length; n++) {
-    const line = words[n];
-    clear = !(x - width / 2 < line.right + gap && line.left < x + width / 2 + gap && y - height / 2 < line.bottom + gap
-      && line.top < y + height / 2 + gap);
+    const line = words[n], apart = gaps ? gaps[n] : gap;
+    clear = !(x - width / 2 < line.right + apart && line.left < x + width / 2 + apart
+      && y - height / 2 < line.bottom + apart && line.top < y + height / 2 + apart);
   }
   if (clear) keep(x, y, (x - ideal[0]) ** 2 + (2 * (y - ideal[1])) ** 2);
   const ys = [];
   for (let y = box.top - h; y <= box.bottom + h; y += step) ys.push(y);
   const rows = ys.length;
   if (!rows) return free;
-  // Each row's top, its bottom and the gap, whether it stands inside `bounds` up and down, and its share of the cost.
+  // Each row's top and bottom, whether it stands inside `bounds` up and down, and its share of the cost.
   const [tops, lows, inside, apart] = [new Float64Array(rows), new Float64Array(rows), new Uint8Array(rows),
     new Float64Array(rows)];
   for (let j = 0; j < rows; j++) {
     const top = ys[j] - height / 2, bottom = ys[j] + height / 2;
     tops[j] = top;
-    lows[j] = bottom + gap;
+    lows[j] = bottom;
     inside[j] = top >= bounds.top && bottom <= bounds.bottom ? 1 : 0;
     apart[j] = (2 * (ys[j] - ideal[1])) ** 2;
   }
@@ -110,20 +126,25 @@ function freeAround(ideal, box, size, words, bounds, gap, step) {
     }
     return low;
   };
-  // The lines any spot may meet, a pixel more than the gap round them all, each with the rows it keeps a pill off.
-  const [low, high] = [ys[0] - height / 2 - gap - 1, ys.at(-1) + height / 2 + gap + 1];
-  const reach = [box.left - w - width / 2 - gap - 1, box.right + w + width / 2 + gap + 1];
-  const near = words.filter(line => line.top < high && line.bottom > low && line.left < reach[1]
-    && line.right > reach[0]);
-  const [from, to] = [near.map(line => firstRow(j => line.top < lows[j])),
-    near.map(line => firstRow(j => !(tops[j] < line.bottom + gap)))];
+  // The lines any spot may meet, a pixel more than the widest gap round them all, each with its gap and the rows it
+  // keeps a pill off.
+  const [low, high] = [ys[0] - height / 2 - most - 1, ys.at(-1) + height / 2 + most + 1];
+  const reach = [box.left - w - width / 2 - most - 1, box.right + w + width / 2 + most + 1];
+  const near = [], gapNear = [];
+  words.forEach((line, n) => {
+    if (!(line.top < high && line.bottom > low && line.left < reach[1] && line.right > reach[0])) return;
+    near.push(line);
+    gapNear.push(gaps ? gaps[n] : gap);
+  });
+  const [from, to] = [near.map((line, n) => firstRow(j => line.top < lows[j] + gapNear[n])),
+    near.map((line, n) => firstRow(j => !(tops[j] < line.bottom + gapNear[n])))];
   const marked = new Int32Array(rows).fill(-1);
   let column = 0;
   for (let x = box.left - w; x <= box.right + w; x += step, column++) {
     const left = x - width / 2, right = x + width / 2;
     if (!(left >= bounds.left && right <= bounds.right)) continue;
     for (let n = 0; n < near.length; n++) {
-      if (!(left < near[n].right + gap && near[n].left < right + gap)) continue;
+      if (!(left < near[n].right + gapNear[n] && near[n].left < right + gapNear[n])) continue;
       for (let j = from[n]; j < to[n]; j++) marked[j] = column;
     }
     const across = (x - ideal[0]) ** 2;
@@ -153,17 +174,23 @@ export function spotAt(ideal, box, size, words, bounds, { from, way = words, kee
 }
 
 // The places a pill may rest at, as it opens over its source or lands at its target: for each of `tiers`, a list of
-// words and the gap it keeps from them, the strictest first, the nearest free spot over `box` and the nearest off each
-// of its sides and each of its corners, so a narrow cell, as a bar that has just started, still has spots above and
-// below it, each with its tier and how far it stands from `ideal`, the nearest first. A pill that may go off one side
-// or another of its cell so chooses the side whose way is clear (`wayBetween`).
+// words and the gap it keeps from them, any other boxes it keeps off with their gaps, as a scene's hairlines, and
+// `whole`, those it may cover, each of which it covers whole or keeps 2px off, as its source's own words, the
+// strictest first, the nearest free spot over `box` and the nearest off each of its sides and each of its corners, so
+// a narrow cell, as a bar that has just started, still has spots above and below it, each with its tier and how far
+// it stands from `ideal`, the nearest first. A pill that may go off one side or another of its cell so chooses the
+// side whose way is clear (`wayBetween`).
 export function restsAt(ideal, box, size, tiers, bounds, step = 3) {
   const rests = [];
-  tiers.forEach(([words, gap], tier) => {
+  tiers.forEach(([words, gap, more = [], whole = []], tier) => {
     // The nearest of each side, by its number in SIDES, and of two as near, the one found first.
-    const { xs, ys, costs } = freeAround(ideal, box, size, words, bounds, gap, step);
+    const { xs, ys, costs } = freeAround(ideal, box, size, words, bounds, gap, step, more);
     const nearest = new Int32Array(SIDES.length).fill(-1);
     for (let n = 0; n < costs.length; n++) {
+      if (whole.length) {
+        const pill = boxAt([xs[n], ys[n]], size);
+        if (whole.some(line => meets(pill, line, CLEAR) && !inside(line, pill))) continue;
+      }
       const side = (ys[n] < box.top ? 0 : ys[n] > box.bottom ? 3 : 6)
         + (xs[n] < box.left ? 0 : xs[n] > box.right ? 1 : 2);
       if (nearest[side] < 0 || costs[n] < costs[nearest[side]]) nearest[side] = n;
@@ -225,24 +252,30 @@ const edges = (box, size = false) => size
   : { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
 
 // The way of one pill, in page pixels, from what the page measured as it set off (transfer): `a` and `b`, the boxes it
-// leaves and reaches; its `size`; the scene's `bounds`, and where the view glides as the frame begins, `view`, what
-// shows of the scene once it is over, where it opens and lands; `lines`, the lines of words the scene shows now, and
-// `was`, those it showed before the frame, each { box, cell, node, mine, target, home }: the cell it is in, the number
-// of the element that holds it, and whether it is the source's, the target's, or in the place the pill leaves;
-// `changed` and `moments`, when each cell changes (motionPlan); `depart` and `travel`, when it sets off and how long it
-// takes. With a `path` it goes by right angles: `home`, `places`, the place it leaves and the one it reaches, `rows`,
-// the other places' rows, `beside`, those places, `lane`, and `row`, the row it lands in (`b`, or where `b` is too
-// short to hold it, the box round `b` that is); without one it goes straight, from about `start` to about `end`. A way
-// shorter than HOP is the spot it lands at, twice: it opens there and fades there.
+// leaves and reaches; its `size`; the scene's `bounds`; where the scene scrolls inside its card, `view`, what shows of
+// it where the pill lands, once a glide of the view as the frame begins is over, and `opens`, what shows where it
+// opens, where that differs, as where the view goes on with the pill; `lines`, the lines of words the scene shows now,
+// and `was`, those it showed before the frame, each { box, cell, node, mine, target, home, chip }: the cell it is in,
+// the number of the element that holds it, whether it is the source's, the target's, or in the place the pill leaves,
+// and whether it is a status pill, whose fill counts as its words where the pill rests; `seams`, the scene's hairlines
+// and dividers, which it never stands across where it rests if it can help it; `changed` and `moments`, when each cell
+// changes (motionPlan); `depart` and `travel`, when it sets off and how long it takes; `holds`, the bar whose status
+// slot `b` is, where it brings the bar its status. With a `path` it goes by right angles: `home`, `places`, the place
+// it leaves and the one it reaches, `rows`, the other places' rows, `beside`, those places, `lane`, and `row`, the row
+// it lands in (`b`, or where `b` is too short to hold it, the box round `b` that is); without one it goes straight,
+// from about `start` to about `end`. A way shorter than HOP is the spot it lands at, twice: it opens there and fades
+// there.
 export function planTransfer(measured) {
   const points = planWay(measured);
   return lengthOf(points) < HOP ? [points.at(-1), points.at(-1)] : points;
 }
-function planWay({ depart, travel: T, size, a, b, bounds, view, lines: after, was, changed: changes, moments,
-  path, home, places, rows, beside, lane, row = b, start: [startX, startY] = [], end: [endX, endY] = [] }) {
+function planWay({ depart, travel: T, size, a, b, bounds, view, opens: opensView, lines: after, was, seams = [], holds,
+  pills = [], changed: changes, moments, path, home, places, rows, beside, lane, row = b,
+  start: [startX, startY] = [], end: [endX, endY] = [] }) {
   const { width } = size;
   // The words on screen between two moments of its way, `t0` and `t1`: a cell's old words until it has changed, its
-  // new ones once it changes; words in no cell, before and after alike.
+  // new ones once it changes; words in no cell, before and after alike; and the other pills of its frame planned
+  // before it (`pills`), each where it rests from `from` to `to`, which it keeps off as it keeps off words.
   const changed = new Set(changes);
   const moment = ({ cell }) => cell !== null && changed.has(cell) ? moments[cell] : null;
   // Whether two lines of words are one, the same words where they stood; a line in no cell that the scene showed
@@ -255,23 +288,50 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, lines: after, wa
   const onScreen = (t0, t1) => [
     ...after.filter(line => moment(line) === null || moment(line) < t1),
     ...was.filter(line => moment(line) === null ? stays.has(line) : moment(line) + MOTION.fade > t0),
+    ...pills.filter(pill => pill.from <= t1 && pill.to >= t0).map(({ box }) => ({ box, cell: null })),
   ];
   const gone = depart + T;
   // It opens 6px off every line of words it does not cover, its source's own included where it can, and else over
   // those but off every other cell's; it lands 6px off every line on screen as it lands, its source's and its
-  // target's, where it can, else 2px. On its way it covers no words but those it opened over, where it can help it.
+  // target's, where it can, else 2px. Where it rests it covers no status pill, keeping 2px off its fill (as it lands,
+  // 6px where it can), its own source's as it opens where it can; on its way it covers no words but those it opened
+  // over, where it can help it.
   const mine = line => line.mine;
   const boxes = list => list.map(line => line.box);
   const others = list => boxes(list.filter(line => !mine(line)));
-  const lines = onScreen(depart + 0.15 * T, depart + 0.8 * T);
-  const opening = onScreen(depart, depart);
-  const [opens, lands] = [others(opening), boxes(onScreen(gone, gone))];
+  const lines = onScreen(depart + 0.15 * T, depart + 0.8 * T).filter(line => !line.chip);
+  const [opening, landing] = [onScreen(depart, depart), onScreen(gone, gone)];
+  const words = list => list.filter(line => !line.chip), chips = list => list.filter(line => line.chip);
+  const [opens, lands] = [others(words(opening)), boxes(words(landing))];
   const room = { left: bounds.left + 1, top: bounds.top + 1, right: bounds.right - 1, bottom: bounds.bottom - 1 };
-  // It opens and lands where the reader sees it: in what shows of the scene once a glide of the view is over.
-  const shown = view ? { ...room, left: Math.max(room.left, view.left), right: Math.min(room.right, view.right) }
+  // It opens and lands where the reader sees it, in what shows of the scene where it opens and where it lands, and
+  // goes between them inside what shows on its way, where it can; where no spot near its cell shows, anywhere.
+  const seen = port => port
+    ? { ...room, left: Math.max(room.left, port.left), right: Math.min(room.right, port.right) } : room;
+  const shown = seen(view), opensIn = opensView ? seen(opensView) : shown;
+  const trip = view ? { ...room, left: Math.min(opensIn.left, shown.left), right: Math.max(opensIn.right, shown.right) }
     : room;
-  const rests = [[[...opens, ...boxes(opening.filter(mine))], APART], [opens, APART], [opens, CLEAR]];
-  const landings = [[lands, APART], [lands, CLEAR]];
+  const restsIn = (ideal, box, tiers, port) => {
+    const spots = restsAt(ideal, box, size, tiers, port);
+    return spots[0].tier === tiers.length && port !== room ? restsAt(ideal, box, size, tiers, room) : spots;
+  };
+  // Where it rests it stands off the scene's hairlines, then 6px off the words beside it, where it can (SEAM): a pill
+  // across a line between two rows or columns reads as riding the seam. A scene with none keeps the tiers of words.
+  const all = [...opens, ...boxes(words(opening).filter(mine))];
+  const [fills, ownFills, landFills] = [others(chips(opening)), boxes(chips(opening).filter(mine)),
+    boxes(chips(landing))];
+  const kept = (list, more = []) => list.length ? [[list, CLEAR], ...more] : more;
+  // Over its source it covers each of the source's lines and status pills whole, or keeps 2px off it, so no word of
+  // it shows cut at the pill's end.
+  const own = [...boxes(words(opening).filter(mine)), ...ownFills];
+  const rests = [[all, APART, kept([...fills, ...ownFills])], [opens, APART, kept(fills), own],
+    [opens, CLEAR, kept(fills), own]];
+  const landings = [...landFills.length ? [[lands, APART, [[landFills, APART]]]] : [], [lands, APART, kept(landFills)],
+    [lands, CLEAR, kept(landFills)]];
+  if (seams.length) {
+    rests.unshift(...rests.map(([list, gap, more, whole]) => [list, gap, [...more, [seams, SEAM]], whole]));
+    landings.unshift(...landings.map(([list, gap, more]) => [list, gap, [...more, [seams, SEAM]]]));
+  }
   // The words of its source it covers as it opens at `start`, which it may leave; any other it keeps off.
   const left = start => line => mine(line) && meets(boxAt(start, size), line.box, CLEAR);
   // Where a way by right angles may set out or end, each at its `cost`: the strictest spot over the cell and those
@@ -284,12 +344,16 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, lines: after, wa
   const tolls = (starts, toll, words = lines) => words.map(line => ({ box: line.box, toll: toll(line),
     leaves: starts.map(([spot]) => spot).filter(spot => left(spot)(line)) }));
   const wayFrom = start => boxes(lines.filter(line => !left(start)(line)));
+  // A way by right angles inside what shows where it can (`trip`), and else anywhere in its `bounds`.
+  const routed = (start, land, options) => (trip === room ? null
+    : routeAround(start, land, size, { ...options, inside: trip, unreached: null }))
+    ?? routeAround(start, land, size, options);
 
   if (path) {
     // It opens over its cell where it may, what goes by right angles is seen to leave the row it comes from, and else
     // off the side whose way covers least: of the spots over the cell the strictest, and of those off its sides the
     // strictest tier's.
-    const starts = restsFor(restsAt([a.left + a.width / 2, a.top + a.height / 2], a, size, rests, shown),
+    const starts = restsFor(restsIn([a.left + a.width / 2, a.top + a.height / 2], a, rests, opensIn),
       (rest, over) => 60 * rest.tier + (over ? 0 : 120));
     const start = starts[0][0];
     // It reaches a place by the edge that faces the way it comes: from the lane, from below; and lands just inside the
@@ -305,8 +369,8 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, lines: after, wa
     // has faded as the next one is sent no longer stands in its way.
     const arriving = onScreen(depart + 0.8 * T, gone).filter(line => meets(line.box, row));
     const way = [...lines.filter(line => !meets(line.box, row)), ...arriving];
-    return routeAround(starts, land, size, {
-      words: tolls(starts, toll, way), lands, places, others: rows, beside, bounds: room,
+    return routed(starts, land, {
+      words: tolls(starts, toll, way), lands, fills: landFills, seams, places, others: rows, beside, bounds: room,
       ways: path === "lane" ? [lane] : undefined,
     });
   }
@@ -314,8 +378,19 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, lines: after, wa
   // straight way passes clear of the words on screen, or else of its target's; where none passes clear, it goes by
   // right angles round the words (routeAround) if that crosses none, or covers far less than the straight way.
   const keep = boxes(lines.filter(line => line.target));
-  const openings = restsAt([startX, startY], a, size, rests, shown);
-  const endings = restsAt([endX, endY], b, size, landings, shown);
+  const openings = restsIn([startX, startY], a, rests, opensIn);
+  // What brings a bar its status lands on the slot where those words then show, over the status the bar shows until
+  // then (transfer leaves the slot's words out), inside the bar where it shows, 2px under the bar's words over the
+  // slot and off its others, at the one spot nearest the slot's middle the bar lets it, whatever way leads there;
+  // else as any pill does.
+  const hold = holds && { left: Math.max(shown.left, holds.left + 1), top: Math.max(shown.top, holds.top + 1),
+    right: Math.min(shown.right, holds.right - 1), bottom: Math.min(shown.bottom, holds.bottom - 1) };
+  const within = (at, low, high, half) => Math.max(low + half, Math.min(high - half, at));
+  const under = hold && Math.max(hold.top, ...lands.filter(box => inside(box, holds) && box.bottom <= b.top + 1)
+    .map(box => box.bottom + CLEAR));
+  const slot = hold && restsAt([within(b.left + b.width / 2, hold.left, hold.right, width / 2),
+    within(b.top + b.height / 2, under, hold.bottom, size.height / 2)], b, size, [[lands, CLEAR, kept(landFills)]], hold);
+  const endings = slot?.[0].tier === 0 ? slot.slice(0, 1) : restsIn([endX, endY], b, landings, shown);
   const way = wayBetween(openings, endings, size, wayFrom, keep);
   let points = way.points;
   if (!way.clear) {
@@ -329,7 +404,7 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, lines: after, wa
       left: Math.max(room.left, Math.min(...xs) - reach), right: Math.min(room.right, Math.max(...xs) + reach),
       top: Math.max(room.top, Math.min(...ys) - reach), bottom: Math.min(room.bottom, Math.max(...ys) + reach),
     };
-    const round = routeAround(departs, { at }, size, { bounds: near, words: tolls(departs, () => 400) });
+    const round = routed(departs, { at }, { bounds: near, words: tolls(departs, () => 400) });
     const over = crossed(points, size, wayFrom(points[0])), by = crossed(round, size, wayFrom(round[0]));
     if (clearRoute(round, size, wayFrom(round[0])) || by < over / 2) points = round;
   }
@@ -351,16 +426,21 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, lines: after, wa
 // it may open at over that line, which it is free to leave: it crosses words only where no way is clear, however long,
 // and then the fewest it can, where it covers least, a whole short line rather than part of a long one, whose ends
 // would show beside it; it keeps a little off them where it can and turns as seldom as it can. It lands over none of
-// `lands`, the words on screen as it lands, 6px off them where it can, as near `land.ideal` as the way lets it. Where
-// nothing reaches where it lands, it goes straight there.
-export function routeAround(start, land, size, { words = [], lands: landWords = [], places = [], others = [],
-  beside = [], ways, bounds, step = 6 }) {
+// `lands`, the words on screen as it lands, 6px off them where it can, and off `seams`, the scene's hairlines, before
+// that, and 2px off `fills`, the status pills on screen, as near `land.ideal` as the way lets it; where `inside` is
+// given, its whole box stays between that box's left and right on the way. Where nothing reaches where it lands, it
+// goes straight there, or gives `unreached` where that is given.
+export function routeAround(start, land, size, { words = [], lands: landWords = [], fills = [], seams = [], places = [],
+  others = [], beside = [], ways, bounds, inside: keptIn, step = 6, unreached }) {
   const starts = typeof start[0] === "number" ? [[start, 0]] : start;
   const { box, edge, home: landsIn = -1, row = box, view } = land;
   const spots = land.at && (typeof land.at[0] === "number" ? [[land.at, 0]] : land.at);
   const ideal = spots ? spots[0][0] : land.ideal;
-  // The heights it may land at: just inside the row, then on the edge.
-  const heights = spots ? [ideal[1]] : [...new Set([inRow(row, edge, size.height), box[edge]])];
+  // The heights it may land at: just inside the row, then every 3px out to the edge, and on the edge.
+  const inner = spots ? ideal[1] : inRow(row, edge, size.height), out = spots ? 0 : Math.sign(box[edge] - inner);
+  const heights = [inner];
+  for (let y = inner + 3 * out; out && (y - box[edge]) * out < 0; y += 3 * out) heights.push(y);
+  if (out) heights.push(box[edge]);
   const inset = ({ left, top, right, bottom }) => ({ left: left + 4, top: top + 4, right: right - 4,
     bottom: bottom - 4 });
   const walls = others.map(inset);
@@ -468,6 +548,7 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
       walled = touches(left, top, right, bottom, column.walls[n], 0);
     }
     for (let n = 0; !kept && n < ways.length; n++) kept = y >= ways[n].top && y <= ways[n].bottom;
+    walled ||= Boolean(keptIn) && (left < keptIn.left || right > keptIn.right);
     if (!setOut.has(k) && (walled || into && !leans || ways && home[k] < 0 && !leans && !kept)) {
       toll[k] = Infinity;
       return;
@@ -500,8 +581,9 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
     toll[k] = over + (leant ? 3 : 0) || (close ? 0.6 : 0);
   };
   // It lands at the height `edgeY`, just inside the target's row or on its edge, from inside the target's place,
-  // which that edge may bound to the pixel, or at its spot; 6px off the words on screen where it can, else 2px.
-  const landing = (gap, edgeY) => {
+  // which that edge may bound to the pixel, or at its spot; off the hairlines, then 6px off the words on screen, where
+  // it can, else 2px.
+  const landing = (gap, edgeY, off = false) => {
     if (spots) {
       for (const [spot, cost] of spots) {
         const k = pointAt(spot);
@@ -518,15 +600,17 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
       if (toll[k] === Infinity) continue;
       const lands = (landsIn < 0 ? home[k] < 0 : within(places[landsIn], point, 1))
         && pill.right > box.left && pill.left < box.right && !landWords.some(line => meets(pill, line, gap))
+        && !fills.some(fill => meets(pill, fill, CLEAR)) && (!off || !seams.some(line => meets(pill, line, SEAM)))
         && (!view || pill.left >= view.left && pill.right <= view.right);
       if (lands) goal[k] = 0.3 * Math.abs(xs[i] - ideal[0]);
     }
     return goal.some(cost => cost < Infinity);
   };
   // The first height with room for it to land 6px off the words, inside the row, else on its edge; where neither has,
-  // the first with room 2px off them.
+  // the first with room 2px off them; off the hairlines first, where the scene has any.
   const tiers = [APART, CLEAR].flatMap(gap => heights.map(y => [gap, y]));
-  const edgeY = (tiers.find(([gap, y]) => landing(gap, y)) ?? [APART, heights.at(-1)])[1];
+  const edgeY = ((seams.length ? tiers.map(([gap, y]) => [gap, y, true]) : []).concat(tiers)
+    .find(([gap, y, off]) => landing(gap, y, off)) ?? [APART, heights.at(-1)])[1];
   // The least way left from a point to the height it lands at, or to the nearest spot.
   const [toX, toY] = [Float64Array.from(spots ?? [], ([p]) => p[0]), Float64Array.from(spots ?? [], ([p]) => p[1])];
   const toward = k => {
@@ -540,7 +624,7 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
   const across = Float64Array.from(xs.slice(1), (x, i) => Math.abs(x - xs[i]));
   const down = Float64Array.from(ys.slice(1), (y, j) => Math.abs(y - ys[j]));
   const SINK = nx * ny * 5, back = search(nx, ny, across, down, setOut, { toll, home, known, look, goal, toward });
-  if (back[SINK] < 0) return [starts[0][0], [ideal[0], edgeY]];
+  if (back[SINK] < 0) return unreached === undefined ? [starts[0][0], [ideal[0], edgeY]] : unreached;
   const way = [];
   for (let state = back[SINK]; state >= 0; state = back[state]) {
     const k = Math.floor(state / 5);
@@ -808,18 +892,17 @@ export function flight(points, bounds, zoom) {
     const [px, py] = point(share);
     return { transform: `translate(-50%, -50%) translate(${px - sx}px, ${py - sy}px)`, opacity };
   };
-  // It opens nearly where it stands, and lands nearly where it fades: a long way moves it no more than a few pixels
-  // while it opens or fades.
-  const [lead, tail] = [Math.min(0.05, 6 / total), 1 - Math.min(0.02, 4 / total)];
-  const corners = shares.slice(0, -1).filter(share => share > lead + 0.01 && share < tail - 0.01);
-  const when = share => 0.14 + (LANDS - 0.14) * (share - lead) / (tail - lead);
+  // It opens where it stands and fades where it lands, so it keeps the room each spot was chosen for while it opens
+  // and while it fades; it moves between, from 14% of its time to LANDS.
+  const corners = shares.slice(0, -1).filter(share => share > 0.01 && share < 0.99);
+  const when = share => OPENS + (LANDS - OPENS) * share;
   return { left: sx, top: sy, keyframes: [
     { ...pose(0, 1), ...SHUT, offset: 0, easing: MOTION.fadeEase },
-    { ...pose(lead, 1), ...OPEN, offset: 0.14,
+    { ...pose(0, 1), ...OPEN, offset: OPENS,
       easing: corners.length ? "cubic-bezier(0.42, 0, 1, 1)" : MOTION.flightEase },
     ...corners.map((share, i) => ({ ...pose(share, 1), ...OPEN, offset: when(share),
       easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.58, 1)" : "linear" })),
-    { ...pose(tail, 1), ...OPEN, offset: LANDS, easing: MOTION.fadeEase },
+    { ...pose(1, 1), ...OPEN, offset: LANDS, easing: MOTION.fadeEase },
     { ...pose(1, 0), ...OPEN, offset: 1 },
   ] };
 }
@@ -873,8 +956,10 @@ function rehearse() {
 
 // `glide` says what a glide of the view now under way changes once it is over, as a schedule's on a phone does
 // (lesson-diagrams.mjs): `shift(holder)`, how far right, in page pixels, the words in `holder` will stand then, as a
-// lane's name or a bar's words pinned at the left fade do, and `view()`, what will show of the scene, or null.
-const STILL = { shift: () => 0, view: () => null };
+// lane's name or a bar's words pinned at the left fade do; `scrolled()`, how far the scene stands scrolled now; and
+// `view(index, at)`, where the scene scrolls inside its card, what will show of it as the frame's pill `index` opens
+// and as it lands, { opens, lands }, in the page as it stood scrolled `at`, or null where all of it shows.
+const STILL = { shift: () => 0, scrolled: () => 0, view: () => null };
 export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = STILL) {
   const overlay = scene.querySelector(".diagram-motions");
   const cursor = scene.querySelector(".diagram-time-cursor");
@@ -886,7 +971,10 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
   const { reduced, animate, shown, look, words, fadeIn, fadeOut, recolor, crossfade, together } = runner;
   if (!reduced.matches) rehearse();
 
+  let planning = 0;
   function clear() {
+    cancelAnimationFrame(planning);
+    planning = 0;
     runner.clear();
     overlay.replaceChildren();
   }
@@ -913,12 +1001,13 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
   }
 
   // The lines of words the scene shows now, in page pixels, each with the cell it is in and its holder, named by a
-  // number that stays the holder's from frame to frame: a pill keeps off them.
-  const ids = new WeakMap();
+  // number that stays the holder's from frame to frame: a pill keeps off them. A status pill that holds words is one
+  // more, its whole fill, marked `chip`: a pill at rest keeps off it as off words, and may pass over it on its way.
+  const ids = new WeakMap(), chipIds = new WeakMap();
   let named = 0;
-  const idOf = node => {
-    if (!ids.has(node)) ids.set(node, named++);
-    return ids.get(node);
+  const idOf = (node, names = ids) => {
+    if (!names.has(node)) names.set(node, named++);
+    return names.get(node);
   };
   function wordLines() {
     const lines = [], range = document.createRange();
@@ -933,7 +1022,44 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
         if (box.width && box.height) lines.push({ box, cell, node: holder, id: idOf(holder) });
       }
     }
+    for (const chip of scene.querySelectorAll(".diagram-status > span:not(.figure-ghost)")) {
+      const box = chip.textContent.trim() && getComputedStyle(chip).visibility === "visible"
+        && chip.getBoundingClientRect();
+      const cell = chip.closest("[data-cell]");
+      if (box?.width) lines.push({ box, cell, node: chip, id: idOf(chip, chipIds), chip: true });
+    }
     return lines;
+  }
+
+  // The scene's hairlines and dividers, in page pixels, where `ahead` puts them: each side of an element that draws a
+  // border on some of its sides and not all four, as the line between two members or two rows of Agent Teams or
+  // between Handoffs' Request and Reply; a box ringed whole is a part, whose edge a pill may land at. Which sides an
+  // element draws is read once for each width of the scene.
+  let ruled = null;
+  function hairlines(ahead) {
+    if (ruled?.width !== scene.offsetWidth) {
+      const sides = ["top", "right", "bottom", "left"];
+      ruled = { width: scene.offsetWidth, nodes: [] };
+      for (const node of scene.querySelectorAll("*")) {
+        if (overlay.contains(node) || node.closest(".diagram-status, .figure-ghost")) continue;
+        const style = getComputedStyle(node);
+        const drawn = sides.filter(side => parseFloat(style[`border-${side}-width`]) > 0
+          && style[`border-${side}-style`] !== "none" && style[`border-${side}-color`] !== "rgba(0, 0, 0, 0)");
+        if (drawn.length && drawn.length < 4) ruled.nodes.push({ node, drawn });
+      }
+    }
+    const seams = [];
+    for (const { node, drawn } of ruled.nodes) {
+      if (getComputedStyle(node).visibility !== "visible") continue;
+      const box = node.getBoundingClientRect(), by = ahead(node);
+      if (!box.width && !box.height) continue;
+      const [left, right] = [box.left + by, box.right + by];
+      for (const side of drawn) seams.push(side === "top" ? { left, top: box.top, right, bottom: box.top + 1 }
+        : side === "bottom" ? { left, top: box.bottom - 1, right, bottom: box.bottom }
+        : side === "left" ? { left, top: box.top, right: left + 1, bottom: box.bottom }
+        : { left: right - 1, top: box.top, right, bottom: box.bottom });
+    }
+    return seams;
   }
 
   // A pill opens whole over its source, where it covers no other cell's words, travels and lands at its target's
@@ -944,10 +1070,11 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
   // of every other place's rows, and turns down or up only where the way is clear. What it measures here, planTransfer
   // plans from, without the page. `token` is the pill, already in the page, and `lines` the lines of words the scene
   // shows (wordLines): every pill of a frame is put in the page, and the page read for them all, before any sets off.
-  // Where the view glides as the frame begins, the pill opens and lands after the glide, so it is planned in what will
-  // show then (`view`), and the words that stand still on the screen as the scene scrolls under them are read where
-  // they will stand (`ahead`).
-  function transfer(move, token, lines, plan, snapshot, state, ahead) {
+  // Where the scene scrolls inside its card, the pill opens and lands in what shows of it then, after any glide of the
+  // view as the frame begins (`view`, glide.view), and the words that stand still on the screen as the scene scrolls
+  // under them are read where they will stand (`ahead`). A schedule's bar takes what the pill brings in its status, so
+  // the pill lands on that slot, inside the bar, where those words then show. `seams` are the scene's hairlines.
+  function transfer(move, token, lines, plan, snapshot, state, ahead, index, seams) {
     const { from, to, fromAnchor, toAnchor } = move;
     const bounds = scene.getBoundingClientRect();
     const anchor = (cellId, part) => {
@@ -963,23 +1090,24 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
     const at = (node, box = node.getBoundingClientRect()) =>
       ahead(node) ? new DOMRect(box.left + ahead(node), box.top, box.width, box.height) : box;
     const source = cells.get(from), target = cells.get(to);
-    const a = at(source, anchor(from, fromAnchor)), b = at(target, anchor(to, toAnchor));
+    const slot = !toAnchor && target.matches(".schedule-bar") ? target.querySelector(".diagram-status > span") : null;
+    const onto = slot?.textContent.trim() && shown(slot) ? at(slot, slot.getBoundingClientRect()) : null;
+    const a = at(source, anchor(from, fromAnchor)), b = onto ?? at(target, anchor(to, toAnchor));
     const { width, height } = token.getBoundingClientRect();
     const place = node => node.closest("[data-member]");
     const [leaves, reaches] = move.path ? [place(source), place(target)] : [];
     // Each line of words, with the cell it is in, and whether it is the source's, the target's, or in the place the
-    // pill leaves.
-    const label = lines => lines.map(({ box, cell, node, id }) => ({
+    // pill leaves; but for the words of the slot it lands on, which it brings.
+    const label = lines => lines.map(({ box, cell, node, id, chip }) => ({
       box: edges(at(node, box)),
       cell: cell?.dataset.cell ?? null, node: id,
       mine: cell === source || source.contains(cell), target: cell === target || target.contains(cell),
-      home: Boolean(leaves?.contains(node)),
-    }));
-    const view = glide.view();
+      home: Boolean(leaves?.contains(node)), ...chip && { chip },
+    })).filter(line => !(onto && line.target && meets(line.box, onto)));
     const measured = {
       depart: move.depart, travel: travelMs(move), size: { width, height }, a: edges(a, true), b: edges(b, true),
       bounds: edges(bounds), lines: label(lines), was: label(snapshot.lines), changed: plan.changed,
-      moments: plan.moments, ...view && { view: edges(view) },
+      moments: plan.moments, ...seams.length && { seams }, ...onto && { holds: edges(target.getBoundingClientRect()) },
     };
     let route;
     if (move.path) {
@@ -1004,8 +1132,9 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
       let startY = a.top + a.height / 2, endY = b.top + b.height / 2;
       if (a.right < b.left) [startX, endX] = [a.right - Math.min(12, a.width / 2), b.left];
       else if (b.right < a.left) [startX, endX] = [a.left + Math.min(12, a.width / 2), b.right];
-      // A bar wider than what the scene shows (`.is-wide`), as Evolve's archive is on a phone, is met straight across
-      // the rows from the other end, so the pill never sets off from or lands at a part of it out of view.
+      // A bar wider than what the scene shows (`.is-wide`), as one spanning most of the axis can be on a phone, is
+      // met straight across the rows from the other end, so the pill never sets off from or lands at a part of it
+      // out of view.
       const across = (x, box) => Math.max(box.left + 12, Math.min(box.right - 12, x));
       if (cells.get(to).classList.contains("is-wide")) endX = across(startX, b);
       else if (cells.get(from).classList.contains("is-wide")) startX = across(endX, a);
@@ -1024,10 +1153,19 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
         startX = Math.max(low, Math.min(high, startX));
         endX = Math.max(b.left + width / 2, Math.min(b.right - width / 2, startX));
       }
+      if (onto) [endX, endY] = [onto.left + onto.width / 2, onto.top + onto.height / 2];
       route = { start: [startX, startY], end: [endX, endY] };
     }
     return { ...measured, ...route };
   }
+
+  // What shows of a scene that scrolls inside its card as a pill opens and as it lands (glide.view), added to what was
+  // measured for it; the opening only where it differs.
+  const viewed = (measured, view) => {
+    if (!view) return measured;
+    const same = ["left", "right"].every(side => Math.abs(view.opens[side] - view.lands[side]) < 0.5);
+    return { ...measured, view: edges(view.lands), ...!same && { opens: edges(view.opens) } };
+  };
 
   // The ways the last frames planned, by everything each was planned from, so a frame played again, as after a step
   // back, plans none of them again: a way is the same wherever what it was planned from is.
@@ -1039,13 +1177,23 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
     return planned.get(key);
   };
 
-  // The pill goes along `points` (flight), opening where it leaves and fading as it lands, at the moment the plan says;
-  // `zoom` is the scene's, as the page draws it.
-  function fly(token, points, duration, delay, bounds, zoom) {
+  // Where a pill that goes along `points` rests, and when: where it opens, until it moves, and where it lands, from
+  // then until it has faded; one spot all its flight for a pill that opens where it lands.
+  const restsOf = (points, { size, depart, travel }) => {
+    const [open, land] = [points[0], points.at(-1)].map(point => edges(boxAt(point, size)));
+    const [moves, lands, gone] = [OPENS, LANDS, 1].map(share => depart + Math.round(share * travel));
+    const still = points.length === 2 && points[0][0] === points[1][0] && points[0][1] === points[1][1];
+    return still ? [{ box: open, from: depart, to: gone }]
+      : [{ box: open, from: depart, to: moves }, { box: land, from: lands, to: gone }];
+  };
+
+  // The pill goes along `points` (flight), opening where it leaves and fading as it lands, on its `effect`, which
+  // keeps the moment the plan says; `zoom` is the scene's, as the page draws it.
+  function fly(token, effect, points, bounds, zoom) {
     const { left, top, keyframes } = flight(points, bounds, zoom);
     token.style.left = left + "px";
     token.style.top = top + "px";
-    animate(token, keyframes, duration, { delay, easing: "linear", finish: () => token.remove() });
+    effect.effect.setKeyframes(keyframes);
   }
 
   // The plan of the last change entered, whose times a view that goes from move to move follows (`planned`).
@@ -1090,13 +1238,36 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
     const lines = tokens.length ? wordLines() : [];
     const shifts = new Map();
     const ahead = node => shifts.get(node) ?? shifts.set(node, glide.shift(node)).get(node);
+    const seams = tokens.length ? hairlines(ahead) : [];
+    const scrolled = glide.scrolled();
     const ways = plan.transfers.map((move, index) =>
-      transfer(move, tokens[index], lines, plan, snapshot, after, ahead));
+      transfer(move, tokens[index], lines, plan, snapshot, after, ahead, index, seams));
     const zoom = overlay.currentCSSZoom || 1;
-    ways.forEach((way, index) => {
-      const move = plan.transfers[index];
-      fly(tokens[index], wayOf(way), travelMs(move), move.depart, way.bounds, zoom);
+    // A bar a pill brings its status lands on the slot where the status shows (`holds`): the old status goes as the
+    // pill comes to rest over it, so none of it shows cut beside the pill, and the new one shows once it has gone.
+    const settles = new Map(ways.map((way, index) => way.holds && [plan.transfers[index].to,
+      way.depart + Math.round(LANDS * way.travel) - MOTION.fade / 2]).filter(Boolean));
+    // Each pill sets off shut, and its way is planned in the frame after the one that paints the change (fly): a
+    // callback asked for now runs before that paint, so the plan waits for the one asked for from there. The frame's
+    // change is painted first, and the pill opens only at 14% of its flight, well after that. What shows of the scene
+    // as it opens and lands is read then too, from where the scene stood as it was measured, so a glide the frame
+    // starts after this, as one to the bars a schedule's frame names (lesson-diagrams.mjs, followNamed), counts.
+    const flights = ways.map((way, index) => {
+      const move = plan.transfers[index], token = tokens[index];
+      return animate(token, [UNSEEN, UNSEEN], travelMs(move), { delay: move.depart, easing: "linear",
+        finish: () => token.remove() });
     });
+    if (flights.length) planning = requestAnimationFrame(() => planning = requestAnimationFrame(() => {
+      planning = 0;
+      // What shows of the scene is read for every pill before any is set on its way, so the page lays itself out once;
+      // each is planned off the spots where those planned before it rest, while it opens and while it lands.
+      const views = ways.map((_, index) => glide.view(index, scrolled)), pills = [];
+      ways.forEach((way, index) => {
+        const points = wayOf(viewed(pills.length ? { ...way, pills: [...pills] } : way, views[index]));
+        fly(tokens[index], flights[index], points, way.bounds, zoom);
+        pills.push(...restsOf(points, way));
+      });
+    }));
 
     // The old words of every cell are laid over its new ones together, once each cell has been read (together).
     together(() => {
@@ -1109,7 +1280,8 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
         recolor(node, was.look, delay);
         recolor(node.querySelector(".diagram-name"), was.name, delay);
         if (was.fill) recolor(node.querySelector(".schedule-elapsed"), was.fill.look, delay);
-        crossfade(node.querySelector(".diagram-status > span"), was.status, delay, { apart: true });
+        crossfade(node.querySelector(".diagram-status > span"), was.status, delay,
+          { apart: true, out: settles.get(key) ?? null });
         crossfade(node.querySelector(".diagram-detail"), was.detail, delay);
       }
     });

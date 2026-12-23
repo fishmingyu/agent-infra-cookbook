@@ -1,7 +1,7 @@
 /* The stage: what the reader plays or operates. The rules here set its parts; the block at the end of this sheet
    ("Round two") draws it as a window, with title and transport bands, a long soft shadow and pill controls. The
    slider is a thin track whose range fills in the accent, under a white thumb. */
-:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+:is(.walkthrough, .player, .so-figure, .rq-workbench, .code-card) {
   color: var(--ink);
   background-color: var(--surface);
   box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
@@ -22,16 +22,17 @@
 .lesson-diagram .flow-timeline { border-top-color: var(--line); }
 
 /* Buttons. Play is the one filled button; the steps are ghost icons. Every figure has this one transport: a lesson
-   diagram, a flow figure, a walkthrough, a film and the output figures. */
+   diagram, a flow figure, a walkthrough, a film and the output figures. Its buttons are 40px high and set at 600, as
+   every button is (DESIGN.md). */
 .tw-controls .flow-transport { gap: 4px; }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]) {
-  width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 8px;
+  width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 8px;
   background: transparent; color: var(--ink);
 }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage); }
 .flow-transport [data-tw="play"] {
-  min-width: 72px; height: 36px; min-height: 0; padding: 0 16px; border-radius: 8px; box-shadow: var(--shadow-xs);
-  font: 500 var(--text-sm) / 1 var(--sans);
+  min-width: 72px; height: 40px; min-height: 0; padding: 0 16px; border-radius: 8px; box-shadow: var(--shadow-xs);
+  font: 600 var(--text-sm) / 1 var(--sans);
 }
 /* Play, Pause and Replay stand in one cell, the words not said unseen, so the button is as wide as the widest of
    them and the clock and the track beside it never move (timeline.mjs, playButton). */
@@ -117,7 +118,7 @@
 
 /* Forced colors draw the stage's edge as a line, since its box-shadow is dropped. */
 @media (forced-colors: active) {
-  :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
+  :is(.walkthrough, .player, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
 }
 
 /* A figure's readouts are muted cells, a step over the surface in either theme. */
@@ -127,7 +128,7 @@
    circle on a soft fill, and a card is a window. A card stands on the page with its hairline and a long soft shadow;
    its title stands in a band a shade over the surface with a hairline under it, as a window's title bar does, and its
    transport stands in a band of the same shade. Nothing in a band moves when a state changes: only fills change. */
-:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+:is(.walkthrough, .player, .so-figure, .rq-workbench, .code-card) {
   box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-card);
 }
 :is(.walkthrough > .tw-head, .player-head) {

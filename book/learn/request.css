@@ -283,11 +283,9 @@
 .rq-request-toolbar .rq-text-button { padding: 4px 6px; min-height: 28px; font-size: var(--text-xs) !important; }
 #panel-request .rq-headers { padding: 8px 18px; border-top: 1px solid var(--line); }
 
-/* One page scrolls both columns; the reply fills the grid down to its metrics. */
-.rq-config > .rq-section-heading, .rq-response > .rq-section-heading {
-  position: sticky; top: var(--header-height); z-index: 3;
-  background: var(--surface); flex-shrink: 0;
-}
+/* One page scrolls both columns, and their headings with them: a heading held under the top bar would slide over the
+   rows under it and cut their letters. The reply fills the grid down to its metrics. */
+.rq-config > .rq-section-heading, .rq-response > .rq-section-heading { background: var(--surface); flex-shrink: 0; }
 .rq-response > .rq-metrics { flex-shrink: 0; }
 
 /* The form and the response stand side by side where the workbench is 900 wide or more, whatever the window: from
@@ -306,7 +304,6 @@
   .rq-workbench [role="tabpanel"] { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .rq-config > .rq-send { flex: none; }
   .rq-empty { height: min(280px, calc(var(--workbench-height) - 150px)); }
-  .rq-config > .rq-section-heading, .rq-response > .rq-section-heading { position: static; }
   .rq-response > .rq-metrics { position: static; }
 }
 /* Stacked, a response pane keeps one height, 420px, and scrolls inside, its edges fading (edges.mjs), as Streaming's

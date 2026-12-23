@@ -24,8 +24,7 @@ export const ITEMS = [
 export const ANSWER = 2; // the parent reads the table and answers
 export const REQUESTS = 2; // every clerk makes two requests; the hardware clerk ran out of turns at its second
 
-// The schedule run_swarm keeps with `maxRunning` slots, which this film, the lesson's diagram and its knob
-// (swarm-slots.mjs) all draw. Items start in item order while a slot is free, and the next item waiting takes the slot
+// The schedule run_swarm keeps with `maxRunning` slots, which this film draws. Items start in item order while a slot is free, and the next item waiting takes the slot
 // of the clerk that stops first; on a tie, the lower slot. Each lane is an item's slot, start and end; `table` is when
 // the last clerk stops and the table is complete, `answer` when the parent has read it.
 export function swarmSchedule(maxRunning) {

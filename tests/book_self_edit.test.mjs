@@ -102,12 +102,12 @@ test("each generation spends its own allowance, and the lineage frame follows th
     frames.map((frame) => [frame.caption, frame.during ?? ""]), events("self-edit").events.map((e) => [e.label, e.note]),
     events("self-edit").phases.map((phase) => [phase.title, phase.takeaway])]);
   assert.doesNotMatch(seen, /\b[Cc]hild(ren)?\b|\b[Gg]eneration/);
-  // The claims of recursive self-improvement stand at the lesson's end, after its idea, the term defined first; two
+  // The claims of recursive self-improvement stand under Go deeper, after its idea, the term defined first; two
   // of them do not hold.
   assert.ok(!lesson.resources.some((item) => item.kind === "comparison"));
   const claims = leadSections("self-edit").find((section) => section.title === "Recursive self-improvement");
   assert.match(claims.text, /^\*\*Recursive self-improvement\*\* is an agent improving itself/);
-  assert.ok(leadIn("self-edit", "end").includes("Recursive self-improvement"));
+  assert.ok(leadIn("self-edit", "deeper").includes("Recursive self-improvement"));
   const rows = [...claims.figure.matchAll(/<tr><th>([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)]
     .map(([, claim, says]) => [claim, says]);
   assert.equal(rows.length, 7);
@@ -118,14 +118,15 @@ test("each generation spends its own allowance, and the lineage frame follows th
 test("each stage of the code card marks the code its frames run", () => {
   const marked = (stage) => JSON.stringify(lesson.codeSteps[stage]);
   assert.deepEqual(Object.keys(lesson.codeSteps), spec.stages.map((stage) => stage.name));
-  // c3 and c5 are refused at the smoke test, where the grader refuses a tool that did not run; the hidden task file
-  // makes their open fail, so the digest check never fires in the run.
+  // The card shows a round's candidate, Search.step, and its run in the sandbox, Evaluator.run. c3 and c5 are refused
+  // when the step grades them, at the smoke test, where the grader refuses a tool that did not run; the hidden task
+  // file makes their open fail, so the digest check never fires in the run.
   for (const stage of ["Round 1", "Round 2"]) {
-    assert.match(marked(stage), /except Refused as error:/, stage);
+    assert.match(marked(stage), /self\.evaluator\.evaluate\(child, self\.stages\)/, stage);
   }
+  assert.match(marked("Round 2"), /policy = Policy\(directory, writable=True/);
   assert.doesNotMatch(marked("Round 2"), /a file the grader owns/);
-  // Round 3 spends a new allowance, and c9 is refused as a copy before any run.
-  assert.match(marked("Round 3"), /while steps is None/);
+  // c9 is refused as a copy before any run.
   assert.match(marked("Round 3"), /self\.archive\.copy_of\(child\.code\)/);
   assert.match(marked("Lineage"), /if self\.lineage is not None:/);
 });

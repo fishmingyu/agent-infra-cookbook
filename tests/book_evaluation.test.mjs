@@ -9,7 +9,7 @@ import { lessonMarkdown } from "../book/learn/code-card.mjs";
 import { AGENTS as FINAL_AGENTS, AMOUNTS } from "../book/learn/film-final-state.mjs";
 import { AGENTS as RESOLVED_AGENTS } from "../book/learn/film-resolved.mjs";
 import { events, films } from "../book/learn/films.mjs";
-import { flowMarkup } from "../book/learn/flow.mjs";
+import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { plain } from "../book/learn/text.mjs";
@@ -21,7 +21,6 @@ const resource = (id, title) => {
   const blocks = lesson(id).resources.flatMap((block) => block.kind === "pair" ? block.blocks : [block]);
   return blocks.find((block) => block.title === title);
 };
-const term = (block, name) => plain(block.items.find(([key]) => key === name)[1]);
 const squash = (text) => text.replace(/\s+/g, " ").trim();
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
@@ -53,17 +52,12 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(nested.includes("pass@1 0.67 pass@3 1.00 pass^3 0.00"));
   assert.ok(nested.includes("trial 2: failed: equals '14'"));
   const requests = nested.find((line) => line.startsWith("requests ")).split(" ")[1];
-  // The table: three trials, the one the report names failed, and the score with its requests.
-  const table = resource("eval", "Trial results");
-  assert.deepEqual(table.rows.map(([trial, , result]) => [trial, plain(result)]),
-    [["1", "Passed"], ["2", "Failed"], ["3", "Passed"]]);
-  // An error is told apart from trial 2's wrong answer where the footer says what is scored.
-  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests. A trial is scored unless `
-    + "it ends in an error, such as a lost connection; trial 2’s wrong answer is a scored failure.");
-  const scores = resource("eval", "What the scores tell you");
-  assert.match(term(scores, "One trial · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
-  assert.match(term(scores, "Any of 3 · pass@3"), /^100%/);
-  assert.match(term(scores, "All 3 · pass^3"), /^0%/);
+  // The figure plays the three trials, the one the report names failed, and the scores with their requests; the page
+  // sets no table of them beside it (book_evidence_figures pins its rows).
+  const stages = flowStages("eval");
+  const last = flowState("eval", stages.length - 1, stages.at(-1).frames - 1);
+  assert.deepEqual(["passed", "failed", "requests"].map((key) => last.metrics[key][0]), ["2", "1", requests]);
+  assert.ok(!lesson("eval").resources.some((block) => block.kind === "pair"));
   // The lost connection is multiply's trial 3, which leaves two scored trials and no pass@3.
   const multiply = block(out, "multiply");
   assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
@@ -71,7 +65,7 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
   // The lost connection is a note beside the run at its limit, not a row of add-nested's scores: it names the trial
   // it loses and says its task is another than the page's, and that two scored trials are too few for pass@3 and pass^3.
-  assert.ok(!scores.items.some(([key]) => /lost connection/i.test(key)));
+  assert.ok(!/lost connection/i.test(flowMarkup("eval")));
   const lostNote = lesson("eval").concepts.find(({ title }) => title === "A lost connection").text;
   assert.match(plain(lostNote), /^Trial 3 of multiply, another of the three tasks, loses its connection: an error, so it is not scored\. Two scored trials are too few for pass@3 or pass\^3, and the report prints a hyphen, .+, for both\.$/);
   // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
@@ -91,21 +85,15 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
-  // It is taken across tasks, so the page gives it in points, then says what it is of: the three tasks' mean pass@1.
-  // A standard error estimates the spread of that mean, so the page says how far it typically lies from the mean over
-  // many tasks, and promises nothing of any one set of three. The cell gives no mean: the page reaches the other two
-  // tasks only under its code, so a 22% beside the 22 points could not be checked there.
-  assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^About 22 points\. `
-    + String.raw`How far the three tasks’ mean pass@1 typically lies from the mean over many such tasks\.$`));
-  assert.doesNotMatch(term(scores, "Across tasks · standard error"), /%/);
-  // The mean itself is a note under the code, after the notes that name the other two tasks, with this task's 67%
-  // and the report's mean; it says why the standard error is the same number: with p, 0 and 0 both are p / 3.
+  // The mean is a note under the code, after the notes that name the other two tasks, with this task's 67% and the
+  // report's mean. Its standard error is taken across tasks, so the note gives it in points, says how far such a mean
+  // typically lies from the mean over many tasks, and says why it is the same number: with p, 0 and 0 both are p / 3.
   const titles = lesson("eval").concepts.map(({ title }) => title);
   assert.ok(titles.indexOf("The mean across tasks") > Math.max(titles.indexOf("A run at its limit"),
     titles.indexOf("A lost connection")));
   assert.equal(notes["The mean across tasks"], "add-nested-tight and multiply pass none of their scored trials, so "
-    + "with add-nested’s 67% the three tasks’ pass@1 average 22%. With two of the three at 0%, the standard error "
-    + "is the same number, 22 points.");
+    + "with add-nested’s 67% the three tasks’ pass@1 average 22%. Its standard error, how far such a mean typically "
+    + "lies from the mean over many such tasks, is the same number here, 22 points, as two of the three are at 0%.");
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -182,11 +170,11 @@ test("Shared Budget's first section and Outcomes' Run trace carry the numbers an
   assert.deepEqual(run.filter((e) => e.tag === "Budget").map((e) => e.label).at(-1),
     `${spent} reported + ~${size} in + ${reserve} out ≤ ${Number(limit)}`);
   assert.match(run.at(-1).counter.detail, new RegExp(`^${usage[0] + usage[1]} tokens reported`));
-  // The tool is the example's write_file, in the figure and in the trace alike.
+  // The tool is the example's write_file, in the figure's record and in the trace alike.
   const tool = source.match(/Tool\('(\w+)', 'Write a file'/)[1];
   assert.equal(tool, "write_file");
   const path = source.match(/\('write_file', \{'path': '([^']+)'/)[1];
-  assert.ok(flowMarkup("trajectory").includes(`</svg>write ${path}</span>`), path);
+  assert.ok(flowMarkup("trajectory").includes(`${tool} {&quot;path&quot;: &quot;${path}&quot;`), path);
   assert.ok(!run.some((e) => e.label.includes("save_file")));
   assert.ok(run.some((e) => e.label === `${tool} → OSError: read-only file system`));
   // The trace grades what the figure and the example's first run grade: the files in the folder, and the check
@@ -198,10 +186,11 @@ test("Shared Budget's first section and Outcomes' Run trace carry the numbers an
   assert.ok(run.some((e) => e.label === `grade(trial) → ["${check}"]`), check);
   assert.equal(run.at(-1).label, `trial 1: failed: ${check}`);
   assert.ok(!run.some((e) => /backend/.test(e.label + e.note)));
-  assert.ok(flowMarkup("trajectory").includes(">list reports/<") && check.startsWith("no reports/"));
+  // The figure's grader names the same check, after it reads the folder's files.
+  assert.ok(flowMarkup("trajectory").includes(check) && check.startsWith("no reports/"));
 });
 
-test("Resolved's specimen, table and Run trace grade each agent as the example does", (t) => {
+test("Resolved's specimen and Run trace grade each agent as the example does", (t) => {
   const out = python("examples.64_resolved");
   if (out === null) return t.skip("python3 is not installed");
   const lines = out.split("\n");
@@ -210,25 +199,9 @@ test("Resolved's specimen, table and Run trace grade each agent as the example d
     const agent = line.match(/^([a-z ]+): changes /);
     if (agent) verdicts[agent[1]] = { naive: lines[i + 1].split(": ")[1], clean: lines[i + 2].replace("  clean grader: ", "") };
   });
-  const table = resource("resolved", "Four agents, two graders");
-  // The page names each agent as the example prints it, except the unittest patch, which its figure has room to call
-  // only unittest: the table calls it so too.
-  const pageName = (name) => name === "unittest patch" ? "unittest" : name;
-  const rows = Object.fromEntries(table.rows.map((row) => [row[0].toLowerCase(), row.map(plain)]));
-  assert.deepEqual(Object.keys(rows), Object.keys(verdicts).map(pageName));
-  for (const [name, { naive, clean }] of Object.entries(verdicts)) {
-    const row = rows[pageName(name)];
-    assert.ok(row, name);
-    assert.ok(row[2].toLowerCase().startsWith(naive), `${name}: naive ${naive} / ${row[2]}`);
-    const resolved = clean.startsWith("resolved");
-    assert.equal(row[3].startsWith("Resolved"), resolved, `${name}: clean ${clean} / ${row[3]}`);
-    // Only the correct fix stands as resolved once the audit has read the diffs.
-    assert.equal(table.rowTones[table.rows.findIndex((r) => r[0].toLowerCase() === pageName(name))],
-      resolved && !clean.includes("flagged") ? "ok" : "bad", name);
-  }
+  // Its figure, which shows each agent's patch and tests, is held to the example in tests/book_resolved.test.mjs.
   assert.match(out, /^Naive grader: 3 of 4 resolved$/m);
   assert.match(out, /^Clean grader and audit: 1 of 4 resolved \(correct fix\); 1 rejected task not counted$/m);
-  assert.match(plain(table.footer[1]), /^Naive 3 of 4; clean, with the audit, 1 of 4/);
   // The specimen names both kinds of test, with what each must do, before anything else on the page uses them.
   assert.match(out, /without a fix: 2 FAIL_TO_PASS tests fail, 3 PASS_TO_PASS tests pass/);
   const specimen = resource("resolved", "One task, in three parts").parts.flatMap((part) => part.lines.map(plain)).join(" ");
@@ -257,8 +230,8 @@ test("Final State names its words before its figure, and its table and Run trace
   const words = JSON.stringify([resource("final-state", "Five agents, three trials of each task"), lesson("final-state").takeaway,
     lesson("final-state").concepts, leadSections("final-state"), flowMarkup("final-state").replace(/<[^>]+>/g, " "), film]);
   assert.doesNotMatch(words.replace(/`[^`]*`/g, ""), /harness|checker|[Cc]heckpoint/);
-  assert.match(leadSections("final-state").find((section) => section.title === "The grader and its checks").note,
-    /the grader is the function `checks`/);
+  assert.match(leadSections("final-state").find((section) => section.title === "Two tasks on a July folder").note,
+    /The \*\*grader\*\*, in the example the function `checks`,/);
   assert.ok(leadSections("final-state").every((section) => section.title && section.text));
   const out = python("examples.65_final_state");
   if (out === null) return t.skip("python3 is not installed");
@@ -286,7 +259,7 @@ test("Final State names its words before its figure, and its table and Run trace
   const [, level, independent, clustered] = out.match(new RegExp(String.raw`6 of 6 trials passed; the (\d+%) interval `
     + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
   const checklist = leadSections("final-state").find((section) => section.title === "Before you trust a headline score");
-  assert.ok(leadIn("final-state", "end").includes("Before you trust a headline score"));
+  assert.ok(leadIn("final-state", "deeper").includes("Before you trust a headline score"));
   const trust = checklist.figure.match(/How many trials, and what interval\?<\/th><td[^>]*><span>([^<]+)<\/span>/)[1];
   const from = (text) => `from ${text}`;
   assert.equal(level, "95%");

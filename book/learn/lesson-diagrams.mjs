@@ -261,9 +261,11 @@ export function mountLessonDiagram(root, id) {
   // view has scrolled (left where it is less than 0), where it is in a block pinned to the view's left edge
   // (lesson-diagrams.css): a lane's or a group's name, 12px in from the card's edge; a bar's name and status, at the
   // left fade, a wide bar's always and another's while what shows of the bar holds them (pinWords); and Agent Teams'
-  // Board and Handoffs' places, at the card's edge. `view()` is what will show of the scene then between its fades, in
-  // the page's pixels as the scene stands now, or null where the view stands still.
-  let glideTo = null;
+  // Board and Handoffs' places, at the card's edge. `view(index)` is what shows of a scene that scrolls in its card, in
+  // the page's pixels as the scene stands now, inside the fades it then has, as the frame's pill `index` opens and as
+  // it lands: where the view stands, or will once it has glided (`glideTo`), or where followCells takes it as the pill
+  // goes (`ports`); null where the whole scene shows.
+  let glideTo = null, ports = null;
   const gliding = () => glideTo === null ? 0 : glideTo - scroller.scrollLeft;
   const PINNED = ".schedule-bar:not(.schedule-queue) > :is(.diagram-name, .diagram-status), "
     + ":is(.diagram-axis, .diagram-lane, .schedule-group) > .diagram-name, :is(.team-board, .hand-runtime)";
@@ -286,11 +288,19 @@ export function mountLessonDiagram(root, id) {
       if (pin === null) return style.position === "sticky" ? start - own.left : 0;
       return Math.min(end, Math.max(start, port + pin + by)) - own.left;
     },
-    view() {
-      const by = gliding();
-      if (!by) return null;
+    scrolled: () => scroller.scrollLeft,
+    view(index, from = scroller.scrollLeft) {
+      const most = scroller.scrollWidth - scroller.clientWidth;
+      if (most <= 1) return null;
       const box = scroller.getBoundingClientRect();
-      return new DOMRect(box.left + by + EDGE_FADE, box.top, box.width - 2 * EDGE_FADE, box.height);
+      // What shows with the view at `at`, in the page as it stood scrolled `from`: a side fades where there is more of
+      // the scene past it.
+      const port = at => {
+        const by = at - from, left = at > 0.5 ? EDGE_FADE : 0, right = at < most - 0.5 ? EDGE_FADE : 0;
+        return new DOMRect(box.left + by + left, box.top, box.width - left - right, box.height);
+      };
+      const [opens, lands] = ports?.(index) ?? [glideTo ?? from, glideTo ?? from];
+      return { opens: port(opens), lands: port(lands) };
     },
   };
   const motion = mountDiagramMotion(canvas, cellNodes, settleReducedMotion, ahead);
@@ -339,8 +349,8 @@ export function mountLessonDiagram(root, id) {
   // The scene's width on the screen the bars were last fitted at, so a refit at the same width is skipped.
   let barsAt = -1;
   const widthOf = (bar, words, narrowed = "") => widths.get(bar)?.get(`${narrowed}:${words}`) ?? Infinity;
-  // A bar wider than what the scene shows, as Evolve's archive is on a phone, keeps its words in view while the scene
-  // scrolls under them (`.is-wide`, lesson-diagrams.css), so they show wherever the clock stands.
+  // A bar wider than what the scene shows, as one that spans most of the axis can be on a phone, keeps its words in
+  // view while the scene scrolls under them (`.is-wide`, lesson-diagrams.css), so they show wherever the clock stands.
   function fitBars() {
     if (!bars.length || fitted < 0) return;
     const view = el.querySelector(".lesson-diagram-scroll").clientWidth;
@@ -430,23 +440,43 @@ export function mountLessonDiagram(root, id) {
   // A schedule that scrolls inside its card, as on a phone, keeps the clock in view, and with it the bars the frame
   // changes, their names and statuses whole (clockFocus): where either stands past an edge of what shows, the scene
   // scrolls so the earliest of them starts at the left edge, or else puts the clock two thirds of the way in. A bar
-  // wider than the view keeps its own words in view, so it is left out.
+  // wider than the view keeps its own words in view, so it is left out. Where they cannot all show, the bars the
+  // frame's pills land on do, with the clock, so a pill lands on its bar in view and its words show whole there.
   function follow(time) {
     const scroller = el.querySelector(".lesson-diagram-scroll");
     glideTo = null;
+    ports = null;
     if (fitted < 0 || scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const guides = playhead.parentElement.getBoundingClientRect(), view = scroller.getBoundingClientRect();
-    const bars = current.changed.map(key => cellNodes.get(key))
-      .filter(cell => cell?.classList.contains("schedule-bar") && !cell.classList.contains("is-wide")
-        && current.cells[cell.dataset.cell].tone !== "idle")
-      .map(cell => {
-        const box = cell.getBoundingClientRect();
-        const words = [...cell.querySelectorAll(".diagram-name, .diagram-status")]
-          .map(node => node.getBoundingClientRect().right);
-        return [box.left, Math.min(box.right, Math.max(box.left, ...words))];
-      });
-    const left = clockFocus({ clock: guides.left + time / diagram.columns * guides.width, bars },
-      { left: view.left, width: view.width });
+    const keys = current.changed.filter(key => {
+      const cell = cellNodes.get(key);
+      return cell?.classList.contains("schedule-bar") && !cell.classList.contains("is-wide")
+        && current.cells[key].tone !== "idle";
+    });
+    const span = key => {
+      const cell = cellNodes.get(key), box = cell.getBoundingClientRect();
+      const words = [...cell.querySelectorAll(".diagram-name, .diagram-status")]
+        .map(node => node.getBoundingClientRect().right);
+      return [box.left, Math.min(box.right, Math.max(box.left, ...words))];
+    };
+    const bars = keys.map(span);
+    const clock = guides.left + time / diagram.columns * guides.width, port = { left: view.left, width: view.width };
+    let left = clockFocus({ clock, bars }, port);
+    const at = left ?? view.left;
+    // A bar wider than the view keeps its status pinned at the left fade, but where the view nears its end the status
+    // goes with it, under the fade: there the bar a pill lands on shows its status whole, clear of the fade.
+    const landing = (current.transfers ?? []).map(move => move.to);
+    const lands = current.changed.filter(key => landing.includes(key) && current.cells[key].tone !== "idle"
+      && cellNodes.get(key)?.classList.contains("schedule-bar")).map(key => {
+      const cell = cellNodes.get(key);
+      if (!cell.classList.contains("is-wide")) return span(key);
+      const box = cell.getBoundingClientRect();
+      const status = cell.querySelector(".diagram-status > span")?.getBoundingClientRect().width ?? 0;
+      const from = box.right - status - 5;
+      return from >= at + EDGE_FADE ? null : [from - (EDGE_FADE - 12), box.right];
+    }).filter(Boolean);
+    if (lands.some(([from, to]) => from < at + 12 || to > at + view.width - 12))
+      left = clockFocus({ clock, bars: lands }, port);
     if (left === null) return;
     const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!instant) glideTo = Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth,
@@ -468,6 +498,10 @@ export function mountLessonDiagram(root, id) {
     const [low, high] = [Math.min(...boxes.map(box => inScene(box.left))), Math.max(...boxes.map(box => inScene(box.right)))];
     const target = Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth, low - EDGE_FADE));
     const due = Math.max(0, ...after.names.map(key => planned.moments[key] ?? 0));
+    // A pill that brings one of those bars its words lands in what shows once the view is there; it opens before.
+    const from = glideTo ?? scroller.scrollLeft;
+    const shown = at => low >= at + EDGE_FADE && high <= at + scroller.clientWidth - EDGE_FADE;
+    if (!shown(from)) ports = index => [from, after.names.includes(planned.transfers[index]?.to) ? target : from];
     const clock = canvas.animate([], { duration: Math.max(1, due - MOTION.travel) });
     stopPan = () => clock.cancel();
     clock.finished.then(() => {
@@ -528,20 +562,27 @@ export function mountLessonDiagram(root, id) {
 
   // A scene of places that scrolls inside its card, as Agent Teams does on a phone, keeps what a frame does in view
   // (cellsFocus): the cells the frame itself changes and where its pill leaves and lands. A cell as wide as the card,
-  // as a task on the Board is, always shows in part and leads nowhere. What travels is drawn in the scene, so it
-  // scrolls with it; where the view goes with a pill, it does so in step with it once the pill is drawn (`pan`), and
-  // stops where the pill stops. Where it stands far from where the pill sets off, it glides there first, and the frame
-  // holds its motion that long (`wait`). A seek follows the frame it reaches, as a step does.
+  // as a task on the Board is, always shows in part and leads nowhere while what shows of it holds a pill, two REACH
+  // wide; else the view goes to the end of it nearest what shows, so a pill lands inside it in view. What travels is
+  // drawn in the scene, so it scrolls with it; where the view goes with a pill, it does so in step with it once the
+  // pill is drawn (`pan`), and stops where the pill stops. Where it stands far from where the pill sets off, it glides
+  // there first, and the frame holds its motion that long (`wait`). A seek follows the frame it reaches, as a step
+  // does. Each pill opens and lands in what shows where the view stands for it then (`ports`).
   let stopPan = () => {};
   function followCells(after, mode) {
     stopPan();
     glideTo = null;
+    ports = null;
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return null;
     const view = scroller.getBoundingClientRect();
     const boxOf = key => {
       const box = cellNodes.get(key)?.getBoundingClientRect();
-      return box && box.width && box.width < view.width ? box : null;
+      if (!box?.width || box.width < view.width) return box?.width ? box : null;
+      const shows = Math.min(box.right, view.right - EDGE_FADE) - Math.max(box.left, view.left + EDGE_FADE);
+      if (shows >= 2 * REACH) return null;
+      const near = box.right < view.left + view.width / 2 ? box.right - 2 * REACH : box.left;
+      return new DOMRect(near, box.top, 2 * REACH, box.height);
     };
     const middle = key => { const box = boxOf(key); return box ? box.left + box.width / 2 : null; };
     const present = keys => keys.map(middle).filter(x => x !== null);
@@ -573,6 +614,8 @@ export function mountLessonDiagram(root, id) {
     const steps = mode === "play" && !instant ? stepsOf(after, middle, view.width) : null;
     if (steps) {
       const stops = steps.groups.map(group => inside(scrollFor((Math.min(...group) + Math.max(...group)) / 2)));
+      // Each pill opens and lands where the view holds for it.
+      ports = index => [stops[index], stops[index]];
       return { wait: glideFor(scroller.scrollLeft, stops[0]), frame: steps.frame, pan: (_pill, planned) => {
         stopPan = panStops({ get: () => scroller.scrollLeft, set: x => { scroller.scrollLeft = x; }, on: canvas,
           stops: steps.times(planned).map((time, index) => [time, stops[index]]) });
@@ -593,9 +636,11 @@ export function mountLessonDiagram(root, id) {
       scroller.scrollTo({ left: target, behavior: instant ? "instant" : "smooth" });
       return null;
     }
-    // Where the pill leaves and lands.
+    // Where the pill leaves and lands; the view goes with the frame's last pill, and stands where it leaves while any
+    // pill before it goes.
     const [start, end] = [inside(scrollFor(focus.start)), inside(whole(inside(scrollFor(focus.end))))];
     const [leaves, lands] = [inScene(from), inScene(to)];
+    ports = index => index === transfers.length - 1 ? [start, end] : [start, start];
     const wait = glideFor(scroller.scrollLeft, start);
     return { wait, pan: (pill) => {
       stopPan = panAlong(scroller, { start, end, wait, on: canvas, done: () => !pill.isConnected,

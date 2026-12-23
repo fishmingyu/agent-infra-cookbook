@@ -10,7 +10,7 @@ import { CONTEXT, HANDBOOK, HITS, QUESTIONS, answerRank, parseHit } from "../boo
 import { events } from "../book/learn/films.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { CONCEPTS, HANDBOOK as HANDBOOK_TEXT, words } from "../book/learn/search-demo.mjs";
+import { CONCEPTS, HANDBOOK as HANDBOOK_TEXT, cosine, embed, explain, words } from "../book/learn/search-demo.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -21,6 +21,7 @@ const resource = (title) => lesson.resources.find((block) => block.title === tit
 const part = (block, label) => block.parts.find((item) => item.label.startsWith(label)).lines.map(plain);
 const INDEXES = ["bm25", "vectors", "hybrid", "contextual"];
 const ORDINAL = { 1: "1st", 2: "2nd", 3: "3rd" };
+const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 const ARTICLE = "https://www.anthropic.com/news/contextual-retrieval";
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
@@ -76,28 +77,23 @@ test("the film and the page hold what the example prints", { skip: printed === n
   assert.deepEqual(table.rows.map((row) => row.slice(1).map(plain)),
     printed.ranks.map((row) => row.map((rank) => ORDINAL[rank] ?? "not found")));
   assert.deepEqual(table.footer.slice(1), printed.found.map((count) => count.replace("/", " of ")));
-  // The scores of the first section are the example's for the cab question and the taxi passage.
+  // The demo opens on the cab question, and its tabs give the example's scores for it and the taxi passage.
   const [cab] = printed.questions;
-  const scores = resource("Three scores for one passage");
-  assert.deepEqual(part(scores, "A question"), [cab.question, cab.answerText]);
+  assert.equal(QUESTIONS[0][0], cab.question);
+  const said = (index) => plain(explain(index, cab.question));
   const bm25 = parseHit(cab.hits.bm25[answerRank("bm25", 0) - 1]);
-  const ranked = ORDINAL[answerRank("bm25", 0)];
-  assert.match(part(scores, "BM25").join(" "), new RegExp(`Score ${bm25.score}, ranked ${ranked}`));
-  // It names each passage ranked over it, with the question's words that passage shares, in the question's order,
-  // as BM25 counts words and as the demo lists them.
-  const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-  const above = cab.hits.bm25.slice(0, answerRank("bm25", 0) - 1).map((hit) => parseHit(hit).id);
+  const [top] = cab.hits.bm25.map(parseHit);
   const passage = (id) => HANDBOOK_TEXT.split("\n")[Number(id.split(":")[1]) - 1];
-  const sharing = above.map((id) => `${id}, which shares ${list([...new Set(words(cab.question))]
-    .filter((word) => words(passage(id)).includes(word)))}`);
-  assert.ok(part(scores, "BM25").join(" ").endsWith(`behind ${sharing.join(", and ")}`), sharing.join("; "));
-  // The vectors say first what the example's embedder counts: the question's words as its concepts.
-  const [embedder, ...vectors] = part(scores, "Vectors");
-  for (const [word, concept] of [["cab", "taxi"], ["airport", "flight"]]) {
-    assert.ok(CONCEPTS[concept].includes(word), `${word} is one of ${concept}’s phrases`);
-    assert.ok(embedder.includes(`${word} counts as ${concept}`) || embedder.includes(`${word} as ${concept}`), embedder);
-  }
-  assert.deepEqual(vectors.slice(0, 2), [`Question: ${cab.vectors.asked}`, `Passage: ${cab.vectors.chunk}`]);
+  const shares = (id) => list([...new Set(words(cab.question))].filter((word) => words(passage(id)).includes(word)));
+  assert.equal(said("bm25"), `BM25 ranks the answer, ${cab.answer}, ${ORDINAL[answerRank("bm25", 0)]}: it shares `
+    + `${shares(cab.answer)} with the question, while ${top.id} shares ${shares(top.id)}, for ${top.score} against `
+    + `${bm25.score}.`);
+  // The vectors name the question's and the passage's concepts as the example prints them.
+  const concepts = (line) => list(line.split(", ").map((pair) => pair.split(" ")[0]));
+  assert.ok(said("vectors").includes(`the question means ${concepts(cab.vectors.asked)}, the passage `
+    + `${concepts(cab.vectors.chunk)}, a cosine of ${parseHit(cab.hits.vectors[0]).score}.`), said("vectors"));
+  const fused = parseHit(cab.hits.hybrid[0]).score;
+  assert.ok(said("hybrid").includes(`= ${fused}, from BM25 ${ORDINAL[answerRank("bm25", 0)]}`));
   // The second section's context is the one the example's model wrote, in front of the passage's own text.
   const [, with_] = resource("One passage, without and with its context").parts;
   assert.deepEqual(with_.lines.slice(0, 2).map(plain), [printed.context, printed.text]);
@@ -117,27 +113,21 @@ test("the film and the page hold what the example prints", { skip: printed === n
 });
 
 test("a score is what the runtime's formulas give: a cosine, and 1 / (60 + rank) for each ranking", () => {
-  const scores = resource("Three scores for one passage");
-  // The vectors are named by their concepts; the cosine of the two is the score the page gives.
-  const vector = (line) => Object.fromEntries(line.replace(/^\w+: /, "").split(", ").map((pair) => {
-    const [name, value] = pair.split(" ");
-    return [name, Number(value)];
-  }));
-  const [, asked, chunk, result] = part(scores, "Vectors");
-  const [a, b] = [vector(asked), vector(chunk)];
-  const norm = (v) => Math.sqrt(Object.values(v).reduce((sum, x) => sum + x * x, 0));
-  const dot = Object.keys(a).reduce((sum, name) => sum + a[name] * (b[name] ?? 0), 0);
-  assert.equal(result, `Cosine ${(dot / norm(a) / norm(b)).toFixed(2)}, ranked 1st`);
-  assert.equal(parseHit(HITS.vectors[0][0]).score, (dot / norm(a) / norm(b)).toFixed(2));
+  // The demo's cosine for the cab question is the cosine of the two vectors, worked out here, and the film's.
+  const [question, , answer] = QUESTIONS[0];
+  const [a, b] = [embed(question), embed(answer)];
+  const norm = (v) => Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
+  const worked = (a.reduce((sum, x, at) => sum + x * b[at], 0) / norm(a) / norm(b)).toFixed(2);
+  assert.equal(cosine(a, b).toFixed(2), worked);
+  assert.ok(plain(explain("vectors", question)).includes(`a cosine of ${worked}`));
+  assert.equal(parseHit(HITS.vectors[0][0]).score, worked);
   // The fused score adds one term for each ranking the chunk is in, at the ranks BM25 and the vectors gave it.
-  const [fromBm25, fromVectors, sum] = part(scores, "Hybrid");
   const [, bm25Rank, vectorRank] = HITS.hybrid[0][0].match(/\(bm25 (\d), vectors (\d)\)$/).map(Number);
   assert.equal(bm25Rank, answerRank("bm25", 0));
   assert.equal(vectorRank, answerRank("vectors", 0));
-  assert.deepEqual([fromBm25, fromVectors], [`BM25’s ${ORDINAL[bm25Rank]}: 1/${60 + bm25Rank}`,
-    `The vectors’ ${ORDINAL[vectorRank]}: 1/${60 + vectorRank}`]);
   const fused = (1 / (60 + bm25Rank) + 1 / (60 + vectorRank)).toFixed(4);
-  assert.equal(sum, `Sum ${fused}, ranked 1st`);
+  const sum = `1 / (60 + ${bm25Rank}) + 1 / (60 + ${vectorRank}) = ${fused}`;
+  assert.ok(plain(explain("hybrid", question)).includes(sum));
   assert.equal(parseHit(HITS.hybrid[0][0]).score, fused);
   // Every fused hit the film holds adds up the same way.
   for (const index of ["hybrid", "contextual"])

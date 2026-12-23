@@ -41,11 +41,12 @@ test("search finds a lesson by its stage and by the headings it is read under, t
   // A heading inside a lesson finds it, after the lessons whose own title or summary holds the words.
   const tracing = leadSections("tracing").find((section) => section.title === "Span");
   assert.ok(tracing && find("span").includes("tracing"));
-  // "check" is in the title of Checkpoints, and in Final State's heading "The grader and its checks".
+  // "check" is in the title of Checkpoints, and in the line beside Sandbox's heading "Four things that can stop a
+  // call", under Go deeper: "Hooks and permissions check first, approval next, the sandbox last".
   const found = find("check");
   assert.equal(found[0], "checkpoints");
-  assert.ok(leadSections("final-state").some((section) => section.title === "The grader and its checks"));
-  assert.ok(found.includes("final-state"));
+  assert.ok(leadSections("sandbox").some((section) => section.sub?.startsWith("Hooks and permissions check first")));
+  assert.ok(found.includes("sandbox"));
   // Every lesson finds itself by its title, first.
   for (const lesson of pages) assert.equal(find(lesson.title)[0], lesson.id, lesson.title);
   // Words no lesson holds find nothing.
@@ -353,10 +354,11 @@ test("the runtime map links every question", () => {
 
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
-    ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "injection", "discovery", "coordination", "planning", "durable", "approvals", "tracing",
-     "workspace",
-     "testloop", "commands", "checkpoints", "trajectory", "final-state", "budget", "optimize", "experience"]);
+    ["messages", "system", "tools", "loop", "stream", "retries", "output", "sessions", "compaction", "caching", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
+     "capabilities", "sandbox", "injection", "discovery", "mcp-loading", "async", "subagents", "swarm", "coordination",
+     "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "tracing", "workspace", "testloop",
+     "commands", "checkpoints", "layers", "eval", "trajectory", "resolved", "final-state", "budget", "optimize", "experience",
+     "evolve"]);
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
@@ -753,46 +755,60 @@ test("sessions is one lesson before compaction and branches, retaining completio
   assert.equal(migrateProgress(progress), progress);
 });
 
-test("the compaction figure shrinks what is sent and keeps what is stored, to one scale", () => {
+test("the compaction figure sends a summary in the oldest turn's place, and Session keeps every message", async () => {
+  const { JULY_PARTS, JULY_REQUESTS, julyTokens } = await import("../book/learn/flow.mjs");
   const figure = flowMarkup("compaction");
-  for (const name of ["Session", "Request", "not compacted", "compacted", "for a summary", "compaction starts", "window", "summary"])
-    assert.ok(figure.includes(name), name);
-  // No code name: the word "summarized" in a caption is prose, the method `summarize` is not.
-  assert.ok(!/compact_at|\bsummarize\b|model_view|16,000|0\.8|\(\)/.test(figure));
+  for (const name of ["Model Client", "Loop", "Context", "Session", "Context: the next request"])
+    assert.ok(figure.includes(`${name}</`), name);
+  // No code name: the word "summarized" in a row is the runtime's prose, the method `summarize` is not.
+  assert.ok(!/compact_at|\bsummarize\b|model_view|\(\)/.test(figure));
   const stages = flowStages("compaction");
   assert.deepEqual(stages.map((stage) => stage.name), ["Request grows", "Compact", "Keep going"]);
-  const run = stages.flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
-    ({ stage: stage.name, ...flowState("compaction", s, frame) })));
-  const width = (bar) => Object.values(bar.set).reduce((sum, value) => sum + value, 0);
-  // The figure's own scale: 34 pixels to a thousand units, so the window ends at 680 and compaction starts at 544.
-  const [compactAt, window] = [544, 680];
-  // Both requests carry two parts of their own and then every message the session holds, until one reaches the mark.
-  const grows = run.filter((state) => state.stage === "Request grows").map((state) => state.things);
-  const own = width(grows[0].sent) - width(grows[0].stored);
-  assert.ok(own > 0 && grows.every((things) => width(things.sent) === width(things.stored) + own));
-  assert.ok(grows.every((things) => width(things.plain) === width(things.sent) && width(things.ask) === 0));
-  assert.ok(width(grows.at(-1).sent) >= compactAt && width(grows.at(-1).sent) < window);
-  assert.equal(grows.at(-1).sent.is, "is-reached");
-  // The summary is asked for in a request of its own: an instruction and the oldest turn, which fits the window.
-  const compact = run.filter((state) => state.stage === "Compact").map((state) => state.things);
-  assert.ok(width(compact[0].ask) > 0 && compact[0].sent.is === "is-reached is-old");
-  assert.ok(compact.every((things) => width(things.ask) < window));
-  assert.ok(compact[0].ask.set.out === 0 && compact.at(-1).ask.set.out > 0, "the summary comes back in that request");
-  // It takes the first turn's place in the request; the session still holds that turn, and adds the summary at
-  // its end, as the runtime appends a compaction entry. Before that the session holds no summary.
-  const after = compact.at(-1);
-  assert.deepEqual(["u1", "c1", "q3", "r1"].map((name) => after.sent.set[name]), [0, 0, 0, 0]);
-  assert.ok(after.sent.set.sum > 0 && ["u1", "c1", "q3", "r1"].every((name) => after.stored.set[name] > 0));
-  // Session saves the summary first; in the next frame it takes the turn's place in the request.
-  assert.ok(compact.slice(0, -2).every((things) => things.stored.set.entry === 0));
-  assert.ok(compact.at(-2).stored.set.entry > 0 && !(compact.at(-2).sent.set?.sum > 0));
-  assert.equal(after.stored.set.entry, after.sent.set.sum);
-  // The same next turn then arrives in both: left alone the request passes the window, compacted it fits.
-  const end = run.at(-1).things;
-  assert.ok(width(end.plain) > window && end.plain.is === "is-over");
-  assert.ok(width(end.sent) < window && end.sent.is === "");
-  assert.equal(width(end.stored) - end.stored.set.entry + own, width(end.plain));
-  assert.equal(width(end.ask), 0);
+  const n = (value) => value.toLocaleString("en-US");
+  // Each frame: the parts Context sends, down its panel, and the messages Session stores, down its own.
+  const run = stages.flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) => {
+    const state = flowState("compaction", s, frame);
+    const down = (keys) => keys.filter((key) => state.things[key].show)
+      .sort((a, b) => state.things[a].at[1] - state.things[b].at[1]);
+    const all = Object.keys(state.things);
+    return { stage: stage.name, ...state, sent: down(all.filter((key) => key in JULY_PARTS)),
+      stored: down(all.filter((key) => key.startsWith("e"))) };
+  }));
+  // While the request grows, Context sends the tools, the system prompt and every message Session holds, and the
+  // tokens are those of the request the frame sends.
+  const grows = run.filter((state) => state.stage === "Request grows");
+  for (const state of grows) {
+    assert.deepEqual(state.sent.slice(2), state.stored.map((key) => key.slice(1)), state.caption);
+    assert.deepEqual(state.metrics.stored, [String(state.stored.length)]);
+  }
+  assert.deepEqual([grows[0], grows[1], grows[3]].map((state) => state.sent),
+    [JULY_REQUESTS.stable[0], JULY_REQUESTS.stable[1], JULY_REQUESTS.stable[3]]);
+  assert.deepEqual([grows[0], grows[1], grows[3]].map((state) => state.metrics.request[0]),
+    [0, 1, 3].map((index) => n(julyTokens(JULY_REQUESTS.stable[index]))));
+  // The last request passes 70% of the window, so the run ends in a compaction.
+  assert.ok(julyTokens(JULY_REQUESTS.stable[3]) >= 0.7 * 3000 && grows.at(-1).metrics.request[1] === "warn");
+  // The model is sent the oldest turn to summarize; Session stores the summary after all eight messages; the turn
+  // leaves the request, and then the summary stands where it stood, and the newest turn after it.
+  const [asked, stored, left, replaced] = run.filter((state) => state.stage === "Compact");
+  const turn = ["u1", "c1", "t1", "a1"];
+  assert.ok(turn.every((key) => !left.things[key].show) && !left.things.summary.show);
+  assert.deepEqual(left.sent, ["tools", "system", "u2", "c2", "t2", "a2"]);
+  assert.deepEqual(left.sent.map((key) => left.things[key].at), left.sent.map((key) => stored.things[key].at));
+  assert.ok(turn.every((key) => asked.active.includes(key)) && !asked.things.summary.show);
+  assert.deepEqual(stored.stored, [...grows.at(-1).stored, "emarker"]);
+  assert.equal(stored.things.emarker.is, "is-new");
+  assert.deepEqual(stored.sent, asked.sent);
+  assert.deepEqual(replaced.sent, ["tools", "system", "summary", "u2", "c2", "t2", "a2"]);
+  assert.ok(replaced.things.u2.at[1] < stored.things.u2.at[1], "the kept turn moves up into the room the old one left");
+  // The marker keeps the turn it did not summarize: four messages.
+  assert.ok(figure.includes(`<span>summary, keep ${replaced.sent.length - 3}</span>`));
+  // The next turn goes on from the summary: request 5 is the example's, and Session still holds every message.
+  const end = run.filter((state) => state.stage === "Keep going");
+  assert.deepEqual(end[1].sent, JULY_REQUESTS.compacted[0]);
+  assert.deepEqual(end[1].metrics.request, [n(julyTokens(JULY_REQUESTS.compacted[0])), "ok"]);
+  assert.deepEqual(end.at(-1).stored, [...stored.stored, "eu3"]);
+  assert.ok(turn.every((key) => end.at(-1).about.includes(`e${key}`)));
+  for (const state of run) assert.ok(/^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72, state.caption);
 });
 
 test("the output figure shows constrained decoding first, then the answer as a tool call the runtime checks", () => {

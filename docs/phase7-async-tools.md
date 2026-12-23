@@ -54,7 +54,8 @@ and look up contacts from the attendee rows; then send, using the PDF, the
 contacts and the style.
 
 The lesson compares **three delivery rules**: one call per request, a group that waits for its slowest read, and
-reads in the background. Its clock follows the attendee sheet, event page and style file through the turn-boundary run.
+reads in the background. Its figure follows the turn-boundary run through Context: each read's task id comes back at
+once as its call's result, and the attendee sheet's report joins request 3 as a notice under the same id.
 
 1. **Sequential.** Decode one call, execute it, prefill its result, then continue.
 2. **Batch-parallel.** Decode a set of independent calls in one response. Release

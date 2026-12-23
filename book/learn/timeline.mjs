@@ -223,8 +223,8 @@ function showFigure(el, enters) {
   const by = (enters || figure.height <= room.screen - room.header - 16) && figureInView(figure, room);
   if (by) scrollTo({ top: Math.max(0, scrollY + by), behavior: "instant" });
 }
-// A figure that holds no foot, as Agent Swarm's slots and Updates & Expiry's week, comes into view as the keyboard's
-// focus moves in it all the same. Returns a function that stops it.
+// A figure that holds no foot, as Updates & Expiry's week, comes into view as the keyboard's focus moves in it all
+// the same. Returns a function that stops it.
 export function focusShows(el) {
   let frame = 0, entering = false;
   const focused = ({ target, relatedTarget }) => {
@@ -308,24 +308,28 @@ export function holdFoot(el) {
 // held foot leaves: from `above`, the header's foot, to `below`, the top of the held foot and its fade, `margin` in
 // from each. Null where it already does; else how far the page scrolls, as little as it must. Where the span is
 // taller than the room, the frame's effect (`end`: where its pills land, what its cascade changes last) stands in it,
-// with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; with no effect, or one
-// taller than the room, the span's top stands at the room's top, so what a frame starts with shows.
-export function rowsFocus({ span: [top, bottom], end = null }, { above, below, margin = 12 }) {
+// with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; where that is taller too,
+// what the frame marks (`marks`: the rows it adds, marks or lights), as a phone's stage that stacks its panels under
+// the overview keeps the rows its sentence names; with none of them fitting, the span's top stands at the room's top,
+// so what a frame starts with shows.
+export function rowsFocus({ span: [top, bottom], end = null, marks = null }, { above, below, margin = 12 }) {
   const [low, high] = [above + margin, below - margin];
   const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
   if (bottom - top <= high - low) return into([top, bottom]);
   if (end && end[1] - end[0] <= high - low) return into(end);
+  if (marks && marks[1] - marks[0] <= high - low) return into(marks);
   return top >= low && top <= low + 1 ? null : Math.round(top - low);
 }
 
 // A figure taller than the screen that holds its foot (`is-tall`) keeps what a frame changes in the room the foot
 // leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
-// the frame changes, `ends` those of its effect. Returns where the page goes (rowsFocus), or null where it stays: the
+// the frame changes, `ends` those of its effect, `marks` those it marks. Returns where the page goes (rowsFocus), or
+// null where it stays: the
 // figure is not tall, stands off the screen, or already shows them. A foot the keyboard's focus has raised holds its
 // whole height. `from` is where the page stands when it goes, as a frame's moves that follow one another are shown
 // in turn: the boxes, measured where the page stands now, are taken as they will stand there.
 const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
-export function roomFor(el, boxes, ends = [], from = scrollY) {
+export function roomFor(el, boxes, ends = [], from = scrollY, marks = []) {
   if (!el.classList.contains("is-tall") || !boxes.length) return null;
   const figure = el.getBoundingClientRect();
   if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
@@ -335,8 +339,8 @@ export function roomFor(el, boxes, ends = [], from = scrollY) {
     bottom: box.bottom - from + scrollY })));
   // A foot let go (`is-foot-free`, holdFoot) leaves the whole screen under the header.
   const below = el.classList.contains("is-foot-free") ? innerHeight : innerHeight - held - FOOT_FADE;
-  const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null },
-    { above: headerHeight(), below });
+  const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null,
+    marks: marks.length ? there(marks) : null }, { above: headerHeight(), below });
   if (by === null) return null;
   const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
   return Math.abs(to - from) < 1 ? null : to;

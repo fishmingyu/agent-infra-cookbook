@@ -6,12 +6,18 @@ const escape = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
+// Code written in backticks, in text already escaped, as `<code>`. A piece of 16 characters or more, which may be wider
+// than a narrow line, as a table's cell on a phone, may wrap between its fields, after a dot, so it parts there and
+// never between its last letter and the comma after it, which would start the next line; a shorter one fits any
+// line the book sets and moves whole.
+export const codeMarks = (escaped) => escaped.replace(/`([^`]+)`/g, (_, code) =>
+  `<code>${code.length >= 16 ? code.replace(/\.(?=\w)/g, ".<wbr>") : code}</code>`);
+
 // Lesson text marks its few key phrases as **phrase**, code as `code`, a link to another lesson as
 // [text](#/lesson/id/0) and a source on the web as [text](https://...); everything else is escaped.
 const LESSON_LINK = /\[([^\]]+)\]\(((#\/|https:\/\/)[^)\s]+)\)/g;
 export const emphasis = (value) =>
-  escape(value)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
+  codeMarks(escape(value))
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(LESSON_LINK, (_, text, href, kind) =>
       kind === "#/" ? `<a href="${href}">${text}</a>` : `<a href="${href}" rel="noopener">${text}</a>`);

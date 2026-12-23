@@ -6,8 +6,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { ANSWER, FLUSH_FACT, FLUSH_REMINDER, FLUSH_SUMMARY, LIMIT, SCORES, flowMarkup, flowStages, flowState,
-  handbookPassages } from "../book/learn/flow.mjs";
+import { ANSWER, CACHE_READS, FLUSH_FACT, FLUSH_REMINDER, FLUSH_SUMMARY, JULY_PARTS, JULY_REQUESTS, JULY_SUMMARY, LIMIT,
+  RETRIEVAL_CONTEXT, SCORES, flowMarkup, flowStages, flowState, handbookPassages } from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { DAYS, KEYS, searchAt } from "../book/learn/time-axis.mjs";
 
@@ -38,6 +38,18 @@ function example(name) {
   }
 }
 const skip = (out) => out === null && "python3 is missing";
+// What a spy prints after an example's own lines, the line that starts with "SPY ", read back; null where python3 is
+// missing.
+function spied(code) {
+  try {
+    const out = execFileSync(process.env.PYTHON ?? "python3", ["-c", code],
+      { cwd: root, encoding: "utf8", timeout: 60000 });
+    return JSON.parse(out.split("\n").find((line) => line.startsWith("SPY ")).slice(4));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
 
 const week = example("19_retrieval");
 test("Updates & expiry draws the week examples/19_retrieval.py replays, day by day", { skip: skip(week) }, () => {
@@ -121,6 +133,18 @@ test("Saved facts saves before compaction as examples/73_memory_flush.py does: r
   });
 
 const documents = example("49_documents");
+// The messages of example 49's run, as its model reads them in the second request.
+const searched = documents && spied(`
+import json, runpy
+from agent import Agent
+ran = Agent.run
+def run(self, *args, **kwargs):
+    result = ran(self, *args, **kwargs)
+    print("SPY " + json.dumps(result.messages))
+    return result
+Agent.run = run
+runpy.run_module("examples.49_documents", run_name="__main__")
+`);
 test("Retrieval cuts, scores and answers as examples/49_documents.py does", { skip: skip(documents) }, () => {
   // The figure's handbook is the example's: the same passages, under the same names.
   const handbook = read("examples/49_documents.py").match(/HANDBOOK = """([\s\S]*?)"""/)[1];
@@ -134,15 +158,29 @@ test("Retrieval cuts, scores and answers as examples/49_documents.py does", { sk
   assert.deepEqual(found, ranked);
   assert.equal(documents.match(/answer: (.*)/)[1], ANSWER);
   assert.ok(flowMarkup("retrieval").includes(ANSWER));
-  // The model's one tool is the runtime's search, and its call says so, with the limit the example's model asks
-  // for: the figure returns that many, which the code card's default of five would not explain (R10C-04).
+  // The model's one tool is the runtime's search, with the limit the example's model asks for: the figure returns
+  // that many, which the code card's default of five would not explain (R10C-04).
   assert.match(documents, /tools \['search_knowledge'\]/);
   const limit = Number(read("examples/49_documents.py").match(/arguments = \{"query": last\["content"\], "limit": (\d+)\}/)[1]);
   assert.deepEqual([limit, found.length], [LIMIT, LIMIT]);
   assert.match(read("agent/ext/memory/retrieval.py"), /def search\(self, query: str, limit: int = 5\)/);
-  assert.equal(text(thing("retrieval", "call")), `assistant Tool call: search_knowledge, limit ${limit}`);
-  const returned = frames("retrieval").find((state) => state.things.c1.show && !state.things.result.show);
-  assert.equal(returned.caption, "The call asked for two, so the two with the highest scores are returned.");
+  // Context's rows are the run's messages, a call as "Tool call: name arguments" and the search's result as the JSON
+  // the model reads; only a score's last digits may differ, as Python and the figure add up BM25 in their own order.
+  const said = (message) => message.tool_calls
+    ? `Tool call: ${message.tool_calls.map(({ function: called }) => `${called.name} ${called.arguments}`).join(", ")}`
+    : message.content;
+  assert.deepEqual(RETRIEVAL_CONTEXT.map(([, role]) => role), searched.map((message) => message.role));
+  RETRIEVAL_CONTEXT.forEach(([key, role, text], index) => {
+    if (role !== "tool") return assert.equal(text, said(searched[index]), key);
+    const [drawn, sent] = [JSON.parse(text), JSON.parse(searched[index].content)];
+    assert.deepEqual(drawn.map(({ score, ...rest }) => rest), sent.map(({ score, ...rest }) => rest));
+    drawn.forEach(({ score }, at) => assert.ok(Math.abs(score - sent[at].score) < 1e-9, String(score)));
+  });
+  // The model is sent two messages, then four: the figure counts them as it sends them.
+  assert.deepEqual([...documents.matchAll(/request: (\d) messages/g)].map(([, count]) => count), ["2", "4"]);
+  const requests = frames("retrieval")
+    .filter((state, at, run) => state.metrics.request[0] !== run[at - 1]?.metrics.request[0]);
+  assert.deepEqual(requests.slice(1).map((state) => state.metrics.sent[0]), ["2", "4"]);
 });
 
 const observed = example("07_observe");
@@ -158,9 +196,11 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     assert.equal(said.text, `In examples/07_observe.py the window is so small that the summary replaces every turn. ` +
       `The session goes from **${before} entries** to **${after}**; the next request is **${sent} message**, the summary.`);
     assert.match(read("examples/07_observe.py"), /context_window=800\)/);
-    // The figure does what the example does: the session gains the summary, and the request carries it instead.
+    // The figure plays example 55's conversation that compacts, and does what this run does: Session gains the
+    // summary and keeps every message, and the request carries the summary instead of the turn it replaces.
     const end = frames("compaction").at(-1).things;
-    assert.ok(end.stored.set.entry > 0 && end.sent.set.sum === end.stored.set.entry);
+    assert.ok(end.emarker.show && ["eu1", "ec1", "et1", "ea1"].every((key) => end[key].show));
+    assert.ok(end.summary.show && ["u1", "c1", "t1", "a1"].every((key) => !end[key].show));
   });
 
 const branched = example("37_branches");
@@ -195,76 +235,124 @@ test("Branches draws the fork and the rewind examples/37_branches.py makes, and 
   });
 
 const cache = example("55_prompt_cache");
+// Every request example 55 sends, conversation by conversation, as its provider reads it: the tools' names and
+// tokens, then each message with its tokens; and the third conversation's Session, as it stores it after the run.
+const july = cache && spied(`
+import json, importlib
+from agent.messages import estimate_tokens
+example = importlib.import_module("examples.55_prompt_cache")
+conversations, sessions = [], []
+provider = example.PrefixCache.__call__
+def read(self, messages, model, tools=(), **params):
+    conversations[-1].append({"tools": [tool["function"]["name"] for tool in tools],
+                              "tokens": sum(estimate_tokens([tool]) for tool in tools),
+                              "messages": [{**message, "tokens": estimate_tokens([message])} for message in messages]})
+    return provider(self, messages, model, tools, **params)
+example.PrefixCache.__call__ = read
+class Kept(example.JSONSession):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        sessions.append(self)
+example.JSONSession = Kept
+asked = example.conversation
+def conversation(title, **options):
+    conversations.append([])
+    asked(title, **options)
+example.conversation = conversation
+example.main()
+print("SPY " + json.dumps({"requests": conversations, "stored": sessions[-1].get_items()}))
+`);
+// A row shows its part's lines, a line ending in an ellipsis standing for the rest of it; what it shows of a message
+// is its content, or its calls as "Tool call: name arguments".
+const said = (message) => message.tool_calls ? `Tool call${message.tool_calls.length > 1 ? "s" : ""}: ${
+  message.tool_calls.map(({ function: called }) => `${called.name} ${called.arguments}`).join(", ")}` : message.content;
+function shows(lines, text, key) {
+  let at = 0;
+  lines.forEach((line, index) => {
+    const cut = line.endsWith("…"), piece = cut ? line.slice(0, -1).trimEnd() : line;
+    const found = text.indexOf(piece, at);
+    assert.ok(index ? found >= at : found === 0, `${key}: ${piece}`);
+    at = found + piece.length;
+    if (!cut && index === lines.length - 1) assert.equal(at, text.length, key);
+  });
+}
+// The parts a figure's request draws are the ones the example's provider read, each with its head, tokens and text.
+function sends(keys, request) {
+  assert.deepEqual([keys[0], ...JULY_PARTS.tools.slice(1)], ["tools", [request.tools.join(", ")], request.tokens]);
+  const messages = keys.slice(1);
+  assert.deepEqual(messages.map((key) => JULY_PARTS[key][0]), request.messages.map((message) => message.role));
+  messages.forEach((key, index) => {
+    assert.equal(JULY_PARTS[key][2], request.messages[index].tokens, key);
+    shows(JULY_PARTS[key][1], said(request.messages[index]), key);
+  });
+}
+
+test("Context Compaction plays the conversation of examples/55_prompt_cache.py that compacts, request by request",
+  { skip: skip(cache) }, () => {
+    const [stable, , compacts] = july.requests;
+    // Its first four requests are the stable conversation's; then the summary request, and the two after it.
+    assert.deepEqual(compacts.slice(0, 4), stable.slice(0, 4));
+    JULY_REQUESTS.stable.forEach((keys, index) => sends(keys, compacts[index]));
+    sends(JULY_REQUESTS.summary, compacts[4]);
+    JULY_REQUESTS.compacted.forEach((keys, index) => sends(keys, compacts[5 + index]));
+    assert.equal(compacts.length, 7);
+    assert.match(read("examples/55_prompt_cache.py"), /context_window=3000/);
+    assert.match(read("examples/55_prompt_cache.py"), /"A conversation that compacts", compact_at=0\.7,/);
+    // Session stores the summary after the eight messages of the first two questions, as a marker that keeps four,
+    // and deletes none: the third question's messages come after it.
+    const roles = july.stored.map((item) => item.role);
+    assert.deepEqual(roles.slice(0, 9),
+      ["user", "assistant", "tool", "assistant", "user", "assistant", "tool", "assistant", "compaction"]);
+    const marker = july.stored[8];
+    assert.deepEqual([marker.summary, marker.keep], [JULY_SUMMARY, 4]);
+    assert.equal(roles.indexOf("compaction"), roles.lastIndexOf("compaction"));
+    assert.equal(roles.length, 9 + 1 + compacts[6].messages.length - compacts[5].messages.length + 1);
+    // The figure's Session holds those messages, each its role and tokens, and the marker.
+    const figure = flowMarkup("compaction");
+    for (const key of ["u1", "c1", "t1", "a1", "u2", "c2", "t2", "a2", "u3"])
+      assert.match(figure, new RegExp(`data-thing="e${key}"><div class="flow-line is-stored">`
+        + `<span class="player-chip [^"]+">${JULY_PARTS[key][0]}</span><span>${JULY_PARTS[key][2]} tokens</span>`));
+    assert.ok(figure.includes(`<span class="player-chip actor-session">compaction</span>`
+      + `<span>summary, keep ${marker.keep}</span>`));
+    // The request that would have gone uncompacted: the stable conversation's fifth, which the figure names.
+    assert.equal(stable[4].messages.reduce((sum, message) => sum + message.tokens, stable[4].tokens), 2161);
+    assert.ok(frames("compaction").some((state) => state.caption.includes("without compaction it would be 2,161")));
+  });
+
 test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cached tokens of all it sends",
   { skip: skip(cache) }, () => {
-    // The example's three conversations, each its requests as "cached of sent".
+    // The example's three conversations, each its requests as [name, sent, cached].
     const conversations = Object.fromEntries(cache.split(/\n(?=\S)/).map((part) => {
       const [title, ...lines] = part.trim().split("\n");
-      const requests = Object.fromEntries(lines.filter((line) => /^ {2}(request \d|summary)/.test(line)).map((line) => {
-        const [, name, sent, cached] = line.match(/^ {2}(request \d|summary) +([\d,]+) tokens +([\d,]+) cached$/);
-        return [name, `${cached} of ${sent}`];
-      }));
-      return [title, requests];
+      return [title, lines.filter((line) => /^ {2}(request \d|summary)/.test(line))
+        .map((line) => line.match(/^ {2}(request \d|summary) +([\d,]+) tokens +([\d,]+) cached$/).slice(1))];
     }));
-    const groups = lesson("caching").resources.find((block) => block.kind === "context").groups;
-    const notes = (label) => groups.find((group) => group.label === label).rows.map(([, , note]) => note);
-    const segmentsOf = (label, name) => groups.find((group) => group.label === label).rows.find(([row]) => row === name)[1];
     const stable = conversations["A stable system prompt"];
     const clock = conversations["The time at the top of the system prompt"];
     const compacts = conversations["A conversation that compacts"];
-    assert.deepEqual(notes("A stable system prompt"), [stable["request 1"], stable["request 2"], stable["request 3"]]);
-    assert.deepEqual(notes("A clock in the system prompt"), [clock["request 1"], clock["request 2"]]);
-    assert.deepEqual(notes("A conversation that compacts"),
-      [compacts.summary, compacts["request 5"], compacts["request 6"]]);
-    // The compacting conversation asks for its summary in the prefix form, as the page says.
+    assert.deepEqual(CACHE_READS, [...stable.slice(0, 3), ...clock.slice(0, 3), ...compacts.slice(4, 7)]);
+    for (const requests of Object.values(conversations))
+      assert.equal(requests.filter(([name]) => name.startsWith("request")).length, 6);
+    assert.deepEqual(compacts.slice(0, 4), stable.slice(0, 4));
+    // Each request it draws is the one the provider read, part for part, the clock's time four seconds on each time.
+    const [stableSent, clockSent] = july.requests;
+    JULY_REQUESTS.stable.slice(0, 3).forEach((keys, index) => sends(keys, stableSent[index]));
+    JULY_REQUESTS.clock.forEach((keys, index) => sends(keys, clockSent[index]));
+    // The compacting conversation asks for its summary in the prefix form, as the note under the figure says.
     assert.match(read("examples/55_prompt_cache.py"),
       /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
-    // How requests are counted comes before the rows; the note under them says why the third starts at its summary
-    // request, what that request resends, and that the prefix form is an option.
-    const drawn = lesson("caching").resources.find((block) => block.kind === "context");
-    assert.ok(groups.length === 3 && drawn.note.includes("summarize_with_prefix"));
-    assert.ok(!drawn.text.join(" ").includes("summarize_with_prefix"));
-    for (const requests of Object.values(conversations))
-      assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
-    // Two requests a question, a row for each request drawn, and only a few of each conversation's: the note
-    // under the rows says why the third's rows start at its summary request.
-    assert.match(drawn.text[1], new RegExp("in its three conversations, each question in two requests: one calls a " +
-      "tool, one answers\\. A row is one request, and the figure draws a few of each conversation’s\\. "));
-    assert.ok(!drawn.note.includes("each question in two requests"));
-    assert.deepEqual(Object.keys(compacts).slice(0, 4).map((name) => compacts[name]),
-      ["request 1", "request 2", "request 3", "request 4"].map((name) => stable[name]));
-    // It names no row the figure leaves out: what the summary request repeats is said as the conversation up to the
-    // first answer, which its bar draws.
-    assert.match(drawn.note, new RegExp("^The third conversation’s first four requests are the first’s, so its rows " +
-      "start where it compacts\\. Its summary request repeats the conversation up to the first answer, then adds an " +
-      "instruction to summarize that question and answer: all but the instruction, " +
-      // The example's own count, cached of sent: "1,606 of 1,788".
-      `${compacts.summary.replace(" of ", " of its ")} tokens, comes from the cache\\.`));
-    assert.doesNotMatch(drawn.note, /request 4/);
-    // What it resends ends with the first question's answer: the next row, request 5, starts with the second question.
-    const summaryParts = segmentsOf("A conversation that compacts", "Summary request").map(([, , tone]) => tone);
-    assert.deepEqual(summaryParts.slice(2), ["user cached", "assistant cached", "tool cached", "assistant cached", "user"]);
-    assert.deepEqual(segmentsOf("A conversation that compacts", "Request 5").slice(2, 4).map(([, , tone]) => tone),
-      ["summary", "user"]);
-    // The segment the note calls the instruction is named so on the Summary request's bar.
-    assert.equal(segmentsOf("A conversation that compacts", "Summary request").at(-1)[0], "instruction");
-    assert.deepEqual(Object.keys(compacts).slice(3, 5), ["request 4", "summary"]);
-    // The specimen over the figure says first why a clock matters, in the words of the rule the next section gives,
-    // then names the example and Ada, and shows the clock before the rows draw it; then the cache and the rule come
-    // first, and how to read the rows stands apart, just above them.
+    const drawn = lesson("caching").resources.find((block) => block.kind === "flow");
+    assert.ok(drawn.note.startsWith("The third conversation’s first four requests are the first’s, "
+      + "so the figure picks it up where it compacts. "), drawn.note);
+    assert.ok(drawn.note.includes("`summarize_with_prefix`"));
+    // The specimen over the figure says first what the cache is and why it matters, then names the example and Ada,
+    // and shows the clock before the figure plays it.
     const [specimen] = lesson("caching").resources;
     assert.equal(specimen.kind, "specimen");
-    // The prompt cache is named where the page first leans on it, and the second section only uses the name.
     assert.match(specimen.text, new RegExp("^A provider keeps \\*\\*the prompt cache\\*\\*, its store of what " +
       "earlier requests began with, and reads a request from it only as far as the request matches an earlier one, "));
-    assert.ok(!drawn.text[0].includes("its store of") && drawn.text[0].includes("the prompt cache"));
+    assert.match(specimen.text, /It charges less for the tokens it reads from the cache, and answers sooner\./);
     assert.match(specimen.text, /\. In examples\/55_prompt_cache\.py a report assistant helps Ada, who is preparing her /);
-    assert.equal(drawn.text.length, 2);
-    assert.match(drawn.text[1], /^Below, the report assistant answers the same three July questions from Ada/);
-    // The bracket under a request spans what it read from the cache, not the part that differs.
-    assert.match(drawn.text[1],
-      new RegExp("The \\*\\*bracket under a request\\*\\* spans what it read from the cache, and the numbers beside it " +
-        "are its cached tokens and all it sends\\."));
   });
 
 // The Sessions example as its lesson runs it: with SQLite, which saves each batch as the figure's Loop does.

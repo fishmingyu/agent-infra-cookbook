@@ -1,7 +1,7 @@
 import { watchEdges } from "./edges.mjs";
 import { glidePage } from "./figure-motion.mjs";
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
-import { map, outside, part, sides } from "./lead-ins.mjs";
+import { outside, part } from "./lead-ins.mjs";
 import { holdFoot, PLAY_WORDS, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
@@ -60,22 +60,6 @@ function formatsMarkup() {
       <pre><code>${isJSON ? highlightJSON(answer) : escape(answer)}</code></pre>
       <ul>${verdict(isJSON, "Valid JSON")}${verdict(schema, "Matches the schema")}</ul></div>`;
   }).join("")}</div>`;
-}
-
-// The two ways the lesson shows, on the four parts of the Loop's lesson in its places: where the schema is held
-// to. The model does it as it generates; or, in a harness that offers the answer as a tool, as Claude Code does,
-// Tools does it to a call, and an error goes back for another try. This runtime does neither itself: parse_output
-// checks the answer after it arrives, which the page says under In this cookbook, since the map has no room for it
-// under the Loop, where the request's arrow leaves. The second way is played after the Code card (answerToolMarkup).
-const WAY_LINKS = [{ from: [0, 0], to: [0, 1], there: "request", back: "response" }, { from: [0, 1], to: [1, 1], back: "" }];
-const way = (tools, model, links = []) => map([[0, 0, part("loop", "Loop")], [1, 0, ...tools],
-  [0, 1, part("client", "Model Client")], [1, 1, ...model]], [...links, ...WAY_LINKS]);
-function waysMarkup() {
-  return `<div class="lead-figure so-ways">${sides(
-    ["Constrained decoding", way([part("tools", "Tools"), "idle"],
-      [`${outside("Model")}<small>filters tokens</small>`, "on"])],
-    ["Answer via a tool call", way([`${part("tools", "Tools")}<small>validates the call</small>`, "on"],
-      [outside("Model")], [{ from: [0, 0], to: [1, 0], there: "tool call", back: "error" }])])}</div>`;
 }
 
 // Unshown allowed tokens retain their probability mass. The visual ellipsis is not a token.
@@ -468,12 +452,6 @@ export function structuredOutputMarkup() {
       <p class="so-note">Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
-    <section class="so-section" aria-labelledby="so-ways-title">
-      <div class="so-intro-heading"><h2 id="so-ways-title">Where a schema is enforced</h2>
-        <p class="so-subtitle">At the provider as the model writes, or in Tools when the answer comes as a tool
-          call</p></div>
-      ${waysMarkup()}
-    </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
         <p class="so-subtitle">How strict mode makes the answer match the schema</p></div>
@@ -497,15 +475,16 @@ export function structuredOutputMarkup() {
   </div>`;
 }
 
-// The map's second way, Claude Code's, which this runtime does not have: it stands at the lesson's end, after the
-// Code card and the idea to keep (LEAD.output.end, lead-ins.mjs), a lead-in section around the page's second
-// figure, which keeps the styles of the page's figures (`so-lesson`) and mounts with them (mountStructuredOutput).
+// The second way a schema is enforced, in Tools on a call, Claude Code's, which this runtime does not have: it
+// stands at the lesson's end, after the Code card and the idea to keep (LEAD.output.end, lead-ins.mjs), a lead-in
+// section around the page's second figure, which keeps the styles of the page's figures (`so-lesson`) and mounts
+// with them (mountStructuredOutput).
 export function answerToolMarkup() {
   return `<section class="lead-section" aria-labelledby="so-tool-title">
     <div class="lead-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
       <p>Claude Code’s way: the same schema, as a tool’s input</p></div>
-    <p class="lead-text">Claude Code, Anthropic’s coding agent, takes the second way on the map above. It adds a tool
-      named <strong><code>StructuredOutput</code></strong>, whose <strong><code>input_schema</code> is your output
+    <p class="lead-text">Claude Code, Anthropic’s coding agent, enforces a schema in Tools, not at the provider. It
+      adds a tool named <strong><code>StructuredOutput</code></strong>, whose <strong><code>input_schema</code> is your output
       schema</strong>: the model answers by calling it, and Claude Code checks the call. This runtime has no such
       tool. The figure draws Claude Code with this book’s parts, in Claude’s own message format: a call is a
       <code>tool_use</code> block, its arguments in <code>input</code>.</p>

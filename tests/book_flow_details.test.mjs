@@ -55,72 +55,73 @@ test("figures with an overview and detail name the runtime's parts as the home m
   }
 });
 
-test("the retrieval figure cuts a document into passages, scores them in the search and sends the two best", () => {
+test("the retrieval figure saves the passages, marks the question's words in their lines, sends the two best", () => {
   const run = frames("retrieval");
   const figure = flowMarkup("retrieval");
   assert.deepEqual(flowStages("retrieval").map((stage) => stage.name), ["Cut and save", "Search", "Answer"]);
-  // Four places side by side and nothing else: no overview of the runtime, no line, no arrow. The search has a
-  // place of its own, between what is saved and what is sent.
-  const places = ["handbook.md", "Knowledge", "Search", "Context"].map((name) => figure.indexOf(`${name}</`));
-  assert.ok(places.every((at) => at > 0) && places.every((at, index) => !index || at > places[index - 1]));
-  assert.ok(!figure.includes("data-edge") && !figure.includes(">Loop<") && !figure.includes("flow-wire-name"));
-  // The document is shown as its lines and never as its words: a passage is named by the file and the lines it
-  // came from, and no sentence of the handbook is in the figure but the one the answer quotes. The headings stand
-  // in the document and are never cut out.
+  // Skills' overview, with Knowledge under Context and the file it is filled from under Knowledge; the panels
+  // magnify Knowledge and Context.
+  for (const name of ["Model Client", "Loop", "Tools", "Context", "Knowledge", "handbook.md", "Passages in Knowledge"])
+    assert.ok(figure.includes(`${name}</`), name);
+  for (const part of ["has-detail", 'data-part="detailMemory"', 'data-part="detailContext"'])
+    assert.ok(figure.includes(part), part);
+  // A passage is named by the file and the lines it came from, and shows those lines whole: the headings stand in
+  // the file and are never saved.
   assert.deepEqual(handbookPassages.map(({ source }) => source),
     ["handbook.md:3-4", "handbook.md:6", "handbook.md:10-11", "handbook.md:15-16"]);
-  for (const { source, text } of handbookPassages.slice(1)) {
-    assert.ok(figure.includes(`>${source}<`), source);
-    assert.ok(!figure.includes(text.split("\n")[0]), source);
-  }
-  assert.equal(figure.split('class="flow-para"').length - 1, 4);
-  assert.equal(figure.split('class="flow-para is-heading"').length - 1, 3);
-  // The document is cut where it stands: every paragraph is there from the first frame and stays, and a passage
-  // leaves its paragraph for Memory.
-  assert.deepEqual(shown(run[0], "d1", "d2", "d3", "d4"), [true, true, true, true]);
-  const cut = first(run, (state) => state.things.d1.is.includes("is-cut"));
+  const text = (key) => {
+    const at = figure.indexOf(">", figure.indexOf(`data-thing="${key}"`)) + 1;
+    return figure.slice(at, figure.indexOf('<div class="flow-thing"', at)).replace(/<[^>]+>/g, "")
+      .replace(/&quot;/g, '"');
+  };
+  handbookPassages.forEach(({ source, text: lines }, index) => {
+    assert.equal(text(`p${index + 1}`), `${source}${lines.split("\n").join("")}`, source);
+  });
+  assert.ok(!figure.includes("# Leave"));
+  // All four are saved before the question is asked, and stay in Knowledge to the end.
   const saved = first(run, (state) => state.things.p1.show);
-  assert.ok(cut < saved && run[saved].things.p1.at[0] > 228 && run[saved].things.p1.at[0] < 418);
-  for (const n of [1, 2, 3, 4]) assert.deepEqual(run[saved - 1].things[`p${n}`].at, run[saved - 1].things[`d${n}`].at);
-  assert.ok(run.at(-1).things.d1.show && !run.at(-1).things.d1.is.includes("is-faint"));
-  // All four passages are saved before the question is asked.
-  assert.ok(saved < first(run, (state) => state.things.question.show));
-  // The search is given the question, then reads the passages out of Memory: its copies start on the saved ones
-  // and stand in its own column, and nothing in Memory is marked or scored.
-  const asked = first(run, (state) => state.things.query.show);
-  const read = first(run, (state) => state.things.s1.show);
-  assert.ok(first(run, (state) => state.things.call.show) < asked && asked < read);
-  for (const n of [1, 2, 3, 4]) {
-    assert.deepEqual(run[read - 1].things[`s${n}`].at, run[saved].things[`p${n}`].at);
-    assert.ok(run[read].things[`s${n}`].at[0] > 430 && run[read].things[`s${n}`].at[0] < 698);
-  }
-  assert.ok(run.every((state) => !/is-matched|is-scored|is-best/.test(state.things.p1.is)));
-  // The scores are BM25's, as the runtime computes it, on each passage's name and words.
-  const scores = bm25("How many days of paid leave do staff get?",
-    handbookPassages.map(({ source, text }) => `${source} ${text}`));
+  assert.ok(saved < first(run, (state) => state.things.user.show));
+  assert.ok(run.slice(saved).every((state) => shown(state, "p1", "p2", "p3", "p4").every(Boolean)));
+  // The search reads each passage for the question's words, marked where they stand in its lines: the passage with
+  // lines 3-4 holds six of them, more than any other.
+  const QUESTION = "How many days of paid leave do staff get?";
+  const asked = new Set(QUESTION.toLowerCase().match(/\w+/g));
+  const words = (key) => {
+    const at = figure.indexOf(`data-thing="${key}"`);
+    const row = figure.slice(at, figure.indexOf('<div class="flow-thing"', at + 1));
+    return [...row.matchAll(/<b class="flow-word">([^<]+)<\/b>/g)].map(([, word]) => word.toLowerCase());
+  };
+  assert.deepEqual(["p1", "p2", "p3", "p4"].map((key) => new Set(words(key)).size), [6, 4, 2, 2]);
+  assert.ok(["p1", "p2", "p3", "p4"].every((key) => words(key).every((word) => asked.has(word))));
+  const matched = first(run, (state) => state.things.p1.is.includes("is-matched"));
+  assert.ok(first(run, (state) => state.things.call.show) < matched);
+  assert.ok(run[matched].caption.includes("words"));
+  // The scores are BM25's, as the runtime computes it, on each passage's name and words, each beside its passage,
+  // and they show only once the search has read them.
+  const scores = bm25(QUESTION, handbookPassages.map(({ source, text: lines }) => `${source} ${lines}`));
   assert.deepEqual(scores.map((score) => score.toFixed(2)), ["3.52", "2.80", "1.04", "0.65"]);
-  for (const score of scores) assert.ok(figure.includes(`<b>${score.toFixed(2)}</b>`));
+  scores.forEach((score, index) => assert.equal(text(`s${index + 1}`), score.toFixed(2)));
+  const scored = first(run, (state) => state.things.s1.show);
+  assert.ok(matched < scored && run[scored].about.includes("p1"));
+  for (const index of [0, 1, 2, 3]) {
+    const [score, passage] = [run[scored].things[`s${index + 1}`], run[scored].things[`p${index + 1}`]];
+    assert.equal(score.at[1], passage.at[1]);
+  }
   // The lesson's table says a search by words finds nothing for a word no passage has.
-  assert.deepEqual(bm25("holidays", handbookPassages.map(({ text }) => text)), [0, 0, 0, 0]);
-  const matched = first(run, (state) => state.things.s1.is.includes("is-matched"));
-  const scored = first(run, (state) => state.things.s1.is.includes("is-scored"));
-  const returned = first(run, (state) => state.things.c1.show);
-  assert.ok(read < matched && matched < scored && scored < returned);
-  assert.deepEqual(["s1", "s2", "s3", "s4"].map((key) => run[returned].things[key].is.includes("is-best")),
-    [true, true, false, false]);
-  // A copy starts on its passage in the search and lands in Context, inside the tool's result, which appears with
-  // it; Memory keeps all four where they were.
-  assert.deepEqual(run[returned].things.c1.at, run[returned].things.s1.at);
-  assert.ok(run[returned + 1].things.c1.at[0] > 710);
-  assert.ok(!run[returned].things.result.show && run[returned + 1].things.result.show);
-  assert.ok(figure.includes('class="flow-piece is-result"><span class="player-chip actor-tool">tool</span>'));
-  for (const key of ["p1", "p2", "p3", "p4"]) assert.deepEqual(run.at(-1).things[key].at, run[saved].things[key].at, key);
-  // The answer comes after the passages, and names the best one.
+  assert.deepEqual(bm25("holidays", handbookPassages.map(({ text: lines }) => lines)), [0, 0, 0, 0]);
+  // The two best come back as one tool message, in Context, then go to the model with the rest of the request, and
+  // the answer names the best; the other two are never sent.
+  const returned = first(run, (state) => state.things.found.show);
+  assert.ok(scored < returned && run[returned].things.found.is === "is-new");
+  assert.ok(text("found").includes('"key": "handbook.md:3-4"') && text("found").includes('"key": "handbook.md:6"'));
+  assert.ok(!text("found").includes("handbook.md:10-11") && !text("found").includes("handbook.md:15-16"));
+  const second = first(run, (state) => state.metrics.request?.[0] === "2");
+  assert.ok(second > returned && run[second].metrics.sent[0] === "4");
   assert.ok(returned < first(run, (state) => state.things.answer.show)
     && figure.includes("Full-time staff get 20 days of paid leave a year. (handbook.md:3-4)"));
-  // The question's words are marked in the question, and where they stand in a passage's lines.
-  assert.ok(figure.includes('<b class="flow-word">paid</b>') && /class="flow-text"><i style="width:\d+px"><b style=/.test(figure));
-  assert.equal(run.at(-1).caption, "The other two passages were never sent.");
+  const end = run.at(-1);
+  assert.equal(end.caption, "The other two passages were never sent.");
+  assert.deepEqual(["p3", "p4", "s3", "s4"].map((key) => end.things[key].is), Array(4).fill("is-faint"));
   assert.ok(run.every((state) => /^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72));
 });
 
@@ -284,15 +285,19 @@ test("the tool search figure offers the same tools throughout and calls what a s
 });
 
 test("a line's name stands clear of anything resting on the line: above it, or below the lower line of a pair", () => {
-  const markup = flowMarkup("coordination");
-  const names = Object.fromEntries([...markup.matchAll(
-    /class="flow-wire-name( is-below)?" data-wire="([^"]+)"[^>]*style="left:[\d.]+px;top:([\d.]+)px">/g)]
-    .map(([, below, wire, top]) => [wire, { below: Boolean(below), top: Number(top) }]));
-  // Lea's call line (y 72) is the upper of its pair; the line back (y 104) is unnamed. Bo's result (y 250) is the
-  // lower of a pair, so its name stands under it. A pill is about 27px high, so 15px clears half of it.
-  assert.deepEqual(names["lea-submit"], { below: false, top: 72 - 15 });
-  assert.deepEqual(names["bo-submit"], { below: false, top: 218 - 15 });
-  assert.deepEqual(names["bo-back"], { below: true, top: 250 + 15 });
+  // A pill is about 27px high, so 15px clears half of it. In Tracing the worker's save line (y 222) is the upper of
+  // its pair, so its name stands over it; the read line under it (y 252) is the lower, so its name stands under it.
+  const names = (id) => {
+    const markup = flowMarkup(id);
+    return [...markup.matchAll(/class="flow-wire-name( is-below)?" data-wire="([^"]+)"[^>]*style="left:[\d.]+px;top:([\d.]+)px">/g)]
+      .map(([, below, wire, top]) => ({ wire, below: Boolean(below), top: Number(top),
+        line: Number(markup.match(new RegExp(`data-edge="${wire}"\\s+d="M[\\d.]+ ([\\d.]+)H`))[1]) }));
+  };
+  for (const id of ["hooks", "tracing", "budget"]) {
+    for (const { wire, below, top, line } of names(id)) assert.equal(top, line + (below ? 15 : -15), `${id} ${wire}`);
+  }
+  const tracing = Object.fromEntries(names("tracing").map((name) => [name.wire, name]));
+  assert.deepEqual([tracing["w-save"].below, tracing["w-read"].below], [false, true]);
 });
 
 test("a store is drawn as a cylinder filled whole: its lid is a line of its own, never part of the filled body", () => {

@@ -205,7 +205,7 @@ test("a frame about bubblewrap and Docker shows nothing gVisor or a microVM answ
   assert.deepEqual(sentencePlan(files, "play", 900), { now: files.during, at: Math.max(900, files.during.split(/\s+/).length * 220) });
   assert.equal(sentencePlan(files, "jump", 900).now, files.caption);
   // A status's words fade apart: the old ones out, then the new ones in, so two never share its spot.
-  assert.match(read("book/learn/lesson-diagram-motion.mjs"), /crossfade\(node\.querySelector\("\.diagram-status > span"\), was\.status, delay, \{ apart: true \}\)/);
+  assert.match(read("book/learn/lesson-diagram-motion.mjs"), /crossfade\(node\.querySelector\("\.diagram-status > span"\), was\.status, delay,\n\s+\{ apart: true, out: settles\.get\(key\) \?\? null \}\);/);
   assert.match(read("book/learn/figure-motion.mjs"), /if \(now && apart\) animate\(now, \[\{ opacity: 0 \}, \{ opacity: 1 \}\], half, \{ delay: delay \+ half \}\);/);
 });
 
@@ -259,4 +259,16 @@ test("examples/70_isolation.py runs the figure's commands in this machine's sand
   else assert.equal(said[COMMANDS.files], files);
   // The order's request: bubblewrap's proxy refuses it by name; an image with curl cannot resolve the name.
   if (name === "bwrap" || !said[COMMANDS.order].endsWith("curl: not found")) assert.equal(said[COMMANDS.order], OUTPUTS[name].order[0]);
+});
+
+test("where a command's key is kept stands after the idea to keep, so the figure follows the levels' table", () => {
+  // The key is this runtime's own handling, past the levels the figure plays: it waits until the idea is said.
+  const key = lesson.resources.find((block) => block.title === "Where a command’s key is kept");
+  assert.equal(key.place, "end");
+  assert.ok(!lessonResourcesMarkup(lesson).includes("Where a command’s key is kept"));
+  assert.ok(lessonResourcesMarkup(lesson, "end").startsWith('<div class="lesson-resources is-end">'));
+  assert.ok(lessonResourcesMarkup(lesson, "end").includes("Where a command’s key is kept"));
+  const app = read("book/learn/app.mjs");
+  assert.ok(app.indexOf("${ideaToKeep(lesson, opensOnIdea(lesson))}")
+    < app.indexOf('${lesson.resources ? lessonResourcesMarkup(lesson, "end") : ""}'));
 });

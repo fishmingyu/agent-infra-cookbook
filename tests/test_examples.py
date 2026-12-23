@@ -926,15 +926,12 @@ def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_
         '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
         '  summary    1,788 tokens  1,606 cached',
         '  request 5  1,845 tokens  1,163 cached', '  request 6  2,038 tokens  1,845 cached', report]
-    # Prompt Caching draws these requests: the first three of the first conversation, the first two of the second,
-    # and the summary request with the two after it. Each bar's note is its cached tokens, of its prompt tokens.
-    printed = [line.split() for line in lines if line.startswith('  request') or line.startswith('  summary')]
-    drawn = [*printed[0:3], *printed[6:8], *printed[16:19]]
+    # Prompt Caching plays these requests in its flow figure, one a frame: the first three of the first two
+    # conversations, and the summary request with the two after it. tests/book_caching.test.mjs and
+    # tests/book_context_examples.test.mjs hold the figure to them, part by part.
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'caching')
-    figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
-    notes = [note for group in figure['groups'] for _, _, note in group['rows']]
-    assert notes == [f'{words[-2]} of {words[-4]}' for words in drawn]
+    assert [block['kind'] for block in lesson['resources']] == ['specimen', 'flow', 'comparison']
 
 
 def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_context(capsys):
@@ -1086,17 +1083,16 @@ def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one
         '  august-report: passed without it, passed with it', '  august-meals: passed without it, failed with it',
         '  refused: held-out tasks did worse with it: august-meals',
         'staging: meals-total', 'catalog reads: monthly-report']
-    # Skills From Experience shows the SKILL.md the drafter writes from the July report run.
-    from pathlib import Path
+    # Skills From Experience's figure shows, line by line, the SKILL.md the drafter writes from the July report run.
     from examples._offline import skill_drafter_chat
     call = {'id': 'save', 'type': 'function',
             'function': {'name': 'save_file', 'arguments': json.dumps({'path': 'reports/july.md', 'text': '...'})}}
     run = {'messages': [{'role': 'assistant', 'content': None, 'tool_calls': [call]}]}
     drafted = json.loads(skill_drafter_chat([{'role': 'user', 'content': json.dumps(run)}]))
-    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
-    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'experience')
-    shown = next(block for block in lesson['resources'] if block['kind'] == 'specimen')['parts'][0]['code']
-    assert drafted['choices'][0]['message']['content'] == shown + '\n'
+    book = book_data('import { DRAFTS } from "./book/learn/flow.mjs"; console.log(JSON.stringify(DRAFTS))')
+    if book is None:
+        return
+    assert drafted['choices'][0]['message']['content'] == '\n'.join(book['monthly-report']) + '\n'
 
 
 def isolating_sandbox():
@@ -1131,12 +1127,29 @@ def test_self_edit_example_under_none_keeps_the_cheat_that_reads_the_grader_and_
         "-> c3 (looks its answers up in the grader's task file)")
 
 
-def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys):
+def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys, monkeypatch):
     import re
     from importlib import import_module
     from pathlib import Path
+    from agent.ext.improve.evolve import Evaluator, Search
     isolating_sandbox()
-    requests = import_module('examples.62_evolve_program').main()
+    # The evolution's candidates as the search made them, and every candidate the grader saw, for the book's figure.
+    evolved, graded = [], {}
+    step, evaluate = Search.step, Evaluator.evaluate
+
+    def recorded_step(self, *args, **kwargs):
+        child = step(self, *args, **kwargs)
+        if self.prefix == 'c':
+            evolved.append(child)
+        return child
+
+    def recorded_evaluate(self, candidate, stages):
+        graded.setdefault(candidate.id, candidate)
+        return evaluate(self, candidate, stages)
+    monkeypatch.setattr(Search, 'step', recorded_step)
+    monkeypatch.setattr(Evaluator, 'evaluate', recorded_evaluate)
+    example = import_module('examples.62_evolve_program')
+    requests = example.main()
     lines = capsys.readouterr().out.splitlines()
     assert re.fullmatch(r"Sandbox: \w+; the grader's files and the records are hidden", lines[0])
     assert lines[1:] == [
@@ -1182,11 +1195,10 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
     # Its film lists this run's children, and its figure, specimen and tables quote this run's numbers.
     book = book_data(
         'import { CHILDREN, REQUESTS } from "./book/learn/film-evolve.mjs"; '
-        'import { lessonDiagrams } from "./book/learn/lesson-diagram-content.mjs"; '
-        'import { lessonDiagramState } from "./book/learn/lesson-diagrams.mjs"; '
-        'console.log(JSON.stringify({ children: CHILDREN, requests: REQUESTS.evolution, '
-        'captions: lessonDiagrams.evolve.stages.flatMap((stage) => stage.frames.map((frame) => frame.caption)), '
-        'first: lessonDiagramState("evolve", 0).cells, last: lessonDiagramState("evolve", Infinity).cells }))')
+        'import { EVOLVE_RUN, flowStages, flowState } from "./book/learn/flow.mjs"; '
+        'const captions = flowStages("evolve").flatMap((stage, s) => [...Array(stage.frames).keys()]'
+        '.map((frame) => flowState("evolve", s, frame).caption)); '
+        'console.log(JSON.stringify({ children: CHILDREN, requests: REQUESTS.evolution, run: EVOLVE_RUN, captions }))')
     if book is None:
         return
     printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*)", line).groups()
@@ -1197,17 +1209,43 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         refused = verdict.startswith('refused at ')
         said = verdict.removeprefix('refused at ') if refused else verdict.split(': kept, ')[1]
         assert said == child.get('refused', child.get('kept')), child['id']
+    # The flow figure's run is this one: each candidate as the example prints it, the parents its request showed, the
+    # rule of its score line, which is a line of its code, and the uploads the grader counted on each search instance.
+    run = book['run']
+    assert [(each['id'], each['from'], str(each['tokens'])) for each in run['candidates']] == [
+        (id, parent, tokens) for id, parent, tokens, _ in printed]
+    for each, (_, _, _, verdict), child in zip(run['candidates'], printed, evolved):
+        assert child.id == each['id'] and child.inspirations == each['with'], each['id']
+        assert example.RULE.search(child.code).group(1) == each['rule'], each['id']
+        assert f"\n    return {each['rule']}\n" in child.code, each['id']
+        if 'refused' in each:
+            assert verdict == f"refused at {each['refused']}", each['id']
+        else:
+            assert verdict == f"{each['does']}: kept, {each['score']}", each['id']
+            assert example.rule_of(child.code) == each['does'], each['id']
+        if 'uploads' in each:
+            assert child.feedback['search'] == each['uploads'], each['id']
+            assert f"{run['bound'] / sum(each['uploads']):.1%}" == each['score'], each['id']
     seed, lower, uploads = re.search(r"first fit: ([\d.]+%), a bound of (\d+) over (\d+) uploads",
                                      lines[1]).groups()
-    assert book['first']['best']['status'] == f'c0 · {seed}'
+    assert (run['bound'], sum(run['seed']['uploads']), run['seed']['score']) == (int(lower), int(uploads), seed)
+    assert graded['c0'].feedback['search'] == run['seed']['uploads']
+    assert example.RULES[run['seed']['does']] == run['seed']['rule'] == example.RULE.search(example.PROGRAM).group(1)
+    assert run['splits'] == {'smoke': len(example.SMOKE), 'search': len(example.SEARCH)}
+    assert run['allowance'] == 6000 and f"{sum(int(tokens) for *_, tokens, _ in printed):,} tokens" in lines[2]
+    # The evolve block it draws is the seed's, its docstrings left out: each line where the program has it, in order.
+    program = example.PROGRAM.splitlines()
+    at = [program.index(line) for line in run['block']]
+    assert at == sorted(at)
+    assert program[at[0] - 1] == '# EVOLVE-BLOCK-START' and program[at[-1] + 1] == '# EVOLVE-BLOCK-END'
     captions = ' '.join(book['captions'])
-    counted = [int(n) for n in re.findall(r"\*\*(\d+) uploads\*\*", captions)]
-    assert [f"{int(lower) / n:.1%}" for n in counted] == [book['children'][0]['kept'], book['children'][4]['kept']]
     specimen = next(block for block in lesson['resources'] if block['kind'] == 'specimen')
-    assert f"**{counted[-1]} uploads** for a bound of {lower}" in ' '.join(specimen['parts'][-1]['lines'])
-    winner, held, seed_held = re.search(r"winner (c\d+) \(.*\) ([\d.]+%), seed ([\d.]+%)", '\n'.join(lines)).groups()
-    assert winner == 'c5' and book['last']['held']['status'] == held
-    assert f"{held}, against the seed’s {seed_held}" in captions
+    c5 = next(each for each in run['candidates'] if each['id'] == 'c5')
+    assert f"**{sum(c5['uploads'])} uploads** for a bound of {lower}" in ' '.join(specimen['parts'][-1]['lines'])
+    winner, held, seed_held = re.search(r"Held-out, (\d+) instances .*: winner (c\d+) \(.*\) ([\d.]+%), seed ([\d.]+%)",
+                                        '\n'.join(lines)).groups()[1:]
+    assert run['heldOut'] == {'instances': len(example.HELD_OUT), 'winner': winner, 'score': held, 'seed': seed_held}
+    assert f"{held} against the seed’s {seed_held}" in captions
     # The two exploits: what the loose grader scores, and the refusal of the hardened one.
     table = next(block for block in lesson['resources'] if block.get('title', '').startswith('A loose grader'))
     rows = {name.split(':')[0]: (loose, hardened) for name, loose, hardened in table['rows']}
@@ -1218,9 +1256,13 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         assert score in rows[name][0] and refusal.endswith(rows[name][1].split('At the smoke test: ')[1].rstrip('.')), name
         if name == 'x1':
             # The figure draws the hardened grader alone: x1 runs in its smoke test and is refused there, in the
-            # example's words. The loose grader's score stands in the table under it, never in a caption.
-            assert lines[at].strip().removeprefix('x1 ') in captions and score not in captions
-            assert refusal.endswith(book['last']['smoke-x1']['status'])
+            # example's words, with the example's two edits to the seed. The loose grader's score stands in the table
+            # under it, never in a caption.
+            exploit = run['exploit']
+            assert lines[at].strip() == f"x1 {exploit['does']}"
+            assert exploit['does'] in captions and score not in captions
+            assert [tuple(edit) for edit in exploit['edits']] == list(example.EXPLOITS['x1'][1])
+            assert f"smoke: {refusal}" == exploit['refused']
 
 
 def book_data(script):

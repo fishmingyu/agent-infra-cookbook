@@ -215,9 +215,8 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   // The limit holds the earlier turns alone: turn 5 carries three of them under it, and the line that introduces
   // them and the question on top, 471 characters in all. The oldest, turn 1, is the one left out.
   assert.match(lesson("switch").resources[1].text,
-    new RegExp(String.raw`the carried turns may total \*\*400 characters\*\*, not counting the line that `
-      + "introduces them or the question\\. Whole turns are chosen from the newest back, until the next would pass the limit; "
-      + "the prompt lists them in order"));
+    new RegExp(String.raw`whole turns from the newest back, within the example’s \*\*400 characters\*\*, not counting `
+      + "the line that introduces them or the question\\.$"));
   assert.ok(SWITCH[4].size > 400 && SWITCH[4].carried.length === 3);
   assert.deepEqual(SWITCH[4].cut, [1]);
   // The three prompts drawn are turns 2, 5 and 6, with the words the runtime puts around the turns it carries.
@@ -274,4 +273,18 @@ test("in a section too narrow for a sketch's columns they stand one under anothe
   // A schedule's names stand over their rows and stay at the left edge while the time scrolls under the right fade.
   const sticky = /\.sk-places \.sk-row > :first-child \{ grid-area: 1 \/ 1 \/ auto \/ -1; [^}]*position: sticky; left: 0;/;
   assert.match(blocks.find(({ rules }) => rules.includes(".sk-places .sk-row")).rules, sticky);
+});
+
+test("in Split and Merge, Ask and Wake and Cross-Harness Conversation one sentence leads to each picture", () => {
+  // What a picture does not show waits until after the last one, so no paragraph stands between two pictures.
+  for (const id of ["workers", "integrate", "ask", "switch"]) {
+    const sketches = lesson(id).resources.filter((block) => block.kind === "sketch");
+    sketches.forEach((block, at) => {
+      const text = [block.text].flat();
+      assert.equal(text.length, 1, `${id} ${at}`);
+      const sentences = text[0].replace(/\*\*|`/g, "").split(/(?<=[.?!])\s+(?=[A-Z])/);
+      assert.equal(sentences.length, 1, `${id} ${at}: ${text[0]}`);
+      if (at < sketches.length - 1) assert.ok(!block.after && !block.note, `${id} ${at}`);
+    });
+  }
 });

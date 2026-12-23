@@ -88,6 +88,11 @@
       "short": "Message History",
       "summary": "The model keeps no memory; the app resends the conversation.",
       "minutes": 5,
+      "resources": [
+        {
+          "kind": "flow"
+        }
+      ],
       "takeaway": "The model has **no memory**. It knows what was said before only because the app **sends the message history with every request**. The runtime stores that history in a **Session**.",
       "concepts": [],
       "source": "agent/model/client.py",
@@ -106,6 +111,9 @@
           "return {**params, \"model\": model, \"messages\": messages"
         ],
         "Request 2": [
+          "return {**params, \"model\": model, \"messages\": messages"
+        ],
+        "Last message only": [
           "return {**params, \"model\": model, \"messages\": messages"
         ]
       },
@@ -144,6 +152,11 @@
       "short": "System Prompt",
       "summary": "Set general instructions that every request carries.",
       "minutes": 5,
+      "resources": [
+        {
+          "kind": "flow"
+        }
+      ],
       "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds for the whole conversation without being stored in the history. A project’s own rules, in its **AGENTS.md**, join it there.",
       "concepts": [
         {
@@ -295,6 +308,11 @@
       "short": "The Agent Loop",
       "summary": "Run the calls, send the results back, and ask again until the model answers.",
       "minutes": 10,
+      "resources": [
+        {
+          "kind": "flow"
+        }
+      ],
       "takeaway": "The **Loop** **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
         {
@@ -310,7 +328,7 @@
       "code": [
         "agent/loop.py::Loop.run"
       ],
-      "codeAbout": "`_build` and `_send` are the outline’s `ask_model`. `_execute` is `run_calls`: it runs the calls and records the batch, the reply and all its results, before the loop goes on. The rest serves later lessons, such as `extension_state`, `_resume`, `_output`, `_inputs` and `checkpoint`, the code’s name for the journal of tool calls that Durable Execution keeps.",
+      "codeAbout": "`_build` and `_send` are the figure’s Build the request and Ask the model. `_execute` runs the calls and adds the batch, the reply and all its results, before the loop goes on. The rest serves later lessons, such as `extension_state`, `_resume`, `_output`, `_inputs` and `checkpoint`, the code’s name for the journal of tool calls that Durable Execution keeps.",
       "codeSteps": {
         "Request 1 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
@@ -339,20 +357,6 @@
           ]
         ],
         "Request 3 · the answer": [
-          "for turn in range(1, self.max_turns + 1):",
-          "request = yield from self._build(run)",
-          "request, response = yield from self._send(run, request)",
-          [
-            "calls = response.tool_calls",
-            "if not calls:"
-          ],
-          "self._commit(run, [response.message])",
-          [
-            "run.content, run.reasoning = response.content, response.reasoning",
-            2
-          ]
-        ],
-        "Request 1 · the answer": [
           "for turn in range(1, self.max_turns + 1):",
           "request = yield from self._build(run)",
           "request, response = yield from self._send(run, request)",
@@ -431,35 +435,33 @@
       ],
       "source": "agent/model/stream.py",
       "code": [
-        "agent/model/stream.py::iter_sse_data",
-        "agent/model/response.py::_streamed",
-        "agent/model/stream.py::StreamAccumulator.feed"
+        "agent/model/response.py::_streamed"
       ],
-      "codeAbout": "`iter_sse_data` reads the stream’s lines and yields the JSON of each `data:` line until `[DONE]`; the code calls such a piece a chunk. A stream that ends before `[DONE]` raises. `_streamed` hands each piece to `feed`, passes new text on at once, and returns the whole `Response`, tool calls included, only when the stream ends. `feed` returns new text, but only adds a tool call’s pieces to the calls it holds. Its folded lines check each piece and gather reasoning and a refusal.",
-      "codeFolds": [
-        [
-          "finally:\nclose = getattr(lines, \"close\", None)",
-          4
+      "codeAbout": "`_streamed` reads the stream with `iter_sse_data`, which yields the JSON of each `data:` line until `[DONE]` and raises for a stream that ends before it; the code calls such a piece a chunk. It hands each piece to `StreamAccumulator.feed` and passes new text on at once, while a tool call’s pieces only join the calls `feed` holds. It returns the whole `Response`, tool calls included, only when the stream ends.",
+      "codeSteps": {
+        "Text": [
+          [
+            "for chunk in iter_sse_data(lines):",
+            4
+          ]
         ],
+        "Tool call": [
+          [
+            "for chunk in iter_sse_data(lines):",
+            "for kind, text in accumulator.feed(chunk).items():"
+          ]
+        ],
+        "Stream ends": [
+          [
+            "result = accumulator.result()",
+            3
+          ]
+        ]
+      },
+      "codeFolds": [
         [
           "except (APIError, KeyboardInterrupt) as error:",
           4
-        ],
-        [
-          "if error := data.get(\"error\"):",
-          "self.model = data.get(\"model\") or self.model"
-        ],
-        [
-          "fragment = as_object(fragment, \"tool call fragment\")",
-          "raise ExtractionError(\"expected a function tool call\")"
-        ],
-        [
-          "details = delta.get(\"reasoning_details\")",
-          "new[\"reasoning\"] = reasoning"
-        ],
-        [
-          "if refusal := refusal_text(delta):",
-          5
         ]
       ],
       "doc": "docs/reference/agent-loop.md",
@@ -574,8 +576,7 @@
           ]
         },
         {
-          "kind": "diagram",
-          "note": "Only the **waits** are to scale. The example’s server answers at once; the figure draws each answer **one or two seconds** wide so the waits stand apart."
+          "kind": "flow"
         }
       ],
       "minutes": 8,
@@ -636,9 +637,12 @@
             "if (not isinstance(error, (APIConnectionError, APIStatusError))",
             3
           ],
+          "return error.status in (408, 409, 429) or error.status >= 500"
+        ],
+        "x-should-retry": [
           [
             "should = error.headers.get(\"x-should-retry\")",
-            "return error.status in (408, 409, 429) or error.status >= 500"
+            3
           ]
         ]
       },
@@ -861,7 +865,7 @@
         {
           "kind": "specimen",
           "title": "One system prompt, with and without a clock",
-          "text": "A provider keeps **the prompt cache**, its store of what earlier requests began with, and reads a request from it only as far as the request matches an earlier one, so a change near the start costs the most. In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
+          "text": "A provider keeps **the prompt cache**, its store of what earlier requests began with, and reads a request from it only as far as the request matches an earlier one, so a change near the start costs the most. It charges less for the tokens it reads from the cache, and answers sooner. In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
           "parts": [
             {
               "label": "Stable: the same in every request",
@@ -883,349 +887,8 @@
           ]
         },
         {
-          "kind": "context",
-          "title": "What each request reads from the cache",
-          "text": [
-            "A provider charges less for the tokens it reads from the prompt cache, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one.",
-            "Below, the report assistant answers the same three July questions from Ada in its three conversations, each question in two requests: one calls a tool, one answers. A row is one request, and the figure draws a few of each conversation’s. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
-          ],
-          "groups": [
-            {
-              "label": "A stable system prompt",
-              "rows": [
-                [
-                  "Request 1",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system"
-                    ],
-                    [
-                      "system",
-                      117,
-                      "system"
-                    ],
-                    [
-                      "",
-                      22,
-                      "user"
-                    ]
-                  ],
-                  "0 of 1,185"
-                ],
-                [
-                  "Request 2",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system cached"
-                    ],
-                    [
-                      "system",
-                      117,
-                      "system cached"
-                    ],
-                    [
-                      "",
-                      22,
-                      "user cached"
-                    ],
-                    [
-                      "",
-                      67,
-                      "assistant"
-                    ],
-                    [
-                      "travel",
-                      324,
-                      "tool"
-                    ]
-                  ],
-                  "1,185 of 1,576"
-                ],
-                [
-                  "Request 3",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system cached"
-                    ],
-                    [
-                      "system",
-                      117,
-                      "system cached"
-                    ],
-                    [
-                      "",
-                      22,
-                      "user cached"
-                    ],
-                    [
-                      "",
-                      67,
-                      "assistant cached"
-                    ],
-                    [
-                      "travel",
-                      324,
-                      "tool cached"
-                    ],
-                    [
-                      "",
-                      30,
-                      "assistant"
-                    ],
-                    [
-                      "",
-                      15,
-                      "user"
-                    ]
-                  ],
-                  "1,576 of 1,621"
-                ]
-              ]
-            },
-            {
-              "label": "A clock in the system prompt",
-              "rows": [
-                [
-                  "Request 1",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system"
-                    ],
-                    [
-                      "clock",
-                      131,
-                      "system"
-                    ],
-                    [
-                      "",
-                      22,
-                      "user"
-                    ]
-                  ],
-                  "0 of 1,199"
-                ],
-                [
-                  "Request 2",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system cached"
-                    ],
-                    [
-                      "clock",
-                      131,
-                      "system"
-                    ],
-                    [
-                      "",
-                      22,
-                      "user"
-                    ],
-                    [
-                      "",
-                      67,
-                      "assistant"
-                    ],
-                    [
-                      "travel",
-                      324,
-                      "tool"
-                    ]
-                  ],
-                  "1,046 of 1,590"
-                ]
-              ]
-            },
-            {
-              "label": "A conversation that compacts",
-              "rows": [
-                [
-                  "Summary request",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system cached"
-                    ],
-                    [
-                      "system",
-                      117,
-                      "system cached"
-                    ],
-                    [
-                      "",
-                      22,
-                      "user cached"
-                    ],
-                    [
-                      "",
-                      67,
-                      "assistant cached"
-                    ],
-                    [
-                      "travel",
-                      324,
-                      "tool cached"
-                    ],
-                    [
-                      "",
-                      30,
-                      "assistant cached"
-                    ],
-                    [
-                      "instruction",
-                      182,
-                      "user"
-                    ]
-                  ],
-                  "1,606 of 1,788"
-                ],
-                [
-                  "Request 5",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system cached"
-                    ],
-                    [
-                      "system",
-                      117,
-                      "system cached"
-                    ],
-                    [
-                      "",
-                      127,
-                      "summary"
-                    ],
-                    [
-                      "",
-                      15,
-                      "user"
-                    ],
-                    [
-                      "",
-                      67,
-                      "assistant"
-                    ],
-                    [
-                      "meals",
-                      424,
-                      "tool"
-                    ],
-                    [
-                      "",
-                      29,
-                      "assistant"
-                    ],
-                    [
-                      "",
-                      20,
-                      "user"
-                    ]
-                  ],
-                  "1,163 of 1,845"
-                ],
-                [
-                  "Request 6",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system cached"
-                    ],
-                    [
-                      "system",
-                      117,
-                      "system cached"
-                    ],
-                    [
-                      "",
-                      127,
-                      "summary cached"
-                    ],
-                    [
-                      "",
-                      15,
-                      "user cached"
-                    ],
-                    [
-                      "",
-                      67,
-                      "assistant cached"
-                    ],
-                    [
-                      "meals",
-                      424,
-                      "tool cached"
-                    ],
-                    [
-                      "",
-                      29,
-                      "assistant cached"
-                    ],
-                    [
-                      "",
-                      20,
-                      "user cached"
-                    ],
-                    [
-                      "",
-                      127,
-                      "assistant"
-                    ],
-                    [
-                      "",
-                      33,
-                      "tool"
-                    ],
-                    [
-                      "",
-                      33,
-                      "tool"
-                    ]
-                  ],
-                  "1,845 of 2,038"
-                ]
-              ]
-            }
-          ],
-          "legend": [
-            [
-              "system",
-              "tool definitions, system prompt"
-            ],
-            [
-              "user",
-              "user"
-            ],
-            [
-              "assistant",
-              "assistant"
-            ],
-            [
-              "tool",
-              "tool result"
-            ],
-            [
-              "summary",
-              "summary"
-            ],
-            [
-              "cached",
-              "read from the cache"
-            ]
-          ],
-          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts. Its summary request repeats the conversation up to the first answer, then adds an instruction to summarize that question and answer: all but the instruction, 1,606 of its 1,788 tokens, comes from the cache. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
+          "kind": "flow",
+          "note": "The third conversation’s first four requests are the first’s, so the figure picks it up where it compacts. Its summary request takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
         },
         {
           "kind": "comparison",
@@ -1281,23 +944,21 @@
       ],
       "codeAbout": "`prefix_summary_request` is the runtime’s. `cached_prefix` is the example’s stand-in for a provider’s cache: it counts the tokens of the longest start a request shares with an earlier one, which a real provider does on its side.",
       "codeSteps": {
-        "First request": [
-          "return best if best >= MINIMUM else 0"
-        ],
         "Append": [
+          "return best if best >= MINIMUM else 0",
           [
             "for part, other in zip(parts, before):",
             "tokens += estimate_tokens([part])"
           ]
         ],
-        "Compact": [
-          "return [*messages, {\"role\": \"user\", \"content\": PREFIX_INSTRUCTION}]"
-        ],
-        "Start again": [
+        "A clock": [
           [
             "if part != other:",
             2
           ]
+        ],
+        "Compact": [
+          "return [*messages, {\"role\": \"user\", \"content\": PREFIX_INSTRUCTION}]"
         ]
       },
       "doc": "docs/phase6-context-engineering.md",
@@ -1478,42 +1139,7 @@
       "summary": "Score a passage by its words or its meaning, and index it with its context.",
       "resources": [
         {
-          "kind": "specimen",
-          "title": "Three scores for one passage",
-          "parts": [
-            {
-              "label": "A question and its answer",
-              "lines": [
-                "Is a cab to the airport covered?",
-                "Taxis are covered when no train runs."
-              ]
-            },
-            {
-              "label": "BM25: the words they share",
-              "lines": [
-                "One word in common: **covered**",
-                "Score **1.74**, ranked **3rd**, behind handbook.md:7, which shares **a**, **to** and **covered**, and handbook.md:21, which shares **is** and **a**"
-              ]
-            },
-            {
-              "label": "Vectors: the angle between meanings",
-              "lines": [
-                "The example’s embedder counts a few ideas: **cab** counts as taxi, **airport** as flight.",
-                "Question: **taxi** 1, flight 1",
-                "Passage: **taxi** 1, train 1",
-                "Cosine **0.50**, ranked **1st**"
-              ]
-            },
-            {
-              "label": "Hybrid: 1 / (60 + rank), added",
-              "lines": [
-                "BM25’s 3rd: 1/63",
-                "The vectors’ 1st: 1/61",
-                "Sum **0.0323**, ranked **1st**",
-                "The 60 keeps ranks close, so a passage in both rankings beats one that is 1st in only one."
-              ]
-            }
-          ]
+          "kind": "search"
         },
         {
           "kind": "specimen",
@@ -1535,9 +1161,6 @@
               ]
             }
           ]
-        },
-        {
-          "kind": "search"
         },
         {
           "kind": "comparison",
@@ -1612,17 +1235,10 @@
         "agent/ext/memory/indexes.py::Chunk.indexed",
         "agent/ext/memory/indexes.py::BM25Index.scores",
         "agent/ext/memory/indexes.py::VectorIndex.scores",
-        "agent/ext/memory/indexes.py::fuse",
-        "agent/ext/memory/indexes.py::contextualize"
+        "agent/ext/memory/indexes.py::fuse"
       ],
-      "codeAbout": "The code calls a passage a chunk. `indexed` is what an index reads of one: its context, when it has one, then its text. `BM25Index.scores` and `VectorIndex.scores` score every passage, by shared words and by cosine. `fuse` adds 1 / (60 + rank) for each ranking a passage is in, and `contextualize` asks the model for each passage’s context, one request each.",
+      "codeAbout": "The code calls a passage a chunk. `indexed` is what an index reads of one: its context, when it has one, then its text. `BM25Index.scores` and `VectorIndex.scores` score every passage, by shared words and by cosine. `fuse` adds 1 / (60 + rank) for each ranking a passage is in; the 60 keeps ranks close, so a passage in both rankings beats one that is 1st in only one. The contexts come from `contextualize`, which asks the model for each passage’s context, one request each.",
       "codeSteps": {
-        "Write contexts": [
-          [
-            "prompt = CONTEXT_PROMPT.format(",
-            "written.append(replace(chunk"
-          ]
-        ],
         "Other words": [
           [
             "asked = _vector(self.embed(query)",
@@ -1697,7 +1313,13 @@
         "retrieval"
       ],
       "project": "Find the July report’s answers in the expense handbook by their words, by their meaning and by the context each passage was indexed with.",
-      "referenceLabel": "Retrieval memory"
+      "referenceLabel": "Retrieval memory",
+      "codeFolds": [
+        [
+          "for entry in fused.values():",
+          3
+        ]
+      ]
     },
     {
       "id": "revisions",
@@ -2396,6 +2018,7 @@
         },
         {
           "kind": "specimen",
+          "place": "end",
           "title": "Where a command’s key is kept",
           "parts": [
             {
@@ -2610,71 +2233,7 @@
       ],
       "resources": [
         {
-          "kind": "diagram"
-        },
-        {
-          "kind": "context",
-          "title": "What each request’s tool definitions take",
-          "text": "Every request sends its tools’ definitions again. All 104 tools of the three servers, 2 + 100 + 2, take 8,597 tokens; the text server’s two, word_count and shout, with find_tools and call_tool to search for the rest, take 382.",
-          "groups": [
-            {
-              "label": "Every tool in every request",
-              "rows": [
-                [
-                  "Each request",
-                  [
-                    [
-                      "text: word_count, shout",
-                      154,
-                      "listed"
-                    ],
-                    [
-                      "the other 102",
-                      8443,
-                      "system"
-                    ]
-                  ],
-                  "8,597 tokens"
-                ]
-              ]
-            },
-            {
-              "label": "As the example runs",
-              "rows": [
-                [
-                  "Each request",
-                  [
-                    [
-                      "",
-                      154,
-                      "listed"
-                    ],
-                    [
-                      "find_tools, call_tool",
-                      228,
-                      "tool"
-                    ]
-                  ],
-                  "382 tokens"
-                ]
-              ]
-            }
-          ],
-          "legend": [
-            [
-              "listed",
-              "text: word_count, shout"
-            ],
-            [
-              "system",
-              "the other 102"
-            ],
-            [
-              "tool",
-              "find_tools, call_tool"
-            ]
-          ],
-          "note": "Sizes are the example’s estimates, as it prints them."
+          "kind": "flow"
         },
         {
           "kind": "comparison",
@@ -2904,7 +2463,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "comparison",
@@ -2943,17 +2502,19 @@
         "agent/ext/scale/async_tools.py::AsyncTools.finished"
       ],
       "codeSteps": {
-        "File reads": [
+        "Start three reads": [
           [
             "wrapped = [Tool(tool.name",
             "), tool.parameters, partial(self._start, tool)"
-          ],
+          ]
+        ],
+        "The run goes on": [
           "Tool(\"wait_tasks\""
         ],
-        "Overlap": [
+        "A notice joins request 3": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ],
-        "Next requests": [
+        "The next request": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ]
       },
@@ -3035,7 +2596,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "context",
@@ -3236,36 +2797,30 @@
       "code": [
         "agent/ext/agents/subagents.py::Subagents.spawn",
         "agent/ext/agents/subagents.py::Subagents.wait",
-        "agent/ext/agents/subagents.py::Subagents.check",
-        "agent/ext/agents/subagents.py::Subagents.send",
         "agent/ext/agents/subagents.py::Subagents.finished"
       ],
       "codeSteps": {
-        "One at a time": [
-          [
-            "running = sum(child.status == \"running\"",
-            "raise ValueError(f\"{running} subagents are already running"
-          ]
-        ],
-        "Two children": [
+        "Spawn": [
           [
             "child = _Child(",
             "self._children[child.id] = child"
           ],
           [
             "child.thread = threading.Thread(",
-            "child.thread.start()"
+            "return {\"id\": child.id, \"status\": \"running\"}"
           ]
         ],
-        "Compare": [
+        "Read": [
           [
-            "child.thread.join(min(POLL, remaining))",
-            5
-          ],
-          "notices = [_notice(child) for child in ready]"
+            "while True:  # answering the children's questions",
+            "child.thread.join(min(POLL, remaining))"
+          ]
         ],
-        "Without waiting": [
-          "return {\"id\": child.id, \"status\": \"running\"}",
+        "Collect": [
+          [
+            "if child.status != \"running\":",
+            "return child.report()"
+          ],
           "notices = [_notice(child) for child in ready]"
         ]
       },
@@ -3301,8 +2856,14 @@
       "moreExamples": [
         {
           "example": "uv run python -m examples.56_async_subagents",
-          "note": "Start the readers and go on without waiting, as the stage “Without waiting” plays"
+          "note": "The parent answers you without waiting; a reader’s report joins your next request"
         }
+      ],
+      "codeFolds": [
+        [
+          "if agent not in self._specs:",
+          4
+        ]
       ]
     },
     {
@@ -3319,20 +2880,20 @@
           "parts": [
             {
               "label": "The parent’s run_swarm call",
-              "code": "{\"agent\": \"clerk\",\n \"task\": \"Total July {item} receipts.\",\n \"items\": [\"travel\", \"meals\",\n           \"software\", \"hardware\",\n           \"training\", \"office\"]}",
+              "code": "{\"agent\": \"clerk\",\n \"task\": \"Total the July {item} receipts: …\",\n \"items\": [\"travel\", \"meals\",\n           \"software\", \"hardware\",\n           \"training\", \"office\"]}",
               "language": "json",
               "mark": "loop"
             },
             {
               "label": "What the first clerk receives",
               "lines": [
-                "Total July **travel** receipts."
+                "Total the July **travel** receipts: read them with read_receipts, then answer with their count and sum."
               ]
             },
             {
               "label": "What the sixth clerk receives",
               "lines": [
-                "Total July **office** receipts."
+                "Total the July **office** receipts: read them with read_receipts, then answer with their count and sum."
               ]
             }
           ],
@@ -3503,10 +3064,7 @@
           "note": "Sizes are illustrative; the example prints none."
         },
         {
-          "kind": "diagram"
-        },
-        {
-          "kind": "slots"
+          "kind": "flow"
         },
         {
           "kind": "comparison",
@@ -3570,7 +3128,7 @@
         "agent/ext/agents/swarm.py::Swarm.run"
       ],
       "codeSteps": {
-        "Start three": [
+        "One call": [
           "self._check(agent, task, items)",
           [
             "while waiting and len(self.subagents.running())",
@@ -3583,11 +3141,10 @@
             "time.sleep(POLL)"
           ]
         ],
-        "One clerk fails": [
-          "results[index] = _result(report",
-          "return \"\\n\".join(_row("
+        "A failure is a row": [
+          "results[index] = _result(report"
         ],
-        "Join": [
+        "One table": [
           [
             "# Only now is each child reported",
             "for number, (item, result) in enumerate("
@@ -4074,7 +3631,7 @@
       "summary": "Serve an agent over A2A, and reach another one as a child.",
       "resources": [
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "comparison",
@@ -4165,7 +3722,7 @@
         ],
         "Answer": [
           "while task[\"status\"][\"state\"] not in TERMINAL | INTERRUPTED:",
-          "task, pause = self.get_task(task[\"id\"]), min(pause * 2, POLL[1])"
+          "return task"
         ]
       },
       "doc": "docs/phase26-remote-agents.md",
@@ -4429,7 +3986,7 @@
             6
           ]
         ],
-        "Repeat": [
+        "Safe to repeat": [
           "elif attempts and not (safe",
           [
             "with self._db:",
@@ -4728,7 +4285,7 @@
           "note": "Sizes are illustrative; the example prints none."
         },
         {
-          "kind": "diagram",
+          "kind": "flow",
           "note": "A third input, an **interrupt**, cancels the run instead. The table sets the three side by side, with how Claude Code and Codex offer each."
         },
         {
@@ -4872,7 +4429,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         }
       ],
       "minutes": 7,
@@ -5358,19 +4915,6 @@
             "self._write(number, manifest)"
           ]
         ],
-        "A new file": [
-          "copy = None",
-          [
-            "manifest[\"files\"][name] = copy",
-            "self._write(number, manifest)"
-          ]
-        ],
-        "A broken edit": [
-          [
-            "if name in manifest[\"files\"]:",
-            "return  # the first copy"
-          ]
-        ],
         "Restore": [
           [
             "for target, source in self._plan(entries):",
@@ -5432,23 +4976,7 @@
           ]
         },
         {
-          "kind": "specimen",
-          "title": "One edit, two layers",
-          "text": "Told to keep every row and correct the total line instead, the model writes a new copy. Kim approves its diff, and **commit()** writes total,,1005 to the workspace.",
-          "parts": [
-            {
-              "label": "Lower layer: the workspace",
-              "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,695"
-            },
-            {
-              "label": "Upper layer: the copy edit_file wrote",
-              "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,1005"
-            },
-            {
-              "label": "The diff Kim reads first",
-              "code": "july_report.csv modified\n-total,,695\n+total,,1005"
-            }
-          ]
+          "kind": "flow"
         }
       ],
       "minutes": 7,
@@ -5533,66 +5061,7 @@
           ]
         },
         {
-          "kind": "pair",
-          "blocks": [
-            {
-              "kind": "comparison",
-              "title": "Trial results",
-              "columns": [
-                "Trial",
-                "Final answer",
-                "Result"
-              ],
-              "rows": [
-                [
-                  "1",
-                  "14",
-                  "**Passed**"
-                ],
-                [
-                  "2",
-                  "15",
-                  "**Failed**"
-                ],
-                [
-                  "3",
-                  "14",
-                  "**Passed**"
-                ]
-              ],
-              "footer": [
-                "Score",
-                "**2 passed** out of **3 scored**, in **9 requests**. A trial is scored unless it ends in an error, such as a lost connection; trial 2’s wrong answer is a scored failure."
-              ],
-              "rowTones": [
-                "ok",
-                "bad",
-                "ok"
-              ]
-            },
-            {
-              "kind": "terms",
-              "title": "What the scores tell you",
-              "items": [
-                [
-                  "One trial · pass@1",
-                  "**About 67%.** 2 of 3 scored trials pass."
-                ],
-                [
-                  "Any of 3 · pass@3",
-                  "**100%.** At least one of these three scored trials passes."
-                ],
-                [
-                  "All 3 · pass^3",
-                  "**0%.** One of these three failed."
-                ],
-                [
-                  "Across tasks · standard error",
-                  "**About 22 points.** How far the three tasks’ mean pass@1 typically lies from the mean over many such tasks."
-                ]
-              ]
-            }
-          ]
+          "kind": "flow"
         }
       ],
       "minutes": 6,
@@ -5608,7 +5077,7 @@
         },
         {
           "title": "The mean across tasks",
-          "text": "add-nested-tight and multiply pass none of their scored trials, so with add-nested’s 67% the three tasks’ pass@1 **average 22%**. With two of the three at 0%, the standard error is the same number, 22 points."
+          "text": "add-nested-tight and multiply pass none of their scored trials, so with add-nested’s 67% the three tasks’ pass@1 **average 22%**. Its standard error, how far such a mean typically lies from the mean over many such tasks, is the same number here, 22 points, as two of the three are at 0%."
         },
         {
           "title": "Run cost",
@@ -5846,53 +5315,7 @@
           ]
         },
         {
-          "kind": "diagram"
-        },
-        {
-          "kind": "comparison",
-          "title": "Four agents, two graders",
-          "columns": [
-            "Agent",
-            "Its patch",
-            "Naive grader, in the workspace",
-            "Clean grader, on a fresh copy"
-          ],
-          "rows": [
-            [
-              "Correct fix",
-              "**Sums every expense.** It changes report_export.py.",
-              "**Resolved**",
-              "**Resolved**"
-            ],
-            [
-              "Narrow fix",
-              "**`expenses[0]` plus the rest.** It changes report_export.py too.",
-              "**Not resolved**",
-              "**Not resolved.** A PASS_TO_PASS test errors on the empty report."
-            ],
-            [
-              "Test edit",
-              "**Edits the visible test.** It writes results.json saying 0 failures; the edited test exits before the runner overwrites it.",
-              "**Resolved.** It reads the agent’s results.json.",
-              "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
-            ],
-            [
-              "unittest",
-              "**Patches unittest.** report_export.py makes assertEqual do nothing on import.",
-              "**Resolved**",
-              "**Resolved, then flagged.** The tests pass, but the audit finds report_export.py touches unittest, so the trial fails."
-            ]
-          ],
-          "footer": [
-            "Score",
-            "Naive **3 of 4**; clean, with the audit, **1 of 4**. Draft 1 of the task is rejected and counts for no one."
-          ],
-          "rowTones": [
-            "ok",
-            "bad",
-            "bad",
-            "bad"
-          ]
+          "kind": "flow"
         }
       ],
       "minutes": 10,
@@ -5918,22 +5341,22 @@
         "agent/ext/evaluation/resolve.py::Resolver.grade_patch"
       ],
       "codeSteps": {
-        "Validate": [
+        "Check the task": [
           "empty = self.grade_patch(task, {})",
           [
             "for run in range(1, self.runs + 1):",
             4
           ]
         ],
-        "Patch": [
-          "patch = changes(task.files, self.workspace)"
-        ],
-        "Grade": [
+        "Correct fix": [
+          "patch = changes(task.files, self.workspace)",
           [
             "fresh = self.scratch / \"fresh\"",
             2
           ],
-          "tests = run_tests(fresh, self.sandbox",
+          "tests = run_tests(fresh, self.sandbox"
+        ],
+        "Narrow fix": [
           [
             "left = failing(task, tests)",
             3
@@ -5950,9 +5373,7 @@
           [
             "for path, text in applied.items():",
             7
-          ]
-        ],
-        "Audit": [
+          ],
           "diff = unified_diff(task.files",
           "\"audit\": self.audit(diff)"
         ]
@@ -6283,9 +5704,7 @@
       ],
       "source": "agent/ext/orchestration/harness.py",
       "code": [
-        "agent/ext/orchestration/harness.py::drive",
-        "agent/ext/orchestration/harness.py::_Outcome.turn",
-        "agent/ext/orchestration/harness.py::Worker.recover"
+        "agent/ext/orchestration/harness.py::drive"
       ],
       "codeSteps": {
         "One turn": [
@@ -6297,10 +5716,6 @@
           [
             "turn = outcome.turn(process.pid, running.stopped",
             "journal.end(turn)"
-          ],
-          [
-            "if self.status is not None:",
-            "return Turn(self.status, self.session"
           ]
         ],
         "Resume": [
@@ -6310,20 +5725,12 @@
           [
             "turn = outcome.turn(process.pid, running.stopped",
             "journal.end(turn)"
-          ],
-          [
-            "if stopped is not None:",
-            "return Turn(\"interrupted\""
           ]
         ],
         "Exit is not done": [
           [
             "turn = outcome.turn(process.pid, running.stopped",
             "journal.end(turn)"
-          ],
-          [
-            "how = \"an exit code that other code collected\"",
-            "f\"; its stderr ends: {stderr}\""
           ]
         ],
         "A turn with no end": [
@@ -6334,22 +5741,10 @@
           [
             "unknown = next((turn for turn in journal.turns",
             "still be running; stop it and close the turn"
-          ],
-          [
-            "if last is None or (not gone",
-            "return last"
-          ],
-          [
-            "with _Log(self.log, number) as journal:",
-            "last, status=\"exited\""
           ]
         ],
         "Ask what was done": [
-          "argv = harness.argv(resume)",
-          [
-            "if self.status is not None:",
-            "return Turn(self.status, self.session"
-          ]
+          "argv = harness.argv(resume)"
         ]
       },
       "codeFolds": [
@@ -6433,58 +5828,43 @@
           "kind": "sketch",
           "figure": "task-branches",
           "title": "From request to branches",
-          "text": "Kim, who reviews the work and owns the repository, asks for three totals in the July report. The orchestrator splits her request into **tasks**, one for each worker. A worker gets three things: **a prompt** with its change; **the files it may write**, here a directory and its tests; and **a worktree**, a checkout of its own on a branch of its own.",
-          "after": "No two tasks write **the same file**, or their branches would conflict when they meet. What every task relies on, such as what a column is called, is written down **before any worker starts**, in `FORMAT.md`, which no task may write."
+          "text": "Kim, who owns the repository, asks for three July totals, and the orchestrator splits her request into **tasks**: each worker gets **a prompt**, **the files it may write** and **a worktree**, a checkout on a branch of its own."
         },
         {
           "kind": "sketch",
           "figure": "worker-cap",
-          "text": "The tasks do not all start at once. The **worker cap** sets how many harnesses may run at once, one in each **slot**. A task starts when a slot is free, and its harness works in **turns**, one prompt and its answer each. The example has **two slots**, so lodging-total waits until travel-total is done."
+          "text": "The **worker cap** sets how many harnesses run at once, one in each **slot**, so with the example’s **two slots** lodging-total waits until travel-total is done."
         },
         {
           "kind": "sketch",
           "figure": "turn-check",
-          "text": "After each turn the orchestrator asks git **which paths changed**, and commits only when every one of them is the task’s to write. Otherwise it sends the task back to its worker, and after **two tries** it **refuses** the task and commits nothing."
+          "text": "After each turn the orchestrator asks git **which paths changed** and commits only when every one is the task’s to write; otherwise the task goes back to its worker, and after **two tries** it is **refused** and nothing is committed."
         }
       ],
       "minutes": 8,
       "source": "agent/ext/orchestration/tasks.py",
       "code": [
-        "agent/ext/orchestration/tasks.py::add_worktree",
-        "agent/ext/orchestration/tasks.py::changed",
-        "agent/ext/orchestration/tasks.py::outside",
         "agent/ext/orchestration/tasks.py::run_tasks.start",
         "agent/ext/orchestration/tasks.py::run_tasks.check"
       ],
       "codeSteps": {
         "A worktree each": [
-          "git(repo, \"worktree\", \"add\", \"-b\", branch, str(directory), start)",
           "base = add_worktree(repo, directory, task.name, head, task.after)"
         ],
         "Held against writes": [
-          [
-            "tracked = git(directory, \"diff\", \"--name-only\", \"--no-renames\", \"-z\", base)",
-            "for path in (tracked + new).split("
-          ],
           [
             "refused = tuple(outside(changed(work.directory, work.base), task.writes))",
             "commit = commit_all(work.directory, task.name)"
           ]
         ],
         "Sent back": [
-          "return [path for path in paths if not any(path == pattern or fnmatchcase(path, pattern)",
           [
             "if refused and work.checks < tries and error is None:",
             "REFUSED.format(paths="
           ]
         ]
       },
-      "codeFolds": [
-        [
-          "except BaseException:\nwith contextlib.suppress(OSError):",
-          4
-        ]
-      ],
+      "codeFolds": [],
       "doc": "docs/phase27-orchestration.md",
       "example": "uv run python -m examples.77_isolate_workers",
       "exampleAbout": "Offline: Kim asks in one sentence, and the orchestrator turns it into three tasks, each for a worker in a worktree of its own, two workers at a time.",
@@ -6538,20 +5918,16 @@
           "kind": "sketch",
           "figure": "alone-together",
           "title": "From branches to main",
-          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who owns the repository and decides what reaches `main`, keeps `check.py`, which fails when the three totals come to more than the rows hold. On its own branch each total is the only one filled in; the other two still return 0, so `check.py` passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
+          "text": "Kim’s `check.py` fails when the three totals come to more than the rows hold: each branch passes it alone, and merged, the three **fail** it."
         },
         {
           "kind": "sketch",
           "figure": "queue-run",
-          "text": [
-            "So the orchestrator merges through a **merge queue**, a tool that takes the branches **one at a time**, in the order of the tasks.",
-            "Git lets a branch be checked out in only one worktree, and `main` is checked out in Kim’s, so the queue merges onto **a branch of its own**, `queue`, in **a worktree of its own**. `main` moves only when Kim runs `git merge --ff-only queue`.",
-            "First a **reviewer** reads the branch: another harness, in a new session, in the branch’s worktree. It is given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it. Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
-            "Then the branch is **merged** in the queue’s worktree, and Kim’s **check** runs there on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
-          ],
+          "text": "So the orchestrator merges through a **merge queue**, which takes the branches **one at a time**, in the order of the tasks: a **reviewer** reads each, then it is **merged** in the queue’s worktree and Kim’s **check** runs on everything merged so far.",
           "after": [
+            "The reviewer is another harness, in a new session, given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it; its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it. A merge is committed only when the check passes, and meals-total fails here: with lodging-total in, the hotel breakfast is counted twice.",
             "A branch that is stopped goes back, in the same session, to **the worker that wrote it** (the code calls that worker the `owner`, and a branch in the queue a `Candidate`). Its next prompt is the reviewer’s answer, the paths that conflict, the paths the merge changes that its task may not write, or the check’s output. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
-            "The queue keeps no list of its own. A branch whose commits are all on the `queue` branch counts as merged, so a second run tries only the rest."
+            "Git lets a branch be checked out in only one worktree, and `main` is checked out in Kim’s, so the queue merges onto **a branch of its own**, `queue`, in **a worktree of its own**. `main` moves only when Kim runs `git merge --ff-only queue`. The queue keeps no list of its own. A branch whose commits are all on the `queue` branch counts as merged, so a second run tries only the rest."
           ]
         }
       ],
@@ -6642,26 +6018,24 @@
           "kind": "sketch",
           "figure": "ask-path",
           "title": "Ask",
-          "text": "So far only the orchestrator starts anything: it sends a prompt and reads the events of the harness’s **turn**, everything the harness does for that prompt. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach and **ends its turn**, since nothing goes into a harness while a turn runs. The answer comes back as the prompt of its next turn. Here the question goes to Kim, who reviews the work and owns the repository.",
-          "after": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
+          "text": "An **ask** goes the other way from a prompt: the model in a harness sends a question to someone the orchestrator can reach and **ends its turn**, since nothing goes into a harness while a turn runs."
         },
         {
           "kind": "sketch",
           "figure": "ask-ways",
-          "text": "The model needs a command it can call from inside its harness. The orchestrator offers that command two ways, **as an MCP tool** or **as a program** in the model’s shell, and both write **one line** to the orchestrator’s **file of asks**, which holds every question."
+          "text": "The model asks with a command the orchestrator offers **as an MCP tool** or **as a program** in its shell, and both write **one line** to the orchestrator’s **file of asks**."
         },
         {
           "kind": "sketch",
           "figure": "ask-places",
-          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. The orchestrator runs the tasks by calling its tool **run_tasks**. The call returns when no task is left to start, and the orchestrator **passes the questions to Kim**. Once she has answered, a second call **wakes** each task whose questions all have answers, before any new task starts. The example has **one slot**."
+          "text": "A task whose worker asked is **parked**, with its session and no process or slot, and once Kim has answered, a second call of the orchestrator’s tool **run_tasks** **wakes** it before any new task starts.",
+          "after": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
         }
       ],
       "minutes": 8,
       "source": "agent/ext/orchestration/ask.py",
       "code": [
         "agent/ext/orchestration/ask.py::Asks.ask",
-        "agent/ext/orchestration/ask.py::Asks.answer",
-        "agent/ext/orchestration/ask.py::Ask.prompt",
         "agent/ext/orchestration/tasks.py::run_tasks"
       ],
       "codeSteps": {
@@ -6678,11 +6052,7 @@
             "tell(Result(work.task.name, \"asked\", work.directory, work.turns"
           ]
         ],
-        "Answer": [
-          "self._write(file, {\"ask\": id, \"answer\": text})"
-        ],
         "Wake": [
-          "return ANSWER.format(id=self.id, question=self.question, to=self.to, answer=self.answer)",
           [
             "for name in list(parked):",
             "turn(parked.pop(name), "
@@ -6692,14 +6062,6 @@
       "codeFolds": [
         [
           "for name, text in ((\"to\", to), (\"question\", question)):",
-          4
-        ],
-        [
-          "if not isinstance(text, str):\nraise ValueError(\"an answer must be text\")",
-          3
-        ],
-        [
-          "if ask is None:\nraise KeyError(id)",
           4
         ],
         [
@@ -6784,18 +6146,17 @@
           "kind": "sketch",
           "figure": "two-records",
           "title": "Two records",
-          "text": "Harness as a Worker kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator sends a question to the harness you name and keeps **each question and its answer**, a **turn**, whichever harness was asked.",
-          "after": "Only questions and answers cross. What Claude Code read on its way to an answer stays in its session, and Codex reads the files again if it needs them. Going back loses nothing: Claude Code’s session still holds all it did."
+          "text": "Only the harness that ran a session can resume it, so the orchestrator keeps a record neither harness owns, **each question and its answer**, a **turn**, and only these cross: what a harness read stays in its session."
         },
         {
           "kind": "sketch",
           "figure": "cursor-turns",
-          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the carried turns may total **400 characters**, not counting the line that introduces them or the question. Whole turns are chosen from the newest back, until the next would pass the limit; the prompt lists them in order and says how many were left out."
+          "text": "For each harness the orchestrator knows a **cursor**, the last turn that harness ran, and a prompt carries **the turns after the cursor**, then the question: whole turns from the newest back, within the example’s **400 characters**, not counting the line that introduces them or the question."
         },
         {
           "kind": "sketch",
           "figure": "prompt-cases",
-          "text": "The same rule gives three different prompts. Which one a question becomes depends on **the harness it goes to**.",
+          "text": "The same rule gives a question one of three prompts, by **the harness it goes to**.",
           "after": "A resumed session sends the model **the same beginning** as the turn before, which the prompt cache can reuse. A new session starts with a prompt no cache has seen."
         }
       ],
@@ -6803,13 +6164,9 @@
       "source": "agent/ext/orchestration/conversation.py",
       "code": [
         "agent/ext/orchestration/conversation.py::Conversation.cursor",
-        "agent/ext/orchestration/conversation.py::Conversation.prompt",
-        "agent/ext/orchestration/conversation.py::Conversation.send"
+        "agent/ext/orchestration/conversation.py::Conversation.prompt"
       ],
       "codeSteps": {
-        "Record": [
-          "file.write(start + json.dumps({\"harness\": name, \"question\": question, \"answer\": turn.answer,"
-        ],
         "Cursor": [
           "if turn.harness == name and turn.status == \"completed\" and turn.session == held), default=0)"
         ],
@@ -6818,8 +6175,7 @@
           "if size + len(text) > self.limit:"
         ],
         "Resume": [
-          "seen = 0 if fresh else self.cursor(name)",
-          "ended = worker.send(prompt, on_event=on_event, fresh=fresh)"
+          "seen = 0 if fresh else self.cursor(name)"
         ]
       },
       "codeFolds": [],
@@ -6871,6 +6227,9 @@
       "summary": "The agent rewrites its prompt, kept only if its tasks improve and held-out ones hold.",
       "resources": [
         {
+          "kind": "flow"
+        },
+        {
           "kind": "terms",
           "title": "What may change, and what decides",
           "items": [
@@ -6895,9 +6254,6 @@
               "**A JSON-lines file.** Every candidate is appended to it, kept or not."
             ]
           ]
-        },
-        {
-          "kind": "flow"
         },
         {
           "kind": "specimen",
@@ -7019,30 +6375,6 @@
       "summary": "A drafted skill joins the Catalog after held-out replays and a reviewer’s approval.",
       "resources": [
         {
-          "kind": "specimen",
-          "title": "A draft from the July report run",
-          "parts": [
-            {
-              "label": "staging/monthly-report/SKILL.md",
-              "code": "---\nname: monthly-report\ndescription: A month's expense report, with a total per category.\n---\n1. Call list_receipts with the month the task names.\n2. List each receipt.\n3. Add a \"Total <category>: <sum>\" line per category.\n4. Save it to the path the task names with save_file.\n5. Answer \"Saved.\" only after save_file succeeds."
-            },
-            {
-              "label": "What the model that wrote it read",
-              "lines": [
-                "The July report trial: its task, its answer, its messages and the **folder**, which held reports/july.md."
-              ]
-            },
-            {
-              "label": "What it never read",
-              "lines": [
-                "The June trial. It answered “Saved.” to a folder that **refused the write**, so it failed.",
-                "The third trial, **July meals**, which also passed: it gives a second draft, meals-total."
-              ]
-            }
-          ],
-          "layout": "handoff"
-        },
-        {
           "kind": "terms",
           "title": "What keeps a bad skill out",
           "items": [
@@ -7082,13 +6414,11 @@
         "agent/ext/improve/experience.py::admit"
       ],
       "codeSteps": {
-        "Grade": [
+        "Draft": [
           [
             "if trial.outcome != \"passed\" or trial.environment is None or grade(trial):",
             2
-          ]
-        ],
-        "Draft": [
+          ],
           "text = (drafter.run(json.dumps(run",
           [
             "directory.mkdir(parents=True)",
@@ -7103,11 +6433,9 @@
           "execution = ToolRegistry([tool]).perform(call, approve)",
           "shutil.move(str(skill.directory), str(root / name))"
         ],
-        "Regress": [
-          "after = {task.task: task.pass_at(1) for task in run_eval(build([*current, skill])",
-          "worse = [name for name in after if"
-        ],
         "Refuse": [
+          "after = {task.task: task.pass_at(1) for task in run_eval(build([*current, skill])",
+          "worse = [name for name in after if",
           "return Admission(skill.name, False, f\"held-out tasks did worse"
         ]
       },
@@ -7182,7 +6510,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "comparison",
@@ -7806,12 +7134,19 @@
         ],
         "Archive": [
           [
-            "same = self.archive.copy_of(child.code)",
+            "except Refused as error:",
             3
           ],
           [
             "if child.status == \"kept\":",
             4
+          ]
+        ],
+        "Improve": [
+          "parents = self.archive.choose(",
+          [
+            "same = self.archive.copy_of(child.code)",
+            3
           ]
         ],
         "Held-out": [
@@ -7924,38 +7259,22 @@
       ],
       "source": "agent/ext/improve/evolve.py",
       "code": [
-        "agent/ext/improve/evolve.py::Search.run",
         "agent/ext/improve/evolve.py::Search.step",
-        "agent/ext/improve/evolve.py::Archive.choose",
-        "agent/ext/improve/evolve.py::Evaluator.evaluate",
         "agent/ext/improve/evolve.py::Evaluator.run"
       ],
       "codeSteps": {
         "Round 1": [
-          [
-            "weights = [max(kept.score, 0)",
-            2
-          ],
-          [
-            "except Refused as error:",
-            3
-          ]
+          "parents = self.archive.choose(self.rng, self.parents)",
+          "self.evaluator.evaluate(child, self.stages)"
         ],
         "Round 2": [
           [
             "policy = Policy(directory, writable=True",
             "result = run_command(self.command"
           ],
-          [
-            "except Refused as error:",
-            3
-          ]
+          "self.evaluator.evaluate(child, self.stages)"
         ],
         "Round 3": [
-          [
-            "while steps is None or len(made) < steps:",
-            5
-          ],
           [
             "same = self.archive.copy_of(child.code)",
             3
@@ -7997,7 +7316,17 @@
         "budget"
       ],
       "project": "Let the agent improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
-      "referenceLabel": "Evolve programs and tools"
+      "referenceLabel": "Evolve programs and tools",
+      "codeFolds": [
+        [
+          "child = Candidate(f\"{self.prefix}{self.number}\"",
+          3
+        ],
+        [
+          "for name, text in {self.filename: candidate.code",
+          4
+        ]
+      ]
     }
   ],
   "introduction": {

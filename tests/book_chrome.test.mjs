@@ -9,12 +9,10 @@ import { events, films } from "../book/learn/films.mjs";
 import { flowMarkup } from "../book/learn/flow.mjs";
 import { lessonResourcesMarkup, toneColumn } from "../book/learn/lesson-resources.mjs";
 import { logMarkup, playerMarkup } from "../book/learn/player.mjs";
-import { streamReplayMarkup } from "../book/learn/stream-replay.mjs";
 import { structuredOutputMarkup } from "../book/learn/structured-output.mjs";
 import { chooseTab, tabKey } from "../book/learn/tablist.mjs";
 import { PLAY_WORDS, playButton, playState, positionText, timelineMarkup, timelinePlan, transportMarkup }
   from "../book/learn/timeline.mjs";
-import { toolsWalkthroughMarkup } from "../book/learn/tools-walkthrough.mjs";
 
 const learn = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
@@ -37,7 +35,6 @@ test("one tab list owns the keys: the arrows move the choice and wrap, Home and 
 test("every tab list in the book is one: its role, one Tab stop, and the helper's keys", () => {
   const lists = {
     request: learn("request.html"),
-    stream: streamReplayMarkup(),
     code: codeCardMarkup({ id: "loop", example: "uv run python -m examples.04_agent_loop --offline",
       snippets: [{ file: "agent/loop.py", name: "run", line: 1, text: "def run():\n    return 1" }] }),
     hooks: flowMarkup("hooks"),
@@ -64,7 +61,7 @@ test("every tab list in the book is one: its role, one Tab stop, and the helper'
   assert.match(learn("flow.mjs"), /if \(event\.defaultPrevented \|\| !\["ArrowLeft", "ArrowRight"\]\.includes\(event\.key\)\) return;\n\s+if \(event\.target\.closest\("\.flow-viewport"\)\) return;\n\s+event\.preventDefault\(\);/);
   assert.deepEqual(scrollerRole("", true), { tabindex: "0" });
   // Every script that draws one uses the helper, and none keeps a key handler of its own.
-  for (const name of ["request-ui.mjs", "stream-replay.mjs", "code-card.mjs", "flow.mjs"]) {
+  for (const name of ["request-ui.mjs", "code-card.mjs", "flow.mjs"]) {
     const source = learn(name);
     assert.ok(source.includes('from "./tablist.mjs"') && source.includes("tabList("), name);
     assert.ok(!/ArrowLeft.*Home|"Home"/.test(source.replace(/\/\/.*$/gm, "")) || name === "flow.mjs", name);
@@ -84,7 +81,7 @@ test("Play, Pause and Replay share one cell, so the clock and the track never mo
   for (const state of Object.keys(PLAY_WORDS))
     assert.ok(css.includes(`.tw-play[data-state="${state}"] > [data-play="${state}"]`), state);
   // No figure writes Play's words itself.
-  for (const name of ["flow.mjs", "lesson-diagrams.mjs", "player.mjs", "tools-walkthrough.mjs", "structured-output.mjs"])
+  for (const name of ["flow.mjs", "lesson-diagrams.mjs", "player.mjs", "structured-output.mjs"])
     assert.ok(!/textContent = [^;\n]*"(Pause|Replay)"/.test(learn(name)), name);
 });
 
@@ -95,7 +92,7 @@ test("every played figure has the one transport: lesson diagrams, flow figures, 
   assert.match(plain, /max="5" value="0" step="1"/);
   assert.ok(!transportMarkup({ counter: false }).includes("data-timecode"));
   const figures = {
-    tools: toolsWalkthroughMarkup(),
+    tools: flowMarkup("tools"),
     film: playerMarkup("messages"),
     output: structuredOutputMarkup(),
     flow: flowMarkup("approvals"),
@@ -106,7 +103,7 @@ test("every played figure has the one transport: lesson diagrams, flow figures, 
     assert.ok(markup.includes('class="button primary tw-play"') && markup.includes("data-timecode"), name);
     assert.ok(!/data-p="(toggle|back|next|seek)"|data-output-play|data-tw="(back|next)"|player-progress/.test(markup), name);
   }
-  // Tools' four stages are marks on its track, not a row of tabs over the panes.
+  // Tools' four stages are marks on its track, not a row of tabs over the figure.
   assert.equal((figures.tools.match(/data-tw-stage=/g) ?? []).length, 4);
   assert.ok(!figures.tools.includes("tw-stages"));
   // A film counts its events and keeps "shown to the user" beside its plain track.
@@ -206,9 +203,14 @@ test("the interface calls a page a lesson, links on in title case with a drawn a
   assert.ok(!app.includes("completion-card") && !app.includes("finishButton"));
   assert.ok(!/completion-(card|symbol|actions)|film-check/.test(learn("styles.css")));
   assert.match(learn("styles.css"), /\.lesson-footer\.is-done \.footer-next \{[^}]*background: var\(--accent-pale\)/);
-  assert.ok(!/[→↗]/.test(request) && !/[→↗]/.test(streamReplayMarkup()));
-  // A summary goes through one helper, which drops its closing stop, wherever the interface shows it.
-  assert.ok(!app.includes("emphasis(lesson.summary)") && (app.match(/summaryOf\(lesson\)/g) ?? []).length >= 3);
+  assert.ok(!/[→↗]/.test(request));
+  // A summary goes through one helper, which drops its closing stop, wherever the interface shows it: under a
+  // lesson's title and in search. The learning path on the home page lists the lessons by title alone, as the
+  // sidebar does.
+  assert.ok(!app.includes("emphasis(lesson.summary)") && (app.match(/summaryOf\(lesson\)/g) ?? []).length === 2);
+  const rows = app.indexOf('<div class="path-rows">');
+  const path = app.slice(rows, app.indexOf("</section>`,", rows));
+  assert.ok(path.includes("${escape(lesson.title)}") && !path.includes("summaryOf") && !path.includes("<p>"));
 });
 
 test("the phone's sidebar is inert while closed, search keeps its place and its keys, and the small phone keeps the mark", () => {

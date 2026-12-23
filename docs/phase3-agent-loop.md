@@ -180,7 +180,7 @@ lets the tools reach its local fixture with `private_addresses_allowed()`.
 
 The loop above is older than tool calls, and the thinking a model does before
 it answers was once something a prompt had to ask for. The book's Agent Loop
-lesson draws both after its film.
+lesson draws both after its figure.
 
 ### ReAct: the same loop in plain text
 

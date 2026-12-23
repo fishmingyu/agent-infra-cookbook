@@ -91,6 +91,10 @@ test("Send comes before the response's tabs in the page, so focus meets it where
   assert.match(css, /\n\.rq-response > \.rq-section-heading \.rq-primary \{ order: 1; \}/);
   assert.match(css, /@media \(max-width: 560px\) \{[^}]*\}\n {2}\.rq-response > \.rq-section-heading \.rq-primary \{ order: 0; flex: 1 0 100%;/);
   assert.doesNotMatch(css, /order: -1/);
+  // The columns' tab rows scroll with the page: held under the top bar they slid over the rows under them and cut
+  // their letters, with no fade (R6UI-5).
+  assert.match(css, /\n\.rq-config > \.rq-section-heading, \.rq-response > \.rq-section-heading \{ background: var\(--surface\); flex-shrink: 0; \}/);
+  assert.doesNotMatch(css, /\.rq-section-heading[^{]*\{[^}]*position: sticky/);
   // On a phone the picture over the workbench is as wide as the workbench.
   assert.match(read("lead-ins.css"), /@media \(max-width: 600px\) \{\n {2}\.lead-section\.is-figure-first \.lead-figure:has\([^)]*\.sf-trip[^)]*\),\n {2}\.lead-figure\.is-small:has\([^)]*\) \{\n {4}width: auto; justify-items: center;/);
 });
@@ -125,10 +129,6 @@ test("the workbench stands its columns side by side by its own width, so from 10
   assert.match(readLearn("request-ui.mjs"), /\.rq-workbench \[role=tabpanel\]"\)\]\.map\(\(panel\) => watchEdges\(panel\)\)/);
   // Where the reply's column cannot hold the four measurements on one line, they stand two by two.
   assert.match(css, /\n\.rq-response \{ container: rq-response \/ inline-size; \}\n@container rq-response \(400px <= width < 600px\) \{\n {2}\.rq-response > \.rq-metrics \{ display: grid; grid-template-columns: repeat\(2, max-content\);/);
-  // Streaming's panel stands its answer beside its raw lines by the same width, and stacks them under it.
-  const stream = readLearn("stream-replay.css");
-  assert.match(stream, /\n\.stream-replay-card \{ container: stream-replay \/ inline-size; \}\n@container stream-replay \(max-width: 899px\) \{\n {2}\.stream-replay-split \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-  assert.equal(stream.match(/\.stream-replay-split \{ grid-template-columns: minmax\(0, 1fr\); \}/g).length, 1);
 });
 
 test("the Output limit row keeps its help button's ring clear of its label, and hides max_tokens only in a narrow form", () => {
@@ -144,9 +144,8 @@ test("the Output limit row keeps its help button's ring clear of its label, and 
   assert.match(css, /\n\.rq-config \{ container: rq-form \/ inline-size; \}\n@container rq-form \(max-width: 409px\) \{\n {2}\.rq-limit-row > \.rq-label-with-help code \{ display: none; \}\n\}/);
 });
 
-test("Elapsed and Tokens explain themselves with a help button a keyboard and a tap reach, in both workbenches", async () => {
-  const { streamReplayMarkup } = await import("../book/learn/stream-replay.mjs");
-  for (const [name, markup] of [["request.html", readLearn("request.html")], ["stream-replay.mjs", streamReplayMarkup()]]) {
+test("Elapsed and Tokens explain themselves with a help button a keyboard and a tap reach, in the workbench", async () => {
+  for (const [name, markup] of [["request.html", readLearn("request.html")]]) {
     for (const [label, id, words] of [["Elapsed", "elapsed-help", "Seconds from clicking Send"],
       ["Tokens", "usage-help", "The scripted model counts a word as a token"]]) {
       const metric = markup.match(new RegExp(`<div([^>]*)><span>${label}</span>(<span class="rq-hint">[\\s\\S]*?</span></span>)<output`));
@@ -158,7 +157,6 @@ test("Elapsed and Tokens explain themselves with a help button a keyboard and a 
     }
   }
   assert.match(readLearn("request-ui.mjs"), /const hints = mountHints\(root\);/);
-  assert.match(readLearn("stream-replay.mjs"), /const hints = mountHints\(box\);/);
   // A measurement's name is set faint; the explanation it opens keeps the tooltip's own color.
   assert.doesNotMatch(readLearn("request.css"), /\.rq-metrics span[ ,{]/);
 });
@@ -226,4 +224,18 @@ test("a help button opens on focus and on a tap, and keeps what focus opened thr
   } finally {
     Object.assign(globalThis, saved);
   }
+});
+
+test("the page opens on the starting request already answered, offline, and marks nothing until a Send", () => {
+  // On mount the scripted model's events for the starting form are read at once; onSend, which marks the lesson
+  // begun, is called only from the form's submit, and the note says the page opens on that reply.
+  const ui = readFileSync(new URL("../book/learn/request-ui.mjs", import.meta.url), "utf8");
+  const mount = ui.slice(ui.indexOf('$("request-form").addEventListener("submit"'));
+  const opened = mount.slice(mount.indexOf("syncForm(); themeLabel(); preview();"));
+  assert.ok(opened.includes("for (const [wait, item] of scriptedEvents(requestBody(state))) "
+    + "{ paced = (paced ?? 0) + wait; consume(item); }"));
+  assert.ok(!opened.includes("onSend()") && !/\bfetch\(/.test(ui));
+  assert.equal(ui.match(/onSend\(\);/g).length, 1);
+  const page = readFileSync(new URL("../book/learn/request.html", import.meta.url), "utf8");
+  assert.ok(page.includes("A scripted model answers here, and the page opens on its reply to the starting request."));
 });
