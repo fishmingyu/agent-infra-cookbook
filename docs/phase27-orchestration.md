@@ -1196,8 +1196,8 @@ was refused, and ended its run by asking the person.
 The merge queue with a reviewer ran once, with Claude Code as the owner and as
 the reviewer, as its entry below says.
 
-Read from `--help` and run on macOS on 2026-12-04, with Claude Code 2.1.317 and
-codex-cli 0.171.0:
+Read from `--help` and run on macOS, first on 2026-12-04 with Claude Code 2.1.317
+and codex-cli 0.171.0; an entry gives the date and version of each later run:
 
 - **Codex.** `codex exec --json -` read the prompt from standard input, a pipe
   or a file, and printed `thread.started`, `turn.started`, `item.started` and
@@ -1210,7 +1210,7 @@ codex-cli 0.171.0:
   its process group during a command ended it about a second later with exit
   code 1 and no further event, and the session resumed afterwards. On
   2026-12-13 a model newer than this version gave `turn.failed` with the
-  message in `error`, as the adapter reads it, and exit code 1. With 0.177.4 the
+  message in `error.message`, as the adapter reads it, and exit code 1. With 0.177.4 the
   same model ran four turns through `Worker`: a send that ran a command, a
   resume, an interrupt at a command and a resume after it.
   Six turns ran through `drive()` on 2026-12-04, as it first stood: a send, a

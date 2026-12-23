@@ -267,7 +267,7 @@ the last.
 
 | Step | What the process does |
 | --- | --- |
-| an object with `"type"` | prints it as one line, with `$session` and `$prompt` replaced in its strings |
+| an object with `"type"` or `"event"` | prints it as one line, with `$session` and `$prompt` replaced in its strings |
 | `{"wait": seconds}` | sleeps |
 | `{"until": name}` | waits until the file `DIR/name` exists, a minute at most |
 | `{"exit": code}` | exits at once with that code |

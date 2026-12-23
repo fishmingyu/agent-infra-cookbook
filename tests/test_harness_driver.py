@@ -391,7 +391,8 @@ def test_antigravity_events_give_one_message_for_each_response_and_one_tool_even
             ended(status="SUCCESS", response="All 12 tests pass.\n")]
     refused = [init, ended(status="ERROR", error="quota exceeded"), {"exit": 1}]
     cut = [init, step(1, "agent_response", "ACTIVE", text_delta="Half a "), {"exit": 3}]
-    whole = [init, step(1, "agent_response", text_delta="Whole."), ended(status="SUCCESS", response="Whole.")]
+    whole = [init, step(1, "user_input"), step(2, "tool", "ACTIVE", **call), step(2, "tool", **call),
+             step(3, "agent_response", text_delta="Whole."), ended(status="SUCCESS", response="Whole.")]
     harness, repo = scripted(tmp_path, done, refused, cut, whole, like=Antigravity())
     heard, later = [], []
     first = drive(harness, "run the tests", cwd=repo, on_event=heard.append)
@@ -404,7 +405,9 @@ def test_antigravity_events_give_one_message_for_each_response_and_one_tool_even
     assert (first.status, first.answer, first.usage) == ("completed", "All 12 tests pass.\n", None)
     assert (second.status, second.answer, second.error) == ("failed", None, "quota exceeded")
     assert third.status == "exited"
-    assert [event.text for event in later if event.kind == "message"] == ["Whole."]  # no piece is left over
+    # A new turn starts afresh: its step 2 is a call of its own, and no piece of the cut turn is left over.
+    assert [(event.kind, event.text) for event in later if event.kind in ("tool", "message")] == [
+        ("tool", "run_command"), ("message", "Whole.")]
     assert fourth.answer == "Whole."
 
 
