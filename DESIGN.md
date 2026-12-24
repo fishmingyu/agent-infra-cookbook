@@ -166,6 +166,8 @@ show through, and its word is the actor's color mixed four parts to one with `in
 lighter in dark. The word so keeps 4.5:1 on every row a chip stands on, in both themes: `surface`, `paper`,
 `sunken`, `stage`, a selected row's `accent-pale`, the states' pale fills and the app's gray rows.
 
+On a phone the code card's code wraps, as a film's does, and never scrolls sideways: a line breaks first between names, hangs two places in from its own start, and its indent is half as wide, the snippet's own indent left out. The page sets `text-size-adjust: 100%`, so a phone's browser never enlarges code it finds wide.
+
 Code is colored by one rule wherever the book shows it: a film's code panel, a request or response body, and a Python file or diff in a flow figure's panel (the coding figures' report_export.py, Plan mode's module, Resolved's and Self-edit's patches). `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colors once. A file that is not Python, such as plan.md or results.json, stays plain. A lit mark over code, and a dropped file's faint lines, color their tokens as they color the rest of their words.
 
 ## Typography

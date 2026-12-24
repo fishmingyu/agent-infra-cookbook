@@ -34,7 +34,7 @@ test("the card shows the code with its own line numbers and links to those lines
   const markup = codeCardMarkup(lesson);
   assert.match(markup, /aria-selected="true"[^>]*data-code-tab="code">Code/);
   assert.match(markup, /data-code-tab="run">Run/);
-  assert.match(markup, /<span class="code-line" data-line="155">.*def.*<\/span><span class="code-line" data-line="156">/s);
+  assert.match(markup, /<span class="code-line" data-line="155" style="--lead:\d+">.*def.*<\/span><span class="code-line" data-line="156" /s);
   assert.match(markup, /blob\/main\/agent\/ext\/agents\/subagents\.py#L155-L156/);
   assert.match(markup, /data-code-panel="run" aria-hidden="true" inert/);
   // The command's words stand whole, so on a phone it wraps between them and never after a flag's dashes.
@@ -142,7 +142,7 @@ test("a docstring of three lines or more folds under its first line; a shorter o
   assert.equal(docstringFold("def f():\n    return 1"), null);
   const markup = codeCardMarkup({ ...lesson, snippets: [{ ...lesson.snippets[0],
     text: 'def spawn(self):\n    """One.\n\n    Two.\n    """\n    return 1' }] });
-  assert.match(markup, /data-line="156">.*One\..*data-code-fold="0".*aria-label="Show the docstring's other 3 lines"/s);
+  assert.match(markup, /data-line="156"[^>]*>.*One\..*data-code-fold="0".*aria-label="Show the docstring's other 3 lines"/s);
   assert.equal((markup.match(/data-folded="0"/g) ?? []).length, 3);
   // Inside <pre> a space between the control's tags would show as text, so it has none.
   assert.doesNotMatch(markup.match(/<button type="button" class="code-fold"[\s\S]*?<\/button>/)[0], />\s+</);
@@ -158,7 +158,7 @@ test("a stage whose marked lines stand further apart than the box shows folds th
     steps: { One: [[0, 2, 2], [0, 35, 36]], Two: [[0, 5, 6]] } });
   // Line 3 stays with a pill that only One shows; 4 to 34 fold under it while One is marked. Two folds nothing.
   assert.equal((markup.match(/data-gaps="0:3"/g) ?? []).length, 31);
-  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0:3" hidden style="--indent:4" aria-expanded="false" aria-label="Show the 31 lines/);
+  assert.match(markup, /data-line="3"[^>]*>[^\n]*data-code-gap="0:3" hidden style="--indent:4" aria-expanded="false" aria-label="Show the 31 lines/);
   assert.doesNotMatch(markup, /data-code-gap="1:/);
   assert.doesNotMatch(markup.match(/<button type="button" class="code-fold" data-code-gap[\s\S]*?<\/button>/)[0], />\s+</);
   // With their gaps folded, both stages' marked lines fit the box at once.
@@ -332,7 +332,7 @@ test("a lesson folds the machinery its figure does not teach, each block under i
   // The docstring's fold and the lesson's, in order; a range of another snippet is not this one's.
   assert.deepEqual(snippetFolds(card.snippets[0], card.folds, 0), [[1, 4, true], [5, 7, false]]);
   const markup = codeCardMarkup(card);
-  assert.match(markup, /data-line="160">.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" style="--indent:8" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
+  assert.match(markup, /data-line="160"[^>]*>.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" style="--indent:8" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
   assert.deepEqual([...markup.matchAll(/data-line="(\d+)" data-folded="1"/g)].map((match) => Number(match[1])), [161, 162]);
   // Lines fold until the reader, or a stage that marks one, opens their block.
   const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
@@ -419,4 +419,29 @@ test("a card the reader audits named shows the functions its figure plays, two a
   for (const id of ["workers", "ask", "switch"]) assert.equal(code(id).length, 2, id);
   // The note over Search Indexes' code still names the function that writes the contexts, which the card leaves out.
   assert.match(curriculum.lessons.find((item) => item.id === "indexes").codeAbout, /`contextualize`/);
+});
+
+test("on a phone a line of code wraps between names under its own start, its indent halved, the text unchanged", () => {
+  const text = "    def run(self):\n        for call in self.pipeline.extensions:\n            yield call";
+  const markup = codeCardMarkup({ id: "phone", snippets: [{ file: "agent/loop.py", name: "Loop.run", line: 10, text }] });
+  // The block knows the snippet's least indent, each line its own, and the indent is a span of its own.
+  assert.match(markup, /<pre class="code-block" data-scroll-name="Loop\.run, code"\s+style="--base:4">/);
+  const lines = [...markup.matchAll(
+    /<span class="code-line" data-line="(\d+)" style="--lead:(\d+)">(.*?)<\/span>(?=<span class="code-line"|<\/code>)/gs)];
+  assert.deepEqual(lines.map(([, line, lead]) => [Number(line), Number(lead)]), [[10, 4], [11, 8], [12, 12]]);
+  assert.match(lines[1][3], /^<span class="code-lead"> {8}<\/span>/);
+  // A line may break after a dot between names, never inside one; what a reader copies is the code as it is.
+  assert.match(lines[1][3], /self\.<wbr>pipeline\.<wbr>extensions:/);
+  const decode = (html) => html.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  assert.deepEqual(lines.map(([, , , html]) => decode(html)), text.split("\n"));
+  // A phone's browser keeps the book's sizes, Safari's enlarged code included; under 600px the lines wrap, the number
+  // and the indent in the line's padding, and a fold stands at the indent of the lines it holds.
+  const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  assert.match(css, /html \{[^}]*-webkit-text-size-adjust: 100%;\n {2}text-size-adjust: 100%;/);
+  const phone = css.slice(css.indexOf("@media (max-width: 600px) {\n  .code-block code"));
+  assert.match(phone, /^@media \(max-width: 600px\) \{\n {2}\.code-block code \{ width: auto; white-space: pre-wrap;/);
+  assert.match(phone,
+    /padding-left: calc\(var\(--gutter\) \+ \(max\(var\(--lead, 0\) - var\(--base, 0\), 0\) \* 0\.5 \+ 2\)/);
+  assert.match(phone, /\.code-lead \{ position: absolute; width: 0; overflow: hidden; \}/);
 });

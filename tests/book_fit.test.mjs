@@ -385,7 +385,7 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   // what they hold through markEdges.
   assert.match(codeCardMarkup({ id: "durable", snippets: [{ file: "agent/ext/long_running/durable.py", name: "DurableSession.claim",
     line: 298, text: "def claim(self, call: dict) -> dict:\n    return call" }] }),
-  /<div class="code-box"><pre class="code-block" data-scroll-name="DurableSession\.claim, code">/);
+  /<div class="code-box"><pre class="code-block" data-scroll-name="DurableSession\.claim, code"\s+style="--base:\d+">/);
   assert.match(playerMarkup("loop"), /<pre data-scroll-name="agent\/loop\.py, [^"]+"><code>/);
   // A figure's stage, as wide as its card, stands in a frame of its own that draws its ring (R10C-01).
   assert.match(lessonDiagramMarkup("handoffs"),

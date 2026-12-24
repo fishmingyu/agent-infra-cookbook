@@ -2,7 +2,7 @@
 // The build resolves each question's `code` references into `snippets` read from the checkout, so the code shown
 // is the code in the repository; the card shows nothing when a question has none.
 import { laidOut, showLines, watchEdges } from "./edges.mjs";
-import { commandWords, highlightPython } from "./highlight.mjs";
+import { CODE_BREAKS, commandWords, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 import { plain } from "./text.mjs";
@@ -134,6 +134,10 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
   // How far in the first of some lines with words starts, by their places in the snippet.
   const source = text.split("\n");
   const indentOf = (from, to) => source.slice(from, to + 1).find((one) => one.trim())?.search(/\S/) ?? 0;
+  // The least indent of its lines with words, which a phone leaves out (styles.css), and each line's own.
+  const indents = source.filter((one) => one.trim()).map((one) => one.search(/\S/));
+  const base = indents.length ? Math.min(...indents) : 0;
+  const leadOf = (at) => Math.max(source[at].search(/\S/), 0);
   const shut = snippetFolds({ line, text }, folds, index);
   // What each stage marks in this snippet, by the stage's place in `steps`. A range names its snippet, so two
   // snippets whose line numbers overlap never share a mark.
@@ -143,7 +147,10 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
   // a line carries one fold control at most.
   const gaps = shut.some(([, , docstring]) => !docstring) ? []
     : marked.flatMap(([, ranges, at]) => stageGaps(ranges).map(([first, last]) => ({ at, first, last })));
-  const lines = codeLines(highlightPython(text)).map((markup, at) => {
+  // Each place a line may wrap on a phone, between names (CODE_BREAKS), marked before the code is colored and
+  // set as <wbr> after: a desktop's lines never wrap, so there it changes nothing.
+  const lines = codeLines(highlightPython(text.replace(CODE_BREAKS, "$&\u0001"))).map((colored, at) => {
+    const markup = colored.replaceAll("\u0001", "<wbr>");
     const number = line + at;
     const folded = shut.findIndex(([first, last]) => at > first && at <= last);
     const opens = shut.findIndex(([first]) => at === first);
@@ -159,8 +166,11 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
         `Show the ${last - first} lines between the marked ones`, indentOf(first + 1 - line, last - line))).join("");
     const under = gaps.filter(({ first, last }) => number > first && number <= last)
       .map(({ at: stage, first }) => `${stage}:${first}`);
+    // A line's indent is a span of its own, which a phone draws half as wide (`.code-lead`).
+    const led = markup.replace(/^((?:<span[^>]*>)*)( +)/, '$1<span class="code-lead">$2</span>');
     return `<span class="code-line" data-line="${number}"${folded < 0 ? "" : ` data-folded="${folded}"`}${
-      under.length ? ` data-gaps="${under.join(" ")}"` : ""}>${markup}${control}${pills}</span>`;
+      under.length ? ` data-gaps="${under.join(" ")}"` : ""} style="--lead:${leadOf(at)}">${led}${control}${
+      pills}</span>`;
   });
   // What each stage marks, every variant laid in one cell so the caption keeps its width from stage to stage.
   const own = marked.filter(([, ranges]) => ranges.length);
@@ -172,7 +182,8 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
       <a href="${escape(onGitHub(file))}#L${line}-L${line + count - 1}" rel="noopener">${escape(file)}${EXTERNAL}</a>
       <code>${escape(name)}</code>${now}${copyButton(`Copy ${name}`)}
     </figcaption>
-    <div class="code-box"><pre class="code-block" data-scroll-name="${escape(name)}, code"><code>${
+    <div class="code-box"><pre class="code-block" data-scroll-name="${escape(name)}, code"
+      style="--base:${base}"><code>${
       lines.join("")}</code></pre></div>
   </figure>`;
 }
