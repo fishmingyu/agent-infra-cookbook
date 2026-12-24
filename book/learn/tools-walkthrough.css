@@ -1591,6 +1591,13 @@
 .flow:is([data-flow="workspace"], [data-flow="checkpoints"]) .flow-thing.is-once .flow-once {
   border-radius: 3px; background: var(--accent-pale); color: var(--accent-ink); box-shadow: 0 0 0 1px var(--accent);
 }
+/* The code is colored as Python (highlight.mjs); a lit mark, and a dropped file's faint lines, color their tokens as
+   they color the rest of their words. */
+.flow-thing.is-twice .flow-hit [class^="syntax-"],
+.flow:is([data-flow="workspace"], [data-flow="checkpoints"]) .flow-thing.is-once .flow-once [class^="syntax-"],
+.flow-code.is-dropped [class^="syntax-"] {
+  color: inherit;
+}
 /* `adds` lies on `add` (flow.mjs `codingLanes`), and only one of them shows: `adds` while it is lit, else `add`. */
 .flow:is([data-flow="workspace"], [data-flow="testloop"], [data-flow="commands"], [data-flow="checkpoints"])
   .flow-lines :is(path[data-edge="adds"]:not(.is-active), path[data-edge="add"]:has(~ [data-edge="adds"].is-active)) {

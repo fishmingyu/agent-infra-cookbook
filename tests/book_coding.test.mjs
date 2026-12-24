@@ -110,6 +110,12 @@ test("Workspace Tools' panel is report_export.py line by line, and its calls and
   const lit = lines.flatMap((line, n) =>
     markupOf("workspace", `f${n + 1}`).includes('class="flow-hit"') ? [n + 1] : []);
   assert.deepEqual(lit, [5, 15]);
+  // The lines are colored as Python, as the book's other Python is: line 1's docstring, line 4's def and the name it
+  // defines, and the mark on line 15 around expenses[1:]'s own tokens.
+  assert.match(markupOf("workspace", "f1"), /class="syntax-string">&quot;Export the expense report as CSV\.&quot;</);
+  assert.match(markupOf("workspace", "f4"), /class="syntax-keyword">def<\/span> <span class="syntax-def">total</);
+  assert.match(markupOf("workspace", "f15"),
+    /class="syntax-keyword">return<\/span> <span class="flow-hit">expenses\[<span class="syntax-number">1<\/span>:\]</);
   // The request sizes over the lead-in are the book's, for a larger file: its note says so, as the example prints no
   // token count, and names the size of the file the figure edits.
   assert.doesNotMatch(out, /tokens/);

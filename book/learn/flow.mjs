@@ -2774,14 +2774,18 @@ export const PHONE_CODE = {
 // occurs twice, stands in a span a frame can light (`is-twice`), and the longer text the second edit names, which
 // occurs once, on line 5, in one around it (`is-once`).
 const TWICE = "expenses[1:]", ONCE = "for expense in expenses[1:])";
+// Colored as Python, as every Python file a figure shows is; the marks over expenses[1:], and over line 5's longer
+// match, wrap whole tokens, so each piece around them is colored on its own.
 const codeLine = (g, n, text, key = n) => {
-  const lines = g.phone && PHONE_CODE[key] || [text];
-  const shown = escape(lines.join("\n"));
-  const hit = shown.replace(escape(TWICE), `<span class="flow-hit">${escape(TWICE)}</span>`);
-  return { html: `<div class="flow-code"><span class="flow-ln">${n}</span><span>${!text.includes(TWICE) ? shown
-    : text.includes(ONCE) ? hit.replace(/for expense in (<span class="flow-hit">.*?<\/span>\))/,
-      '<span class="flow-once">for expense in $1</span>') : hit}</span></div>`,
-  height: (g.phone ? 18 : 19) * lines.length };
+  const source = (g.phone && PHONE_CODE[key] || [text]).join("\n");
+  const hit = source.indexOf(TWICE), from = text.includes(ONCE) ? source.lastIndexOf("for expense in ", hit) : hit;
+  const to = hit + TWICE.length + (text.includes(ONCE) ? 1 : 0);
+  const marked = `<span class="flow-hit">${highlightPython(TWICE)}</span>`;
+  const middle = from < hit ? `<span class="flow-once">${highlightPython(source.slice(from, hit))}${marked})</span>`
+    : marked;
+  return { html: `<div class="flow-code"><span class="flow-ln">${n}</span><span>${hit < 0 ? highlightPython(source)
+    : highlightPython(source.slice(0, from)) + middle + highlightPython(source.slice(to))}</span></div>`,
+  height: (g.phone ? 18 : 19) * source.split("\n").length };
 };
 // Every line of the file, and line 5 as the fix leaves it, in its place: the middle of each, from 40px under the
 // panel's top.
@@ -3724,7 +3728,7 @@ const diffBlock = (files, chars) => {
         : sign === "-" ? " is-del" : ""}${sign === "+" ? MARKED_LINES.filter(([, test]) => test(text))
         .map(([name]) => ` ${name}`).join("") : ""}" style="height:${
         19 * pieces.length}px"><span class="flow-ln">${
-        sign.trim()}</span><span>${escape(pieces.join("\n"))}</span></div>`;
+        sign.trim()}</span><span>${(path.endsWith(".py") ? highlightPython : escape)(pieces.join("\n"))}</span></div>`;
     })]);
   return { markup: `<div class="flow-diff">${rows.join("")}</div>`,
     lines: files.reduce((sum, [, , lines]) => sum + 1 + lines.reduce((n, [, text]) => n + wrapAt(chars, text, 4).length, 0), 0) };
@@ -5135,10 +5139,10 @@ const modeRow = (columns) => `<div class="flow-line is-cells is-field" style="${
 // more indented (`wrapAt`), 19 a line.
 const fileName = (name) => `<div class="flow-code is-file"><span class="flow-ln"></span><span>${name}</span></div>`;
 // A line an edit writes stands in the place of the one it replaces, as tall (`rows`).
-const planFileLine = (n, text, chars, rows = 0) => {
+const planFileLine = (n, text, chars, rows = 0, python = false) => {
   const pieces = wrapAt(chars, text, 4), height = 19 * Math.max(rows, pieces.length);
   return { html: `<div class="flow-code" style="height:${height}px"><span class="flow-ln">${n}</span><span>${
-    escape(pieces.join("\n"))}</span></div>`, height };
+    (python ? highlightPython : escape)(pieces.join("\n"))}</span></div>`, height };
 };
 // The overview, the same in both layouts but for its width: the App and Ada, the Loop and Capabilities, and Tools and
 // the Workspace, two by two. A call goes from the Loop to Capabilities; one it allows goes on to Tools, one it
@@ -5176,7 +5180,7 @@ const planModeScene = (g) => {
   // phone it stands first, under the overview, so that a frame that leaves a file as it was, or approves the plan,
   // shows the file with the parts it names; the rule's panel stands under it.
   const lines = { exName: { html: fileName("report_export.py"), height: 19 },
-    ...Object.fromEntries(PLAN_MODE.module.map((text, n) => [`ex${n + 1}`, planFileLine(n + 1, text, chars)])),
+    ...Object.fromEntries(PLAN_MODE.module.map((text, n) => [`ex${n + 1}`, planFileLine(n + 1, text, chars, 0, true)])),
     planName: { html: fileName("plan.md"), height: 19, gap: 8 },
     ...Object.fromEntries(PLAN_MODE.plan.map((text, n) => [`pl${n + 1}`, planFileLine(n + 1, text, chars)])) };
   const filesHeight = 40 + Object.values(lines).reduce((sum, { height, gap = 0 }) => sum + gap + height, 0) + 12;
@@ -5211,7 +5215,7 @@ const planModeScene = (g) => {
     at[key] = [middle, y + height / 2];
     y += height;
   }
-  const fixed = planFileLine(2, PLAN_MODE.fixed, chars, lines.ex2.height / 19);
+  const fixed = planFileLine(2, PLAN_MODE.fixed, chars, lines.ex2.height / 19, true);
   at.ex2new = at.ex2;
   const files = [g.x, filesTop, g.width, y + 12 - filesTop];
   const size = [phone ? 336 : 1040, Math.max(files[1] + files[3], rule[1] + rule[3])];
