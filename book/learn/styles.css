@@ -4,11 +4,15 @@
   box-sizing: border-box;
 }
 /* The browser's focus scroll keeps a stop clear of the header, and 8px over the screen's foot, so a ring drawn
-   outside its stop stands whole there: a code card's box stood with its ring 4px past the foot (R9-03). */
+   outside its stop stands whole there: a code card's box stood with its ring 4px past the foot (R9-03). A phone's
+   browser shows text at the size the book sets: Safari on an iPhone would otherwise enlarge the text of a block it
+   finds wide, as a code card's lines that ran past the screen, far past it. */
 html {
   scroll-padding-top: calc(var(--header-height) + 72px);
   scroll-padding-bottom: 8px;
   scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 body {
   margin: 0;
@@ -1886,6 +1890,27 @@ li {
 .code-fold { justify-items: center; }
 .code-fold[aria-expanded="false"] > span:last-child, .code-fold[aria-expanded="true"] > span:first-child {
   visibility: hidden;
+}
+/* On a phone a line of code wraps where the box ends, and what wraps hangs two places in from the line's own start, so
+   no line runs past the screen. An indent is half as wide there, and the snippet's own indent, the least of its lines'
+   (`--base`, code-card.mjs), is left out, so a line in a method's body shows some 30 characters on a row, where 22
+   stood before the screen cut it. What a reader selects and copies is the code as it is. */
+@media (max-width: 600px) {
+  .code-block code { width: auto; white-space: pre-wrap; overflow-wrap: break-word; }
+  /* The number and the indent stand in the line's padding, so a line never breaks after its indent and leaves its
+     first row bare; the indent's spaces stay in the text, taking no room. A line breaks first where highlight.mjs's
+     CODE_BREAKS mark it, between names, and inside a name only where one is wider than the line. */
+  .code-line {
+    --gutter: calc(var(--code-ch) * 4 + 26px);
+    position: relative;
+    padding-left: calc(var(--gutter) + (max(var(--lead, 0) - var(--base, 0), 0) * 0.5 + 2) * var(--code-ch));
+    text-indent: calc(-2 * var(--code-ch));
+  }
+  .code-line::before { position: absolute; top: 0; left: 0; }
+  .code-fold { text-indent: 0; }
+  .code-lead { position: absolute; width: 0; overflow: hidden; }
+  /* A fold stands in its line, past the line's number and hang, at the indent of the lines it holds. */
+  .code-fold { margin-left: calc(((var(--indent, 0) - var(--lead, 0)) * 0.5 - 2) * var(--code-ch)); }
 }
 /* Which stage marks lines here, in the accent beside the code's name; every stage's words share one cell. */
 .code-now { display: inline-grid; max-width: 100%; color: var(--accent-ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
