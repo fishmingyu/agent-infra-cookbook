@@ -5,14 +5,34 @@
 //
 // `planFlowMotion` says when each change moves, from two states of flow.mjs's `flowState`, without the page;
 // `mountFlowMotion` plays a plan on the figure with the Web Animations API, so Pause and a seek stop it anywhere.
-import { LANDS, MOTION, motionRunner } from "./figure-motion.mjs";
+import { FLYING, LANDS, MOTION, motionRunner, travelFor } from "./figure-motion.mjs";
 
 const TRAVELS = new Set(["travel", "emerge", "carry"]);
+// A thing that sets off from where it was not shown opens from its middle out (enter).
+const SHUT = { clipPath: "inset(-24px 50%)" }, OPEN = { clipPath: "inset(-24px -24px)" };
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 // The parts that hold a point, the innermost first. A line ends on a part's edge, so an edge counts as inside.
 const holders = (boxes, [x, y]) => boxes
   .filter(({ box: [left, top, width, height] }) => x >= left - 1 && x <= left + width + 1 && y >= top - 1 && y <= top + height + 1)
   .sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3]).map(({ id }) => id);
+// The share of its way, from `from` to `to`, at which a thing of `size`, [width, height], centered on its way, first
+// meets `box`, [left, top, width, height]: 0 where it meets it already, 1 where it never does. A thing carried into a
+// part stops there, at the part's edge, so it never stands over the part's name (planFlowMotion's `into`).
+export function carryStop(from, to, [width, height], [left, top, boxWidth, boxHeight]) {
+  let low = 0, high = 1;
+  for (const [start, end, half, near, far] of [[from[0], to[0], width / 2, left, left + boxWidth],
+    [from[1], to[1], height / 2, top, top + boxHeight]]) {
+    const run = end - start;
+    if (!run) {
+      if (start + half <= near || start - half >= far) return 1;
+      continue;
+    }
+    const [a, b] = [(near - half - start) / run, (far + half - start) / run];
+    low = Math.max(low, Math.min(a, b));
+    high = Math.min(high, Math.max(a, b));
+  }
+  return low <= high ? low : 1;
+}
 // How a part looks in a state: in use, faded, left out, or a process that has exited.
 const partLook = (state, id) => [state.active.includes(id) || state.gate === id, state.off.includes(id),
   state.hide.includes(id), state.down.includes(id)].join();
@@ -47,16 +67,19 @@ const along = ([[x1, y1], [x2, y2]], [x, y]) => {
   const off = Math.abs((x - x1) * (y2 - y1) - (y - y1) * (x2 - x1)) / length;
   return off <= 2 && share >= 0 && share <= 1 ? share : undefined;
 };
-// When a line that draws over `travel` reaches a share of its length, along its easing.
-const [EX1, EY1, EX2, EY2] = MOTION.travelEase.match(/[\d.]+/g).map(Number);
-const reaches = share => {
+// How far a thing goes, straight, and a line, along its corners: what sets how long each takes (travelFor).
+const distance = ([x1, y1], [x2, y2]) => Math.hypot(x2 - x1, y2 - y1);
+const laneLength = lane => { const [[x1, y1], [x2, y2]] = lineEnds(lane); return Math.abs(x2 - x1) + Math.abs(y2 - y1); };
+// When a line that draws over `duration` reaches a share of its length, along the flight's easing.
+const [EX1, EY1, EX2, EY2] = MOTION.flightEase.match(/[\d.]+/g).map(Number);
+const reaches = (share, duration) => {
   const curve = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
   let [low, high] = [0, 1];
   for (let step = 0; step < 24; step++) {
     const mid = (low + high) / 2;
     if (curve(mid, EY1, EY2) < share) low = mid; else high = mid;
   }
-  return Math.round(MOTION.travel * curve((low + high) / 2, EX1, EX2));
+  return Math.round(duration * curve((low + high) / 2, EX1, EX2));
 };
 
 // When each change from `before` to `after` moves, in ms from the start. `boxes` are the scene's parts, each
@@ -85,6 +108,11 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     // A thing a step starts to use lights up: what the step does is there, as on a line it starts to use.
     if (kind) things[key] = { kind, look, from: was.at, to: now.at, lit: now.show && after.active.includes(key)
       && !before.active.includes(key) };
+    // A thing carried into a part goes as far as its edge, the innermost part it goes into: the box it stops at.
+    if (kind === "carry") {
+      const into = holders(boxes, now.at).find(id => !holders(boxes, was.at).includes(id));
+      if (into !== undefined) things[key].into = boxes.find(({ id }) => id === into).box;
+    }
   }
   const ids = boxes.map(({ id }) => id);
   const changed = new Set(ids.filter(id => partLook(before, id) !== partLook(after, id)));
@@ -99,12 +127,17 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     const source = holders(boxes, from)[0];
     return source !== undefined && changed.has(source) && !landsIn.has(source);
   }) ? MOTION.fade : 0;
+  // Every trip of a frame takes one time, set by its longest (travelFor), so what sets off together lands together and
+  // a long trip is never a flash. A thing carried into a part goes only as far as the part's edge, so that is its way.
+  const way = item => distance(item.from, item.to) * (item.into ? carryStop(item.from, item.to, [0, 0], item.into) : 1);
+  const duration = travelFor(Math.max(0, ...moving.map(([, item]) => way(item)), ...lit.map(laneLength)));
   // Things that leave one place together set off a little apart, so each is seen.
   const left = [];
   for (const [, item] of moving) {
     const source = holders(boxes, item.from)[0] ?? item.from.join();
     item.depart = lead + left.filter(other => other === source).length * MOTION.stagger;
-    item.land = item.depart + Math.round(MOTION.travel * LANDS);
+    item.duration = duration;
+    item.land = item.depart + Math.round(item.duration * LANDS);
     left.push(source);
   }
   const draws = {};
@@ -119,7 +152,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
         .map(other => draws[other.id].land),
       ...moving.filter(([, item]) => holders(boxes, item.to).includes(source)).map(([, item]) => item.land)];
     const depart = Math.max(first, ...fed);
-    draws[lane.id] = { draw: true, depart, land: depart + Math.round(MOTION.travel * LANDS) };
+    draws[lane.id] = { draw: true, depart, duration, land: depart + Math.round(duration * LANDS) };
   }
   const arrivals = [...moving.map(([, item]) => item), ...lit.map(lane => ({ to: lineEnds(lane)[1], land: draws[lane.id].land }))];
   const landed = arrivals.length ? Math.max(...arrivals.map(item => item.land)) : 0;
@@ -145,7 +178,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     if (TRAVELS.has(item.kind)) {
       // A thing that changes its look on the way shows the new one when it lands.
       item.moment = item.land;
-      ends.push(item.depart + MOTION.travel, item.land + MOTION.fade);
+      ends.push(item.depart + item.duration, item.land + MOTION.fade);
     } else if (item.kind === "glide") {
       item.moment = 0;
       ends.push(MOTION.grow);
@@ -153,7 +186,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
       // A thing that leaves where something lands gives way as it arrives; one that appears or changes there is what
       // the arrival does. One that appears on a line that starts to draw appears as the line's tip reaches it.
       const line = item.kind === "appear" && lit.find(lane => laneEnds(lane) && along(laneEnds(lane), at) !== undefined);
-      const arrival = line ? draws[line.id].depart + reaches(along(laneEnds(line), at))
+      const arrival = line ? draws[line.id].depart + reaches(along(laneEnds(line), at), draws[line.id].duration)
         : effect(item.kind === "leave" ? before.things[key].at : at);
       item.moment = arrival === undefined ? 0 : item.kind === "leave" ? Math.max(0, arrival - MOTION.fade) : arrival;
       ends.push(item.moment + MOTION.fade);
@@ -162,7 +195,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   const parts = Object.fromEntries(ids.map(id => [id, play && changed.has(id) ? landsFor(id) ?? 0 : 0]));
   for (const id of changed) ends.push(parts[id] + MOTION.fade);
   const lines = Object.fromEntries(lanes.filter(lane => lane.id).map(lane => [lane.id, draws[lane.id] ?? { moment: 0 }]));
-  for (const { depart } of Object.values(draws)) ends.push(depart + MOTION.travel);
+  for (const { depart, duration } of Object.values(draws)) ends.push(depart + duration);
   // A metric that counts what arrives changes as it lands.
   const metrics = landed;
   ends.push(metrics + MOTION.fade);
@@ -255,16 +288,18 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
 // the room its held foot leaves (timeline.mjs `roomFor`), as Tool Search's new Context rows: each thing that moves,
 // appears, leaves or changes its look, where it stood and where it stands (`heights` gives each thing's height, `at`
 // being its middle); each part whose look changes, its gate's included; each line a step starts to use; and the parts
-// the frame names (`about`): `span`, from its top to its bottom, and `end`, where the things it changes stand after
-// it, its effect, or null. Null where nothing changes.
+// the frame names (`about`): `span`, from its top to its bottom; `end`, where the things it changes stand after it,
+// its effect, or null; and `marks`, where those of them it marks stand (a class, as a new row's, or lit or named), or
+// null. Null where nothing changes.
 export function flowRows(before, after, { boxes, lanes }, heights = {}) {
-  const ys = [], ends = [];
+  const ys = [], ends = [], marks = [];
   const thing = ([, y], height = 0, into = ys) => into.push(y - height / 2, y + height / 2);
+  const marked = (key) => after.things[key].is || after.active.includes(key) || (after.about ?? []).includes(key);
   for (const key of Object.keys(after.things)) {
     const was = before.things[key], now = after.things[key];
     if (was.show === now.show && same(was.at, now.at) && thingLook(before, key) === thingLook(after, key)) continue;
     if (was.show) thing(was.at, heights[key]);
-    if (now.show) [ys, ends].forEach(into => thing(now.at, heights[key], into));
+    if (now.show) [ys, ends, ...(marked(key) ? [marks] : [])].forEach(into => thing(now.at, heights[key], into));
   }
   for (const { id, box: [, y, , height] } of boxes)
     if (partLook(before, id) !== partLook(after, id) || (after.about ?? []).includes(id)) ys.push(y, y + height);
@@ -273,7 +308,8 @@ export function flowRows(before, after, { boxes, lanes }, heights = {}) {
     if (line) ys.push(...line.map(([, y]) => y));
   }
   const extent = list => [Math.min(...list), Math.max(...list)];
-  return ys.length ? { span: extent(ys), end: ends.length ? extent(ends) : null } : null;
+  return ys.length ? { span: extent(ys), end: ends.length ? extent(ends) : null,
+    marks: marks.length ? extent(marks) : null } : null;
 }
 
 // What a frame is about, where it opens a figure or moves nothing: the parts and things it names in `about`, and any
@@ -344,6 +380,48 @@ function ownKeys(node, keys) {
   const moved = new Set(names.filter((_, index) => times[index % times.length] > 0));
   return moved.has("all") ? [] : keys.filter(key => !moved.has(kebab(key)));
 }
+// The share of its way a curve `cubic-bezier(x1, y1, x2, y2)` has gone at the share `x` of its time.
+const eased = (curve, x) => {
+  const [x1, y1, x2, y2] = curve.match(/-?[\d.]+/g).map(Number);
+  const at = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const t = (low + high) / 2;
+    if (at(t, x1, x2) < x) low = t;
+    else high = t;
+  }
+  return at((low + high) / 2, y1, y2);
+};
+// How far along its way, from where it was (0) to where the frame puts it (1), a thing that travels stands at the share
+// `t` of its time, as each kind's keyframes move it (mountFlowMotion's enter); a carried thing ends at `stop`.
+export const wayShare = (kind, t, stop = 1) => {
+  const flight = x => eased(MOTION.flightEase, Math.max(0, Math.min(1, x)));
+  if (kind === "emerge") return t < 0.14 ? 0.05 * t / 0.14 : 0.05 + 0.95 * flight((t - 0.14) / 0.86);
+  if (kind === "carry") return t < LANDS ? 0.98 * stop * flight(t / LANDS)
+    : stop * (0.98 + 0.02 * (t - LANDS) / (1 - LANDS));
+  return flight(t);
+};
+// The moments, as shares of its time, at which a thing on its way from `from` to `to`, two boxes, first meets `box`
+// and last leaves it, or null where it never meets it, or meets it where it sets off or where it ends.
+export function passOver(kind, from, to, box, stop = 1) {
+  let first = null, last = null;
+  const at = t => {
+    const share = wayShare(kind, t, stop);
+    const [dx, dy] = [(to.left - from.left) * share, (to.top - from.top) * share];
+    return { left: from.left + dx, top: from.top + dy, right: from.right + dx, bottom: from.bottom + dy };
+  };
+  const meets = t => {
+    const thing = at(t);
+    return thing.left < box.right && box.left < thing.right && thing.top < box.bottom && box.top < thing.bottom;
+  };
+  for (let n = 0; n <= 100; n++) {
+    if (!meets(n / 100)) continue;
+    first ??= n / 100;
+    last = n / 100;
+  }
+  return first === null || first === 0 || last === 1 ? null : [first, Math.min(1, last + 0.01)];
+}
+
 // A translation of a thing, part of the way from one place to the next.
 const between = (from, to, share) => {
   const [a, b] = [new DOMMatrixReadOnly(from === "none" ? undefined : from), new DOMMatrixReadOnly(to === "none" ? undefined : to)];
@@ -390,6 +468,7 @@ export function mountFlowMotion(root) {
       const box = node.getBoundingClientRect();
       state.set(key, {
         className: node.className, cssText: node.style.cssText, transform: style.transform, opacity: Number(style.opacity),
+        box,
         paint: inside(node).map(each => look(each, [...THING_PAINT, "visibility"])),
         shape: inside(node).map(each => shape(each, box)),
       });
@@ -441,10 +520,73 @@ export function mountFlowMotion(root) {
     });
   }
 
+  // A thing on its way stands over every other, on its own ground where it has none, from when it sets off until it
+  // lands (FLYING), so it passes over rows and names and never mixes its words with theirs.
+  function fly(node, depart, duration) {
+    animate(node, FLYING, duration, { delay: depart, easing: "linear" });
+    const face = node.firstElementChild;
+    if (face && getComputedStyle(face).backgroundColor === "rgba(0, 0, 0, 0)") {
+      const ground = { backgroundColor: getComputedStyle(node).getPropertyValue("--surface").trim() || "white" };
+      animate(face, [ground, ground], duration, { delay: depart, easing: "linear" });
+    }
+  }
+
+  // The words of a thing, each where its letters stand.
+  const wordsAt = node => inside(node).filter(each => !each.childElementCount && each.textContent.trim())
+    .map(each => {
+      const range = document.createRange();
+      range.selectNodeContents(each);
+      return { text: each.textContent.trim(), box: range.getBoundingClientRect() };
+    });
+  const over = (a, b) => Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5;
+  // When the thing that appears in a leaving thing's place holds every word of it just where it stands, the leaving
+  // one stays under it until it has faded in, and only then fades out: those words stand still, and none shows twice.
+  const kept = (node, moment, appearing) => {
+    const words = wordsAt(node);
+    const under = words.length && appearing.find(({ node: other, moment: at }) => at === moment
+      && words.every(word => wordsAt(other).some(each => each.text === word.text && over(each.box, word.box))));
+    return under ? moment + MOTION.fade : moment;
+  };
+
+  // A line's name that a thing on its way passes over and then leaves, as Hooks' request card leaves "request" just as
+  // it stops at Model Client's edge, fades out as the thing reaches it and back once it has passed, so the name is
+  // never seen cut at the thing's edge, a few letters at a time. Read before any motion is set (`ways`).
+  const wireNames = [...stage.querySelectorAll(".flow-wire-name")];
+  function clearNames(ways, snapshot) {
+    const before = node => snapshot.owned[owned.findIndex(item => item.node === node)]?.shown;
+    const names = wireNames.filter(node => shown(node) && before(node))
+      .map(node => ({ node, box: node.getBoundingClientRect() }));
+    for (const { kind, from, to, depart, duration, stop } of ways) {
+      for (const { node, box } of names) {
+        const pass = passOver(kind, from, to, box, stop);
+        if (!pass) continue;
+        const [gone, back] = [depart + pass[0] * duration - MOTION.fade, depart + pass[1] * duration];
+        const start = Math.max(0, gone), total = back + MOTION.fade - start;
+        animate(node, [
+          { filter: "opacity(1)", offset: 0 },
+          { filter: "opacity(0)", offset: Math.max(0, (gone + MOTION.fade - start) / total) },
+          { filter: "opacity(0)", offset: (back - start) / total },
+          { filter: "opacity(1)", offset: 1 },
+        ], total, { delay: start, easing: "linear" });
+      }
+    }
+  }
+
   function enter(plan, snapshot) {
     if (reduced.matches || plan.mode === "settle") return 0;
     // What a frame changes at its start waits with it while the view glides to it (deferPlan).
     const wait = plan.wait ?? 0;
+    // Where each thing on its way sets off and ends, read before any motion is set.
+    const ways = [...things].filter(([key]) => TRAVELS.has(plan.things[key]?.kind)).map(([key, node]) => {
+      const item = plan.things[key], to = node.getBoundingClientRect();
+      const stop = item.kind === "carry" && item.into
+        ? carryStop(item.from, item.to, [node.offsetWidth, node.offsetHeight], item.into) : 1;
+      return { kind: item.kind, from: snapshot.things.get(key).box, to, depart: item.depart ?? 0,
+        duration: item.duration ?? MOTION.travel, stop };
+    });
+    clearNames(ways, snapshot);
+    const appearing = Object.entries(plan.things).filter(([, item]) => item.kind === "appear")
+      .map(([key, item]) => ({ node: things.get(key), moment: item.moment }));
     for (const [key, node] of things) {
       const was = snapshot.things.get(key), item = plan.things[key];
       const style = getComputedStyle(node);
@@ -457,9 +599,9 @@ export function mountFlowMotion(root) {
         }
         continue;
       }
-      const { kind, depart = 0, land = 0, moment } = item;
+      const { kind, depart = 0, land = 0, moment, duration = MOTION.travel } = item;
       if (kind === "travel" || kind === "glide") {
-        const glide = kind === "travel" ? { to, duration: MOTION.travel, easing: MOTION.travelEase, delay: depart }
+        const glide = kind === "travel" ? { to, duration, easing: MOTION.flightEase, delay: depart }
           : { to, duration: MOTION.grow, easing: MOTION.ease, delay: 0 };
         animate(node, [{ transform: was.transform }, { transform: to }], glide.duration,
           { delay: glide.delay, easing: glide.easing });
@@ -468,32 +610,41 @@ export function mountFlowMotion(root) {
           animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay: wait });
         }
       } else if (kind === "emerge") {
-        // It fades in where it starts, travels, and takes its new look as it lands.
+        // It opens whole from its middle out where it starts, on its own ground (fly), so the words it stands over
+        // never show through it, as a lesson diagram's pill does; travels; and takes its new look as it lands. Its
+        // clip reaches past its edges, so its shadow shows.
         animate(node, [
-          { transform: was.transform, opacity: 0, offset: 0, easing: MOTION.fadeEase },
-          { transform: between(was.transform, to, 0.05), opacity, offset: 0.14, easing: MOTION.travelEase },
-          { transform: to, opacity, offset: 1 },
-        ], MOTION.travel, { delay: depart, easing: "linear" });
+          { transform: was.transform, opacity, ...SHUT, offset: 0, easing: MOTION.fadeEase },
+          { transform: between(was.transform, to, 0.05), opacity, ...OPEN, offset: 0.14, easing: MOTION.flightEase },
+          { transform: to, opacity, ...OPEN, offset: 1 },
+        ], duration, { delay: depart, easing: "linear" });
         if (item.look) restyle(node, was, land, { emerging: true });
       } else if (kind === "carry") {
-        // It travels as it was, and fades as it arrives.
+        // It travels as it was, as far as the edge of the part it goes into, where the line meets it, and fades there
+        // as it arrives, so it never stands over the part's name.
+        const stop = item.into ? carryStop(item.from, item.to, [node.offsetWidth, node.offsetHeight], item.into) : 1;
         animate(node, [
-          { transform: was.transform, opacity: was.opacity, offset: 0, easing: MOTION.travelEase },
-          { transform: between(was.transform, to, 0.98), opacity: was.opacity, offset: LANDS, easing: MOTION.fadeEase },
-          { transform: to, opacity: 0, offset: 1 },
-        ], MOTION.travel, { delay: depart, easing: "linear" });
+          { transform: was.transform, opacity: was.opacity, offset: 0, easing: MOTION.flightEase },
+          { transform: between(was.transform, to, 0.98 * stop), opacity: was.opacity, offset: LANDS,
+            easing: MOTION.fadeEase },
+          { transform: between(was.transform, to, stop), opacity: 0, offset: 1 },
+        ], duration, { delay: depart, easing: "linear" });
       } else if (kind === "appear") {
         fadeIn(node, moment, opacity);
       } else if (kind === "leave") {
         // It fades out where it stood, as it looked.
         if (was.className === node.className && was.cssText === node.style.cssText) {
           animate(node, [{ transform: was.transform, opacity: was.opacity }, { transform: was.transform, opacity: 0 }],
-            MOTION.fade, { delay: moment });
+            MOTION.fade, { delay: kept(node, moment, appearing) });
         } else {
           const ghost = ghostOf(node, was);
-          animate(ghost, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade, { delay: moment, finish: () => ghost.remove() });
+          animate(ghost, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade,
+            { delay: kept(ghost, moment, appearing), finish: () => ghost.remove() });
         }
       } else if (kind === "look") restyle(node, was, moment);
+      // On its way it stands on its own ground, set after its change of look so that look's colors, held until it
+      // lands, never take the ground from under it.
+      if (TRAVELS.has(kind)) fly(node, depart, duration);
     }
 
     // The parts, lines and gates: each changes at its part's or its line's moment.
@@ -510,8 +661,8 @@ export function mountFlowMotion(root) {
       const was = snapshot.packets[index], now = shown(node), lane = plan.lanes[node.dataset.flowPacket];
       if (!was && now) {
         if (lane?.draw) {
-          animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 1 }], MOTION.travel,
-            { delay: lane.depart, easing: MOTION.travelEase });
+          animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 1 }], lane.duration ?? MOTION.travel,
+            { delay: lane.depart, easing: MOTION.flightEase });
         } else fadeIn(node, wait);
       } else if (was && !now) fadeOut(node, wait);
     });
@@ -526,8 +677,9 @@ export function mountFlowMotion(root) {
         crossfade(tag.querySelector("[data-flow-tag-word]"), snapshot.tag.word, wait);
       }
     }
-    // The sentence says what is happening now: it cross-fades as the frame begins.
-    crossfade(caption, snapshot.caption, wait);
+    // The sentence says what is happening now: as the frame begins the old one fades out, then the new one in, so
+    // two sentences never share the line.
+    crossfade(caption, snapshot.caption, wait, { apart: true });
     return plan.end;
   }
 

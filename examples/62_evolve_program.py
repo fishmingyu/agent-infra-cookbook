@@ -227,7 +227,7 @@ def evolution_prompt(parents: list[Candidate]) -> list[dict]:
     shown = []
     for parent in parents:
         results = "; ".join(f"instance {n}: {used} uploads" for n, used in enumerate(parent.feedback["search"], 1))
-        shown.append(f"Program {parent.id}, {parent.score:.1%} of the lower bound.\n{block(parent.code)}\n"
+        shown.append(f"Program {parent.id}, {parent.score:.1%}, bound over uploads\n{block(parent.code)}\n"
                      f"Results: {results}")
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "\n\n".join(shown)}]
 
@@ -275,8 +275,8 @@ def main(seeds=(2, 3), backend: str = "auto") -> dict:
             steps = stages(Hardened, ("smoke", SMOKE), ("search", SEARCH))
             seed = evaluator.evaluate(Candidate("c0", PROGRAM), steps)
             lower = sum(bound([Fraction(size) for size in sizes]) for sizes in SEARCH)
-            print(f"Seed c0, first fit: {seed.score:.1%} of the lower bound "
-                  f"({sum(seed.feedback['search'])} uploads for a bound of {lower})")
+            print(f"Seed c0, first fit: {seed.score:.1%}, a bound of {lower} over "
+                  f"{sum(seed.feedback['search'])} uploads")
             lineage, requests, runs_of = records / "lineage.jsonl", {}, {}
             for name, prompt, parents, prefix, rng in (("Evolution", evolution_prompt, 2, "c", seeds[0]),
                                                         ("Independent sampling", independent_prompt, 0, "i", seeds[1])):
@@ -324,7 +324,7 @@ def main(seeds=(2, 3), backend: str = "auto") -> dict:
                 for label, grader in (("loose grader", loose), ("hardened", Hardened)):
                     result = evaluator.evaluate(Candidate(f"{name}-{label.split()[0]}", code),
                                                 stages(grader, ("smoke", SMOKE), ("search", SEARCH)))
-                    verdict = (f"accepted, {result.score:.1%} of the lower bound" if result.status == "kept"
+                    verdict = (f"accepted, scored {result.score:.1%}" if result.status == "kept"
                                else f"refused at {result.stage}: {result.reason}")
                     print(f"    {label + ':':<14}{verdict}")
             print(f"Lineage: {len(lineage.read_text().splitlines())} children in lineage.jsonl")

@@ -2,8 +2,8 @@
 
 The entry page is an interactive course in English, in eleven stages, from a model request to an agent that improves
 itself against a fixed evaluator. The [learning path](../docs/learning-path.md) lists its lessons, with the core path
-and the optional deep dives. Each lesson is one page: a figure, a film or a walkthrough of a concrete task, the
-idea to keep and further reading.
+and the optional deep dives. Each lesson is one page: a figure or a film of a concrete task, the idea to keep and
+further reading.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
@@ -11,12 +11,10 @@ The stage checkpoints are design reflections; the individual lessons and example
 do not execute a complete report application. Each lesson names its place in that assistant and the next
 lesson. Direct links and progress use stable lesson ids.
 
-About half the lessons show a flow figure: the parts of the runtime a mechanism
-touches, step by step. Others play a film. Message history, System prompt and The
-agent loop play theirs beside their code; every lesson with resources keeps its
-film under Go deeper, as the Run trace. Tools walks through the four steps
-example 03 runs offline, with paired Python and JSON panes. The home map locates each lesson in
-the runtime and grows stage by stage; its figures follow the light or dark theme.
+Most lessons show a flow figure: the parts of the runtime a mechanism touches, step by step, from Message history
+on, where the first stage's five figures play what examples 66, 47, 03, 04 and 67 send and print. Others play a
+film. Every lesson with resources keeps its film under Go deeper, as the Run trace. The home map locates each lesson
+in the runtime and grows stage by stage; its figures follow the light or dark theme.
 
 The first lesson in the list, [Talk to an LLM](learn/request.html), is an ungraded
 introduction before Message history: compose one

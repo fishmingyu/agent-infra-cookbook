@@ -1,7 +1,7 @@
 import { watchEdges } from "./edges.mjs";
 import { glidePage } from "./figure-motion.mjs";
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
-import { map, outside, part, sides } from "./lead-ins.mjs";
+import { outside, part } from "./lead-ins.mjs";
 import { holdFoot, PLAY_WORDS, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
@@ -62,19 +62,6 @@ function formatsMarkup() {
   }).join("")}</div>`;
 }
 
-// The two ways the lesson shows, on the four parts of the Loop's lesson in its places: where the schema is held
-// to. The model does it as it generates; or Tools does it to a call, and an error goes back for another try.
-const WAY_LINKS = [{ from: [0, 0], to: [0, 1], there: "request", back: "response" }, { from: [0, 1], to: [1, 1], back: "" }];
-const way = (tools, model, links = []) => map([[0, 0, part("loop", "Loop")], [1, 0, ...tools],
-  [0, 1, part("client", "Model Client")], [1, 1, ...model]], [...links, ...WAY_LINKS]);
-function waysMarkup() {
-  return `<div class="lead-figure so-ways">${sides(
-    ["Constrained decoding", way([part("tools", "Tools"), "idle"],
-      [`${outside("Model")}<small>filters tokens</small>`, "on"])],
-    ["Answer via a tool call", way([`${part("tools", "Tools")}<small>validates the call</small>`, "on"],
-      [outside("Model")], [{ from: [0, 0], to: [1, 0], there: "tool call", back: "error" }])])}</div>`;
-}
-
 // Unshown allowed tokens retain their probability mass. The visual ellipsis is not a token.
 export function tokenChoices(entries, probabilities) {
   const tokens = entries.map(([token, valid, reason], index) =>
@@ -105,24 +92,24 @@ const last = tokenChoices([
 export const DECODING_FRAMES = [
   decode("", "start", "Start with an **empty answer**."),
   decode(PREFIX, "prefix", "Generate `title`, then begin `total`."),
-  decode(PREFIX, "score", "Calculate **next-token probabilities** for the text so far.", first),
-  decode(PREFIX, "filter", "**Block invalid tokens.** Rescale the remaining probabilities to 100%.", first),
-  decode(PREFIX, "sample", "Select `1` from the **allowed tokens**.", first, { selected: "1" }),
-  decode(PREFIX + "1", "append", "Add `1` to the generated text.", first, { appended: "1" }),
-  decode(PREFIX + "1", "score", "Update the choices after `1`.", second),
+  decode(PREFIX, "score", "Calculate the **next-token probabilities** for the text so far.", first),
+  decode(PREFIX, "filter", "**Filter by schema:** block invalid tokens, rescale the rest to 100%.", first),
+  decode(PREFIX, "sample", "Choose `1` from the **allowed tokens**.", first, { selected: "1" }),
+  decode(PREFIX + "1", "append", "Append `1` to the generated text.", first, { appended: "1" }),
+  decode(PREFIX + "1", "score", "Calculate the probabilities after `1`.", second),
   decode(PREFIX + "1", "filter", "`total` already has a number, so `}` is **allowed**.", second),
   decode(PREFIX + "1", "sample", "Choose `2`, the **most likely allowed token**.", second,
     { selected: "2" }),
   decode(PREFIX + "12", "append", "Append `2` to continue `total`.", second,
     { appended: "2" }),
-  decode(PREFIX + "12", "score", "Update the choices after `12`.", third),
+  decode(PREFIX + "12", "score", "Calculate the probabilities after `12`.", third),
   decode(PREFIX + "12", "filter", "`]` cannot close this object: **its probability becomes 0**.", third),
-  decode(PREFIX + "12", "sample", "Select `5` from the remaining probabilities.", third, { selected: "5" }),
-  decode(PREFIX + "125", "append", "`total` is now `125`.", third, { appended: "5" }),
-  decode(PREFIX + "125", "score", "Update the choices after `125`.", last),
-  decode(PREFIX + "125", "filter", "**No extra fields:** `,` cannot start another field.", last),
-  decode(PREFIX + "125", "sample", "Select `}` to **close the object**.", last, { selected: "}" }),
-  decode(PREFIX + "125}", "append", "Add `}` to finish the JSON object.", last, { appended: "}" }),
+  decode(PREFIX + "12", "sample", "Choose `5` from the remaining probabilities.", third, { selected: "5" }),
+  decode(PREFIX + "125", "append", "Append `5`: `total` is now `125`.", third, { appended: "5" }),
+  decode(PREFIX + "125", "score", "Calculate the probabilities after `125`.", last),
+  decode(PREFIX + "125", "filter", "**No extra fields:** the comma that would start one is blocked.", last),
+  decode(PREFIX + "125", "sample", "Choose `}` to **close the object**.", last, { selected: "}" }),
+  decode(PREFIX + "125}", "append", "Append `}` to finish the JSON object.", last, { appended: "}" }),
   decode(PREFIX + "125}", "complete", "**Schema matched:** required fields, correct types, no extras.", [],
     { complete: true }),
 ];
@@ -158,13 +145,13 @@ export const TOOL_ERROR = {
 };
 export const TOOL_RETRY_REQUEST = { messages: [REPORT_REQUEST.messages[0], badMessage, TOOL_ERROR] };
 
-// The second figure plays on the parts of the runtime: where each stands, as the left and top of its box, and which
-// of them talk. One box rides the arrows from part to part as the steps go. At full width the parts stand in two rows;
-// a narrower figure closes up its columns while the widest box still rests on a line between two parts, and narrower
+// The second figure plays on the parts every harness has, here Claude Code's, which this runtime's lessons name the
+// same way: where each stands, as the left and top of its box, and which of them talk. One box rides the arrows from
+// part to part as the steps go. At full width the parts stand in two rows; a narrower figure closes up its columns while the widest box still rests on a line between two parts, and narrower
 // still the parts stand in three rows of two. Where even then a line is shorter than the box, the box travels as a
 // dot: a name is shown whole or not at all.
 const LINKS = [["interface", "loop"], ["loop", "tools"], ["loop", "client"], ["client", "model"]];
-const NAMES = { interface: "Interface", loop: "Loop", tools: "Tools", client: "Model Client" };
+const NAMES = { interface: "App", loop: "Loop", tools: "Tools", client: "Model Client" };
 // The widest box, "prompt + schema" (130px), and a pixel either side of it on a line.
 const REST = 132;
 // The least width a part of the three-row layout takes: Model Client's mark and name, 113px, and 4px each side, as a
@@ -378,7 +365,7 @@ export const TOOL_EFFECT = Object.fromEntries(TOOL_FRAMES.map(({ phase }) => [ph
 const scenes = {
   decoding: { name: "constrained decoding", title: "The Model Writes the Report’s Total, One Token at a Time",
     frames: DECODING_FRAMES, view: decodingView, effect: DECODING_EFFECT },
-  tool: { name: "answer via tool call", title: "A Total Sent as a String Goes Back for Another Try",
+  tool: { name: "answer via tool call", title: "In Claude Code: A Total Sent as a String Goes Back for Another Try",
     frames: TOOL_FRAMES, view: toolCallMarkup, effect: TOOL_EFFECT },
 };
 // A figure is a stage: its title in a band over the scene, and its caption over the transport in a band under it,
@@ -419,10 +406,11 @@ const ROLE_ACTOR = { user: "you", assistant: "model", notice: "runtime" };
 function cookbookRun() {
   const row = (role, text) => `<li${role === "notice" ? ' class="is-aside"' : ""}><span class="player-chip actor-${
     ROLE_ACTOR[role]}">${role}</span><code>${escape(text)}</code></li>`;
-  return `<ol class="concept-rows so-run" aria-label="The messages of example 13’s run">${row("user", COOKBOOK_RUN.task)}${
+  return `<ol class="concept-rows so-run" aria-label="The messages of the run examples/13_output.py makes">${row("user", COOKBOOK_RUN.task)}${
     COOKBOOK_RUN.messages.map(([role, text]) => row(role, text)).join("")}</ol>
-    <p class="so-run-result"><code>result.output</code> is <code>${escape(COOKBOOK_RUN.output)}</code>, after ${
-      COOKBOOK_RUN.turns} model turns.</p>`;
+    <p class="so-run-result"><code>parse_output</code> strips the code fence around the third answer, so
+      <code>result.output</code> is <code>${escape(COOKBOOK_RUN.output)}</code>, after ${COOKBOOK_RUN.turns} model
+      requests.</p>`;
 }
 
 export function requestParts() {
@@ -446,7 +434,8 @@ export function structuredOutputMarkup() {
   return `<div class="so-lesson">
     <section class="so-intro" aria-labelledby="so-shape-title">
       <div class="so-intro-heading"><h2 id="so-shape-title">Schema</h2>
-        <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema</p></div>
+        <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema;
+          <code>strict</code> asks the provider to enforce it</p></div>
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
           <pre class="so-request-context"><code>${hangingLines(requestParts().before)}</code></pre>
@@ -458,44 +447,51 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-formats-title">
       <div class="so-intro-heading"><h2 id="so-formats-title">Response format</h2>
-        <p class="so-subtitle">An answer to the same request under each setting, and what a program can count on</p></div>
+        <p class="so-subtitle">An answer to the same request under each setting, and what the app can count on</p></div>
       ${formatsMarkup()}
       <p class="so-note">Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
-    <section class="so-section" aria-labelledby="so-ways-title">
-      <div class="so-intro-heading"><h2 id="so-ways-title">Where the schema is enforced</h2>
-        <p class="so-subtitle">Inside the model as it generates, or in the runtime after it answers</p></div>
-      ${waysMarkup()}
-    </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
-        <p class="so-subtitle">How the model makes its output match this schema</p></div>
-      <p>The provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
-        This runs during generation, <strong>outside the runtime</strong>.</p>
+        <p class="so-subtitle">How strict mode makes the answer match the schema</p></div>
+      <p>In strict mode the provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
+        This runs during generation, <strong>at the provider</strong>, when the request asks for it.</p>
       ${figure("decoding")}
     </section>
-    <section class="so-section" aria-labelledby="so-tool-title">
-      <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
-        <p class="so-subtitle">The same schema, as a tool’s input</p></div>
-      <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
-        <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it.</p>
-      ${figure("tool")}
-      <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
-        Tools catches it.</p>
-    </section>
-    <section class="so-section so-conclusion" aria-labelledby="so-example-title">
+    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
       <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
-        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
-      <p><code>output_schema</code> asks for the schema in <code>response_format</code>, with
-        <code>"strict": true</code> when every object in it is closed and requires all its fields, and it uses only
-        keywords the check reads. Strict mode is
-        the provider’s, and not every model has it, so <code>parse_output</code> checks each answer; one that fails goes back to the model as a <strong>notice</strong> that says what is wrong.
-        Example 13’s scripted model needs three answers:</p>
+        <p class="so-subtitle">The runtime asks for strict mode, and still checks each answer</p></div>
+      <p>Pass the schema to <code>agent.run</code> as <code>output_schema</code>, and the runtime puts it in
+        <code>response_format</code>. It sets <code>strict</code> only for a closed schema: every object requires all
+        its fields and allows no others. Not every model has <strong>strict mode</strong>, so <code>parse_output</code>
+        checks each answer.</p>
+      <p>An answer that fails goes back to the model as a <strong>notice</strong> that says what is wrong: an entry the
+        runtime adds in a role of its own, sent as a user message. In <code>examples/13_output.py</code> the scripted
+        model needs three answers:</p>
       ${cookbookRun()}
       <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
     </section>
   </div>`;
+}
+
+// The second way a schema is enforced, in Tools on a call, Claude Code's, which this runtime does not have: it
+// stands at the lesson's end, after the Code card and the idea to keep (LEAD.output.end, lead-ins.mjs), a lead-in
+// section around the page's second figure, which keeps the styles of the page's figures (`so-lesson`) and mounts
+// with them (mountStructuredOutput).
+export function answerToolMarkup() {
+  return `<section class="lead-section" aria-labelledby="so-tool-title">
+    <div class="lead-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
+      <p>Claude Code’s way: the same schema, as a tool’s input</p></div>
+    <p class="lead-text">Claude Code, Anthropic’s coding agent, enforces a schema in Tools, not at the provider. It
+      adds a tool named <strong><code>StructuredOutput</code></strong>, whose <strong><code>input_schema</code> is your output
+      schema</strong>: the model answers by calling it, and Claude Code checks the call. This runtime has no such
+      tool. The figure draws Claude Code with this book’s parts, in Claude’s own message format: a call is a
+      <code>tool_use</code> block, its arguments in <code>input</code>.</p>
+    <div class="so-lesson">${figure("tool")}</div>
+    <p class="lead-note">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
+      Tools catches it.</p>
+  </section>`;
 }
 
 // Keep the scene mounted while candidate groups change out of view.

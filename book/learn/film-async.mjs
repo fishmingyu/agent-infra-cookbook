@@ -156,7 +156,7 @@ function asyncFilm({ tools = "async" } = {}) {
   }
 
   Object.assign(tasks, { read_html: "running", read_xls: "running", read_style: "running" });
-  f.event("tool", '3 receipts · {"status": "running"}', "Each wrapped call starts a thread and answers {id, tool, status} at once, so the batch is whole.", {
+  f.event("tool", '3 receipts · {"status": "running"}', "Each wrapped call starts a thread and returns {id, tool, status} at once, so the batch is whole.", {
     kind: "call",
     status: "running",
     line: 4,
@@ -191,7 +191,7 @@ function asyncFilm({ tools = "async" } = {}) {
   done("fetch_contacts", `${CONTACTS.length} contacts`, "The attendee’s address and the chair’s. Request 5 is decoding, so they wait.");
   at(12);
   f.event("model", "tool_calls · save_pdf(html={…})", "Decoded from 10 to 12 s, beside the contact lookup.", { line: 2 });
-  started("save_pdf", "save_pdf is wrapped too, so it also answers with a receipt.");
+  started("save_pdf", "save_pdf is wrapped too, so it also returns a receipt.");
   delivered(6, ["fetch_contacts"], "The contacts arrive. The PDF is still being written.", "+1 msg");
   at(13);
   f.event("model", "tool_calls · wait_tasks(timeout=2)", "send needs the PDF, so the model waits for it.", { line: 2 });

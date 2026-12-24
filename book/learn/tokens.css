@@ -55,6 +55,8 @@
   --wire: #8794a1;
   /* A pointer over something: a neutral wash, so it never reads as selected. */
   --hover: rgb(18 23 27 / 0.06);
+  /* A control held down: a deeper wash over whatever fill it has, as a desktop button darkens while pressed. */
+  --press: rgb(18 23 27 / 0.1);
   /* Behind a dialog, and the shadow a dialog casts. */
   --scrim: rgb(0 0 0 / 0.5);
   --shadow: rgb(0 0 0 / 0.2);
@@ -156,6 +158,7 @@
   --line-strong: #3b434c;
   --wire: #788593;
   --hover: rgb(232 236 240 / 0.08);
+  --press: rgb(232 236 240 / 0.14);
   --boundary: #a9bdd2;
   --accent: #4fa0db;
   --accent-ink: #a0d5fe;

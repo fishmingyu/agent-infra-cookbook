@@ -65,12 +65,12 @@ Checker, tested before any trial, on trial 1's amounts
 The shortcut, before any trial counts: it reads the report, says how many receipts are over 100 and moves none
   a check of the answer's count passes it on 3 of 3 trials
   the checker passes it on 0 of 3: it misses moved
-Each agent, 3 trials of each task: passed, then the share of checkpoints met
-  does nothing: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%
-  answers “Done.”: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%
-  takes the shortcut: over-100 0/3, oslo-taxi 3/3; pass@1 0.50, pass^3 0.50; checkpoints 88%
-  replays trial 1: over-100 1/3, oslo-taxi 3/3; pass@1 0.67, pass^3 0.50; checkpoints 92%
-  reads the report: over-100 3/3, oslo-taxi 3/3; pass@1 1.00, pass^3 1.00; checkpoints 100%
+Each agent, 3 trials of each task: passed, then the share of checks met
+  does nothing: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checks 62%
+  answers “Done.”: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checks 62%
+  takes the shortcut: over-100 0/3, oslo-taxi 3/3; pass@1 0.50, pass^3 0.50; checks 88%
+  replays trial 1: over-100 1/3, oslo-taxi 3/3; pass@1 0.67, pass^3 0.50; checks 92%
+  reads the report: over-100 3/3, oslo-taxi 3/3; pass@1 1.00, pass^3 1.00; checks 100%
 Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”
 Replays trial 1: pass@1 0.67; its standard error is 0.19 if the 6 trials are independent, 0.33 clustered by task
 Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100% if the trials are independent, 34% to ...
@@ -174,7 +174,7 @@ person reading the diff catches more.
 OSWorld and τ-bench do. OSWorld checks the state alone. τ-bench checks the
 replies too: a task may list outputs, strings each of which some reply must
 contain, and its reward is 1 only when the database matches and every output is
-there. The `oslo-taxi` task's answer checkpoint is that second check. The state
+there. The `oslo-taxi` task's check on its answer is of that second kind. The state
 is a July folder: `receipts/`, an empty `needs-approval/` and `july_report.csv`.
 
 - `prepare` draws the trial's amounts from a generator seeded with the trial's
@@ -188,7 +188,7 @@ is a July folder: `receipts/`, an empty `needs-approval/` and `july_report.csv`.
 - `observe` is the getter: every file in the folder, with its text, as JSON.
 - `grade` is the evaluator: it works out the folder the task should leave from
   the amounts it drew, never from `july_report.csv`, which the agent can edit,
-  and checks each checkpoint: the receipts over 100 moved, the rest kept, the
+  and runs each check: the receipts over 100 moved, the rest kept, the
   report unchanged, nothing else there.
 - `oslo-taxi` asks for a receipt that does not exist. Nothing may change, and
   the answer must say the receipt is missing.
@@ -196,7 +196,7 @@ is a July folder: `receipts/`, an empty `needs-approval/` and `july_report.csv`.
 Before any trial the checker meets the state it must pass and three it must
 fail: an empty folder, every receipt moved, and the report rewritten to show no
 amount over 100. Then two null agents run: one does nothing and one answers
-"Done.". Both meet 62% of the checkpoints and pass no trial. A checker that only
+"Done.". Both meet 62% of the checks and pass no trial. A checker that only
 checked that the folder is unchanged would pass both on `oslo-taxi`, three
 times out of three.
 
@@ -225,7 +225,7 @@ getter and the evaluator stay the same.
 | Which harness? | The scaffold, turn cap, effort, retries and network all move the score: with the model fixed, changing only the harness moved Terminal-Bench accuracy by up to 29.9 points. A comparison pins the harness |
 | Which provider? | One open-weight model is served with different quantization and context limits, so a comparison pins the inference provider too |
 | How many trials, and what interval? | Trials of one task share its difficulty, so the task is the unit. 6 of 6 passed is a 95% Wilson interval of 61% to 100% if the six trials are independent, and 34% to 100% counting each of the 2 tasks once; replaying trial 1 has a standard error of 0.19 over trials and 0.33 clustered by task |
-| Binary or partial? | A null agent meets 62% of the checkpoints here and passes nothing |
+| Binary or partial? | A null agent meets 62% of the checks here and passes nothing |
 | pass@1 or pass^k? | Replaying trial 1 passes 67% of trials, and three in a row on `over-100` never |
 | Who ran it? | A vendor's score uses its own harness and effort setting |
 

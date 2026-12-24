@@ -178,6 +178,19 @@ const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1
 const quoted = (items) => list(items.map((item) => `**${item}**`));
 const shared = (question, text) => [...new Set(words(question))].filter((word) => words(text).includes(word));
 const concepts = (text) => meaning(text).map(([name]) => name);
+// The concepts a text means, as a list; where one counts more than once, every one says its count:
+// "**meal** once and **code** twice", but "**taxi** and **train**".
+const counted = (text) => {
+  const items = meaning(text), several = items.length > 1 && items.some(([, n]) => n > 1);
+  return list(items.map(([name, n]) => `**${name}**${n === 1 ? (several ? " once" : "") : n === 2 ? " twice" : ` ${n} times`}`));
+};
+// The words of a text that count as one concept, each once, as the embedder matches them: "card" and "statement".
+const counting = (text, name) => [...new Set((text.match(new RegExp(PATTERNS[Object.keys(CONCEPTS).indexOf(name)], "gi")) ?? [])
+  .map((word) => word.toLowerCase()))];
+// Where two words of the question count as one concept, which: "**card** and **statement** both count as **payment**".
+const alike = (question) => list(meaning(question).map(([name]) => [name, counting(question, name)])
+  .filter(([, found]) => found.length > 1)
+  .map(([name, found]) => `${quoted(found)} ${found.length === 2 ? "both" : "all"} count as **${name}**`));
 const score = (index, value) => value.toFixed(index === "bm25" || index === "vectors" ? 2 : 4);
 
 // The sentence under the demo: where the index puts the answer to a question of the lesson, and why; for a question
@@ -187,20 +200,23 @@ export function explain(index, question) {
   const result = search(index, question);
   const preset = QUESTIONS.find(([asked]) => asked === question.trim());
   if (!preset && !result.order.length) {
-    return index === "vectors" ? "No chunk scores above 0: no chunk **means** what the question means, as the table knows it."
-      : index === "bm25" ? "No chunk scores above 0: no chunk holds **a word** of the question."
-        : "Neither ranking has a chunk for it: no chunk shares **a word or a meaning** with the question.";
+    return index === "vectors"
+      ? "No passage scores above 0: no passage **means** what the question means, of the ideas the embedder counts."
+      : index === "bm25" ? "No passage scores above 0: no passage holds **a word** of the question."
+        : "Neither ranking has a passage for it: no passage shares **a word or a meaning** with the question.";
   }
   const target = preset ? CHUNKS.findIndex((chunk) => chunk.text === preset[1]) : result.order[0];
   const chunk = CHUNKS[target], rank = result.ranks[target];
+  // A text that means none of the ideas the embedder counts has a vector of zeros, which points nowhere.
+  const means = (text) => concepts(text).length ? `means ${quoted(concepts(text))}`
+    : "holds none of the ideas the embedder counts, so its vector is all zeros";
   if (!rank) {
     return index === "vectors"
-      ? `Vectors **cannot find** the answer: the question means ${quoted(concepts(question)) || "nothing the table knows"
-        }, and ${chunk.id} means ${quoted(concepts(chunk.text)) || "nothing the table knows"}.`
+      ? `Vectors **cannot find** the answer: the question ${means(question)}, and ${chunk.id} ${means(chunk.text)}.`
       : index === "bm25" ? `BM25 **cannot find** the answer: ${chunk.id} shares no word with the question.`
-        : `${named(index)} **cannot find** the answer: ${chunk.id} shares no word with the question, and means ${
-          quoted(concepts(chunk.text)) || "nothing the table knows"} where the question means ${
-          quoted(concepts(question)) || "nothing it knows"}.`;
+        : `${named(index)} **cannot find** the answer: ${chunk.id} shares no word with the question, and ${
+          concepts(chunk.text).length ? `${means(chunk.text)} where the question ${means(question)}`
+            : means(chunk.text)}.`;
   }
   const lead = `${named(index)} ranks ${preset ? `the answer, ${chunk.id},` : chunk.id} **${ordinal(rank)}**`;
   const top = result.order[0];
@@ -210,18 +226,27 @@ export function explain(index, question) {
       } against ${score(index, result.scores[target])}` : ""}.`;
   }
   if (index === "vectors") {
-    return `${lead}: the question means ${quoted(concepts(question))}, the chunk ${quoted(concepts(chunk.text))
+    const why = alike(question);
+    return `${lead}: ${why ? `${why}, so ` : ""}the question means ${counted(question)}, the passage ${counted(chunk.text)
       }, a cosine of **${score(index, result.scores[target])}**${rank > 1
       ? `; ${CHUNKS[top].id} points closer, at ${score(index, result.scores[top])}` : ""}.`;
   }
   const parts = Object.entries(result.parts[target]);
   const sum = parts.map(([, r]) => `1 / (60 + ${r})`).join(" + ");
   const from = parts.map(([name, r]) => `${name === "bm25" ? "BM25" : "vectors"} ${ordinal(r)}`).join(", ");
-  const gained = index === "contextual"
-    ? shared(question, chunk.context).filter((word) => !words(chunk.text).includes(word)) : [];
-  return `${lead}: ${sum} = **${score(index, result.scores[target])}**, from ${from}.${gained.length
-    ? ` Its context gives it ${quoted(gained)}, which the chunk alone lacks.` : ""}`;
+  // What a passage's context adds: where Hybrid already ranks the answer as high, only words such as "is" and "a",
+  // so the sentence sends the reader to the mileage question, where the context finds what no other index does;
+  // else the question's words the context gives it, past those small ones.
+  const without = preset && index === "contextual" ? search("hybrid", question).ranks[target] : null;
+  const gained = index === "contextual" ? shared(question, chunk.context)
+    .filter((word) => !words(chunk.text).includes(word) && !SMALL.includes(word)) : [];
+  const after = without && without <= rank
+    ? " Hybrid ranks it as high without the context: the mileage question shows what a context adds."
+    : gained.length ? ` Its context gives it ${quoted(gained)}, which the passage alone lacks.` : "";
+  return `${lead}: ${sum} = **${score(index, result.scores[target])}**, from ${from}.${after}`;
 }
+const SMALL = ["a", "an", "and", "are", "do", "for", "how", "i", "in", "is", "it", "of", "on", "or", "the", "to", "what",
+  "when"];
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -242,7 +267,7 @@ export function searchDemoMarkup() {
     return `${head}<li class="sd-chunk" data-chunk="${i}">
       <span class="sd-rank" data-rank></span>
       <div class="sd-text"><div class="sd-meta"><span class="sd-id">${escape(chunk.id)}</span><span class="sd-context"
-        title="The context a model wrote for this chunk">${tokens(chunk.context)}</span></div>
+        title="The context a model wrote for this passage">${tokens(chunk.context)}</span></div>
         <span class="sd-line">${tokens(chunk.text)}</span></div>
       <div class="sd-score"><span class="sd-track"><i data-bar></i></span><b data-score></b><small data-parts></small>
         <span class="sd-answer" aria-hidden="true">answer</span></div></li>`;

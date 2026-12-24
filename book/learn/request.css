@@ -3,14 +3,15 @@
 .request-page { background: var(--paper); color: var(--ink); margin: 0; font: var(--text-sm)/1.5 var(--sans); }
 .request-page * { box-sizing: border-box; }
 .request-page .topbar { position: sticky; top: 0; z-index: 5; }
-.request-page button, .request-page input, .request-page select, .request-page textarea { font: inherit; }
+/* The workbench's controls take the text they stand in; the code card's fold pill keeps the book's own. */
+.request-page :is(button:not(.code-fold), input, select, textarea) { font: inherit; }
 /* The row the page ends on is the book's, not the workbench's: its button keeps the book's weight. */
 .request-page .lesson-footer .button { font-weight: 600; }
 .request-page button, .request-page a, .request-page input, .request-page select, .request-page textarea { touch-action: manipulation; }
 .request-page button:focus-visible, .request-page a:focus-visible, .request-page input:focus-visible,
 .request-page select:focus-visible, .request-page textarea:focus-visible, .request-page summary:focus-visible,
 .request-page pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.rq-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; }
+.rq-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 24px; }
 .rq-heading > div { flex: 1; min-width: 0; }
 .rq-heading h1 { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; letter-spacing: -.015em; margin: 0; }
 .rq-heading .lesson-title { margin: 0; }
@@ -49,14 +50,18 @@
 .rq-inline label { margin: 0; }
 .rq-inline input { width: 88px !important; min-height: 34px !important; padding: 5px 9px !important; }
 .rq-advanced { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px; }
-.rq-advanced summary { cursor: pointer; font-size: var(--text-xs); padding: 4px 0; color: var(--muted); }
+.rq-advanced summary { cursor: pointer; font-size: var(--text-xs); padding: 4px 0; color: var(--muted); list-style: none; }
+.rq-advanced summary::-webkit-details-marker { display: none; }
+/* Its chevron is drawn as the sidebar's is, and turns down as the options open. */
+.rq-advanced summary .icon { margin-right: 2px; vertical-align: -1px; color: var(--faint); transition: transform var(--motion-fade) var(--motion-ease); }
+.rq-advanced[open] summary .icon { transform: rotate(90deg); }
 .rq-advanced summary span { display: block; padding-left: 14px; color: var(--faint); margin-top: 3px; }
 .rq-advanced[open] summary { margin-bottom: 16px; }
 .rq-code-input { font: var(--text-xs)/1.55 var(--mono) !important; white-space: pre; }
 .rq-send { padding: 16px 24px 22px; }
 /* With no error to show, the form ends at its last option. */
 .rq-send:has(> #form-error:empty) { padding: 0; }
-.rq-primary { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius); padding: 11px 16px; width: auto; min-width: 160px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
+.rq-primary { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius-pill); padding: 11px 20px; width: auto; min-width: 160px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
 .rq-primary:hover { background: var(--accent-ink); }
 .rq-primary:disabled { opacity: .6; cursor: progress; }
 #form-error { font-size: var(--text-xs); color: var(--danger); margin: 0; }
@@ -76,7 +81,8 @@
 .request-page pre { font-family: var(--mono); line-height: 1.6; tab-size: 2; }
 .rq-json { height: 325px; margin: 0; padding: 16px 24px 24px; overflow: auto; background: var(--sunken); font-size: var(--text-xs); border-top: 1px solid var(--line); }
 /* What the workbench is not, said once under the card. */
-.rq-page-note { margin: 10px 0 0; color: var(--faint); font-size: var(--text-xs); }
+/* The Code card follows it, 32 under it as under any figure. */
+.rq-page-note { margin: 10px 0 32px; color: var(--faint); font-size: var(--text-xs); }
 .rq-wire-note { display: flex; justify-content: space-between; gap: 12px; padding: 10px 24px; color: var(--faint); font-size: var(--text-xs); }
 .rq-response { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .rq-status { color: var(--faint); font-size: var(--text-xs); }
@@ -143,8 +149,8 @@
 
 @media (max-width: 1000px) { .rq-heading { align-items: start; } .rq-section-heading, .rq-config fieldset { padding-left: 18px; padding-right: 18px; } }
 @media (max-width: 720px) {
-  .rq-heading { display: block; } .rq-heading h1 { font-size: var(--text-xl); }
-  .rq-heading p:not(.lesson-meta) { font-size: var(--text-sm); }
+  /* On a phone the heading takes the sizes of every other lesson's, so going from one to the next moves nothing. */
+  .rq-heading { display: block; } .rq-heading h1 { font-size: var(--text-xl); line-height: 1.25; }
   .request-page .brand-sub { display: none; } .request-page .brand > span { font-size: var(--text-sm); }
   .request-page .brand-mark { width: 24px; height: 24px; }
   .request-page .topbar { padding: 0 16px; gap: 12px; flex-wrap: wrap; height: auto; min-height: 64px; }
@@ -277,11 +283,9 @@
 .rq-request-toolbar .rq-text-button { padding: 4px 6px; min-height: 28px; font-size: var(--text-xs) !important; }
 #panel-request .rq-headers { padding: 8px 18px; border-top: 1px solid var(--line); }
 
-/* One page scrolls both columns; the reply fills the grid down to its metrics. */
-.rq-config > .rq-section-heading, .rq-response > .rq-section-heading {
-  position: sticky; top: var(--header-height); z-index: 3;
-  background: var(--surface); flex-shrink: 0;
-}
+/* One page scrolls both columns, and their headings with them: a heading held under the top bar would slide over the
+   rows under it and cut their letters. The reply fills the grid down to its metrics. */
+.rq-config > .rq-section-heading, .rq-response > .rq-section-heading { background: var(--surface); flex-shrink: 0; }
 .rq-response > .rq-metrics { flex-shrink: 0; }
 
 /* The form and the response stand side by side where the workbench is 900 wide or more, whatever the window: from
@@ -300,7 +304,6 @@
   .rq-workbench [role="tabpanel"] { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .rq-config > .rq-send { flex: none; }
   .rq-empty { height: min(280px, calc(var(--workbench-height) - 150px)); }
-  .rq-config > .rq-section-heading, .rq-response > .rq-section-heading { position: static; }
   .rq-response > .rq-metrics { position: static; }
 }
 /* Stacked, a response pane keeps one height, 420px, and scrolls inside, its edges fading (edges.mjs), as Streaming's

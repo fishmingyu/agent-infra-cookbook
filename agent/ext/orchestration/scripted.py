@@ -4,15 +4,15 @@
 
 It stands in for `claude` or `codex` the way ScriptedClient stands in for the model. SCRIPT is a JSON file,
 `{"turns": [[step, ...], ...]}`: the steps of a session's first turn, of its second, and so on; a turn past the
-last replays the last. A step with a "type" is printed as one event line, with "$session" and "$prompt" replaced
-in its strings, so a script is written in the event shapes of the harness it stands in for. The other steps act
-as a process can: {"wait": seconds} sleeps, {"until": name} waits until the file DIR/name exists, a minute at most,
-{"exit": code} exits at once, {"text": line} prints a line that is not JSON, {"stderr": line} writes to standard
-error, {"write": path, "content": text} replaces a file under the directory it was started in, making the
-directories of its path, as a harness that edits files does, {"run": [program, argument, ...]} runs a command there
-and waits for it, as a harness's shell tool does, {"mcp": [program, argument, ...], "call": tool, "arguments":
-{...}} starts that MCP server over stdio and calls one tool of it, and {"deaf": true} ignores SIGINT and SIGTERM
-from then on.
+last replays the last. A step with a "type" or an "event" is printed as one event line, with "$session" and
+"$prompt" replaced in its strings, so a script is written in the event shapes of the harness it stands in for.
+The other steps act as a process can: {"wait": seconds} sleeps, {"until": name} waits until the file DIR/name
+exists, a minute at most, {"exit": code} exits at once, {"text": line} prints a line that is not JSON, {"stderr":
+line} writes to standard error, {"write": path, "content": text} replaces a file under the directory it was started
+in, making the directories of its path, as a harness that edits files does, {"run": [program, argument, ...]} runs a
+command there and waits for it, as a harness's shell tool does, {"mcp": [program, argument, ...], "call": tool,
+"arguments": {...}} starts that MCP server over stdio and calls one tool of it, and {"deaf": true} ignores SIGINT
+and SIGTERM from then on.
 
 DIR keeps one file per session, holding the prompts it was sent, replaced whole before the turn's first event.
 New sessions are named session-1, session-2 and so on in the order they start. --resume with an id DIR does not
@@ -85,7 +85,7 @@ def main(argv: list[str]) -> int:
     turns = json.loads(script.read_text(encoding="utf-8"))["turns"]
     names = {"$session": session, "$prompt": prompt}
     for step in turns[min(len(prompts), len(turns) - 1)]:
-        if "type" in step:
+        if "type" in step or "event" in step:
             print(json.dumps(fill(step, names)), flush=True)
         elif "wait" in step:
             time.sleep(step["wait"])

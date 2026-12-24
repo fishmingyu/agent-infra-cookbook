@@ -77,5 +77,5 @@ test("nothing is sent: the request event carries the body and a placeholder key"
   const kinds = (stream) => [...new Set(scriptedEvents(body({ stream })).map(([, event]) => event.type))];
   assert.deepEqual(kinds(true), ["request", "http", "sse", "done"]);
   assert.deepEqual(kinds(false), ["request", "raw", "http", "done"]);
-  assert.equal(scriptedEvents(body({})).filter(([, e]) => e.type === "sse" && e.text).at(-1)[1].text, "data: [DONE]");
+  assert.equal(scriptedEvents(body({ stream: true })).filter(([, e]) => e.type === "sse" && e.text).at(-1)[1].text, "data: [DONE]");
 });

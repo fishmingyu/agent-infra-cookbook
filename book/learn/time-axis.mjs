@@ -27,8 +27,8 @@ const WHY = {
   none: "Nothing has been saved under this key yet.",
   first: "The only save under this key.",
   newest: "The newest save. The one before it no longer counts.",
-  expired: "The newest save has expired. The older one does not come back.",
-  deleted: "The newest save was deleted. The older one does not come back.",
+  expired: "The newest save has expired. The one it replaced does not come back.",
+  deleted: "The newest save is a delete, which hides the key. The saves before it do not come back.",
 };
 
 // What a search for `key` finds on `day`: the newest save's text while it holds, or nothing, and why.
@@ -46,6 +46,10 @@ const result = (key, day) => {
     <span class="ta-key">${key}</span><strong>${escape(found.text || "Nothing found")}</strong><span>${escape(found.why)}</span></div>`;
 };
 
+// The word at a save's end stands in the last day it holds, so an expiry or a delete, after which no save follows,
+// names the day it happens; a replaced save's day is where the next save's bar begins.
+export const endWord = (save) => save.how === "replaced" ? save.how : `${save.how} ${DAYS[save.ends]}`;
+
 const START = 3;
 export const hasTimeAxis = (id) => id === "revisions";
 
@@ -61,7 +65,7 @@ export function timeAxisMarkup() {
             <span class="ta-track" style="grid-row:${row + 2}"></span>
             ${saves.map((save, index) => `<span class="ta-save is-${save.how}" data-save="${key}:${index}"
               style="grid-row:${row + 2};grid-column:${save.day + 2} / ${save.ends + 2}" title="${escape(save.text)} ${
-              save.how} on ${DAYS[save.ends]}"><b>${escape(save.text)}</b><small>${save.how}</small></span>`)
+              save.how} on ${DAYS[save.ends]}"><b>${escape(save.text)}</b><small>${endWord(save)}</small></span>`)
               .join("")}`).join("")}
           <span class="ta-now" aria-hidden="true"></span>
         </div>

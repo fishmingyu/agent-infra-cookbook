@@ -67,9 +67,9 @@
 .so-format li.is-unmet { color: var(--muted); }
 .so-format li.is-unmet svg { color: var(--danger); }
 @media (max-width: 760px) { .so-formats { grid-template-columns: minmax(0, 1fr); } }
-/* The two ways side by side. The words under the model's part hang below the picture, so both leave room for them. */
-.so-ways .sf-map { margin-bottom: 28px; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
+/* The last section ends 32 over the Code card, as a figure does. */
+.so-lesson > .so-section:last-child { margin-bottom: 32px; }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
 /* Clipped to its corners without scrolling, so its caption and transport can stand held at the screen's foot. */
 .so-figure {
@@ -375,8 +375,7 @@
   background: var(--accent); animation: so-caret-blink 1s steps(1, end) infinite;
 }
 .so-outside .so-tool-caret, .so-document-hidden .so-tool-caret { animation: none; }
-.so-conclusion { margin-bottom: 24px; }
-/* Example 13's run, a row for each message as a film draws it: its role's chip, then what it says. */
+/* The run of examples/13_output.py, a row for each message as a film draws it: its role's chip, then what it says. */
 .so-run { max-width: none; margin: 16px 0 12px; }
 .so-run li {
   display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 6px;

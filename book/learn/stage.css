@@ -1,7 +1,7 @@
 /* The stage: what the reader plays or operates. The rules here set its parts; the block at the end of this sheet
    ("Round two") draws it as a window, with title and transport bands, a long soft shadow and pill controls. The
    slider is a thin track whose range fills in the accent, under a white thumb. */
-:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+:is(.walkthrough, .player, .so-figure, .rq-workbench, .code-card) {
   color: var(--ink);
   background-color: var(--surface);
   box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
@@ -22,16 +22,17 @@
 .lesson-diagram .flow-timeline { border-top-color: var(--line); }
 
 /* Buttons. Play is the one filled button; the steps are ghost icons. Every figure has this one transport: a lesson
-   diagram, a flow figure, a walkthrough, a film and the output figures. */
+   diagram, a flow figure, a walkthrough, a film and the output figures. Its buttons are 40px high and set at 600, as
+   every button is (DESIGN.md). */
 .tw-controls .flow-transport { gap: 4px; }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]) {
-  width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 8px;
+  width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 8px;
   background: transparent; color: var(--ink);
 }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage); }
 .flow-transport [data-tw="play"] {
-  min-width: 72px; height: 36px; min-height: 0; padding: 0 16px; border-radius: 8px; box-shadow: var(--shadow-xs);
-  font: 500 var(--text-sm) / 1 var(--sans);
+  min-width: 72px; height: 40px; min-height: 0; padding: 0 16px; border-radius: 8px; box-shadow: var(--shadow-xs);
+  font: 600 var(--text-sm) / 1 var(--sans);
 }
 /* Play, Pause and Replay stand in one cell, the words not said unseen, so the button is as wide as the widest of
    them and the clock and the track beside it never move (timeline.mjs, playButton). */
@@ -43,13 +44,14 @@
   border-radius: 8px;
 }
 
-/* The slider: a 6px track on the muted fill, its range in the accent, a white thumb ringed in the accent. */
+/* The slider: a 6px track on the strong line color, so the part still to play shows, its range in the accent, a white
+   thumb ringed in the accent. Focused, the thumb takes the ring, and the input draws no box of its own. */
 .flow-scrubber input { appearance: none; -webkit-appearance: none; background: transparent; }
 .flow-scrubber input::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px;
-  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--stage) var(--fill, 0%));
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line-strong) var(--fill, 0%));
 }
-.flow-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--stage); }
+.flow-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line-strong); }
 .flow-scrubber input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
 .flow-scrubber input::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 1.5px solid var(--accent);
@@ -59,7 +61,11 @@
   width: 16px; height: 16px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface);
   box-shadow: var(--shadow-xs);
 }
+.flow-scrubber input:focus-visible { outline: none; }
 .flow-scrubber input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.flow-scrubber input:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .flow-time-mark { background: var(--surface); }
@@ -68,21 +74,18 @@
 .flow-timeline.is-plain { flex-direction: row; flex-wrap: wrap; align-items: center; row-gap: 8px; padding-top: 12px; }
 .flow-timeline.is-plain .flow-scrubber { flex: 1 1 160px; }
 
-/* Tabs: a muted track, 3px round its tabs, the chosen tab raised on the surface. */
-:is(.player-segmented, .code-card .code-tabs) {
+/* A film's setting: a muted track, 3px round its choices, the chosen one raised on the surface. */
+.player-segmented {
   display: inline-flex; gap: 0; padding: 3px; border: 0; border-radius: 10px; background: var(--stage);
 }
-.player-segmented button, .code-card .code-tabs [role="tab"] {
+.player-segmented button {
   min-height: 28px; margin: 0; padding: 4px 12px; border: 0; border-radius: 7px; background: transparent;
   color: var(--muted); font: 500 var(--text-sm) / 1.2 var(--sans);
 }
-.player-segmented button:hover, .code-card .code-tabs [role="tab"]:hover { color: var(--ink); background: transparent; }
-:is(.player-segmented button:is([aria-pressed="true"], [aria-checked="true"]),
-  .code-card .code-tabs [aria-selected="true"]) {
+.player-segmented button:hover { color: var(--ink); background: transparent; }
+.player-segmented button:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
 }
-.code-card .code-tabs { margin: 14px 20px 0; width: max-content; }
-.code-card .code-panel { padding-top: 14px; }
 .tw-stages {
   gap: 0; margin: 6px 20px 14px; padding: 3px; border: 0; border-radius: 10px; background: var(--stage);
 }
@@ -115,7 +118,7 @@
 
 /* Forced colors draw the stage's edge as a line, since its box-shadow is dropped. */
 @media (forced-colors: active) {
-  :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
+  :is(.walkthrough, .player, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
 }
 
 /* A figure's readouts are muted cells, a step over the surface in either theme. */
@@ -125,7 +128,7 @@
    circle on a soft fill, and a card is a window. A card stands on the page with its hairline and a long soft shadow;
    its title stands in a band a shade over the surface with a hairline under it, as a window's title bar does, and its
    transport stands in a band of the same shade. Nothing in a band moves when a state changes: only fills change. */
-:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+:is(.walkthrough, .player, .so-figure, .rq-workbench, .code-card) {
   box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-card);
 }
 :is(.walkthrough > .tw-head, .player-head) {
@@ -133,10 +136,7 @@
 }
 :is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 14px; }
 :is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls { background: var(--band); }
-/* The code card's tabs stand in its title band: 12px over and under a 34px track, then the hairline. */
-.code-card { background: linear-gradient(to bottom, var(--band) 0 58px, var(--line) 58px 59px, var(--surface) 59px); }
-.code-card .code-tabs { margin: 12px 20px; }
-.code-card .code-panel { padding-top: 16px; }
+/* The code card's tabs stand in its title band, which they draw themselves (styles.css). */
 
 /* Controls: a pill for a button with words, a circle for one with an icon, on a soft fill or the accent. */
 .button { border-radius: var(--radius-pill); }
@@ -146,12 +146,13 @@
 :is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls .button {
   border-radius: var(--radius-pill);
 }
+/* A step is not the one action, so it stands on the soft fill at rest, as every such button does, and darkens on hover. */
+.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]) { background: var(--stage); }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage-edge); }
 .icon-button, .lesson-step { border-radius: var(--radius-pill); }
 .lesson-step { border-color: var(--line); }
-/* A track of choices is a pill, and so is the choice raised on it. */
-:is(.player-segmented, .code-card .code-tabs) { border-radius: var(--radius-pill); }
-.player-segmented button, .code-card .code-tabs [role="tab"] { border-radius: var(--radius-pill); }
+/* A track of settings is a pill, and so is the setting raised on it. */
+.player-segmented, .player-segmented button { border-radius: var(--radius-pill); }
 .tw-stages { border-radius: 14px; }
 .tw-stages button { border-radius: 11px; }
 .rq-plain-button { border-radius: var(--radius-pill); background: var(--stage); }

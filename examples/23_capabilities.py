@@ -39,8 +39,8 @@ def programs(command):
 
 def may_run(arguments, context):
     """Ada's rule for run_command: True when every program the command's text starts is one she may run, False when
-    one is not or the text starts one inside a piece, with $( ), backticks or <( ). It reads only that text: what a
-    program it allows goes on to start, it never sees, so `sh -c "curl …"` passes as `sh setup.sh` does."""
+    one is not or the text starts one inside a piece, with $( ), backticks, <( ) or >( ). It reads only that text:
+    what a program it allows goes on to start, it never sees, so `sh -c "curl …"` passes as `sh setup.sh` does."""
     command = arguments["command"]
     return not INNER.search(command) and all(program in PROGRAMS for program in programs(command))
 

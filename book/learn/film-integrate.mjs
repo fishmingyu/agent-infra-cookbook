@@ -46,12 +46,12 @@ function integrateFilm() {
   const review = (task, note) => {
     owner.length = 0;
     if (!station.length) station.push(f.segment("tool", task.name, 1));
-    f.event("loop", `review ${task.name}`, note, { line: 1 });
+    f.event("runtime", `review ${task.name}`, note, { line: 1 });
   };
   // A reviewer's answer, up to its first comma: a row of the log has room for sixty characters.
   const answers = (task, turn, note) => f.event("model", task.reviews[turn].split(",")[0], note);
-  const merge = (task, note) => f.event("loop", `git merge --no-commit ${task.name}`, note, { line: 2 });
-  const check = (task, note) => f.event("loop", `check ${task.name}`, note, { line: 3 });
+  const merge = (task, note) => f.event("runtime", `git merge --no-commit ${task.name}`, note, { line: 2 });
+  const check = (task, note) => f.event("runtime", `check ${task.name}`, note, { line: 3 });
   const merged = (task, note) => {
     station.length = 0;
     queue.push(f.segment("session", task.name, 1));
@@ -62,7 +62,7 @@ function integrateFilm() {
     station.length = 0;
     owner.push(f.segment("you", task.name, 1));
     tried += 1;
-    f.event("loop", `back to ${task.name} · try ${tried} of ${QUEUE.tries}`, note, { line: 6 });
+    f.event("runtime", `back to ${task.name} · try ${tried} of ${QUEUE.tries}`, note, { line: 6 });
   };
   const fixes = (task, note) => f.event("model", task.fixed, note);
 
@@ -71,9 +71,10 @@ function integrateFilm() {
     { seen: true });
   f.event("model", "tool_calls · merge", "One call. The queue behind it takes the branches in the order of the tasks.");
   review(travel, "The reviewer starts in the branch’s worktree, with the task’s prompt and the branch’s diff.");
-  answers(travel, 0, "The refund is a travel row with a negative amount. Kim’s check has no rule for it.");
-  back(travel, "The reviewer’s answer is the owner’s next prompt, in the session that wrote the branch.");
-  fixes(travel, "The owner’s second turn. Its change is committed on its branch.");
+  answers(travel, 0,
+    "The refund is a travel row with a negative amount. With only this branch merged, Kim’s check would pass it.");
+  back(travel, "The reviewer’s answer is the next prompt of the worker that wrote the branch, the code’s owner.");
+  fixes(travel, "The worker’s second turn, in the same session. Its change is committed on its branch.");
   review(travel, "A new session again: this reviewer has not seen the first answer.");
   answers(travel, 1, "An answer that begins with approve lets the branch on.");
 
@@ -94,14 +95,14 @@ function integrateFilm() {
   check(meals, "This branch, together with the two merged before it.");
   f.event("error", QUEUE.failure, "meals_total() counts the hotel breakfast, and so does lodging_total(). Each branch passed alone.",
     { line: 3, seen: true });
-  f.event("loop", "git reset --hard", "The merge is dropped. The queue’s branch still holds only merges whose check passed.", { line: 5 });
+  f.event("runtime", "git reset --hard", "The merge is dropped. The queue’s branch still holds only merges whose check passed.", { line: 5 });
 
-  f.phase("Back", "What stopped a branch is its owner’s next prompt. After the last try, a person decides.");
+  f.phase("Back", "What stopped a branch is its worker’s next prompt. After the last try, Kim decides.");
   back(meals, "The queue repairs nothing itself. The check’s output goes to the session that wrote meals/.");
-  fixes(meals, "The owner knows why it counted the breakfast, and takes it out.");
+  fixes(meals, "The worker knows why it counted the breakfast, and takes it out.");
   review(meals, "Its turn is committed on its branch, and it enters the stations again, from the first.");
   answers(meals, 1, "Approved.");
-  merge(meals, "The same merge, with the owner’s new commit.");
+  merge(meals, "The same merge, with the worker’s new commit.");
   check(meals, "1070 counted, 1070 held.");
   merged(meals, "Three merges on the queue’s branch. A branch stopped at its last try would be held for Kim instead.");
   f.event("model", QUEUE.told, "The orchestrator tells Kim what the tool returned. main moves when she takes the queue’s branch into it.",
@@ -114,7 +115,7 @@ export const film = {
   source: "agent/ext/orchestration/integrate.py",
   bars: [
     { key: "station", label: "stations · one branch at a time", capacity: 1, unit: "branch" },
-    { key: "owner", label: "back with its owner", capacity: 1, unit: "branch" },
+    { key: "owner", label: "back with its worker", capacity: 1, unit: "branch" },
     { key: "queue", label: "queue’s branch · merged and checked", capacity: 3, unit: "branch" },
   ],
   controls: [],

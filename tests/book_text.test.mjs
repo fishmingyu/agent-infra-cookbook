@@ -86,11 +86,11 @@ function notTitleCase(title) {
 
 test("a figure's title is set in title case: every film, Run trace, lesson diagram, flow figure and walkthrough", async () => {
   const { flowMarkup } = await import("../book/learn/flow.mjs");
-  const { structuredOutputMarkup } = await import("../book/learn/structured-output.mjs");
+  const { answerToolMarkup, structuredOutputMarkup } = await import("../book/learn/structured-output.mjs");
   const { toolsWalkthroughMarkup } = await import("../book/learn/tools-walkthrough.mjs");
   const { timeAxisMarkup } = await import("../book/learn/time-axis.mjs");
   assert.deepEqual(notTitleCase("Two workers, one report"), ["workers,", "one", "report"]);
-  assert.deepEqual(notTitleCase("Compare Two Licenses, With One Child or Two"), []);
+  assert.deepEqual(notTitleCase("Compare Two Licenses, One Child at a Time or Two at Once"), []);
   assert.deepEqual(notTitleCase("setup.sh Writes Outside the Project, and the Sandbox Stops It"), []);
   assert.deepEqual(notTitleCase("A Lead, A Checker"), ["A"]);
   const headings = (markup) => [...markup.matchAll(/<(?:h2|h3 id="so-\w+-figure")[^>]*>([^<]+)<\/h[23]>/g)].map(([, title]) => title);
@@ -98,9 +98,10 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
     ...Object.entries(films).map(([id, spec]) => [`${id} film`, spec.title]),
     ...Object.entries(lessonDiagrams).map(([id, diagram]) => [`${id} diagram`, diagram.title]),
     ...lessons.filter(({ id }) => hasFlow(id)).flatMap(({ id }) => headings(flowMarkup(id)).map((title) => [`${id} flow`, title])),
-    ...[structuredOutputMarkup(), toolsWalkthroughMarkup(), timeAxisMarkup()].flatMap((markup) => headings(markup)
-      .filter((title) => markup.includes(`-figure">${title}`) || markup.includes(`<h2>${title}`))
-      .map((title) => ["walkthrough", title])),
+    ...[structuredOutputMarkup(), answerToolMarkup(), toolsWalkthroughMarkup(), timeAxisMarkup()].flatMap((markup) =>
+      headings(markup)
+        .filter((title) => markup.includes(`-figure">${title}`) || markup.includes(`<h2>${title}`))
+        .map((title) => ["walkthrough", title])),
   ];
   assert.ok(titles.length >= 60, titles.length);
   const wrong = titles.filter(([, title]) => notTitleCase(title.replace(/&#39;/g, "’")).length).map((pair) => pair.join(": "));
@@ -148,27 +149,23 @@ test("every summary is one plain sentence with its stop, short enough for one li
 // A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates (Search Indexes',
 // Evaluation's trials, Final State's five agents) is not worded: its bold marks the best value or the verdict.
 const WORDED = {
-  "final-state": ["Three benchmarks graded by final state, as their sources report them", "Before you trust a headline score"],
-  resolved: ["Five coding benchmarks, as their sources report them", "Four agents, two graders"],
-  program: ["Code Mode", "This runtime’s program beside Code Mode"],
-  evolve: ["The grader one writes first, and the one that holds", "Three systems, and how their graders earn trust"],
-  "self-edit": ["What the claims of recursive self-improvement rest on"],
-  isolation: ["What each level shares with the host"],
-  subagents: ["Where each history is kept", "Anthropic’s research lead and this runtime"],
+  resolved: ["Two drafts of the task, two graders and an audit"],
+  evolve: ["A loose grader, and the hardened one"],
+  isolation: ["What each level shares with the machine"],
+  subagents: ["Where each history is kept"],
   async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],
-  optimize: ["What may change, and what decides", "How others keep a prompt change"],
+  optimize: ["What may change, and what decides"],
   swarm: ["Subagents or a swarm"],
   retries: ["What the client sends again"],
-  durable: ["Where the order is recorded", "What the next worker can do"],
+  durable: ["What each place knows after a crash", "What the next process can do"],
   caching: ["What a change costs"],
-  handoffs: ["Subagent, handoff or team"],
-  coordination: ["Bo’s task after each submission"],
-  planning: ["The plan for July–September"],
+  handoffs: ["Subagent or handoff"],
+  teams: ["Subagent or teammate"],
+  planning: ["The plan for July–September", "Plan mode lets the model write only its plan"],
   steering: ["Steering, follow-up and interrupt"],
-  "always-on": ["What wakes the agent", "With no one at the keyboard"],
-  layers: ["The words of a layer", "Ways to keep an agent’s changes apart"],
-  eval: ["What the scores tell you"],
-  trajectory: ["What counts as a save", "Six trials of one task, told apart by their records"],
+  "always-on": ["What wakes the agent, and what stops it"],
+  layers: ["The words of a layer"],
+  trajectory: ["What counts as a save, and what is kept", "Six trials of one task, told apart by their records"],
   experience: ["What keeps a bad skill out"],
 };
 

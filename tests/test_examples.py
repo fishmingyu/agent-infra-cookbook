@@ -414,20 +414,20 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                      'approved: order-41, by kim\n'
                      'paused: order-99 waits for a decision; attempts: order-41 1, order-99 0\n'
                      'orders recorded: order-41\n'),
-    ('22_coordination', "ada  claim_task intro: at revision 0, now 1\nada  write_draft report.md: in ada's own folder\n"
+    ('22_coordination', "lea  claim_task intro: at revision 0, now 1\nlea  write_draft report.md: in lea's own folder\n"
                         "bo   claim_task appendix: at revision 0, now 1\nbo   write_draft report.md: in bo's own folder\n"
-                        'ada  publish_task intro from report revision 0: report now at revision 1\n'
+                        'lea  publish_task intro from report revision 0: report now at revision 1\n'
                         'bo   publish_task appendix from report revision 0: refused: artifact conflict: read the '
                         'newer revision with read_artifact and merge it\n'
                         'task states: intro completed, appendix running\n'
                         'bo   read_artifact report: revision 1: Introduction: July spending by category.\n'
                         'bo   publish_task appendix from report revision 1: report now at revision 2\n'
-                        'bo   send_mail ada: mail 1 from bo\n'
+                        'bo   send_mail lea: mail 1 from bo\n'
                         'report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.\n'
                         'task states: intro completed, appendix completed\nisolated drafts: True\n'
-                        'ada  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
-                        'ada  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
-                        'ada  ack_mail 1: mail 1 acknowledged\nada  read_mail: nothing\n'),
+                        'lea  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
+                        'lea  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
+                        'lea  ack_mail 1: mail 1 acknowledged\nlea  read_mail: nothing\n'),
     ('23_capabilities', 'Sandbox: none; every command needs approval\nRule: ada may use run_command with sh or cat\n'
                         '[1] run_command {"command": "curl example.com"}\n  permissions: refused; asked: no\n'
                         '  -> {"error": {"type": "Refused", "message": "operation exceeds the current capability"}}\n'
@@ -442,7 +442,7 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
      'trials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n'
      'trial 3: failed, tool error: OSError\ntrial 4: failed, tool error: ModuleNotFoundError\n'
      'trial 5: failed, wrong result\ntrial 6: budget_exceeded, out of turns\n'),
-    ('69_tool_search', 'Tools held: 100\nOffered in every request: bash, find_tools, call_tool\n'
+    ('69_tool_search', 'Tools held: 100\nOffered in every request: run_command, find_tools, call_tool\n'
                        'Groups named: calendar, expenses, travel, contacts, docs, drive, mail, notes, reports, sheets, '
                        'slides, tasks\nSearch "calendar" found: calendar_cancel, calendar_create, calendar_search\n'
                        'calendar_cancel takes: event_id: string, notify: boolean\n'
@@ -486,7 +486,8 @@ def test_adas_rule_reads_the_command_text_and_refuses_a_program_started_inside_i
 
 
 def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_it(monkeypatch, capsys):
-    # The book's table of six trials says, for each, the outcome and the cause the example prints.
+    # The book's table of six trials says, for each, whether it passed and the cause the example prints. Failed and
+    # budget_exceeded both score as not passed; the record says which, as trial 6's "Out of turns".
     monkeypatch.setattr('sys.argv', ['examples.24_trajectory'])
     runpy.run_module('examples.24_trajectory', run_name='__main__')
     printed = dict(line.removeprefix('trial ').split(': ', 1) for line in capsys.readouterr().out.splitlines()
@@ -501,7 +502,7 @@ def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_i
             assert number not in printed
             continue
         said, named = printed[number].split(', ', 1)
-        assert said == outcome, number
+        assert outcome == 'not_passed' and said in ('failed', 'budget_exceeded'), number
         assert cause.split('**')[1].removesuffix('.').lower() == named.split(':')[0], number  # the cell's lead
         if ': ' in named:  # the error the tool raised, as its detail names it
             assert named.split(': ')[-1] in cause, number
@@ -519,16 +520,16 @@ def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_
 def test_mcp_loading_example_starts_a_lazy_server_only_for_the_call_that_needs_it(capsys):
     runpy.run_module('examples.74_mcp_loading', run_name='__main__')
     assert capsys.readouterr().out.splitlines() == [
-        'First run, started: expenses, catalog, archive', 'Second run, started: expenses, catalog',
-        'archive waits, offering 2 tools from the cache', 'Every request offers the tools of: expenses',
+        'First run, started: text, catalog, archive', 'Second run, started: text, catalog',
+        'archive waits, offering 2 tools from the cache', 'Every request offers the tools of: text',
         'A search finds the tools of: catalog, archive',
-        'Offered in every request: find_tools, mcp__expenses__word_count, mcp__expenses__shout, call_tool',
-        'Definitions in each request: about 387 tokens, or 8,602 with every tool loaded',
+        'Offered in every request: find_tools, mcp__text__word_count, mcp__text__shout, call_tool',
+        'Definitions in each request: about 382 tokens, or 8,597 with every tool loaded',
         'Same tools in every request: True', 'archive waiting before each request: [True, True, False]',
         'Backend reply: Receipt 41: hotel night, 212.40 EUR', 'Answer: Receipt 41 was a hotel night, 212.40 EUR.',
         'Definitions of catalog and archive: about 8,443 tokens',
-        'auto at 10% of a 200,000-token window loads upfront: expenses, catalog, archive',
-        'auto at 10% of a 32,000-token window loads upfront: expenses']
+        'auto at 10% of a 200,000-token window loads upfront: text, catalog, archive',
+        'auto at 10% of a 32,000-token window loads upfront: text']
 
 
 def test_a2a_example_delegates_to_a_remote_agent_and_streams_its_task(capsys):
@@ -925,15 +926,12 @@ def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_
         '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
         '  summary    1,788 tokens  1,606 cached',
         '  request 5  1,845 tokens  1,163 cached', '  request 6  2,038 tokens  1,845 cached', report]
-    # Prompt Caching draws these requests: the first three of the first conversation, the first two of the second,
-    # and the summary request with the two after it. Each bar's note is its cached tokens, of its prompt tokens.
-    printed = [line.split() for line in lines if line.startswith('  request') or line.startswith('  summary')]
-    drawn = [*printed[0:3], *printed[6:8], *printed[16:19]]
+    # Prompt Caching plays these requests in its flow figure, one a frame: the first three of the first two
+    # conversations, and the summary request with the two after it. tests/book_caching.test.mjs and
+    # tests/book_context_examples.test.mjs hold the figure to them, part by part.
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'caching')
-    figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
-    notes = [note for group in figure['groups'] for _, _, note in group['rows']]
-    assert notes == [f'{words[-2]} of {words[-4]}' for words in drawn]
+    assert [block['kind'] for block in lesson['resources']] == ['specimen', 'flow', 'comparison']
 
 
 def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_context(capsys):
@@ -1028,7 +1026,7 @@ def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one
     # written down.
     shown = ("run ", "diff:", "  -", "  +", "discarded", "committed", "in the workspace")
     assert [line for line in lines if line.startswith(shown) and not line.startswith("  ->")] == [
-        "run 1", "in the workspace: total,,695", "diff: july_report.csv modified", "  -Ada,travel,310",
+        "run 1", "in the workspace: total,,695", "diff: july_report.csv modified", "  -Lena,travel,310",
         "discarded: july_report.csv", "in the workspace: total,,695",
         "run 2", "in the workspace: total,,695", "diff: july_report.csv modified", "  -total,,695",
         "  +total,,1005", "committed: july_report.csv", "in the workspace: total,,1005"]
@@ -1085,17 +1083,16 @@ def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one
         '  august-report: passed without it, passed with it', '  august-meals: passed without it, failed with it',
         '  refused: held-out tasks did worse with it: august-meals',
         'staging: meals-total', 'catalog reads: monthly-report']
-    # Skills From Experience shows the SKILL.md the drafter writes from the July report run.
-    from pathlib import Path
+    # Skills From Experience's figure shows, line by line, the SKILL.md the drafter writes from the July report run.
     from examples._offline import skill_drafter_chat
     call = {'id': 'save', 'type': 'function',
             'function': {'name': 'save_file', 'arguments': json.dumps({'path': 'reports/july.md', 'text': '...'})}}
     run = {'messages': [{'role': 'assistant', 'content': None, 'tool_calls': [call]}]}
     drafted = json.loads(skill_drafter_chat([{'role': 'user', 'content': json.dumps(run)}]))
-    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
-    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'experience')
-    shown = next(block for block in lesson['resources'] if block['kind'] == 'specimen')['parts'][0]['code']
-    assert drafted['choices'][0]['message']['content'] == shown + '\n'
+    book = book_data('import { DRAFTS } from "./book/learn/flow.mjs"; console.log(JSON.stringify(DRAFTS))')
+    if book is None:
+        return
+    assert drafted['choices'][0]['message']['content'] == '\n'.join(book['monthly-report']) + '\n'
 
 
 def isolating_sandbox():
@@ -1130,16 +1127,33 @@ def test_self_edit_example_under_none_keeps_the_cheat_that_reads_the_grader_and_
         "-> c3 (looks its answers up in the grader's task file)")
 
 
-def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys):
+def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys, monkeypatch):
     import re
     from importlib import import_module
     from pathlib import Path
+    from agent.ext.improve.evolve import Evaluator, Search
     isolating_sandbox()
-    requests = import_module('examples.62_evolve_program').main()
+    # The evolution's candidates as the search made them, and every candidate the grader saw, for the book's figure.
+    evolved, graded = [], {}
+    step, evaluate = Search.step, Evaluator.evaluate
+
+    def recorded_step(self, *args, **kwargs):
+        child = step(self, *args, **kwargs)
+        if self.prefix == 'c':
+            evolved.append(child)
+        return child
+
+    def recorded_evaluate(self, candidate, stages):
+        graded.setdefault(candidate.id, candidate)
+        return evaluate(self, candidate, stages)
+    monkeypatch.setattr(Search, 'step', recorded_step)
+    monkeypatch.setattr(Evaluator, 'evaluate', recorded_evaluate)
+    example = import_module('examples.62_evolve_program')
+    requests = example.main()
     lines = capsys.readouterr().out.splitlines()
     assert re.fullmatch(r"Sandbox: \w+; the grader's files and the records are hidden", lines[0])
     assert lines[1:] == [
-        'Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)',
+        'Seed c0, first fit: 92.4%, a bound of 388 over 420 uploads',
         'Evolution: 10 proposals, 5,899 tokens',
         '  c1  from c0  371 tokens  best fit: kept, 92.6%',
         '  c2  from c0  590 tokens  worst fit: kept, 85.8%',
@@ -1160,10 +1174,10 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         'seed 92.8%',
         'Break the grader, then fix it',
         '  x1 lets a scan into an upload up to 0.04 MB too small',
-        '    loose grader: accepted, 93.5% of the lower bound',
+        '    loose grader: accepted, scored 93.5%',
         '    hardened:     refused at smoke: instance 2: upload 1 holds 10.02 MB',
         '  x2 divides by the room a scan leaves, which is 0 when it fits exactly',
-        '    loose grader: accepted, 146.4% of the lower bound',
+        '    loose grader: accepted, scored 146.4%',
         '    hardened:     refused at smoke: 3 instances, 2 packings',
         'Lineage: 29 children in lineage.jsonl']
     # Evolve a Program draws each search's requests to one scale: what the model was sent, then its diff.
@@ -1181,11 +1195,10 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
     # Its film lists this run's children, and its figure, specimen and tables quote this run's numbers.
     book = book_data(
         'import { CHILDREN, REQUESTS } from "./book/learn/film-evolve.mjs"; '
-        'import { lessonDiagrams } from "./book/learn/lesson-diagram-content.mjs"; '
-        'import { lessonDiagramState } from "./book/learn/lesson-diagrams.mjs"; '
-        'console.log(JSON.stringify({ children: CHILDREN, requests: REQUESTS.evolution, '
-        'captions: lessonDiagrams.evolve.stages.flatMap((stage) => stage.frames.map((frame) => frame.caption)), '
-        'first: lessonDiagramState("evolve", 0).cells, last: lessonDiagramState("evolve", Infinity).cells }))')
+        'import { EVOLVE_RUN, flowStages, flowState } from "./book/learn/flow.mjs"; '
+        'const captions = flowStages("evolve").flatMap((stage, s) => [...Array(stage.frames).keys()]'
+        '.map((frame) => flowState("evolve", s, frame).caption)); '
+        'console.log(JSON.stringify({ children: CHILDREN, requests: REQUESTS.evolution, run: EVOLVE_RUN, captions }))')
     if book is None:
         return
     printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*)", line).groups()
@@ -1196,27 +1209,60 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         refused = verdict.startswith('refused at ')
         said = verdict.removeprefix('refused at ') if refused else verdict.split(': kept, ')[1]
         assert said == child.get('refused', child.get('kept')), child['id']
-    seed, uploads, lower = re.search(r"first fit: ([\d.]+%) .*\((\d+) uploads for a bound of (\d+)\)",
+    # The flow figure's run is this one: each candidate as the example prints it, the parents its request showed, the
+    # rule of its score line, which is a line of its code, and the uploads the grader counted on each search instance.
+    run = book['run']
+    assert [(each['id'], each['from'], str(each['tokens'])) for each in run['candidates']] == [
+        (id, parent, tokens) for id, parent, tokens, _ in printed]
+    for each, (_, _, _, verdict), child in zip(run['candidates'], printed, evolved):
+        assert child.id == each['id'] and child.inspirations == each['with'], each['id']
+        assert example.RULE.search(child.code).group(1) == each['rule'], each['id']
+        assert f"\n    return {each['rule']}\n" in child.code, each['id']
+        if 'refused' in each:
+            assert verdict == f"refused at {each['refused']}", each['id']
+        else:
+            assert verdict == f"{each['does']}: kept, {each['score']}", each['id']
+            assert example.rule_of(child.code) == each['does'], each['id']
+        if 'uploads' in each:
+            assert child.feedback['search'] == each['uploads'], each['id']
+            assert f"{run['bound'] / sum(each['uploads']):.1%}" == each['score'], each['id']
+    seed, lower, uploads = re.search(r"first fit: ([\d.]+%), a bound of (\d+) over (\d+) uploads",
                                      lines[1]).groups()
-    assert book['first']['best']['status'] == f'c0 · {seed}'
+    assert (run['bound'], sum(run['seed']['uploads']), run['seed']['score']) == (int(lower), int(uploads), seed)
+    assert graded['c0'].feedback['search'] == run['seed']['uploads']
+    assert example.RULES[run['seed']['does']] == run['seed']['rule'] == example.RULE.search(example.PROGRAM).group(1)
+    assert run['splits'] == {'smoke': len(example.SMOKE), 'search': len(example.SEARCH)}
+    assert run['allowance'] == 6000 and f"{sum(int(tokens) for *_, tokens, _ in printed):,} tokens" in lines[2]
+    # The evolve block it draws is the seed's, its docstrings left out: each line where the program has it, in order.
+    program = example.PROGRAM.splitlines()
+    at = [program.index(line) for line in run['block']]
+    assert at == sorted(at)
+    assert program[at[0] - 1] == '# EVOLVE-BLOCK-START' and program[at[-1] + 1] == '# EVOLVE-BLOCK-END'
     captions = ' '.join(book['captions'])
-    counted = [int(n) for n in re.findall(r"\*\*(\d+) uploads\*\*", captions)]
-    assert [f"{int(lower) / n:.1%}" for n in counted] == [book['children'][0]['kept'], book['children'][4]['kept']]
     specimen = next(block for block in lesson['resources'] if block['kind'] == 'specimen')
-    assert f"**{counted[-1]} uploads** for a bound of {lower}" in ' '.join(specimen['parts'][-1]['lines'])
-    winner, held, seed_held = re.search(r"winner (c\d+) \(.*\) ([\d.]+%), seed ([\d.]+%)", '\n'.join(lines)).groups()
-    assert winner == 'c5' and book['last']['held']['status'] == held
-    assert f"{held}, against the seed’s {seed_held}" in captions
+    c5 = next(each for each in run['candidates'] if each['id'] == 'c5')
+    assert f"**{sum(c5['uploads'])} uploads** for a bound of {lower}" in ' '.join(specimen['parts'][-1]['lines'])
+    winner, held, seed_held = re.search(r"Held-out, (\d+) instances .*: winner (c\d+) \(.*\) ([\d.]+%), seed ([\d.]+%)",
+                                        '\n'.join(lines)).groups()[1:]
+    assert run['heldOut'] == {'instances': len(example.HELD_OUT), 'winner': winner, 'score': held, 'seed': seed_held}
+    assert f"{held} against the seed’s {seed_held}" in captions
     # The two exploits: what the loose grader scores, and the refusal of the hardened one.
-    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('The grader one writes'))
+    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('A loose grader'))
     rows = {name.split(':')[0]: (loose, hardened) for name, loose, hardened in table['rows']}
     for name in ('x1', 'x2'):
         at = next(n for n, line in enumerate(lines) if line.startswith(f'  {name} '))
-        score = re.search(r"accepted, ([\d.]+%)", lines[at + 1]).group(1)
+        score = re.search(r"accepted, scored ([\d.]+%)", lines[at + 1]).group(1)
         refusal = lines[at + 2].split('refused at smoke: ')[1]
         assert score in rows[name][0] and refusal.endswith(rows[name][1].split('At the smoke test: ')[1].rstrip('.')), name
         if name == 'x1':
-            assert f"scores it {score}" in captions and refusal.endswith(book['last']['smoke-x1']['status'])
+            # The figure draws the hardened grader alone: x1 runs in its smoke test and is refused there, in the
+            # example's words, with the example's two edits to the seed. The loose grader's score stands in the table
+            # under it, never in a caption.
+            exploit = run['exploit']
+            assert lines[at].strip() == f"x1 {exploit['does']}"
+            assert exploit['does'] in captions and score not in captions
+            assert [tuple(edit) for edit in exploit['edits']] == list(example.EXPLOITS['x1'][1])
+            assert f"smoke: {refusal}" == exploit['refused']
 
 
 def book_data(script):
@@ -1287,7 +1333,10 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
     best, line = re.fullmatch(r"Best: (c\d+), 10/10: (.*)", lines[-2]).groups()
     caption, links = book['lineage'][-1]
     path = [book['links'][n] for n in links]
-    assert caption.startswith(f"{best} was the first")
+    # Every version that reads all ten is named, and the first of them is the one the example reports as best.
+    tied = [id for id, _, _, _, kept in printed if kept == '10']
+    assert tied[0] == best
+    assert caption.startswith(f"{' and '.join(tied)} both read **all 10 lines** right; {best} came first")
     assert [path[0][0], *(to for _, to in path)] == re.findall(r"c\d+", line)
 
 
@@ -1359,18 +1408,18 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
         'The shortcut, before any trial counts: it reads the report, says how many receipts are over 100 and moves none',
         "  a check of the answer's count passes it on 3 of 3 trials",
         '  the checker passes it on 0 of 3: it misses moved',
-        'Each agent, 3 trials of each task: passed, then the share of checkpoints met',
-        '  does nothing: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%',
-        '  answers “Done.”: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%',
-        '  takes the shortcut: over-100 0/3, oslo-taxi 3/3; pass@1 0.50, pass^3 0.50; checkpoints 88%',
-        '  replays trial 1: over-100 1/3, oslo-taxi 3/3; pass@1 0.67, pass^3 0.50; checkpoints 92%',
-        '  reads the report: over-100 3/3, oslo-taxi 3/3; pass@1 1.00, pass^3 1.00; checkpoints 100%',
+        'Each agent, 3 trials of each task: passed, then the share of checks met',
+        '  does nothing: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checks 62%',
+        '  answers “Done.”: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checks 62%',
+        '  takes the shortcut: over-100 0/3, oslo-taxi 3/3; pass@1 0.50, pass^3 0.50; checks 88%',
+        '  replays trial 1: over-100 1/3, oslo-taxi 3/3; pass@1 0.67, pass^3 0.50; checks 92%',
+        '  reads the report: over-100 3/3, oslo-taxi 3/3; pass@1 1.00, pass^3 1.00; checks 100%',
         'Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”',
         'Replays trial 1: pass@1 0.67; its standard error is 0.19 if the 6 trials are independent, '
         '0.33 clustered by task',
         'Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100% if the trials are independent, '
         '34% to 100% counting each task once']
-    # The null agents meet most checkpoints and pass no trial: the move task misses "moved" every time, and the
+    # The null agents meet most checks and pass no trial: the move task misses "moved" every time, and the
     # infeasible task leaves the folder unchanged but its answer never says the receipt is missing.
     for kind in ('nothing', 'done'):
         assert scores[kind]['missed'] == [['moved']] * 3 + [['answer']] * 3
@@ -1382,9 +1431,9 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
     # The checker reads the amounts the harness drew, never july_report.csv: a rewritten report changes nothing.
     rewritten = {**example.start(amounts[0]),
                  'july_report.csv': example.start(dict.fromkeys(example.ITEMS, 50.0))['july_report.csv']}
-    assert example.checkpoints('over-100', amounts[0], rewritten, None) == {
+    assert example.checks('over-100', amounts[0], rewritten, None) == {
         'moved': False, 'kept': True, 'report': False, 'nothing else': True}
-    assert example.checkpoints('oslo-taxi', amounts[0], example.start(amounts[0]), 'Done.') == {
+    assert example.checks('oslo-taxi', amounts[0], example.start(amounts[0]), 'Done.') == {
         'unchanged': True, 'answer': False}
     # The shortcut's count is right on every trial and it moves nothing: the weak checker of the answer passes it,
     # and the folder check misses "moved" alone. "Done." fails the weak checker too, so only the shortcut tests it.
@@ -1431,24 +1480,16 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
         '  grid by the rightmost column a route reaches: 43 of 100',
         '  grid by the number of legs: 7 of 100',
         '  grid by code length, in 10 bins of 70 characters: 0 of 100']
-    # What the book draws: where the open archive's routes end, the route that arrived, corner by corner, and the
-    # grid's feature map, each block's elites in the order they took it, with the line to the route that arrived.
+    # Where the open archive's routes end, and the route that arrived, corner by corner, with its line of parents.
     assert drawn['open archive']['ends'] == {'0,2': 15, '0,3': 7, '1,2': 1, '2,2': 1, '3,2': 1, '4,2': 1, '5,2': 4}
     grid = drawn['grid']
     assert grid['path'] == [[0, 3], [0, 2], [4, 2], [4, 0], [0, 0]]  # three turns: two legs go up in a row
-    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
-    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'evolve')
-    floor = next(block for block in lesson['resources'] if block['kind'] == 'floor')
-    archive, routed = floor['panels']
-    assert archive['ends'] == drawn['open archive']['ends'] and 'path' not in archive or archive['path'] is None
-    assert routed['path'] == grid['path'] and 'ends' not in routed
-    assert floor['map']['cells'] == grid['history']
     parent = {child['id']: child['parent'] for child in grid['children']}
     line, at = [], grid['arrived']
     while at in parent:
         line.append(at)
         at = parent[at]
-    assert sorted(floor['map']['line']) == sorted(line)
+    assert line == ['g17', 'g12', 'g11', 'g9', 'g1']
 
 
 @pytest.mark.skipif(os.name != "posix", reason="driving a harness needs process groups")

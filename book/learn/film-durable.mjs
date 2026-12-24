@@ -38,7 +38,7 @@ function durableFilm({ replay = "never" } = {}) {
     line: 0,
     size: "+1 input",
   });
-  f.event("loop", "resume(agent) → request #1", "resume() wires the session and its checkpoint into the agent’s loop. Opening the file ran nothing.");
+  f.event("app", "resume(agent) → request #1", "resume() wires the session and its checkpoint into the agent’s loop. Opening the file ran nothing.");
   f.event("model", 'record_order(operation_id="order-41")', "One call, with a key the backend can use to recognize a repeat.");
   journal.push(f.segment("session", "b1 intent", 1));
   f.event("session", `begin · batch b1 · call_1 replay_safe=${Number(safe)}`, "The assistant message and offered schemas are stored before any handler. replay_safe is frozen as admitted.", {

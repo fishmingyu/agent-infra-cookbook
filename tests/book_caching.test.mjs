@@ -1,85 +1,104 @@
 // Prompt Caching draws what a provider with a prefix cache reads, as examples/55_prompt_cache.py simulates it: a
 // request is read from the cache up to its first part that differs from an earlier request, and everything after
-// that part is read again.
+// that part is read again. Its figure plays one request a frame, each part a row of the provider's panel.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { REPORTED, SIZE, SUMMARY } from "../book/learn/film-caching.mjs";
 import { events } from "../book/learn/films.mjs";
-import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { CACHE_READS, JULY_PARTS, JULY_REQUESTS, flowMarkup, flowStages, flowState, julyTokens }
+  from "../book/learn/flow.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = curriculum.lessons.find((item) => item.id === "caching");
-const figure = lesson.resources.find((block) => block.kind === "context");
-const group = (label) => figure.groups.find((item) => item.label === label).rows;
-const cached = ([, , tone]) => tone.endsWith(" cached");
-const total = (segments) => segments.reduce((sum, [, units]) => sum + units, 0);
-const read = (segments) => total(segments.filter(cached));
-// A segment as it was sent, whether or not this request read it from the cache.
-const sent = ([name, units, tone]) => [name, units, tone.replace(/ cached$/, "")];
 const n = (value) => value.toLocaleString("en-US");
+// Every frame of the figure, each with the request its panel shows: the parts in order down the panel, and how the
+// cache read each.
+const frames = (layout) => flowStages("caching").flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) => {
+  const state = flowState("caching", s, frame, { layout });
+  const parts = Object.entries(state.things).filter(([key, thing]) => thing.show && key in JULY_PARTS)
+    .sort(([, a], [, b]) => a.at[1] - b.at[1]);
+  return { stage: stage.name, ...state, parts: parts.map(([key]) => key), looks: parts.map(([, thing]) => thing.is) };
+}));
+const run = frames();
+// The frames where the provider has answered: the metric says what it read.
+const read = run.filter((state) => state.metrics.cached[0] !== "—");
+const cachedOf = (state) => state.parts.slice(0, state.looks.filter((look) => look === "is-cached").length);
 
-test("a request is read from the cache as one run of parts from its start, and its note says how much", () => {
-  for (const { rows } of figure.groups) {
-    for (const [label, segments, note] of rows) {
-      const first = segments.findIndex((segment) => !cached(segment));
-      assert.ok(first > -1, `${label}: something in every request is new`);
-      assert.ok(segments.slice(first).every((segment) => !cached(segment)), `${label}: the cached part is a prefix`);
-      assert.equal(note, `${n(read(segments))} of ${n(total(segments))}`, label);
-    }
+test("a request is read from the cache as one run of parts from its start, and the metric says how much", () => {
+  assert.deepEqual(flowStages("caching").map((stage) => stage.name), ["Append", "A clock", "Compact"]);
+  assert.equal(read.length, CACHE_READS.length);
+  for (const state of read) {
+    const first = state.looks.findIndex((look) => look !== "is-cached");
+    assert.ok(first > -1 && state.looks.slice(first).every((look) => look !== "is-cached"), state.caption);
+    assert.deepEqual(state.metrics.cached, [`${n(julyTokens(cachedOf(state)))} of ${n(julyTokens(state.parts))}`]);
   }
-  // A cached part keeps its own color; a bracket under the bar spans the cached run, as wide as the note says, and
-  // the legend draws that bracket.
-  const markup = lessonResourcesMarkup(lesson);
-  assert.doesNotMatch(markup, /is-cached/);
-  assert.match(markup, /class="sf-seg is-tool"[^>]*data-name="travel"/);
-  assert.match(markup, /<i class="sf-cache-key"><\/i>read from the cache/);
-  const rows = figure.groups.flatMap(({ rows: lines }) => lines);
-  const scale = Math.max(...rows.map(([, segments]) => total(segments)));
-  const brackets = [...markup.matchAll(/class="sf-bar-row( has-cache)?(?: has-under)?"[\s\S]*?class="sf-bar[^"]*" style="[^"]*?(?:;--cached:([\d.]+)%)?"/g)]
-    .map(([, has, width]) => (has ? Number(width) : 0));
-  assert.deepEqual(brackets.map((width) => Math.round(width * 1000)),
-    rows.map(([, segments]) => Math.round((read(segments) / scale) * 100 * 1000)));
-  assert.match(markup, /<table/);
+  assert.deepEqual(read.map((state) => [state.metrics.request[0], ...state.metrics.cached[0].split(" of ").reverse()]),
+    CACHE_READS);
+  // Each row says its tokens, and how the cache read it in the words its color stands for.
+  const figure = flowMarkup("caching");
+  for (const [key, [, , tokens]] of Object.entries(JULY_PARTS).filter(([key]) => figure.includes(`data-thing="${key}"`)))
+    assert.match(figure, new RegExp(`data-thing="${key}"[\\s\\S]*?<span class="flow-tag">${n(tokens)} tokens`
+      + `<i class="is-cached"> · cached</i>`));
+  // Every caption is a sentence of at most 72 characters, and the numbers it gives are its frame's.
+  for (const state of run) {
+    assert.ok(/^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72, state.caption);
+    const [cached, sent] = state.metrics.cached[0].split(" of ");
+    for (const number of state.caption.match(/\d,\d{3}/g) ?? [])
+      assert.ok([cached, sent].includes(number), state.caption);
+  }
 });
 
 test("appending keeps the prefix: each request reads the whole of the one before from the cache", () => {
-  const rows = group("A stable system prompt").map(([, segments]) => segments);
-  assert.equal(read(rows[0]), 0);
-  rows.slice(1).forEach((segments, i) => {
-    assert.equal(read(segments), total(rows[i]));
-    assert.deepEqual(segments.slice(0, rows[i].length).map(sent), rows[i].map(sent));
+  const stable = read.filter((state) => state.stage === "Append");
+  assert.deepEqual(stable.map((state) => state.parts), JULY_REQUESTS.stable.slice(0, 3));
+  assert.equal(cachedOf(stable[0]).length, 0);
+  stable.slice(1).forEach((state, i) => {
+    assert.deepEqual(cachedOf(state), stable[i].parts);
+    assert.ok(state.looks.slice(stable[i].parts.length).every((look) => look === "is-new"), state.caption);
   });
 });
 
 test("a clock in the system prompt stops the cache after the tool definitions, in every request", () => {
-  const rows = group("A clock in the system prompt").map(([, segments]) => segments);
-  assert.equal(read(rows[0]), 0);
-  for (const segments of rows.slice(1)) {
-    assert.deepEqual(segments.filter(cached).map(sent), [["tool definitions", SIZE.tools, "system"]]);
-    assert.equal(sent(segments[1])[1], SIZE.clock);
+  const clock = run.filter((state) => state.stage === "A clock");
+  assert.deepEqual(read.filter((state) => state.stage === "A clock").map((state) => state.parts), JULY_REQUESTS.clock);
+  // Each request's system prompt starts four seconds later than the one before; from the second on, only the tools
+  // are read from the cache, and the system prompt is the part that changed.
+  const times = JULY_REQUESTS.clock.map(([, system]) => JULY_PARTS[system][1][0].match(/09:41:(\d\d)/)[1]);
+  assert.deepEqual(times, ["07", "11", "15"]);
+  for (const state of read.filter((item) => item.stage === "A clock").slice(1)) {
+    assert.deepEqual(cachedOf(state), ["tools"]);
+    assert.equal(state.looks[1], "is-changed");
   }
+  assert.equal(JULY_PARTS.tools[2], SIZE.tools);
+  // Before the provider answers, the request shows the change and says nothing yet of the cache.
+  const unread = clock.find((state) => state.metrics.cached[0] === "—");
+  assert.deepEqual(unread.looks.slice(0, 2), ["", "is-changed"]);
+  assert.ok(flowMarkup("caching").includes('<span class="flow-hit is-clock">09:41:11</span>'));
   // The specimen's clock is the first request's, and it stands at the top of the system prompt.
   const specimen = lesson.resources.find((block) => block.kind === "specimen");
-  assert.equal(specimen.parts[1].lines[0], "**Today is Thursday 26 November, 09:41:07.**");
+  assert.equal(specimen.parts[1].lines[0], `**${JULY_PARTS.clock7[1][0]}**`);
   assert.deepEqual(specimen.parts[1].lines.slice(1), specimen.parts[0].lines);
 });
 
 test("after a compaction the cache starts again from the summary; the summary request itself reads from it", () => {
-  const [summaryRequest, fifth, sixth] = group("A conversation that compacts").map(([, segments]) => segments);
-  // The prefix form resends the last request up to the kept turn, so only the instruction after it is new.
-  assert.deepEqual(summaryRequest.filter((segment) => !cached(segment)), [["", SIZE.instruction, "user"]]);
-  assert.deepEqual(summaryRequest.slice(0, -1).map(sent), group("A stable system prompt")[2][1].slice(0, 6).map(sent));
+  const [summaryRequest, fifth, sixth] = read.filter((state) => state.stage === "Compact");
+  // The prefix form resends the conversation up to the turn it summarizes, so only the instruction after it is new.
+  assert.deepEqual(summaryRequest.parts, JULY_REQUESTS.summary);
+  assert.deepEqual(cachedOf(summaryRequest), JULY_REQUESTS.summary.slice(0, -1));
+  assert.equal(JULY_PARTS.ask[2], SIZE.instruction);
   // The next request shares the tools and the system prompt with it, and nothing from the summary on.
-  assert.equal(read(fifth), SIZE.tools + SIZE.system);
-  assert.equal(sent(fifth[2])[2], "summary");
-  assert.equal(read(sixth), total(fifth));
+  assert.deepEqual(fifth.parts, JULY_REQUESTS.compacted[0]);
+  assert.deepEqual(cachedOf(fifth), ["tools", "system"]);
+  assert.equal(fifth.looks[2], "is-new");
+  assert.deepEqual(cachedOf(sixth), fifth.parts);
 });
 
 test("the film's requests report what the figure draws, and its bar brackets exactly the cached part", () => {
-  const notes = figure.groups.flatMap(({ rows }) => rows.map(([, , note]) => note));
-  const figured = [...REPORTED.nothing.slice(0, 3), ...REPORTED.clock.slice(0, 2), SUMMARY, ...REPORTED.history.slice(4)];
-  assert.deepEqual(notes, figured.map(([prompt, hit]) => `${n(hit)} of ${n(prompt)}`));
+  const figured = [...REPORTED.nothing.slice(0, 3), ...REPORTED.clock.slice(0, 3), SUMMARY,
+    ...REPORTED.history.slice(4)];
+  assert.deepEqual(CACHE_READS.map(([, sent, cached]) => [sent, cached]),
+    figured.map(([prompt, hit]) => [n(prompt), n(hit)]));
   for (const change of ["nothing", "clock", "history"]) {
     const run = events("caching", { change }).events;
     const requests = run.filter((e) => /^(request \d|summary request) /.test(e.label));
@@ -119,17 +138,4 @@ test("the film's bar is the request and reads out no window, since no window is 
   assert.equal(bar.key, "request");
   assert.ok(!bar.context, "3,000 tokens is the bar's scale, not a window");
   assert.doesNotMatch(playerMarkup("caching", { trace: true }), /data-bar-usage/);
-});
-
-test("the system prompt and the clock, too narrow to hold their names, are named under their bars at every width", () => {
-  const markup = lessonResourcesMarkup(lesson);
-  // Every row names its system prompt or its clock, under the bar; no name in this figure is left out.
-  const rows = figure.groups.flatMap(({ rows: lines }) => lines);
-  const under = [...markup.matchAll(/data-under="([^"]+)"/g)].map(([, name]) => name);
-  assert.deepEqual(under, rows.map(([, segments]) => segments[1][0]));
-  assert.ok(under.includes("clock") && under.includes("system"));
-  assert.equal(markup.split("has-under").length - 1, rows.length);
-  // The wider parts keep their names on their segments.
-  assert.match(markup, /data-name="tool definitions"/);
-  assert.match(markup, /data-name="travel"/);
 });

@@ -1,6 +1,6 @@
 """Offline: three MCP servers, each started eagerly or lazily, its tools sent eagerly or lazily.
 
-expenses sets always_load, so every request offers its tools; catalog's hundred tools wait for a search; archive
+text sets always_load, so every request offers its tools; catalog's hundred tools wait for a search; archive
 sets lazy_start, and its tools wait for a search too. The first run starts all three, at once, and keeps archive's
 tool list in a cache file. The second run starts two: archive offers the list from the cache, a search finds its
 receipt tool there, and the call starts the server. Scripted replies stand in for the model; the servers are real
@@ -22,7 +22,7 @@ SERVER = str(Path(__file__).with_name('mcp_server.py'))
 
 
 def servers(cache: Path) -> McpServers:
-    return McpServers([StdioServer('expenses', sys.executable, [SERVER], always_load=True, trusted=True),
+    return McpServers([StdioServer('text', sys.executable, [SERVER], always_load=True, trusted=True),
                        StdioServer('catalog', sys.executable, [SERVER, '--many-tools'], trusted=True),
                        StdioServer('archive', sys.executable, [SERVER, '--archive'], lazy_start=True, trusted=True)],
                       cache=ToolCache(cache))

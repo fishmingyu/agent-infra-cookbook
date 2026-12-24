@@ -71,7 +71,7 @@ agent = Agent(
 
 [25_mcp_discovery.py](../../examples/25_mcp_discovery.py) defines this `Refresh` hook; the CLI refreshes through its own hook in [cli.py](../../agent/cli.py).
 
-[69_tool_search.py](../../examples/69_tool_search.py) does that with a hundred function tools, `bash` resident and
+[69_tool_search.py](../../examples/69_tool_search.py) does that with a hundred function tools, `run_command` resident and
 twelve groups: the run the book's Tool Search figure draws.
 
 `Catalog` lives in [the extension layer](../../agent/ext/scale/skills.py), with no
@@ -98,10 +98,13 @@ neither found nor called.
 as one user's. Those runs get every tool policy left in the list itself, as a
 small set is best offered, and nothing to search.
 
-What was found comes from this conversation's search results, a resumed session's
-included; nothing found is shared across users or agents. If compaction removes a
-search result, the tool must be found again. A stale or removed tool cannot run
-through a registry that no longer holds it, and a failed search finds nothing.
+With `catalog.hook()`, what was found comes from this conversation's search
+results, a resumed session's included, and if compaction removes a search result,
+the tool must be found again. The CLI adds the catalog as an extension, which keeps
+what was found in its own state, saved in the session with each batch, so compaction
+does not drop it. Nothing found is shared across users or agents. A stale or removed
+tool cannot run through a registry that no longer holds it, and a failed search
+finds nothing.
 
 With request hooks, automatic context control initially counts definitions after
 selection, avoiding a summary request caused only by the full host catalog.

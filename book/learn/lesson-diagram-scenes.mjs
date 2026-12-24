@@ -1,6 +1,6 @@
 import { codeBreaks, hangingLines, highlightPython } from "./highlight.mjs";
 import { mark } from "./marks.mjs";
-import { programMembers } from "./lesson-diagram-content.mjs";
+import { HANDOFF_ROLES, HANDOFF_SYSTEM, programMembers } from "./lesson-diagram-content.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -10,10 +10,9 @@ const name = (label, part) => `<span class="diagram-name"${part ? ` data-part="$
   ${part ? mark(part, 16) : ""}<span class="diagram-label">${escape(label)}</span></span>`;
 
 function datum(cell, state, options) {
-  const { variant = "", label = cell.title, markPart = cell.part, timed = false, reveal = false } = options;
+  const { variant = "", label = cell.title, markPart = cell.part, reveal = false } = options;
   return `<div class="diagram-datum ${variant}" data-cell="${cell.id}" data-tone="${state.tone}"
-    ${reveal ? `data-reveal aria-hidden="${state.tone === "idle"}"` : ""}
-    ${timed ? `style="--start:${cell.column + 1};--span:${cell.span};--elapsed:${state.elapsed ?? 0}"` : ""}>
+    ${reveal ? `data-reveal aria-hidden="${state.tone === "idle"}"` : ""}>
     ${options.leading ?? ""}${name(label, markPart)}
     <span class="diagram-detail">${escape(state.detail)}</span>
     <span class="diagram-status"><span>${escape(state.status)}</span></span>
@@ -21,7 +20,6 @@ function datum(cell, state, options) {
       <span class="plan-months"><span>Jul</span><span>Aug</span><span>Sep</span></span>
       <span class="plan-coverage-track"><i class="plan-coverage-fill"></i><span></span><span></span><span></span></span>
     </div>` : ""}
-    ${timed ? '<i class="schedule-elapsed" aria-hidden="true"></i>' : ""}
   </div>`;
 }
 
@@ -34,78 +32,13 @@ function dependencyPaths(id, links) {
   </svg>`;
 }
 
-// A schedule's lanes stand in the order of `groups` where it has them: a row's index for a lane of its own, or a
-// group's name, its part's mark and its rows. Without `groups` a figure's own layout below places them.
-function schedule(id, spec, cell) {
-  const lane = index => `
-    <div class="diagram-lane">
-      ${name(spec.rows[index].name, spec.rows[index].part)}
-      <div class="diagram-lane-bars">
-        ${spec.cells.filter(item => item.row === index).map(item =>
-          cell(item.id, { variant: `schedule-bar${item.waiting ? " schedule-queue" : ""}${item.open ? " is-open" : ""}`,
-            timed: true, reveal: true })).join("")}
-      </div>
-    </div>`;
-  return `<div class="diagram-schedule" style="--columns:${spec.columns}">
-    <div class="diagram-axis">
-      ${name(spec.axis)}
-      <div class="diagram-ticks">${spec.ticks.map((tick, index) =>
-        `<span data-diagram-tick="${index}"${index === spec.columns ? ' class="is-end"' : ""} style="--at:${
-          index / spec.columns * 100}%">${escape(tick)}</span>`).join("")}</div>
-    </div>
-    <div class="diagram-time-area">
-      <div class="diagram-time-guides" aria-hidden="true">
-        <span class="diagram-time-cursor"></span>
-      </div>
-      ${spec.groups ? spec.groups.map(item => typeof item === "number" ? lane(item) : `
-        <div class="schedule-group">
-          ${name(item.name, item.part)}
-          ${item.rows.map(lane).join("")}
-        </div>`).join("") : id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
-        <div class="schedule-group">
-          ${name("One Child", "multi")}
-          ${lane(0)}${lane(6)}
-        </div>
-        <div class="schedule-group">
-          ${name("Two Children", "multi")}
-          ${lane(1)}${lane(2)}${lane(3)}
-        </div>
-        <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>
-        <div class="schedule-group">
-          ${name("Without Waiting", "multi")}
-          ${lane(7)}${lane(4)}${lane(5)}
-        </div>` : id === "swarm" ? `
-        ${lane(0)}
-        <div class="schedule-group">
-          ${name("Clerks", "multi")}
-          ${spec.rows.slice(1).map((_, index) => lane(index + 1)).join("")}
-        </div>` : id === "steering" ? `
-        ${lane(0)}${lane(1)}
-        <div class="schedule-group">
-          ${name("You", "interface")}
-          ${lane(2)}${lane(3)}
-        </div>` : id === "always-on" ? `
-        ${lane(0)}${lane(1)}
-        <div class="schedule-group">
-          ${name("Wakes", "interface")}
-          ${lane(2)}${lane(3)}
-        </div>` : `
-        ${lane(0)}
-        <div class="schedule-group">
-          ${name("Tools", "tools")}
-          ${spec.rows.slice(1).map((_, index) => lane(index + 1)).join("")}
-        </div>`}
-    </div>
-  </div>`;
-}
-
 const ACTOR = { user: "you", assistant: "model", tool: "tool" };
 // The parts of a cell the frames change: an empty detail and status are hidden.
 const changing = (detail, status) => `<span class="diagram-detail">${escape(detail)}</span>
   <span class="diagram-status"><span>${escape(status)}</span></span>`;
 const revealed = (def, state) => `data-cell="${def.id}" data-tone="${state.tone}" data-reveal aria-hidden="${state.tone === "idle"}"`;
 
-// A row's code wraps where code may (codeBreaks), as `expense(` / `member="ada")`, never inside a name; prose as prose.
+// A row's code wraps where code may (codeBreaks), as `expense(` / `member="eli")`, never inside a name; prose as prose.
 const codeText = (def) => def.prose ? escape(def.title) : codeBreaks(escape(def.title));
 
 // Programmatic Tools: the same total two ways, each a Tools box over a Context box. A Context row says who wrote it;
@@ -139,7 +72,7 @@ function programScene(_id, spec, _cell, item) {
         ${ids.filter(c => c.role).map(c => row(c.id)).join("")}</div>
     </section>`;
   };
-  return `<div class="diagram-program">${way("l", "One Call at a Time")}${way("r", "One Program")}</div>`;
+  return `<div class="diagram-program">${way("l", "One call at a time")}${way("r", "One program")}</div>`;
 }
 
 // Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its
@@ -191,9 +124,9 @@ function teamScene(_id, spec, _cell, item) {
 }
 
 // Handoffs: the roles side by side, each its section of the system prompt and the tools a request offers while it is
-// active; under them, across all three, the runtime's places: what you wrote last, the handoffs extension's state, the
-// next request and the reply, whose call or answer stands one at a time in one cell. As in Agent Teams nothing joins
-// them: a reply's call travels down its role's column into the reply.
+// active; under them, across all three, the runtime's places: what you wrote last, the handoffs extension's state and
+// the reply, whose call or answer stands one at a time in one cell; and under those the Request panel. As in Agent
+// Teams nothing joins them: a reply's call travels down its role's column into the reply.
 function handoffScene(_id, spec, _cell, item) {
   const of = kind => spec.cells.filter(c => c.kind === kind);
   const tool = def => {
@@ -221,11 +154,41 @@ function handoffScene(_id, spec, _cell, item) {
     return `<div class="hand-reply${def.id.startsWith("answer") ? " is-answer" : ""}" ${revealed(def, state)}><span
       class="hand-call">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
   };
+  // The Request panel: what the next request sends. Each role's section and tools stand in one place, the active
+  // role's shown; each request's messages, after those of the one before, as the request sends them, who wrote each
+  // and its words, a call as its tool's name and arguments.
+  const sentRole = def => {
+    const [, state] = item(def.id);
+    const tools = HANDOFF_ROLES.find(([id]) => id === def.of)[2];
+    return `<div class="hand-sent-role" ${revealed(def, state)}>${def.kind === "sent-section"
+      ? `<p class="hand-section">${escape(HANDOFF_ROLES.find(([id]) => id === def.of)[1])}</p>`
+      : `<div class="hand-tools">${tools.map(name => `<code class="hand-tool">${escape(name)}</code>`).join("")}</div>`}${
+      changing(state.detail, state.status)}</div>`;
+  };
+  const group = def => {
+    const [, state] = item(def.id);
+    return `<div class="hand-sent" ${revealed(def, state)}>${def.earlier ? `<span class="hand-earlier">${def.earlier} earlier message${
+      def.earlier === 1 ? "" : "s"}</span>` : ""}${def.said.map(said => `<div class="hand-said${said.prose ? " is-prose" : ""}"><span
+      class="player-chip actor-${ACTOR[said.role]}">${said.role}</span><span class="hand-text">${
+        said.prose ? escape(said.text) : codeBreaks(escape(said.text))}</span></div>`).join("")}${
+      changing(state.detail, state.status)}</div>`;
+  };
+  const [head] = of("request"), [, sent] = item(head.id);
   return `<div class="diagram-handoffs">
     <div class="hand-roles">${of("role").map(role).join("")}</div>
     <section class="hand-runtime">${of("place").map(place).join("")}
       <div class="hand-row is-reply"><span class="hand-name">Reply</span><div class="hand-slot" data-reserve>${
         of("reply").map(answer).join("")}<span class="hand-empty" data-empty>Nothing yet</span></div></div>
+    </section>
+    <section class="hand-request">
+      <div class="hand-request-head" data-cell="${head.id}" data-tone="${sent.tone}">${name(head.title)}${
+        changing(sent.detail, sent.status)}</div>
+      <div class="hand-part"><span class="hand-name">System</span><div class="hand-system"><p class="hand-base">${
+        escape(HANDOFF_SYSTEM)}</p><div class="hand-slot">${of("sent-section").map(sentRole).join("")}</div></div></div>
+      <div class="hand-part"><span class="hand-name">Tools</span><div class="hand-slot">${
+        of("sent-tools").map(sentRole).join("")}</div></div>
+      <div class="hand-part"><span class="hand-name">History</span><div class="hand-history">${
+        of("sent").map(group).join("")}<span class="hand-empty" data-empty>Nothing sent yet</span></div></div>
     </section>
   </div>`;
 }
@@ -251,9 +214,9 @@ function versionTree(_id, spec, _cell, item) {
 // Code breaks after a slash or an underscore, where a path or a name parts, before it breaks inside a word.
 const breakable = text => escape(text).replace(/([/_])/g, "$1<wbr>");
 
-// Isolation Levels: four levels side by side, from the one that shares most with the host, under the page whose order
-// they run. Each level is the command's lines over the walls between it and the host's kernel, outward; the host's
-// kernel runs along the foot, under all four, and what a way out needs stands under it. Like the places of Agent Teams,
+// Isolation Levels: four levels side by side, from the one that shares most with the machine, under the page whose
+// order they run. Each level is the command's lines over the walls between it and the machine's kernel, outward; the
+// machine's kernel runs along the foot, under all four, and what a way out needs stands under it. Like the places of Agent Teams,
 // nothing joins them: an attempt travels from its line to where it stops. Every line, output and way out holds its
 // room unseen until its frame, so nothing moves as they appear.
 function isolationScene(_id, spec, _cell, item) {
@@ -294,35 +257,25 @@ function isolationScene(_id, spec, _cell, item) {
   return `<div class="diagram-isolation">
     ${place(page, "iso-page", `${name(page.title)}<span class="iso-what">${escape(page.what)}</span>`)}
     <div class="iso-levels">
-      <div class="iso-host"><span>Host Kernel · ${escape(spec.kernel)}</span></div>
+      <div class="iso-host"><span>Machine’s Kernel · ${escape(spec.kernel)}</span></div>
       ${of("head").map(level).join("")}
     </div>
   </div>`;
 }
 
 const scenes = {
-  retries: schedule,
-  subagents: schedule,
-  swarm: schedule,
-  async: schedule,
   teams: teamScene,
   handoffs: handoffScene,
-  steering: schedule,
-  "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
-      ${name("Quarter Coverage", "tools")}
+      ${name("The Two Reads", "tools")}
       ${cell("source-a", { variant: "plan-source", coverage: true })}${cell("source-b", { variant: "plan-source", coverage: true })}
     </div>
     ${cell("compare", { variant: "plan-comparison" })}
   </div>`,
   program: programScene,
-  evolve: schedule,
   "self-edit": versionTree,
   isolation: isolationScene,
-  resolved: schedule,
-  "mcp-loading": schedule,
-  "remote-agents": schedule,
 };
 
 export function lessonDiagramScene(id, spec, state, stage) {

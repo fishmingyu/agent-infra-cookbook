@@ -1,11 +1,11 @@
 // The first lessons' films keep the contracts of the code they show: what a request carries and who runs a tool
-// call; and the Tools walkthrough keeps a proposed call apart from its result.
+// call; and the Tools & Execution figure keeps a proposed call apart from its result.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
 import { CODE_FADE, codeMarkup, rowLabel, showLines, snapToLine } from "../book/learn/player.mjs";
-import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
+import { flowStages, flowState } from "../book/learn/flow.mjs";
 
 const run = (id, settings = {}) => events(id, settings).events;
 const labels = (segments) => segments.map((s) => s.label);
@@ -15,76 +15,36 @@ const index = (list, test) => {
   return at;
 };
 
-test("the tool walkthrough keeps a proposed call separate from its correlated execution result", () => {
-  const states = [0, 1, 2, 3].map(toolsStep);
-  assert.deepEqual(states.map(s => s.name), ["Define the tool", "Send the request", "Receive a call", "Return the result"]);
-  for (const state of states.slice(0, 3)) assert.equal(state.result, null);
-  const text = state => state.panes.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');
-  // The first stage shows no code: three tools by name, the functions they run, and for each what Tools holds, a
-  // name, what it is for and its parameters. The definition beside them is the first one's.
-  for (const name of ["add", "multiply", "get_json", "read_json"]) assert.ok(text(states[0]).includes(name), name);
-  assert.match(text(states[0]), /Add two finite numbers\.[\s\S]*a: number/);
-  assert.ok(!/def |import |ToolRegistry|kept by|sent to the model/.test(text(states[0])));
-  // A tool's name, what it is for and its parameters each sit in a box of one color, on all three cards and
-  // around the lines of the definition that say the same thing: one line, one line, and the whole parameters block.
-  // The definition shown is the first in its pane; the others under it are unseen.
-  const seen = states[0].panes.split('<div class="is-unseen"')[0];
-  const boxes = (tone) => [...seen.matchAll(new RegExp(`class="([^"]*tw-part ${tone}[^"]*)"`, "g"))].map((m) => m[1]);
-  for (const tone of ["is-name", "is-does", "is-takes"]) assert.equal(boxes(tone).filter((c) => !c.includes("tw-code-line")).length, 3, tone);
-  const lines = (tone) => boxes(tone).filter((c) => c.includes("tw-code-line"));
-  assert.deepEqual(["is-name", "is-does", "is-takes"].map((tone) => lines(tone).length), [1, 1, 9]);
-  for (const tone of ["is-name", "is-does", "is-takes"]) {
-    assert.ok(lines(tone)[0].includes("is-first") && lines(tone).at(-1).includes("is-last"), tone);
-  }
-  assert.ok(!states[1].panes.includes("tw-part"), "only the stage that sets the card beside the definition boxes them");
-  // Each card is a button; picking one shows that tool's definition, boxed the same way, and later stages still
-  // follow add.
-  assert.equal((states[0].panes.match(/data-tw-tool="/g) || []).length, 6);
-  for (const [tool, takes] of [["multiply", ["a", "b"]], ["get_json", ["url"]]]) {
-    const picked = toolsStep(0, tool);
-    // The definition shown comes first; every other is laid unseen under it, so the pane keeps one height.
-    const [seen, ...unseen] = picked.panes.split("Tool definition</h4>")[1].split('<div class="is-unseen" aria-hidden="true">');
-    const shown = text({ panes: seen });
-    assert.equal(unseen.length, 3, tool);
-    assert.match(shown, new RegExp(`"name": "${tool}"`), tool);
-    for (const name of takes) assert.match(shown, new RegExp(`"${name}": \\{ "type"`), `${tool}.${name}`);
-    assert.match(picked.panes, new RegExp(`class="tw-card is-picked" type="button" data-tw-tool="${tool}" aria-pressed="true"`));
-    assert.match(toolsStep(2, tool).panes, /"add"/);
-  }
-  assert.match(text(states[1]), /"user"/);
-  assert.match(text(states[2]), /"sum"/);
-  assert.match(text(states[2]), /Nothing|Function calls run: 0/);
-  // Receiving a call looks the tool up; the line that calls it is lit only once the next stage runs it.
-  assert.deepEqual([...states[2].panes.matchAll(/tw-focus-line"[^>]*>(.*?)<\/span>/g)].map((m) => m[1].replace(/<[^>]+>/g, "")),
-    ["tool = self._tools[name]"]);
-  assert.deepEqual(states[3].result, { role: "tool", tool_call_id: "sum", content: "5" });
-  assert.match(text(states[3]), /Function calls run: 1/);
-  assert.match(text(states[3]), /"tool_call_id": "sum"/);
-  assert.equal(toolsStep(2).result, null, "returning to a proposal does not retain an execution result");
-});
-
-test("the tool walkthrough cross-fades from stage to stage, and its slider steps a stage on the arrow keys", () => {
-  const source = readFileSync(new URL("../book/learn/tools-walkthrough.mjs", import.meta.url), "utf8");
-  // The stage left is laid over the new one, opaque, and fades over the book's `fade`; with reduced motion it cuts.
-  assert.match(source, /const ghost = !reduced\.matches && scene\.childElementCount \? scene\.cloneNode\(true\) : null;/);
-  assert.match(source, /ghost\.animate\(\[\{ opacity: 1 \}, \{ opacity: 0 \}\], \{ duration: MOTION\.fade, easing: MOTION\.fadeEase \}\)/);
-  // Play and Pause draw nothing again: only a new stage or a new pick redraws the scene.
-  assert.match(source, /if \(drawn !== `\$\{stage\} \$\{tool\}`\) draw\(current, picked\);/);
-  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
-  assert.match(css, /\.tw-ghost \{ position: absolute; z-index: 1; margin: 0; pointer-events: none; background: var\(--surface\); \}/);
-  assert.match(css, /\.tw-ghost \.tw-card \{ animation: none; opacity: 1; \}/);
-  // The slider takes the arrows as the rest of the walkthrough does, a stage each.
-  assert.match(source, /const keys = event\.target === input \? \["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"\] : \["ArrowLeft", "ArrowRight"\];/);
+test("Tools & Execution keeps a proposed call apart from its result: the tool message comes only once add has run", () => {
+  const stages = flowStages("tools");
+  assert.deepEqual(stages.map((stage) => stage.name),
+    ["Define the tool", "Send the request", "Receive a call", "Return the result"]);
+  const frames = stages.flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) => [stage.name,
+    flowState("tools", s, f).things]));
+  const shown = (key) => frames.filter(([, things]) => things[key].show).map(([name]) => name);
+  // The call stands from the stage that receives it; Tools runs it, and only then is there a result to send.
+  assert.deepEqual([...new Set(shown("called"))], ["Receive a call", "Return the result"]);
+  assert.deepEqual([...new Set(shown("ran"))], ["Return the result"]);
+  assert.deepEqual([...new Set(shown("returned"))], ["Return the result"]);
+  assert.ok(frames.findIndex(([, things]) => things.ran.show) < frames.findIndex(([, things]) => things.returned.show));
+  // Stepping back to the call shows no result: a seek settles each frame from its own state.
+  assert.equal(flowState("tools", 2, 1).things.returned.show, false);
 });
 
 test("a film's row wraps code between its calls and fields, never inside a name or a number", () => {
   // A short call keeps the brackets that close after it, so no line of the row starts with ")".
   assert.equal(rowLabel("messages.extend(run_calls(response)) · 5 msgs"),
-    'messages.<wbr>extend(<span class="player-call">run_calls(<wbr>response))</span> · 5 msgs');
+    'messages.<wbr>extend(<span class="player-call">run_calls(<wbr>response))</span> · <span class="player-word">5 msgs</span>');
   assert.equal(rowLabel('{"a":2,"b":3}'), "{&quot;a&quot;:2,<wbr>&quot;b&quot;:3}");
-  assert.equal(rowLabel("waits 2.0 s, then 0.5 s"), "waits 2.0 s, then 0.5 s");
+  assert.equal(rowLabel("waits 2.0 s, then 0.5 s"),
+    'waits <span class="player-word">2.0 s</span>, then <span class="player-word">0.5 s</span>');
   // A thousands separator is part of its number: "1,606" never breaks.
-  assert.equal(rowLabel("summary request · 1,788 tokens · 1,606 cached"), "summary request · 1,788 tokens · 1,606 cached");
+  assert.equal(rowLabel("summary request · 1,788 tokens · 1,606 cached"),
+    'summary request · <span class="player-word">1,788 tokens</span> · <span class="player-word">1,606 cached</span>');
+  // A count keeps the word it counts on its line, "1 message" never "1" / "message"; a small word after it is not counted.
+  assert.equal(rowLabel("chat(messages) · 1 message"),
+    '<span class="player-call">chat(<wbr>messages)</span> · <span class="player-word">1 message</span>');
+  assert.equal(rowLabel("turn 3 of 4"), "turn 3 of 4");
   // A short call stays whole, with the comma or colon after it, so a row breaks between calls and not inside
   // "add(4, 5)", and no line starts with the comma; only a row narrower than the call breaks it, where code may
   // break, so the call never runs over the row's status.
@@ -102,9 +62,10 @@ test("a film's row wraps code between its calls and fields, never inside a name 
   // A call too long to stay whole keeps its last word with the brackets that close it, so at 360px Message History
   // reads `append(` / `r["message"])`, never `r["message"]` / `)` (R7-05).
   assert.equal(rowLabel('messages.append(r["message"]) · 2 msgs'),
-    'messages.<wbr>append(<wbr>r[&quot;<span class="player-word">message&quot;])</span> · 2 msgs');
+    'messages.<wbr>append(<wbr>r[&quot;<span class="player-word">message&quot;])</span> · <span class="player-word">2 msgs</span>');
   // An empty call is never parted from its closing bracket.
-  assert.equal(rowLabel("ask_model() · 1 msg"), '<span class="player-call">ask_model()</span> · 1 msg');
+  assert.equal(rowLabel("ask_model() · 1 msg"),
+    '<span class="player-call">ask_model()</span> · <span class="player-word">1 msg</span>');
   // A line may break before and after a call's box (a word's span is no box): in every film's every row, the box
   // holds the punctuation that follows a call, so no drawn line starts with it.
   const boxes = (label) => rowLabel(label).replace(/<span class="player-word">([^<]*)<\/span>/g, "$1");
@@ -207,7 +168,7 @@ test("the messages film sends only what the app puts in the request", () => {
   const [, last] = alone.filter((e) => e.label.startsWith("chat("));
   assert.deepEqual(labels(last.bars.request), ["What is my name?"]);
   assert.ok(labels(last.bars.kept).includes("My name is Ada."), "the fact is kept but not sent");
-  assert.ok(alone.some((e) => e.skipped && e.actor === "runtime" && e.label.includes("My name is Ada")));
+  assert.ok(alone.some((e) => e.skipped && e.actor === "app" && e.label.includes("My name is Ada")));
   assert.ok(alone.some((e) => e.actor === "model" && e.seen && e.label.includes("don't know")));
   assert.equal(alone.at(-1).counter.value, "1 / 4");
 });
@@ -273,9 +234,9 @@ test("the system film's Request bar holds only what chat() sent, and its panel p
   }
   // The bar fills at the two sends and at nothing else; the second turn starts with it empty.
   const filled = all.map((e, at) => e.bars.request.length && !all[at - 1]?.bars.request.length ? e.label : null).filter(Boolean);
-  assert.deepEqual(filled, ["chat([system, *messages]) · rule + 1 message", "chat([system, *messages]) · rule + 3 messages"]);
+  assert.deepEqual(filled, ["chat([system, *messages]) · rules + 1 msg", "chat([system, *messages]) · rules + 3 msgs"]);
   const second = index(all, (e) => e.label === '"And what is a token?"');
-  const sent = index(all, (e) => e.label.endsWith("rule + 3 messages"));
+  const sent = index(all, (e) => e.label.endsWith("rules + 3 msgs"));
   assert.equal(all[second].phase, all[sent].phase);
   assert.deepEqual([all[second].view.title, all[second].bars.request], ["Next request preview", []]);
 });
@@ -319,8 +280,8 @@ test("the code's box shows the line that ran clear of its faded foot, and again 
 test("a Run trace's panel names a call whole or breaks it after its bracket, never inside a name (R5-08)", () => {
   const source = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
   assert.match(source, /<code title="\$\{escape\(event\.label\)\}">\$\{\s+trace \? rowLabel\(event\.label\) : escape\(event\.label\)\}<\/code>/);
-  assert.equal(rowLabel('expense(member="ada") → amount 310'),
-    '<span class="player-call">expense(<wbr>member=&quot;ada&quot;)</span> → amount 310');
+  assert.equal(rowLabel('expense(member="eli") → amount 310'),
+    '<span class="player-call">expense(<wbr>member=&quot;eli&quot;)</span> → amount 310');
   const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
   assert.match(css, /\.player\[data-run-trace\] \.player-now-head code \{[^}]*overflow-wrap: break-word;/);
   assert.doesNotMatch(css, /\.player\[data-run-trace\] \.player-now-head code \{[^}]*overflow-wrap: anywhere/);

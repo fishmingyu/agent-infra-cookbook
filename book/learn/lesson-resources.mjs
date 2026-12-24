@@ -5,8 +5,7 @@ import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
-import { sketchMarkup } from "./sketches.mjs";
-import { mountSwarmSlots, swarmSlotsMarkup } from "./swarm-slots.mjs";
+import { mountSketches, sketchMarkup } from "./sketches.mjs";
 import { emphasis, plain } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
@@ -182,71 +181,14 @@ function specimen(block) {
       ${code ? `<pre><code>${colored(code, language)}</code></pre>` : ""}
       ${lines.map(line => `<p>${emphasis(line)}</p>`).join("")}</div>`;
   }).join("");
+  // A specimen may open with a sentence that sets up what its parts set side by side, as a list of terms does. `text`
+  // is a paragraph or a list of them, as a context block's is.
   return `<section class="resource-specimen" data-layout="${block.layout ?? "columns"}">
-    <h2>${emphasis(block.title)}</h2><div class="resource-parts">${parts}</div></section>`;
+    <h2>${emphasis(block.title)}</h2>${[block.text ?? []].flat().map((one) => `<p>${emphasis(one)}</p>`).join("")
+    }<div class="resource-parts">${parts}</div></section>`;
 }
 
-// A floor plan seen from above, once per program database: the walls, the printer S and the mail room M, how many of
-// the routes a database keeps end on each square, a grid's blocks as dashed lines, and the route that reached M. Its
-// numbers are examples/71_map_elites.py's, which a test checks.
-const SQUARE = 40;
-function floorPlan(floor, { ends = {}, blocks = 0, path = null }) {
-  const [w, h] = [floor[0].length, floor.length];
-  const center = ([x, y]) => `${x * SQUARE + SQUARE / 2},${y * SQUARE + SQUARE / 2}`;
-  // The squares and their names first, then the blocks and the route, and the ends last, over the route they end.
-  const squares = floor.flatMap((row, y) => [...row].map((mark, x) => `<rect class="floor-square${
-    mark === "#" ? " is-wall" : ""}" x="${x * SQUARE}" y="${y * SQUARE}" width="${SQUARE}" height="${SQUARE}"/>${
-    mark === "S" || mark === "M"
-      ? `<text class="floor-name" x="${x * SQUARE + 4}" y="${y * SQUARE + 13}">${mark}</text>` : ""}`)).join("");
-  // A count stands a little below and right of the square's middle, clear of the name in its top left corner.
-  const counts = Object.entries(ends).map(([at, count]) => {
-    const [x, y] = at.split(",").map(Number);
-    const [cx, cy] = [x * SQUARE + SQUARE / 2 + 4, y * SQUARE + SQUARE / 2 + 4];
-    return `<circle class="floor-end" cx="${cx}" cy="${cy}" r="11"/><text class="floor-count" x="${cx}" y="${
-      cy + 4.5}">${count}</text>`;
-  }).join("");
-  const across = (count, size) => [...Array(Math.ceil(count / blocks) - 1)].map((_, i) => (i + 1) * blocks * size);
-  const lines = blocks ? across(w, SQUARE).map((x) => `<line class="floor-block" x1="${x}" y1="0" x2="${x}" y2="${
-    h * SQUARE}"/>`).join("") + across(h, SQUARE).map((y) => `<line class="floor-block" x1="0" y1="${y}" x2="${
-    w * SQUARE}" y2="${y}"/>`).join("") : "";
-  // The route that arrived, with a small dot where it turns, so its corners do not read as routes of their own.
-  const route = path ? `<polyline class="floor-route" points="${path.map(center).join(" ")}"/>${path.slice(1, -1)
-    .map((point) => `<circle class="floor-turn" cx="${center(point).split(",")[0]}" cy="${center(point).split(",")[1]}"
-      r="4"/>`).join("")}` : "";
-  return `<svg class="floor-plan" viewBox="-1 -1 ${w * SQUARE + 2} ${h * SQUARE + 2}" aria-hidden="true">${squares}${
-    lines}${route}${counts}</svg>`;
-}
-
-// A grid's feature map, apart from the floor: one cell for each block, its elite's id and score over those it
-// replaced, struck out; the ids on the line to the route that arrived are in the accent.
-function featureMap(map) {
-  const line = new Set(map.line ?? []);
-  const id = (name) => `<span class="${line.has(name) ? "is-line" : ""}">${name}</span>`;
-  const cells = [...Array(map.rows)].flatMap((_, y) => [...Array(map.columns)].map((_, x) => {
-    const held = map.cells[`${x},${y}`] ?? [];
-    const [elite, ...replaced] = [...held].reverse();
-    const shown = elite ? `<b>${id(elite[0])} ${elite[1].toFixed(2)}</b>` : "";
-    return `<div class="feature-cell${elite ? "" : " is-empty"}">${shown}${
-      replaced.map(([name, score]) => `<s>${id(name)} ${score.toFixed(2)}</s>`).join("")}</div>`;
-  })).join("");
-  const said = `${plain(map.title)}: ${plain(map.description)}`.replace(/"/g, "&quot;");
-  return `<figure class="floor-panel feature-panel" role="img" aria-label="${said}"><figcaption>${
-    emphasis(map.title)}</figcaption>
-    <div class="feature-map" style="--columns:${map.columns}">${cells}</div></figure>`;
-}
-
-function floor(block) {
-  const panels = block.panels.map((panel) => `<figure class="floor-panel" role="img" aria-label="${
-    plain(panel.label).replace(/"/g, "&quot;")}: ${plain(panel.description).replace(/"/g, "&quot;")}">
-      <figcaption>${emphasis(panel.label)}</figcaption>${floorPlan(block.floor, panel)}</figure>`).join("");
-  return `<section class="resource-floor"><h2>${emphasis(block.title)}</h2>
-    ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="floor-panels">${panels}${
-    block.map ? featureMap(block.map) : ""}</div>
-    ${block.legend ? `<p class="floor-legend">${emphasis(block.legend)}</p>` : ""}
-    ${block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
-}
-
-function resource(block, id) {
+function resource(block, id, share = 0) {
   switch (block.kind) {
     case "pair":
       return `<div class="resource-pair">${block.blocks.map(item => resource(item, id)).join("")}</div>`;
@@ -254,26 +196,22 @@ function resource(block, id) {
       return specimen(block);
     case "comparison":
       return comparison(block);
-    // Program databases drawn on the floor plan their routes cross: Evolve a Program's MAP-Elites grid.
-    case "floor":
-      return floor(block);
-    // A list of terms may open with a paragraph that says what they have in common, as Code Mode's sources do. A term
+    // A list of terms may open with a paragraph that says what they have in common, as Durable Execution's do. A term
     // is a row's name and its meaning a value: "Name: detail" and a leading bold span part as they do in a table.
+    // Beside a table, its terms take the table's share for their names, so the meanings start where its values do.
     case "terms":
       return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>
-        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="lead-figure"><dl>${block.items.map(([term, meaning]) =>
+        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="lead-figure"><dl${
+          share ? ` style="--name-share: ${share}%"` : ""}>${block.items.map(([term, meaning]) =>
           `<div><dt>${rowName(term)}</dt><dd>${cellText(meaning)}</dd></div>`).join("")}</dl></div></section>`;
     // A diagram may say under it what it draws otherwise than its example runs, as Retries does its attempts' lengths.
     case "diagram":
       return block.disclosure
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
         : lessonDiagramMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
-    // The lesson's parts, with the state each holds, played as a flow figure.
+    // The lesson's parts, with the state each holds, played as a flow figure, and a note under it as a diagram has.
     case "flow":
-      return flowMarkup(id);
-    // A schedule the reader sets: Agent Swarm's six items run with any max_running from one to six.
-    case "slots":
-      return swarmSlotsMarkup();
+      return flowMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
@@ -281,16 +219,23 @@ function resource(block, id) {
     case "sketch":
       return sketchMarkup(block);
     // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends. Their sizes are
-    // the book's, not an example's, and the `note` under them says so.
+    // the book's, not an example's, and the `note` under them says so. `text` is a paragraph or a list of them.
     case "context":
       return `<section class="resource-context"><h2>${emphasis(block.title)}</h2>
-        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}${requestBars(block.groups, block.legend)}${
-        block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
+        ${[block.text ?? []].flat().map((one) => `<p>${emphasis(one)}</p>`).join("")}${
+        requestBars(block.groups, block.legend)}${block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
   }
 }
 
-export function lessonResourcesMarkup(lesson) {
-  return `<div class="lesson-resources">${lesson.resources.map(block => resource(block, lesson.id)).join("")}</div>`;
+// A lesson's resources stand in its figure's place, in their order. A block with `"place": "end"` stands at the
+// lesson's end instead, after its idea to keep, as Isolation Levels' key does (`lessonResourcesMarkup(lesson, "end")`).
+export function lessonResourcesMarkup(lesson, place = null) {
+  // A list of terms just before or after a table lines its meanings up with the table's values.
+  const blocks = lesson.resources.filter((block) => (block.place ?? null) === place);
+  if (!blocks.length) return "";
+  const beside = (at) => [blocks[at - 1], blocks[at + 1]].find((other) => other?.kind === "comparison");
+  return `<div class="lesson-resources${place ? ` is-${place}` : ""}">${blocks.map((block, at) => resource(block,
+    lesson.id, block.kind === "terms" && beside(at) ? nameShare(beside(at)) : 0)).join("")}</div>`;
 }
 
 export function mountLessonResources(root, id) {
@@ -299,8 +244,8 @@ export function mountLessonResources(root, id) {
   const diagram = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
   const flow = primary.querySelector(".flow") ? mountFlow(primary, id) : null;
   let replayed = null;
-  mountSwarmSlots(primary);
   mountSearchDemo(primary);
+  const sketches = mountSketches(primary);
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;
@@ -320,5 +265,5 @@ export function mountLessonResources(root, id) {
     if (open) mountPlayer(trace);
     else stopPlayer();
   });
-  return () => { diagram?.(); flow?.(); replayed?.(); };
+  return () => { diagram?.(); flow?.(); replayed?.(); sketches(); };
 }

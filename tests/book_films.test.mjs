@@ -15,8 +15,23 @@ function settingsOf(spec) {
   );
 }
 
-test("a chip names you and the model by the role of their messages, and the loop as the app", () => {
-  assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.loop], ["user", "assistant", "tool", "app"]);
+test("a chip names you and the model by the role of their messages, and the app and the loop as themselves", () => {
+  assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.app, ACTORS.loop],
+    ["user", "assistant", "tool", "app", "loop"]);
+});
+
+// The loop's chip names the runtime's Loop and the app's names the reader's own code: a row is the one or the other,
+// so the films whose rows are the runtime's requests never say app, and the films that play an example's own code do.
+test("a row of the app's own code says app, and a model request the loop sends says loop", () => {
+  const said = (id, start) => events(id).events.filter((e) => e.label.startsWith(start))
+    .map((e) => e.tag || ACTORS[e.actor]);
+  for (const [id, start] of [["retries", "request #"], ["caching", "request "], ["loop", "request #"]])
+    assert.ok(said(id, start).length && said(id, start).every((chip) => chip === "loop"), id);
+  const app = [["messages", "chat("], ["messages", "messages.append"], ["system", "chat("], ["indexes", "cut "]];
+  for (const [id, start] of app)
+    assert.ok(said(id, start).length && said(id, start).every((chip) => chip === "app"), `${id}: ${start}`);
+  // The contexts are asked for by the runtime's contextualize, not by the loop or the example's own lines.
+  assert.deepEqual(said("indexes", "12 requests"), ["runtime"]);
 });
 
 test("a film's code box names the file and the lines that hold its code, says the code is an outline, or says what it holds", async () => {
@@ -47,8 +62,19 @@ test("a film's code box names the file and the lines that hold its code, says th
   assert.deepEqual([films.messages.source, films.messages.lines], ["examples/66_message_history.py", [32, 46]]);
   const loop = events("loop");
   assert.equal(loop.code[0], "for turn in range(max_turns):");
-  assert.match(loop.phases.at(-1).takeaway, /3 requests: max_turns only caps the count, and the replies decide it\./);
-  assert.match(events("loop", { task: "hello" }).phases.at(-1).takeaway, /1 request: max_turns only caps the count/);
+  // It says in a clause what max_turns is, since the film plays before the section that tells it.
+  assert.match(loop.phases.at(-1).takeaway, /The run took 3 requests; max_turns, the most it may send, is only a cap\./);
+  assert.match(events("loop", { task: "hello" }).phases.at(-1).takeaway, /The run took 1 request; max_turns/);
+  // Each step has a sentence of its own: the last result of a batch makes it whole, and request #2 counts what it
+  // carries, the one earlier reply and its two results.
+  const note = (label) => loop.events.find((event) => event.label.startsWith(label)).note;
+  assert.match(note("add(2, 3)"), /The result waits with the reply until the whole batch/);
+  assert.match(note("add(4, 5)"), /With this result the batch is whole: the reply and both results\.$/);
+  assert.match(note("add(5, 9)"), /Its one result completes the batch/);
+  assert.match(note("request #2"), /also carries the first reply and its two results\.$/);
+  assert.match(note("request #3"), /also carries both earlier replies and their three results\.$/);
+  for (const [at, event] of loop.events.entries())
+    assert.notEqual(event.note, loop.events[at - 1]?.note, `${event.label}: a note of its own`);
   const card = curriculum.lessons.find((lesson) => lesson.id === "loop").codeSteps["Request 3 · the answer"];
   assert.equal(card[0], "for turn in range(1, self.max_turns + 1):");
 });

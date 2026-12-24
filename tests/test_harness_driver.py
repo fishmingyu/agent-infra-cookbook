@@ -15,7 +15,7 @@ import time
 import pytest
 
 from agent.ext.orchestration import harness as driver
-from agent.ext.orchestration.harness import (ClaudeCode, Codex, Cookbook, Event, Gemini, Scripted, Turn, Worker,
+from agent.ext.orchestration.harness import (Antigravity, ClaudeCode, Codex, Cookbook, Event, Scripted, Turn, Worker,
                                              drive, read_turns)
 from examples._offline import session_chat
 from test_cli import streamed
@@ -371,48 +371,68 @@ def test_the_cookbook_adapter_starts_this_package_and_reads_the_events_of_its_co
         ("failed", "HTTP 502"), ("failed", ""), ("other", ""), ("session", "")]
 
 
-def test_gemini_events_give_a_turn_whose_text_is_joined_from_its_pieces(tmp_path):
-    # Shapes of the event types in gemini-cli's source and its test fixtures at commit 8ba1fdb; no turn was run.
-    def piece(text):
-        return {"type": "message", "role": "assistant", "content": text, "delta": True}
-    init = {"type": "init", "session_id": "$session", "model": "gemini-3-pro"}
-    asked = {"type": "message", "role": "user", "content": "$prompt"}
-    done = [init, asked, piece("I will run "), piece("the tests."),
-            {"type": "tool_use", "tool_name": "run_shell_command", "tool_id": "t1", "parameters": {}},
-            {"type": "tool_result", "tool_id": "t1", "status": "success", "output": "12 passed"},
-            piece("All 12 "), piece("tests pass."), {"type": "result", "status": "success", "stats": {}}]
-    refused = [init, piece("I cannot"), {"type": "error", "severity": "error", "message": "quota"},
-               {"type": "result", "status": "error", "error": {"type": "Error", "message": "quota exceeded"}}]
-    harness, repo = scripted(tmp_path, done, refused, [init, {"type": "result", "status": "success"}],
-                             [init, piece("Half a "), {"exit": 3}],
-                             [init, piece("Whole."), {"type": "result", "status": "success"}], like=Gemini())
-    heard = []
-    first = drive(harness, "run the tests", cwd=repo, on_event=heard.append)
-    second = drive(harness, "again", cwd=repo, resume=first.session_id)
-    third = drive(harness, "again", cwd=repo, resume=first.session_id)
-    cut = drive(harness, "again", cwd=repo, resume=first.session_id)
-    after = drive(harness, "again", cwd=repo, resume=first.session_id)
+def step(index, step_type, state="DONE", **fields):
+    return {"event": "step_update", "step_update": {"conversation_id": "$session", "step_index": index, "state": state,
+                                                    "step_type": step_type, **fields}}
 
-    assert [(event.kind, event.text) for event in heard] == [
-        ("session", "session-1"), ("other", ""), ("other", ""), ("other", ""), ("message", "I will run the tests."),
-        ("tool", "run_shell_command"), ("other", ""), ("other", ""), ("other", ""),
-        ("message", "All 12 tests pass."), ("done", "All 12 tests pass.")]
-    assert (first.status, first.answer) == ("completed", "All 12 tests pass.")
+
+def ended(**fields):
+    return {"event": "result", "result": {"conversation_id": "$session", "response": "", "num_turns": 1,
+                                          "usage": {"input_tokens": 9, "output_tokens": 1}, **fields}}
+
+
+def test_antigravity_events_give_one_message_for_each_response_and_one_tool_event_for_each_call(tmp_path):
+    # The shapes agy 1.5.28 printed on 2026-12-13.
+    init = {"event": "init", "conversation_id": "$session", "init": {"permission_mode": "request-review"}}
+    call = {"tool_name": "run_command", "tool_info": {"name": "run_command"}}
+    done = [init, step(0, "user_input"), step(1, "agent_response"), step(2, "tool", "ACTIVE", **call),
+            step(2, "tool", **call), step(3, "agent_response", "ACTIVE", text_delta="All 12 "),
+            step(3, "agent_response", "ACTIVE", text_delta="tests pass."), step(3, "agent_response", text_delta="\n"),
+            ended(status="SUCCESS", response="All 12 tests pass.\n")]
+    refused = [init, ended(status="ERROR", error="quota exceeded"), {"exit": 1}]
+    cut = [init, step(1, "agent_response", "ACTIVE", text_delta="Half a "), {"exit": 3}]
+    whole = [init, step(1, "user_input"), step(2, "tool", "ACTIVE", **call), step(2, "tool", **call),
+             step(3, "agent_response", text_delta="Whole."), ended(status="SUCCESS", response="Whole.")]
+    harness, repo = scripted(tmp_path, done, refused, cut, whole, like=Antigravity())
+    heard, later = [], []
+    first = drive(harness, "run the tests", cwd=repo, on_event=heard.append)
+    second, third = (drive(harness, "again", cwd=repo, resume=first.session_id) for _ in range(2))
+    fourth = drive(harness, "again", cwd=repo, resume=first.session_id, on_event=later.append)
+
+    assert [(event.kind, event.text) for event in heard if event.kind != "other"] == [
+        ("session", "session-1"), ("tool", "run_command"), ("message", "All 12 tests pass.\n"),
+        ("done", "All 12 tests pass.\n")]
+    assert (first.status, first.answer, first.usage) == ("completed", "All 12 tests pass.\n", None)
     assert (second.status, second.answer, second.error) == ("failed", None, "quota exceeded")
-    assert (third.status, third.answer) == ("completed", None)
-    assert (cut.status, after.status, after.answer) == ("exited", "completed", "Whole.")  # no piece is left over
-    stale = Gemini()
-    stale.parse(piece("Left by a turn that printed no result."))
-    stale.argv()  # the next turn's command line
-    assert [(event.kind, event.text) for event in stale.parse({"type": "result", "status": "success"})] == [
-        ("done", "")]
-    assert Gemini().argv() == ["gemini", "--output-format", "stream-json"]
-    assert Gemini(args=["--approval-mode", "yolo"]).argv("7f3a") == [
-        "gemini", "--output-format", "stream-json", "--resume", "7f3a", "--approval-mode", "yolo"]
-    assert [event.kind for line in ({"type": "tool_use"}, {"type": "message", "role": "assistant", "content": 3},
-                                    {"type": "result", "status": "error", "error": "text"}, {"type": "result"},
-                                    {"type": "result", "status": "cancelled"})
-            for event in Gemini().parse(line)] == ["other", "other", "failed", "failed", "failed"]
+    assert third.status == "exited"
+    # A new turn starts afresh: its step 2 is a call of its own, and no piece of the cut turn is left over.
+    assert [(event.kind, event.text) for event in later if event.kind in ("tool", "message")] == [
+        ("tool", "run_command"), ("message", "Whole.")]
+    assert fourth.answer == "Whole."
+
+
+def test_antigravity_turn_that_ends_on_a_denied_action_failed_though_the_cli_says_success(tmp_path):
+    init = {"event": "init", "conversation_id": "$session", "init": {}}
+    denied = [{"action": "command", "display_name": "Bash"}, {"action": "write_file", "display_name": "Edit"}]
+    harness, repo = scripted(tmp_path, [init, ended(status="SUCCESS", denied_actions=denied)],
+                             [init, ended(status="SUCCESS", response="I may not write there.", denied_actions=denied)],
+                             like=Antigravity())
+    silent = drive(harness, "write it", cwd=repo)
+    told = drive(harness, "write it", cwd=repo, resume=silent.session_id)
+
+    assert (silent.status, silent.error, silent.exit_code) == ("failed", "denied: command, write_file", 0)
+    assert (told.status, told.answer) == ("completed", "I may not write there.")  # the model saw it and answered
+
+
+def test_antigravity_command_lines_and_events_of_another_shape():
+    assert Antigravity().argv() == ["agy", "--output-format", "stream-json"]
+    assert Antigravity(args=["--mode", "plan"]).argv("7f3a") == [
+        "agy", "--output-format", "stream-json", "--conversation", "7f3a", "--mode", "plan"]
+    odd = [{"type": "init"}, {"event": 3}, {"event": "step_update", "step_update": "text"},
+           step(1, "tool", tool_name=3), step(1, "agent_response", text_delta=3), {"event": "result"},
+           ended(status="CANCELLED"), ended(status="SUCCESS", denied_actions=["text"])]
+    assert [event.kind for line in odd for event in Antigravity().parse(line)] == [
+        "other", "other", "other", "other", "other", "failed", "failed", "failed"]
 
 
 @pytest.fixture

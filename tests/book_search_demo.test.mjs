@@ -60,7 +60,7 @@ test("the sentence under the demo gives the answer's rank, or says it cannot be 
   }
   // A question of the reader's own: the index's best chunk, or that nothing scores.
   assert.match(explain("bm25", "train class"), /^BM25 ranks handbook\.md:2 \*\*1st\*\*/);
-  assert.match(explain("bm25", "taxi airport"), /no chunk holds \*\*a word\*\*/);
+  assert.match(explain("bm25", "taxi airport"), /no passage holds \*\*a word\*\*/);
 });
 
 test("the demo draws every chunk once, the four indexes and the five questions, and names its stages for the code", () => {

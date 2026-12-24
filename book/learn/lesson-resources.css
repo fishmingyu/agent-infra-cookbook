@@ -5,6 +5,9 @@
   margin: 16px 0 32px;
 }
 .lesson-resources > *, .resource-pair > * { min-width: 0; }
+/* The grid's gap spaces what it holds, so a played figure among them keeps no margin of its own, and the last one
+   stands 32 over the Code card as any figure does. */
+.lesson-resources > .walkthrough, .lesson-resources > .figure-block > .walkthrough { margin-block: 0; }
 /* A line under a figure is plain muted text, half the resources' gap under the figure it speaks of. */
 .resource-note { max-width: var(--measure); margin: -14px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
 .lesson-resources .lesson-diagram { margin: 0; }
@@ -141,7 +144,7 @@
 /* A list of terms has a table's rhythm: a term and its meaning side by side, 14 over and under, 24 apart. */
 .resource-terms dl > div {
   display: grid;
-  grid-template-columns: minmax(130px, 24%) minmax(0, 1fr);
+  grid-template-columns: minmax(130px, var(--name-share, 24%)) minmax(0, 1fr);
   align-items: start;
   gap: 24px;
   padding: 14px 0;
@@ -152,8 +155,8 @@
 .resource-terms .lead-figure { padding: 0; border-block: 1px solid var(--line); overflow: visible; }
 .resource-terms dt { font-weight: 600; overflow-wrap: anywhere; }
 .resource-terms dd { margin: 0; overflow-wrap: anywhere; }
-/* The paragraph a list of terms may open with is set as a lead-in's text, 14 over its rules. */
-.resource-terms > p {
+/* The paragraph a list of terms or a specimen may open with is set as a lead-in's text, 14 over its rules. */
+:is(.resource-terms, .resource-specimen) > p {
   max-width: var(--measure); margin: 0 0 14px; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
 }
 .resource-pair {
@@ -162,6 +165,13 @@
   gap: 24px;
 }
 .resource-pair .resource-terms dl > div { grid-template-columns: minmax(80px, 34%) minmax(0, 1fr); gap: 20px; }
+/* Beside a table with column names, a list of terms starts at the table's first row: its top rule stands level with
+   the rule under the names, and the two halves' rows start on one line. */
+@container (min-width: 711px) {
+  .resource-pair:has(thead) > .resource-terms .lead-figure {
+    margin-top: calc(var(--text-sm) * 1.55 + 10px); border-top-color: var(--line-strong);
+  }
+}
 .resource-replay > summary { width: fit-content; color: var(--accent-ink); cursor: pointer; }
 .resource-replay[open] > summary { margin-bottom: 12px; }
 
@@ -187,6 +197,8 @@
   max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
 }
 .resource-context .sf-legend { padding-left: 166px; }
+/* Under groups whose names take the wider column (lead-ins.css), the key starts where their bars do. */
+.resource-context .sf-groups:has(.sf-bar.is-open) + .sf-legend { padding-left: 192px; }
 /* What the sizes are, under the requests: a note, quieter than the text over them. */
 .resource-context > p.lead-note { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--faint); }
 @container (max-width: 560px) {
@@ -196,7 +208,7 @@
   .resource-context .sf-bar-label { grid-area: label; }
   .resource-context .sf-bar { grid-area: bar; }
   .resource-context .sf-bar-note { grid-area: note; }
-  .resource-context .sf-legend { padding-left: 0; }
+  .resource-context .sf-legend, .resource-context .sf-groups:has(.sf-bar.is-open) + .sf-legend { padding-left: 0; }
 }
 /* A paper a table or a list of terms names is a link, as in a lesson's text. */
 :is(.resource-table, .resource-terms) a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -282,52 +294,3 @@
   .sd-track i, .sd-w, .sd-rank, .sd-chunk, .sd-context { transition: none; }
 }
 
-/* Program databases on the floor plan their routes cross (Evolve a Program): two still pictures set against each
-   other, each under a short name with no frame and one line between them (DESIGN.md), one under the other on a phone.
-   A square is the sunken ground, a wall the strong line's color, an end the accent with its count in the accent's
-   ink, the grid's blocks dashed and the route that arrived in the accent. A plan is never drawn narrower than 260px,
-   so its 13-unit words stay 13px or more. */
-.resource-floor { display: grid; gap: 14px; }
-.resource-floor > p { max-width: var(--measure); margin: 0; }
-.floor-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.floor-panel { margin: 0; padding: 4px 24px 8px 0; }
-.floor-panel + .floor-panel { padding-inline-start: 24px; border-inline-start: 1px solid var(--line); }
-.floor-panel figcaption { margin: 0 0 10px; color: var(--muted); font: 600 var(--text-xs) / 1.4 var(--sans); }
-.floor-plan { display: block; width: 100%; max-width: 360px; height: auto; }
-.floor-square { fill: var(--sunken); stroke: var(--surface); stroke-width: 2; }
-.floor-square.is-wall { fill: var(--line-strong); }
-.floor-name { fill: var(--muted); font: 600 13px var(--sans); }
-.floor-end { fill: var(--accent); }
-.floor-count { fill: var(--on-accent); font: 600 13px var(--sans); text-anchor: middle; }
-.floor-block { stroke: var(--wire); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.floor-route { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
-  opacity: 0.55; }
-.floor-turn { fill: var(--accent); }
-.floor-legend { max-width: var(--measure); margin: 0; color: var(--muted); font-size: var(--text-sm); }
-/* The feature map: the floor's blocks as a table of their own, each its elite's id and score over the ones it
-   replaced, struck out and muted; the ids on the line to the route that arrived take the accent. */
-.feature-map {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  gap: 3px;
-  max-width: 360px;
-}
-.feature-cell {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 2px;
-  min-height: 72px;
-  padding: 8px 4px;
-  background: var(--sunken);
-  font: 400 var(--text-xs) / 1.3 var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-.feature-cell b { color: var(--ink); font-weight: 600; font-size: var(--text-sm); }
-.feature-cell s { color: var(--faint); }
-.feature-cell .is-line { color: var(--accent-ink); }
-/* Stacked on a phone, the line between the plans lies across, above the second. */
-@media (max-width: 600px) {
-  .floor-panel { padding: 4px 0 8px; }
-  .floor-panel + .floor-panel { padding: 16px 0 8px; border-inline-start: 0; border-top: 1px solid var(--line); }
-}

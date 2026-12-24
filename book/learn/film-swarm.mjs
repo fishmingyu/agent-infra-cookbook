@@ -24,8 +24,7 @@ export const ITEMS = [
 export const ANSWER = 2; // the parent reads the table and answers
 export const REQUESTS = 2; // every clerk makes two requests; the hardware clerk ran out of turns at its second
 
-// The schedule run_swarm keeps with `maxRunning` slots, which this film, the lesson's diagram and its knob
-// (swarm-slots.mjs) all draw. Items start in item order while a slot is free, and the next item waiting takes the slot
+// The schedule run_swarm keeps with `maxRunning` slots, which this film draws. Items start in item order while a slot is free, and the next item waiting takes the slot
 // of the clerk that stops first; on a tie, the lower slot. Each lane is an item's slot, start and end; `table` is when
 // the last clerk stops and the table is complete, `answer` when the parent has read it.
 export function swarmSchedule(maxRunning) {
@@ -110,7 +109,7 @@ function swarmFilm({ maxRunning = 3 } = {}) {
   };
 
   f.phase("You ask", "Six categories, one job each, and no job needs another’s answer.");
-  f.event("you", "Total our July expenses by category.", "One question over six independent piles of receipts.", { seen: true });
+  f.event("you", "Total our July expenses by category.", "One question over six independent categories of receipts.", { seen: true });
   requests += 1;
   f.event("loop", "request #1 → parent · run_swarm offered", "The parent model writes the task once and lists the items.");
   f.event("model", 'tool_calls · run_swarm("clerk", task, 6 items)', "One call. The task holds {item} once, where each category goes.", {

@@ -1,6 +1,6 @@
-"""Phase 1, offline: the model keeps no history, so the program sends the conversation again with every request.
+"""Phase 1, offline: the model keeps no history, so the app sends the conversation again with every request.
 
-The program keeps the conversation in a list, `messages`, and sends it whole with the second question; then it
+The app keeps the conversation in a list, `messages`, and sends it whole with the second question; then it
 runs the same two turns sending only the last message, as a bug might. A scripted model answers from what each
 request carries, and finds the name only in the request that holds it.
 """

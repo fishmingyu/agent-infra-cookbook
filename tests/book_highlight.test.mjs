@@ -65,10 +65,8 @@ test("a line of code that wraps hangs two places in from its own start, never at
   assert.equal(hangStyle("      }"), ' style="--hang:6"');
   // The stylesheet takes the indent and two places more as the line's left padding, and pulls its first line back.
   const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
-  assert.match(css, /\.code-hang, \.tw-code-line, \.so-tool-json-line \{\n {2}--hang-at: calc\(\(var\(--hang, 0\) \+ 2\) \* 1ch\);\n {2}text-indent: calc\(-1 \* var\(--hang-at\)\);/);
+  assert.match(css, /\.code-hang, \.so-tool-json-line \{\n {2}--hang-at: calc\(\(var\(--hang, 0\) \+ 2\) \* 1ch\);\n {2}text-indent: calc\(-1 \* var\(--hang-at\)\);/);
   assert.match(css, /\.code-hang \{ display: block; padding-left: var\(--hang-at\); white-space: pre-wrap; \}/);
-  const walkthrough = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
-  assert.match(walkthrough, /\.tw-code-line \{ display: block; padding-left: var\(--hang-at\);/);
   const output = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
   assert.match(output, /\.so-tool-json-line \{[^}]*padding: 0 12px 0 calc\(12px \+ var\(--hang-at\)\);/);
 });

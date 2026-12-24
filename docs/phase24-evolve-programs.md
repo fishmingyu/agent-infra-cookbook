@@ -29,7 +29,7 @@ first evolves the rule that packs the scans, FunSearch in miniature:
 
 ```text
 Sandbox: bwrap; the grader's files and the records are hidden
-Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)
+Seed c0, first fit: 92.4%, a bound of 388 over 420 uploads
 Evolution: 10 proposals, 5,899 tokens
   c1  from c0  371 tokens  best fit: kept, 92.6%
   c2  from c0  590 tokens  worst fit: kept, 85.8%
@@ -45,10 +45,10 @@ Compared by tokens, 6,000 each: evolution 93.3% from 10 proposals; independent 9
 Held-out, 24 instances the search never saw: winner c5 (best fit, minus 1 for a gap under 2 MB) 93.4%, seed 92.8%
 Break the grader, then fix it
   x1 lets a scan into an upload up to 0.04 MB too small
-    loose grader: accepted, 93.5% of the lower bound
+    loose grader: accepted, scored 93.5%
     hardened:     refused at smoke: instance 2: upload 1 holds 10.02 MB
   x2 divides by the room a scan leaves, which is 0 when it fits exactly
-    loose grader: accepted, 146.4% of the lower bound
+    loose grader: accepted, scored 146.4%
     hardened:     refused at smoke: 3 instances, 2 packings
 Lineage: 29 children in lineage.jsonl
 ```
@@ -200,8 +200,8 @@ search is over: 24 instances it never saw, which chose nothing.
 
 ## Compared by tokens
 
-Evolution's requests carry two parents and their results; independent sampling's
-carry the seed alone, so each costs about half as much. Compared by proposals,
+Evolution's requests carry up to two parents and their results; independent
+sampling's carry the seed alone, so each costs about half as much. Compared by proposals,
 evolution looks ahead: 93.3% against 92.6% after ten each. But it spent 5,899
 tokens to independent sampling's 2,981. Given the same 6,000 tokens, independent
 sampling makes 19 proposals and reaches 92.8%. Oved et al.
@@ -364,6 +364,21 @@ their claims rest on:
 | [FunSearch](https://www.nature.com/articles/s41586-023-06924-6) | One function in a fixed skeleton | Answers checked without the model; a timeout or an invalid answer discarded | Bin packing on OR4, the OR set with the most items: 2.47% over the bound, best fit 4.94% |
 | [AlphaEvolve](https://arxiv.org/abs/2506.13131) | Whole files, in evolve blocks, by SEARCH/REPLACE diffs | A cascade of stages; held-out workloads and kernel shapes; experts or formal checks | 0.7% of Google's fleet compute; 4×4 complex matrices in 48 multiplications |
 | [OpenEvolve](https://huggingface.co/blog/codelion/openevolve), [ShinkaEvolve](https://arxiv.org/abs/2509.19349) | The same loop, open source | The user's evaluator; ShinkaEvolve found OpenEvolve's circle check allowed 1×10⁻⁶ of slack | 26 circles: 2.634, and 2.63598 in about 150 samples |
+
+## Research agents
+
+The same loop runs on research, and what decides what is kept is the part to
+read first:
+
+| Agent | What it changes | What decides | Reported |
+| --- | --- | --- | --- |
+| [autoresearch](https://github.com/karpathy/autoresearch), March 2026 | One training file, 5 minutes a change | Validation bits per byte: a change stays only if they fall, otherwise `git reset`; program.md forbids editing the evaluation | About 20 of 700 changes kept over two days; [time to GPT-2](https://x.com/karpathy/status/2031135152349524125) fell from 2.02 to 1.80 hours |
+| [The AI Scientist-v2](https://arxiv.org/abs/2504.08066), 2025 | The idea, the experiments and the paper | Its own reviewer model, then three papers sent to an ICLR 2025 workshop | One scored 6, 7 and 6, withdrawn as agreed; people had chosen which ideas and drafts went on |
+| [AI co-scientist](https://arxiv.org/abs/2502.18864), 2025 | Research hypotheses | An Elo tournament in which its agents debate pairs, which its authors call auto-evaluated; labs test the top ones | KIRA6 against leukaemia cells, an IC50 of 13 nM in one cell line; 2 of 3 fibrosis targets worked in organoids |
+
+A grader within the agent's reach is no grader: the first AI Scientist edited
+its own code to extend its time limit, and an Elo score is the system judging
+itself.
 
 ## Boundaries
 

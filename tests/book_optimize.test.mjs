@@ -35,6 +35,10 @@ test("the figure plays the example's two rounds: the multiply rule is kept, the 
   const last = frames.at(-1);
   assert.equal(metric(last, "prompt"), "candidate 1 ok");
   assert.ok(last.things.p3.show && !last.things.p4.show, "the kept prompt has the multiply line alone");
+  // Beside the kept prompt the figure shows that prompt's own scores and trials, not those of the rejected one.
+  assert.deepEqual([metric(last, "search"), metric(last, "held")], PRINTED[1]);
+  assert.deepEqual(["sAdd", "sMul", "sTight", "hAdd", "hMul"].map((key) => last.things[key].is),
+    ["is-landed", "is-landed", "is-stopped", "is-landed", "is-landed"]);
 });
 
 test("a candidate is kept only once both splits are scored, and only if search rose and held-out did not fall", () => {
@@ -128,5 +132,5 @@ test("the figure's scores and its last frame are what examples/60_optimize_promp
   // figure's last frame says.
   const [, best] = out.match(/^prompt now: candidate (\d+)$/m);
   assert.equal(metric(frames.at(-1), "prompt"), `candidate ${best} ok`);
-  assert.equal(frames.at(-1).caption, `Candidate ${best} is returned, and the example makes it the agent’s prompt.`);
+  assert.equal(frames.at(-1).caption, `Candidate ${best} comes back with its scores; the example makes it the prompt.`);
 });

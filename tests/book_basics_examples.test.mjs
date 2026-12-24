@@ -1,7 +1,8 @@
 // The first stage's lessons show what their examples print. Each example runs here for real, offline, and what it
-// prints is held against the page: the Message History and System Prompt films against examples 66 and 47, the Tools
-// walkthrough against example 03, the Agent Loop film against example 04, the Streaming panel against example 67,
-// and the Retries figure against example 54.
+// prints is held against the page: the Message History and System Prompt figures, and the films their Run traces
+// play, against examples 66 and 47, the Tools & Execution figure against example 03, the Agent Loop figure and film
+// against example 04, the Streaming figure against example 67's own data: lines, and the Retries figure against
+// example 54.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -9,10 +10,9 @@ import test from "node:test";
 import { ANSWERS } from "../book/learn/film-retries.mjs";
 import { TASKS } from "../book/learn/film-loop.mjs";
 import { leadIn } from "../book/learn/lead-ins.mjs";
+import { flowMarkup, flowStages, flowState, HISTORY_RUN, LOOP_RUN, LOOP_STEPS, STREAM_RUN, SYSTEM_RUN, TOOLS_RUN }
+  from "../book/learn/flow.mjs";
 import { events } from "../book/learn/films.mjs";
-import { readSSE } from "../book/learn/request-model.mjs";
-import { replay } from "../book/learn/stream-replay.mjs";
-import { CALL, DEFINITIONS, MESSAGES, toolsStep } from "../book/learn/tools-walkthrough.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -33,6 +33,40 @@ const field = (lines, name) => lines.filter((line) => line.startsWith(`${name}:`
 const quoted = (label) => JSON.parse(label.split("\n")[0].replace(/^content: /, ""));
 const roles = (segments) => segments.map((segment) => ({ you: "user", model: "assistant", runtime: "system" })[segment.actor]);
 
+// A flow figure's rows as its markup draws them: each row's role or name, its lines as written before they were
+// wrapped (a piece indented two places goes on the line before it), what Streaming's Model Client has, and its tag.
+const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+const decode = (text) => text.replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity);
+const unwrap = (pieces) => pieces.reduce((lines, piece) => (piece.startsWith("  ") && lines.length
+  ? [...lines.slice(0, -1), `${lines.at(-1)} ${piece.slice(2)}`] : [...lines, piece]), []);
+const column = (row, name) => unwrap([...(row.split(`class="${name}">`)[1] ?? "").split("</span></span>")[0]
+  .matchAll(/<span(?: class="is-added")?>([^<]*)/g)].map(([, line]) => decode(line)));
+function figureRows(id) {
+  const html = flowMarkup(id);
+  const rows = {};
+  for (const [, key, row] of html.matchAll(/data-thing="(\w+)">([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g)) {
+    rows[key] = { said: row.match(/class="player-chip[^"]*">([^<]*)</)?.[1] ?? decode(row.match(/class="flow-source">([^<]*)</)?.[1] ?? ""),
+      lines: column(row, "flow-said-lines"), has: column(row, "flow-has"),
+      tag: decode(row.match(/class="flow-tag">([^<]*)</)?.[1] ?? ""), kind: row.match(/^<div class="([^"]+)"/)[1] };
+  }
+  const panels = [...html.matchAll(/data-part="(detail\w+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g)]
+    .map(([, part, ...box]) => [part, box.map(Number)]);
+  return { rows, panels };
+}
+// Every frame of a figure, by its stage's name: what each panel shows, top to bottom, and the state itself.
+function figureFrames(id) {
+  const { rows, panels } = figureRows(id);
+  return flowStages(id).flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) => {
+    const state = flowState(id, s, f);
+    const shown = Object.entries(state.things).filter(([, thing]) => thing.show)
+      .sort(([, a], [, b]) => a.at[1] - b.at[1]);
+    const holds = Object.fromEntries(panels.map(([part, [x, y, w, h]]) => [part, shown
+      .filter(([, { at: [px, py] }]) => px >= x && px <= x + w && py >= y && py <= y + h).map(([key]) => key)]));
+    return { stage: stage.name, state, holds };
+  }));
+}
+const ended = (frames, stage) => frames.filter((frame) => frame.stage === stage).at(-1);
+
 test("Message History plays what example 66 prints, with and without the history", { skip: missing }, () => {
   assert.equal(lesson("messages").example, "uv run python -m examples.66_message_history");
   const [withHistory, without] = run({ lesson: "messages" }).split("---- send history: no ----").map((part) => part.split("\n"));
@@ -51,6 +85,36 @@ test("Message History plays what example 66 prints, with and without the history
   }
 });
 
+test("Message History's figure is example 66's two runs: the whole history sent, then the last message only",
+  { skip: missing }, () => {
+  const [withHistory, without] = run({ lesson: "messages" }).split("---- send history: no ----").map((part) => part.split("\n"));
+  const [said, answered, blind] = [field(withHistory, "user"), field(withHistory, "assistant"), field(without, "assistant")];
+  assert.deepEqual(HISTORY_RUN, { intro: said[0], hello: answered[0], ask: said[1], answer: answered[1], blind: blind[1] });
+  assert.equal(blind[0], answered[0]);
+  // What each request carries is Context's rows when the request goes, and Session's rows are the list the app keeps.
+  const { rows } = figureRows("messages");
+  const frames = figureFrames("messages");
+  const carried = (frame) => frame.holds.detailContext.map((key) => rows[key].said).join(", ");
+  const kept = (frame) => frame.holds.detailSession.map((key) => rows[key].said).join(", ");
+  const text = (frame, panel) => frame.holds[panel].map((key) => rows[key].lines.join(" "));
+  const [first, second, last] = ["Request 1", "Request 2", "Last message only"].map((stage) => ended(frames, stage));
+  assert.equal(carried(first), field(withHistory, "request 1")[0]);
+  assert.equal(carried(second), field(withHistory, "request 2")[0]);
+  assert.deepEqual(text(second, "detailContext"), [said[0], answered[0], said[1]]);
+  assert.equal(kept(second), field(withHistory, "list")[0]);
+  assert.deepEqual(text(second, "detailSession"), [said[0], answered[0], said[1], answered[1]]);
+  // Without the history request 2 carries the question alone; the two it leaves out stand marked in Session.
+  assert.equal(carried(last), field(without, "request 2")[0]);
+  assert.deepEqual(text(last, "detailContext"), [without[without.indexOf(without.find((l) => l.startsWith("request 2"))) - 1]
+    .replace(/^user:\s+/, "")]);
+  assert.equal(kept(last), field(without, "list")[0]);
+  assert.deepEqual(text(last, "detailSession"), [said[0], answered[0], said[1], blind[1]]);
+  assert.deepEqual(last.holds.detailSession.filter((key) => rows[key].tag === "not sent"), ["sIntroOut", "sHelloOut"]);
+  // The run without history builds request 2 as the example does.
+  assert.match(readFileSync(new URL("examples/66_message_history.py", root), "utf8"), /messages\[-1:\]/);
+  assert.ok(frames.some((frame) => frame.state.caption.includes("messages[-1:]")));
+});
+
 test("System Prompt plays what example 47 prints: the rule and the project's file, in front of every request, never stored",
   { skip: missing }, () => {
   const printed = run({ lesson: "system" }).trimEnd().split("\n");
@@ -64,35 +128,69 @@ test("System Prompt plays what example 47 prints: the rule and the project's fil
   assert.equal(field(printed, "session")[0], roles(film.at(-1).bars.kept).join(", "));
 });
 
-test("The Tools walkthrough plays example 03: its tools, its message, the call and the tool message", { skip: missing }, () => {
+test("System Prompt's figure puts example 47's rule and AGENTS.md in front of each request, under the file's heading",
+  { skip: missing }, () => {
+  const printed = run({ lesson: "system" }).trimEnd().split("\n");
+  const [said, answered] = [field(printed, "user"), field(printed, "assistant")];
+  assert.deepEqual([SYSTEM_RUN.rule], field(printed, "system"));
+  assert.deepEqual([SYSTEM_RUN.project], field(printed, "AGENTS.md"));
+  assert.deepEqual(SYSTEM_RUN.turns, said.map((question, n) => [question, answered[n]]));
+  // The system message is the one join_project_instructions makes of the two.
+  const joined = python(["-c", "from agent.runtime import join_project_instructions as j; "
+    + `print(j(${JSON.stringify(SYSTEM_RUN.rule)}, ${JSON.stringify(SYSTEM_RUN.project)}))`]).trimEnd();
+  const { rows } = figureRows("system");
+  assert.deepEqual(rows.joined.lines, joined.split("\n").filter(Boolean));
+  assert.equal(rows.joined.lines[1], SYSTEM_RUN.heading);
+  const frames = figureFrames("system");
+  const carried = (frame) => frame.holds.detailContext.map((key) => rows[key].said).join(", ");
+  const requests = ["Request 1", "Request 2"].map((stage) => ended(frames, stage));
+  assert.deepEqual(requests.map(carried), field(printed, "request"));
+  assert.deepEqual(requests.map((frame) => frame.holds.detailContext[0]), ["joined", "joined"]);
+  // Session never holds the system prompt.
+  assert.equal(requests[1].holds.detailSession.map((key) => rows[key].said).join(", "), field(printed, "session")[0]);
+  assert.ok(frames.every((frame) => frame.holds.detailSession.every((key) => rows[key].said !== "system")));
+  // AGENTS.md's lines are the ones the frame that reads it adds.
+  const read = frames.find((frame) => frame.state.active.includes("read"));
+  assert.equal(read.state.things.joined.is, "is-new");
+  assert.ok(flowMarkup("system").includes('<span class="is-added">Begin with the term.</span>'));
+});
+
+test("Tools & Execution's figure is example 03's run: its tools, its message, the call and the tool message",
+  { skip: missing }, () => {
   assert.equal(lesson("tools").example, "uv run python -m examples.03_tools --offline");
   const printed = run({ lesson: "tools" }).split("\n");
   const after = (heading) => printed[printed.indexOf(heading) + 1];
   // The call the model writes, as the raw body carries it, and the tool message the registry returns for it.
   const [call] = JSON.parse(after("---- raw body ----")).choices[0].message.tool_calls;
-  assert.deepEqual(CALL, call);
-  assert.deepEqual(JSON.parse(after("---- tool results ----")), toolsStep(3).result);
-  // The tools the example registers, as their definitions go in the request, and the one message it sends.
+  assert.deepEqual([call.id, call.function.name, call.function.arguments],
+    [TOOLS_RUN.call.id, TOOLS_RUN.call.name, TOOLS_RUN.call.arguments]);
+  const message = JSON.parse(after("---- tool results ----"));
+  assert.deepEqual(message, { role: "tool", tool_call_id: TOOLS_RUN.call.id, content: TOOLS_RUN.result });
+  // The tools the example registers, with what each is for and the function config/tools.json runs for it.
   const definitions = JSON.parse(python(["-c",
     "import json; from agent import ToolRegistry; print(json.dumps(ToolRegistry.from_file().definitions()))"]));
-  assert.deepEqual(Object.values(DEFINITIONS), definitions);
-  const source = readFileSync(new URL("examples/03_tools.py", root), "utf8");
-  assert.ok(source.includes(`messages=[${JSON.stringify(MESSAGES[0]).replaceAll(",", ", ").replaceAll(":", ": ")}]`));
-});
-
-test("The Tools walkthrough says why a card and the function under it differ in name, as config/tools.json maps them", () => {
   const config = JSON.parse(readFileSync(new URL("config/tools.json", root), "utf8"));
-  const tools = Array.isArray(config) ? config : config.tools;
-  assert.equal(tools.find((tool) => tool.name === "get_json").handler, "agent.tools.builtin:read_json");
-  // The first stage draws the card get_json over the function read_json; the next, where the definitions go into the
-  // request, says why: the model sees the definition, never the function. Its note keeps to one line at 1100.
-  assert.match(toolsStep(0).panes,
-    /class="tw-fn"[^>]*data-tw-tool="get_json"[^>]*><svg[^<]*<path[^>]*><\/svg><code>read_json<\/code>/);
-  const { name, note } = toolsStep(1);
-  assert.equal(name, "Send the request");
-  assert.equal(note, "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
-    + "**get_json** runs **read_json**.");
-  assert.ok(note.replace(/\*\*/g, "").length <= 107);
+  assert.deepEqual(TOOLS_RUN.tools, definitions.map(({ function: { name, description } }) =>
+    [name, description, (config.tools ?? config).find((tool) => tool.name === name).handler.split(":")[1]]));
+  const source = readFileSync(new URL("examples/03_tools.py", root), "utf8");
+  assert.ok(source.includes(`messages=[{"role": "user", "content": ${JSON.stringify(TOOLS_RUN.ask)}}]`));
+  // The figure: Tools holds the four, Context gathers what the request offers and carries, then the call, then the
+  // tool message; Tools runs add between the two.
+  const { rows } = figureRows("tools");
+  const frames = figureFrames("tools");
+  const last = frames.at(-1);
+  assert.deepEqual(last.holds.detailContext.map((key) => [rows[key].said, ...rows[key].lines]), [
+    ["tools", definitions.map(({ function: { name } }) => name).join(", ")], ["user", TOOLS_RUN.ask],
+    ["assistant", `name: ${call.function.name}`, `arguments: ${call.function.arguments}`, `id: ${call.id}`],
+    ["tool", `tool_call_id: ${message.tool_call_id}`, `content: ${message.content}`]]);
+  assert.deepEqual(last.holds.detailTools.map((key) => [rows[key].said, rows[key].lines.join(" "), rows[key].tag]),
+    [...TOOLS_RUN.tools.map(([name, does, fn]) => [name, does, `runs ${fn}`]), ["add", "add(a=2, b=3) returns 5", ""]]);
+  // get_json runs read_json: the frame that says why points at that row.
+  const why = frames.find((frame) => frame.state.caption.includes("read_json"));
+  assert.ok(why.state.active.includes("def_get_json"));
+  // The example sends nothing back: no frame lights the line from the Loop to the Model Client after the call.
+  const called = frames.findIndex((frame) => frame.state.things.called.show);
+  assert.ok(frames.slice(called + 1).every((frame) => !frame.state.active.includes("request")));
 });
 
 test("The Agent Loop's sum is example 04's run, call for call", { skip: missing }, () => {
@@ -114,29 +212,38 @@ test("The Agent Loop's sum is example 04's run, call for call", { skip: missing 
   assert.equal(events("loop", { task: "sum" }).events.at(-1).bars.history.length, conversation.length + 1);
   assert.equal(TASKS.sum.ask, "Compute (2 + 3) + (4 + 5).");
   assert.match(readFileSync(new URL("examples/04_agent_loop.py", root), "utf8"), /agent\.run\("Compute \(2 \+ 3\) \+ \(4 \+ 5\)\."/);
-  // The lesson's picture of one pass shows the same run: the request the example sends first, with the default
-  // system prompt and tools it loads, then the first reply, its results and the answer.
-  const card = (name) => {
-    const at = pass.indexOf(`<h4>${name}</h4>`);
-    assert.ok(at > 0, name);
-    const rows = /<div class="sf-row"><span class="[^"]*">([^<]*)<\/span><span>([^<]*)<\/span>/g;
-    const shown = pass.slice(at, pass.indexOf("</div></div>", at));
-    return [...shown.matchAll(rows)].map(([, role, text]) => `${role} ${text}`);
-  };
-  const pass = leadIn("loop", "before");
+  // The figure plays the same run: the request the example sends first, with the default system prompt and tools it
+  // loads, then each reply and its results, added as one batch, and the answer.
   const system = readFileSync(new URL("config/system.md", root), "utf8");
   const tools = JSON.parse(readFileSync(new URL("config/tools.json", root), "utf8")).map((tool) => tool.name);
-  const [prompt, offered, user] = card("Request #1");
-  assert.ok(prompt.startsWith("system ") && system.startsWith(prompt.slice(7).replace(/…$/, "")), prompt);
-  assert.deepEqual([offered, user], [`tools ${tools.join(", ")}`, `user ${TASKS.sum.ask}`]);
-  const first = asked[0].join(", ");
-  assert.deepEqual(card("Reply"), [`assistant tool_calls: ${first}`]);
-  assert.deepEqual(card("Results"), asked[0].map((call, n) => `tool ${call} → ${results[n]}`));
-  assert.deepEqual(card("Added, for request #2"),
-    [`assistant tool_calls: ${first}`, ...results.slice(0, asked[0].length).map((result) => `tool ${result}`)]);
-  assert.deepEqual(card(`The answer, in request #${turns.length}`), [`assistant ${conversation.at(-1).content}`]);
-  // After the film, ReAct's text stands beside the same run as messages: the task, then every reply and result.
-  const react = leadIn("loop", "after").split("<section").find((section) => section.includes("ReAct: one text"));
+  assert.ok(system.startsWith(LOOP_RUN.system) && LOOP_RUN.system.endsWith("."), LOOP_RUN.system);
+  assert.deepEqual([LOOP_RUN.tools, LOOP_RUN.ask], [tools, TASKS.sum.ask]);
+  const { rows } = figureRows("loop");
+  const frames = figureFrames("loop");
+  const holds = (frame) => frame.holds.detailContext.map((key) => `${rows[key].said} ${rows[key].lines.join(" ")}${
+    rows[key].tag ? ` · ${rows[key].tag}` : ""}`);
+  const stages = flowStages("loop");
+  assert.equal(stages.length, turns.length);
+  const calls = asked.map((batch) => `tool_calls: ${batch.join(", ")}`);
+  const head = [`system ${LOOP_RUN.system} …`, `tools ${tools.join(", ")}`, `user ${TASKS.sum.ask}`];
+  assert.deepEqual(holds(ended(frames, stages[0].name)),
+    [...head, `assistant ${calls[0]}`, ...asked[0].map((call, n) => `tool ${results[n]} · ${call}`)]);
+  assert.deepEqual(holds(frames.at(-1)), [...head, `assistant ${calls[0]}`,
+    ...asked[0].map((call, n) => `tool ${results[n]} · ${call}`), `assistant ${calls[1]}`,
+    `tool ${results.at(-1)} · ${asked[1][0]}`, `assistant ${conversation.at(-1).content}`]);
+  // A reply and its results stand dashed until the Loop adds them, together, in one frame.
+  for (const batch of [["a1", "r1", "r2"], ["a2", "r3"]]) {
+    const added = frames.findIndex((frame) => frame.state.things[batch[0]].is === "is-new");
+    assert.ok(batch.every((key) => frames[added].state.things[key].is === "is-new"), batch.join());
+    assert.ok(batch.every((key) => frames[added - 1].state.things[key].is === "is-pending"), batch.join());
+    assert.ok(frames[added].state.active.includes("stepAdd"));
+  }
+  // The Loop's panel is the outline's five steps, and the answer leaves by the check's "no".
+  assert.deepEqual(LOOP_STEPS, ["Build the request", "Ask the model", "Any tool calls?", "Run the calls", "Add to messages"]);
+  const answer = frames.find((frame) => frame.state.things.a3.show);
+  assert.ok(answer.state.active.includes("done") && answer.state.active.includes("stepCheck"));
+  // At the lesson's end, ReAct's text stands beside the same run as messages: the task, then every reply and result.
+  const react = leadIn("loop", "deeper").split("<section").find((section) => section.includes("ReAct: one text"));
   const messages = react.split("This loop: messages</h4>")[1];
   const shown = [...messages.matchAll(/<div class="sf-row"><span class="[^"]*">([^<]*)<\/span><span>([^<]*)<\/span>/g)]
     .map(([, role, text]) => `${role} ${text}`);
@@ -145,28 +252,44 @@ test("The Agent Loop's sum is example 04's run, call for call", { skip: missing 
   assert.deepEqual(shown, [`user ${TASKS.sum.ask}`, ...said]);
 });
 
-test("Streaming's panel receives the pieces example 67 prints, and its call only once the stream has ended", { skip: missing }, () => {
+test("Streaming's figure reads example 67's own data: lines, and the Loop gets the call only after [DONE]",
+  { skip: missing }, () => {
   const printed = run({ lesson: "stream" }).trimEnd().split("\n");
-  // The page's scripted stream for the same request, event by event, as its panel reads them.
-  const data = [];
-  let lines = "";
-  for (const [, event] of replay(true)) {
-    if (event.type !== "sse") continue;
-    if (event.text) { lines += event.text + "\n"; continue; }
-    const read = readSSE(lines);
-    if (read?.choices?.length) data.push(read.choices[0]);
-    lines = "";
-  }
-  const text = data.map((choice) => choice.delta.content).filter(Boolean);
-  const name = data.flatMap((choice) => choice.delta.tool_calls ?? []).map((call) => call.function.name).filter(Boolean);
-  const args = data.flatMap((choice) => choice.delta.tool_calls ?? []).map((call) => call.function.arguments).filter(Boolean);
-  assert.deepEqual(field(printed, "text").map((piece) => JSON.parse(piece)), text);
-  assert.deepEqual(field(printed, "call").map((line) => line.split(" ")[0]), name);
-  assert.deepEqual(field(printed, "arguments").map((piece) => JSON.parse(piece)), args);
-  assert.equal(field(printed, "finish")[0], data.at(-1).finish_reason);
-  // The call is printed whole only after the stream has finished.
-  assert.ok(printed.findIndex((line) => line.startsWith("complete:")) > printed.findIndex((line) => line.startsWith("finish:")));
-  assert.equal(field(printed, "complete")[0], `${name[0]}(${args.join("")}) may run now`);
+  // The lines the example's scripted provider sends, from its own stream function.
+  const lines = python(["-c", "import contextlib, io, runpy\nwith contextlib.redirect_stdout(io.StringIO()):\n"
+    + "    found = runpy.run_module('examples.67_stream_pieces')\nprint('\\n'.join(found['stream']([], 'offline')))"])
+    .split("\n").filter((line) => line.startsWith("data: ")).map((line) => line.slice(6));
+  const { rows } = figureRows("stream");
+  const keys = ["open", "text1", "text2", "name", "args1", "args2", "finish", "done"];
+  assert.equal(lines.length, keys.length);
+  // Python's JSON, as the example writes each delta: ", " between items and ": " after a key.
+  const dumps = (value) => JSON.stringify(value).replace(/("(?:[^"\\]|\\.)*")|([,:])/g, (all, string, mark) =>
+    string ?? `${mark} `);
+  lines.forEach((line, n) => {
+    const row = rows[keys[n]];
+    if (line === "[DONE]") return assert.deepEqual(row.lines, ["[DONE]"]);
+    const [{ delta, finish_reason: finish }] = JSON.parse(line).choices;
+    assert.deepEqual(row.lines, finish ? [dumps(delta), `"finish_reason": ${dumps(finish)}`] : [dumps(delta)], keys[n]);
+  });
+  assert.deepEqual(STREAM_RUN.text, field(printed, "text").map((piece) => JSON.parse(piece)));
+  assert.deepEqual(STREAM_RUN.arguments, field(printed, "arguments").map((piece) => JSON.parse(piece)));
+  assert.equal(field(printed, "call")[0].split(" ")[0], STREAM_RUN.call.name);
+  // Beside each line, what Model Client has: the text as it grows, each piece passed on; the call's pieces held,
+  // grey, until [DONE] makes it whole.
+  assert.deepEqual(rows.text2.has, [`content: ${field(printed, "content")[0]}`]);
+  assert.deepEqual(["text1", "text2"].map((key) => rows[key].tag), ["on to the Loop", "on to the Loop"]);
+  assert.deepEqual(["name", "args1", "args2"].map((key) => [rows[key].tag, rows[key].kind.includes("is-held")]),
+    [["held", true], ["held", true], ["held", true]]);
+  assert.equal(rows.args2.has[1], `arguments: ${STREAM_RUN.arguments.join("")}`);
+  assert.equal(`${rows.done.has[0]} ${rows.done.tag}`, field(printed, "complete")[0]);
+  assert.equal(rows.finish.has[0], `finish_reason: ${field(printed, "finish")[0]}`);
+  // The Loop gets the text as it comes and the call only at the end: no frame of the call lights the line to it.
+  const frames = figureFrames("stream");
+  const reply = (stage) => frames.filter((frame) => frame.stage === stage).map((frame) => frame.state.active.includes("reply"));
+  assert.deepEqual(reply("Text"), [false, false, true, true]);
+  assert.deepEqual(reply("Tool call"), [false, false, false, false]);
+  assert.deepEqual(reply("Stream ends"), [false, true]);
+  assert.ok(frames.at(-1).state.active.includes("execute"));
 });
 
 test("Retries draws the waits example 54's client takes: retry-after: 2, then a backoff of at most 1 s", { skip: missing }, () => {
@@ -184,6 +307,36 @@ test("Retries draws the waits example 54's client takes: retry-after: 2, then a 
   assert.deepEqual(head.split("\n"), ["HTTP/1.1 429 Too Many Requests", "content-type: application/json", "retry-after: 2"]);
   assert.deepEqual(JSON.parse(body), JSON.parse(python(["-c",
     "import json, runpy; print(json.dumps(runpy.run_module('examples.54_retries')['ANSWERS'][0][2]))"]).trim().split("\n").at(-1)));
-  // The figure draws an attempt a second long, which the example does not take, and says so under it.
-  assert.match(lesson("retries").resources.find((block) => block.kind === "diagram").note, /answers at once/);
+  // The backoff is drawn at random: the figure shows one draw, and its sentence says it is the one drawn here.
+  const said = flowStages("retries").flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) =>
+    flowState("retries", s, f).caption));
+  assert.ok(said.includes("So it backs off 1 s, less up to a quarter at random: here 0.9 s."));
+});
+
+test("the first stage's five figures are short, say one plain sentence a frame, and grow one overview", () => {
+  const ids = ["messages", "system", "tools", "loop", "stream"];
+  const PART = /data-part="(\w+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
+  const seen = {};
+  for (const id of ids) {
+    const frames = figureFrames(id);
+    // 8 to 14 frames in three or four stages, each frame's sentence one sentence of at most 72 characters.
+    assert.ok(frames.length >= 8 && frames.length <= 14, `${id}: ${frames.length}`);
+    assert.ok(flowStages(id).length >= 3 && flowStages(id).length <= 4, id);
+    for (const { state: { caption } } of frames) {
+      assert.ok(caption.length <= 72, `${id}: ${caption}`);
+      assert.equal(caption.split(/(?<=[.?!]) (?=[A-Z])/).length, 1, `${id}: ${caption}`);
+    }
+    // Each part of the overview stands where it stands in every other figure of the stage, wide and on a phone.
+    for (const layout of [undefined, "phone"]) {
+      const parts = [...flowMarkup(id, layout && { layout }).matchAll(PART)].filter(([, part]) => !/^(detail|step)/.test(part));
+      for (const [, part, ...box] of parts) {
+        const where = `${layout ?? "wide"} ${part}`;
+        seen[where] ??= box.join();
+        assert.equal(box.join(), seen[where], `${id}: ${where}`);
+      }
+      const names = parts.map(([, part]) => part);
+      for (const part of ["client", "loop", "context"]) assert.ok(names.includes(part), `${id}: ${part}`);
+      assert.equal(names.includes("tools"), ["tools", "loop", "stream"].includes(id), id);
+    }
+  }
 });

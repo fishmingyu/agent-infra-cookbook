@@ -161,21 +161,27 @@ export function mountTimelineGuides(root) {
     const at = current.querySelector("b").getBoundingClientRect().left - track.getBoundingClientRect().left;
     now.style.left = `${Math.min(Math.max(at, 0), track.clientWidth - now.offsetWidth)}px`;
   }
+  // The guides are read whole before any is drawn, so the panel is laid out once for them. They are first drawn as the
+  // panel is first laid out, before it is painted, and again only where its size has changed.
+  let drawnAt = "";
   function draw() {
     fit();
     name();
     const bounds = panel.getBoundingClientRect();
-    svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
-    marks.forEach((mark, index) => {
+    drawnAt = `${bounds.width} ${bounds.height}`;
+    const guides = marks.map((mark, index) => {
       const from = mark.getBoundingClientRect(), to = numbers[index].getBoundingClientRect();
       const x1 = from.left + from.width / 2 - bounds.left, y1 = from.bottom - bounds.top;
       const x2 = to.left + to.width / 2 - bounds.left, y2 = to.top - bounds.top;
-      svg.querySelector(`[data-time-guide="${index}"]`).setAttribute("d",
-        `M${x1} ${y1}L${x2} ${y2}`);
+      return `M${x1} ${y1}L${x2} ${y2}`;
     });
+    svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+    guides.forEach((guide, index) => svg.querySelector(`[data-time-guide="${index}"]`).setAttribute("d", guide));
   }
-  draw();
-  const resize = new ResizeObserver(draw);
+  const resize = new ResizeObserver(() => {
+    const { width, height } = panel.getBoundingClientRect();
+    if (`${width} ${height}` !== drawnAt) draw();
+  });
   resize.observe(panel);
   const watch = new MutationObserver(name);
   for (const stage of stages) watch.observe(stage, { attributes: true, attributeFilter: ["aria-current"] });
@@ -217,8 +223,8 @@ function showFigure(el, enters) {
   const by = (enters || figure.height <= room.screen - room.header - 16) && figureInView(figure, room);
   if (by) scrollTo({ top: Math.max(0, scrollY + by), behavior: "instant" });
 }
-// A figure that holds no foot, as Agent Swarm's slots and Updates & Expiry's week, comes into view as the keyboard's
-// focus moves in it all the same. Returns a function that stops it.
+// A figure that holds no foot, as Updates & Expiry's week, comes into view as the keyboard's focus moves in it all
+// the same. Returns a function that stops it.
 export function focusShows(el) {
   let frame = 0, entering = false;
   const focused = ({ target, relatedTarget }) => {
@@ -240,14 +246,20 @@ export function holdFoot(el) {
   const foot = el.querySelector(":scope > :is(.figure-foot, .tw-controls)");
   if (!foot) return focusShows(el);
   const phone = matchMedia(PHONE_QUERY);
+  // Everything is read before anything is written, so the figure is laid out once; holding the foot changes where it
+  // stands, not how tall it is. The two lengths are written only as they change, each where it is read: how far the
+  // foot hangs on the foot, and how tall it stands on the figure, and neither is inherited (tools-walkthrough.css), so
+  // a write restyles no node of the scene. The figure is first measured as it is first laid out, before it is
+  // painted (`sizes`).
   const measure = () => {
     const tall = isTall(el.offsetHeight, innerHeight, headerHeight());
-    el.classList.toggle("is-tall", tall);
     const row = foot.querySelector(".flow-transport");
     const hung = tall && phone.matches && row
       ? footHung(foot.getBoundingClientRect().bottom, row.getBoundingClientRect().bottom) : 0;
-    el.style.setProperty("--foot-hung", `${hung}px`);
-    el.style.setProperty("--foot-held", `${foot.offsetHeight - hung}px`);
+    const held = foot.offsetHeight - hung;
+    el.classList.toggle("is-tall", tall);
+    for (const [node, name, length] of [[foot, "--foot-hung", hung], [el, "--foot-held", held]])
+      if (node.style.getPropertyValue(name) !== `${length}px`) node.style.setProperty(name, `${length}px`);
   };
   const sizes = new ResizeObserver(measure);
   sizes.observe(el);
@@ -282,7 +294,6 @@ export function holdFoot(el) {
   const left = ({ relatedTarget }) => { if (!el.contains(relatedTarget)) el.classList.remove("is-foot-free"); };
   el.addEventListener("focusin", focused);
   el.addEventListener("focusout", left);
-  measure();
   return () => {
     sizes.disconnect();
     cancelAnimationFrame(frame);
@@ -297,24 +308,28 @@ export function holdFoot(el) {
 // held foot leaves: from `above`, the header's foot, to `below`, the top of the held foot and its fade, `margin` in
 // from each. Null where it already does; else how far the page scrolls, as little as it must. Where the span is
 // taller than the room, the frame's effect (`end`: where its pills land, what its cascade changes last) stands in it,
-// with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; with no effect, or one
-// taller than the room, the span's top stands at the room's top, so what a frame starts with shows.
-export function rowsFocus({ span: [top, bottom], end = null }, { above, below, margin = 12 }) {
+// with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; where that is taller too,
+// what the frame marks (`marks`: the rows it adds, marks or lights), as a phone's stage that stacks its panels under
+// the overview keeps the rows its sentence names; with none of them fitting, the span's top stands at the room's top,
+// so what a frame starts with shows.
+export function rowsFocus({ span: [top, bottom], end = null, marks = null }, { above, below, margin = 12 }) {
   const [low, high] = [above + margin, below - margin];
   const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
   if (bottom - top <= high - low) return into([top, bottom]);
   if (end && end[1] - end[0] <= high - low) return into(end);
+  if (marks && marks[1] - marks[0] <= high - low) return into(marks);
   return top >= low && top <= low + 1 ? null : Math.round(top - low);
 }
 
 // A figure taller than the screen that holds its foot (`is-tall`) keeps what a frame changes in the room the foot
 // leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
-// the frame changes, `ends` those of its effect. Returns where the page goes (rowsFocus), or null where it stays: the
+// the frame changes, `ends` those of its effect, `marks` those it marks. Returns where the page goes (rowsFocus), or
+// null where it stays: the
 // figure is not tall, stands off the screen, or already shows them. A foot the keyboard's focus has raised holds its
 // whole height. `from` is where the page stands when it goes, as a frame's moves that follow one another are shown
 // in turn: the boxes, measured where the page stands now, are taken as they will stand there.
 const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
-export function roomFor(el, boxes, ends = [], from = scrollY) {
+export function roomFor(el, boxes, ends = [], from = scrollY, marks = []) {
   if (!el.classList.contains("is-tall") || !boxes.length) return null;
   const figure = el.getBoundingClientRect();
   if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
@@ -324,8 +339,8 @@ export function roomFor(el, boxes, ends = [], from = scrollY) {
     bottom: box.bottom - from + scrollY })));
   // A foot let go (`is-foot-free`, holdFoot) leaves the whole screen under the header.
   const below = el.classList.contains("is-foot-free") ? innerHeight : innerHeight - held - FOOT_FADE;
-  const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null },
-    { above: headerHeight(), below });
+  const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null,
+    marks: marks.length ? there(marks) : null }, { above: headerHeight(), below });
   if (by === null) return null;
   const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
   return Math.abs(to - from) < 1 ? null : to;

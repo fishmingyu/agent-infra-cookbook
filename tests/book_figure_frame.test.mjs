@@ -66,11 +66,11 @@ test("a stage's name is whole on one line or the numbers stand alone, in every f
   assert.equal(namesCrowd([[0, 128], [130, 240], [250, 330]], 340), true);
   assert.equal(namesCrowd([[0, 120], [130, 240], [250, 345]], 340), true);
   // Stacked, each name on one line in its button's room. Agent Swarm's four stages at 1100 give each about 80px:
-  // "One Clerk Fails" is wider, so it would wrap ("One Clerk / Fails"), and the numbers stand alone instead.
+  // "A failure is a row" is wider, so it would wrap ("A failure / is a row"), and the numbers stand alone instead.
   const room = 80, at = (index, width) => ({ left: 40 + index * 160 - width / 2, right: 40 + index * 160 + width / 2, room });
   assert.equal(namesCut([at(0, 70), at(1, 78), at(2, 60), at(3, 28)]), false);
   assert.equal(namesCut([at(0, 70), at(1, 78), at(2, 95), at(3, 28)]), true);
-  // So do "Worker stops" and "Mid-Run Event" in their figures: any one name that would wrap.
+  // So do "Process stops" and "Mid-turn event" in their figures: any one name that would wrap.
   assert.equal(namesCut([at(0, 24), at(1, 82), at(2, 48)]), true);
   // Two names closer than NAME_GAP read as one phrase.
   assert.equal(namesCut([{ left: 0, right: 70, room }, { left: 70 + NAME_GAP - 1, right: 140, room }]), true);

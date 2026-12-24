@@ -12,12 +12,12 @@ const LOADING_CODE = [
   "        self._wake()  # start it, then compare",
 ];
 
-// examples/74_mcp_loading.py, second run: expenses sets always_load, catalog's hundred tools wait for a search, and
+// examples/74_mcp_loading.py, second run: text sets always_load, catalog's hundred tools wait for a search, and
 // archive sets lazy_start with its list in the cache file. With the cache empty, the run is the example's first: all
 // three start, and archive's list is kept for the next run.
 export const LOADING = {
-  servers: ["expenses", "catalog", "archive"],
-  offered: ["find_tools", "mcp__expenses__word_count", "mcp__expenses__shout", "call_tool"],
+  servers: ["text", "catalog", "archive"],
+  offered: ["find_tools", "mcp__text__word_count", "mcp__text__shout", "call_tool"],
   question: "What was archived receipt 41?",
   query: "archived receipt",
   reply: "Receipt 41: hotel night, 212.40 EUR",
@@ -52,24 +52,24 @@ function loadingFilm({ cache = "kept" } = {}) {
   };
 
   f.phase("Start", kept
-    ? "expenses and catalog start eagerly, together. archive starts lazily: it offers its cached list."
+    ? "text and catalog start eagerly, together. archive starts lazily: it offers its cached list."
     : "All three start eagerly, together: the cache holds no list for archive yet.");
   if (kept) {
     f.event("session", "cache · archive: 2 tools, fingerprint matches", "An earlier run kept the list. The fingerprint is the server’s command, arguments and environment.", { line: 1 });
     show();
-    f.event("loop", "archive.wait_with(entry) · no process", "archive offers its two tools from the cache. Nothing is started for it.", { line: 2 });
-    start("expenses", "catalog");
-    f.event("loop", "start expenses, catalog · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
+    f.event("runtime", "archive.wait_with(entry) · no process", "archive offers its two tools from the cache. Nothing is started for it.", { line: 2 });
+    start("text", "catalog");
+    f.event("runtime", "start text, catalog · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
   } else {
     f.event("session", "cache · no entry for archive", "Nothing to offer in its place, so archive starts with the others.", { line: 1 });
-    start("expenses", "catalog", "archive");
-    f.event("loop", "start expenses, catalog, archive · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
+    start("text", "catalog", "archive");
+    f.event("runtime", "start text, catalog, archive · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
     f.event("session", "cache · put(archive) · its 2 tools", "Only a server with lazy_start has its list kept, for the next run to start without it.", { line: 4 });
   }
 
-  f.phase("Split", "expenses’ tools load eagerly, in every request. catalog’s and archive’s load lazily: a search finds them.");
-  offered.push(...LOADING.offered.map((name) => f.segment(name.includes("__") ? "tool" : "loop", name.replace("mcp__expenses__", ""), 1)));
-  f.event("loop", "split() · eager: expenses · lazy: the rest", "Decided once, at startup: a tool list that changes mid-conversation restarts the provider’s cache.", { line: 5 });
+  f.phase("Split", "The text server’s tools load eagerly, in every request. catalog’s and archive’s load lazily: a search finds them.");
+  offered.push(...LOADING.offered.map((name) => f.segment(name.includes("__") ? "tool" : "loop", name.replace("mcp__text__", ""), 1)));
+  f.event("runtime", "split() · eager: text · lazy: the rest", "Decided once, at startup: a tool list that changes mid-conversation starts the prompt cache over.", { line: 5 });
 
   f.phase("Search", kept
     ? "A search reads archive’s cached list. Finding a tool starts nothing."
@@ -91,12 +91,12 @@ function loadingFilm({ cache = "kept" } = {}) {
   f.event("model", "tool_calls · call_tool(find_receipt, number 41)", "The model calls the found tool through call_tool.");
   if (kept) {
     start("archive");
-    f.event("loop", "archive starts · lists its tools", "The call wakes it, once, however many calls need it at the same time.", { line: 8 });
-    f.event("loop", "find_receipt: same as the cached definition", "Name, description, schema and annotations are compared. A difference refuses the call unsent.", { line: 8 });
+    f.event("runtime", "archive starts · lists its tools", "The call wakes it, once, however many calls need it at the same time.", { line: 8 });
+    f.event("runtime", "find_receipt: same as the cached definition", "Name, description, schema and annotations are compared. A difference refuses the call unsent.", { line: 8 });
   }
-  f.event("tool", `→ ${LOADING.reply}`, "The archive server’s answer, from a real process.", { ...call("find_receipt"), line: 6 });
+  f.event("tool", `→ ${LOADING.reply}`, "find_receipt’s result, from the archive server’s own process.", { ...call("find_receipt"), line: 6 });
   ask(kept ? "archive runs now, and the request still offers the same four tools." : "The same four tools, the third request in a row.");
-  f.event("model", LOADING.answer, "The answer reads the archive server’s reply.", { size: "+1 msg", seen: true });
+  f.event("model", LOADING.answer, "The answer restates that result.", { size: "+1 msg", seen: true });
   return { id: "mcp-loading", code: LOADING_CODE, phases: f.phases };
 }
 

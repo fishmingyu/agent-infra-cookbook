@@ -4,13 +4,14 @@ The [phase guide](../phase9-skills.md) develops the learning question.
 
 ## Interface and state
 
-Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() keeps every request's tool list the same: resident candidates, `find_tools`, `read_skill` and `call_tool`. It derives the found names from successful, correlated tool results, and `call_tool` runs only those and the tools the request offers. A found tool whose definition has changed since must be found again. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
+Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() keeps every request's tool list the same: resident candidates, `find_tools`, `read_skill` and `call_tool`. It reads the found names from successful `find_tools` results in the request's messages, each matched to its call by id, and `call_tool` runs only those and the tools the request offers; as an extension, the catalog keeps them in its own state instead (`Agent(extensions=[catalog])` below). A found tool whose definition has changed since must be found again. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
 
 ### Selection is per request
 
-Catalog works out which tools were found from the successful search results in the current conversation. Nothing it
-found in one conversation carries over to another. Because the list never changes, a search does not change the
-start of the requests that follow.
+The hook works out which tools were found from the successful search results in the current conversation; the
+extension keeps them in its state, saved in the Session with each batch. A resumed session keeps what was found
+either way, and nothing found in one conversation carries over to another. Because the list never changes, a search
+does not change the start of the requests that follow.
 
 ### Skill loading is text access
 

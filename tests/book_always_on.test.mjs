@@ -6,28 +6,32 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
-import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { ALWAYS_ON_RUN, flowMarkup, flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
-import { MARKS } from "../book/learn/marks.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { PART_LESSONS } from "../book/learn/engineering.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = course.lessons.find((item) => item.id === "always-on");
-const diagram = lessonDiagrams["always-on"];
-const frames = diagram.stages.flatMap((stage) => stage.frames);
-const states = frames.map((_, index) => lessonDiagramState("always-on", index));
-const cell = (id) => diagram.cells.find((item) => item.id === id);
-const end = (id) => cell(id).column + cell(id).span;
-const turns = diagram.cells.filter((item) => item.id.startsWith("turn-"));
-// A column is five minutes from 09:00.
-const clock = (column) => {
-  const minutes = 9 * 60 + column * 5;
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-};
+const plan = flowTimeline("always-on");
+const states = Array.from({ length: plan.end + 1 }, (_, to) => {
+  const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+  return flowState("always-on", stage, to - plan.offsets[stage]);
+});
+// What each row of the wide figure says: its role or name, its lines joined, its lines, and the time at its end.
+const said = Object.fromEntries(flowMarkup("always-on").split('data-thing="').slice(1).map((chunk) => {
+  const key = chunk.slice(0, chunk.indexOf('"'));
+  const html = chunk.slice(chunk.indexOf(">") + 1).split('<div class="flow-thing"')[0];
+  const head = html.match(/class="(?:player-chip|flow-source)[^"]*">([^<]+)</)?.[1];
+  const spans = html.match(/class="flow-said-lines">((?:<span>[^<]*<\/span>)*)/)?.[1] ?? "";
+  const lines = [...spans.matchAll(/<span>([^<]*)<\/span>/g)].map(([, line]) => line.replaceAll("&quot;", '"'));
+  return [key, [head, lines.join(" "), lines, html.match(/class="flow-tag">([^<]+)</)?.[1]]];
+}));
+const first = (key) => states.findIndex((state) => state.things[key].show);
+// The frame each turn starts in: the turn's first entry lands in the Session.
+const starts = ALWAYS_ON_RUN.turns.map((_, n) => first(`t${n}s0`));
 
 function python(args) {
   try {
@@ -62,60 +66,117 @@ test("the runner takes a run's events under the turn lock, and put() never waits
 });
 
 test("the figure never runs two turns at once, and each turn starts where something woke it", () => {
-  const sorted = [...turns].sort((a, b) => a.column - b.column);
-  assert.deepEqual(sorted.map((item) => item.id), ["turn-1", "turn-2", "turn-3", "turn-4"]);
-  sorted.slice(1).forEach((turn, i) => assert.ok(turn.column >= end(sorted[i].id), `${turn.id} overlaps`));
-  assert.ok(turns.every((item) => item.row === 0), "one lane for the agent");
-  // What woke each turn: the 09:00 tick, the reader's end, the receipt that waited, the 10:00 tick.
-  assert.equal(cell("turn-1").column, cell("tick-1").column);
-  assert.equal(cell("turn-2").column, end("reader"));
-  assert.equal(cell("turn-2").column, cell("child-done").column);
-  assert.equal(cell("turn-3").column, end("receipt"));
-  assert.equal(cell("turn-4").column, cell("tick-2").column);
-  const wakers = { "turn-1": "tick-1", "turn-2": "reader", "turn-3": "receipt", "turn-4": "tick-2" };
-  for (const [turn, waker] of Object.entries(wakers)) {
-    const index = states.findIndex((state) => state.cells[turn].tone !== "idle");
-    assert.deepEqual(states[index].transfers.map(({ from, to }) => [from, to]), [[waker, turn]], turn);
-    assert.equal(states[index].time, cell(turn).column, `${turn} starts when it is woken`);
-  }
-  // The agent sleeps between turns: a gap holds an asleep bar, never a turn.
-  for (const id of ["asleep-1", "asleep-2"]) assert.ok(turns.every((turn) => end(turn.id) <= cell(id).column
-    || turn.column >= end(id)), id);
+  // The readout says which turn runs: each in order, none while AlwaysOn sleeps, and never two.
+  const running = states.map((state) => state.metrics.turn[0]);
+  assert.deepEqual(running.filter((turn, i) => turn !== running[i - 1]),
+    ["none", "turn 1", "none", "turn 2", "none", "turn 3", "none", "turn 4", "none"]);
+  starts.forEach((frame, n) => {
+    assert.equal(running[frame], `turn ${n + 1}`);
+    assert.equal(running[frame - 1], "none", `turn ${n + 1} starts once the last has answered`);
+    // What woke it waits in AlwaysOn in the frame before, and the turn takes it: its row leaves as the turn's first
+    // entry lands, marked as new, down the line that says what woke it.
+    assert.ok(states[frame - 1].things[`e${n}`].show && !states[frame].things[`e${n}`].show, `turn ${n + 1}`);
+    assert.equal(states[frame].things[`t${n}s0`].is, "is-new");
+    assert.ok(["woke", "session", "detailSession"].every((id) => states[frame].active.includes(id)));
+    // The turns before it stand folded over it, a row each that says how many entries it stored.
+    for (let m = 0; m < n; m++) {
+      assert.ok(states[frame].things[`f${m}`].show && !states[frame].things[`t${m}s0`].show);
+      const { entries, event: [source] } = ALWAYS_ON_RUN.turns[m];
+      assert.equal(said[`f${m}`][1], `${entries.length} entries, woken by ${source}`);
+    }
+  });
+  // A turn's answer goes to the App, and only then does AlwaysOn sleep or take the next event.
+  ALWAYS_ON_RUN.turns.forEach(({ entries }, n) => {
+    const answer = first(`t${n}s${entries.length - 1}`);
+    assert.ok(states[answer].active.includes("answer") && answer < (starts[n + 1] ?? Infinity), `turn ${n + 1}`);
+  });
+  // The child's report waits in the inbox, and turn 2 reads it from there: its event has no text.
+  const report = first("report");
+  assert.ok(report > starts[0] && report < starts[1] && states[starts[1]].active.includes("read"));
+  assert.equal(said.e1[1], "None");
 });
 
 test("the receipt that arrives during turn 2 waits, and only the next turn takes it", () => {
-  // It arrives inside turn 2 and waits on its dashed line until turn 2 ends, where turn 3 starts.
-  assert.ok(cell("receipt").waiting);
-  assert.ok(cell("receipt").column > cell("turn-2").column && cell("receipt").column < end("turn-2"));
-  assert.equal(end("receipt"), end("turn-2"));
-  const arrived = states.findIndex((state) => state.cells.receipt.tone !== "idle");
-  const delivered = states.findIndex((state) => state.cells.receipt.status === "Delivered");
-  assert.ok(arrived >= 0 && delivered > arrived);
-  for (const state of states.slice(arrived, delivered)) {
-    assert.equal(state.cells.receipt.status, "Waiting");
-    assert.equal(state.cells["turn-2"].status, "Running", "turn 2 is never interrupted");
-    assert.equal(state.cells["turn-3"].tone, "idle");
+  const arrived = first("e2");
+  assert.ok(arrived > starts[1] && arrived < starts[2]);
+  for (const state of states.slice(arrived, starts[2])) {
+    assert.ok(state.things.e2.show, "it waits in AlwaysOn");
+    assert.ok(!state.things.t2s0.show, "no turn takes it before turn 2 ends");
   }
-  // It is delivered in the frame turn 2 ends, into turn 3 and no other.
-  assert.equal(states[delivered].cells["turn-2"].tone, "ok");
-  assert.equal(states[delivered].time, end("turn-2"));
-  assert.deepEqual(states[delivered].transfers.map(({ from, to }) => [from, to]), [["receipt", "turn-3"]]);
-  // No frame shows two turns running.
-  for (const state of states) assert.ok(turns.filter((turn) => state.cells[turn.id].status === "Running").length <= 1);
+  // Turn 2 goes on: its results and its answer land while the receipt waits.
+  const answer = first("t1s5");
+  assert.ok(arrived < first("t1s2") && first("t1s2") < answer && answer < starts[2]);
+  assert.deepEqual(states[arrived].metrics.clock, ["09:30"]);
+  assert.equal(states[arrived].metrics.turn[0], "turn 2");
 });
 
-test("the figure plays example 57: its wakes, their times and the turns they start",
-  { skip: python(["--version"]) === null }, () => {
-    const printed = python(["-m", "examples.57_always_on"]);
-    const woke = [...printed.matchAll(/turn \d, woken by (\w+):/g)].map((match) => match[1]);
-    assert.deepEqual(woke, ["schedule", "child", "receipts", "schedule"]);
-    assert.equal(turns.length, woke.length);
-    assert.match(printed, new RegExp(`^${clock(cell("child-done").column)} the reader finishes$`, "m"));
-    assert.match(printed, new RegExp(`^  ${clock(cell("receipt").column)} a receipt arrives by webhook`, "m"));
-    assert.match(printed, new RegExp(`^${clock(cell("tick-2").column)} the tick is due$`, "m"));
-    // A child's event has no text: only the tick and the receipt are stored as wake notices.
-    assert.match(printed, /wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00/);
+// Example 57 as it runs: what woke each turn, as the runner's record has it, and what the turn stored in the Session.
+const SPY = `
+import importlib, json
+from agent.ext.long_running import always_on
+turns = []
+ran = always_on.AlwaysOn._run
+def said(item):
+    calls = item.get('tool_calls') or []
+    if calls:
+        return [item['role'], [[c['function']['name'], json.loads(c['function']['arguments'])] for c in calls]]
+    return [item['role'], item.get('content')]
+def running(self, events):
+    before = len(self.session.get_items())
+    record = ran(self, events)
+    turns.append({'woke': [[e['source'], e['text'], e['at']] for e in record['woke']],
+                  'stored': [said(item) for item in self.session.get_items()[before:]], 'answer': record['answer']})
+    return record
+always_on.AlwaysOn._run = running
+importlib.import_module('examples.57_always_on').main()
+print(json.dumps(turns))
+`;
+const two = (n) => String(Math.floor(n)).padStart(2, "0");
+const hhmm = (seconds) => `${two(seconds / 3600)}:${two(seconds % 3600 / 60)}`;
+// A reply's calls as the figure writes them: one call by its name and what it is for, several of one tool by the
+// tool and each receipt's vendor.
+const callsSaid = (calls) => calls.length === 1
+  ? `Tool call: ${calls[0][0]}(${calls[0][1].agent ?? calls[0][1].vendor})`
+  : `Tool calls: ${calls[0][0]} for ${calls.map(([, args]) => args.vendor).join(", ")}`;
+
+test("the figure's wakes and entries are example 57's, turn by turn", { skip: python(["--version"]) === null }, () => {
+  const lines = python(["-c", SPY]).trim().split("\n");
+  const real = JSON.parse(lines.at(-1));
+  assert.equal(real.length, ALWAYS_ON_RUN.turns.length);
+  real.forEach(({ woke, stored, answer }, n) => {
+    const turn = ALWAYS_ON_RUN.turns[n];
+    // What woke it, with its time, and the row the figure draws for it.
+    assert.deepEqual(woke.map(([source, text, at]) => [source, text ?? "None", hhmm(at)]), [turn.event]);
+    assert.deepEqual([said[`e${n}`][0], said[`e${n}`][1], said[`e${n}`][3]], turn.event);
+    // What the turn stored, entry by entry: a long entry is cut where the figure's ends in "…".
+    assert.equal(stored.length, turn.entries.length, `turn ${n + 1}`);
+    stored.forEach(([role, content], i) => {
+      const [figureRole, text] = turn.entries[i];
+      assert.equal(figureRole, role, `turn ${n + 1}, entry ${i + 1}`);
+      if (Array.isArray(content)) assert.equal(text, callsSaid(content));
+      else if (text.endsWith("…}")) assert.ok(content.startsWith(text.slice(0, -2)), text);
+      else assert.equal(text, content);
+      assert.deepEqual(said[`t${n}s${i}`].slice(0, 2), [role, text]);
+      assert.ok(said[`t${n}s${i}`][2].every((line) => line.length <= 52), text);
+    });
+    assert.equal(turn.entries.at(-1)[1], answer);
   });
+  assert.equal(ALWAYS_ON_RUN.task, real[0].stored[0][1]);
+  // The report the inbox holds is the reader's, by the id spawn_agent gave it.
+  assert.ok(real[0].stored[3][1].startsWith(`{"id": "${ALWAYS_ON_RUN.report}"`));
+  assert.ok(real[1].stored[0][1].startsWith(`[Subagent finished] {"id": "${ALWAYS_ON_RUN.report}"`));
+  // The clock's readout takes the times the example prints, in order; the receipts filed, its count at the end.
+  const printed = lines.slice(0, -1).join("\n");
+  const times = [...printed.matchAll(/^ *(\d\d:\d\d) /gm)].map(([, time]) => time);
+  const clock = states.map((state) => state.metrics.clock[0]);
+  assert.deepEqual(clock.filter((time, i) => time !== clock[i - 1]), times);
+  assert.match(printed, new RegExp(`\\(${states.at(-1).metrics.filed[0]} receipts\\)$`, "m"));
+  // A child's event has no text: only the tick and the receipt are stored as wake notices.
+  assert.match(printed, /wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00/);
+  const notices = ALWAYS_ON_RUN.turns.flatMap(({ entries }) => entries.filter(([role, text]) => role === "notice"
+    && text.startsWith("[Wake] ")));
+  assert.equal(notices.length, 3);
+});
 
 test("the film runs one turn at a time, and the receipt waits only when it arrives during a turn", () => {
   for (const arrival of ["during", "asleep"]) {
@@ -142,51 +203,121 @@ test("the film runs one turn at a time, and the receipt waits only when it arriv
   }
 });
 
-test("the lesson stands after Steering on the course, on the Interface, with a film, figure and table", () => {
+test("the lesson stands after Steering on the course, on the App, with a film, figure and tables", () => {
   const ids = course.lessons.map((item) => item.id);
   assert.equal(ids[ids.indexOf("steering") + 1], "always-on");
   assert.ok(PART_LESSONS.interface.includes("always-on"));
   assert.ok("always-on" in films);
-  assert.deepEqual(diagram.stages.map((stage) => stage.name), Object.keys(lesson.codeSteps));
-  // The checks the course runs on every lesson with resources and every lesson diagram.
+  assert.deepEqual(flowStages("always-on").map((stage) => stage.name), Object.keys(lesson.codeSteps));
+  // The checks the course runs on every lesson with resources.
   const markup = lessonResourcesMarkup(lesson);
-  assert.match(markup, /<table/);
   assert.match(markup, /<dl>/);
-  assert.match(markup, /data-lesson-diagram="always-on"/);
+  // Its tables stand after the idea to keep, so nothing stands between the figure and the code.
+  assert.doesNotMatch(markup, /<table/);
+  assert.match(leadIn("always-on", "end"), /<table/);
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["terms", "flow"]);
+  assert.match(markup, /data-flow="always-on"/);
   assert.doesNotMatch(markup, /\*\*/);
   assert.match(lesson.summary, /^[^*]+\.$/);
   assert.match(lesson.takeaway, /\*\*.+\*\*/);
   assert.ok(lesson.concepts.every((item) => /\*\*.+\*\*/.test(item.text)));
-  const figure = lessonDiagramMarkup("always-on");
-  assert.match(figure, /class="flow-scrubber"/);
+  // The figure stands on the parts the lesson opens with, and the agent's inbox, where a child's report waits.
+  const figure = flowMarkup("always-on");
+  for (const name of ["Webhook, child", "AlwaysOn", "Agent", "Session", "App", "Inbox"])
+    assert.ok(figure.includes(`${name}</span>`) || figure.includes(`>${name}<`), name);
   assert.match(figure, /class="part-mark"/);
-  for (const { part } of diagram.rows) if (part) assert.ok(MARKS[part], part);
-  const targets = new Set(diagram.cells.map((item) => item.id));
-  for (const frame of frames) {
-    assert.match(frame.caption, /\*\*.+\*\*/);
-    for (const id of Object.keys(frame.changes)) assert.ok(targets.has(id), id);
-    assert.ok(frame.time >= 0 && frame.time <= diagram.columns);
-    for (const { from, to } of frame.transfers) assert.ok(targets.has(from) && targets.has(to));
+  // The page keeps "inbox" for where a child's answer waits: the events AlwaysOn holds are its events, not an inbox.
+  assert.ok(figure.includes("Events in AlwaysOn"));
+  const captions = states.map((state) => state.caption);
+  assert.deepEqual(captions, [
+    "At 08:00 AlwaysOn sleeps; its first tick is due at 09:00.",
+    "At 09:00 the tick is due: AlwaysOn makes a schedule event.",
+    "Turn 1 stores the task, then the tick as a wake notice.",
+    "The agent reads them and starts a reader on the receipts.",
+    "Turn 1 answers: A reader is on the overnight receipts.",
+    "Nothing waits, so AlwaysOn sleeps until something wakes it.",
+    "At 09:20 the reader finishes; its report waits in the inbox.",
+    "Its event comes by put(), with no text: the news is in the inbox.",
+    "Turn 2 stores the inbox’s report; the event itself adds nothing.",
+    "The agent files the three receipts the report lists.",
+    "At 09:30 a receipt arrives by webhook while turn 2 files.",
+    "It waits: turn 2 goes on and records its three results.",
+    "Turn 2 answers, and only then does the receipt get a turn.",
+    "Turn 3 stores the receipt as a wake notice.",
+    "The agent files Rail Nord and answers: Filed 1 receipt.",
+    "At 10:00 the next tick is due, a schedule event again.",
+    "Turn 4 stores its notice in the same Session, after turn 3.",
+    "Nothing new since the last check: four turns, one at a time.",
+  ]);
+  for (const caption of captions) {
+    assert.ok(caption.length <= 72, caption);
+    assert.match(caption, /^[A-Z][^*]*\.$/);
   }
-  assert.equal(diagram.ticks.length, diagram.columns + 1);
 });
 
 test("the lesson opens on the parts of an always-on agent, and sets the article's parts beside this runtime's", () => {
-  // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, and the
-  // answer on_run hands the application.
+  // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, what woke
+  // the agent, which the runner stores in the Session itself, and the answer, which reaches the app through on_run;
+  // the runner, not the agent, calls on_run (always_on.py), so the wire names only the answer. The clock
+  // is the runner's own, so the opening says "its hourly tick" and draws no clock apart from it.
   const [opening] = leadSections("always-on");
-  for (const name of ["Webhook, child", "Clock", "AlwaysOn", "Agent", "Session", "Your app"])
+  for (const name of ["Webhook, child", "AlwaysOn", "Agent", "Session", "App"])
     assert.ok(opening.figure.includes(`${name}</span>`), name);
-  for (const name of ["put()", "tick, hourly", "one turn", "wake notices", "history", "answer, on_run"])
+  assert.ok(!opening.figure.includes("Clock</span>"));
+  assert.match(opening.text, /^\*\*AlwaysOn\*\*, the runtime’s runner, sleeps until .* or its hourly tick wakes it\./);
+  for (const name of ["put()", "one turn", "what woke it", "history", "answer"])
     assert.ok(opening.figure.includes(`>${name}</small>`), name);
+  // The wire that says what woke the agent leaves AlwaysOn, down from its middle and across into the Session: the
+  // one way down in the wide block starts under AlwaysOn, the block's second part.
+  const wide = opening.figure.match(/<svg class="is-wide"[^>]*><path d="([^"]+)"/)[1];
+  const middle = (1 * (148 + 100) + 74), under = 44 + 6;
+  assert.ok(wide.includes(`M${middle} ${under}V`), wide);
+  // The figure says no word the page has not said yet: a notice is defined in the terms under it.
+  assert.ok(!/notice/.test(opening.figure + opening.text), "the opening names no notice before the terms define it");
   const source = read("agent/ext/long_running/always_on.py");
   assert.ok(source.includes("def put(self, source: str, text: str | None = None)"));
   assert.ok(source.includes("self.on_run(record)"));
-  // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults.
+  assert.ok(!opening.figure.includes("on_run"), "the map draws no on_run wire from the agent, which never calls it");
+  assert.ok(source.includes("self.session.add_items([*entries, *told, *news])"));
+  assert.match(source, /clock: Callable\[\[\], float\] = time\.monotonic/);
+  // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults. The page keeps
+  // "inbox" for where a child's answer waits and "worker" for a process that runs a harness, so the article's inbox
+  // and its worker are a queue and its one reader. It stands after the idea to keep, under a sentence that names the
+  // article, and its rows name no part of the runner's code the page has not shown: the lock, the hook and the list
+  // are said in words.
   const ARTICLE = "https://claude.com/resources/articles/building-always-on-agents";
-  const table = lesson.resources.find((block) => block.title === "The article’s parts, in this runtime");
-  assert.deepEqual(table.rows.map(([name]) => name.split(":")[0]),
-    ["Event inbox", "Worker", "Timers", "Memory", "Permissions", "Outbox"]);
-  assert.match(table.rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}\.`));
-  assert.ok(table.footer[1].includes(ARTICLE) && lesson.reading.some(({ href }) => href === ARTICLE));
+  const parts = leadSections("always-on").find((section) => section.title === "The parts Anthropic names");
+  assert.ok(parts && leadIn("always-on", "end").includes("<h2>The parts Anthropic names</h2>"));
+  const rows = [...parts.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th>((?:<td[\s\S]*?<\/td>)+)<\/tr>/g)]
+    .map(([, name, cells]) => [name, ...[...cells.matchAll(/<span>([\s\S]*?)<\/span>/g)].map((cell) => cell[1])]);
+  assert.deepEqual(rows.map(([name]) => name.split(":")[0]),
+    ["Event queue", "One reader", "Timers", "Memory", "Permissions", "Outbox"]);
+  assert.ok(!/inbox|worker/i.test(parts.figure), "the table says queue and reader");
+  assert.ok(parts.text.startsWith(`An article by Anthropic, [Building always-on agents](${ARTICLE}), names`));
+  assert.match(parts.text, /The table says where each one is in this runtime, and \*\*what it lacks\*\*\.$/);
+  assert.match(rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}$`));
+  assert.ok(!/serve\(\)|step\(\)|>approve,/.test(parts.figure));
+  assert.match(rows[1][1], /^the turn lock: AlwaysOn runs one turn at a time$/);
+  assert.match(source, /self\._turn = threading\.Lock\(\)  # held while a run goes on: one at a time/);
+  assert.match(rows[5][1], /<code>AlwaysOn\.runs<\/code>, a list, keeps what woke each turn and how it ended$/);
+  assert.match(source, /self\.runs: list\[dict\] = \[\]  # one record per wake, in order/);
+  // The note says that a running turn hears a child that finishes, since the loop reads the agent's inbox, and why a
+  // tick always runs a turn while that child's wake runs nothing, as the runner's docstrings do.
+  const notes = Object.fromEntries(lesson.concepts.map(({ title, text }) => [title, text]));
+  const midTurn = notes["A child that finishes mid-turn"];
+  assert.match(midTurn, /since the loop reads the agent’s inbox before each request/);
+  assert.match(source, /and by the loop before each request of the run/);
+  assert.match(midTurn,
+    /Its event still waits for that turn to end, but by then the inbox is empty, so AlwaysOn \*\*starts no turn\*\*\./);
+  assert.match(midTurn,
+    /A tick \*\*always runs a turn\*\*, since its notice has text: “It is time for the scheduled check\.”$/);
+  assert.match(source, /TICK = "It is time for the scheduled check\."/);
+  assert.match(source, /A wake with nothing to\s+tell, such as a finished child whose report the last run already read, runs nothing\./);
+  assert.ok(lesson.reading.some(({ href }) => href === ARTICLE));
+  // Only a wake with text is stored as a notice: a finished child's event has none, as its answer is in the inbox.
+  const wakes = lesson.resources.find((block) => block.kind === "terms");
+  assert.match(wakes.text, /^A tick, or an event with text, is stored as a \*\*notice\*\*/);
+  assert.match(wakes.text, /A finished child’s event has no text/);
+  assert.match(source, /for event in events if event\.text\]/);
+  assert.match(read("examples/57_always_on.py"), /wakes stored in the session/);
 });

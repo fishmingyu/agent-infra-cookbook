@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { REPORT, RUNS, SED } from "../book/learn/film-layers.mjs";
 import { events } from "../book/learn/films.mjs";
+import { LAYERS_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const curriculum = JSON.parse(read("book/learn/curriculum.json"));
@@ -15,6 +17,11 @@ const example = read("examples/59_workspace_layers.py");
 const overlay = read("agent/ext/workspace/overlay.py");
 const python = (text) => JSON.stringify(text).slice(1, -1); // a Python string literal as the example writes it
 const lastLine = (segments) => segments.at(-1).label;
+const frames = flowStages("layers").flatMap((stage, s) =>
+  [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("layers", s, frame) })));
+// The lines a row of the figure shows: a file's line after its number, a diff's after its sign.
+const said = (key) => flowMarkup("layers").match(new RegExp(`data-thing="${key}">([\\s\\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)`))[1]
+  .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 test("the film's report, tasks, edits and answers are the example's", () => {
   assert.ok(example.includes(`REPORT = "${python(REPORT)}"`));
@@ -22,9 +29,9 @@ test("the film's report, tasks, edits and answers are the example's", () => {
     for (const text of [run.task, run.answer, python(run.edit.old_text)]) assert.ok(example.includes(text), text);
     assert.ok(example.includes(`"new_text": "${python(run.edit.new_text)}"`), run.edit.new_text);
   }
-  // What each edit leaves is what the diff shows: Ada's row gone, then the total line changed.
-  assert.ok(!REPORT.replace(RUNS[0].edit.old_text, RUNS[0].edit.new_text).includes("Ada"));
-  assert.deepEqual(RUNS.map((run) => run.diff), [["-Ada,travel,310"], ["-total,,695", "+total,,1005"]]);
+  // What each edit leaves is what the diff shows: Lena's row gone, then the total line changed.
+  assert.ok(!REPORT.replace(RUNS[0].edit.old_text, RUNS[0].edit.new_text).includes("Lena"));
+  assert.deepEqual(RUNS.map((run) => run.diff), [["-Lena,travel,310"], ["-total,,695", "+total,,1005"]]);
   // The command form makes the same change as the second edit.
   const [, from, to] = SED.match(/s\/(.+?)\/(.+?)\//);
   assert.deepEqual([from, to], [RUNS[1].edit.old_text, RUNS[1].edit.new_text]);
@@ -38,7 +45,7 @@ test("with edit_file the workspace's report changes only at the commit, and the 
   assert.equal(lastLine(run[commit].bars.workspace), "total 1005");
   // The first fix leaves four lines in the copy, and the discard drops them.
   const first = run.find((e) => e.tool === "edit_file");
-  assert.deepEqual(first.bars.upper.map((s) => s.label), ["header", "Bo meals 275", "Kim software 420", "total 695"]);
+  assert.deepEqual(first.bars.upper.map((s) => s.label), ["header", "Bo meals 275", "Omar software 420", "total 695"]);
   assert.deepEqual(run[at("discard()")].bars.upper, []);
   assert.deepEqual(run[commit].bars.upper, []);
   // Each run reads the report as the workspace holds it, since the layer is empty when it starts.
@@ -69,12 +76,19 @@ test("the layer the page describes is the one agent/ext/workspace/overlay.py kee
   assert.match(overlay, /bubblewrap's --overlay option does from release 0\.11/);
   const concepts = lesson.concepts.map((concept) => concept.text).join(" ");
   assert.match(concepts, /run_command runs in the \*\*workspace itself\*\*/);
-  // The specimen shows the example's report and the second fix's diff.
-  const [lower, upper, diff] = lesson.resources.find((block) => block.kind === "specimen").parts;
-  assert.equal(`${lower.code}\n`, REPORT);
-  assert.equal(`${upper.code}\n`, REPORT.replace(RUNS[1].edit.old_text, RUNS[1].edit.new_text));
-  // The diff is the example's output for the second run, in the code's type: the path and change, then the lines.
-  assert.deepEqual(diff.code.split("\n"), ["july_report.csv modified", ...RUNS[1].diff]);
+  // The page opens on Kim, who reads the diff, named before the figure does; no row of the report is named after a
+  // person the book follows.
+  const [opening] = leadSections("layers");
+  assert.match(opening.text, /Kim, who reviews/);
+  assert.ok(!/^(Ada|Kim),/m.test(REPORT), REPORT);
+  // The figure's workspace holds the example's report, and its layer the second fix's copy, line for line.
+  assert.deepEqual(LAYERS_RUN.report, REPORT.trim().split("\n"));
+  LAYERS_RUN.report.forEach((line, n) => assert.equal(said(`w${n + 1}`), `${n + 1} ${line}`));
+  const fixed = REPORT.replace(RUNS[1].edit.old_text, RUNS[1].edit.new_text).trim().split("\n");
+  fixed.forEach((line, n) => assert.equal(said(`v${n + 1}`), `${n + 1} ${line}`));
+  // Each diff is the example's output for its run, in the code's type: the path and change, then the lines.
+  assert.deepEqual([said("d1"), said("d2")], RUNS.map((run) => ["july_report.csv modified",
+    ...run.diff.map((line) => `${line[0]} ${line.slice(1)}`)].join(" ")));
   assert.ok(example.includes(`print(f"diff: {entry['path']} {entry['change']}")`));
   // Before the run's first event the workspace already holds the report, line for line, and the layer nothing.
   const { start } = events("layers");
@@ -82,26 +96,59 @@ test("the layer the page describes is the one agent/ext/workspace/overlay.py kee
     ["header", ...REPORT.trim().split("\n").slice(1).map((line) => line.split(",").filter(Boolean).join(" "))]);
   assert.deepEqual(start.upper, []);
   assert.match(read("book/learn/player.mjs"), /bars: run\.start \?\? /);
-  // The page has no stepped figure, only the Run trace under Go deeper, far below the code card: the card marks
-  // nothing rather than marks a reader could not see change.
-  assert.ok(!lesson.resources.some((block) => ["flow", "diagram"].includes(block.kind)));
+  // The page steps the edit_file runs in its figure; the Run trace under Go deeper plays run_command too. The code
+  // card marks no stage: its methods are the layer's, which every stage uses.
+  assert.ok(lesson.resources.some((block) => block.kind === "flow"));
   assert.equal(lesson.codeSteps, undefined);
 });
 
-test("the comparison names what each way covers and what it costs, with the layer and checkpoints among them", () => {
-  const table = lesson.resources.find((block) => block.kind === "comparison");
-  assert.deepEqual(table.columns, ["Way: who uses it", "What it covers", "What it costs"]);
-  // Each way names who uses it after a colon, and every way has what it covers and what it costs.
-  assert.ok(table.rows.every((row) => row.length === 3 && row.every(Boolean) && row[0].includes(": ")));
-  const way = (words) => table.rows.find(([name]) => name.includes(words));
-  assert.match(way("before it changes")[0], /checkpoints here/);
+test("after the idea to keep, the other ways name who uses each and what it covers, the layer and checkpoints among them", () => {
+  // The page's own path is the layer: the ways other agents keep changes apart stand after the idea to keep, where
+  // the lesson's other further reading is, and no table of them stands between the specimen and the code.
+  assert.ok(!lesson.resources.some((block) => block.kind === "comparison"));
+  const others = leadSections("layers").find((section) => section.title === "Other ways to keep changes apart");
+  assert.ok(others && leadIn("layers", "end").includes(">Other ways to keep changes apart<"));
+  const rows = [...others.figure.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) =>
+    [...row.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map(([, cell]) => cell.replace(/<[^>]+>/g, "")));
+  assert.deepEqual(rows[0], ["Way", "Who uses it", "What it covers"]);
+  // Every way has who uses it and what it covers.
+  assert.ok(rows.slice(1).every((row) => row.length === 3 && row.every(Boolean)));
+  const way = (words) => rows.find(([name]) => name.includes(words));
+  assert.match(way("before it changes")[1], /checkpoints here/);
   // A restore puts back what the file tools saved, whatever changed it since; a file only a command wrote is not
   // saved, by checkpoints here or in Claude Code.
   assert.match(way("before it changes")[2], /only a command changed is not saved/);
-  assert.match(way("upper layer")[2], /Commands see the workspace/);
-  assert.match(way("worktree")[1], /commands included/);
+  assert.match(way("upper layer")[2], /commands see the workspace/);
+  // overlayfs, container images and AgentFS (a FUSE or NFS mount) sit under every process, so a command's writes
+  // land in their upper layer too; only this lesson's layer is one the file tools alone write.
+  assert.equal(way("upper layer")[1], "this lesson");
+  assert.match(way("under every process")[1], /overlayfs, container images, AgentFS/);
+  assert.match(way("under every process")[2], /a command’s too/);
+  assert.match(way("worktree")[2], /commands included/);
+  assert.match(others.text, /also covers \*\*commands\*\*/);
   const markup = lessonResourcesMarkup(lesson);
-  assert.match(markup, /<table/);
-  assert.match(markup, /<dl>/);
+  assert.doesNotMatch(markup, /<table/);
+  assert.match(markup, /<dl[ >]/);
   assert.doesNotMatch(markup, /\*\*/);
+});
+
+test("the figure steps the fix Kim discards, then the one she commits", () => {
+  // The page opens on the problem and leaves the two fixes to the figure: the first deletes Lena's row to make the
+  // report add up, and Kim discards it; the second corrects the total, and her commit writes it.
+  const [opening] = leadSections("layers");
+  assert.match(opening.text, /^The July report’s total line, 695, leaves out Lena’s 310\./);
+  assert.ok(!opening.figure && !opening.note);
+  assert.deepEqual(flowStages("layers").map((stage) => stage.name), ["Edit", "Discard", "Edit again", "Commit"]);
+  const end = (name) => frames.filter((state) => state.stage === name).at(-1);
+  assert.equal(end("Discard").caption, "It deletes Lena’s 310. Kim discards it, and the copy is dropped.");
+  assert.ok(example.includes('print(f"discarded: {\', \'.join(overlay.discard())}")'));
+  // The second copy changes the total line alone, and the commit puts it in the workspace.
+  assert.equal(said("v5"), `5 ${RUNS[1].edit.new_text.trim()}`);
+  assert.deepEqual(end("Commit").metrics.workspace, ["total,,1005", "ok"]);
+  assert.ok(end("Commit").things.w6.show && !end("Commit").things.w5.show);
+  // The words the page defines are the ones it uses: a discard, not a whiteout the page never shows.
+  const words = lesson.resources.find((block) => block.kind === "terms").items.map(([word]) => word);
+  assert.deepEqual(words, ["Lower layer", "Upper layer", "Discard", "Commit"]);
+  // They are defined before the figure names its parts with them and its sentences say discard and commit.
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["terms", "flow"]);
 });

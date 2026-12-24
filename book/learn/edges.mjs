@@ -39,28 +39,10 @@ export function showLines({ top, bottom, tops, at, height, max, fade = 0 }) {
   return snapToLine(Math.max(0, top - fade), tops, max);
 }
 
-/** The top of each line `blocks` set in `box`, in the box's content: a block that wraps gives a top for each of its
- *  lines, the highest of the pieces that stand on it. */
-export function lineTops(box, blocks) {
-  const origin = box.getBoundingClientRect().top + box.clientTop - box.scrollTop;
-  const tops = [];
-  for (const block of blocks) {
-    const range = document.createRange();
-    range.selectNodeContents(block);
-    for (const rect of range.getClientRects()) {
-      if (rect.height <= 0) continue;
-      const top = rect.top - origin, near = tops.findIndex((other) => Math.abs(other - top) < 4);
-      if (near < 0) tops.push(top);
-      else tops[near] = Math.min(tops[near], top);
-    }
-  }
-  return tops.sort((a, b) => a - b);
-}
-
 /** Sets `box`'s `data-more` from where it stands now, on its `axis`: "y", "x", or "xy" for a box that scrolls both
  *  ways, as code does on a phone, whose sides are named on both axes ("below right"). An axis on which the box clips
- *  without scrolling (`overflow` hidden or clip, as Agent Swarm's chart is above a phone) holds nothing a reader can
- *  reach, so it says nothing there: no fade, and no stop for the keyboard. */
+ *  without scrolling (`overflow` hidden or clip) holds nothing a reader can reach, so it says nothing there: no fade,
+ *  and no stop for the keyboard. */
 export const scrollsOn = (overflow) => overflow === "auto" || overflow === "scroll";
 export function markEdges(box, axis = "y") {
   const style = getComputedStyle(box);
@@ -92,20 +74,36 @@ export function nameScroller(box, scrolls) {
   }
 }
 
+/** Calls `measure` once, as `node` is first laid out and before that frame is painted, which a ResizeObserver tells
+ *  of: what it reads then costs no layout of its own, so a page drawn anew is laid out once, by the browser, however
+ *  many figures measure themselves on it. Returns a function that stops waiting. */
+export function laidOut(node, measure) {
+  const first = new ResizeObserver(() => {
+    first.disconnect();
+    measure();
+  });
+  first.observe(node);
+  return () => first.disconnect();
+}
+
 /** Keeps `box`'s `data-more` true as it scrolls, as it or what it holds changes size, and as what it holds changes,
  *  and marks it `data-fade` with the edges the stylesheet fades: both of its `axis` (all four for "xy"), or `right`
- *  alone where its left edge holds names pinned over what scrolls under them. Returns a function that stops
- *  watching. */
+ *  alone where its left edge holds names pinned over what scrolls under them. It is first marked as its size is first
+ *  observed, as it is laid out and before that frame is painted; what changes in it before then waits for that.
+ *  Returns a function that stops watching. */
 export function watchEdges(box, axis = "y", { fade = axis } = {}) {
   if (!box) return () => {};
   box.dataset.fade = fade;
+  let seen = false;
   const mark = () => markEdges(box, axis);
-  const sizes = new ResizeObserver(mark);
+  const sizes = new ResizeObserver(() => {
+    seen = true;
+    mark();
+  });
   sizes.observe(box);
-  const content = new MutationObserver(mark);
+  const content = new MutationObserver(() => { if (seen) mark(); });
   content.observe(box, { childList: true, subtree: true, characterData: true, attributeFilter: ["hidden", "open"] });
   box.addEventListener("scroll", mark, { passive: true });
-  mark();
   return () => {
     sizes.disconnect();
     content.disconnect();

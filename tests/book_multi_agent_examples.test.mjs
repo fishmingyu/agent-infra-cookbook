@@ -5,10 +5,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
-import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
-import { HANDOFF_ANSWERS, HANDOFF_ROLES, lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+import { A2A_ANSWER, A2A_POLICY, A2A_SESSION, A2A_WIRE, COORDINATION_RUN, PLAN_MODE, SUBAGENTS_RUN, SWARM_ORDER, SWARM_RUN,
+  flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { HANDOFF_ANSWERS, HANDOFF_HISTORY, HANDOFF_ROLES, HANDOFF_SENT, HANDOFF_SYSTEM, lessonDiagrams }
+  from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { REMOTE } from "../book/learn/film-remote-agents.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -148,22 +151,25 @@ test("the Agent Teams figure and trace hand a freed run slot on at once, as exam
   });
   // The example's order: the refused checker's run ends, and the drafter's first call comes next; the drafter's run
   // ends after its message, and the checker's claim comes next. In the figure each hand-over is one frame, the
-  // teammate that goes idle first, then the one that takes its slot, before the lead hears of the run that ended.
+  // teammate that goes idle first, then the one that takes its slot, before the lead hears of the run that ended. The
+  // drafter's hand-over wakes the checker with its message: the checker takes it in first, then the lead hears.
   const calls = lines(printed).filter(line => /^(lead|checker|drafter) +\w+_\w+ /.test(line));
   const next = prefix => calls[calls.findIndex(line => line.startsWith(prefix)) + 1];
   assert.match(next("checker  claim_task T3 refused"), /^drafter  claim_task T1 /);
   assert.match(next("drafter  send_message to checker"), /^checker  claim_task T3 at revision 0/);
-  for (const [from, to, heard] of [["checker", "drafter", "lead-heard-1"], ["drafter", "checker", "lead-heard-2"]]) {
+  for (const [from, to, heard, between] of [["checker", "drafter", "lead-heard-1", []],
+    ["drafter", "checker", "lead-heard-2", ["checker-note"]]]) {
     const handed = all.findIndex(frame => frame.changes[from]?.status === "Idle" && frame.changes[to]?.status === "Running");
     assert.ok(handed > 0, `${from} → ${to}`);
     assert.deepEqual(all[handed].cascade, [[from], [to]]);
     assert.equal(all[handed].transfers.length, 0);
     assert.equal(lessonDiagramState("teams", handed - 1).cells[to].status, "Waiting");
-    assert.equal(all.findIndex(frame => frame.changes[heard]?.tone === "ok"), handed + 1, heard);
+    assert.equal(all.findIndex(frame => frame.changes[heard]?.tone === "ok"), handed + 1 + between.length, heard);
+    between.forEach((key, i) => assert.equal(all[handed + 1 + i].changes[key]?.tone, "ok", key));
   }
   // The frame where the lead wakes while a teammate runs says the lead's runs take no slot.
   const woke = all.find(frame => frame.changes["lead-heard-1"]?.tone === "ok");
-  assert.match(woke.caption, /whose runs take no slot/);
+  assert.match(woke.caption, /The lead’s own runs take \*\*no slot\*\*\./);
   // The Run trace plays the same order: each slot is taken right after the run that freed it ends, before the lead's
   // wake, and the trace says the lead takes none.
   const trace = events("teams").events;
@@ -178,56 +184,168 @@ test("the Agent Teams figure and trace hand a freed run slot on at once, as exam
   assert.ok(trace.findIndex(event => event.label.startsWith("drafter waiting → running")) < firstClaim);
 });
 
-test("the Subagents figure plays examples/10_subagents.py and the meals reader of examples/56_async_subagents.py", skip, () => {
-  const lesson = course.lessons.find(item => item.id === "subagents");
-  const tasks = lesson.resources.find(block => block.kind === "specimen").parts.slice(1)
-    .map(part => part.lines[0].replaceAll("**", ""));
-  const ten = python(["-m", "examples.10_subagents"]);
-  // The children's tasks are the specimen's, and their answers are the figure's statuses.
-  for (const task of tasks) assert.ok(ten.includes(`"task": "${task}"`), task);
-  const end = lessonDiagramState("subagents", Infinity).cells;
-  assert.match(ten, new RegExp(`^assistant: httpx: ${end["parallel-a"].status}\\. requests: ${end["parallel-b"].status}\\.$`, "m"));
-  // The parent waits for the requests reader; the httpx reader, which stops first, reaches it as a notice.
-  assert.ok(ten.indexOf("(agent-1 completed: httpx") < ten.indexOf("(agent-2 completed: requests"));
-  assert.match(ten, /wait_agent\(\{"id": "agent-2"/);
-  assert.match(ten, /notice before the next request: \[Subagent finished\] \{"id": "agent-1".*"answer": "httpx: BSD-3-Clause"\}/);
-  assert.match(frames("subagents").find(frame => frame.caption.startsWith("At 3")).caption,
-    /requests’ from wait_agent, httpx’s as a notice/);
-  assert.match(ten, /^license text in the parent's history: False$/m);
-  // The request drawn to scale for two children is the parent's last: its system prompt, then its history up to the
-  // answer, as the example records it, a tool result from wait_agent and the notice among them.
-  const context = lesson.resources.find(block => block.kind === "context");
-  const parent = context.groups[1].rows[0][1].map(([, , tone]) => tone);
-  assert.deepEqual(parent, ["system", ...ten.match(/^parent's history: (.+)$/m)[1].split(", ").slice(0, -1)]);
-  assert.ok(context.legend.some(([tone]) => tone === "notice") && /illustrative/.test(context.note));
-  // With max_running = 1 the second spawn is refused while the first child reads.
-  assert.match(ten, /the second spawn is refused: 1 subagents are already running/);
-  assert.match(frames("subagents")[0].caption, /\*\*max_running = 1\*\*.*the spawn for requests is refused/);
-  // The parent that never waits answers you, the meals reader finishes while it is idle, and its report joins the
-  // request your next message starts.
-  const later = python(["-m", "examples.56_async_subagents"]);
-  const idle = later.indexOf("(the assistant is idle;"), done = later.indexOf("(agent-2 completed: Meals:");
-  const next = later.indexOf("you: The hotel invoice");
-  const report = later.indexOf("report before the request: agent-2 completed: Meals:");
-  assert.ok(idle >= 0 && idle < done && done < next && next < report, JSON.stringify([idle, done, next, report]));
-  assert.ok(later.slice(done, next).includes(end["talk-b"].status));
-  assert.match(later, /wait_agent calls: 0$/m);
-  // The parent starts a reader for each category it was asked about, and the figure draws both. The travel reader is
-  // still running when your next message has been answered, so its bar runs to the axis's end and it reads on.
-  const spawned = lines(later).filter(line => line.trim().startsWith("spawn_agent(")).map(line => line.match(/July (\w+) receipts/)[1]);
-  const diagram = lessonDiagrams.subagents;
-  const group = frames("subagents").filter(frame => Object.keys(frame.changes).some(key => key.startsWith("talk-")));
-  assert.deepEqual(spawned, ["travel", "meals"]);
-  for (const category of spawned) {
-    const reader = diagram.rows.findIndex(row => row.name === `${category[0].toUpperCase()}${category.slice(1)} Reader`);
-    assert.ok(reader >= 0 && diagram.cells.some(cell => cell.row === reader), category);
+// What a flow figure draws of a thing: its role chips, and its lines, a line a wrap continues, indented, joined to
+// the one before it, so each paragraph reads as the example has it.
+const decode = text => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/&amp;/g, "&");
+function thingOf(figure, key) {
+  const open = `data-thing="${key}">`, start = figure.indexOf(open) + open.length;
+  assert.ok(start >= open.length, key);
+  let depth = 1;
+  for (const tag of figure.slice(start).matchAll(/<(\/?)div\b/g)) {
+    depth += tag[1] ? -1 : 1;
+    if (!depth) return figure.slice(start, start + tag.index);
   }
-  assert.equal(group[0].changes["talk-a"].status, "Reading");
-  assert.equal(cell("subagents", "talk-a").column + cell("subagents", "talk-a").span, diagram.columns);
-  assert.ok(cell("subagents", "talk-a").open, "the bar runs on past the axis's end");
-  assert.match(later.slice(report), /list_agents\(\) -> agent-1 running/);
-  assert.ok(later.indexOf("(agent-1 completed: Travel") > later.indexOf("assistant: Meals come to"));
-  assert.notEqual(end["talk-a"].tone, "ok");
+  throw new Error(key);
+}
+const said = html => [...html.matchAll(/<span class="flow-said-lines[^"]*">((?:<span>[^<]*<\/span>)*)<\/span>/g)]
+  .flatMap(([, inner]) => [...inner.matchAll(/<span>([^<]*)<\/span>/g)].map(([, text]) => decode(text)))
+  .reduce((rows, line) => (line.startsWith("  ") ? [...rows.slice(0, -1), `${rows.at(-1)} ${line.trim()}`]
+    : [...rows, line]), []);
+const roles = html => [...html.matchAll(/<span class="player-chip[^"]*">([^<]*)<\/span>/g)].map(([, role]) => role);
+const rowsOf = (figure, key) => said(thingOf(figure, key));
+// Every frame of a flow figure, in order, with its stage's name.
+const flowRun = (id, options) => flowStages(id).flatMap((stage, s) =>
+  [...Array(stage.frames).keys()].map(frame => ({ stage: stage.name, ...flowState(id, s, frame, options) })));
+const firstShown = (run, key) => run.findIndex(state => state.things[key].show);
+
+test("the Subagents figure plays examples/10_subagents.py: the parent's Context and each reader's Session", skip, () => {
+  const ten = python(["-m", "examples.10_subagents"]), source = readFileSync(new URL("examples/10_subagents.py", root), "utf8");
+  const figure = flowMarkup("subagents"), run = flowRun("subagents");
+  const [one, two] = SUBAGENTS_RUN.readers;
+  // Three stages, eleven frames, each caption one short sentence.
+  assert.deepEqual(flowStages("subagents").map(stage => [stage.name, stage.frames]), [["Spawn", 4], ["Read", 4], ["Collect", 3]]);
+  for (const { caption } of run) assert.ok(caption.length <= 72 && /^[^.]+(?:\.\d[^.]*)*\.$/.test(caption), caption);
+  // The parent's Context holds the example's history, message by message: the role of each row, then its words.
+  const parent = ["c1", "c2", "c3", "c4", "c5", "c6", "c7"];
+  assert.deepEqual(parent.flatMap(key => roles(thingOf(figure, key))),
+    ten.match(/^parent's history: (.+)$/m)[1].split(", "));
+  assert.match(ten, new RegExp(`^you: ${SUBAGENTS_RUN.ask}$`, "m"));
+  assert.deepEqual(rowsOf(figure, "c1"), [SUBAGENTS_RUN.ask]);
+  const spawns = [...ten.matchAll(/^ {2}spawn_agent\((.+)\)$/gm)].map(([, args]) => JSON.parse(args));
+  assert.deepEqual(spawns, SUBAGENTS_RUN.readers.map(({ task }) => ({ agent: "reader", task })));
+  assert.deepEqual(rowsOf(figure, "c2"), SUBAGENTS_RUN.readers.map(({ task }) =>
+    `Tool call: spawn_agent(reader, ${task.split(" ").slice(0, 4).join(" ")} …)`));
+  assert.deepEqual(rowsOf(figure, "c3"), SUBAGENTS_RUN.readers.map(({ id }) => `{"id": "${id}", "status": "running"}`));
+  assert.deepEqual(JSON.parse(ten.match(/^ {2}wait_agent\((.+)\)$/m)[1]), SUBAGENTS_RUN.wait);
+  assert.deepEqual(rowsOf(figure, "c4"), ["Tool call: wait_agent(agent-2, timeout=10)"]);
+  assert.deepEqual(JSON.parse(rowsOf(figure, "c5")[0]), { id: two.id, agent: "reader", status: "completed", answer: two.answer });
+  assert.deepEqual(rowsOf(figure, "c6"), [ten.match(/^ {2}notice before the next request: (.+)$/m)[1]]);
+  assert.deepEqual(rowsOf(figure, "c7"), [ten.match(/^assistant: (.+)$/m)[1]]);
+  // No license text reaches the parent: no row of its Context holds a word of either.
+  assert.match(ten, /^license text in the parent's history: False$/m);
+  for (const key of parent) for (const { text } of SUBAGENTS_RUN.readers) assert.ok(!rowsOf(figure, key).join(" ").includes(text.slice(0, 20)), key);
+  // Each reader's Session holds its own history: the system prompt its Agent has, its task, its read, the license's
+  // opening, cut, and its answer.
+  for (const [n, reader] of SUBAGENTS_RUN.readers.entries()) {
+    const keys = ["s", "u", "c", "t", "a"].map(part => `k${n + 1}${part}`);
+    assert.match(ten, new RegExp(`^${reader.id}: '${reader.task}' -> '${reader.answer}'; its history: ${
+      keys.map(key => roles(thingOf(figure, key))[0]).join(", ")}$`, "m"));
+    assert.ok(source.includes(`system_prompt="${SUBAGENTS_RUN.system}"`));
+    assert.deepEqual(keys.map(key => rowsOf(figure, key)[0]).slice(0, 3),
+      [SUBAGENTS_RUN.system, reader.task, `Tool call: read_license(${reader.package})`]);
+    const shown = rowsOf(figure, keys[3])[0];
+    assert.ok(shown.endsWith(" …") && reader.text.startsWith(shown.slice(0, -2)), shown);
+    assert.ok(source.includes(`"${reader.package}": "${reader.text.slice(0, 40)}`), reader.package);
+    assert.deepEqual(rowsOf(figure, keys[4]), [reader.answer]);
+  }
+  // The order the example's holds make: the wait call, then the httpx answer, which nothing waits for, then the
+  // requests answer; wait_agent's result, then the notice, then the parent's answer.
+  assert.ok(ten.indexOf(`(${one.id} completed: ${one.answer})`) < ten.indexOf(`(${two.id} completed: ${two.answer})`));
+  const order = ["c4", "k1a", "k2a", "c5", "c6", "c7"].map(key => firstShown(run, key));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.equal(new Set(order).size, order.length);
+  // A reader's pill stands in its slot from its spawn, and goes back with its answer: agent-2's to Tools, agent-1's
+  // to Context, as its notice.
+  const spawned = firstShown(run, "p1");
+  assert.equal(spawned, firstShown(run, "k1s"));
+  assert.ok(run[firstShown(run, "c5")].active.includes("answer") && !run[firstShown(run, "c5")].things.p2.show);
+  assert.ok(run[firstShown(run, "c6")].active.includes("notice") && !run[firstShown(run, "c6")].things.p1.show);
+  // spawn_agent returns before the child has done anything, and the runtime's loop reads the inbox, where a report
+  // nothing waited for stands, before each request.
+  const subagents = readFileSync(new URL("agent/ext/agents/subagents.py", root), "utf8");
+  const spawn = subagents.slice(subagents.indexOf("    def spawn("), subagents.indexOf("    def wait("));
+  assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));
+  const loop = readFileSync(new URL("agent/loop.py", root), "utf8");
+  const method = name => { const at = loop.indexOf(`    def ${name}(`); return loop.slice(at, loop.indexOf("\n    def ", at)); };
+  const turn = method("run").slice(method("run").indexOf("for turn in range(1, self.max_turns + 1):"));
+  assert.ok(turn.indexOf("yield from self._begin_turn(run, input_ready)") < turn.indexOf("yield from self._send(run, request)"));
+  assert.ok(method("_begin_turn").includes("self._commit(run, self.inbox())"));
+  // The specimen's tasks are the example's, and the code card marks the lines each stage runs.
+  const lesson = course.lessons.find(item => item.id === "subagents");
+  const tasks = lesson.resources.find(block => block.kind === "specimen").parts.slice(1).map(part => part.lines[0].replaceAll("**", ""));
+  assert.deepEqual(tasks, SUBAGENTS_RUN.readers.map(({ task }) => task));
+  assert.deepEqual(Object.keys(lesson.codeSteps), flowStages("subagents").map(stage => stage.name));
+  // With max_running = 1 the second spawn is refused while the first child reads, as the text says.
+  assert.match(ten, /the second spawn is refused: 1 subagents are already running/);
+});
+
+test("the Agent Swarm figure plays examples/51_agent_swarm.py: its slots, which items wait, and the table", skip, () => {
+  const out = python(["-m", "examples.51_agent_swarm"]), source = readFileSync(new URL("examples/51_agent_swarm.py", root), "utf8");
+  const figure = flowMarkup("swarm"), run = flowRun("swarm");
+  assert.deepEqual(flowStages("swarm").map(stage => [stage.name, stage.frames]),
+    [["One call", 3], ["A slot frees", 4], ["A failure is a row", 3], ["One table", 2]]);
+  for (const { caption } of run) assert.ok(caption.length <= 72 && /^[^.]+(?:\.\d[^.]*)*\.$/.test(caption), caption);
+  // The call, its task and its items, and the order the clerks start and stop in, are the example's.
+  assert.ok(source.includes(`TASK = "${SWARM_RUN.task}"`));
+  assert.match(out, new RegExp(`^you: ${SWARM_RUN.ask}$`, "m"));
+  assert.match(out, /^model requests: parent 2, clerks 12, at most 3 at a time$/m);
+  assert.deepEqual(SWARM_RUN.requests, { parent: 2, clerks: 12 });
+  assert.equal(SWARM_RUN.maxRunning, 3);
+  assert.deepEqual(lines(out).filter(line => /^\w+: (started|completed|failed)$/.test(line)).map(line => {
+    const [item, what] = line.split(": ");
+    return [what === "started" ? "start" : "stop", item];
+  }), SWARM_ORDER);
+  assert.deepEqual(rowsOf(figure, "q1"), [SWARM_RUN.ask]);
+  assert.deepEqual(rowsOf(figure, "q2"), [`Tool call: run_swarm(clerk, Total the July {item} receipts: …, [${SWARM_RUN.items.join(", ")}])`]);
+  // The table the parent receives is the example's, row for row, and its answer.
+  const table = lines(out).slice(lines(out).indexOf("table:") + 1, lines(out).indexOf("table:") + 7);
+  assert.deepEqual(table, SWARM_RUN.items.map((item, n) => `[${n + 1}] ${item}: ${SWARM_RUN.rows[n]}`));
+  assert.deepEqual(rowsOf(figure, "q3"), table);
+  assert.deepEqual(rowsOf(figure, "q4"), [out.match(/^answer: (.+)$/m)[1]]);
+  assert.match(out, /^notices after the table: 0$/m);
+  // Each item's row, face by face: waiting for a slot, its child running, the row its report makes.
+  for (const [n, item] of SWARM_RUN.items.entries()) {
+    const faces = thingOf(figure, `r${n + 1}`).split('<span class="flow-face">').slice(1);
+    assert.deepEqual(faces.map(face => decode(face.match(/<span class="flow-source">([^<]*)<\/span>/)[1])),
+      Array(3).fill(`[${n + 1}] ${item}`));
+    assert.deepEqual(faces.map(face => said(face)[0]), ["waiting for a slot", `agent-${n + 1} running`, SWARM_RUN.rows[n]]);
+  }
+  // Frame by frame, the rows run_swarm keeps say which items run and which wait, as the order has them: never more
+  // than three running, and an item waits only while three run, or until the next frame, when the first waiting
+  // takes the slot a stop freed. A pill in a slot names each item that runs.
+  const face = (state, n) => ["wait", "run", "done"][Number(state.things[`r${n + 1}`].is.match(/\bface-(\d)\b/)[1])];
+  const running = new Set(), stopped = new Set();
+  let step = 0;
+  for (const [index, state] of run.entries()) {
+    if (index < firstShown(run, "r1")) continue;
+    const faces = SWARM_RUN.items.map((_, n) => face(state, n));
+    const runs = SWARM_RUN.items.filter((_, n) => faces[n] === "run");
+    // Step the example's order to this frame: every start and stop the frame's rows show.
+    while (step < SWARM_ORDER.length && (SWARM_ORDER[step][0] === "start" ? runs.includes(SWARM_ORDER[step][1])
+      : faces[SWARM_RUN.items.indexOf(SWARM_ORDER[step][1])] === "done")) {
+      const [what, item] = SWARM_ORDER[step++];
+      if (what === "start") running.add(item); else { running.delete(item); stopped.add(item); }
+    }
+    assert.deepEqual(runs, SWARM_RUN.items.filter(item => running.has(item)), state.caption);
+    assert.ok(runs.length <= SWARM_RUN.maxRunning, state.caption);
+    const first = faces.indexOf("wait");
+    if (first >= 0 && runs.length < SWARM_RUN.maxRunning) assert.equal(face(run[index + 1], first), "run", state.caption);
+    for (const item of runs) assert.ok(state.things[item].show, `${state.caption}: ${item}`);
+  }
+  assert.equal(step, SWARM_ORDER.length);
+  // The table joins Context only once every clerk has stopped: run_swarm reports no child before then.
+  const tableAt = firstShown(run, "q3");
+  assert.ok(SWARM_RUN.items.every((_, n) => face(run[tableAt - 1], n) === "done"));
+  assert.match(run[tableAt].caption, /^Every clerk has stopped/);
+  const swarm = readFileSync(new URL("agent/ext/agents/swarm.py", root), "utf8");
+  assert.ok(swarm.indexOf("while waiting and len(self.subagents.running()) < self.subagents.max_running:")
+    < swarm.indexOf("# Only now is each child reported"));
+  // The hardware clerk's row is its failure, and its pill shows it stopped.
+  const failed = run.findIndex(state => state.things.r4.is.includes("is-stopped"));
+  assert.ok(failed > 0 && run[failed].things.hardware.is.includes("is-stopped"));
+  assert.match(source, /the scans are unreadable/);
+  assert.deepEqual(Object.keys(course.lessons.find(item => item.id === "swarm").codeSteps), flowStages("swarm").map(stage => stage.name));
 });
 
 test("the Remote Agents film plays examples/75_a2a.py: the card, the remote child's answer and the streamed task", skip, () => {
@@ -263,16 +381,58 @@ test("the Remote Agents film plays examples/75_a2a.py: the card, the remote chil
   const cancelled = events("remote-agents", { parent: "cancels" });
   assert.equal(cancelled.events.at(-1).counter.value, "CANCELED");
   assert.match(cancelled.events.at(-1).label, /cancelled$/);
-  // The figure plays the same run: the parent's answer, then a stream whose updates come back in the client's order.
-  const captions = frames("remote-agents").map(frame => frame.caption);
-  assert.ok(captions.some(caption => caption.includes(`**${REMOTE.parent}**`)));
-  const updates = frames("remote-agents").flatMap(frame => frame.transfers)
-    .filter(({ from, to }) => from === "task-2" && to === "client-stream").map(({ text }) => text);
-  assert.deepEqual(updates, [...new Set(REMOTE.streamed.slice(1).map(([kind]) => kind))]);
-  // Only the answer crosses to the parent: the policy text the agent read is in its Session at the end, never here.
-  const last = lessonDiagramState("remote-agents", frames("remote-agents").length - 1).cells;
-  assert.equal(last["session-1"].status, "Policy text");
-  assert.ok(!["parent-spawn", "parent-wait", "parent-answer"].some(key => last[key].status === "Policy text"));
+  // The figure plays the same run, its rows the lines the example prints and the messages its client sends.
+  const example = readFileSync(new URL("examples/75_a2a.py", root), "utf8");
+  const a2a = readFileSync(new URL("agent/ext/agents/a2a.py", root), "utf8");
+  const text = row => row.lines.map(line => [].concat(line)[0]);
+  assert.match(a2a, /^CARD_PATH = "\/\.well-known\/agent-card\.json"$/m);
+  assert.deepEqual(text(A2A_WIRE.get), ["GET /.well-known/agent-card.json"]);
+  assert.deepEqual(text(A2A_WIRE.card), lines(printed).slice(0, 3));
+  // SendMessage carries the child's task, the question the parent spawned it with, as a user's message; the client
+  // asks for the task at once.
+  const asked = example.match(/\('spawn_agent', \{'agent': 'policy', 'task': '([^']+)'\}\)/)[1];
+  assert.deepEqual(text(A2A_WIRE.send), ["SendMessage", `ROLE_USER: ${asked}`, "returnImmediately: true"]);
+  assert.match(a2a, /params\["configuration"\] = \{"returnImmediately": True\}/);
+  assert.match(a2a, /"role": "ROLE_USER", "parts": \[\{"text": text\}\]/);
+  // Offline the task is done before the server answers: the reply holds it COMPLETED, its answer the artifact.
+  assert.match(a2a, /artifact = \{"artifactId": str\(uuid\.uuid4\(\)\), "name": "answer",/);
+  assert.deepEqual(text(A2A_WIRE.task), ["task TASK_STATE_COMPLETED", `artifact answer: ${REMOTE.answer}`]);
+  // The stream: its question, then each response as the client printed it.
+  assert.equal(text(A2A_WIRE.stream)[1], `ROLE_USER: ${example.match(/remote\.stream\('([^']+)'\)/)[1]}`);
+  assert.deepEqual(["submitted", "working", "calling", "artifact", "completed"].map(key => text(A2A_WIRE[key])[0]),
+    streamed.map(line => line.trim()));
+  // The policy agent's Session holds its question, its tool call, the policy text and its answer; the parent gets
+  // only the answer, by wait_agent.
+  assert.equal(A2A_POLICY, example.match(/^POLICY = '([^']+)'$/m)[1]);
+  assert.deepEqual(Object.values(A2A_SESSION).map(({ role, lines: [line] }) => [role, line]),
+    [["user", asked], ["assistant", "Tool call: read_policy()"], ["tool", A2A_POLICY], ["assistant", REMOTE.answer]]);
+  assert.match(example, /\[\('read_policy', \{\}\)\]/);
+  const shown = flowStages("remote-agents").flatMap((stage, s) =>
+    Array.from({ length: stage.frames }, (_, f) => flowState("remote-agents", s, f)));
+  const metric = (frame, id) => [].concat(frame.metrics[id])[0];
+  // The parent's answer stands beside the parent once it answers, as the example prints it.
+  assert.equal(A2A_ANSWER, said("Parent answer:"));
+  assert.ok(flowMarkup("remote-agents").includes(`<span class="flow-answer" style="width:196px">“${A2A_ANSWER}”</span>`));
+  assert.equal(metric(shown.at(-1), "waited"), said("wait_agent:").split(" - ")[0]);
+  // Each task's states on the server, in order, as the readout shows them: SUBMITTED, WORKING, COMPLETED.
+  const states = shown.map(frame => metric(frame, "task")).filter((state, i, all) => state !== all[i - 1]);
+  assert.deepEqual(states, ["none", "SUBMITTED", "WORKING", "COMPLETED", "none", "SUBMITTED", "WORKING", "COMPLETED"]);
+  // The answer reaches the parent after the reply to SendMessage, the policy text never: no row of the wire holds it.
+  const reply = shown.findIndex(frame => frame.things.task.show);
+  const answered = shown.findIndex(frame => frame.things.said.show);
+  assert.equal(shown[answered].caption, `The parent answers: ${REMOTE.parent}`);
+  assert.ok(reply > 0 && answered > reply);
+  assert.ok(Object.values(A2A_WIRE).every(row => !text(row).join(" ").includes(A2A_POLICY)));
+  assert.ok(shown.slice(answered).every(frame => frame.things.policy.show));
+  for (const frame of shown) assert.ok(frame.caption.length <= 72 && frame.caption.endsWith("."), frame.caption);
+  assert.equal(lessonDiagrams["remote-agents"], undefined);
+  // Every call the A2A client makes stands under Go deeper, after the idea: the three the figure plays, GetTask,
+  // which the example's client does not need, and CancelTask. The waits between GetTask calls are RemoteAgent's.
+  const calls = leadSections("remote-agents").find(section => section.title === "A2A, call by call");
+  assert.ok(calls.figure.includes("CancelTask") && calls.text.includes("**CancelTask**") && calls.text.includes("**GetTask**"));
+  assert.match(a2a, /^POLL = \(0\.05, 1\.0\)/m);
+  assert.ok(calls.figure.includes("after 50 ms, then twice as long each time, up to a second"));
+  assert.ok(!course.lessons.find(item => item.id === "remote-agents").resources.some(block => block.title === calls.title));
 });
 
 test("the Plans & Verification figure plays examples/18_planning.py: A fails, the comparison is refused, B stands", skip, () => {
@@ -298,80 +458,113 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
   assert.equal(states.at(-1).compare.detail, `$${total[1]} each`);
 });
 
-test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call by call", skip, () => {
+test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py: its rule, each call and the files", skip, () => {
   const printed = python(["-m", "examples.72_plan_mode"]);
+  const code = readFileSync(new URL("examples/72_plan_mode.py", root), "utf8");
   const figure = flowMarkup("planning");
   // A thing's words, as the figure draws them.
   const words = (key) => figure.split(`data-thing="${key}">`)[1].split('<div class="flow-thing"')[0]
-    .split('<div class="figure-foot')[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    .split('<div class="flow-foot')[0].replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
   const states = flowStages("planning").flatMap((stage, s) =>
     [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("planning", s, frame) })));
   const atEnd = (name) => states.filter((state) => state.stage === name).at(-1);
-  // The calls the figure makes, in the order they first show: "plan read_file report_export.py allowed".
+  // The rule's rows are plan_mode's: plan's four tools and their checks, and build's entry for every tool.
+  const plan = code.match(/rules = \{"plan": \{([\s\S]*?)\},/)[1];
+  const planned = [...plan.matchAll(/"(\w+)": (\w+)/g)].map(([, tool, check]) => ["plan", tool, check]);
+  assert.deepEqual(PLAN_MODE.rules.slice(0, 4), planned);
+  assert.match(code, /"build": \{tool\.name: anything for tool in tools\}/);
+  assert.deepEqual(PLAN_MODE.rules[4], ["build", "every tool", "anything"]);
+  PLAN_MODE.rules.forEach((rule, n) => assert.equal(words(`r${n}`), rule.join(" ")));
+  // Each call stands in the row that decides it, as the example prints it, in the order it makes them: the cell
+  // shows once its call is made, and build's row holds its second call in its first's place.
+  const ran = lines(printed).map((line) => line.match(/^(plan|build) +(\w+_file) (\S+): (allowed|refused)/))
+    .filter(Boolean).map(([, mode, tool, file, verdict]) => ({ mode, tool, cell: `${file}: ${verdict}` }));
   const made = [];
   states.forEach((state, n) => {
-    for (const key of ["read", "edit", "write", "rebuild"]) {
-      if (!state.things[key].show || states[n - 1]?.things[key].show) continue;
-      const refused = states.some((later) => later.stage === state.stage && later.things[key].is === "is-stopped");
-      made.push(`${metricText(state, "mode").split(" ")[0]} ${words(key)} ${refused ? "refused" : "allowed"}`);
+    for (const key of Object.keys(PLAN_MODE.calls)) {
+      if (state.things[`${key}Cell`].show && !states[n - 1]?.things[`${key}Cell`].show) made.push(key);
     }
   });
-  // The example's calls, but for build mode's read of plan.md, which the figure leaves out: the edit is its point.
-  const ran = lines(printed).map((line) => line.match(/^(plan|build) +(\w+_file) (\S+): (allowed|refused)/))
-    .filter(Boolean).map(([, mode, tool, file, verdict]) => `${mode} ${tool} ${file} ${verdict}`)
-    .filter((call) => call !== "build read_file plan.md allowed");
-  assert.deepEqual(made, ran);
+  assert.deepEqual(made, ["read", "edit", "write", "reread", "rebuild"]);
+  assert.equal(ran.length, made.length);
+  made.forEach((key, n) => {
+    const [row] = PLAN_MODE.calls[key], [mode, tool] = PLAN_MODE.rules[row];
+    assert.equal(words(`${key}Cell`), ran[n].cell, key);
+    assert.equal(mode, ran[n].mode, key);
+    if (mode === "plan") assert.equal(tool, ran[n].tool, key);
+    const shown = states.find((state) => state.things[`${key}Cell`].show);
+    assert.equal(words(shown.things.modePlan.show ? "modePlan" : "modeBuild"), mode, key);
+  });
   assert.match(printed, /refused: operation exceeds the current capability$/m);
-  assert.equal(words("refused"), "refused");
-  // The read brings back every line of the module.
-  const module = readFileSync(new URL("examples/72_plan_mode.py", root), "utf8")
-    .match(/^EXPORT = '''([\s\S]*?)'''/m)[1];
-  assert.equal(words("lines"), `${module.trimEnd().split("\n").length} lines`);
-  // The mode flips only once the plan is written and approved; the module changes only in build mode.
-  const modes = ["Read", "Refuse", "Write the plan", "Approve", "Build"].map((name) => metricText(atEnd(name), "mode"));
-  assert.deepEqual(modes, ["plan", "plan", "plan", "build ok", "build ok"]);
-  assert.equal(metricText(atEnd("Refuse"), "changed"), "none");
-  assert.equal(metricText(atEnd("Write the plan"), "changed"), "plan.md");
-  assert.equal(metricText(atEnd("Build"), "changed"), "plan.md and report_export.py ok");
-  assert.match(printed, /^total\(\) now: return sum\(expense\["amount"\] for expense in expenses\)$/m);
-  // Approving changes the mode and nothing else: every call, result and file stands as it stood.
-  const approve = states.filter((state) => state.stage === "Approve");
-  const before = states[states.indexOf(approve[0]) - 1];
-  const kept = (state) => Object.fromEntries(Object.entries(state.things)
-    .filter(([key]) => !["plan", "build", "say", "planFile"].includes(key))
-    .map(([key, { at, show }]) => [key, [at, show]]));
-  for (const state of approve) assert.deepEqual(kept(state), kept(before));
-  assert.ok(approve.at(-1).things.build.show && !approve.at(-1).things.plan.show);
+  // The Workspace's lines are the module's and the plan's, and the edit leaves line 2 as the example prints it.
+  const module = code.match(/^EXPORT = '''([\s\S]*?)'''/m)[1].replace(/\n$/, "").split("\n");
+  assert.deepEqual(PLAN_MODE.module, module);
+  const written = printed.split("plan.md, which the person reads and approves:\n")[1].split("\nbuild")[0]
+    .split("\n").map((line) => line.trim());
+  assert.deepEqual(PLAN_MODE.plan, written);
+  assert.ok(printed.includes(`total() now: ${PLAN_MODE.fixed.trim()}`));
+  assert.ok(code.includes('"old_text": "for expense in expenses[1:])", "new_text": "for expense in expenses)"'));
+  assert.equal(PLAN_MODE.fixed, module[1].replace("expenses[1:])", "expenses)"));
+  // The mode turns to build only once Ada approves; plan.md is written in plan mode, report_export.py only in build.
+  const shows = (state, key) => state.things[key].show;
+  assert.deepEqual(["Read", "Refuse", "Write the plan", "Approve", "Build"].map((name) => shows(atEnd(name), "modeBuild")),
+    [false, false, false, true, true]);
+  assert.ok(!shows(atEnd("Refuse"), "pl1") && shows(atEnd("Write the plan"), "pl1"));
+  assert.ok(shows(atEnd("Approve"), "ex2") && !shows(atEnd("Build"), "ex2") && shows(atEnd("Build"), "ex2new"));
+  // Build mode is a second run on the same session, as the example makes it, and that run reads the plan first.
+  assert.ok(states.some((state) => /starts the next run in build mode, on the same Session\./.test(state.caption)));
+  assert.match(code, /result = agent\.run\(task, session=session, context=\{"mode": mode/);
+  assert.match(printed, /^build +read_file plan\.md: allowed$/m);
   // The lesson marks the example's rule at each stage the flow plays.
   const lesson = course.lessons.find((item) => item.id === "planning");
-  assert.deepEqual(lesson.resources.map((block) => block.kind), ["comparison", "diagram", "flow"]);
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["comparison", "diagram", "terms", "flow"]);
+  // Two kinds of plan, each said before its figure: the app's list of checked steps above the table, and, between the
+  // two figures, the model's own plan.md, which the one rule keeps to itself until a person approves. The subtitle
+  // says the app checks the steps; it never says the model's plan is verified.
+  assert.match(leadSections("planning")[0].text, /\*\*tool steps\*\* the app sets before the run/);
+  const twoModes = lesson.resources.find((block) => block.kind === "terms");
+  assert.match(twoModes.text, /the plan is \*\*the model’s own\*\*/);
+  assert.deepEqual(twoModes.items.map(([name]) => name), ["Plan mode", "Build mode"]);
+  assert.match(lesson.summary, /^The app checks each step/);
   for (const stage of flowStages("planning")) assert.ok(stage.name in lesson.codeSteps, stage.name);
   assert.ok(lesson.code.includes("examples/72_plan_mode.py::plan_mode"));
 });
 
-test("the Agent Coordination figure plays examples/22_coordination.py, with the board's task statuses", skip, () => {
+test("the Agent Coordination figure plays examples/22_coordination.py: the Board's tasks and the report's revisions", skip, () => {
   const printed = python(["-m", "examples.22_coordination"]);
+  const code = readFileSync(new URL("examples/22_coordination.py", root), "utf8");
   const all = flowStages("coordination").flatMap((stage, s) =>
     [...Array(stage.frames).keys()].map(frame => ({ stage: stage.name, ...flowState("coordination", s, frame) })));
   const at = name => all.filter(state => state.stage === name).at(-1);
-  const metric = (state, key) => state.metrics[key][0];
-  // Ada's draft is published as revision 1 and her task completes; Bo's, from revision 0, is refused and his task stays
+  const shown = state => Object.keys(state.things).filter(key => state.things[key].show);
+  // The Tasks panel's rows are the tasks the example adds, each owned by the worker that claims it; the report's
+  // lines are the sections the workers publish.
+  for (const [id, description, owner] of COORDINATION_RUN.tasks) {
+    assert.ok(code.includes(`board.add("${id}", "${description}")`), id);
+    assert.match(printed, new RegExp(`^${owner} +claim_task ${id}: at revision 0, now 1$`, "m"));
+  }
+  const [intro, appendix] = COORDINATION_RUN.lines;
+  assert.ok(code.includes(`("intro", "${intro}")`) && code.includes(`("appendix", "${appendix}")`));
+  // Lea's draft is published as revision 1 and her task completes; Bo's, from revision 0, is refused and his task stays
   // running; his merge against revision 1 is published as revision 2 and completes his task.
-  assert.match(printed, /^ada  publish_task intro from report revision 0: report now at revision 1$/m);
-  assert.deepEqual([metric(at("Publish"), "revision"), metric(at("Publish"), "ada")], ["1", "completed"]);
+  assert.match(printed, /^lea  publish_task intro from report revision 0: report now at revision 1$/m);
+  assert.deepEqual(["rev1", "line1", "introDone", "appendixRunning"].filter(key => shown(at("Publish")).includes(key)).length, 4);
   assert.match(printed, /^bo   publish_task appendix from report revision 0: refused: artifact conflict/m);
   assert.match(printed, /^task states: intro completed, appendix running$/m);
-  assert.deepEqual([metric(at("Old revision"), "revision"), metric(at("Old revision"), "bo")], ["1", "running, draft kept"]);
+  assert.ok(shown(at("Old revision")).includes("refused") && !shown(at("Old revision")).includes("rev2"));
+  assert.match(printed, /^bo   read_artifact report: revision 1: Introduction: July spending by category\.$/m);
   assert.match(printed, /^bo   publish_task appendix from report revision 1: report now at revision 2$/m);
   assert.match(printed, /^task states: intro completed, appendix completed$/m);
-  const last = all.at(-1);
-  assert.deepEqual([metric(last, "revision"), metric(last, "ada"), metric(last, "bo")], ["2", "completed", "completed"]);
-  // Each metric a task takes is a status the board gives a task, or one with a note after it.
-  const statuses = new Set(all.flatMap(state => ["ada", "bo"].map(key => metric(state, key).split(",")[0])));
-  assert.deepEqual([...statuses].sort(), ["completed", "running"]);
   // The report holds both sections at revision 2, as the figure's last frame does.
-  assert.match(printed, /^report, revision 2: Introduction: .+ \| Appendix: .+$/m);
-  assert.ok(last.things.intro.show && last.things.appendix.show && last.things.rev2.show);
+  assert.ok(printed.includes(`report, revision 2: ${intro} | ${appendix}`));
+  const last = all.at(-1);
+  for (const key of ["rev2", "line1", "line2", "introDone", "appendixDone"]) assert.ok(shown(last).includes(key), key);
+  // Each status a task takes in the figure is one the Board gives a task.
+  const statuses = new Set(all.flatMap(state => shown(state).map(key => key.match(/^(?:intro|appendix)(Pending|Running|Done)$/)?.[1])
+    .filter(Boolean)));
+  assert.deepEqual([...statuses].sort(), ["Done", "Pending", "Running"]);
+  const markup = flowMarkup("coordination");
+  for (const status of ["pending", "running", "completed"]) assert.ok(markup.includes(`>${status}</span>`), status);
 });
 
 test("the Handoffs figure plays examples/52_handoffs.py: each role's section and tools, its requests, calls and answers", skip, () => {
@@ -388,11 +581,45 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
     assert.deepEqual(diagram.cells.filter(item => item.member === id).map(item => item.title), tools, id);
     for (const [, role, , offered] of requests) if (role === id) assert.deepEqual(offered.split(", "), tools, id);
   }
-  // The requests, in order: the role each carries and how many messages, as the Request row says them.
-  const asked = states.map(cells => [cells.request.status, cells.request.detail]).filter(([status], index, all) =>
-    status && (index === 0 || status !== all[index - 1][0]));
-  assert.deepEqual(asked, requests.map(([n, role, messages]) =>
-    [`Request ${n}`, `${role}’s section and tools · ${messages} messages`]));
+  // The requests, in order: the number and how many messages, as the Request panel's head says them, with the
+  // section and tools of the role each carries, and no other role's.
+  const shownRole = cells => HANDOFF_ROLES.map(([id]) => id).filter(id =>
+    ["section", "tools"].every(part => cells[`sent-${part}-${id}`].tone !== "idle"));
+  const asked = states.map(cells => [cells.sent.status, cells.sent.detail, shownRole(cells)])
+    .filter(([status], index, all) => status && (index === 0 || status !== all[index - 1][0]));
+  assert.deepEqual(asked, requests.map(([n, role, messages]) => [`Request ${n}`, `${messages} messages`, [role]]));
+  // What each request sends, as the example sends it: the agent's line and the role's section as the system prompt,
+  // the role's tools, and the history, a call as its tool's name and arguments. The panel shows each request's
+  // messages after the last one's, marked in the frame that sends it.
+  const script = ["import contextlib, importlib, io, json, sys", "sys.path.insert(0, '.')",
+    "example = importlib.import_module('examples.52_handoffs')", "sent, model = [], example.model",
+    "def spy(requests):", "    respond = model(requests)",
+    "    def wrapped(messages, tools=(), **options):",
+    "        sent.append({'messages': [dict(m) for m in messages], 'tools': [t['function']['name'] for t in tools]})",
+    "        return respond(messages, tools, **options)", "    return wrapped", "example.model = spy",
+    "with contextlib.redirect_stdout(io.StringIO()): example.main()", "print(json.dumps(sent))"].join("\n");
+  const sent = JSON.parse(python(["-c", script]));
+  const said = message => message.tool_calls
+    ? message.tool_calls.map(call => `${call.function.name}(${call.function.arguments})`).join(" ") : message.content;
+  assert.equal(sent.length, HANDOFF_SENT.length);
+  for (const [index, { messages, tools }] of sent.entries()) {
+    const [role, count] = HANDOFF_SENT[index], [, had = 0] = HANDOFF_SENT[index - 1] ?? [];
+    const [, section, offered] = HANDOFF_ROLES.find(([id]) => id === role);
+    assert.equal(messages[0].content, `${HANDOFF_SYSTEM}\n\n${section}`);
+    assert.deepEqual(tools, offered);
+    assert.deepEqual(messages.slice(1).map(message => [message.role, said(message)]), HANDOFF_HISTORY.slice(0, count));
+    const group = cell("handoffs", `sent-${index + 1}`);
+    assert.deepEqual(group.said.map(({ role: speaker, text }) => [speaker, text]), HANDOFF_HISTORY.slice(had, count));
+    assert.equal(group.earlier, had);
+    const at = states.findIndex(cells => cells.sent.status === `Request ${index + 1}`);
+    assert.equal(states[at][`sent-${index + 1}`].tone, "ok");
+    assert.ok(states.slice(0, at).every(cells => cells[`sent-${index + 1}`].tone === "idle"), String(index + 1));
+  }
+  // The bars before the figure are its first three requests, each with the role and the messages the example prints.
+  const bars = course.lessons.find(item => item.id === "handoffs").resources.find(block => block.kind === "context")
+    .groups[0].rows;
+  assert.deepEqual(bars.map(([name, segments, note]) => [name, segments[1][0], note]),
+    requests.slice(0, 3).map(([n, role, messages]) => [`Request ${n} · ${role}`, role, `${messages} messages`]));
   // Each call the example makes travels as one pill from the role that made it, in order; the two answers too.
   const calls = printed.filter(line => /^ +calls /.test(line)).map(line => line.trim().slice("calls ".length));
   const pills = steps.flatMap(step => step.transfers).filter(move => move.text !== "answer");
@@ -407,44 +634,50 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
   const answers = printed.filter(line => line.startsWith("answer: ")).map(line => line.slice("answer: ".length));
   assert.deepEqual(answers, HANDOFF_ANSWERS);
   assert.deepEqual(["answer-1", "answer-2"].map(key => cell("handoffs", key).title), answers);
-  // A transfer changes the role only after its batch: the frame its call travels in keeps the role, and the next
-  // frame names the new one, which the next request carries. The role a question ends with is the one the example
-  // prints, and the second question starts with it.
+  // A transfer changes the role only after its batch: the frames its call travels and returns in keep the role, and
+  // the frame its batch is saved in names the new one, which the next request carries. The role a question ends with
+  // is the one the example prints, and the second question starts with it.
   for (const [at, step] of steps.entries()) {
     const transfer = step.transfers.find(move => move.text.startsWith("transfer_to_"));
     if (!transfer) continue;
     const to = transfer.text.slice("transfer_to_".length, -2);
-    assert.notEqual(states[at].state.status, to);
-    assert.equal(states[at + 1].state.status, to);
-    assert.equal(states[at + 1][to].status, "Active");
+    const saved = states.findIndex((cells, index) => index > at && cells[transfer.to].status === "Saved");
+    assert.ok(saved > at, transfer.to);
+    for (const cells of states.slice(at, saved)) assert.notEqual(cells.state.status, to);
+    assert.equal(states[saved].state.status, to);
+    assert.equal(states[saved][to].status, "Active");
   }
   const roles = printed.filter(line => line.startsWith("active role: ")).map(line => line.slice("active role: ".length));
   const answered = key => states.find(cells => cells[key].tone === "ok").state.status;
   assert.deepEqual([answered("answer-1"), answered("answer-2")], roles);
 });
 
-test("the Durable Approvals figure plays examples/21_approvals.py: Worker B pauses again, then resumes after Kim decides", skip, () => {
+test("the Durable Approvals figure plays examples/21_approvals.py: Process B pauses again, then resumes after Kim decides", skip, () => {
   const printed = lines(python(["-m", "examples.21_approvals"]));
   const all = flowStages("approvals").flatMap((stage, s) =>
     [...Array(stage.frames).keys()].map(frame => ({ stage: stage.name, ...flowState("approvals", s, frame) })));
   const at = name => all.filter(state => state.stage === name).at(-1);
-  // Worker A pauses at order 41; Worker B's resume finds the decision pending and pauses again, asking nobody.
+  // Process A pauses at order 41; Process B's resume finds the decision pending and pauses again, asking nobody.
   const pause41 = "paused: order-41 waits for a decision; attempts: order-41 0, order-99 0";
   assert.deepEqual(printed.slice(0, 4), [pause41, "orders recorded: none", pause41, "approved: order-41, by kim"]);
-  assert.ok(at("Resume").things.paused.show && at("Resume").things.pending.show);
-  assert.equal(at("Resume").metrics.orders[0], "0");
+  for (const name of ["Ask", "Resume"]) {
+    const state = at(name);
+    assert.ok(state.things.paused.show && state.things.pending41.show && !state.things.order.show, name);
+    assert.deepEqual([state.things.tried41.show, state.things.tried99.show], [true, true], name);
+    assert.deepEqual([metricText(state, "orders"), metricText(state, "waiting")], ["0", "order-41 warn"], name);
+  }
   // Kim's decision is saved, and the run, resumed again, records order 41 and pauses at order 99.
-  const decided = all.findIndex(state => state.things.approved.show);
-  const resumed = all.findIndex(state => state.things.readApproved.show);
-  assert.ok(decided < resumed && all[decided].things.paused.show && !all[resumed].things.paused.show);
+  const decided = all.findIndex(state => state.things.approved41.show);
+  assert.ok(all[decided].things.paused.show && !all[decided + 1].things.paused.show);
+  assert.match(all[decided + 1].caption, /resumes the run/);
   assert.equal(printed[4], "paused: order-99 waits for a decision; attempts: order-41 1, order-99 0");
   assert.equal(printed[5], "orders recorded: order-41");
   const last = all.at(-1);
-  assert.ok(last.things.order.show && last.things.pending99.show);
-  assert.deepEqual([last.metrics.orders[0], last.metrics.pending[0]], ["1", "1"]);
+  assert.ok(last.things.order.show && last.things.pending99.show && last.things.tried41again.show && last.things.tried99.show);
+  assert.deepEqual([metricText(last, "orders"), metricText(last, "waiting")], ["1", "order-99 warn"]);
 });
 
-test("a cascade, a row's name and a phone's view say what the run did: Teams, Handoffs, Durable and Subagents", () => {
+test("a cascade, a row's name and a phone's view say what the run did: Teams, Handoffs, Durable and Subagents", skip, () => {
   // Teams: the lead's shutdown call shows first, then both teammates stop; the lead answers only in the frame after,
   // as the example shuts them down before its result.
   const [shutdown, answer] = frames("teams").slice(-2);
@@ -452,15 +685,22 @@ test("a cascade, a row's name and a phone's view say what the run did: Teams, Ha
   assert.deepEqual(shutdown.cascade.map(group => group[0]), ["lead", "checker", "drafter"]);
   assert.equal(shutdown.changes.lead.status, "Running");
   assert.equal(answer.changes.lead.status, "Answered");
-  // Handoffs: the row under the state is the request whose reply stands under it, not a next one.
-  assert.equal(cell("handoffs", "request").title, "Request");
+  // Handoffs: the request the panel shows is the one the reply over it answers, not a next one.
+  const handoffs = frames("handoffs").map((_, index) => lessonDiagramState("handoffs", index).cells);
+  const replies = ["call-1", "call-2", "answer-1", "call-3", "call-4", "answer-2"];
+  for (const [n, key] of replies.entries()) {
+    const at = handoffs.findIndex(cells => cells[key].tone !== "idle");
+    assert.equal(handoffs[at].sent.status, `Request ${n + 1}`, key);
+  }
   // Durable: the crash is the frame's subject, so a phone's view rests on the worker that stops.
   const crash = flowStages("durable").findIndex(stage => stage.name === "Crash");
   assert.deepEqual(flowState("durable", crash, 0).about, ["worker-a"]);
-  // Subagents: the last stage plays example 56, which Go deeper names beside example 10.
+  // Subagents: Go deeper names example 56, whose parent answers you without waiting, and says what it shows.
   const subagents = course.lessons.find(lesson => lesson.id === "subagents");
-  assert.ok(lessonDiagrams.subagents.stages.some(stage => stage.name === "Without Waiting"));
   assert.deepEqual(subagents.moreExamples.map(more => more.example), ["uv run python -m examples.56_async_subagents"]);
-  assert.match(subagents.moreExamples[0].note, /Without Waiting/);
-  assert.ok(readFileSync(new URL("examples/56_async_subagents.py", root), "utf8").includes("wait_agent"));
+  assert.match(subagents.moreExamples[0].note, /without waiting; a reader’s report joins your next request/);
+  const later = python(["-m", "examples.56_async_subagents"]);
+  assert.match(later, /wait_agent calls: 0$/m);
+  assert.ok(later.indexOf("(agent-2 completed: Meals:") < later.indexOf("you: The hotel invoice")
+    && later.indexOf("you: The hotel invoice") < later.indexOf("report before the request: agent-2 completed: Meals:"));
 });

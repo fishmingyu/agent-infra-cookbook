@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import {
   ASKED, ASK_RUN, CANDIDATES, CAP_RUN, COUNTED, ENDINGS, HELD, QUEUE_RUN, ROWS, STATIONS, SWITCH,
@@ -28,11 +29,19 @@ const steps = (rows) => rows.flatMap(([task, segments], row) => {
 }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map((step) => step[3]);
 
 const LESSONS = ["harness", "workers", "integrate", "ask", "switch"];
+// A lesson's sections drawn as sketches: its resources, then those at its end, after its idea to keep (lead-ins.mjs).
+const ended = (id) => leadSections(id).filter((section) => section.sketch)
+  .map(({ sketch, ...section }) => ({ kind: "sketch", figure: sketch, ...section }));
+const sketched = (id) => [...lesson(id).resources, ...ended(id)];
 
 test("the five lessons are sections with a picture each, and every picture is used once", () => {
-  const blocks = LESSONS.flatMap((id) => lesson(id).resources);
+  const blocks = LESSONS.flatMap(sketched);
   assert.ok(blocks.every((block) => block.kind === "sketch"));
   assert.deepEqual(blocks.map((block) => block.figure), sketchIds());
+  // Harness as a Worker builds one of four ways to drive a harness: the four stand at its end, after its idea, beside
+  // the lesson's own, and each lead-in sketch reads its own width as a resource's does.
+  assert.deepEqual(LESSONS.flatMap((id) => ended(id).map((block) => [id, block.figure])), [["harness", "drive-ways"]]);
+  assert.match(leadIn("harness", "end"), /^<div class="lead-in is-end"><div class="lead-section"><section class="resource-sketch">/);
   for (const id of LESSONS) {
     const markup = lessonResourcesMarkup(lesson(id));
     assert.doesNotMatch(markup, /\*\*|undefined|<table|<dl>/, id);
@@ -57,8 +66,14 @@ test("a turn's five endings are the driver's statuses, and the turns' pictures a
   assert.ok(driver.includes(argv));
   const section = lesson("harness").resources[1];
   const turn = sketchMarkup(section);
-  assert.match(turn, /<code>codex exec -s workspace-write --json -<\/code>/);
-  assert.match(turn, /<small>thread\.started<\/small><span><mark>01a24f61-528d…<\/mark><\/span>/);
+  // The command is the adapter's, a word to a box, so on a narrow page it wraps only between its words.
+  const command = turn.match(/<code>((?:<span class="cmd-word">[^<]+<\/span> ?)+)<\/code>/)?.[1] ?? "";
+  assert.equal(command.replace(/<[^>]+>/g, ""), "codex exec -s workspace-write --json -");
+  assert.equal(command.match(/class="cmd-word"/g)?.length, 6);
+  // The id the first event carries is named the session id, as harness.py names what `thread.started` carries.
+  assert.match(turn, /<small>thread\.started<\/small><span>the session id <mark>01a24f61-528d…<\/mark><\/span>/);
+  assert.match(readFileSync(new URL("../agent/ext/orchestration/harness.py", import.meta.url), "utf8"),
+    /`thread\.started` carries the session id/);
   // The next turn resumes the session by the id the first one reported, in the note under the picture.
   assert.ok(section.note.includes("`codex exec -s workspace-write resume 01a24f61-528d… --json -`"));
   assert.ok(TURNS[1].command.includes("codex exec -s workspace-write resume <mark>01a24f61-528d…</mark> --json -"));
@@ -139,11 +154,14 @@ test("the rows, the three candidates and each one's tries are the example's, at 
   assert.equal(example.match(/\{"kind": /g).length, ROWS.length);
   assert.ok(lines.includes(`run_tasks returns: ${CANDIDATES.map((name) => `${name} done`).join(", ")}`));
   assert.ok(lines.includes(`check.py on each branch alone: ${CANDIDATES.map((name) => `${name} passes`).join(", ")}`));
-  // Each branch's total counts the rows of its kind; the merged check fails because one row is counted by two.
-  assert.deepEqual(CANDIDATES.map(totalOf), [360, 630, 110]);
-  assert.deepEqual([COUNTED, HELD], [1100, 1070]);
+  // Each total as its worker first wrote it: travel-total skips the refund and meals-total counts the hotel breakfast
+  // too, so the three merged count more than the rows hold.
+  assert.deepEqual(CANDIDATES.map(totalOf), [420, 630, 110]);
+  assert.deepEqual([COUNTED, HELD], [1160, 1070]);
   assert.deepEqual(ROWS.filter((row) => row.counted.length > 1).map((row) => row.note), ["hotel breakfast"]);
+  assert.deepEqual(ROWS.filter((row) => !row.counted.length).map((row) => row.note), ["refund for the seat upgrade"]);
   assert.ok(example.includes("'breakfast' in row['note']"));
+  assert.ok(example.includes(`total("travel", "row['kind'] == 'travel' and row['amount'] > 0")`));
   // The stations a candidate reached in each try, read from the lines the example prints as the queue moves.
   const tries = Object.fromEntries(CANDIDATES.map((name) => [name, []]));
   for (const line of lines) {
@@ -194,7 +212,13 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   assert.ok(lines.includes(`the last turn each has seen: claude ${seen("claude", SWITCH.length)}, codex ${seen("codex", SWITCH.length)}`));
   assert.ok(lines.includes(`with no session to resume, turn 6 would be ${SWITCH_COLD} characters`));
   assert.match(example, /^LIMIT = 400\b/m);
-  assert.match(lesson("switch").resources[1].text, /limit of 400 characters/);
+  // The limit holds the earlier turns alone: turn 5 carries three of them under it, and the line that introduces
+  // them and the question on top, 471 characters in all. The oldest, turn 1, is the one left out.
+  assert.match(lesson("switch").resources[1].text,
+    new RegExp(String.raw`whole turns from the newest back, within the example’s \*\*400 characters\*\*, not counting `
+      + "the line that introduces them or the question\\.$"));
+  assert.ok(SWITCH[4].size > 400 && SWITCH[4].carried.length === 3);
+  assert.deepEqual(SWITCH[4].cut, [1]);
   // The three prompts drawn are turns 2, 5 and 6, with the words the runtime puts around the turns it carries.
   const runtime = read("agent/ext/orchestration/conversation.py");
   const cases = sketchMarkup(lesson("switch").resources[2]);
@@ -204,4 +228,63 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   assert.ok(cases.includes("Turns of this conversation that you have not seen:"));
   for (const turn of [5, 6]) assert.ok(cases.includes(`Your turn: ${SWITCH[turn - 1].question}`), `turn ${turn}`);
   for (const turn of [2, 5, 6]) assert.ok(cases.includes(`turn ${turn} · ${SWITCH[turn - 1].size} characters`), `turn ${turn}`);
+});
+
+// The rules inside each `@container sketch (...)` block of sketches.css, with the width it applies under.
+const narrowBlocks = (css) => [...css.matchAll(/@container sketch \(max-width: (\d+)px\) \{/g)].map((found) => {
+  let depth = 1, at = found.index + found[0].length;
+  while (depth) depth += { "{": 1, "}": -1 }[css[at++]] ?? 0;
+  return { under: Number(found[1]), rules: css.slice(found.index + found[0].length, at - 1) };
+});
+
+test("in a section too narrow for a sketch's columns they stand one under another, or its grid scrolls", () => {
+  const css = read("book/learn/sketches.css");
+  // The section is the container a sketch's layout reads, so a sketch fits its column, not the window.
+  assert.match(css, /^\.resource-sketch \{ container: sketch \/ inline-size; \}$/m);
+  const blocks = narrowBlocks(css);
+  assert.ok(blocks.length >= 12);
+  // Its words keep their size: a narrow layout moves things and never sets a font smaller.
+  for (const { rules } of blocks) assert.doesNotMatch(rules, /font(-size)?:|zoom|scale\(/);
+  const sections = LESSONS.flatMap(sketched);
+  for (const block of sections) {
+    const markup = sketchMarkup(block);
+    const root = markup.match(/role="img" aria-label="[^"]*"><div class="([a-z-]+)/)[1];
+    const scroller = markup.match(/<div class="sk-scroll" data-scroll-name="([^"]+)"><div class="sk" data-sketch/);
+    if (scroller) {
+      // A grid of time or of values that cannot stand in one column scrolls, a stop named for what it holds; its key
+      // or note stands under it outside the box that scrolls, and keeps the page's width.
+      assert.ok(scroller[1].length > 20, block.figure);
+      const under = /<\/div><\/div>\s*(<div class="sk sk-under" aria-hidden="true">[\s\S]+<\/div>)?\s*(<p|<\/section>)/;
+      assert.match(markup, under, block.figure);
+      continue;
+    }
+    // Every other sketch has a narrow layout for its own grid, or for the rows of it.
+    const names = new RegExp(`\\.${root}s?\\b|\\.${root.replace(/s$/, "")}\\b`);
+    const named = blocks.filter(({ rules }) => names.test(rules));
+    assert.ok(named.length, `${block.figure}: no narrow layout for .${root}`);
+  }
+  // The grids that scroll are watched for the edge they hold more past, and the lesson mounts them.
+  const source = read("book/learn/sketches.mjs");
+  assert.match(source, new RegExp(String.raw`\[\.\.\.root\.querySelectorAll\("\.sk-scroll"\)\]\.map\(\(box\) =>\n\s+` +
+    String.raw`watchEdges\(box, "x", \{ fade: box\.querySelector\("\.sk-schedule"\) \? "right" : "x" \}\)\)`));
+  assert.match(read("book/learn/lesson-resources.mjs"), /const sketches = mountSketches\(primary\);/);
+  assert.match(css,
+    /^\.sk-scroll \{ margin-inline: -10px; padding-inline: 10px; overflow-x: auto; overflow-y: hidden; \}$/m);
+  // A schedule's names stand over their rows and stay at the left edge while the time scrolls under the right fade.
+  const sticky = /\.sk-places \.sk-row > :first-child \{ grid-area: 1 \/ 1 \/ auto \/ -1; [^}]*position: sticky; left: 0;/;
+  assert.match(blocks.find(({ rules }) => rules.includes(".sk-places .sk-row")).rules, sticky);
+});
+
+test("in Split and Merge, Ask and Wake and Cross-Harness Conversation one sentence leads to each picture", () => {
+  // What a picture does not show waits until after the last one, so no paragraph stands between two pictures.
+  for (const id of ["workers", "integrate", "ask", "switch"]) {
+    const sketches = lesson(id).resources.filter((block) => block.kind === "sketch");
+    sketches.forEach((block, at) => {
+      const text = [block.text].flat();
+      assert.equal(text.length, 1, `${id} ${at}`);
+      const sentences = text[0].replace(/\*\*|`/g, "").split(/(?<=[.?!])\s+(?=[A-Z])/);
+      assert.equal(sentences.length, 1, `${id} ${at}: ${text[0]}`);
+      if (at < sketches.length - 1) assert.ok(!block.after && !block.note, `${id} ${at}`);
+    });
+  }
 });

@@ -112,7 +112,7 @@ function programFilm({ mode = "program" } = {}) {
     line: 3,
     size: "+60",
   });
-  f.event("runtime", 'check("expense", {"member": "ada"}) → None', "Each inner call passes the program’s check, then the run’s before_tool hooks. Approval is never assumed.", {
+  f.event("runtime", 'check("expense", {"member": "eli"}) → None', "Each inner call passes the program’s check, then the run’s before_tool hooks. Approval is never assumed.", {
     tag: "guard",
     line: 4,
   });

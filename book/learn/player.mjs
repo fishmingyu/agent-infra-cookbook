@@ -6,6 +6,7 @@ import { CODE_BREAKS, codeBreaks, hangStyle, highlightPython } from "./highlight
 import { onGitHub } from "./learning-path.mjs";
 import { glidePage } from "./figure-motion.mjs";
 import { announceStage, holdFoot, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
+import { afterFonts } from "./text.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -30,7 +31,10 @@ const breakable = codeBreaks;
 // at 360px Search Indexes read "cut handbook." / "md · 12 chunks" (R8C-02), and Isolation "--" / "unshare-net".
 const drawn = (markup) => markup.replace(/&[#\w]+;/g, "x").replace(/[),:;\]]+$/, "").length;
 const FILE = String.raw`[\w-]+\.(?:md|py|json|jsonl|txt|db|toml|yaml|sh)\b`;
-const WORD = new RegExp(`${FILE}|(?<![\\w-])-{1,2}[A-Za-z][\\w-]*|\\w+(?:-\\w+)+`, "g");
+// A count and the word after it ("1 message", "1,788 tokens", "2.0 s") stand on one line too: at 390px Messages read
+// "chat(messages) · 1" / "message".
+const COUNT = String.raw`(?<![\w.,])\d[\d,.]*\d? (?!(?:of|to|and|or|in|at|on|by|for|is)\b)[A-Za-z]+\b`;
+const WORD = new RegExp(`${COUNT}|${FILE}|(?<![\\w-])-{1,2}[A-Za-z][\\w-]*|\\w+(?:-\\w+)+`, "g");
 const wordsIn = (markup) => markup.replace(WORD, '<span class="player-word">$&</span>');
 const unbroken = (markup) => markup.replace(/<span class="player-word">.*?<\/span>/g, (word) => word.replaceAll("<wbr>", ""));
 const words = (markup) => unbroken(breakable(wordsIn(markup)));
@@ -77,7 +81,7 @@ const SHIELD = { waiting: "shield-alert", approved: "shield-check", rejected: "s
 const KIND_ICON = { call: (event) => toolIcon(event.tool), approval: (event) => SHIELD[event.status], child: () => "network" };
 // A Confirmation's shield takes the color of where it stands, as its status does.
 const who = (event, kind) => KIND_ICON[kind]
-  ? `<span class="player-who actor-${event.actor}"${kind === "approval" ? ` data-tone="${STATUS[event.status][1]}"` : ""}>${
+  ? `<span class="player-who actor-${actorOf(event.actor)}"${kind === "approval" ? ` data-tone="${STATUS[event.status][1]}"` : ""}>${
     icon(KIND_ICON[kind](event))}${escape(event.tag || ACTORS[event.actor])}</span>`
   : chip(event.actor, event.tag);
 
@@ -101,7 +105,7 @@ export function logMarkup(run, at, trace) {
         : "";
       phase = event.phase;
       const kind = eventKind(event);
-      return `${head}<li class="player-row is-${kind} actor-${event.actor}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
+      return `${head}<li class="player-row is-${kind} actor-${actorOf(event.actor)}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
         index > at ? "hidden" : ""
       }><button type="button" data-p="jump" data-at="${index}" ${index === at ? 'aria-current="step"' : ""}>${who(
         event,
@@ -211,7 +215,6 @@ export function playerMarkup(id, { trace = false } = {}) {
     <div class="player-body">
       <div class="player-log-box">
         <ol class="player-log" data-log tabindex="0" aria-label="Events in this run">${logMarkup(run, at, trace)}</ol>
-        <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
       </div>
       <aside class="player-panel" aria-live="polite">
         <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre data-scroll-name="${escape(codeName(spec))}"><code>${codeMarkup(view?.code || run.code)}</code></pre>${sourceLink(spec)}</div>
@@ -372,7 +375,6 @@ export function mountPlayer(root) {
     }
     log.classList.toggle("is-preview", preview);
     log.inert = where.at < 0;
-    el.querySelector(".player-start").hidden = where.at >= 0;
     const current = log.querySelector(`.player-row[data-at="${where.at}"]`);
     // Where the log goes to show the current row, so that the page can follow the row to where it will stand.
     let logBy = 0;
@@ -610,8 +612,9 @@ export function mountPlayer(root) {
   // A film taller than the screen, as every one is on a phone, keeps its transport at the screen's foot.
   player.releaseFoot = holdFoot(el);
   reserveLegends(el, spec, runs);
-  // Names are measured in the book's own fonts, which may arrive after the player is drawn.
-  document.fonts?.ready.then(() => {
+  // Names are measured in the book's own fonts, which may arrive after the player is drawn: it is drawn again once
+  // they have, where they are loading.
+  afterFonts(() => {
     if (active !== player || !el.isConnected) return;
     reserveLegends(el, spec, runs);
     show(where.at);
