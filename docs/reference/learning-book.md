@@ -151,8 +151,12 @@ if the book starts using it often.
 `index.html` with its assets under `learn/`, and versions every module, stylesheet
 and data file with one revision so a rebuilt book never mixes old and new ones.
 A module the entry page could not fetch, or one that failed as it ran, leaves no
-"Opening your workbench…" up: a script before the modules replaces it with a short
-message and a Reload button, unless the app has already said what went wrong. Its mark, heading, words and button
+"Opening your workbench…" up. For a module it could not fetch, as when a phone moves to
+another network as the page loads (Chrome's `ERR_NETWORK_CHANGED`), the page loads itself
+again a second later, once a minute at most (the time is kept in `sessionStorage`, as
+`agent-lab-boot-retry`). When that fails too, or a module failed as it ran, a script before
+the modules replaces the words with a short message and a Reload button, unless the app has
+already said what went wrong ([book_boot.test.mjs](../../tests/book_boot.test.mjs)). Its mark, heading, words and button
 stand on one middle line at every width.
 The book is the course alone: it builds no chapter, source or search pages. A
 question links to its chapter (`doc`, a Markdown path under `docs/`) and its code
