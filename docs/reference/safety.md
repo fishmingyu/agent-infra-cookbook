@@ -114,7 +114,13 @@ keep one shell running instead. A process that leaves the group with `setsid` is
 not killed with it:
 
 - Under bubblewrap it stops anyway, as the command is the first process of a PID
-  namespace of its own and the kernel ends the namespace with it.
+  namespace of its own and the kernel ends the namespace with it. bubblewrap
+  exits only once that first process has, and the kernel lets it go only once
+  every other process of the namespace is gone. To kill a command, the sandbox
+  therefore stops bubblewrap, kills the namespace's first process and waits for
+  bubblewrap, so nothing the command started runs once the call has returned.
+  Killing bubblewrap first would leave the namespace to end a moment later, while
+  its first process frees its memory.
 - Under Docker, killing the group ends only `docker exec`, so after every command
   the sandbox kills each process in the container that carries the command's
   marker, an environment variable passed on to what it starts.
@@ -125,8 +131,10 @@ killed within a tenth of a second and the call returns a `Cancelled` error; the
 sandbox stays open for other agents' commands.
 
 Each output stream keeps its first and last 8,000 bytes. The model receives
-`{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`; a
-sandbox refusal shows up in `stderr`, such as `Read-only file system`.
+`{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`, with a
+`"git"` entry when [`git=True`](#committing) kept `.git` read-only for the
+command or removed something from it after; a sandbox refusal shows up in
+`stderr`, such as `Read-only file system`.
 Unlike in Codex, the model cannot ask to run a refused command outside the
 sandbox; only a wider policy lets it through.
 
@@ -414,9 +422,12 @@ starts, so its own commands cannot race its restart.
 add, commit, merge, rebase, stash and switch branches. The workspace must have a
 `.git` directory of its own or be a linked worktree. For anything else the
 policy raises `ValueError`: a submodule, a repository made with
-`--separate-git-dir`, one that lies inside its own worktree, or one where a
-path in the table below is a link. Writes stay on this machine: without the
-network, `git push` and `git fetch` reach no server.
+`--separate-git-dir`, one that lies inside its own worktree, one where a
+path in the table below is a link, one whose git directory holds a `commondir`,
+and one with a link, or a directory it cannot read, anywhere in the part of
+`.git` it opens. Docker refuses it,
+as [below](#not-under-docker). Writes stay on this machine: without the network,
+`git push` and `git fetch` reach no server.
 
 Opening `.git` is a risk because someone runs git in the same folder outside
 the sandbox: the person, their editor or another agent. Git then runs programs
@@ -447,23 +458,79 @@ The lock is on `worktrees` and not on a list of them, so a worktree added
 outside the sandbox while commands run, as each task of an
 [orchestrator](orchestrator-agent.md) gets one, is locked from the start.
 
+### What run_command checks around each command
+
+Seatbelt refuses a locked path whether or not it exists. bubblewrap locks a
+path by mounting it over itself, and can mount only what exists, so before each
+command the missing `hooks`, `modules`, `worktrees`, `info/attributes` and
+`config.worktree` are made empty, and in a linked worktree its entry's
+`config.worktree`: git reads an empty one as none. Git fails in a repository
+whose `commondir` is empty, so a missing one, as an ordinary repository has,
+cannot be held that way. After the command, once nothing it started runs, a
+`commondir`, or any other locked path, that is there now and was missing before
+is removed, and the result's `"git"` says so. Nothing it started runs then
+because bubblewrap ends with the command's PID namespace, as
+[above](#shell-commands), also when the command is killed. A `commondir` that is
+already there when a command starts, as when the process that ran the last one
+was killed before its check, keeps `.git` read-only for the command, and
+`"git"` asks for the person to look.
+
+Git run outside the sandbox also follows a link in the open part of `.git`. It
+writes a reflog under `logs`, and `COMMIT_EDITMSG`, in place, and makes files
+under `refs` and `objects`, so through a link there a commit would write any file
+the person can. Before each command, `run_command` looks for links in the part
+of `.git` that is open, and in a linked worktree's entry; where there is one,
+the command runs with `.git` read-only and its `"git"` names the link and asks
+for the person to remove it. After a command, each link in that part is removed,
+which leaves what it led to, and `"git"` names it. The scan reads directories
+with `os.scandir` and follows no link. It skips the locked directories, so a hook
+that is a link stays. A directory that a command made unreadable or read-only
+first gets back its owner's permission to read, write and search it: git still
+reaches `logs/HEAD` in a `logs` it can search but not list. Each directory is
+opened from the top of the git directory without following a link at its name,
+and read only if it is the one its parent listed, so a command still running in
+the same workspace, such as a subagent's, cannot swap one for a link that leads
+the scan, and its removals, outside `.git`. A path too long to open that way is
+passed over: git names it from the top too and cannot open it either. A
+directory the scan still cannot read, such as one someone else owns, is named in
+`"git"`: before a command it keeps `.git` read-only, and after one the scan goes
+on with the others and asks for the person to be told. A new `commondir` is
+removed all the same, also when the scan is interrupted. On
+this repository's `.git`, with about 6,000 entries, the scan takes about 8
+milliseconds, and it runs twice for each command.
+
+Under bubblewrap the git directory is a mount of its own, and the kernel refuses
+a hard link across mounts, so a command cannot link a file from outside into it.
+
 What stays open:
 
-- **`commondir` on Linux.** bubblewrap and Docker mount over paths that exist,
-  so missing hooks, modules, worktrees and `info/attributes` are created empty
-  first. Git fails in a repository whose `commondir` is empty, so a missing one,
-  as an ordinary repository has, can still be written there, and the next git
-  command outside the sandbox follows it to other hooks and config. Seatbelt
-  refuses it. The same holds for a missing `config.worktree`, which git reads
-  only when `config` turns it on.
-- **An unfinished rebase.** A command can stop a rebase and leave `exec` lines
-  in its list of steps. `git rebase --continue` outside the sandbox runs them;
-  `git status` shows that a rebase is in progress.
+- **An unfinished rebase, cherry-pick or revert, with the options stored with
+  it.** A command can stop one and leave `exec` lines in its list of steps, in
+  `.git/rebase-merge/` or `.git/sequencer/`, beside options such as a merge
+  strategy. `git rebase --continue` or `git cherry-pick --continue` outside the
+  sandbox runs them; `git status` shows that one is in progress.
+- **`objects/info/alternates`.** It points git at another object store, from
+  which git then reads objects. It runs nothing.
+- **The time a command runs.** The check comes after the command, so git run
+  outside the sandbox while it runs follows a `commondir` or a link that the
+  command has made and not yet removed.
+- **An interrupt while a command is killed.** A second Ctrl+C during the wait
+  for bubblewrap ends the wait. The check still runs, but a process of the
+  namespace that has not ended yet can write after it. A `commondir` left then
+  keeps `.git` read-only for later commands, and the policy refuses it.
+- **What a process left running under Seatbelt does later.** A process that left
+  its command's group keeps running, with the profile it started under, so it
+  can make a link in `.git` after the check that followed its command. The next
+  command's check finds it and runs that command with `.git` read-only, but git
+  run outside the sandbox before that follows it. Whether the profile lets a
+  command make a hard link in `.git` to a file outside the workspace is not
+  tested.
 - **What a commit holds.** A command can commit a file it may not write, such
   as `.vscode/tasks.json`, without writing it. `git restore` or a checkout
   outside the sandbox then writes the file.
 - **Hooks in the working files.** With `core.hooksPath` set to a directory of the
-  workspace, as husky does, the hooks are files a command may edit.
+  workspace, as husky does, or a hook that is a link into the workspace, the
+  hooks are files a command may edit.
 - **Repositories inside the workspace.** Only the one at the top is locked.
 - **Work that is not committed, and history.** `git reset --hard` discards the
   person's changes and `git branch -D` drops commits that were not pushed. No
@@ -481,10 +548,17 @@ What the locks cost:
   worktrees' reflogs. `git repack` works.
 - `git branch -m` on a branch that another worktree has checked out renames the
   branch and leaves that worktree's `HEAD` at the old name.
+- The empty files and directories made to hold the locks stay in `.git`.
 
-A container gets neither the host's environment nor its `~/.gitconfig`, and its
-image needs git. A commit there needs `user.name` and `user.email` in the
-repository's own `config`.
+### Not under Docker
+
+`command_tool` and `run_command` refuse `git=True` with Docker, with a
+`ValueError`. A lock in a container holds only a path that exists, as under
+bubblewrap, but the container outlives its commands: `stop_command()` finds what a
+command left in it by an environment variable, which the command can drop with
+`env -i`. Such a process could make `.git/commondir` at any later time, so no
+check after a command could know that `.git` stays as it found it. Use bwrap or
+seatbelt to commit.
 
 The [file tools](workspace.md) never write in `.git`, whatever the policy. The
 CLI does not offer `git=True`.
