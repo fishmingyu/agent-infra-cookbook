@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from agent.tools.shell.command import run
+from agent.tools.shell.command import command_tool, run
 from agent.tools.shell.sandbox import COMMAND_MARKER, DEFAULT_DOCKER_IMAGE, DOCKER_LABEL, Docker, Policy, choose
 
 
@@ -81,6 +81,32 @@ def test_a_writable_workspace_keeps_protected_paths_read_only(tmp_path, docker):
     assert contains(args, ["-v", f"{ws}:{ws}"]) and contains(args, ["-v", f"{ws}/.git:{ws}/.git:ro"])
     assert contains(args, ["-v", f"{ws}/.vscode:{ws}/.vscode:ro"]) and f"{ws}/.idea:{ws}/.idea:ro" not in args
     assert "--network" not in args
+
+
+def test_docker_refuses_to_let_commands_commit_and_keeps_git_read_only(tmp_path, docker):
+    # A lock in the container holds only a path that exists, and a process a command leaves there can outlive it:
+    # a .git/commondir it made later would send git outside the sandbox to other hooks.
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    entry = main / ".git" / "worktrees" / "linked"
+    for directory in (entry, linked):
+        directory.mkdir(parents=True)
+    (main / ".git" / "config").touch()
+    (entry / "commondir").write_text("../..\n")
+    (entry / "gitdir").write_text(f"{linked}/.git\n")
+    (linked / ".git").write_text(f"gitdir: {entry}\n")
+    for workspace in (main, linked):
+        policy = Policy(workspace, writable=True, git=True)
+        for refused in (lambda: command_tool(Docker(), policy), lambda: run("true", Docker(), policy)):
+            with pytest.raises(ValueError, match="docker sandbox cannot let commands commit.*commondir"):
+                refused()
+        assert docker.calls == []  # no container was started
+        Docker().wrap(["true"], policy, timeout=1)  # called directly, it opens nothing
+        args = docker.calls.pop()
+        mounts = [arg for flag, arg in zip(args, args[1:]) if flag == "-v"]
+        assert mounts[0] == f"{workspace}:{workspace}" and all(mount.endswith(":ro") for mount in mounts[1:])
+        assert f"{workspace}/.git:{workspace}/.git:ro" in mounts and not any("/.git/" in mount for mount in mounts)
+        docker.calls.clear()
+    assert sorted(os.listdir(main / ".git")) == ["config", "worktrees"]  # and makes nothing there
 
 
 def test_only_a_protected_name_that_is_a_real_path_is_mounted(tmp_path, docker):
@@ -297,3 +323,23 @@ def test_links_at_missing_protected_names_reach_nothing_after_a_restart(tmp_path
         assert (ws / ".vscode").is_symlink()  # the links are still there: only mounts through them are refused
     finally:
         sandbox.close()
+
+
+@pytest.mark.skipif(not _image_present(), reason=f"docker with {DEFAULT_DOCKER_IMAGE} is not available")
+def test_a_container_keeps_git_read_only_when_commits_are_asked_for(tmp_path):
+    git = tmp_path / ".git"
+    (git / "objects").mkdir(parents=True)
+    (git / "config").write_text("[core]\n")
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    sandbox = Docker()
+    try:
+        with pytest.raises(ValueError, match="cannot let commands commit"):
+            run("echo .. > .git/commondir", sandbox, Policy(tmp_path, writable=True, git=True))
+        assert sandbox._container is None
+        script = "\n".join(f"({command}) 2>/dev/null && echo yes || echo no" for command in (
+            "echo x > .git/objects/new", "echo .. > .git/commondir", "echo x > .git/config", "echo x > report.py"))
+        result = run(script, sandbox, Policy(tmp_path, writable=True))
+    finally:
+        sandbox.close()
+    assert result["stdout"].split() == ["no", "no", "no", "yes"], result
+    assert sorted(os.listdir(git)) == ["HEAD", "config", "objects"] and (git / "config").read_text() == "[core]\n"

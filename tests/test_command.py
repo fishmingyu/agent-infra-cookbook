@@ -234,6 +234,189 @@ def test_isolated_commands_need_approval_only_with_network(tmp_path, network, ne
     assert ("approves each command" in tool.description) is needs
 
 
+def test_the_model_is_told_when_git_can_commit(tmp_path):
+    class Isolated(Sandbox):
+        isolated = True
+
+    (tmp_path / ".git").mkdir()
+    for git in (True, False):
+        told = command_tool(Isolated(), Policy(tmp_path, writable=True, git=git)).description
+        assert ("git can commit" in told and "not committed: stage and commit only files you changed" in told) is git
+        assert ("A result's git, when it has one, says what the sandbox removed from .git" in told) is git
+        assert ("writable except git hooks and git config," in told) is git
+        assert ("writable except .git," in told) is not git
+
+
+class Unconfined(Sandbox):
+    """Runs commands as they are, as if a sandbox held them, so that what run() checks after one shows offline; the
+    policies it wraps commands with are kept."""
+
+    name, isolated = "test", True
+
+    def __init__(self):
+        self.policies = []
+
+    def wrap(self, argv, policy, *, timeout):
+        self.policies.append(policy)
+        return list(argv)
+
+
+@pytest.fixture
+def repository(tmp_path):
+    """A git directory as git=True reads one: no git is needed to run these."""
+    for name in ("objects", "refs/heads", "logs"):
+        (tmp_path / ".git" / name).mkdir(parents=True)
+    (tmp_path / ".git/HEAD").write_text("ref: refs/heads/main\n")
+    (tmp_path / ".git/config").write_text("[core]\n")
+    return tmp_path
+
+
+def test_what_a_command_leaves_in_git_for_git_outside_to_follow_is_removed_and_reported(repository, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("outside") / "profile"
+    outside.write_text("mine\n")
+    sandbox, policy = Unconfined(), Policy(repository, writable=True, git=True)
+    git = repository / ".git"
+    result = run(f"echo ../elsewhere > .git/commondir; ln -s {shlex.quote(str(outside))} .git/logs/HEAD; "
+                 "mkdir -p .git/refs/x && ln -s / .git/refs/x/up; echo done", sandbox, policy)
+    assert result["stdout"] == "done\n" and result["exit_code"] == 0
+    assert result["git"] == ("After this command the sandbox removed .git/commondir, .git/logs/HEAD (a link), "
+                             ".git/refs/x/up (a link): git run outside the sandbox follows a commondir to the hooks "
+                             "and config it names, and a link to wherever it leads.")
+    assert not any(os.path.lexists(git / name) for name in ("commondir", "logs/HEAD", "refs/x/up"))
+    assert outside.read_text() == "mine\n" and (git / "refs/x").is_dir()  # the link went, not what it named
+    assert (git / "config.worktree").read_text() == "" and (git / "info/attributes").read_text() == ""
+    assert "git" not in run("echo x > .git/COMMIT_EDITMSG", sandbox, policy)  # nothing to remove, nothing said
+    assert [one.git for one in sandbox.policies] == [True, True]
+
+
+def test_a_link_in_a_directory_a_command_made_unreadable_or_read_only_is_removed(repository):
+    # git still reaches .git/logs/HEAD in a directory it can search but not list, or the other way round, and a
+    # name in a directory without write permission could not be removed.
+    sandbox, policy = Unconfined(), Policy(repository, writable=True, git=True)
+    result = run("echo .. > .git/commondir; ln -s /etc/hostname .git/logs/HEAD; mkdir .git/refs/heads/x && "
+                 "ln -s / .git/refs/heads/x/y; chmod 500 .git/refs/heads/x; chmod 300 .git/logs; "
+                 "chmod 600 .git/refs/heads; chmod 500 .git", sandbox, policy)
+    assert result["git"].startswith("After this command the sandbox removed .git/commondir, .git/logs/HEAD (a link), "
+                                    ".git/refs/heads/x/y (a link): "), result
+    assert os.listdir(repository / ".git/logs") == [] and os.listdir(repository / ".git/refs/heads/x") == []
+    assert not (repository / ".git/commondir").exists() and os.stat(repository / ".git").st_mode & 0o700 == 0o700
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads and removes every directory")
+def test_what_the_sandbox_could_not_remove_is_named(repository):
+    sandbox, policy = Unconfined(), Policy(repository, writable=True, git=True)
+    result = run("mkdir -p .git/commondir/sealed && touch .git/commondir/sealed/x && chmod 0 .git/commondir/sealed",
+                 sandbox, policy)
+    assert result["git"] == ("It could not remove .git/commondir: tell the user to remove it before git runs here "
+                             "again."), result
+    os.chmod(repository / ".git/commondir/sealed", 0o700)
+    assert "holds a commondir" in run("true", sandbox, policy)["git"]  # and .git stays read-only until it goes
+
+
+def test_a_scan_that_fails_after_a_command_still_removes_its_commondir_and_says_so(repository, monkeypatch):
+    real = os.scandir
+
+    class Unreadable(Unconfined):
+        def wrap(self, argv, policy, *, timeout):  # after the scan before the command
+            def scandir(target="."):
+                if isinstance(target, int):
+                    raise PermissionError(13, "Permission denied")
+                return real(target)
+            monkeypatch.setattr(os, "scandir", scandir)
+            return super().wrap(argv, policy, timeout=timeout)
+
+    result = run("echo .. > .git/commondir", Unreadable(), Policy(repository, writable=True, git=True))
+    assert result["git"].startswith("After this command the sandbox removed .git/commondir: "), result
+    assert result["git"].endswith(f"Some of the git directory could not be read ({repository}/.git: Permission "
+                                  "denied), so a link git run outside the sandbox would follow may be left there: tell "
+                                  "the user.")
+    assert not (repository / ".git/commondir").exists()
+
+
+def test_an_interrupted_scan_still_removes_the_commondir(repository, monkeypatch):
+    class Interrupted(Unconfined):
+        def wrap(self, argv, policy, *, timeout):  # after the scan before the command
+            monkeypatch.setattr("agent.tools.shell.sandbox.git_links", lambda *a, **k: (_ for _ in ()).throw(
+                KeyboardInterrupt))
+            return super().wrap(argv, policy, timeout=timeout)
+
+    with pytest.raises(KeyboardInterrupt):
+        run("echo .. > .git/commondir", Interrupted(), Policy(repository, writable=True, git=True))
+    assert not (repository / ".git/commondir").exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads and removes every directory")
+def test_a_git_directory_the_policy_cannot_read_is_refused(repository):
+    (repository / ".git/refs/sealed").mkdir(mode=0)
+    try:
+        with pytest.raises(ValueError, match="git=True needs a git directory it can read for links: .*sealed"):
+            Policy(repository, writable=True, git=True)
+    finally:
+        (repository / ".git/refs/sealed").chmod(0o700)
+
+
+def test_a_path_too_long_for_git_to_open_is_passed_over(repository):
+    # Named from the git directory, as git names it, a path is longer than what the system opens.
+    policy, fd = Policy(repository, writable=True, git=True), os.open(repository / ".git/objects", os.O_RDONLY)
+    for _ in range(20):
+        os.mkdir("d" * 250, dir_fd=fd)
+        deeper = os.open("d" * 250, os.O_RDONLY, dir_fd=fd)
+        os.close(fd)
+        fd = deeper
+    os.symlink("/etc/hostname", "deep", dir_fd=fd)
+    os.close(fd)
+    result = run("ln -s /etc/hostname .git/logs/HEAD", Unconfined(), policy)
+    assert result["git"] == ("After this command the sandbox removed .git/logs/HEAD (a link): git run outside the "
+                             "sandbox follows a commondir to the hooks and config it names, and a link to wherever it "
+                             "leads."), result
+
+
+def test_a_link_in_git_before_a_command_keeps_git_read_only_for_it(repository):
+    sandbox, policy = Unconfined(), Policy(repository, writable=True, git=True)
+    (repository / ".git/logs/HEAD").symlink_to("/etc/hostname")  # made outside the sandbox, after the policy
+    result = run("true", sandbox, policy)
+    assert sandbox.policies[0].git is False and sandbox.policies[0].workspace == repository
+    assert result["git"] == (".git was read-only for this command: .git/logs/HEAD is a link, which git run outside "
+                             "the sandbox would follow. Ask the user to remove it.")
+    assert (repository / ".git/logs/HEAD").is_symlink()  # someone else's: not removed
+    with pytest.raises(ValueError, match="without links.*logs/HEAD is one"):
+        Policy(repository, writable=True, git=True)
+    (repository / ".git/logs/HEAD").unlink()
+    assert not (repository / ".git/hooks").exists()  # nothing was made while .git was closed
+    (repository / ".git/hooks").symlink_to(repository / "hooks")
+    assert "git=True cannot open it now" in run("true", sandbox, policy)["git"] and sandbox.policies[1].git is False
+
+
+def test_a_commondir_in_git_before_a_command_keeps_git_read_only_for_it(repository):
+    # Left by a command whose check never ran, as when the process running it was killed, or made by hand: git
+    # would take hooks and config from where it points, which nothing locks.
+    sandbox, policy = Unconfined(), Policy(repository, writable=True, git=True)
+    (repository / ".git/commondir").write_text("../shared\n")
+    result = run("true", sandbox, policy)
+    assert sandbox.policies[0].git is False and "the git directory holds a commondir" in result["git"], result
+    assert (repository / ".git/commondir").exists()  # there before the command: the user's to remove
+    with pytest.raises(ValueError, match="no commondir in that directory"):
+        Policy(repository, writable=True, git=True)
+
+
+@pytest.mark.parametrize("ending", ["timed_out", "cancelled"])
+def test_git_is_checked_however_the_command_ends(repository, ending):
+    import threading
+    cancel = threading.Event()
+    threading.Timer(0.3, cancel.set).start()
+    tools = ToolRegistry([command_tool(Unconfined(), Policy(repository, writable=True, git=True))])
+    call = {"id": "c", "type": "function", "function": {"name": "run_command", "arguments": json.dumps(
+        {"command": "echo .. > .git/commondir; sleep 5", "timeout": 0.5 if ending == "timed_out" else 10})}}
+    content = json.loads(tools.execute(call, lambda c: True, cancel if ending == "cancelled" else None)["content"])
+    assert content["error"]["type"] == "Cancelled" if ending == "cancelled" else "commondir" in content["git"]
+    assert not (repository / ".git/commondir").exists()
+
+
+def test_without_a_sandbox_git_is_not_checked(repository):
+    result = run("echo .. > .git/commondir", Sandbox(), Policy(repository, writable=True, git=True))
+    assert "git" not in result and (repository / ".git/commondir").exists()  # nothing holds the command anyway
+
+
 def test_commands_need_a_posix_system(policy, monkeypatch):
     monkeypatch.setattr("agent.tools.shell.command.AVAILABLE", False)
     with pytest.raises(OSError, match="POSIX"):

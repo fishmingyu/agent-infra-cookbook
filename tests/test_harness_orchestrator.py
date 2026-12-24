@@ -14,6 +14,8 @@ from agent.ext.orchestration.harness import Scripted, Worker
 from agent.ext.orchestration.orchestrator import PROBLEM_BYTES, Orchestrator
 from agent.ext.orchestration.tasks import git, read_tasks
 from agent.model.client import ScriptedClient
+from agent.tools.shell.command import command_tool
+from agent.tools.shell.sandbox import Policy, choose
 
 pytestmark = pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None,
                                 reason="needs process groups and git")
@@ -71,12 +73,13 @@ class Bench:
         return Orchestrator(self.repo, self.tmp_path / "worktrees", self.worker, self.tmp_path / "tasks.json",
                             self.tmp_path / "record.jsonl", **options)
 
-    def run(self, orchestrator, said, *replies):
+    def run(self, orchestrator, said, *replies, beside=()):
         self.offered, replies = [], iter(replies)
         def respond(messages, **params):
             self.offered.append([tool["function"]["name"] for tool in params.get("tools", [])])
             return next(replies)
-        lead = Agent(model="offline", client=ScriptedClient(respond), tools=orchestrator.tools(), compact_at=None)
+        lead = Agent(model="offline", client=ScriptedClient(respond), tools=[*orchestrator.tools(), *beside],
+                     compact_at=None)
         before = len(self.session.get_items())
         self.answer = lead.run(said, session=self.session).content
         return [json.loads(message["content"]) for message in self.session.get_items()[before:]
@@ -229,6 +232,31 @@ def test_merge_queues_the_done_tasks_and_returns_what_stopped_the_one_that_is_he
     # what moved while each call ran, which the model reads only at its end
     assert sorted(tasks) == [("meals", "done"), ("meals", "running"), ("travel", "done"), ("travel", "running")]
     assert candidates[:2] == [("travel", "checking"), ("travel", "merged")] and candidates[-1] == ("meals", "held")
+
+
+def test_a_shell_beside_the_tools_reads_a_branch_commits_a_fix_and_brings_the_queue_into_main(tmp_path):
+    sandbox = choose()
+    if not sandbox.isolated:
+        pytest.skip("needs a sandbox")
+    bench = Bench(tmp_path, travel=[turn(writes("travel.py", "TOTAL = 360\n"))])
+    (bench.repo / "notes.md").write_text("Kim's own, not committed\n")
+    def shell(*commands):
+        return reply(calls=[("run_command", {"command": command}) for command in commands])
+
+    _, read, refused, *fixed, merged, landed = bench.run(
+        bench.orchestrator(check="test -f ready.py"), "Add a travel module and merge it.",
+        reply(calls=[("run_tasks", {"tasks": [TRAVEL]})]), shell("git show travel:travel.py"),
+        reply(calls=[("merge", {})]),
+        shell("echo > ready.py && git add ready.py", "git commit -qm 'a first check' -- ready.py"),
+        reply(calls=[("merge", {})]), shell("git merge -q --ff-only queue"), reply("Merged."),
+        beside=[command_tool(sandbox, Policy(bench.repo, writable=True, git=True))])
+
+    assert bench.offered[0] == ["run_tasks", "merge", "run_command"]
+    assert (read["exit_code"], read["stdout"]) == (0, "TOTAL = 360\n")
+    assert "error" in refused and [result["exit_code"] for result in fixed] == [0, 0]
+    assert merged[0]["status"] == "merged" and landed["exit_code"] == 0, (merged, landed)
+    assert (bench.repo / "travel.py").read_text() == "TOTAL = 360\n"
+    assert git(bench.repo, "status", "--short") == "?? notes.md"
 
 
 def test_merge_before_any_task_is_done_is_the_models_error(tmp_path):

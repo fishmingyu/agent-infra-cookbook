@@ -140,6 +140,15 @@ $ curl -sS --noproxy '*' https://pypi.org
 curl: (6) Could not resolve host: pypi.org
 ```
 
+A writable workspace keeps `.git` read-only, so `git commit` fails in it.
+`Policy(workspace, writable=True, git=True)` lets commands
+[commit and merge](reference/safety.md#committing) under bwrap or Seatbelt;
+Docker refuses it. Git's hooks and config stay locked, as git outside the
+sandbox would run what they name. A `commondir` a command makes, which would send
+that git to other hooks, and a link it leaves in `.git`, which git would write
+through, are removed after the command, and the result says so. The reference
+lists what stays open, such as an unfinished rebase.
+
 The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
 `--network`, `--allow-domain` and `--docker-image` configure it, and it asks
 `Approve tool N? [y/N]` before a call that needs approval.

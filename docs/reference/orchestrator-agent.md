@@ -25,6 +25,12 @@ calls a function that has a reference of its own:
 Arguments come from the model, so each tool checks them; a refused call is
 the tool's error, which the model reads, and changes nothing.
 
+None of them lets the model read or edit the repository itself. For that the
+caller adds a shell to the list: `Agent(tools=[*orchestrator.tools(),
+command_tool(choose(), Policy(repo, writable=True, git=True))])`, as
+[A shell for the orchestrator](../phase27-orchestration.md#a-shell-for-the-orchestrator)
+describes.
+
 ## run_tasks
 
 | Argument | Meaning |

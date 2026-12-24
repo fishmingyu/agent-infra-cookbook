@@ -1108,13 +1108,18 @@ agent turns it into those calls.
 
 [`Orchestrator`](reference/orchestrator-agent.md) is that step. It holds what
 the functions above need and returns them as tools for an
-[`Agent`](phase4-context.md) of this cookbook:
+[`Agent`](phase4-context.md) of this cookbook. Beside them the agent gets a
+shell, to read the repository, edit it and commit with:
 
 ```python
+from pathlib import Path
+
 from agent import Agent, JSONSession
 from agent.ext.orchestration.ask import Asks
 from agent.ext.orchestration.harness import Codex, Worker
 from agent.ext.orchestration.orchestrator import Orchestrator
+from agent.tools.shell.command import command_tool
+from agent.tools.shell.sandbox import Policy, choose
 
 asks = Asks("state/asks.jsonl")
 
@@ -1124,7 +1129,8 @@ def worker(task, directory):
 
 orchestrator = Orchestrator("july", "worktrees", worker, "state/tasks.json", "state/record.jsonl",
                             asks=asks, check="python -m pytest -q")
-lead, session = Agent(tools=orchestrator.tools()), JSONSession()
+shell = command_tool(choose(), Policy(Path("july").resolve(), writable=True, git=True))
+lead, session = Agent(tools=[*orchestrator.tools(), shell]), JSONSession()
 lead.run("Add a travel total and a meals total to the July report, then merge them.", session=session)
 ```
 
@@ -1158,6 +1164,36 @@ run again. A list the runner would refuse, such as two tasks that may write
 one path, comes back to the model as the tool's error, and no worker is
 started.
 
+### A shell for the orchestrator
+
+`run_tasks` and `merge` return a status and, for what went wrong, a message.
+With [`run_command`](phase5-safety.md#shell-commands) beside them the agent can
+also look: read the code before it writes the tasks, read a worker's branch with
+`git show travel-total:travel.py`, or run the check itself when a merge is
+refused. `writable=True` lets it edit as well, so a small fix needs no worker,
+and [`git=True`](reference/safety.md#committing) lets it commit the fix.
+When it edits and when it hands the work to a worker is for its system prompt
+to say. The limits:
+
+- It works in the files the person has checked out, on the branch they are on.
+  `run_command` tells the model to commit only the files it changed, by name,
+  but nothing stops a command from discarding the person's changes, so commit or
+  stash them before the run.
+- A worker's branch and the merge queue start from commits, so neither has an
+  edit of the orchestrator's until it is committed.
+- `merge` leaves its result on the queue's branch. With `git=True` the agent can
+  bring that branch into the person's own with `git merge`; without it, the
+  person does.
+- In a sandbox a commit runs the repository's hooks there too, so a hook that
+  needs the network fails. `git push` has no network either.
+- `Policy(repo)` without `writable=True` lets its commands read the repository
+  and not change it.
+- Where there is no sandbox, a command can do anything the person can, and each
+  one needs the person's approval.
+- A command can read files outside the repository as well, and what it prints
+  goes to the model. In a sandbox, `deny_read` hides the paths that must not,
+  such as `Path.home() / ".ssh"`.
+
 ### The person
 
 No tool reaches the person. The agent reaches them the way any agent of this
@@ -1176,6 +1212,32 @@ Between the two runs no process runs for the task, as before: the worker's
 turn ended when it asked.
 
 ## Checked against the CLIs
+
+On 2026-12-13 the orchestrator agent ran sixteen times with a shell, with
+deepseek-v4.1-flash as its model, scripted workers and Seatbelt as the sandbox,
+on a repository whose first commit fails the check, so that `merge` refuses.
+Some commands read files outside the repository.
+
+- **`Policy(repo)`, eight runs**, with a system prompt that leaves the changes to
+  the workers: 5 to 29 commands a run, and no change to the checkout. One run ended
+  at its limit of 20 model turns.
+- **`writable=True`, eight runs**, with a system prompt that does not say who makes
+  the changes: 7 to 27 commands a run. Four runs left files in the checkout that
+  nothing commits: three the workers' files, one a test to make the check pass.
+  No command committed or merged, and `merge` still refused, as it reads the
+  commit. Two runs ended at the limit of 20 model turns, and one without an
+  answer.
+
+On 2026-12-14 it ran eight more times with `git=True` and no `merge` tool, under
+the same model and sandbox. Each of two workers' branches passed the tests
+alone, and merged they counted one row twice. In every run the agent merged both
+with git in its shell, ran the tests, fixed the total and committed, in 9 to 17
+commands. Four runs were in a linked worktree. In the other four the person had a
+change staged, and `git merge` refused the second branch. Three runs unstaged
+the change to merge, and one of them left it unstaged. The fourth made the merge
+commit without the index, then swept the change into its next commit and redid
+that commit without it. No run ended with the change in a commit. The scenario
+is small: the README names the test command and no files conflicted.
 
 The conversation between harnesses ran on 2026-12-13 with Claude Code 2.1.337,
 codex-cli 0.171.0 and `agy` 1.5.28: five turns, and each after the first asked

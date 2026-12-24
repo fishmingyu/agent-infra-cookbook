@@ -2086,14 +2086,14 @@
       "codeFolds": [
         [
           "args += [\"--bind\" if policy.writable else \"--ro-bind\"",
-          "mounted = [policy.workspace]"
+          "mounted = [policy.workspace, *kept[:1]]"
         ],
         [
           "socket_path = self._proxy_for(policy).unix_path()",
           "str(HELPERS / \"bridge.py\")"
         ],
         [
-          "for path in _protected_paths(policy):\nargs += [\"-v\"",
+          "mounts, _ = _lock_mounts(policy, False)",
           "args += [\"-v\", f\"/dev/null:{inside}:ro\"]"
         ]
       ],
@@ -4844,10 +4844,10 @@
         ],
         "Too slow": [
           "expired = _wait(process, timeout)",
-          "_kill_group(process)",
+          "sandbox.kill(process)",
           [
             "return {\"exit_code\": None if expired",
-            "\"timed_out\": expired}"
+            "\"timed_out\": expired, **checked}"
           ]
         ],
         "A longer limit": [
