@@ -29,9 +29,11 @@ const heightOf = (row) => {
 // Each figure's panels, top to bottom.
 const FIGURES = {
   messages: ["detailSession", "detailContext"],
-  system: ["detailSession", "detailContext"],
+  // Context first: the rule frame 1 names stood under an empty Session, out of view at 390x844 (R16).
+  system: ["detailContext", "detailSession"],
   tools: ["detailTools", "detailContext"],
-  loop: ["detailLoop", "detailContext"],
+  // What the Loop holds stands under Context, as it does wide, so a batch it adds goes up into Context.
+  loop: ["detailLoop", "detailContext", "detailHeld"],
   stream: ["detailWire"],
 };
 
@@ -75,6 +77,12 @@ test("on a phone the first stage's figures stand their panels under the overview
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
+    // The first frame is not followed: System Prompt's rule stands in the first panel, at once under the overview.
+    const [, top, , tall] = box(panels[0]);
+    const shown = Object.entries(at(0, "phone").things).filter(([, thing]) => thing.show);
+    if (id === "system") for (const [key, { at: [, y] }] of shown) {
+      assert.ok(y - heights[key] / 2 >= top && y + heights[key] / 2 <= top + tall, `${id} ${key}`);
+    }
     for (let to = 0; to <= plan.end; to++) {
       // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands differs.
       const [wide, after] = [at(to), at(to, "phone")];
@@ -100,13 +108,66 @@ test("on a phone the first stage's figures stand their panels under the overview
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
           const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-            marks: span.marks && screen(span.marks) }, { above: 56, below });
+            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
           for (const key of marked) {
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
             assert.ok(low >= 56 - 1 && high <= below + 1, `${id} ${to} ${key} from ${top}: ${low}–${high}`);
           }
         }
+      }
+    }
+  }
+});
+
+test("on a phone The Agent Loop goes back up to its Loop panel as a request is built again", () => {
+  // From the fourth frame the page stood on Context and Held by the Loop: in 06/12 and 10/12 the lines and steps they
+  // light, "again" and Build the request, then Ask the model, stood far above, and nothing in view changed (R21-A).
+  // Each names the Loop's panel (`about`): wherever the reader stood before the frame that adds the batch, once the
+  // page has followed that frame, it goes up to the whole panel, at 360x780 and at 390x844; and stepping through from
+  // where the figure first comes to rest, its card's top anywhere from the header down to where the page's own stop
+  // leaves it, its stage 87 under that, the page goes there by less than 600px.
+  const id = "loop", phone = { layout: "phone" };
+  const html = flowMarkup(id, phone);
+  const width = Number(html.match(/class="flow-stage[^"]*" style="width:(\d+)px/)[1]);
+  const zoom = stageZoom(299, width, true);
+  const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
+  const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
+  const heights = Object.fromEntries(Object.entries(rows(id, phone)).map(([key, row]) => [key, heightOf(row)]));
+  const plan = flowTimeline(id);
+  const at = (to) => {
+    const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+    return flowState(id, stage, to - plan.offsets[stage], phone);
+  };
+  const [, panelTop, , panelHeight] = boxes.find((each) => each.id === "detailLoop").box;
+  // How far the page goes for frame `to` from where the stage's top stands on the screen (rowsFocus, as flow.mjs
+  // followRows gives it the span, the end, what the frame brings into view and what it marks).
+  const follow = (to, top, scale, below) => {
+    const span = flowRows(at(to - 1), at(to), { boxes, lanes }, heights);
+    const screen = ([a, b]) => [top + a * scale, top + b * scale];
+    return (span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
+      adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below })) ?? 0;
+  };
+  const goes = [[5, "Request 2 is request 1 plus that batch, and Loop builds it again.", ["stepBuild"]],
+    [9, "Request 3 carries both batches, and Loop asks once more.", ["stepBuild", "stepAsk"]]];
+  for (const [to, caption, steps] of goes) {
+    const after = at(to);
+    assert.equal(after.caption, caption);
+    assert.deepEqual(after.about, ["detailLoop"]);
+    assert.ok(["again", ...steps].every((key) => after.active.includes(key)), caption);
+    assert.ok(Object.values(at(to - 1).things).some((thing) => thing.is === "is-new"), caption);
+    for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
+      const inView = (top, by) => [panelTop, panelTop + panelHeight].map((edge) => top + edge * scale - by)
+        .every((edge) => edge >= 56 - 1 && edge <= below + 1);
+      for (let start = -1600; start <= 400; start += 50) {
+        const top = start - follow(to - 1, start, scale, below);
+        assert.ok(inView(top, follow(to, top, scale, below)), `${to} from ${start}`);
+      }
+      for (const card of [56, 80, 104, 128]) {
+        let top = card + 87;
+        for (let step = 1; step < to; step++) top -= follow(step, top, scale, below);
+        const by = follow(to, top, scale, below);
+        assert.ok(Math.abs(by) < 600 && inView(top, by), `${to} from a card at ${card}: ${by}`);
       }
     }
   }

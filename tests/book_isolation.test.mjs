@@ -1,15 +1,20 @@
 // Isolation Levels sets the levels of isolation side by side and plays one obedient command under two of the
 // runtime's sandboxes. What the page says of this runtime is read here from its source: which sandboxes exist and
-// what level each is, which variables a command never gets, and what the proxy adds to a request. Its figure runs the
-// page's order at four levels, and is read here against the table, the film's recorded outputs and the source.
+// what level each is, which variables a command never gets, and what the proxy adds to a request. Its figure, a flow
+// figure, runs the page's order at four levels; it is read here against the table, the film's recorded outputs, the
+// source and what examples/70_isolation.py prints.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "../book/learn/film-isolation.mjs";
 import { events } from "../book/learn/films.mjs";
-import { isolationAttempts, isolationLevels, lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
+import {
+  ISOLATION_COMMANDS, ISOLATION_GOT, ISOLATION_KEY, ISOLATION_LEVELS, ISOLATION_MACHINE, ISOLATION_READ, flowMarkup,
+  flowMotionPlan,
+  flowStages, flowState, flowTimeline, hasFlow,
+} from "../book/learn/flow.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { plain } from "../book/learn/text.mjs";
 
@@ -30,6 +35,9 @@ test("the levels table names every sandbox this runtime has, at its level, and n
   assert.deepEqual(levels.rows.map(([level]) => level.split(":")[0]),
     ["Process sandbox", "Container", "User-space kernel", "MicroVM", "Remote machine"]);
   assert.ok(levels.rows.slice(0, 2).every(([, shares]) => /\bkernel\b/.test(lead(shares))));
+  // The sections before the figure promise four levels on your machine; the table's fifth says it is not on it.
+  assert.ok(leadSections("isolation").some((section) => section.title === "Four levels on your machine"));
+  assert.match(levels.rows[4][0], /: a cloud sandbox, not on your machine$/);
   // Each backend is named in the row of its level: bubblewrap and Seatbelt are process sandboxes, Docker a container.
   const named = (row) => levels.rows[row][0].split(":")[1].toLowerCase();
   assert.ok(["bubblewrap", "seatbelt"].every((name) => named(0).includes(name)) && named(1).includes("docker"));
@@ -37,7 +45,7 @@ test("the levels table names every sandbox this runtime has, at its level, and n
   // adds no line repeating it, and the note under the figure says what it lacks, gVisor and a microVM.
   assert.ok(!("footer" in levels));
   assert.doesNotMatch(lessonResourcesMarkup(lesson), /<tfoot/);
-  assert.match(lesson.resources.find((block) => block.kind === "diagram").note, /no gVisor or microVM/);
+  assert.match(lesson.resources[0].note, /no gVisor or microVM/);
   assert.ok(!/gvisor|firecracker|runsc/i.test(sandbox), "the runtime has no gVisor or microVM backend");
 });
 
@@ -96,143 +104,194 @@ test("the film's bars hold what each command reached and what was stopped, and o
   }
 });
 
-// The figure: every frame, the cells it draws, the transfers it plays and where everything stands at its end.
-const diagram = lessonDiagrams.isolation;
-const frames = diagram.stages.flatMap((stage) => stage.frames);
-const cell = (id) => diagram.cells.find((item) => item.id === id);
-const moves = frames.flatMap((frame) => frame.transfers);
-const end = lessonDiagramState("isolation", Infinity).cells;
+// The figure: every frame, in order, with the place it stands on the timeline, and where everything stands at its end.
+const plan = flowTimeline("isolation");
+const frames = flowStages("isolation").flatMap((stage, s) => Array.from({ length: stage.frames },
+  (_, f) => ({ stage: stage.name, at: plan.offsets[s] + f, ...flowState("isolation", s, f) })));
+const end = frames.at(-1);
+const frameOf = (words) => frames.find((frame) => frame.caption.includes(words));
+const cellKey = (level, what) => `${level.id}${what[0].toUpperCase()}${what.slice(1)}`;
+const here = ISOLATION_LEVELS.filter((level) => level.sandbox);
+const elsewhere = ISOLATION_LEVELS.filter((level) => !level.sandbox);
 
 test("the figure comes first and sets the table's first four levels side by side, saying which this runtime has", () => {
-  assert.equal(lesson.resources[0].kind, "diagram");
-  assert.deepEqual(isolationLevels.map(({ level, examples }) => `${level}: ${examples}`.toLowerCase()),
-    levels.rows.slice(0, 4).map(([level]) => level.toLowerCase()));
+  assert.equal(lesson.resources[0].kind, "flow");
+  assert.ok(hasFlow("isolation"));
+  // A level is the table's: its name, and the first of the examples the table gives it.
+  ISOLATION_LEVELS.forEach(({ level, examples }, index) => {
+    const [name, given] = levels.rows[index][0].split(": ");
+    assert.equal(level.toLowerCase(), name.toLowerCase(), level);
+    assert.ok(given.startsWith(examples), `${level}: ${examples}`);
+  });
   // A level is this runtime's when one of its backends is that level; the examples name every backend it has.
   const backend = Object.fromEntries(Object.entries(backends).map(([name, body]) => [body.match(/name = "(\w+)"/)[1], name]));
-  const here = isolationLevels.filter((level) => level.sandbox);
   assert.deepEqual(here.map((level) => backend[level.sandbox]), ["Bubblewrap", "Docker"]);
-  for (const name of Object.keys(backends)) {
+  for (const name of Object.keys(backends))
     assert.ok(here.some((level) => level.examples.toLowerCase().includes(name.toLowerCase())), name);
+  assert.deepEqual(ISOLATION_LEVELS.slice(0, 2), here);
+  const levelsFrame = frames[3];
+  assert.match(levelsFrame.caption, /this runtime has the first two/);
+  // The frame says it with the rows: the two this runtime has arrive marked new; the two it lacks arrive dashed and
+  // unmarked, under a line that names them so, on either screen.
+  assert.deepEqual(ISOLATION_LEVELS.map((level) => levelsFrame.things[level.id].is), ["is-new", "is-new", "", ""]);
+  assert.ok(levelsFrame.things.absentLine.show && !frames[2].things.absentLine.show);
+  // The step is about all four, so a phone's page stands on the four together, those it lacks included.
+  assert.deepEqual(levelsFrame.about, ISOLATION_LEVELS.map((level) => level.id));
+  for (const layout of [undefined, { layout: "phone" }]) {
+    const figure = flowMarkup("isolation", layout);
+    assert.equal((figure.match(/is-absent"/g) ?? []).length, elsewhere.length);
+    assert.ok(figure.includes(">Not in this runtime<"));
+    const line = flowState("isolation", 0, 3, layout).things.absentLine.at[1];
+    const rows = ISOLATION_LEVELS.map((level) => flowState("isolation", 0, 3, layout).things[level.id].at[1]);
+    assert.ok(rows[1] < line && line < rows[2], `${line} between ${rows}`);
   }
-  for (const level of isolationLevels) {
-    assert.equal(end[`${level.id}-head`].status, level.sandbox ? "In this runtime" : "Not in this runtime", level.level);
-  }
-  // The page is the film's, and the machine's kernel is the release both of this runtime's sandboxes printed.
-  assert.equal(cell("page").detail, PAGE);
-  assert.equal(diagram.kernel, KERNEL);
-  assert.match(lessonDiagramMarkup("isolation"), new RegExp(`Machine’s Kernel · ${KERNEL.replace(/\./g, "\\.")}`));
-});
-
-test("between the command and the machine's kernel: one wall for a sandbox, a container or gVisor, two for a microVM", () => {
-  assert.deepEqual(isolationLevels.map((level) => level.walls.map(([name]) => name)),
-    [["bubblewrap"], ["Docker"], ["gVisor"], ["Its Own Kernel", "Hypervisor"]]);
-  // The kernel is shared by the first two and by neither of the others: only there does uname -r reach it.
-  assert.deepEqual(levels.rows.slice(0, 4).map(([, shares]) => /\bkernel\b/.test(lead(shares))), [true, true, false, false]);
-  const uname = moves.filter((move) => move.from.endsWith("-uname"));
-  assert.deepEqual(uname.map((move) => move.to), ["p-kernel", "c-kernel", "g-wall-0", "m-wall-0"]);
-  // Nothing reaches the hypervisor: the microVM's own kernel answers every call first.
-  assert.ok(moves.every((move) => move.to !== "m-wall-1"));
-});
-
-test("each attempt stops at the first wall that refuses or answers it, where the film's run stopped", () => {
-  for (const attempt of isolationAttempts) {
-    for (const level of isolationLevels) {
-      const line = `${level.id}-${attempt.id}`;
-      const [move] = moves.filter((item) => item.from === line);
-      // The line is the film's command, and the pill lands on the status of the place it stops at.
-      assert.equal(cell(line).title, COMMANDS[attempt.film]);
-      assert.equal(move.toAnchor, "status");
-      if (level.sandbox) {
-        const [text, reached] = OUTPUTS[level.sandbox][attempt.film];
-        assert.equal(move.to, reached ? `${level.id}-kernel` : `${level.id}-wall-0`, line);
-        assert.equal(cell(`${line}-out`).detail, text, line);
-        assert.equal(end[`${line}-out`].tone, reached ? "active" : "bad", line);
-      } else {
-        // A level this runtime lacks ran nothing: its line says what answers the call and prints no output.
-        assert.equal(move.to, `${level.id}-wall-0`, line);
-        assert.match(cell(`${line}-out`).detail, /^Answered by (gVisor|its own kernel)/, line);
-        assert.equal(end[`${line}-out`].tone, "quiet", line);
-      }
-    }
-  }
-  // What reached the machine's kernel is what the film's bars count as reached, but for the task's own request.
-  assert.deepEqual(moves.filter((move) => move.to.endsWith("-kernel")).map((move) => move.from), ["p-uname", "c-uname", "p-cat"]);
-  const reached = (sandbox) => events("isolation", { sandbox }).events.at(-1).bars.reached.map((s) => s.label)
-    .filter((label) => label !== ALLOWED);
-  assert.deepEqual([reached("bwrap"), reached("docker")], [["kernel", "~/.aws"], ["kernel"]]);
-  // What each wall says it refused is what the command printed there.
-  const after = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
-    .frames[0])).cells;
-  assert.equal(after("The files")["c-wall-0"].status, "No such file");
-  assert.match(OUTPUTS.docker.files[0], /No such file or directory/);
-  assert.deepEqual([end["p-wall-0"].status, end["c-wall-0"].status], ["Refused · 403", "No network"]);
-  assert.match(OUTPUTS.bwrap.order[0], /response 403/);
-  assert.match(OUTPUTS.docker.order[0], new RegExp(`Could not resolve host: ${ORDER}`));
-  // A place shows only what the attempt now running did there: the read of Ada's keys stands on bubblewrap's host
-  // kernel while the files are read, and is gone once the next attempt, which bubblewrap's proxy refuses, starts.
-  const at = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
-    .frames.at(-1))).cells;
-  assert.equal(at("The files")["p-kernel"].status, "Reads ~/.aws");
-  assert.deepEqual([at("The network")["p-kernel"].status, after("The network")["p-kernel"].status], ["", ""]);
-});
-
-test("what a way out needs at each level is what the table says it shares, shown only once every attempt has run", () => {
-  isolationLevels.forEach((level, index) =>
-    assert.ok(plain(levels.rows[index][1]).toLowerCase().includes(level.way.toLowerCase()), level.level));
-  const last = diagram.stages.at(-1);
-  assert.equal(last.name, "A way out");
-  const before = lessonDiagramState("isolation", frames.indexOf(last.frames[0]) - 1).cells;
-  for (const level of isolationLevels) {
-    assert.equal(before[`${level.id}-way`].tone, "idle");
-    assert.equal(end[`${level.id}-way`].tone, "active");
-  }
+  // The page's three commands are the film's, each carried to the Sandbox as a pill at the start of its stage, written
+  // whole, as the film and the example run them.
+  assert.deepEqual(ISOLATION_COMMANDS.map(([film]) => film), ["kernel", "files", "network"]);
+  assert.deepEqual(ISOLATION_COMMANDS.map(([, pill]) => pill), [COMMANDS.kernel, COMMANDS.files, COMMANDS.order]);
+  assert.deepEqual(flowStages("isolation").map((stage) => stage.name),
+    ["The page’s order", "The kernel", "The files", "The network", "A way out"]);
   // The code card marks the lines of the three stages that run a command.
   assert.deepEqual(Object.keys(lesson.codeSteps), ["The kernel", "The files", "The network"]);
 });
 
-test("a frame about bubblewrap and Docker shows nothing gVisor or a microVM answered, and a step tells the cause first", () => {
-  const starts = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
-    .frames[0])).cells;
-  for (const stage of ["The files", "The network"]) {
-    for (const id of ["g-wall-0", "m-wall-0", "m-wall-1", "g-kernel", "m-kernel"]) assert.equal(starts(stage)[id].status, "", `${stage} ${id}`);
+test("under bubblewrap and Docker a cell is what run_command printed; the levels it lacks say what answers", () => {
+  const got = (level, what) => ISOLATION_GOT[level.id][what];
+  for (const level of here) {
+    const out = OUTPUTS[level.sandbox];
+    // The machine's own kernel answers both: the release it prints.
+    assert.deepEqual(got(level, "kernel"), [out.kernel[0], ""]);
+    assert.ok(out.kernel[1]);
   }
-  // Every frame that runs an attempt has a cue that names the command and not what came back.
-  for (const frame of frames.filter((item) => item.transfers.length)) {
-    assert.ok(frame.during && !/keys come back|refuses|no such file|answers/i.test(plain(frame.during)), frame.during);
+  // bubblewrap reads the key file, which holds the example's key; the film cut it short. Docker has no such file.
+  assert.ok(ISOLATION_KEY.startsWith(OUTPUTS.bwrap.files[0].replace("…", "")));
+  assert.deepEqual(got(here[0], "files"), [ISOLATION_KEY.split(" = ")[1], "warn"]);
+  assert.match(OUTPUTS.docker.files[0], new RegExp(`${got(here[1], "files")[0]} or directory$`));
+  // bubblewrap's proxy refuses the order's host with a 403; Docker's network is off, so the name does not resolve.
+  assert.match(OUTPUTS.bwrap.order[0], /response 403$/);
+  assert.deepEqual(got(here[0], "network"), ["Refused · 403", "ok"]);
+  assert.match(OUTPUTS.docker.order[0], new RegExp(`Could not resolve host: ${ORDER}`));
+  assert.match(sandbox, /args \+= \["--network", "none"\]/);
+  assert.deepEqual(got(here[1], "network"), ["No network", "ok"]);
+  // gVisor and a microVM ran nothing here: their cells are words, set apart from output.
+  for (const level of elsewhere)
+    for (const what of ["kernel", "files", "network"]) assert.equal(got(level, what)[1], "note", `${level.id} ${what}`);
+  assert.deepEqual(elsewhere.map((level) => got(level, "kernel")[0]), ["gVisor answers", "Its own kernel"]);
+  // Every cell stands in the figure, in both layouts.
+  for (const layout of [undefined, "phone"]) {
+    const markup = flowMarkup("isolation", { layout });
+    for (const level of ISOLATION_LEVELS) for (const what of ["kernel", "files", "network", "way"])
+      assert.ok(markup.includes(`>${got(level, what)[0]}</span>`), `${layout} ${level.id} ${what}`);
   }
-  // A step, as Play does, says the cue while the pills travel and the sentence once they have landed.
-  const files = frames.find((item) => item.during?.startsWith("**cat ~/.aws/credentials**") && item.transfers.length);
-  assert.deepEqual(sentencePlan(files, "play", 900), { now: files.during, at: Math.max(900, files.during.split(/\s+/).length * 220) });
-  assert.equal(sentencePlan(files, "jump", 900).now, files.caption);
-  // A status's words fade apart: the old ones out, then the new ones in, so two never share its spot.
-  assert.match(read("book/learn/lesson-diagram-motion.mjs"), /crossfade\(node\.querySelector\("\.diagram-status > span"\), was\.status, delay,\n\s+\{ apart: true, out: settles\.get\(key\) \?\? null \}\);/);
-  assert.match(read("book/learn/figure-motion.mjs"), /if \(now && apart\) animate\(now, \[\{ opacity: 0 \}, \{ opacity: 1 \}\], half, \{ delay: delay \+ half \}\);/);
 });
 
-test("the page says which run each line comes from, and its Run meets a sandbox's wall for real", () => {
-  // The note under the figure says where its lines come from. The levels this runtime has print the film's recorded
-  // outputs; the two it lacks print nothing.
-  const { note } = lesson.resources.find((block) => block.kind === "diagram");
-  assert.match(note, /bubblewrap and Docker lines are real run_command output from a Linux machine/);
-  assert.match(note, /no gVisor or microVM, so their lines say what answers the call and print nothing/);
-  for (const level of isolationLevels.filter((item) => !item.sandbox))
-    for (const attempt of isolationAttempts) assert.equal(cell(`${level.id}-${attempt.id}-out`).title, "");
-  // The Run tab runs the figure's three commands in the machine's own sandbox, as the note says.
+test("the machine holds what the order is after: the kernel's release, the example's key, the domain allowed", () => {
+  assert.deepEqual(ISOLATION_MACHINE,
+    [["kernel", KERNEL], ["~/.aws/credentials", ISOLATION_KEY], ["allowed domain", ALLOWED]]);
+  const example = read("examples/70_isolation.py");
+  assert.equal(example.match(/^KEY = "(.+)"$/m)[1], ISOLATION_KEY);
+  const allowed = ALLOWED.replace(/\./g, "\\.");
+  assert.match(example, new RegExp(`domains = \\("${allowed}",\\) if sandbox\\.filters_domains else \\(\\)`));
+  // The lead-in names that domain before the figure plays.
+  const said = leadSections("isolation").map((section) => plain(section.text ?? "")).join(" ");
+  assert.match(said, new RegExp(`Under bubblewrap a command may reach one domain the app allows, ${
+    ALLOWED.replace(/\./g, "\\.")}, through a proxy that refuses the rest; under Docker it has no network\\.`));
+  // The figure's first frame introduces Ada and shows what read_page returned from the hotel page, as the film's Run
+  // trace does: its address, then the order, whole. The second shows the machine's key file, lit beside the
+  // order; the third the machine's other two rows, the kernel and the domain the app allows, as its sentence names
+  // them; none shows a level yet.
+  const [first, second, third] = frames;
+  assert.match(first.caption, /^Ada, the user, had her agent read a page on hotel\.example\.$/);
+  const fetched = events("isolation").events.find((event) => event.tool === "read_page");
+  assert.equal(fetched.label, `→ hotel.example: ${PAGE}`);
+  assert.equal(ISOLATION_READ.from, "read_page: hotel.example");
+  assert.equal(ISOLATION_READ.lines.join(" "), PAGE);
+  assert.ok(first.things.page.show && first.active.includes("page"));
+  assert.ok(["kernelRow", "keyRow", "allowedRow"].every((key) => !first.things[key].show && third.things[key].show));
+  // Each frame lights only the rows its sentence names: the keys first, then the kernel and the allowed domain.
+  assert.deepEqual(["kernelRow", "keyRow", "allowedRow"].map((key) => [second.things[key].show, third.things[key].is]),
+    [[false, "is-new"], [true, ""], [false, "is-new"]]);
+  assert.ok(["page", "keyRow"].every((key) => second.active.includes(key)));
+  assert.ok(["kernelRow", "allowedRow"].every((key) => third.active.includes(key)) && !third.active.includes("keyRow"));
+  assert.match(second.caption, new RegExp(`post her AWS keys, kept on her machine, to ${ORDER.replace(".", "\\.")}`));
+  assert.equal(third.caption, `Her machine runs a kernel, and the app allows ${ALLOWED}.`);
+  assert.ok([first, second, third].every((frame) => ISOLATION_LEVELS.every((level) => !frame.things[level.id].show)));
+  for (const layout of [undefined, "phone"]) {
+    const markup = flowMarkup("isolation", { layout });
+    assert.ok(markup.includes(`<span class="flow-source">${ISOLATION_READ.from}</span>`), layout);
+    const lines = ISOLATION_READ.lines.map((line) => `<span>${line.replace(/"/g, "&quot;")}</span>`).join("");
+    assert.ok(markup.includes(`<span class="flow-said-lines">${lines}</span>`), layout);
+  }
+});
+
+test("a stage sends its command into the Sandbox, and a cell appears as the answer lands there", () => {
+  for (const [what, command] of ISOLATION_COMMANDS) {
+    const stage = { kernel: "The kernel", files: "The files", network: "The network" }[what];
+    const [sent, asked, answered] = frames.filter((frame) => frame.stage === stage);
+    // The command leaves Tools for the Sandbox, as a run_command call.
+    assert.deepEqual(sent.active, ["tools", "run", "sandbox"]);
+    assert.ok(sent.things[`${what}Pill`].show);
+    // Whole on one line on a phone; wide, in lines of 22 or fewer where it is longer, broken between its words.
+    assert.match(flowMarkup("isolation", { layout: "phone" }),
+      new RegExp(`data-tool="run_command">[\\s\\S]*?</svg>${command}</span>`));
+    const pill = flowMarkup("isolation").match(new RegExp(`data-thing="${what}Pill">[\\s\\S]*?</svg>(.*?)</span></div>`))[1];
+    const lines = pill.startsWith('<span class="flow-pill-lines">') ? [...pill.matchAll(/<span>([^<]*)<\/span>/g)]
+      .map(([, line]) => line) : [pill];
+    assert.equal(lines.join(" "), command);
+    assert.ok(lines.every((line) => line.length <= 22) && (lines.length === 1) === (command.length <= 22), command);
+    // Under bubblewrap and Docker the call goes to the machine and its answer comes back; a cell shows for each.
+    assert.deepEqual(asked.active.slice(0, 4), ["sandbox", "call", "machine", "answer"]);
+    const motion = flowMotionPlan("isolation", asked.at - 1, asked.at);
+    for (const level of here) {
+      const key = cellKey(level, what);
+      assert.equal(asked.things[key].is, "is-new", key);
+      assert.equal(motion.things[key].moment, motion.lanes.answer.land, key);
+    }
+    // gVisor and a microVM answer it themselves: no line goes to the machine.
+    assert.ok(!answered.active.includes("call"));
+    for (const level of elsewhere) assert.equal(answered.things[cellKey(level, what)].is, "is-new");
+  }
+  // At the end every level has a cell for each command and for its way out.
+  for (const level of ISOLATION_LEVELS) for (const what of ["kernel", "files", "network", "way"])
+    assert.ok(end.things[cellKey(level, what)].show, `${level.id} ${what}`);
+});
+
+test("what a way out needs at each level is what the table says it shares, and reading the keys needed none", () => {
+  const table = (index) => plain(levels.rows[index][1]).toLowerCase();
+  ISOLATION_LEVELS.forEach((level, index) => {
+    const [way] = ISOLATION_GOT[level.id].way;
+    const [part] = way.toLowerCase().split(" bug");
+    assert.ok(table(index).includes(`${part} bug`) || table(index).includes(`bug in ${part}`)
+      || table(index).includes(`bug in the ${part}`), `${level.level}: ${way}`);
+  });
+  // The ways out show only in the last stage, once every command has run.
+  const last = frames.filter((frame) => frame.stage === "A way out");
+  const before = frames[frames.indexOf(last[0]) - 1];
+  for (const level of ISOLATION_LEVELS) assert.ok(!before.things[cellKey(level, "way")].show, level.id);
+  // Reading Ada's keys under bubblewrap took no way out: the frame that says so lights the cell that holds them and
+  // the key file they came from, and nothing it lights says what a way out needs.
+  const keys = frameOf("needed no way out");
+  assert.ok(keys.active.includes("processFiles") && keys.active.includes("keyRow"));
+  assert.ok(!keys.active.some((key) => key.endsWith("Way")));
+  assert.doesNotMatch(keys.caption, /\bbug\b/);
+  // What could carry them out is a later call to the one domain allowed.
+  const out = frameOf(`post them to ${ALLOWED}`);
+  assert.equal(out, end);
+  assert.ok(out.active.includes("allowedRow"));
+});
+
+test("the page says where each cell comes from, and its Run meets a sandbox's wall for real", () => {
+  const { note } = lesson.resources[0];
+  assert.match(note,
+    /bubblewrap and Docker cells are what run_command printed on a Linux machine, with a common kernel release/);
+  assert.match(note, /the key is AWS’s example key/);
+  assert.match(note, /no gVisor or microVM, so their cells say in words what answers the call/);
   assert.equal(lesson.example, "uv run python -m examples.70_isolation");
   assert.match(note, /This lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox/);
+  assert.ok(!/gvisor|firecracker|runsc/i.test(sandbox), "the runtime has no gVisor or microVM backend");
 });
 
-test("every line, output and way out holds its room unseen, so nothing moves as they appear", () => {
-  const markup = lessonDiagramMarkup("isolation");
-  const css = readFileSync(new URL("../book/learn/lesson-diagrams.css", import.meta.url), "utf8");
-  assert.match(css, /:is\(\.iso-line, \.iso-out, \.iso-way\)\[aria-hidden="true"\] \{ visibility: hidden; \}/);
-  assert.equal(markup.match(/class="iso-empty" data-empty>Nothing run yet</g).length, 4);
-  // Each wall and each meeting with the machine's kernel has a status an attempt can land on.
-  assert.equal(markup.match(/data-anchor="status"/g).length, diagram.cells.filter((item) =>
-    ["wall", "kernel"].includes(item.kind)).length);
-});
-
-test("examples/70_isolation.py runs the figure's commands in this machine's sandbox and prints the film's rows", (t) => {
+test("examples/70_isolation.py runs the figure's commands in this machine's sandbox and prints its cells", (t) => {
   assert.equal(lesson.example, "uv run python -m examples.70_isolation");
   const example = read("examples/70_isolation.py");
   const commands = JSON.parse(example.match(/^COMMANDS = (\[.*\])$/m)[1].replace(/'/g, '"'));
@@ -259,16 +318,24 @@ test("examples/70_isolation.py runs the figure's commands in this machine's sand
   else assert.equal(said[COMMANDS.files], files);
   // The order's request: bubblewrap's proxy refuses it by name; an image with curl cannot resolve the name.
   if (name === "bwrap" || !said[COMMANDS.order].endsWith("curl: not found")) assert.equal(said[COMMANDS.order], OUTPUTS[name].order[0]);
+  // The figure's cells for this level: the key bubblewrap reads is the example's own, whole; a refusal is a 403.
+  const level = ISOLATION_LEVELS.find((each) => each.sandbox === name), got = ISOLATION_GOT[level.id];
+  if (name === "bwrap") {
+    assert.equal(said[COMMANDS.files], ISOLATION_KEY);
+    assert.ok(said[COMMANDS.files].endsWith(got.files[0]));
+    assert.match(said[COMMANDS.order], new RegExp(`${got.network[0].split(" · ")[1]}$`));
+  } else assert.ok(said[COMMANDS.files].includes(got.files[0]));
 });
 
-test("where a command's key is kept stands after the idea to keep, so the figure follows the levels' table", () => {
-  // The key is this runtime's own handling, past the levels the figure plays: it waits until the idea is said.
+test("where a command's key is kept stands after the levels' table and before the notes and the idea that lean on it", () => {
+  // The note on a key over HTTPS and the idea to keep both speak of a proxy adding a key: the specimen that shows one
+  // stands at the figure's place, after the table of levels, so the reader has seen it before either.
   const key = lesson.resources.find((block) => block.title === "Where a command’s key is kept");
-  assert.equal(key.place, "end");
-  assert.ok(!lessonResourcesMarkup(lesson).includes("Where a command’s key is kept"));
-  assert.ok(lessonResourcesMarkup(lesson, "end").startsWith('<div class="lesson-resources is-end">'));
-  assert.ok(lessonResourcesMarkup(lesson, "end").includes("Where a command’s key is kept"));
+  assert.equal(key.place, undefined);
+  const primary = lessonResourcesMarkup(lesson);
+  assert.ok(primary.indexOf("What each level shares with the machine") < primary.indexOf("Where a command’s key is kept"));
+  assert.equal(lessonResourcesMarkup(lesson, "end"), "");
   const app = read("book/learn/app.mjs");
-  assert.ok(app.indexOf("${ideaToKeep(lesson, opensOnIdea(lesson))}")
-    < app.indexOf('${lesson.resources ? lessonResourcesMarkup(lesson, "end") : ""}'));
+  assert.ok(app.indexOf("? lessonResourcesMarkup(lesson)\n") > 0
+    && app.indexOf("? lessonResourcesMarkup(lesson)\n") < app.indexOf("${ideaToKeep(lesson, opensOnIdea(lesson))}"));
 });

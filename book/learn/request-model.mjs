@@ -91,3 +91,37 @@ export function readSSE(event) {
   if (!data || data === "[DONE]") return null;
   return JSON.parse(data);
 }
+
+// The three fields of a response the lesson's table names, by their path: the reply, why the model stopped, and
+// the tokens of the request and the reply; and the name Raw response gives each, on its first line.
+export const NAMED_FIELDS = [["choices", 0, "message"], ["choices", 0, "finish_reason"], ["usage"]];
+export const FIELD_MARKS = ["the reply", "why it stopped", "token counts"];
+/**
+ * A JSON value's lines as JSON.stringify(value, null, 2) writes them, each with `named`: whether it belongs to one of
+ * the `fields` paths, so Raw response can mark the fields the table names; `starts`: whether it is the first line
+ * of one, so two fields one under the other are marked apart; and `field`, on that first line, the index in `fields`
+ * of the field it starts.
+ */
+export function jsonLines(value, fields = NAMED_FIELDS) {
+  const lines = [];
+  const within = (path) => fields.some((field) => field.every((step, i) => path[i] === step));
+  const walk = (item, path, indent, key, last) => {
+    const head = indent + (key === null ? "" : `${JSON.stringify(key)}: `), comma = last ? "" : ",";
+    const named = within(path);
+    const field = fields.findIndex((one) => one.length === path.length && one.every((step, i) => path[i] === step));
+    const starts = field >= 0;
+    const entries = item && typeof item === "object" ? Object.entries(item) : [];
+    const opens = starts ? { field } : {};
+    if (!entries.length) {
+      lines.push({ text: head + JSON.stringify(item) + comma, named, starts, ...opens });
+      return;
+    }
+    const array = Array.isArray(item);
+    lines.push({ text: head + (array ? "[" : "{"), named, starts, ...opens });
+    entries.forEach(([name, child], i) => walk(child, [...path, array ? i : name], `${indent}  `, array ? null : name,
+      i === entries.length - 1));
+    lines.push({ text: indent + (array ? "]" : "}") + comma, named, starts: false });
+  };
+  walk(value, [], "", null, true);
+  return lines;
+}

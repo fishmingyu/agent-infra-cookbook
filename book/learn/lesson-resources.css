@@ -109,7 +109,7 @@
 /* What parted a name from its detail, or a lead from its, is read and copied, never seen: the line break shows it. */
 .cell-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A total: one in each column, over a stronger rule. */
-.resource-table:has(> tfoot.is-total) > tbody > tr:last-child > * { border-bottom-color: var(--line-strong); }
+.resource-table:has(> tfoot.is-total) > tbody > tr:last-child > :is(th, td) { border-bottom-color: var(--line-strong); }
 .resource-table > tfoot.is-total :is(th, td) { padding-bottom: 4px; border-top: 0; font-weight: 600; color: var(--ink); }
 /* The table's conclusion, what its rows add up to ("Choose", "Limit"), stands under it as a block of its own: its label
    a small heading over its text at reading size, on a quiet panel. It is the table's last row, so a screen reader
@@ -232,7 +232,7 @@
   min-height: 30px; padding: 4px 12px; border: 0; border-radius: var(--radius-pill); background: var(--stage);
   color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); cursor: pointer;
 }
-.sd-presets button:hover { background: var(--stage-edge); color: var(--ink); }
+.sd-presets button:hover { background: var(--stage-hover); color: var(--ink); }
 .sd-presets button[aria-pressed="true"] { background: var(--accent-pale); color: var(--accent-ink); }
 .sd-chunks { display: grid; margin: 0; padding: 6px 20px 12px; list-style: none; }
 .sd-section {
@@ -256,6 +256,8 @@
 .sd-w { border-radius: 3px; box-shadow: 0 0 0 1px transparent; transition: background-color 180ms, box-shadow 180ms; }
 .sd-w.is-word { background: var(--accent-pale); }
 .sd-w.is-concept { box-shadow: inset 0 -2px var(--actor-session); }
+/* A concept of a scoring passage the question does not mean, which takes its cosine below 1, is underlined grey. */
+.sd-w.is-other { box-shadow: inset 0 -2px var(--faint); }
 .sd-score { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; }
 .sd-track { height: 8px; border-radius: var(--radius-pill); background: var(--stage); overflow: hidden; }
 .sd-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent);

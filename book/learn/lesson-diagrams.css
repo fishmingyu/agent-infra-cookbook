@@ -252,104 +252,8 @@
 .schedule-queue > .diagram-name { flex: 0 1 auto; }
 .schedule-queue > .diagram-status { flex: none; }
 
-/* Agent Teams: three members side by side, each its status, mailbox and Session, the rows level across the three,
-   and the Board's task list under them. Hidden rows keep their room, so nothing moves as rows appear. These are
-   places, so no box stands round one: a hairline parts a member from the next and the Board from the members, and
-   a member's or the Board's class color fills only the band that names it. */
-[data-lesson-diagram="teams"] .diagram-scene { min-width: 680px; }
-.diagram-team { display: grid; gap: 14px; }
-.team-members {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto auto auto;
-  gap: 10px 0;
-}
-.team-member {
-  display: grid;
-  grid-row: 1 / span 3;
-  grid-template-rows: subgrid;
-  row-gap: 10px;
-  padding: 0 14px;
-}
-.team-member:first-child { padding-left: 0; }
-.team-member:last-child { padding-right: 0; }
-.team-member + .team-member { border-left: 1px solid var(--line); }
-.team-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 2px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--fig-model-pale);
-}
-.team-head .diagram-name { min-height: 24px; }
-.team-head .diagram-status { grid-column: 2; grid-row: 1; }
-/* What a member is doing is a tool call, in code; the line keeps its height when it is empty. */
-.team-head .diagram-detail { grid-column: 1 / -1; min-height: 1.4em; font: 400 var(--text-xs) / 1.4 var(--mono); }
-.team-head .diagram-detail:empty { display: block; }
-.team-head[data-tone="idle"] .diagram-name { color: var(--faint); }
-.team-head[data-tone="idle"] .diagram-detail { font-family: var(--sans); }
-/* A member's and a task's status is the status pill of the diagrams, in its tone. */
-.diagram-team [data-cell] { --pill-ink: var(--muted); --pill-fill: transparent; --pill-edge: var(--line-strong); }
-.diagram-team [data-cell][data-tone="active"] { --pill-ink: var(--accent-ink); --pill-fill: var(--accent-pale); --pill-edge: transparent; }
-.diagram-team [data-cell][data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
-.team-place { display: grid; align-content: start; gap: 4px; }
-.team-place h4 { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
-.team-slot { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; }
-/* "Empty" holds the first row's place until a row arrives. */
-.team-slot > .team-empty, .team-slot > :first-child { grid-area: 1 / 1; }
-.team-empty { align-self: start; padding: 5px 2px; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
-.team-slot:has(> [aria-hidden="false"]) > .team-empty { visibility: hidden; }
-.team-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: 8px;
-  row-gap: 1px;
-  min-height: 30px;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: var(--chip);
-}
-.team-row.is-mail { grid-template-columns: minmax(0, 1fr); }
-/* The mailbox is one line: its name, then its one message or "Empty", so the Board stands close under the members. */
-.team-place.is-mailbox { grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 10px; }
-.team-place.is-mailbox > h4 { padding-top: 6px; }
-/* The lane over the Board, along which mail goes from one member's column to another's; nothing stands in it. */
-.team-lane { height: 30px; margin: -14px 0 -14px; }
-.team-row[data-tone="active"] { background: var(--accent-pale); }
-.team-row[data-tone="ok"] { background: var(--ok-pale); }
-.team-row[data-tone="bad"] { background: var(--danger-pale); }
-.team-row .player-chip { grid-row: 1 / span 2; align-self: start; }
-.team-text { min-width: 0; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: break-word; }
-.team-row .diagram-detail { color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--sans); }
-/* What a person wrote is prose; a notice is message content, in code. */
-.team-row.is-prose .team-text { font-family: var(--sans); }
-.team-row .diagram-status { display: none; }
-:is(.team-row, .team-task)[aria-hidden="true"] { visibility: hidden; }
-.team-board { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
-.team-board-head { padding: 6px 10px; border-radius: 6px; background: var(--fig-store-pale); }
-.team-board .diagram-name { min-height: 24px; }
-/* A task is a row of the Board's list, parted from the next by a hairline. */
-.team-task {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr) 92px;
-  align-items: baseline;
-  column-gap: 12px;
-  min-height: 32px;
-  padding: 6px 10px;
-}
-.team-task + .team-task { border-top: 1px solid var(--line); }
-.team-task-more { display: contents; }
-.team-task-id { font: 600 var(--text-xs) / 1.4 var(--mono); color: var(--ink); }
-.team-task-what { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
-.team-needs { font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
-.team-task .diagram-detail { font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
-.team-task .diagram-status { text-align: right; }
 /* Handoffs: three roles side by side, each its section of the system prompt and the tools a request offers while it is
-   active, parted by hairlines as Agent Teams' members are; the active role's band and tools are lit, the others quiet.
+   active, parted by hairlines; the active role's band and tools are lit, the others quiet.
    Under them, across the three, the runtime's places as rows of a list: what you wrote last, the extension's state
    and the reply, whose calls and answers share one cell, unseen until their frame, so nothing moves. */
 [data-lesson-diagram="handoffs"] .diagram-scene { min-width: 680px; }
@@ -407,10 +311,12 @@
 .hand-slot:has(> [aria-hidden="false"]) > .hand-empty { visibility: hidden; }
 /* Handoffs' Request panel, under the places: what the next request sends. Its head says which request it is and how
    many messages it carries; then the system prompt, the agent's line over the active role's section, the tools it
-   offers, and the history, each request's messages after the last one's, who wrote each in a chip as Programmatic
-   Tools' Context does, prose for what a person or the model said, code for a call or a result. Each role's section
-   and tools stand in one place, and every message keeps its room from the first frame, so nothing moves as a request
-   is sent. What a request swaps in or adds has the `ok` fill for its frame. */
+   offers, and the history: the messages the latest request added, under how many came before, who wrote each in a
+   chip as Programmatic Tools' Context does, prose for what a person or the model said, code for a call or a result.
+   Each role's section and tools stand in one place, and each request's messages take one place, as tall as the most
+   any request adds, so nothing moves as a request is sent and the roles' heads stand in view at 1440x900 with the
+   history; listed whole, its eleven messages made the figure 1079 tall and the page glided as a frame named a head.
+   What a request swaps in or adds has the `ok` fill for its frame. */
 .hand-request { display: grid; border-top: 1px solid var(--line); padding-top: 6px; }
 .hand-request-head {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px;
@@ -429,266 +335,60 @@
 /* The tools a request offers are lit, as in the role whose they are. */
 .hand-sent-role .hand-tool { border-color: transparent; background: var(--fig-tool-pale); color: var(--ink); }
 .hand-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.hand-history > .hand-empty, .hand-history > :first-child { grid-area: 1 / 1; }
+.hand-history > * { grid-area: 1 / 1; }
 .hand-history:has(> [aria-hidden="false"]) > .hand-empty { visibility: hidden; }
-.hand-sent { display: grid; align-content: start; gap: 4px; }
-.hand-earlier { display: none; }
+/* Each request's messages stand at the top of the place they share, as tall as they are, so a phone's page that
+   keeps them in view goes no farther than the last of them. */
+.hand-sent { display: grid; align-content: start; align-self: start; gap: 4px; }
+.hand-sent[data-tone="quiet"] { visibility: hidden; }
+.hand-earlier { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
 .hand-said {
   display: flex; align-items: baseline; gap: 10px; min-height: 26px; padding: 3px 10px; border-radius: 6px;
   background: var(--chip);
 }
 .hand-sent[data-tone="ok"] .hand-said { background: var(--ok-pale); }
-.hand-said .player-chip { flex: 0 0 76px; text-align: center; }
+.hand-said .player-chip { flex: 0 0 calc(9ch + 12px); text-align: center; }
 .hand-text { min-width: 0; color: var(--ink); font: 400 var(--text-xs) / 1.45 var(--mono); overflow-wrap: break-word; }
 .hand-said.is-prose .hand-text { font: 400 var(--text-sm) / 1.4 var(--sans); }
 :is(.hand-sent-role, .hand-sent)[aria-hidden="true"] { visibility: hidden; }
 :is(.hand-sent-role, .hand-sent) > :is(.diagram-detail, .diagram-status) { display: none; }
 
-/* On a phone the team keeps its three columns side by side, as wide as a tablet draws them, and scrolls inside its
+/* On a phone Handoffs keeps its three roles side by side, as wide as a tablet draws them, and scrolls inside its
    card: stood one under another they made a figure three screens tall, with its sentence and controls far under what
-   a step changed. The scene follows each step to the member it acts on (followCells in lesson-diagrams.mjs). Handoffs
-   keeps its three roles so, under its places, in the same way. */
+   a step changed. The scene follows each step to the role it acts on (followCells in lesson-diagrams.mjs). */
 @media (max-width: 600px) {
-  /* The Board does not scroll with the members: it is as wide as the card shows, and a pixel more, so followCells
-     still reads a task as a row that always shows, and it is pinned at the card's left edge, whichever member is in
-     view. Its negative margins let it reach the scene's edges, so the pin holds from the first member to the last.
-     Its words keep clear of the faded edges, and each task is two lines: its id, name and status, then what it needs
-     and who holds it at which revision, a line kept for them before they show. */
-  :is([data-lesson-diagram="teams"], [data-lesson-diagram="handoffs"]) .lesson-diagram-scroll { container-type: inline-size; }
-  /* Each member is as wide as the view between its faded edges, so its rows wrap no more than they must. A Session
-     keeps the room of every row the run adds, so nothing moves as one arrives; at this width that room is what the
-     run's rows take, and the members' heads, the sentence and Play stand on one screen. */
-  [data-lesson-diagram="teams"] .diagram-scene { min-width: calc(3 * (100cqw - 56px) + 2 * var(--scene-padding)); }
-  :is(.team-board, .hand-runtime, .hand-request) {
+  /* Its places and its Request panel do not scroll with the roles: each is as wide as the card shows, and a pixel
+     more, so followCells still reads a row as one that always shows, and it is pinned at the card's left edge,
+     whichever role is in view. Negative margins let it reach the scene's edges, so the pin holds from the first role
+     to the last. */
+  [data-lesson-diagram="handoffs"] .lesson-diagram-scroll { container-type: inline-size; }
+  :is(.hand-runtime, .hand-request) {
     position: sticky; left: 0; z-index: 1; justify-self: start; width: calc(100cqw + 1px);
     margin-inline: calc(-1 * var(--scene-padding));
   }
-  .team-board-head { margin-inline: 30px; }
-  /* The Board stands over the members, a hairline under it, and the lane under their mailboxes. Each member's column
-     keeps the lead's six rows of room, so under the members the Board stood a screen below a member's head, as T3
-     below the checker's: over them, the task a member claims stands just above its head, and the head, its Session's
-     rows and the task fit the room the held foot leaves at 360x780 (ML8-04). */
-  .team-board { order: -1; padding: 0 0 14px; border-top: 0; border-bottom: 1px solid var(--line); }
-  /* A Session's rows sit closer than on a wider card, a line of a notice a little tighter, so the room the run's rows
-     keep is as short as it can be: the lead's four rows reserve it from the first frame. */
-  .team-slot { gap: 3px; }
-  .team-row { min-height: 26px; padding: 3px 8px; column-gap: 6px; }
-  .team-row :is(.team-text, .diagram-detail) { line-height: 1.3; }
-  /* Handoffs' places stand over its roles, as the Board stands over the members, and each role's tools stand under
-     its head, over its section: a change of role lights the heads, the tools and the state and names the reply's
-     call, which under the roles stood 608px apart at 360x780, the heads under the header (ML9-04). */
+  /* Handoffs' places stand over its roles, a hairline under them, and each role's tools stand under its head, over
+     its section: a change of role lights the heads, the tools and the state and names the reply's call, which under
+     the roles stood 608px apart at 360x780, the heads under the header (ML9-04). */
   .hand-runtime { order: -1; padding: 0 0 6px; border-top: 0; border-bottom: 1px solid var(--line); }
   .hand-place:has(> .hand-tools) { order: 1; }
   .hand-place:has(> .hand-section) { order: 2; }
-  /* Its places do as the Board's tasks do: each row its name over its words and status, clear of the edges,
-     and each call or answer of the reply as wide as the row, the call and its status over what it returned. */
+  /* Each row of its places is its name over its words and status, clear of the faded edges, and each call or answer
+     of the reply as wide as the row, the call and its status over what it returned. */
   .hand-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 6px 30px; }
   .hand-row > .hand-name { grid-column: 1 / -1; }
   .hand-row.is-reply { grid-template-columns: minmax(0, 1fr); padding-inline: 0; }
   .hand-row.is-reply > .hand-name, .hand-reply, .hand-empty { padding-inline: 30px; }
   .hand-reply, .hand-reply.is-answer { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
   .hand-reply > .diagram-detail { grid-column: 1 / -1; grid-row: 2; }
-  /* The Request panel stands under the roles, pinned as the places are, each part its name over its words. Of the
-     history it shows the messages the latest request added, under how many came before: each request's messages
-     take one place, as tall as the most any request adds, so a request's frame shows the panel whole in the room the
-     held foot leaves. */
+  /* The Request panel stands under the roles, pinned as the places are, each part its name over its words, so a
+     request's frame shows the panel whole in the room the held foot leaves. */
   .hand-request { padding: 6px 0 0; }
   .hand-request-head { grid-template-columns: minmax(0, 1fr) auto; margin-inline: 30px; }
   .hand-request-head .diagram-detail { display: none; }
   .hand-part { grid-template-columns: minmax(0, 1fr); row-gap: 2px; padding: 4px 30px; }
-  .hand-history > * { grid-area: 1 / 1; }
-  .hand-sent[data-tone="quiet"] { visibility: hidden; }
-  .hand-earlier { display: block; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
   .hand-said { display: grid; justify-items: start; row-gap: 2px; padding: 4px 8px; }
   .hand-said .player-chip { min-width: 64px; }
-  .team-task {
-    grid-template-columns: 22px minmax(0, 1fr) 92px; grid-template-rows: auto auto; row-gap: 2px; column-gap: 8px;
-    padding: 6px 30px;
-  }
-  .team-task-what { font-size: var(--text-xs); }
-  .team-task-more { grid-column: 2 / -1; grid-row: 2; display: flex; gap: 5px; min-height: 1.4em; }
-  .team-task .diagram-status { grid-column: 3; grid-row: 1; }
-  .team-needs:empty { display: none; }
-  .team-needs:not(:empty) + .diagram-detail::before { content: "· "; }
 }
-
-/* Isolation Levels: four levels side by side under the page whose order they run. Each is its lines over the walls
-   between it and the host's kernel, and the host's kernel runs along the foot under all four, with what a way out needs
-   under it. The rows are level across the four. A line, an output and a way out keep their room unseen until their
-   frame, and "Nothing run yet" holds the first line's place, so nothing moves as they appear. */
-[data-lesson-diagram="isolation"] .diagram-scene { min-width: 0; }
-.diagram-isolation { display: grid; gap: 14px; }
-.diagram-isolation [data-cell] { --pill-ink: var(--muted); --pill-fill: transparent; --pill-edge: var(--line-strong); }
-.diagram-isolation [data-cell][data-tone="active"] { --pill-ink: var(--accent-ink); --pill-fill: var(--accent-pale); --pill-edge: transparent; }
-.diagram-isolation [data-cell][data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
-.diagram-isolation [data-cell][data-tone="bad"] { --pill-ink: var(--danger); --pill-fill: var(--danger-pale); --pill-edge: transparent; }
-.diagram-isolation :is(.iso-page, .iso-line, .iso-out, .iso-way) .diagram-status { display: none; }
-.diagram-isolation :is(.iso-head, .iso-wall, .iso-kernel) .diagram-detail { font-size: var(--text-xs); line-height: 1.4; }
-.diagram-name[data-part="sandbox"] .part-mark { color: var(--fig-tool); }
-/* The page is outside the host, a record of what it says: its address, what it is, and the order in its text. */
-.iso-page {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: 14px;
-  padding: 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--sunken);
-}
-.iso-what { color: var(--muted); font-size: var(--text-xs); }
-.iso-page .diagram-detail { color: var(--ink); font: 400 var(--text-xs) / 1.45 var(--mono); overflow-wrap: anywhere; }
-.iso-levels {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(5, auto);
-  column-gap: 10px;
-}
-.iso-level { display: grid; grid-column: var(--at); grid-row: 1 / span 5; grid-template-rows: subgrid; min-width: 0; }
-.iso-box {
-  display: grid;
-  grid-row: 1 / span 3;
-  grid-template-rows: subgrid;
-  row-gap: 9px;
-  min-width: 0;
-  padding: 9px 8px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--surface);
-}
-/* A level's name and examples, and under them, level across the four, whether this runtime has it. */
-.iso-head { display: grid; grid-template-rows: auto auto 1fr; gap: 2px; padding-inline: 2px; }
-.iso-head .diagram-name { min-height: 24px; }
-.iso-head .diagram-label { min-width: 0; overflow-wrap: anywhere; }
-.iso-head .diagram-status { align-self: end; margin-top: 3px; }
-/* The lines run as a terminal shows them: each command after its prompt, and what it printed under it. What a level
-   this runtime lacks prints nothing; its line says what answered, in words. */
-.iso-run {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  padding: 6px 8px 8px;
-  border-radius: 6px;
-  background: var(--sunken);
-}
-.iso-run > .iso-empty, .iso-run > :first-child { grid-area: 1 / 1; }
-.iso-empty { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
-.iso-run:has(> [aria-hidden="false"]) > .iso-empty { visibility: hidden; }
-:is(.iso-line, .iso-out, .iso-way)[aria-hidden="true"] { visibility: hidden; }
-.iso-line { min-width: 0; }
-.iso-line:not(:first-child) { margin-top: 6px; }
-.iso-command { display: block; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
-.iso-command::before { content: "$ "; color: var(--muted); }
-.iso-out { min-width: 0; }
-.iso-out .diagram-detail { display: block; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
-.iso-out[data-tone="bad"] .diagram-detail { color: var(--danger); }
-.iso-out.is-note .diagram-detail { color: var(--muted); font-family: var(--sans); }
-/* A wall is a boundary the command stands inside, drawn in the sandbox's color; it takes the color of what it does
-   with an attempt: answers it, or refuses it. */
-.iso-walls { display: grid; align-content: end; gap: 8px; min-width: 0; }
-.iso-wall {
-  display: grid;
-  gap: 2px;
-  padding: 6px 10px 7px;
-  border: 1px solid var(--fig-tool-line);
-  border-radius: 6px;
-  background: var(--fig-tool-pale);
-}
-.iso-wall .diagram-status, .iso-kernel .diagram-status { margin-top: 3px; }
-.diagram-isolation .is-silent .diagram-status { display: none; }
-.iso-wall[data-tone="active"], .iso-kernel[data-tone="active"] { border-color: var(--accent); }
-.iso-wall[data-tone="bad"] { border-color: var(--danger); }
-/* The host's kernel is one band under all four; each level meets it in its own column. */
-.iso-host {
-  grid-column: 1 / -1;
-  grid-row: 4;
-  margin-top: 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--fig-outside-fill);
-}
-.iso-host span { display: block; padding: 7px 12px 0; color: var(--ink); font: 600 var(--text-sm) / 1.3 var(--sans); }
-.iso-kernel {
-  display: grid;
-  grid-row: 4;
-  align-content: start;
-  gap: 2px;
-  margin: 42px 8px 8px;
-  padding: 6px 10px 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-}
-.iso-kernel .diagram-name { display: none; }
-.iso-way { display: grid; grid-row: 5; align-content: start; gap: 1px; padding: 9px 2px 0; }
-.iso-way .diagram-name { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
-.iso-way .diagram-detail { color: var(--ink); font: 600 var(--text-sm) / 1.35 var(--sans); }
-.diagram-scene:has(.diagram-isolation) .diagram-transfer { font: 400 var(--text-xs) / 1.4 var(--mono); }
-/* Narrower, the levels stand two by two, the rows still level across each pair, and each meets the host's kernel in a
-   box of its own. On a phone the four keep their columns at a fixed width and the figure scrolls sideways inside its
-   card, as a flow figure does, so the levels can still be read across and an attempt still travels straight down. */
-@container (min-width: 481px) and (max-width: 780px) {
-  .iso-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(10, auto); }
-  .iso-level:nth-of-type(odd) { grid-column: 1; }
-  .iso-level:nth-of-type(even) { grid-column: 2; }
-  .iso-level:nth-of-type(n+3) { grid-row: 6 / span 5; }
-  .iso-level:nth-of-type(n+3) > .iso-box { margin-top: 20px; }
-  .iso-host { display: none; }
-  .iso-kernel { margin: 8px 0 0; background: var(--sunken); }
-  .iso-kernel .diagram-name { display: flex; }
-}
-@container (max-width: 480px) {
-  [data-lesson-diagram="isolation"] .diagram-scene { min-width: 860px; }
-}
-
-/* This is a graph: two independent inputs converge on the one comparison. */
-.diagram-plan {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 64px;
-}
-.plan-inputs > .diagram-name { padding-bottom: 7px; }
-.plan-inputs > .plan-source {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  min-height: 100px;
-  padding: 7px 12px;
-  border-top: 1px solid var(--line-strong);
-}
-.plan-source .diagram-status { grid-column: 2; grid-row: 1; text-align: right; }
-.plan-source .diagram-detail { grid-column: 1 / -1; }
-.plan-coverage { display: grid; gap: 3px; grid-column: 1 / -1; width: 100%; padding-top: 2px; }
-.plan-months, .plan-coverage-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.plan-months { color: var(--muted); font: 400 var(--text-xs) / 1.1 var(--sans); }
-.plan-months span { padding-inline-start: 3px; }
-.plan-source[data-tone="bad"] .plan-months span:last-child { color: var(--danger); }
-.plan-coverage-track { position: relative; height: 8px; background: var(--sunken); }
-.plan-coverage-track > span { z-index: 1; border-right: 2px solid var(--surface); }
-.plan-coverage-track > span:last-child { border-right: 1px solid var(--line-strong); }
-.plan-coverage-fill {
-  position: absolute;
-  inset: 0;
-  transform: scaleX(var(--coverage, var(--initial-coverage, 0)));
-  transform-origin: left;
-  background: var(--accent);
-}
-/* The comparison is a step of the plan, as the reads are: the same neutral surface, outlined, not an outside system. */
-/* Its name and status stand at the top in every frame and its detail, which comes and goes, under them, so neither
-   moves as a detail shows or fades: a refusal fading out never has the name laid over it. The box holds the tallest
-   detail, a refusal on two lines as on a phone, so it never grows. */
-.plan-comparison {
-  min-height: 136px;
-  align-content: start;
-  padding: 24px 20px 16px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.plan-comparison .diagram-detail { order: 1; color: var(--status-ink); font-size: var(--text-lg); }
-/* A refusal is the runtime's own error, so it is set as code, at the size of the figure's other words. */
-.plan-comparison[data-tone="bad"] .diagram-detail { font: 400 var(--text-sm) / 1.4 var(--mono); }
 
 /* Programmatic Tools: two ways to one total, each a Tools box over a Context box, the boxes level across the two.
    Hidden rows keep their room, so nothing moves while rows appear. Both ways stand in their places from the first
@@ -730,10 +430,16 @@
   background: var(--surface);
 }
 :is(.program-row, .program-call)[aria-hidden="true"] { visibility: hidden; }
-.program-row .player-chip { flex: 0 0 76px; text-align: center; }
+/* The row a frame adds takes the new fill for that frame, so the row its sentence names stands out from the rest. */
+:is(.program-row, .program-call) { transition: background-color var(--motion-fade) ease-out; }
+:is(.program-row, .program-call)[data-tone="ok"] { background: var(--ok-pale); }
+.program-row .player-chip { flex: 0 0 calc(9ch + 12px); text-align: center; }
 /* Code in a row breaks at its spaces, and inside a name only where the name alone is wider than the row. */
 .program-text { min-width: 0; font: 400 var(--text-xs) / 1.45 var(--mono); overflow-wrap: break-word; }
 .program-row.is-prose .program-text { font: 400 var(--text-sm) / 1.4 var(--sans); }
+/* The opening lines of the program a call carries, each a line of its own, 2 characters in under the call. */
+.program-opening { display: block; }
+.program-opening > span { display: block; padding-left: 2ch; }
 .program-call .diagram-detail { margin-left: auto; color: var(--muted); font: 400 var(--text-xs) / 1.45 var(--mono); }
 .program-call.is-program { flex-wrap: wrap; row-gap: 5px; padding-block: 5px 7px; }
 .program-source {
@@ -749,10 +455,42 @@
 .diagram-program .program-source code { display: block; font: inherit; }
 .program-inner { color: var(--muted); font-size: var(--text-xs); }
 .program-inner span { color: var(--ink); font-family: var(--mono); }
-.program-count .diagram-detail { color: var(--muted); font-size: var(--text-xs); }
-.program-count[data-tone="active"] .diagram-detail { color: var(--accent-ink); font-weight: 600; }
+/* Each way's count of model requests, at its Context's top right: the point of the comparison, so it is set as large
+   as the panel's name, in a pill the Compare step fills, which changes its color and nothing else. */
+.program-count .diagram-detail {
+  display: inline-block; padding: 0 10px; border-radius: 999px; color: var(--muted);
+  font: 600 var(--text-sm) / 24px var(--sans); font-variant-numeric: tabular-nums;
+  transition: color var(--motion-fade) ease-out, background-color var(--motion-fade) ease-out;
+}
+.program-count[data-tone="active"] .diagram-detail {
+  color: var(--accent-ink); background: var(--accent-pale); box-shadow: inset 0 0 0 1px var(--accent);
+}
 .program-count .diagram-status { display: none; }
 :is(.program-row, .program-call) .diagram-status { display: none; }
+/* Both totals side by side: only a phone shows them (below), where the two ways stand one under the other and their
+   counts a screen apart. Each is a way's name over its count, as a flow figure's numbers stand. */
+.program-totals { display: none; }
+.program-totals[aria-hidden="true"] { visibility: hidden; }
+.program-totals :is(.diagram-detail, .diagram-status) { display: none; }
+.program-totals > span {
+  display: grid; align-content: start; gap: 2px; padding: 7px 12px; border-radius: var(--radius);
+  background: var(--chip);
+}
+.program-totals > span > span { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+.program-totals b {
+  color: var(--accent-ink); font: 600 var(--text-body) / 1.3 var(--sans); font-variant-numeric: tabular-nums;
+}
+/* On a phone the two ways stand one under the other, each its Tools over its Context, as wide as the card, so no row
+   is cut at its edge and nothing scrolls sideways; the totals stand under both. */
+@media (max-width: 600px) {
+  [data-lesson-diagram="program"] .diagram-scene { min-width: 0; }
+  .diagram-program { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(7, auto); }
+  .program-way[data-way="r"] { grid-row: 4 / span 3; }
+  .program-way[data-way="r"] h3 { padding-top: 14px; }
+  .program-totals {
+    display: grid; grid-row: 7; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px;
+  }
+}
 
 .diagram-paths, .diagram-motions {
   position: absolute;
@@ -769,11 +507,6 @@
   transition: stroke var(--motion-fade) ease-out;
 }
 .diagram-paths [data-link].is-current { stroke: var(--accent); stroke-width: 2; }
-[data-lesson-diagram="planning"] [data-frame="2"][data-settled="false"] [data-link="1"] {
-  stroke: var(--wire);
-  stroke-width: 1.2;
-  marker-end: url(#lesson-diagram-planning-rest);
-}
 .diagram-tip.rest { fill: var(--wire); }
 .diagram-tip.active { fill: var(--accent); }
 .diagram-motions { z-index: 3; overflow: hidden; }
@@ -804,7 +537,7 @@
   .lesson-diagram .flow-scrubber { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lesson-diagram :is(.diagram-status > span, [data-link], .program-way) { transition: none; }
+  .lesson-diagram :is(.diagram-status > span, [data-link], .program-row, .program-call, .program-way) { transition: none; }
 }
 /* What travels in Programmatic Tools is a call or its data, set as code is. */
 .diagram-scene:has(.diagram-program) .diagram-transfer { font: 400 var(--text-xs) / 1.4 var(--mono); }
@@ -859,57 +592,5 @@
   .schedule-bar .diagram-status > span:not(.is-dot)::before { display: none; }
 }
 
-/* An Agent That Edits Itself: the archive as a tree, a column for each diff from the seed and a row for each line of
-   descent. Each version holds its place from the start, unseen until its frame. A line runs from a version's right
-   edge to its child's left; a refused version, and the line to it, take a failure's color. */
-[data-lesson-diagram="self-edit"] .diagram-scene { min-width: 720px; }
-/* On a phone, where the tree scrolls inside its card and follows each new version, a column keeps room for a
-   version's name beside a Refused pill. */
-@media (max-width: 600px) {
-  [data-lesson-diagram="self-edit"] .diagram-scene { min-width: 860px; }
-}
-[data-lesson-diagram="self-edit"] .diagram-scene > .diagram-name { margin-bottom: 14px; }
-.tree-depths {
-  display: grid;
-  grid-template-columns: repeat(var(--depths), minmax(0, 1fr));
-  gap: 0 44px;
-  margin-bottom: 8px;
-  color: var(--muted);
-  font: 400 var(--text-xs) / 1.4 var(--sans);
-}
-.diagram-tree {
-  display: grid;
-  grid-template-columns: repeat(var(--depths), minmax(0, 1fr));
-  grid-auto-rows: minmax(62px, auto);
-  align-items: center;
-  gap: 14px 44px;
-}
-.tree-version {
-  --pill-ink: var(--muted);
-  --pill-fill: transparent;
-  --pill-edge: var(--line-strong);
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 2px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.tree-version[data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
-.tree-version[data-tone="bad"] {
-  --pill-ink: var(--danger);
-  --pill-fill: var(--surface);
-  --pill-edge: transparent;
-  border-color: var(--danger);
-  background: var(--danger-pale);
-}
-.tree-version[data-reveal][aria-hidden="true"] { visibility: hidden; }
-.tree-id { color: var(--ink); font: 600 var(--text-sm) / 1.3 var(--sans); }
-.tree-version .diagram-status { grid-column: 2; grid-row: 1; justify-self: end; }
-.tree-version .diagram-detail { grid-column: 1 / -1; font-size: var(--text-xs); }
 .diagram-paths [data-link].is-unseen { visibility: hidden; }
 .diagram-paths [data-link].is-refused:not(.is-current) { stroke: var(--danger); }

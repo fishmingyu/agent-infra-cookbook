@@ -39,7 +39,7 @@ from agent.tools.web import private_allowed
 
 @dataclass(frozen=True)
 class Policy:
-    workspace: Path         # where commands start; the only place they may write
+    workspace: Path         # where commands start; with writable, the one place they may write besides temp folders
     writable: bool = False  # False is Codex's read-only mode; True its workspace-write
     network: bool = False   # True reaches every host
     domains: tuple[str, ...] = ()  # without network, reach only these, such as "pypi.org" or "*.github.com"

@@ -12,13 +12,13 @@ const LOADING_CODE = [
   "        self._wake()  # start it, then compare",
 ];
 
-// examples/74_mcp_loading.py, second run: text sets always_load, catalog's hundred tools wait for a search, and
-// archive sets lazy_start with its list in the cache file. With the cache empty, the run is the example's first: all
-// three start, and archive's list is kept for the next run.
+// examples/74_mcp_loading.py, second run: the app sets always_load on text, catalog's hundred tools wait for a
+// search, and the app sets lazy_start on archive, whose list is in the cache file. With the cache empty, the run is
+// the example's first: all three start, and archive's list is kept for the next run.
 export const LOADING = {
   servers: ["text", "catalog", "archive"],
   offered: ["find_tools", "mcp__text__word_count", "mcp__text__shout", "call_tool"],
-  question: "What was archived receipt 41?",
+  question: "What was in archived receipt 41?",
   query: "archived receipt",
   reply: "Receipt 41: hotel night, 212.40 EUR",
   answer: "Receipt 41 was a hotel night, 212.40 EUR.",

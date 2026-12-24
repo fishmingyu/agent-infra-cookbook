@@ -90,10 +90,10 @@ test("the figure never runs two turns at once, and each turn starts where someth
     const answer = first(`t${n}s${entries.length - 1}`);
     assert.ok(states[answer].active.includes("answer") && answer < (starts[n + 1] ?? Infinity), `turn ${n + 1}`);
   });
-  // The child's report waits in the inbox, and turn 2 reads it from there: its event has no text.
-  const report = first("report");
-  assert.ok(report > starts[0] && report < starts[1] && states[starts[1]].active.includes("read"));
-  assert.equal(said.e1[1], "None");
+  // The child's answer waits in the inbox, and turn 2 reads it from there: its event has no text.
+  const answer = first("childAnswer");
+  assert.ok(answer > starts[0] && answer < starts[1] && states[starts[1]].active.includes("read"));
+  assert.equal(said.e1[1], "no text");
 });
 
 test("the receipt that arrives during turn 2 waits, and only the next turn takes it", () => {
@@ -146,25 +146,39 @@ test("the figure's wakes and entries are example 57's, turn by turn", { skip: py
   real.forEach(({ woke, stored, answer }, n) => {
     const turn = ALWAYS_ON_RUN.turns[n];
     // What woke it, with its time, and the row the figure draws for it.
-    assert.deepEqual(woke.map(([source, text, at]) => [source, text ?? "None", hhmm(at)]), [turn.event]);
-    assert.deepEqual([said[`e${n}`][0], said[`e${n}`][1], said[`e${n}`][3]], turn.event);
-    // What the turn stored, entry by entry: a long entry is cut where the figure's ends in "…".
+    assert.deepEqual(woke.map(([source, text, at]) => [source, text, hhmm(at)]), [turn.event]);
+    assert.deepEqual([said[`e${n}`][0], said[`e${n}`][1], said[`e${n}`][3]],
+      [turn.event[0], turn.event[1] ?? "no text", turn.event[2]]);
+    // What the turn stored, entry by entry: a long entry is cut where the figure's says "…", each piece it keeps the
+    // entry's own, in order, from its start to its end.
     assert.equal(stored.length, turn.entries.length, `turn ${n + 1}`);
     stored.forEach(([role, content], i) => {
       const [figureRole, text] = turn.entries[i];
       assert.equal(figureRole, role, `turn ${n + 1}, entry ${i + 1}`);
       if (Array.isArray(content)) assert.equal(text, callsSaid(content));
-      else if (text.endsWith("…}")) assert.ok(content.startsWith(text.slice(0, -2)), text);
-      else assert.equal(text, content);
+      else if (text.includes("…")) {
+        const pieces = text.split("…");
+        assert.ok(content.startsWith(pieces[0]) && content.endsWith(pieces.at(-1)), text);
+        let from = 0;
+        for (const piece of pieces) {
+          const at = content.indexOf(piece, from);
+          assert.ok(at >= from, `${text}: ${piece}`);
+          from = at + piece.length;
+        }
+      } else assert.equal(text, content);
       assert.deepEqual(said[`t${n}s${i}`].slice(0, 2), [role, text]);
       assert.ok(said[`t${n}s${i}`][2].every((line) => line.length <= 52), text);
     });
     assert.equal(turn.entries.at(-1)[1], answer);
   });
   assert.equal(ALWAYS_ON_RUN.task, real[0].stored[0][1]);
-  // The report the inbox holds is the reader's, by the id spawn_agent gave it.
-  assert.ok(real[0].stored[3][1].startsWith(`{"id": "${ALWAYS_ON_RUN.report}"`));
-  assert.ok(real[1].stored[0][1].startsWith(`[Subagent finished] {"id": "${ALWAYS_ON_RUN.report}"`));
+  // The answer the inbox holds is the reader's, by the id spawn_agent gave it.
+  assert.ok(real[0].stored[3][1].startsWith(`{"id": "${ALWAYS_ON_RUN.child}"`));
+  assert.ok(real[1].stored[0][1].startsWith(`[Subagent finished] {"id": "${ALWAYS_ON_RUN.child}"`));
+  // The notice turn 2 stores shows the receipts the reader's answer lists, which the turn files (R17-C1).
+  const vendors = real[1].stored[1][1].map(([, args]) => args.vendor);
+  assert.deepEqual(vendors, ["Hotel Lumen", "Taxi Rapide", "Bistro Lyon"]);
+  for (const vendor of vendors) assert.ok(said.t1s0[1].includes(`\\"vendor\\": \\"${vendor}\\"`), vendor);
   // The clock's readout takes the times the example prints, in order; the receipts filed, its count at the end.
   const printed = lines.slice(0, -1).join("\n");
   const times = [...printed.matchAll(/^ *(\d\d:\d\d) /gm)].map(([, time]) => time);
@@ -221,7 +235,7 @@ test("the lesson stands after Steering on the course, on the App, with a film, f
   assert.match(lesson.summary, /^[^*]+\.$/);
   assert.match(lesson.takeaway, /\*\*.+\*\*/);
   assert.ok(lesson.concepts.every((item) => /\*\*.+\*\*/.test(item.text)));
-  // The figure stands on the parts the lesson opens with, and the agent's inbox, where a child's report waits.
+  // The figure stands on the parts the lesson opens with, and the agent's inbox, where a child's answer waits.
   const figure = flowMarkup("always-on");
   for (const name of ["Webhook, child", "AlwaysOn", "Agent", "Session", "App", "Inbox"])
     assert.ok(figure.includes(`${name}</span>`) || figure.includes(`>${name}<`), name);
@@ -232,14 +246,14 @@ test("the lesson stands after Steering on the course, on the App, with a film, f
   assert.deepEqual(captions, [
     "At 08:00 AlwaysOn sleeps; its first tick is due at 09:00.",
     "At 09:00 the tick is due: AlwaysOn makes a schedule event.",
-    "Turn 1 stores the task, then the tick as a wake notice.",
-    "The agent reads them and starts a reader on the receipts.",
+    "Turn 1 stores the app’s standing task, then the tick as a wake notice.",
+    "The agent reads them and starts a child agent, reader, on the receipts.",
     "Turn 1 answers: A reader is on the overnight receipts.",
     "Nothing waits, so AlwaysOn sleeps until something wakes it.",
-    "At 09:20 the reader finishes; its report waits in the inbox.",
+    "At 09:20 the reader finishes; its answer waits in the inbox.",
     "Its event comes by put(), with no text: the news is in the inbox.",
-    "Turn 2 stores the inbox’s report; the event itself adds nothing.",
-    "The agent files the three receipts the report lists.",
+    "Turn 2 stores the inbox’s answer; the event itself adds nothing.",
+    "The agent calls file_receipt for the three receipts the answer lists.",
     "At 09:30 a receipt arrives by webhook while turn 2 files.",
     "It waits: turn 2 goes on and records its three results.",
     "Turn 2 answers, and only then does the receipt get a turn.",
@@ -305,10 +319,10 @@ test("the lesson opens on the parts of an always-on agent, and sets the article'
   // tick always runs a turn while that child's wake runs nothing, as the runner's docstrings do.
   const notes = Object.fromEntries(lesson.concepts.map(({ title, text }) => [title, text]));
   const midTurn = notes["A child that finishes mid-turn"];
-  assert.match(midTurn, /since the loop reads the agent’s inbox before each request/);
+  assert.match(midTurn, /\*\*heard by that turn\*\*: the loop reads the inbox before each request/);
   assert.match(source, /and by the loop before each request of the run/);
-  assert.match(midTurn,
-    /Its event still waits for that turn to end, but by then the inbox is empty, so AlwaysOn \*\*starts no turn\*\*\./);
+  assert.ok(midTurn.includes("The event its put() makes still wakes AlwaysOn once the turn ends, but the inbox is "
+    + "empty by then, so AlwaysOn **starts no turn**."));
   assert.match(midTurn,
     /A tick \*\*always runs a turn\*\*, since its notice has text: “It is time for the scheduled check\.”$/);
   assert.match(source, /TICK = "It is time for the scheduled check\."/);

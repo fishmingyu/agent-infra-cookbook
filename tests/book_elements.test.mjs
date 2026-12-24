@@ -149,16 +149,18 @@ test("a tool's icon is named by the tool, and every status has words and a tone"
 test("a flow's tool call carries its tool's icon, and a call that is stopped keeps its width", () => {
   // A call names the tool it calls, which the tests read; the reader sees its icon.
   const calls = (id) => flowMarkup(id).replace(/ data-tool="[^"]+"/g, "");
-  assert.match(flowMarkup("hooks"), /flow-pill is-call" data-tool="read_file">/);
-  const hooks = calls("hooks");
-  assert.ok(hooks.includes(`flow-pill is-call">${icon("file-text", "flow-tool")}read config.env`));
-  assert.ok(hooks.includes(`flow-pill is-call">${icon("file-pen-line", "flow-tool")}`));
-  for (const [id, name] of [["durable", "database"], ["approvals", "database"], ["mcp", "wrench"]]) {
+  assert.match(flowMarkup("mcp-loading"), /flow-pill is-call" data-tool="find_tools">/);
+  const loading = calls("mcp-loading");
+  assert.ok(loading.includes(`flow-pill is-call">${icon("search", "flow-tool")}find_tools`));
+  // A tool the book has no drawing for takes the wrench, as call_tool does.
+  assert.ok(loading.includes(`flow-pill is-call">${icon("wrench", "flow-tool")}<span class="flow-called">call_tool`));
+  for (const [id, name] of [["durable", "database"], ["approvals", "database"], ["coordination", "database"],
+    ["injection", "globe"]]) {
     assert.ok(calls(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
   }
   // A shell command the model proposes is a card with the terminal's icon on its first row. The Coding Agents figures
-  // show a call as the message Context holds instead, its tool and arguments as the model sends them (book_coding), and
-  // Outcomes as the trial's record keeps it (book_evidence_figures).
+  // and Final State show a call as the message Context holds instead, its tool and arguments as the model sends them
+  // (book_coding, book_final_state), and Outcomes as the trial's record keeps it (book_evidence_figures).
   assert.ok(flowMarkup("safety")
     .includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`));
   const css = learn("tools-walkthrough.css");

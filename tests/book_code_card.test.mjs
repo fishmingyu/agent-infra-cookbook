@@ -318,8 +318,9 @@ test("every stage a lesson marks code for is a stage its figure plays", () => {
         : films[item.id] ? filmPhases(item.id) : [];
     // Search Indexes' demo names a stage for each index it runs, beside its film's phases.
     if (item.id === "indexes") names.push(...SEARCH_STAGES);
-    // Plans & Verification plays its plan as a diagram, then plan mode as a flow.
-    if (lessonDiagrams[item.id] && hasFlow(item.id)) names.push(...flowStages(item.id).map((stage) => stage.name));
+    // Plans & Verification plays its plan's steps as one flow, then plan mode as another, which its own id names.
+    for (const block of item.resources ?? [])
+      if (block.kind === "flow" && block.figure) names.push(...flowStages(block.figure).map((stage) => stage.name));
     for (const stage of Object.keys(item.codeSteps)) assert.ok(names.includes(stage), `${item.id}: ${stage}`);
   }
 });

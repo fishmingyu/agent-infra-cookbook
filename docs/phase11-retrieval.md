@@ -35,8 +35,8 @@ Sun                            language: nothing  deadline: nothing
 older saves found: 0
 ```
 
-Each day searches by the key, which is ranked with the text. The Updates & Expiry lesson draws the
-same week on a time axis ([time-axis.mjs](../book/learn/time-axis.mjs)).
+Each day searches by the key, which is ranked with the text. The Updates & Expiry lesson plays the
+same week day by day, each save a row and each day's search beside them ([flow.mjs](../book/learn/flow.mjs)).
 
 ## How it works
 

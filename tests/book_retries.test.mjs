@@ -66,8 +66,22 @@ test("the table marks a status as sent again exactly when the client's rule retr
   assert.match(table.footer[1], new RegExp(`\\*\\*${DEFAULT_MAX_RETRIES} retries\\*\\*.*${DEFAULT_MAX_RETRIES + 1} attempts`));
   const markup = lessonResourcesMarkup(lesson);
   assert.match(markup, /<table/);
-  assert.match(markup, /class="resource-specimen"/);
-  assert.match(markup, /retry-after: <span class="syntax-number">2<\/span>/);
+  // The waits stand in a table of their own, by the client's numbers. The 429 the figure's first stage plays is not
+  // shown over it as well: a picture of that answer stood there, and the figure replayed it (R16).
+  assert.doesNotMatch(markup, /class="resource-specimen"/);
+  const waits = lesson.resources.find(block => block.title === "How long the client waits");
+  // The figure plays the rules first, on the example's answers; the two tables stand after it, for reference: ten rows
+  // of statuses and waits before it played any of them made the reader hold them unplayed (R18).
+  assert.deepEqual(lesson.resources.map(block => block.title ?? block.kind),
+    ["flow", "What the client sends again", "How long the client waits"]);
+  assert.match(waits.rows[0][0], new RegExp(`retry-after of ${MAX_RETRY_AFTER} s or less`));
+  assert.match(waits.rows[0][1], new RegExp(`retry-after: ${ANSWERS[0].retryAfter}\`, ${ANSWERS[0].retryAfter} s`));
+  assert.deepEqual(waits.rows.slice(1).map(row => Number(row[1].match(/\*\*([\d.]+) s\*\*/)?.[1])).slice(0, 2),
+    [0, 1].map(retries => backoff(retries, undefined, 0)));
+  // Past the second the base wait doubles to MAX_RETRY_DELAY and stays there.
+  assert.match(waits.rows[3][1], new RegExp(`^\\*\\*${[2, 3].map(retries => backoff(retries, undefined, 0)).join(" s, ")} s, then ${
+    MAX_RETRY_DELAY} s\\*\\*, each less up to a quarter\\.$`));
+  assert.equal(backoff(4, undefined, 0), MAX_RETRY_DELAY);
   assert.doesNotMatch(markup, /\*\*/);
   assert.match(lesson.summary, /^[^*]+\.$/);
   assert.match(lesson.takeaway, /\*\*.+\*\*/);
@@ -112,7 +126,7 @@ test("the figure shows each line the example's server answers and its client log
   assert.deepEqual([text("x1")[0], text("x2")[0]], lines.filter(line => line.startsWith("stopped: ")));
 });
 
-test("the client's sleeps add up beside the rows: 2 s that retry-after names, then a backoff, 2.9 s in all", () => {
+test("the client's sleeps add up beside the rows: 2 s that retry-after names, then a backoff, 2.9 s for request 1", () => {
   // A row arrives as the line into the client lands; the wire is the client's.
   const markup = flowMarkup("retries");
   assert.match(markup, /data-part="wire"/);
@@ -123,7 +137,10 @@ test("the client's sleeps add up beside the rows: 2 s that retry-after names, th
   assert.equal(slept[first], `${backoff(0, ANSWERS[0].retryAfter, DRAW).toFixed(1)} s`);
   assert.equal(slept[second], `${(backoff(0, ANSWERS[0].retryAfter, DRAW) + backoff(1, undefined, DRAW)).toFixed(1)} s`);
   assert.equal(slept[second], "2.9 s");
-  assert.ok(slept.slice(second).every(value => value === "2.9 s"));
+  // Requests 2 and 3 go out once: the readout starts again at 0 s with request 2, and stays there (R17).
+  const next = shownAt("b1");
+  assert.ok(slept.slice(second, next).every(value => value === "2.9 s"), slept.join());
+  assert.ok(slept.slice(next).every(value => value === "0 s"), slept.join());
   // The client sleeps after the 429 and the 503 only: each sleep's row comes right after its answer's.
   assert.equal(first, shownAt("r429") + 1);
   assert.equal(second, shownAt("r503") + 1);
@@ -224,9 +241,11 @@ print(json.dumps(out))
 
 test("the Retries lesson says why a timeout leaves a write unknown, and the three ways that make a repeat safe", () => {
   assert.deepEqual(leadSections("retries").map(section => section.title),
-    ["Sent again, run twice", "A write made safe to repeat"]);
-  // They stand under Go deeper, after its idea to keep: the retries come first, and the writes after them.
-  assert.equal(leadIn("retries", "before") + leadIn("retries", "after") + leadIn("retries", "end"), "");
+    ["A failure that clears", "Sent again, run twice", "A write made safe to repeat"]);
+  // The page opens on what fails and what the client does about it, before its two tables (R17); the writes stand
+  // under Go deeper, after its idea to keep: the retries come first, and the writes after them.
+  assert.match(leadIn("retries", "before"), /A request can <strong>fail for a moment<\/strong>, at a rate limit or an overloaded server\./);
+  assert.equal(leadIn("retries", "after") + leadIn("retries", "end"), "");
   const markup = leadIn("retries", "deeper");
   // The lesson's own words: what the client does, and its limit, as the table above them gives it.
   assert.match(markup, new RegExp(`this client, at most ${["once", "twice"][DEFAULT_MAX_RETRIES - 1]}`));

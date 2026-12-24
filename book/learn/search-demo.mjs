@@ -4,7 +4,8 @@
 // and for the contextual one the context a model wrote, indexed in front of the chunk. Nothing plays; the reader
 // changes the question or the index and reads the scores. The data and the arithmetic are examples/58_search_index.py
 // and agent/ext/memory/indexes.py again, and tests/book_search_demo.test.mjs checks both against the example run for real.
-import { announceStage } from "./timeline.mjs";
+import { glidePage } from "./figure-motion.mjs";
+import { announceStage, holdFoot, roomFor } from "./timeline.mjs";
 import { emphasis } from "./text.mjs";
 
 // examples/58_search_index.py: the handbook, the toy embedder's concepts, the contexts and the five questions.
@@ -227,9 +228,13 @@ export function explain(index, question) {
   }
   if (index === "vectors") {
     const why = alike(question);
+    // The passage ranked over it, by what it means: a cosine of 1.00 is a passage that means what the question means,
+    // in the same measure, and the sentence says so.
+    const first = CHUNKS[top].text, cosine = score(index, result.scores[top]), same = cosine === "1.00";
+    const over = `${same && concepts(first).length === 1 ? `**${concepts(first)[0]}** alone` : counted(first)}${
+      same ? ", as the question does" : ""}: a cosine of ${cosine}`;
     return `${lead}: ${why ? `${why}, so ` : ""}the question means ${counted(question)}, the passage ${counted(chunk.text)
-      }, a cosine of **${score(index, result.scores[target])}**${rank > 1
-      ? `; ${CHUNKS[top].id} points closer, at ${score(index, result.scores[top])}` : ""}.`;
+      }, a cosine of **${score(index, result.scores[target])}**${rank > 1 ? `; ${CHUNKS[top].id} means ${over}` : ""}.`;
   }
   const parts = Object.entries(result.parts[target]);
   const sum = parts.map(([, r]) => `1 / (60 + ${r})`).join(" + ");
@@ -285,34 +290,66 @@ export function searchDemoMarkup() {
         `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${escape(asked)}</button>`).join("")}</div>
     </div>
     <ol class="sd-chunks" data-chunks>${rows}</ol>
-    <div class="flow-foot is-ruled"><p class="sd-line-said" aria-live="polite" data-search-line></p></div>
+    <div class="figure-foot"><div class="flow-foot is-ruled"><p class="sd-line-said" aria-live="polite"
+      data-search-line></p></div></div>
   </section>`;
 }
 
 // Marks a chunk's words: the question's words where the index reads words, and the phrases of the question's
-// concepts where it reads meaning; the context only where the index reads it.
-function mark(row, index, question) {
+// concepts where it reads meaning; the context only where the index reads it. On the Vectors tab a passage that
+// scores also marks, apart (`is-other`), the phrases of the concepts it means and the question does not, which take
+// its cosine below 1: "dinners", a meal, in the passage on code 6420.
+// Where in `text` the phrases stand of the concepts the question means (`shared`), or of the others (`other`).
+export function conceptSpans(question, text, which = "shared") {
+  const wanted = meaning(question).map(([name]) => Object.keys(CONCEPTS).indexOf(name));
+  return PATTERNS.flatMap((pattern, i) => wanted.includes(i) === (which === "shared")
+    ? [...text.matchAll(new RegExp(pattern, "gi"))].map((m) => [m.index, m.index + m[0].length]) : []);
+}
+const within = (spans, at, to) => spans.some(([from, end]) => at >= from && to <= end);
+function mark(row, index, question, scored) {
   const readsWords = index !== "vectors", readsMeaning = index !== "bm25", readsContext = index === "contextual";
   const asked = new Set(words(question));
-  const wanted = meaning(question).map(([name]) => Object.keys(CONCEPTS).indexOf(name));
   for (const part of row.querySelectorAll(".sd-context, .sd-line")) {
     const on = part.classList.contains("sd-line") || readsContext;
     part.classList.toggle("is-read", on);
     const text = part.textContent;
-    const spans = wanted.flatMap((i) => [...text.matchAll(new RegExp(PATTERNS[i], "gi"))].map((m) => [m.index, m.index + m[0].length]));
+    const [spans, apart] = [conceptSpans(question, text),
+      index === "vectors" && scored ? conceptSpans(question, text, "other") : []];
     for (const word of part.querySelectorAll(".sd-w")) {
       const at = Number(word.dataset.at), to = Number(word.dataset.to);
       word.classList.toggle("is-word", on && readsWords && asked.has(word.dataset.w));
-      word.classList.toggle("is-concept", on && readsMeaning && spans.some(([from, end]) => at >= from && to <= end));
+      word.classList.toggle("is-concept", on && readsMeaning && within(spans, at, to));
+      word.classList.toggle("is-other", on && within(apart, at, to));
     }
   }
 }
 
+// Returns a function that stops it: the demo holds its foot, the sentence, at the screen's foot while it is taller
+// than the screen (holdFoot), so on a phone the sentence stands in view under the question as the reader reads the
+// rows. A question or an index the reader picks brings the passages the sentence names, the first-ranked and the
+// answer, into the room the foot leaves (`bring`).
 export function mountSearchDemo(root) {
   const el = root.querySelector("[data-search-demo]");
-  if (!el) return;
+  if (!el) return () => {};
   const input = el.querySelector("[data-question]");
-  let index = "bm25";
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let index = "bm25", glide = { stop: () => {} }, frame = 0;
+  // The rows the sentence names stand in view (timeline.mjs `roomFor`), the answer kept where both do not fit; a
+  // control picked from the keyboard keeps its focus in view, and the rows come with it only where all of them fit.
+  // On a phone the rows start a screen under the presets, and on a desktop the last sections stand under its foot.
+  // The room is measured two frames on, once the held foot has taken the height of its new sentence (holdFoot).
+  const bring = (control, keyed) => {
+    glide.stop();
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => {
+      const rows = [...el.querySelectorAll(".sd-chunk:is(.is-first, .is-answer)")].map((row) => row.getBoundingClientRect());
+      if (!rows.length) return;
+      const answer = el.querySelector(".sd-chunk.is-answer")?.getBoundingClientRect() ?? rows[0];
+      const held = control.getBoundingClientRect();
+      const to = keyed ? roomFor(el, [held, ...rows], [held]) : roomFor(el, rows, [answer]);
+      if (to !== null) glide = glidePage(to, { on: el, instant: reduced.matches });
+    }); });
+  };
   const show = () => {
     const question = input.value;
     const result = search(index, question);
@@ -327,13 +364,14 @@ export function mountSearchDemo(root) {
     for (const row of el.querySelectorAll("[data-chunk]")) {
       const i = Number(row.dataset.chunk), rank = result.ranks[i], value = result.scores[i];
       row.classList.toggle("is-top", rank !== null && rank <= 3);
+      row.classList.toggle("is-first", rank === 1);
       row.classList.toggle("is-answer", Boolean(preset) && CHUNKS[i].text === preset[1]);
       row.querySelector("[data-rank]").textContent = rank ?? "–";
       row.querySelector("[data-bar]").style.width = `${top ? (value / top) * 100 : 0}%`;
       row.querySelector("[data-score]").textContent = value ? score(index, value) : "0";
       row.querySelector("[data-parts]").textContent = result.parts
         ? Object.entries(result.parts[i]).map(([name, r]) => `${name === "bm25" ? "BM25" : "vec"} ${r}`).join(" · ") : "";
-      mark(row, index, question);
+      mark(row, index, question, value > 0);
     }
     el.querySelector("[data-search-line]").innerHTML = emphasis(explain(index, question));
     announceStage(el, INDEXES.find(([key]) => key === index)[1]);
@@ -343,8 +381,12 @@ export function mountSearchDemo(root) {
     const preset = event.target.closest("[data-preset]");
     if (choice) index = choice.dataset.index;
     if (preset) input.value = preset.dataset.preset;
-    if (choice || preset) show();
+    if (!choice && !preset) return;
+    show();
+    // A click from the keyboard, Enter or Space on the button, has no pointer's count (`detail`).
+    bring(choice ?? preset, event.detail === 0);
   });
+  const releaseFoot = holdFoot(el);
   input.addEventListener("input", show);
   el.querySelector('[role="radiogroup"]').addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -353,7 +395,14 @@ export function mountSearchDemo(root) {
     const step = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1;
     index = keys[(keys.indexOf(index) + step + keys.length) % keys.length];
     show();
-    el.querySelector(`[data-index="${index}"]`).focus();
+    const chosen = el.querySelector(`[data-index="${index}"]`);
+    chosen.focus();
+    bring(chosen, true);
   });
   show();
+  return () => {
+    cancelAnimationFrame(frame);
+    glide.stop();
+    releaseFoot();
+  };
 }

@@ -1,10 +1,10 @@
 """Offline: three MCP servers, each started eagerly or lazily, its tools sent eagerly or lazily.
 
-text sets always_load, so every request offers its tools; catalog's hundred tools wait for a search; archive
-sets lazy_start, and its tools wait for a search too. The first run starts all three, at once, and keeps archive's
-tool list in a cache file. The second run starts two: archive offers the list from the cache, a search finds its
-receipt tool there, and the call starts the server. Scripted replies stand in for the model; the servers are real
-processes.
+The app sets always_load on text, so every request offers its tools; catalog's hundred tools wait for a search;
+the app sets lazy_start on archive, and its tools wait for a search too. The first run starts all three, at once,
+and keeps archive's tool list in a cache file. The second run starts two: archive offers the list from the cache, a
+search finds its receipt tool there, and the call starts the server. Scripted replies stand in for the model; the
+servers are real processes.
 """
 
 from dataclasses import replace
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory() as folder:
 
         agent = Agent(model='offline', tools=[*mcp.tools(), catalog.search_tool()], compact_at=None,
                       hooks=[Refresh(mcp), catalog.hook()], client=ScriptedClient(chat))
-        result = agent.run('What was archived receipt 41?')
+        result = agent.run('What was in archived receipt 41?')
         print('Offered in every request:', ', '.join(requests[0][0]))
         everything = estimate_tokens([tool.definition() for tool in mcp.tools()])
         print(f'Definitions in each request: about {requests[0][2]:,} tokens, or {everything:,} with every tool loaded')

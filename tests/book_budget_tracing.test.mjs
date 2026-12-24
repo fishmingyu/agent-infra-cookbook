@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { BUDGET_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { BUDGET_RUN, flowMarkup, flowStages, flowState, TRACE_INPUT, TRACE_SPANS } from "../book/learn/flow.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -119,12 +119,12 @@ test("the budget figure starts each hold before its request goes out, and says w
     assert.equal(first(`r${n}`), first(n === 1 ? "s1r" : `s${n}a`), `row ${n}`);
   }
   assert.ok(first("s1r") < first("s1a"));
-  assert.match(run[first("s1a")].caption, /^Marked active as the request goes out, it can’t be given back\.$/);
+  assert.match(run[first("s1a")].caption, /^Once sent, its row is active: it may have run, so only usage settles it\.$/);
   // Once new requests are stopped, the figure says why: the hold rests on an estimated input, as the observer reserves
   // estimate(body) plus the cap sent, so the stream may have cost more and what reads as available may be spent. The
   // bar holds that reservation hatched in the warning's color.
   const stopped = run.filter((state) => state.stage === "Cost unknown" && metric(state, "ledger") === "stopped");
-  assert.ok(stopped.some((state) => /^The 120 held rests on an estimate, so what is available may be spent\.$/.test(state.caption)));
+  assert.ok(stopped.some((state) => /^Its cost may exceed the 120 held, so the 360 may not all be free\.$/.test(state.caption)));
   assert.match(source, /receipt = self\.reserve\(input_tokens \+ output, label=label/);
   assert.ok(stopped.every((state) => state.things.b8.show));
   assert.match(flowMarkup("budget"), /data-thing="b8"><div class="flow-budget is-uncertain"/);
@@ -136,70 +136,85 @@ test("the budget figure starts each hold before its request goes out, and says w
   assert.match(source, /The fallback is an estimate and does not set a wire cap\./);
 });
 
+// Tracing's panels at a frame: the trace journal's spans, top to bottom, each [span, under, process, state], its state
+// the cell laid over its row; the record naming the child's parent; and the host's record of the child's input, each
+// of its cells by its column's name.
+const SPAN_ROWS = TRACE_SPANS.map((_, n) => `r${n}`);
+const STATE_CELLS = ["s0", "s0ok", "s1", "s1left", "s1int", "s2", "s2err", "s3", "s4", "s4ok", "s5"];
+const INPUT_CELLS = { status: ["inQueued", "inActive", "inLeft", "inRequeued", "inActive2", "inDone"],
+  attempts: ["tried0", "tried1", "tried2"], replay_safe: ["safe"] };
+const shownAt = (state, keys, y) => keys.filter((key) => state.things[key].show && state.things[key].at[1] === y);
+const journalAt = (state) => {
+  const thing = said("tracing");
+  return SPAN_ROWS.filter((key) => state.things[key].show).map((key) => {
+    const states = shownAt(state, STATE_CELLS, state.things[key].at[1]);
+    assert.equal(states.length, 1, `${state.caption} ${key}`);
+    return [...TRACE_SPANS[Number(key.slice(1))], thing(states[0])];
+  });
+};
+const inputAt = (state) => {
+  const thing = said("tracing");
+  if (!state.things.inRow.show) return null;
+  return Object.fromEntries(Object.entries(INPUT_CELLS).map(([column, keys]) => {
+    const shown = keys.filter((key) => state.things[key].show);
+    assert.equal(shown.length, 1, `${state.caption} ${column}`);
+    return [column, thing(shown[0])];
+  }));
+};
+
 test("the tracing figure plays the example's trace: one parent, an activation under it and two attempts", (t) => {
   const out = python(["-m", "examples.36_tracing"]);
   if (out === null) return t.skip("python3 is not installed");
   // span <name>: under <parent name or ->, <state>, for each span of the parent's trace.
   const spans = [...out.matchAll(/^span ([\w.]+): under ([\w.-]+), (\w+)$/gm)]
-    .map(([, name, under, state]) => ({ name, under, state }));
-  assert.deepEqual(spans.map(({ name }) => name), ["parent.run", "child.activation", "model.attempt", "model.attempt"]);
+    .map(([, name, under, state]) => [name, under === "-" ? "—" : under, state]);
+  assert.deepEqual(spans.map(([name]) => name), ["parent.run", "child.activation", "model.attempt", "model.attempt"]);
   assert.match(out, /^restored caller: True$/m);
-
-  const thing = said("tracing");
-  const end = atEnd("tracing", "Close");
-  const [parent, activation, ...attempts] = spans;
-  // The parent's span ends once its work is saved, before any worker starts, as the example's does.
-  assert.equal(thing("runDone"), `${parent.name} · ${parent.state}`);
   const run = frames("tracing");
-  const ended = run.findIndex((state) => state.things.runDone.show);
-  assert.ok(ended >= 0 && ended < run.findIndex((state) => state.things.read.show));
-  // The worker reads the reader's parent from the journal, and the activation is saved under it.
-  assert.equal(metric(atEnd("tracing", "Save first"), "parent"), activation.under);
-  assert.ok(run.find((state) => state.things.act1.show).caption.includes(`under ${activation.under}`));
-  // What the parent saves for the child is a record naming its parent, drawn beside the spans and not one of them;
-  // the code calls it a binding, which the code card's docstring names. A span is one attempt at a request.
-  const binding = run.findIndex((state) => state.things.binding.show);
-  assert.match(run[binding - 1].caption, /^A record naming the child’s parent goes to the Trace Journal\.$/);
-  assert.match(run[binding].caption, /^That record is not a span: /);
-  assert.equal(metric(run[binding], "spans"), "1");
-  assert.match(read("agent/ext/long_running/tracing.py"), /an orphan binding starts no work/);
-  assert.match(JSON.parse(read("book/learn/curriculum.json")).lessons.find((item) => item.id === "tracing").codeAbout,
-    /`admit_child` saves the record naming the child’s parent, which the code calls a binding, /);
-  assert.match(run.find((state) => state.things.try1.show).caption, /^Its first attempt at a request gets a span too/);
-  // The two attempts end as the example's do, side by side under the activation; the first is the example's 503.
-  assert.ok(attempts.every((span) => span.under === activation.name));
-  // Each span is drawn under the name the runtime gives it, numbered where two share one.
-  assert.deepEqual([thing("try1Done"), thing("try2")], attempts.map((span, n) => `↳ ${span.name} ${n + 1} · ${span.state}`));
-  assert.equal(thing("failed"), "HTTP 503");
+  // The example's run is the figure's first two stages: the parent's span, the activation under it, and the two
+  // attempts side by side under the activation, the first the example's 503; each row as the example prints it, the
+  // span that was still running as Process A stopped active. The activation the example ends ok is the one Process
+  // B runs to its end.
+  const attempts = atEnd("tracing", "Attempts");
+  assert.deepEqual(journalAt(attempts).map(([name, under, , state]) => [name, under, state]),
+    [spans[0], [...spans[1].slice(0, 2), "active"], spans[2], spans[3]]);
   assert.match(read("examples/_offline.py"), /def request_evidence_replies[\s\S]*?\(503, /);
-  // The activation that a fresh worker starts ends as the example's does.
-  assert.equal(thing("act2Done"), `↳ ${activation.name} 2 · ${activation.state}`);
-  assert.equal(thing("act1"), `↳ ${activation.name} 1 · open`);
-  // A span stands from its left edge, a step in for each span it runs under, so spans of one depth line up.
-  const depth = { runDone: 0, act1: 1, act1Done: 1, act2Done: 1, try1Done: 2, try2: 2, rerunDone: 2 };
-  const left = Object.fromEntries(Object.keys(depth).map((key) => [key, end.things[key].at[0]]));
-  for (const [key, n] of Object.entries(depth)) assert.equal(left[key] - left.runDone, n * (left.act1 - left.runDone), key);
-  assert.ok(left.act1 > left.runDone);
-  assert.ok(flowMarkup("tracing").match(/data-thing="act1">\s*<span class="flow-pill is-tree/), "a span is a row of a tree");
+  const end = journalAt(atEnd("tracing", "Close"));
+  assert.deepEqual(end[4].slice(0, 2).concat(end[4][3]), spans[1]);
+  // A span is saved before its work: the parent's in the Host, the others in the process that runs the child.
+  assert.deepEqual(end.map(([, , process]) => process),
+    ["Host", "Process A", "Process A", "Process A", "Process B", "Process B"]);
+  // Each row lands in the journal's panel as the line that saves it lands in the Trace Journal, which the panel
+  // magnifies, and comes in marked new; a state that changes is a cell of its own over the row, marked as it changes.
+  const figure = flowMarkup("tracing");
+  assert.match(figure, /data-part="detailTrace"/);
+  SPAN_ROWS.forEach((key) => {
+    const n = run.findIndex((state) => state.things[key].show);
+    assert.ok(run[n].things[key].is === "is-new" && run[n].active.includes("store")
+      && run[n].active.some((lane) => ["p-save", "w-save"].includes(lane)), key);
+  });
+  // The states are the runtime's: active while the work runs, then the end tracing.py saves.
   const states = new Set(read("agent/ext/long_running/tracing.py").match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g)
     .map((word) => word.slice(1, -1)));
-  for (const key of ["run", "runDone", "act1", "act1Done", "try1", "try1Done", "try2", "act2", "act2Done", "rerun",
-    "rerunDone"]) {
-    const state = thing(key).split(" · ").at(-1);
-    assert.ok(state === "open" || states.has(state), `${key}: ${state}`);
-  }
-  // At the end every span has ended, and the journal holds the six the figure saved: the rerun's request is one.
-  assert.deepEqual([metric(end, "spans"), metric(end, "open")], ["6", "0"]);
-  assert.equal(["runDone", "act1Done", "try1Done", "try2", "act2Done", "rerunDone"]
-    .filter((key) => end.things[key].show).length, 6);
-  // The lead-in names the two kinds of span the figure's journal draws as a tree, under the names the runtime gives
-  // them, and leaves the tree to the figure: no table repeats it. The crash and the span marked interrupted are the
-  // test's, as the example's docstring says.
+  assert.match(read("agent/ext/long_running/tracing.py"), /VALUES \(\?, \?, \?, \?, \?, \?, 'active', 0, \?\)/);
+  for (const state of run)
+    for (const [, , , text] of journalAt(state)) assert.ok(text === "active" || states.has(text), text);
+  assert.ok(end[1][3] === "interrupted" && !out.includes("interrupted"));
+  // The input the parent hands the child is the example's, marked safe to repeat as its definition says.
+  const example = read("examples/36_tracing.py");
+  assert.match(example, new RegExp(`trace\\.admit_child\\(children, 'accepted-work', 'reader', '${TRACE_INPUT}'\\)`));
+  assert.match(example, /ChildDefinition\('reader', 'Read', agent,\s+replay_safe=True\)/);
+  assert.deepEqual(inputAt(atEnd("tracing", "Save first")), { status: "queued", attempts: "0", replay_safe: "1" });
+  assert.ok(said("tracing")("inRow").startsWith(TRACE_INPUT));
+  // No tile stands over the stage: what the host and the journal hold is in their panels.
+  assert.ok(!figure.includes('class="flow-metrics"'));
+  // The lead-in names the two kinds of span the journal's rows hold, under the names the runtime gives them, and
+  // leaves the rows to the figure: no table repeats them. The crash and the span marked interrupted are the test's,
+  // as the example's docstring says.
   const [, lead] = leadSections("tracing");
   assert.ok(!lead.figure && !leadIn("tracing", "before").includes("<table"));
   assert.deepEqual([...lead.text.matchAll(/\*\*([a-z]+\.[a-z]+)\*\*/g)].map(([, name]) => name),
-    [...new Set(spans.map(({ name }) => name))].filter((name) => name !== parent.name));
-  assert.ok(thing("act1Done").endsWith(" · interrupted") && !out.includes("interrupted"));
+    [...new Set(spans.map(([name]) => name))].filter((name) => name !== spans[0][0]));
   // After the figure, and not before it, a sentence names the stages the example plays and the test the crash
   // comes from: it kills the process, and the host marks the spans interrupted, as test_tracing.py's journal.recover
   // does. The host and the input it queues again are said before the figure.
@@ -215,37 +230,53 @@ test("the tracing figure plays the example's trace: one parent, an activation un
     /tests\/test_tracing\.py kills a worker mid-run, and the host marks the spans it\s+left open interrupted\./);
 });
 
-test("the tracing figure draws the host its sentences name, and what it does stands in it on those frames only", () => {
-  // The host schedules children: it queues the input as the parent ends, queues it again after the crash and marks
-  // the span left open, so it is a process of its own in the figure, and the three frames whose sentences name it
-  // show what it does there.
+test("the tracing figure saves the child's parent before its input, and draws the host its sentences name", () => {
+  // The host schedules children: it runs the parent, keeps the child's input, queues it again after the crash and
+  // marks the span left open. It is a process of its own in the figure, around the parent run, and on the three
+  // frames whose sentences name it, what it does stands in it or runs along its line.
   const figure = flowMarkup("tracing");
   assert.match(figure, /class="flow-part is-frame" data-part="host"/);
-  assert.ok(figure.includes(">Host<"));
+  assert.ok(figure.includes(">Host<") && figure.includes(">Parent run<"));
   const thing = said("tracing");
-  assert.deepEqual([thing("queue"), thing("requeue"), thing("mark")],
-    ["queue the child’s input", "queue the input again", "mark activation 1"]);
+  assert.deepEqual([thing("queue"), thing("requeue")], ["queue the input", "queue it again"]);
   const run = frames("tracing");
   run.forEach((state, n) => {
     const named = /\bthe host /i.test(state.caption) && state.caption !== run[n - 1]?.caption;
-    const acting = ["queue", "requeue", "mark"].some((key) => state.things[key].show && !run[n - 1]?.things[key].show);
+    const acting = ["queue", "requeue"].some((key) => state.things[key].show && !run[n - 1]?.things[key].show)
+      || state.active.includes("mark");
     assert.equal(acting, named, `frame ${n}: ${state.caption}`);
+    assert.equal(named, state.active.includes("host"), `frame ${n}: ${state.caption}`);
   });
-  assert.equal(run.filter((state) => state.things.queue.show).length, 1);
-  assert.equal(run.filter((state) => state.things.requeue.show).length, 1);
-  // The sentence above the table says what an activation and an attempt are, which the table's rows are, before
-  // the reader meets them there; the note under it says where a span is saved, the journal the figure draws, and what
-  // a crash leaves.
+  // The record naming the child's parent, which the code calls a binding, is saved in the trace journal before the
+  // input is queued (admit_child's before_admit), and it is no span: it stands on a line of its own over the spans.
+  const saved = run.findIndex((state) => state.things.parentSaved.show);
+  assert.equal(run[saved].caption, "It saves the child’s parent: the span it will run under, parent.run.");
+  assert.equal(thing("parentSaved"), "child’s parent parent.run");
+  assert.equal(thing("noParent"), "child’s parent none saved yet");
+  assert.ok(saved < run.findIndex((state) => state.things.inRow.show));
+  assert.match(read("agent/ext/long_running/tracing.py"),
+    /return children\.admit\(request_id, name, task,\s+before_admit=lambda: self\.remember\(/);
+  assert.match(read("agent/ext/long_running/tracing.py"), /an orphan binding starts no work/);
+  assert.match(JSON.parse(read("book/learn/curriculum.json")).lessons.find((item) => item.id === "tracing").codeAbout,
+    /`admit_child` saves the record naming the child’s parent, which the code calls a binding, /);
+  // The parent's span ends once its work is saved, before any process runs the child.
+  const ended = run.findIndex((state) => state.things.s0ok.show);
+  assert.ok(ended > saved && ended < run.findIndex((state) => state.things.r1.show));
+  // The sentence above the journal says what an activation and an attempt are, which its rows are, before the reader
+  // meets them there; the note under it says where a span is saved, the journal the figure draws, and what a crash
+  // leaves: a span still active, as the journal's rows say it.
   const [, spans] = leadSections("tracing");
   assert.match(spans.text, /Here a \*\*child\.activation\*\* is a child’s run in one process, a \*\*model\.attempt\*\* one try at a request\.$/);
   assert.match(spans.note, /kept in the \*\*trace journal\*\*: a SQLite file another process can open\. /);
-  assert.match(spans.note, /Each span is saved there \*\*before\*\* its work starts, so a crash leaves the span open\.$/);
+  assert.match(spans.note,
+    /Each span is saved there \*\*before\*\* its work starts, so a crash leaves it \*\*active\*\*, never ended\.$/);
   assert.match(read("agent/ext/long_running/tracing.py"), /db = sqlite3\.connect\(self\.path, timeout=10\)/);
 });
 
 // The restart the tracing figure draws, run for real and offline with the example's reader: worker A dies with its
 // request in flight (os._exit in its model call, as a kill would), a new worker's activation of the input it left
-// active, the host's recovery of that input, and a new activation after it. Prints one line of JSON.
+// active, the host's recovery of that input, and a new activation after it. After each step, the input's status,
+// attempts and replay_safe, as ChildJournal holds them. Prints one line of JSON.
 const RESTART = String.raw`
 import json, subprocess, sys, tempfile
 from pathlib import Path
@@ -272,22 +303,24 @@ if len(sys.argv) > 1:
 with tempfile.TemporaryDirectory() as directory:
     root, seen = Path(directory), []
     def answer(**options):
-        seen.append(status())
+        seen.append(record())
         return budget_chat(80, 'done')(**options)
     trace, children = TraceJournal(root / 'traces.sqlite', scope='workflow'), journal(root, answer)
     with trace.span('parent.run'):
         trace.admit_child(children, 'accepted-work', 'reader', 'Read one record')
     [child] = children.children()
-    status = lambda: children.inputs(child['id'])[0]['status']
-    out = {'admitted': status()}
+    def record():
+        item = children.inputs(child['id'])[0]
+        return {'status': item['status'], 'attempts': str(item['attempts']), 'replay_safe': str(item['replay_safe'])}
+    out = {'prompt': children.inputs(child['id'])[0]['prompt'], 'admitted': record()}
     worker = subprocess.run([sys.executable, '-c', SOURCE, directory], timeout=30)
-    out['worker A exit'], out['after crash'] = worker.returncode, status()
+    out['worker A exit'], out['after crash'] = worker.returncode, record()
     out['activation before recovery'] = trace.activate_child(children, child['id'])['status']
     children.recover(child['id'], children.inputs(child['id'])[0]['revision'], actor='host', reason='worker A stopped')
-    out['after recovery'] = status()
-    record = trace.activate_child(children, child['id'])
-    out['activation after recovery'] = [record['status'], record['attempt']]
-    out['while it runs'], out['after it runs'] = seen, status()
+    out['after recovery'] = record()
+    activation = trace.activate_child(children, child['id'])
+    out['activation after recovery'] = [activation['status'], activation['attempt']]
+    out['while it runs'], out['after it runs'] = seen, record()
     print(json.dumps(out))
 `;
 
@@ -298,29 +331,36 @@ test("a worker that starts again runs the reader only once the host recovers its
   const run = JSON.parse(out.trim().split("\n").at(-1));
   // A new worker cannot run an input still active: its activation is blocked until the host recovers the input,
   // which queues it again, since no answer was saved, the reader is replay-safe and it has attempts left. The rerun
-  // is attempt 2, and it sends its request anew.
-  assert.deepEqual(run, { admitted: "queued", "worker A exit": 9, "after crash": "active",
-    "activation before recovery": "blocked", "after recovery": "queued", "activation after recovery": ["completed", 2],
-    "while it runs": ["active"], "after it runs": "completed" });
-  // The figure's input takes those statuses in that order, in the runtime's words.
+  // is attempt 2.
+  const record = (status, attempts) => ({ status, attempts, replay_safe: "1" });
+  assert.deepEqual(run, { prompt: TRACE_INPUT, admitted: record("queued", "0"), "worker A exit": 9,
+    "after crash": record("active", "1"), "activation before recovery": "blocked",
+    "after recovery": record("queued", "1"), "activation after recovery": ["completed", 2],
+    "while it runs": [record("active", "2")], "after it runs": record("completed", "2") });
+  // The figure's record of the input takes those values in that order, the first active one as Process A takes it.
   const states = frames("tracing");
-  const inputs = states.map((state) => metric(state, "input")).filter((value, i, all) => value !== all[i - 1]);
-  assert.deepEqual(inputs, ["—", run.admitted, run["after crash"], run["after recovery"], ...run["while it runs"],
+  const inputs = states.map((state) => JSON.stringify(inputAt(state))).filter((value, i, all) => value !== all[i - 1])
+    .map((value) => JSON.parse(value));
+  assert.deepEqual(inputs, [null, run.admitted, run["after crash"], run["after recovery"], ...run["while it runs"],
     run["after it runs"]]);
-  // Start again opens with the host's recovery, before Worker B's span: no worker runs the input while it is active.
-  // Its sentence gives recover's reason to queue it again: the reader is replay-safe and under max_attempts (its runs
-  // left); a lost input that is not would become uncertain instead.
+  // Start again opens with the host's recovery, before Process B's span: no process runs the input while it is
+  // active. Its two sentences give recover's reasons to queue it again, in the words the page uses: the input is
+  // marked safe to repeat, the replay_safe its record holds, outlined as the host reads it, and it has started fewer
+  // than max_attempts times, 3 by default, the attempts it holds; a lost input that is not would become uncertain
+  // instead. The host decides in the first, its pill in the Host, and the input is queued in the second.
   const start = states.findIndex((state) => state.stage === "Start again");
-  assert.match(states[start].caption, /^The host queues the input again: it is safe to repeat and has runs left\.$/);
+  assert.equal(states[start].caption, "The host checks the input: it is marked safe to repeat (replay_safe 1).");
+  assert.equal(states[start + 1].caption, "It started once, under the host’s limit of 3, so it goes back to queued.");
+  assert.deepEqual([states[start].about, states[start + 1].about], [["requeue", "safe"], ["inRequeued", "tried1"]]);
+  assert.ok(states[start].active.includes("safe") && states[start + 1].active.includes("tried1"));
+  assert.equal(inputAt(states[start]).replay_safe, run["after recovery"].replay_safe);
+  assert.ok(Number(inputAt(states[start + 1]).attempts) < 3);
   assert.match(read("agent/ext/scheduling/children.py"), /and item\['replay_safe'\] and item\['attempts'\] < self\.max_attempts/);
-  assert.equal(metric(states[start], "input"), run["after recovery"]);
-  assert.ok(states.findIndex((state) => state.things.act2.show) > start);
-  // The rerun sends its request anew: a model.attempt span of its own under the new activation, then the request.
-  const saved = states.findIndex((state) => state.things.rerun.show);
-  assert.ok(saved > states.findIndex((state) => state.things.act2.show));
-  assert.ok(states.findIndex((state) => state.things.request2.show) > saved);
-  assert.equal(states.at(-1).things.rerunDone.at[0] - states.at(-1).things.act2Done.at[0],
-    states.at(-1).things.try1Done.at[0] - states.at(-1).things.act1Done.at[0]);
+  assert.match(read("agent/ext/scheduling/children.py"), /max_turns=10, max_attempts=3\)/);
+  assert.deepEqual(inputAt(states[start + 1]), run["after recovery"]);
+  assert.ok(states.findIndex((state) => state.things.r4.show) > start + 1);
+  // replay_safe is fixed as the input is queued: no frame changes it.
+  assert.ok(states.every((state) => !state.things.inRow.show || state.things.safe.show));
   // The code card holds only what the page explains: a span saved before its work, the parent saved before a child
   // is admitted, and the mark that ends an old span. Starting again marks the span that the new activation saves.
   const lesson = JSON.parse(read("book/learn/curriculum.json")).lessons.find((item) => item.id === "tracing");
@@ -335,8 +375,8 @@ test("a worker that starts again runs the reader only once the host recovers its
 // configuration, its HTTP client against a local server: worker A gets the 503, retries, gets a response and stops
 // before the reader saves its answer; the host recovers the input; worker B runs the reader, its observer reading the
 // journal once its activation, its request and the response are saved; the host marks the first activation
-// interrupted. After each step, the reader's input, how many spans are open, and every span in the order saved, as
-// [name, the index of the span it runs under, state, attempt]. Prints one line of JSON.
+// interrupted. After each step, the reader's input, and every span in the order saved, as [name, the index of the
+// span it runs under, state, attempt]. Prints one line of JSON.
 const REAL_RESTART = String.raw`
 import json, os, subprocess, sys, tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -352,7 +392,7 @@ def look(directory, children):
     spans = TraceJournal(Path(directory) / 'traces.sqlite', scope='workflow').spans()
     at = {span['id']: n for n, span in enumerate(spans)}
     [child] = children.children()
-    return {'input': children.inputs(child['id'])[0]['status'], 'open': sum(s['state'] == 'active' for s in spans),
+    return {'input': children.inputs(child['id'])[0]['status'],
             'spans': [[s['name'], at.get(s['parent']), s['state'], (s['attributes'] or {}).get('attempt')]
                       for s in spans]}
 
@@ -438,62 +478,47 @@ test("the tracing figure's journal is the one the runtime saves across the resta
   assert.deepEqual(run.steps.map(([name]) => name), ["parent ends", "worker A stops", "host recovers",
     "activation saved", "request saved", "response", "reader finishes", "host marks interrupted"]);
   const step = Object.fromEntries(run.steps);
-
-  // A span as the figure draws it: a step in under the span it runs in, the book's number for an activation, the
-  // span's own attempt for a request, and its state, "open" while it is active.
-  const name = (spans, n) => {
-    const [span, , , attempt] = spans[n];
-    const activation = spans.slice(0, n + 1).filter(([other]) => other === "child.activation").length;
-    return `${span}${span === "child.activation" ? ` ${activation}` : attempt ? ` ${attempt}` : ""}`;
-  };
-  const label = (spans) => spans.map(([, under, state], n) =>
-    `${under === null ? "" : "↳ "}${name(spans, n)} · ${state === "active" ? "open" : state}`);
-  const depth = (spans, n) => (spans[n][1] === null ? 0 : 1 + depth(spans, spans[n][1]));
-  // The spans the figure's journal shows at a frame, top to bottom.
-  const thing = said("tracing");
-  const keys = [...flowMarkup("tracing").matchAll(/data-thing="(\w+)">\s*<span class="flow-pill is-tree/g)]
-    .map(([, key]) => key);
-  const drawn = (state) => keys.filter((key) => state.things[key].show)
-    .sort((a, b) => state.things[a].at[1] - state.things[b].at[1]);
+  // A span as the journal's panel draws it: its name, the name of the span it runs under, the process that saved it,
+  // the host for the parent's and else the worker that was running, and its state.
+  const process = (name, n) => (n === 0 ? "Host" : n < step["worker A stops"].spans.length ? "Process A" : "Process B");
+  const rows = (spans) => spans.map(([name, under, state], n) =>
+    [name, under === null ? "—" : spans[under][0], process(name, n), state]);
   const states = frames("tracing");
-  const indent = states.at(-1).things.act1Done.at[0] - states.at(-1).things.runDone.at[0];
-
-  // Each step's frame: the trace drawn in the journal, how far each span stands in, and the spans saved, still open
-  // and the reader's input.
   const first = (key) => states.find((state) => state.things[key].show);
-  const recovery = states.find((state) => state.caption.startsWith("The host queues"));
+  // Each step's frame. The retry's span and Process B's request land with the response they get, as their sentences
+  // say, so the request's own save has no frame of its own; the host's recovery is two frames, and the second holds
+  // the input queued.
   const frameOf = { "parent ends": atEnd("tracing", "Save first"), "worker A stops": atEnd("tracing", "Crash"),
-    "host recovers": recovery, "activation saved": first("act2"), "request saved": first("rerun"),
-    response: first("rerunDone"), "reader finishes": first("act2Done"),
+    "host recovers": states.find((state) => state.caption.startsWith("It started once")),
+    "activation saved": first("r4"), response: first("r5"), "reader finishes": first("s4ok"),
     "host marks interrupted": atEnd("tracing", "Close") };
   for (const [name, real] of run.steps) {
     const state = frameOf[name];
-    assert.deepEqual(drawn(state).map((key) => thing(key).replace("still open", "open")), label(real.spans), name);
-    assert.deepEqual(drawn(state).map((key) => (state.things[key].at[0] - state.things.runDone.at[0]) / indent),
-      real.spans.map((_, n) => depth(real.spans, n)), name);
-    assert.deepEqual([metric(state, "spans"), metric(state, "open"), metric(state, "input")],
-      [String(real.spans.length), String(real.open), real.input], name);
+    if (!state) continue;
+    assert.deepEqual(journalAt(state), rows(real.spans), name);
+    if (name !== "activation saved") assert.equal(inputAt(state).status, real.input, name);
   }
-  // The rerun's request is a new one under the second activation, so its attempts count from 1 again, as the
-  // sentence says.
-  const end = step["host marks interrupted"].spans;
-  assert.deepEqual(end.at(-1), ["model.attempt", 4, "response", 1]);
-  assert.match(first("rerun").caption, /its new request counts its attempts from 1\.$/);
+  // Process B's request is saved active and ends with its response, as the retry's did: the figure draws its row
+  // with that response, on the frame whose sentence says the Model API responds.
+  assert.deepEqual(step["request saved"].spans.at(-1).slice(0, 3), ["model.attempt", 4, "active"]);
+  assert.match(first("r5").caption, /this time the Model API responds\.$/);
+  // The rerun's request is a new one under the second activation, its attempts counting from 1 again.
+  assert.deepEqual(step["host marks interrupted"].spans.at(-1), ["model.attempt", 4, "response", 1]);
 
-  // The host's step changes the child journal and no span. On its frame the trace stands as the crash left it, no
-  // worker stands in the worker's place, the reader is faded, and the input the reader holds goes from active to
-  // queued where it stood. Worker B comes in on the next frame, with a sentence of its own, and the reader lights.
-  const [before, after] = [states[states.indexOf(recovery) - 1], states[states.indexOf(recovery) + 1]];
+  // The host's step changes the child journal and no span. On its frames the trace stands as the crash left it, no
+  // worker stands in the worker's place, and the reader is faded; Process B comes in on the next frame, with a
+  // sentence of its own, and the reader lights.
+  const recovery = frameOf["host recovers"];
+  const [before, after] = [states[states.indexOf(recovery) - 2], states[states.indexOf(recovery) + 1]];
   assert.deepEqual(step["host recovers"].spans, step["worker A stops"].spans);
-  assert.deepEqual(drawn(recovery), drawn(before));
+  assert.deepEqual(journalAt(recovery), journalAt(before));
   assert.ok(["worker-a", "worker-b"].every((part) => recovery.hide.includes(part)) && recovery.off.includes("reader"));
-  assert.deepEqual([thing("inActive"), thing("inQueued")],
-    [`input · ${step["worker A stops"].input}`, `input · ${step["host recovers"].input}`]);
-  assert.ok(before.things.inActive.show && !recovery.things.inActive.show && recovery.things.inQueued.show);
-  assert.deepEqual(recovery.things.inQueued.at, before.things.inActive.at);
-  assert.ok(!after.hide.includes("worker-b") && !after.off.includes("reader") && !after.things.inQueued.show);
+  assert.ok(!after.hide.includes("worker-b") && !after.off.includes("reader"));
   assert.match(after.caption, /^Process B /);
-  // The input's pill comes in as worker A stops, with the sentence that says so.
-  assert.equal(first("inActive").stage, "Crash");
-  assert.match(first("inActive").caption, /^Process A stops .*input stays active\.$/);
+  // The crash leaves the activation's span and the input active, both in the warning's tone.
+  const crash = atEnd("tracing", "Crash");
+  assert.match(crash.caption, /^Process A stops .*span and input stay active\.$/);
+  assert.deepEqual([said("tracing")("s1left"), said("tracing")("inLeft")], ["active", "active"]);
+  assert.match(flowMarkup("tracing"), /data-thing="inLeft">\s*<span class="flow-cell is-warn"/);
+  assert.match(flowMarkup("tracing"), /data-thing="s1left">\s*<span class="flow-cell is-warn"/);
 });

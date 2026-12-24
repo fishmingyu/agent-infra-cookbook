@@ -125,9 +125,33 @@
 }
 /* The map starts at the column's left edge at every width, as the title over it does. */
 .runtime-map .engineering-art {
-  min-width: 600px;
+  min-width: 592px;
   max-width: 720px;
   margin-inline: 0;
+}
+/* Under 800px, where the column would show the wide map smaller than a wider window does, its words and tabs with it,
+   the map is drawn in one column, 400 wide (MAP_PHONE, engineering.mjs), and shown whole at the column's width, so
+   nothing of it scrolls out of view and no empty strip stands beside it, as one did at 768px. */
+.runtime-map.is-phone .engineering-art {
+  min-width: 0;
+  max-width: none;
+}
+/* At 460px and less it takes the window's width, out over the column's 22px gutters (styles.css), so it is shown at
+   0.83 of its size or more: every word on it is 11px or more and its tabs are 24px apart (PHONE_SIZE, engineering.mjs).
+   Its parts then stand at the column's edges, as the key and the sentence under it do, and its ground meets the
+   window's sides square. */
+@media (max-width: 460px) {
+  .runtime-map.is-phone > .engineering-viewport {
+    margin-inline: -22px;
+    border-radius: 0;
+  }
+  .runtime-map.is-phone > .engineering-viewport:focus-visible {
+    outline-offset: -2px;
+  }
+  .runtime-map.is-phone .e-region.is-ground {
+    rx: 0;
+    ry: 0;
+  }
 }
 /* The key under the map stands outside its scroll box, in the map's own drawing: its entries on equal columns, inset
    from the map's sides as far as the map's parts are. An entry the map does not draw now (no lesson completed, no
@@ -268,7 +292,7 @@
   color: var(--accent-ink);
 }
 /* What the chosen stage is about: its number, as its node on the axis shows it, and one sentence in ink, starting
-   where the map's key starts. */
+   where the map's key starts; under it, what the stage changes. */
 .map-stage-line {
   display: grid;
   margin: 0;
@@ -290,7 +314,25 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* The whole runtime's line opens on the ring the axis's last node holds, in the accent, as that node is reached. */
+.map-line-n.is-end {
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  box-shadow: inset 0 0 0 4px var(--paper);
+}
 .map-stage-line > p[aria-hidden="true"] { visibility: hidden; }
+/* Under the sentence, a row for each part the stage changes: the mark the map draws on that part, the part's name and
+   what changes in it. */
+.map-line-change {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.map-line-change > svg { margin-top: 3px; }
+.map-line-change > .map-key-icon { margin-top: 4px; }
+.map-line-change b { font-weight: 600; color: var(--ink); }
 /* A part or line the chosen stage brings fades in where it stands; one it does without fades out first. Nothing
    that stays is drawn again, so nothing moves. */
 .runtime-map .e-enter {
@@ -344,9 +386,9 @@
     display: none;
   }
 }
-/* On a phone the map scrolls sideways in its box; the key wraps on two columns under it, in the column, and the
-   sentence starts at the column's edge. */
-@media (max-width: 720px) {
+/* Where the map is drawn in one column, under 800px (MAP_PHONE, engineering.mjs), it stands whole in the column; the
+   key wraps on two columns under it, in the column, and the sentence starts at the column's edge. */
+@media (max-width: 799px) {
   .runtime-map > .map-key {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: none;

@@ -4,6 +4,7 @@ import test from "node:test";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -49,7 +50,7 @@ test("lessons with resources render their readings and diagrams", () => {
 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
-  assert.deepEqual(entries.map(([id]) => id), ["planning", "program", "teams", "handoffs", "self-edit", "isolation"]);
+  assert.deepEqual(entries.map(([id]) => id), ["program", "handoffs"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);
@@ -72,19 +73,25 @@ test("each animated mechanism uses the shared timeline, module marks and a focus
 });
 
 test("a plan refuses the comparison until the revised read passes its check", () => {
-  const initialCheck = lessonDiagramState("planning", 2).cells;
-  assert.equal(initialCheck["source-a"].coverage, 2 / 3);
-  assert.equal(initialCheck["source-b"].coverage, 1);
-  const refused = lessonDiagramState("planning", 3).cells;
-  assert.deepEqual([refused.compare.status, refused.compare.tone], ["Refused", "bad"]);
-  // A revision resets A and the comparison; B's verified read stands.
-  const revised = lessonDiagramState("planning", 4).cells;
-  assert.deepEqual([revised["source-a"].status, revised["source-a"].coverage], ["Pending", 0]);
-  assert.deepEqual(revised["source-b"], initialCheck["source-b"]);
-  assert.equal(revised.compare.status, "Waiting for Source A");
-  const passed = lessonDiagramState("planning", 5).cells;
-  assert.deepEqual([passed["source-a"].status, passed["source-a"].coverage, passed.compare.status], ["Verified", 1, "Ready"]);
-  assert.equal(finalFrame("planning").compare.detail, "$18,240 each");
+  // Plans & Verification plays its plan's steps as a flow figure: each step's state is the one cell of its row shown.
+  const plan = flowTimeline("plan-steps");
+  const at = (name, frame = Infinity) => {
+    const stage = flowStages("plan-steps").findIndex((each) => each.name === name);
+    return flowState("plan-steps", stage, Math.min(frame, plan.stages[stage].frames - 1)).things;
+  };
+  const state = (things, id) => ["Pending", "Failed", "Verified"].filter((name) => things[`${id}${name}`].show);
+  const read = at("Run the reads");
+  assert.deepEqual(["a", "b", "compare"].map((id) => state(read, id)), [["Failed"], ["Verified"], ["Pending"]]);
+  // The refusal runs nothing: every state stands as it was. A revision resets a and compare; b's verified read stands.
+  const refused = at("Refused");
+  assert.deepEqual(["a", "b", "compare"].map((id) => state(refused, id)), [["Failed"], ["Verified"], ["Pending"]]);
+  const revised = at("Revise");
+  assert.deepEqual(["a", "b", "compare"].map((id) => state(revised, id)), [["Pending"], ["Verified"], ["Pending"]]);
+  assert.deepEqual([revised.aPending.is, revised.comparePending.is, revised.bVerified.is], ["", "", ""]);
+  // Only a's state changes as it is reset: compare, refused, was pending already, so its cell is not marked new.
+  assert.deepEqual([at("Revise", 0).aPending.is, at("Revise", 0).comparePending.is], ["is-new", ""]);
+  const done = at("Compare");
+  assert.deepEqual(["a", "b", "compare"].map((id) => state(done, id)), [["Verified"], ["Verified"], ["Verified"]]);
 });
 
 test("one call at a time puts every call and result in Context; one program puts only its result there", () => {
@@ -105,36 +112,20 @@ test("one call at a time puts every call and result in Context; one program puts
   assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "l-sum").title, "$310 + $275 + $420 = $1,005");
   // The second way moves into place before its first row appears.
   assert.equal(lessonDiagramState("program", 10).hold > 0, true);
-});
-
-test("a message to an idle teammate waits in its mailbox for the run slot, then starts its next run", () => {
-  const frames = lessonDiagrams.teams.stages.flatMap(stage => stage.frames);
-  const at = words => lessonDiagramState("teams", frames.findIndex(frame => frame.caption.includes(words))).cells;
-  // One teammate at a time (max_running = 1): the drafter waits while the checker runs, and the checker waits while
-  // the drafter runs.
-  const added = at("so the drafter waits");
-  assert.deepEqual([added.checker.status, added.drafter.status], ["Running", "Waiting"]);
-  const refused = at("The Board refuses");
-  assert.deepEqual([refused.t3.status, refused["checker-refused"].tone], ["Pending", "bad"]);
-  const mail = at("waits in its mailbox");
-  assert.deepEqual([mail["checker-mail"].tone, mail["checker-note"].tone, mail.checker.status, mail.drafter.status],
-    ["active", "idle", "Waiting", "Running"]);
-  const woke = at("The checker’s second run first takes");
-  assert.deepEqual([woke["checker-mail"].tone, woke["checker-note"].tone, woke.checker.status, woke.drafter.status],
-    ["idle", "ok", "Running", "Idle"]);
-  // The second claim of T3 succeeds once T1 and T2 are completed; a task shows its owner, and no revision.
-  assert.deepEqual([at("its claim of T3 succeeds").t3.detail, at("claims **T1 and T2**").t1.detail],
-    ["checker", "drafter"]);
-  assert.ok(!/revision/.test(JSON.stringify(lessonDiagrams.teams)));
-  const end = finalFrame("teams");
-  assert.deepEqual(["t1", "t2", "t3"].map(id => [end[id].status, end[id].detail]),
-    [["Completed", "drafter"], ["Completed", "drafter"], ["Completed", "checker"]]);
-  assert.deepEqual([end.checker.status, end.drafter.status, end.lead.status], ["Stopped", "Stopped", "Answered"]);
-  assert.equal(lessonDiagrams.teams.cells.find(cell => cell.id === "t3").needs, "needs T1, T2");
-  // A teammate's status is one of the team's own: running, waiting, idle or stopped.
-  const statuses = new Set(frames.flatMap(frame => Object.entries(frame.changes)
-    .filter(([id]) => ["checker", "drafter"].includes(id)).map(([, change]) => change.status)));
-  assert.deepEqual([...statuses].sort(), ["Idle", "Running", "Stopped", "Waiting"]);
+  // Each frame marks the row its sentence adds, and only for that frame: "$420 enters Context" marks $420's row.
+  const frames = lessonDiagrams.program.stages.flatMap(stage => stage.frames);
+  const marked = position => Object.entries(lessonDiagramState("program", position).cells)
+    .filter(([id, cell]) => cell.tone === "ok" && !id.endsWith("requests")).map(([id]) => id);
+  const got = frames.findIndex(frame => frame.caption === "Tools reads them, and **$420 enters Context**.");
+  assert.deepEqual(marked(got), ["l-got-4"]);
+  assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "l-got-4").title, "$420");
+  for (let position = 0; position < frames.length - 1; position++) {
+    const [now, next] = [marked(position), marked(position + 1)];
+    assert.ok(now.length === 1 && !next.includes(now[0]), `${frames[position].caption}: ${now} then ${next}`);
+  }
+  assert.deepEqual(marked(frames.length - 1), []);
+  assert.match(readFileSync(new URL("../book/learn/lesson-diagrams.css", import.meta.url), "utf8"),
+    /:is\(\.program-row, \.program-call\)\[data-tone="ok"\] \{ background: var\(--ok-pale\); \}/);
 });
 
 test("a swarm's table and a handoff's role are requests drawn to scale", () => {

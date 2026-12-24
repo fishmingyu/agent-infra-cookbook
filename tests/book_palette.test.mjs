@@ -153,3 +153,18 @@ test("a film's part not yet recorded keeps its name at 4.5:1 on its stripes, in 
       assert.ok(contrast(set.ink, stripe) >= 4.5, `${theme} ${actor}: ${contrast(set.ink, stripe).toFixed(2)}`);
     }
 });
+
+test("a control on the soft fill changes under the pointer as plainly in dark as in light", () => {
+  // The dark theme's edge shade stood 8/255 over its fill, a hover a reader could barely see (round 10, item 10): the
+  // hover step is at least as wide in lightness as the light theme's, and the light theme's is its edge.
+  const step = (set) => Math.abs(oklch(set["stage-hover"]).l - oklch(set.stage).l);
+  assert.equal(light["stage-hover"], light["stage-edge"]);
+  assert.ok(step(dark) >= step(light), `${step(dark).toFixed(3)} in dark, ${step(light).toFixed(3)} in light`);
+  assert.ok(contrast(dark["stage-hover"], dark.stage) >= contrast(light["stage-hover"], light.stage));
+  // Every control on the soft fill steps by it, a step button among them.
+  for (const name of ["stage.css", "lesson-resources.css", "lead-ins.css"]) {
+    assert.doesNotMatch(read(name), /:hover[^{]*\{[^}]*background: var\(--stage-edge\)/, name);
+  }
+  assert.match(read("stage.css"),
+    /\.flow-transport :is\(\[data-tw="frame-back"\], \[data-tw="frame-next"\]\):hover:not\(:disabled\) \{\n {2}background: var\(--stage-hover\);/);
+});

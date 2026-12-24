@@ -375,22 +375,17 @@
   background: var(--accent); animation: so-caret-blink 1s steps(1, end) infinite;
 }
 .so-outside .so-tool-caret, .so-document-hidden .so-tool-caret { animation: none; }
-/* The run of examples/13_output.py, a row for each message as a film draws it: its role's chip, then what it says. */
-.so-run { max-width: none; margin: 16px 0 12px; }
-.so-run li {
-  display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 6px;
-  border-radius: var(--radius-sm);
-}
-.so-run code { font: 400 var(--text-xs) / 1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.so-lesson .so-run-result { color: var(--muted); font-size: var(--text-sm); }
-.so-lesson .so-run-result code { white-space: normal; overflow-wrap: anywhere; }
 .so-instant *, .so-instant *::before, .so-instant *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .so-figure *, .so-figure *::before, .so-figure *::after { transition: none !important; }
   .so-caret, .so-tool-caret { animation: none; }
 }
-/* The sentence under a section heading reads at the size every lesson's sentences do. */
-.so-intro-heading + p { font-size: var(--text-body); line-height: 1.55; }
+/* The sentences under a section heading read at the size every lesson's sentences do, the second paragraph of In
+   this cookbook as its first. */
+.so-intro-heading ~ p:not([class]) { font-size: var(--text-body); line-height: 1.55; }
+/* The runtime's own check is the page's main figure; Constrained decoding, the provider's way, follows it smaller,
+   as a picture beside the text rather than the lesson's film. */
+.so-decoding .so-figure { max-width: 760px; }
 /* In a narrow figure each candidate is a row: its token and status, then its probability on the same line, with the
    bar and the reason under them; the candidates stand one under another. */
 @container (max-width: 600px) {

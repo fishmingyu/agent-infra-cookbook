@@ -127,6 +127,9 @@
      the muted fill a track of tabs or a slider stands on. The dark theme sets its own. */
   --stage: #eef1f5;
   --stage-edge: #dde3ea;
+  /* A control on the soft fill, as a step button, a step darker under the pointer; the dark theme sets its own, a
+     step as plain as this one. */
+  --stage-hover: #dde3ea;
   --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.06);
   /* Motion: the tokens of figure-motion.mjs, for what a figure's stylesheet moves itself. A thing fades in or out in
      place, a measure grows and a seek settles over `grow`, and a transfer travels. */
@@ -193,5 +196,8 @@
   /* On the dark page the muted fill stands a step over the surface, as shadcn/ui's dark theme sets it. */
   --stage: #232a33;
   --stage-edge: #2b323b;
+  /* The edge's shade is too near the fill to show a pointer: the step over it changes the fill as much as the light
+     theme's does (tests/book_palette.test.mjs). */
+  --stage-hover: #313841;
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
 }

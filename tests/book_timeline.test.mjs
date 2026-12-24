@@ -12,8 +12,9 @@ const stages = [
 test("a lesson chooses its frame interval without changing the shared default", () => {
   assert.equal(timelinePlan(stages).frameMs, 900);
   assert.equal(timelinePlan(stages, { frameMs: 2100 }).frameMs, 2100);
-  assert.equal(flowTimeline("sessions").frameMs, 1800);
-  assert.equal(flowTimeline("safety").frameMs, 1300);
+  assert.equal(flowTimeline("durable").frameMs, 1800);
+  assert.equal(flowTimeline("sessions").frameMs, 2300);
+  assert.equal(flowTimeline("safety").frameMs, 1900);
 });
 
 test("single-frame navigation crosses chapter boundaries and stops at the ends", () => {
@@ -49,9 +50,12 @@ test("equal stage spacing preserves every frame even when chapter lengths differ
     assert.equal(timelineSeek(plan, -1), 0);
     assert.equal(timelineSeek(plan, plan.stages.length * 100), plan.end);
   }
+  // Sessions' stages hold 8, 2 and 3 frames: the first's eighth frame stands at 700/8, the second's at 150, and
+  // the last at 300.
   const plan = flowTimeline("sessions");
   assert.deepEqual(plan.offsets.map(frame => timelinePosition(plan, frame)), [0, 100, 200]);
-  assert.deepEqual([90, 99, 100, 166, 199, 200, 300].map(value => timelineSeek(plan, value)), [10, 11, 11, 13, 14, 14, 23]);
+  assert.equal(timelinePosition(plan, 7), 700 / 8);
+  assert.deepEqual([90, 99, 100, 166, 199, 200, 300].map(value => timelineSeek(plan, value)), [7, 8, 8, 9, 10, 10, 12]);
 });
 
 test("a press on a stage's dot lands on that stage's first frame, not the end of the stage before", () => {

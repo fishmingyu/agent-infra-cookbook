@@ -2,6 +2,7 @@
 // player that moves its cells, bars, cursor and transfers. On a time axis the clock is linear and equal units take
 // equal time, a share of the figure's own frame.
 import { LANDS, MOTION, motionRunner } from "./figure-motion.mjs";
+import { eased, nameOut } from "./flow-motion.mjs";
 
 export { MOTION };
 export const FRAME_MS = 1850;
@@ -907,6 +908,42 @@ export function flight(points, bounds, zoom) {
   ] };
 }
 
+// Where a pill that goes along `points` stands at the share `t` of its flight, as `flight` moves it: where it opens
+// until OPENS, then along its way on the keyframes' easings, each leg in time as it is long, and where it lands from
+// LANDS.
+export function flightPoint(points, t) {
+  const legs = points.slice(1).map(([px, py], i) => Math.hypot(px - points[i][0], py - points[i][1]));
+  const total = legs.reduce((sum, leg) => sum + leg, 0) || 1;
+  const shares = [0, ...legs.map((_, i) => legs.slice(0, i + 1).reduce((sum, leg) => sum + leg, 0) / total)];
+  const u = Math.max(0, Math.min(1, (t - OPENS) / (LANDS - OPENS)));
+  // A way with corners eases in over its first leg and out over its last, at one speed between; one with none eases
+  // in and out over its whole length.
+  const corners = shares.slice(1, -1).filter(share => share > 0.01 && share < 0.99);
+  const marks = [0, ...corners, 1];
+  const leg = Math.max(0, marks.findIndex((end, i) => i > 0 && u <= end + 1e-9) - 1);
+  const [start, end] = [marks[leg], marks[leg + 1]];
+  const curve = marks.length === 2 ? MOTION.flightEase : leg === 0 ? "cubic-bezier(0.42, 0, 1, 1)"
+    : leg === marks.length - 2 ? "cubic-bezier(0, 0, 0.58, 1)" : "cubic-bezier(0, 0, 1, 1)";
+  const share = start + (end - start) * eased(curve, end > start ? (u - start) / (end - start) : 1);
+  const i = Math.max(0, shares.findIndex((at, n) => n > 0 && share <= at + 1e-9) - 1);
+  const part = shares[i + 1] > shares[i] ? (share - shares[i]) / (shares[i + 1] - shares[i]) : 1;
+  const [[ax, ay], [bx, by]] = [points[i], points[i + 1] ?? points[i]];
+  return [ax + (bx - ax) * part, ay + (by - ay) * part];
+}
+
+// When a pill on its way along `points`, of `size`, from `depart` for `travel`, first meets `box` and last leaves it,
+// in the frame's time, or null where it never meets it or still meets it where it lands.
+export function crossing(points, { size, depart, travel }, box) {
+  let first = null, last = null;
+  for (let n = 0; n <= 100; n++) {
+    const pill = boxAt(flightPoint(points, n / 100), size);
+    if (!(pill.left < box.right && box.left < pill.right && pill.top < box.bottom && box.top < pill.bottom)) continue;
+    first ??= n / 100;
+    last = n / 100;
+  }
+  return first === null || last === 1 ? null : [depart + first * travel, depart + Math.min(1, last + 0.01) * travel];
+}
+
 const clipTo = elapsed => `inset(0 ${(1 - elapsed) * 100}% 0 0)`;
 
 // Three pills of a made-up scene, as planTransfer takes them: three places side by side, each of three cells with two
@@ -1029,6 +1066,17 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
       if (box?.width) lines.push({ box, cell, node: chip, id: idOf(chip, chipIds), chip: true });
     }
     return lines;
+  }
+
+  // The names a pill may cross on its way, each as wide as its words: a part's, as Context's, and a row's role, in the
+  // page as it stands now. One pinned to the view's edge while the view glides moves under the pill, and is left out.
+  function crossable(ahead) {
+    return [...scene.querySelectorAll(".diagram-name, .player-chip")]
+      .filter(node => !overlay.contains(node) && !node.closest(".figure-ghost") && shown(node) && !ahead(node))
+      .map(node => {
+        const box = (node.querySelector(":scope > .diagram-label") ?? node).getBoundingClientRect();
+        return { node, box: { left: box.left + 1, top: box.top + 1, right: box.right - 1, bottom: box.bottom - 1 } };
+      }).filter(({ box }) => box.right > box.left && box.bottom > box.top);
   }
 
   // The scene's hairlines and dividers, in page pixels, where `ahead` puts them: each side of an element that draws a
@@ -1238,6 +1286,9 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
     const lines = tokens.length ? wordLines() : [];
     const shifts = new Map();
     const ahead = node => shifts.get(node) ?? shifts.set(node, glide.shift(node)).get(node);
+    // The names a pill may cross on its way, as it is measured, and when that was (crossable).
+    const names = tokens.length ? crossable(ahead) : [];
+    const began = document.timeline.currentTime;
     const seams = tokens.length ? hairlines(ahead) : [];
     const scrolled = glide.scrolled();
     const ways = plan.transfers.map((move, index) =>
@@ -1261,12 +1312,24 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
       planning = 0;
       // What shows of the scene is read for every pill before any is set on its way, so the page lays itself out once;
       // each is planned off the spots where those planned before it rest, while it opens and while it lands.
-      const views = ways.map((_, index) => glide.view(index, scrolled)), pills = [];
+      const views = ways.map((_, index) => glide.view(index, scrolled)), pills = [], crossed = new Map();
       ways.forEach((way, index) => {
         const points = wayOf(viewed(pills.length ? { ...way, pills: [...pills] } : way, views[index]));
         fly(tokens[index], flights[index], points, way.bounds, zoom);
         pills.push(...restsOf(points, way));
+        for (const { node, box } of names) {
+          const pass = crossing(points, way, box);
+          if (pass) crossed.set(node, [...crossed.get(node) ?? [], pass]);
+        }
       });
+      // A name a pill crosses fades out as the pill reaches it and back once it has left, as in a flow figure
+      // (flow-motion.mjs `clearNames`), by its own filter, on the frame's clock, which started before this plan.
+      const late = document.timeline.currentTime - began;
+      for (const [node, passes] of crossed) {
+        const out = nameOut(passes);
+        animate(node, out.frames.map(([offset, shows]) => ({ filter: shows ? "opacity(1)" : "opacity(0)", offset })),
+          out.duration, { delay: out.delay - late, easing: "linear" });
+      }
     }));
 
     // The old words of every cell are laid over its new ones together, once each cell has been read (together).

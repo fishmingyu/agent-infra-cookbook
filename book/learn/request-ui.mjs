@@ -1,6 +1,6 @@
-import { fieldBreaks, hangingLines, highlightJSON } from "./highlight.mjs";
-import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped, problemShown }
-  from "./request-model.mjs";
+import { fieldBreaks, hangStyle, hangingLines, highlightJSON } from "./highlight.mjs";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped, problemShown,
+  jsonLines, FIELD_MARKS } from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 import { watchEdges } from "./edges.mjs";
 import { mountHints } from "./hints.mjs";
@@ -99,7 +99,10 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       $("raw").insertAdjacentHTML("beforeend", hangingLines(event.text, (line) => fieldBreaks(highlightJSON(line))));
     } else if (event.type === "raw") {
       raw = event.text;
-      try { const data = JSON.parse(raw); $("raw").innerHTML = hangingLines(JSON.stringify(data, null, 2)); project(data); renderResult(); }
+      // The lines of the three fields the lesson's table names are marked (`.rq-named`), each field's first line
+      // (`.rq-starts`) set apart from the field over it and named at its right (`data-mark`: the reply, why it
+      // stopped, token counts), as wrapping lines that hang.
+      try { const data = JSON.parse(raw); $("raw").innerHTML = rawLines(data); project(data); renderResult(); }
       catch (error) { $("raw").textContent = raw; if (error instanceof SyntaxError) return; throw error; }
       addEvent("body", `${raw.length} characters received`);
     } else if (event.type === "http") {
@@ -108,6 +111,9 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     } else if (event.type === "error") throw new Error(event.message);
     else if (event.type === "done") { if (providerError) throw new Error(providerError); status("Complete", "success"); addEvent("done", "Request finished. No history saved."); }
   }
+  const rawLines = (data) => jsonLines(data).map(({ text, named, starts, field }) => `<span class="code-hang${
+    named ? " rq-named" : ""}${starts ? " rq-starts" : ""}"${starts ? ` data-mark="${FIELD_MARKS[field]}"` : ""}${
+    hangStyle(text)}>${highlightJSON(text) || " "}</span>`).join("");
   function project(data) {
     if (data.error) { providerError = data.error.message || JSON.stringify(data.error); return; }
     acceptResponse(result, data);
@@ -181,9 +187,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   });
   syncForm(); themeLabel(); preview();
   // The page opens on the starting request already sent and answered: the scripted model's events for it, read at
-  // once, each timed at the scripted model's own pace. Nothing leaves the page, Elapsed waits for a Send, and the
-  // lesson counts as begun only when the reader sends (onSend).
+  // once, each timed at the scripted model's own pace, which Elapsed shows too, as Events does. Nothing leaves the
+  // page, and the lesson counts as begun only when the reader sends (onSend). It opens on the raw request and the raw
+  // response (request.html), the two JSON bodies the lesson is about.
   for (const [wait, item] of scriptedEvents(requestBody(state))) { paced = (paced ?? 0) + wait; consume(item); }
+  $("elapsed").textContent = `${((paced ?? 0) / 1000).toFixed(2)} s`;
   paced = null; renderResult(); preview();
   // Side by side, each column's view scrolls under its tabs on its own, and fades the edge it holds more past.
   const releaseEdges = [...root.querySelectorAll(".rq-workbench [role=tabpanel]")].map((panel) => watchEdges(panel));

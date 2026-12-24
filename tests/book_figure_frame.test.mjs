@@ -5,7 +5,7 @@ import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup } from "../book/learn/lesson-diagrams.mjs";
 
 test("a played figure's head holds its title alone, and the step's sentence stands at its foot", () => {
-  for (const figure of [flowMarkup("coordination"), lessonDiagramMarkup("planning")]) {
+  for (const figure of [flowMarkup("coordination"), lessonDiagramMarkup("handoffs")]) {
     const head = figure.match(/<header class="tw-head[^"]*">([\s\S]*?)<\/header>/)[1];
     assert.match(head, /^<h2[^>]*>[^<]+<\/h2>$/);
     assert.ok(!figure.includes("data-flow-number"));
@@ -29,7 +29,7 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   // A wrapped explanation carries one focus (DESIGN.md); the sentence's marked word must not be set back to 400.
   assert.match(css, /\.flow-step-said strong \{ font-weight: 600; \}/);
   assert.ok(!/flow-step-said strong \{[^}]*font-weight: 400/.test(css));
-  const foot = lessonDiagramMarkup("planning").match(/<div class="flow-foot[^"]*">([\s\S]*?)<\/div><\/div><\/div>/)[1];
+  const foot = lessonDiagramMarkup("handoffs").match(/<div class="flow-foot[^"]*">([\s\S]*?)<\/div><\/div><\/div>/)[1];
   assert.match(foot, /<strong>[^<]+<\/strong>/);
   // Stacking is decided where the track is measured, and styled once.
   const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
@@ -51,7 +51,7 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   // Where the track is narrower than the name, the name reaches left under the buttons, up to the footer's width.
   assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*max-width: 100cqw/);
   assert.match(css, /\.flow-timeline \{[^}]*container-type: inline-size/);
-  assert.match(lessonDiagramMarkup("planning"), /<p class="flow-stage-now" aria-hidden="true">[^<]+<\/p><\/div>/);
+  assert.match(lessonDiagramMarkup("handoffs"), /<p class="flow-stage-now" aria-hidden="true">[^<]+<\/p><\/div>/);
   // Where the numbers stand alone, the current name starts under its own number, held inside the track, never centered
   // under a number that is not current.
   assert.match(timeline, /now\.style\.left = `\$\{Math\.min\(Math\.max\(at, 0\), track\.clientWidth - now\.offsetWidth\)\}px`/);
@@ -81,10 +81,10 @@ test("a figure with a subtitle takes its title out of its card, as a heading wit
   const flow = flowMarkup("approvals");
   assert.ok(flow.startsWith('<div class="figure-block"><div class="lead-heading figure-heading"><h2>'));
   assert.ok(flow.includes("has-outside-title") && !flow.includes('class="tw-head'));
-  const diagram = lessonDiagrams.planning;
+  const diagram = lessonDiagrams.handoffs;
   diagram.subtitle = "What each source adds";
   try {
-    const markup = lessonDiagramMarkup("planning");
+    const markup = lessonDiagramMarkup("handoffs");
     assert.ok(markup.startsWith('<div class="figure-block">') && markup.includes("<p>What each source adds</p>"));
     assert.ok(!markup.includes('class="tw-head'));
   } finally {

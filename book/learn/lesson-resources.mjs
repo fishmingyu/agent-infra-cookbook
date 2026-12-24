@@ -5,7 +5,7 @@ import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
-import { mountSketches, sketchMarkup } from "./sketches.mjs";
+import { sketchMarkup } from "./sketches.mjs";
 import { emphasis, plain } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
@@ -210,8 +210,10 @@ function resource(block, id, share = 0) {
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
         : lessonDiagramMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // The lesson's parts, with the state each holds, played as a flow figure, and a note under it as a diagram has.
+    // A lesson that plays two names its other by `figure`, as Plans & Verification names its plan's steps.
     case "flow":
-      return flowMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
+      return flowMarkup(block.figure ?? id)
+        + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
@@ -228,7 +230,7 @@ function resource(block, id, share = 0) {
 }
 
 // A lesson's resources stand in its figure's place, in their order. A block with `"place": "end"` stands at the
-// lesson's end instead, after its idea to keep, as Isolation Levels' key does (`lessonResourcesMarkup(lesson, "end")`).
+// lesson's end instead, after its idea to keep (`lessonResourcesMarkup(lesson, "end")`).
 export function lessonResourcesMarkup(lesson, place = null) {
   // A list of terms just before or after a table lines its meanings up with the table's values.
   const blocks = lesson.resources.filter((block) => (block.place ?? null) === place);
@@ -240,12 +242,12 @@ export function lessonResourcesMarkup(lesson, place = null) {
 
 export function mountLessonResources(root, id) {
   const primary = root.querySelector(".lesson-resources");
-  // A lesson may play a diagram and a flow, as Plans & Verification plays its plan, then plan mode: each runs alone.
+  // A lesson may play a diagram and a flow, or two flows, as Plans & Verification plays its plan's steps, then plan
+  // mode: each runs alone, under the name it was drawn with.
   const diagram = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
-  const flow = primary.querySelector(".flow") ? mountFlow(primary, id) : null;
+  const flows = [...primary.querySelectorAll(".flow")].map((figure) => mountFlow(figure, figure.dataset.flow));
   let replayed = null;
-  mountSearchDemo(primary);
-  const sketches = mountSketches(primary);
+  const search = mountSearchDemo(primary);
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;
@@ -265,5 +267,5 @@ export function mountLessonResources(root, id) {
     if (open) mountPlayer(trace);
     else stopPlayer();
   });
-  return () => { diagram?.(); flow?.(); replayed?.(); sketches(); };
+  return () => { diagram?.(); flows.forEach((release) => release?.()); replayed?.(); search(); };
 }

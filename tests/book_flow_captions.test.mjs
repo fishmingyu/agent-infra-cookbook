@@ -6,7 +6,10 @@ import { flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 // Structured Output's page draws figures of its own (structured-output.mjs); its older flow is registered, not shown.
-const SHOWN = course.lessons.map((lesson) => lesson.id).filter((id) => hasFlow(id) && id !== "output");
+// A lesson may play a second flow, named by its block's `figure`, as Plans & Verification plays its plan's steps.
+const SHOWN = course.lessons.flatMap((lesson) => [lesson.id, ...(lesson.resources ?? [])
+  .flatMap((block) => block.kind === "flow" && block.figure ? [block.figure] : [])])
+  .filter((id) => hasFlow(id) && id !== "output");
 
 // A frame with no sentence of its own keeps the one before it, so a reader who steps would see the picture move and
 // read the same words again. A frame where something sets off says what is happening; the frame where its effect

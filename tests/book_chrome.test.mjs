@@ -37,6 +37,7 @@ test("every tab list in the book is one: its role, one Tab stop, and the helper'
     request: learn("request.html"),
     code: codeCardMarkup({ id: "loop", example: "uv run python -m examples.04_agent_loop --offline",
       snippets: [{ file: "agent/loop.py", name: "run", line: 1, text: "def run():\n    return 1" }] }),
+    output: flowMarkup("output"),
     hooks: flowMarkup("hooks"),
     mcp: flowMarkup("mcp"),
   };
@@ -49,12 +50,11 @@ test("every tab list in the book is one: its role, one Tab stop, and the helper'
       assert.equal((list.match(/tabindex="-1"/g) ?? []).length, tabs.length - 1, name);
     }
   }
-  // A figure of places is a tab list over its stage, the panel the chosen place labels. Where the panel scrolls, as on
-  // a phone, it is a stop by that name too (`data-scroll-name=""`, edges.mjs), whose arrows scroll it.
-  for (const id of ["hooks", "mcp"]) {
-    const figure = lists[id];
-    assert.match(figure, new RegExp(`role="tabpanel" id="flow-panel-${id}" data-scroll-name=""\\s+aria-labelledby="flow-tab-${id}-0"`));
-    assert.ok(!figure.includes('aria-current="step"'), id);
+  // No flow figure is a figure of places now: Structured Output, Hooks and MCP play on a timeline, so none has a tab
+  // list, and each stage is a stop named for its figure (`data-scroll-name`, edges.mjs), whose arrows scroll it.
+  for (const id of ["output", "hooks", "mcp"]) {
+    assert.doesNotMatch(lists[id], /role="tablist"|role="tabpanel"/, id);
+    assert.match(lists[id], /<div class="flow-viewport" data-scroll-name="[^"]+">/, id);
   }
   // A flow's arrow keys step the figure, or change its place, from anywhere in it but its stage, which they scroll
   // (R9-01, safety and tools: on a phone they stepped the figure and the stage could not be scrolled by the keyboard).
@@ -96,7 +96,7 @@ test("every played figure has the one transport: lesson diagrams, flow figures, 
     film: playerMarkup("messages"),
     output: structuredOutputMarkup(),
     flow: flowMarkup("approvals"),
-    places: flowMarkup("hooks"),
+    places: flowMarkup("output"),
   };
   for (const [name, markup] of Object.entries(figures)) {
     assert.ok(markup.includes('data-tw="frame-back"') && markup.includes('data-tw="frame-next"'), name);
@@ -222,7 +222,13 @@ test("the phone's sidebar is inert while closed, search keeps its place and its 
   const css = learn("styles.css");
   assert.match(css, /#search-dialog \{[^}]*margin-block: 12dvh auto;/);
   assert.match(css, /\.search-field:focus-within \{[^}]*box-shadow:/);
-  assert.match(css, /\.brand > span:not\(\.brand-mark\) \{ display: none; \}/);
+  // The foot names the keys only where there is a keyboard to press them: a reader who only touches the screen sees
+  // no "esc to close", and closes search with the close button at its head.
+  assert.match(app, /Search the learning path <span class="search-keys"\n\s+><kbd>esc<\/kbd> to close<\/span>/);
+  assert.match(css, /@media \(hover: none\) and \(pointer: coarse\) \{\n {2}\.search-keys \{ display: none; \}\n\}/);
+  assert.ok(app.includes('data-action="close-search" aria-label="Close search"'));
+  assert.match(css, /\.topbar:has\(\.lesson-crumbs\) \.brand-name \{ display: none; \}/);
+  assert.ok(app.includes('<span class="brand-name">The Agent Lab'));
 });
 
 test("no box round a stop in the header clips, so the crumbs' path keeps its whole ring, and only the stage clips its name", () => {

@@ -140,7 +140,7 @@ test("the figure steps the fix Kim discards, then the one she commits", () => {
   assert.ok(!opening.figure && !opening.note);
   assert.deepEqual(flowStages("layers").map((stage) => stage.name), ["Edit", "Discard", "Edit again", "Commit"]);
   const end = (name) => frames.filter((state) => state.stage === name).at(-1);
-  assert.equal(end("Discard").caption, "It deletes Lena’s 310. Kim discards it, and the copy is dropped.");
+  assert.equal(end("Discard").caption, "The diff removes Lena’s 310, so Kim discards it: the copy is dropped.");
   assert.ok(example.includes('print(f"discarded: {\', \'.join(overlay.discard())}")'));
   // The second copy changes the total line alone, and the commit puts it in the workspace.
   assert.equal(said("v5"), `5 ${RUNS[1].edit.new_text.trim()}`);

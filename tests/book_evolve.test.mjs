@@ -71,7 +71,7 @@ test("the page says what is evolved and how it is scored before anything is evol
   assert.match(rule.text, /\*\*first fit\*\*/);
   assert.match(captions[0], /first fit/);
   // The score is the bound over the uploads, never the other way: the seed's 388 over 420 is the archive's first
-  // 92.4%, and c5's 388 over 416 the specimen's 93.3%.
+  // 92.4%, as the specimen says it.
   const cells = [...task.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th><td[^>]*><span>([^<]+)<\/span><\/td><td[^>]*><span>([^<]+)<\/span>/g)]
     .map((match) => match.slice(1));
   const [[, bound], [seed, uploads, score]] = cells;
@@ -79,11 +79,18 @@ test("the page says what is evolved and how it is scored before anything is evol
   assert.equal(score, `${bound} ÷ ${uploads} = ${share(bound, uploads)}`);
   assert.equal(run[0].metrics.best[0], `c0 · ${share(bound, uploads)}`);
   assert.deepEqual([EVOLVE_RUN.bound, sum(EVOLVE_RUN.seed.uploads)], [Number(bound), Number(uploads)]);
+  // Its points say what a request reads and what the search does with any reply; the diff is the first the figure
+  // plays, the seed's score line made best fit for c1, the rule the note names, so the page shows no candidate the
+  // reader has not met; c1's count and score the figure gives, not the page before it.
   const specimen = block("specimen").parts.flatMap((part) => part.lines ?? []).map(plain).join(" ");
-  const [, used, over, best] = specimen.match(/counts (\d+) uploads for a bound of (\d+): ([\d.]+%)/);
-  assert.equal(over, bound);
-  assert.equal(best, share(over, used));
-  assert.equal(Number(used), sum(candidate("c5").uploads));
+  assert.match(specimen, /its score is the bound ÷ that count/);
+  assert.doesNotMatch(specimen, /\d%|\b(c[1-9]\d?)\b|\d+ uploads/);
+  const [reply] = block("specimen").parts;
+  assert.equal(reply.code, `<<<<<<< SEARCH\n${EVOLVE_RUN.block.at(-1)}\n=======\n    return ${candidate("c1").rule}\n`
+    + ">>>>>>> REPLACE");
+  assert.match(reply.label, /makes c1 from the seed/);
+  assert.doesNotMatch(reply.label, /\bc[2-9]\b|c10/);
+  assert.match(rule.note, new RegExp(`\`${candidate("c1").rule}\``));
   // One problem: the page keeps to the scans, and MAP-Elites' route past a wall stays in its own example.
   assert.ok(!JSON.stringify(lesson.resources).includes("mail room"));
   assert.ok(lesson.moreExamples.some((item) => item.example.endsWith("examples.71_map_elites")));
@@ -98,7 +105,7 @@ test("the page says what is evolved and how it is scored before anything is evol
   const [named, kept] = block("specimen").text;
   assert.match(named,
     /^Each model request proposes one \*\*candidate\*\*: its parent’s program with one diff to the evolve block\. Candidates are named c1, c2, … in order, and the code calls each a child\.$/);
-  assert.match(kept, new RegExp(String.raw`^The \*\*archive\*\* keeps every candidate the grader kept, and the `
+  assert.match(kept, new RegExp(String.raw`^The \*\*archive\*\* keeps every candidate that passed the grader, and the `
     + String.raw`\*\*lineage\*\* file lists every candidate, kept or refused\.`));
   assert.ok(lessonResourcesMarkup(lesson).includes(`<p>${emphasis(kept)}</p>`));
   // The hardened grader hides the search's records, which the page names as the lineage glossed there, and the token
@@ -135,7 +142,11 @@ test("the figure draws the search's parts where the code has them, and every num
     EVOLVE_RUN.heldOut.score, EVOLVE_RUN.heldOut.seed, EVOLVE_RUN.seed.score,
     ...EVOLVE_RUN.candidates.flatMap((each) => [each.score, each.uploads && sum(each.uploads),
       ...numbers(`${each.rule} ${each.refused ?? ""}`)]),
-    ...numbers(`${EVOLVE_RUN.exploit.does} ${EVOLVE_RUN.exploit.refused}`)].filter(Boolean).map(String));
+    ...numbers(`${EVOLVE_RUN.exploit.does} ${EVOLVE_RUN.exploit.refused} ${EVOLVE_RUN.exploit.tolerance}`)]
+    .filter(Boolean).map(String));
+  // The loose grader's room over 10 MB, which the sentence on x1 names, is the example's.
+  const example = readFileSync(new URL("../examples/62_evolve_program.py", import.meta.url), "utf8");
+  assert.ok(example.includes(`if max(loads.values()) > float(CAPACITY) + ${EVOLVE_RUN.exploit.tolerance}:`));
   for (const caption of captions)
     for (const [number] of caption.replace(/\b[cx]\d+\b/g, "").matchAll(/\d+(?:\.\d+)?%?/g))
       assert.ok(facts.has(number), `${number} in "${caption}"`);
@@ -176,6 +187,15 @@ test("each candidate is proposed, run on the smoke test and the search split, gr
   const refused = run.findIndex((state) => state.caption.startsWith("The smoke test refuses c3"));
   assert.ok(lit(run[refused], "program", "printed") && !lit(run[refused], "keep"));
   assert.ok(run[refused].things.smoke.show && !run[refused].things.split.show);
+  // A step that keeps a row shows the count and the row, not the run's splits: on a phone the splits stand in the
+  // Sandbox, too far above the Archive's rows for one screen to hold both, and the page goes to the rows. The held-out
+  // set, which stands there too, is what its step is about, so the page goes up to it with the count under it.
+  for (let n = 1; n < run.length; n++) {
+    const added = rows(run[n]).filter((key) => !rows(run[n - 1]).includes(key));
+    if (added.length) assert.ok(!["smoke", "split", "held"].some((key) => run[n].things[key].show), captions[n]);
+  }
+  const heldOut = run.find((state) => state.things.held.show);
+  assert.deepEqual(heldOut.about, ["held"]);
   assert.equal(faceAt(run[refused], "result").text, `refusedat ${candidate("c3").refused}`);
   // The archive's rows are the candidates it kept, in the order kept: each with its score and what its rule does.
   for (const id of rows(run.at(-1))) {
@@ -256,9 +276,11 @@ test("the winner is checked on held-out instances only after the search, and the
   const held = run.findIndex((state) => state.things.held.show);
   assert.ok(held > run.findIndex((state) => state.metrics.best[0] === "c5 · 93.3%"));
   const { instances, winner, score, seed } = EVOLVE_RUN.heldOut;
-  assert.equal(faceAt(run[held], "result").text, `held-out${instances} instances the search never saw${score}`);
+  // The row names both scores the sentence compares: the winner's and the seed's on the same instances.
+  assert.equal(faceAt(run[held], "result").text,
+    `held-out${instances} instances the search never saw${winner} ${score} · seed ${seed}`);
   assert.equal(captions[held],
-    `On ${instances} held-out instances, ${winner} scores ${score} against the seed’s ${seed}.`);
+    `On ${instances} instances the search never saw, ${winner} scores ${score}, the seed ${seed}.`);
   // The exploit the loose grader would accept is refused by the hardened one, with the load the example prints.
   const caught = run.at(-1);
   assert.equal(faceAt(caught, "result").text, `refusedat ${EVOLVE_RUN.exploit.refused}`);

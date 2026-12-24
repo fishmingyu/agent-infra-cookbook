@@ -814,7 +814,7 @@ def test_commands_example_bounds_output_and_time_and_keeps_the_token_from_comman
     # The example sets these for the host; monkeypatch puts the test's environment back afterwards.
     monkeypatch.setenv("REPORT_YEAR", "")
     monkeypatch.setenv("REPORT_API_TOKEN", "")
-    runpy.run_module("examples.68_commands", run_name="__main__")
+    example = runpy.run_module("examples.68_commands", run_name="__main__")
     out = capsys.readouterr().out
     calls = out.split("[tool] run_command ")[1:]
     assert len(calls) == 6
@@ -837,6 +837,13 @@ def test_commands_example_bounds_output_and_time_and_keeps_the_token_from_comman
     assert re.search(r"exit code 0, timed out: no\n.*Ran 1 test in 2\.\d+s · OK", passed, re.S)
     # The host's year reaches the command; its token does not.
     assert "it ends: year=2026 token=unset" in variables
+    # The answer says what came back of the slow test's second run: it passed here, and on a machine too loaded for
+    # even 5 seconds the answer says it timed out.
+    assert "The slow test passes with 5 seconds, and the token is not visible to commands." in out.split("answer: ")[1]
+    results = [{"role": "tool", "content": json.dumps({"exit_code": 0, "timed_out": False})}] * 6
+    results[4] = {"role": "tool", "content": json.dumps({"exit_code": None, "timed_out": True})}
+    answer = json.loads(example["model"](results))["choices"][0]["message"]["content"]
+    assert "The slow test times out even with 5 seconds," in answer
 
 
 def test_agent_swarm_example_runs_three_clerks_at_a_time_and_keeps_item_order(capsys):
@@ -1240,12 +1247,19 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
     assert program[at[0] - 1] == '# EVOLVE-BLOCK-START' and program[at[-1] + 1] == '# EVOLVE-BLOCK-END'
     captions = ' '.join(book['captions'])
     specimen = next(block for block in lesson['resources'] if block['kind'] == 'specimen')
-    c5 = next(each for each in run['candidates'] if each['id'] == 'c5')
-    assert f"**{sum(c5['uploads'])} uploads** for a bound of {lower}" in ' '.join(specimen['parts'][-1]['lines'])
+    c1 = next(each for each in run['candidates'] if each['id'] == 'c1')
+    # The specimen's diff is c1's, made from the seed's score line, the first the figure plays; its points are the
+    # search's for any candidate, and leave c1's count to the figure.
+    assert specimen['parts'][0]['code'] == (f"<<<<<<< SEARCH\n{run['block'][-1]}\n=======\n"
+                                            f"    return {c1['rule']}\n>>>>>>> REPLACE")
+    from agent.ext.improve.evolve import apply_diff
+    made = apply_diff(example.PROGRAM, specimen['parts'][0]['code'])
+    assert c1['from'] == 'c0' and example.RULE.search(made).group(1) == c1['rule']
+    assert not re.search(r"\d%|\d+ uploads", ' '.join(specimen['parts'][-1]['lines']))
     winner, held, seed_held = re.search(r"Held-out, (\d+) instances .*: winner (c\d+) \(.*\) ([\d.]+%), seed ([\d.]+%)",
                                         '\n'.join(lines)).groups()[1:]
     assert run['heldOut'] == {'instances': len(example.HELD_OUT), 'winner': winner, 'score': held, 'seed': seed_held}
-    assert f"{held} against the seed’s {seed_held}" in captions
+    assert f"instances the search never saw, {winner} scores {held}, the seed {seed_held}" in captions
     # The two exploits: what the loose grader scores, and the refusal of the hardened one.
     table = next(block for block in lesson['resources'] if block.get('title', '').startswith('A loose grader'))
     rows = {name.split(':')[0]: (loose, hardened) for name, loose, hardened in table['rows']}
@@ -1307,37 +1321,34 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
         'Archive: 7 versions; 6 children kept, 3 refused: c3, c5, c9',
         'Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)',
         "Lineage: 9 children, each with its parent and diff; the grader's files unchanged: True"]
-    # An Agent That Edits Itself plays this run: its film's generations, and its tree's versions and last frames.
+    # An Agent That Edits Itself plays this run: its film's generations, and its figure's candidates, rounds and best.
     book = book_data(
         'import { GENERATIONS } from "./book/learn/film-self-edit.mjs"; '
-        'import { lessonDiagrams } from "./book/learn/lesson-diagram-content.mjs"; '
-        'const spec = lessonDiagrams["self-edit"]; '
-        'console.log(JSON.stringify({ generations: GENERATIONS, cells: spec.cells, '
-        'lineage: spec.stages.at(-1).frames.map((frame) => [frame.caption, frame.links ?? []]), links: spec.links }))')
+        'import { SELF_EDIT_RUN } from "./book/learn/flow.mjs"; '
+        'console.log(JSON.stringify({ generations: GENERATIONS, run: SELF_EDIT_RUN }))')
     if book is None:
         return
     spent = [int(line.split()[1].rstrip(';').replace(',', '')) for line in lines if line.startswith('  spent ')]
     assert [generation['spent'] for generation in book['generations']] == spent
-    printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*?): (?:kept, (\d+)/10|refused.*)", line).groups()
+    printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*?): (kept, \d+/10|refused.*)", line).groups()
                for line in lines if re.match(r"  c\d+ +from ", line)]
     drawn = [child for generation in book['generations'] for child in generation['children']]
-    detail = {cell['id']: cell['detail'] for cell in book['cells']}
-    for child, (id, parent, tokens, did, kept) in zip(drawn, printed, strict=True):
+    for child, (id, parent, tokens, did, verdict) in zip(drawn, printed, strict=True):
+        kept = re.fullmatch(r"kept, (\d+)/10", verdict)
         assert (child['id'], child['from'], child['tokens'], child.get('kept')) == (
-            id, parent, int(tokens), kept and int(kept)), id
-        if kept:
-            assert detail[id] == did, id
-    # The archive's count, and the best version's line back to the seed, which the last frame marks and names.
-    versions = re.search(r"Archive: (\d+) versions", lines[-3]).group(1)
-    assert f"**{versions} versions**" in book['lineage'][0][0]
+            id, parent, int(tokens), kept and int(kept.group(1))), id
+    shown = book['run']['candidates']
+    assert [(each['id'], each['from'], each['tokens'], each['does'], each['verdict']) for each in shown] == [
+        (id, parent, int(tokens), did, verdict) for id, parent, tokens, did, verdict in printed]
+    # Each round's tokens are what the example spent in it.
+    assert [sum(each['tokens'] for each in shown if each['round'] == n) for n in (1, 2, 3)] == spent
+    # The archive's count, and the best version's line back to the seed, which the last frame marks.
+    assert book['run']['archive'] == int(re.search(r"Archive: (\d+) versions", lines[-3]).group(1))
     best, line = re.fullmatch(r"Best: (c\d+), 10/10: (.*)", lines[-2]).groups()
-    caption, links = book['lineage'][-1]
-    path = [book['links'][n] for n in links]
-    # Every version that reads all ten is named, and the first of them is the one the example reports as best.
-    tied = [id for id, _, _, _, kept in printed if kept == '10']
-    assert tied[0] == best
-    assert caption.startswith(f"{' and '.join(tied)} both read **all 10 lines** right; {best} came first")
-    assert [path[0][0], *(to for _, to in path)] == re.findall(r"c\d+", line)
+    assert book['run']['best'] == re.findall(r"c\d+", line) and book['run']['best'][-1] == best
+    # Every version that reads all ten is in the figure, and the first of them is the one the example reports as best.
+    tied = [id for id, _, _, _, verdict in printed if verdict == 'kept, 10/10']
+    assert tied[0] == best and [each['id'] for each in shown if each['verdict'] == 'kept, 10/10'] == tied
 
 
 @pytest.mark.parametrize("packings", [None, 1, "3", {"0": []}])

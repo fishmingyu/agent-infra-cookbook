@@ -26,6 +26,18 @@
     <link rel="stylesheet" href="learn/request.css" />
     <link rel="stylesheet" href="learn/stage.css" />
     <script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
+    <script>
+      // A module the page could not fetch, as when the connection drops, or one that failed as it ran, stops the
+      // workbench before it opens: in place of "Opening your workbench…" the page says so and offers to load it again.
+      addEventListener("error", (event) => {
+        const main = document.querySelector("main.boot:not(:has(h1))");
+        if (!main || !(event.target instanceof HTMLScriptElement || event instanceof ErrorEvent)) return;
+        main.innerHTML = '<span class="boot-mark" aria-hidden="true"></span><h1>The workbench could not open.</h1>'
+          + "<p>Part of the page did not load. Check the connection, then load the page again.</p>"
+          + '<button class="button primary" type="button">Reload</button>';
+        main.querySelector("button").addEventListener("click", () => location.reload());
+      }, true);
+    </script>
     <script type="module" src="learn/app.mjs"></script>
   </head>
   <body>

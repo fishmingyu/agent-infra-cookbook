@@ -95,7 +95,8 @@ function harnessFilm() {
   f.event("runtime", "recover() → unknown", "A process with the recorded id still exists.", { line: 6 });
   running = false;
   f.event("you", "stop the old process",
-    "The host does that by its own means. The driver never signals an id it read from a file.", { tag: "host" });
+    "The host, which runs the orchestrator, does that by its own means. The orchestrator never signals an id "
+      + "it read from a file.", { tag: "host" });
   Object.assign(log.at(-1), { actor: actorOf.exited, label: fifth.closed });
   f.event("runtime", `recover() → ${fifth.closed}`,
     "Nothing with that id is left, so the turn is closed. What it did was not read.", { line: 6, seen: true });
