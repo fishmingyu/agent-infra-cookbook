@@ -6,7 +6,8 @@ command is a new /bin/sh process with empty standard input; when it exits or
 times out, its whole process group is killed, so what it started in the
 background stops with it. A process that leaves the group with setsid survives
 that, unless the sandbox stops it: bubblewrap's PID namespace ends with the
-command, and Docker kills what carries the command's marker. Each output stream
+command, before run() returns, and Docker kills what carries the command's
+marker. Each output stream
 keeps its first and last 8,000 bytes, read as the command runs so memory stays
 bounded. With `save_output`, a stream that is cut is also written whole, up to
 MAX_SAVED bytes, to a file in the workspace's OUTPUT_DIR, and the cut names it,
@@ -20,7 +21,6 @@ refuse to write it too. Without a sandbox nothing keeps a command from changing 
 import math
 import os
 import re
-import signal
 import subprocess
 import threading
 import time
@@ -28,7 +28,7 @@ import uuid
 from pathlib import Path
 
 from agent.errors import Cancelled
-from agent.tools.shell.sandbox import OUTPUT_DIR, Policy, Sandbox
+from agent.tools.shell.sandbox import OUTPUT_DIR, GitGuard, Policy, Sandbox
 from agent.tools.registry import Tool, cancel_requested
 
 AVAILABLE = os.name == "posix"  # commands need /bin/sh
@@ -59,6 +59,9 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     cancelling the run kills it and raises Cancelled. However it ends, the sandbox
     then stops what the command started inside it, as Docker does in its
     container, and stays open for other agents' commands until its owner closes it.
+    Under Policy.git a GitGuard then removes what the command made that git run
+    outside the sandbox would follow, and the result's "git" says what it removed,
+    or why .git was read-only.
     With `save_output`, a stream longer than OUTPUT_LIMIT is also saved whole in
     OUTPUT_DIR, whose path from the workspace its cut names; raises ValueError when
     `policy.deny_read` hides that directory. Saving is best effort: a stream that
@@ -73,7 +76,8 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     _check_policy(sandbox, policy)
     # Made before the sandbox wraps the command: only a directory that exists is mounted read-only over.
     saved = policy.workspace if save_output and _output_dir_ready(policy) else None
-    argv = sandbox.wrap(["/bin/sh", "-c", command], policy, timeout=timeout)
+    guard = GitGuard(policy, sandbox)  # its policy keeps .git read-only where a link stands in it
+    argv = sandbox.wrap(["/bin/sh", "-c", command], guard.policy, timeout=timeout)
     process = subprocess.Popen(argv, cwd=policy.workspace, env=command_env(), stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     stdout, stderr = _Capture(process.stdout, saved, "stdout"), _Capture(process.stderr, saved, "stderr")
@@ -81,15 +85,17 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     try:
         expired = _wait(process, timeout)
     finally:
-        _kill_group(process)
-        process.wait()
         try:
-            sandbox.stop_command(argv)  # what the command left running in a container, after any ending
-        except Exception:
-            pass  # best effort, as the timeout inside a container still bounds the command:
-                  # a hung docker must not hide the interrupt, cancel or timeout that got here
+            sandbox.kill(process)  # the whole process group; under bubblewrap, its PID namespace first
+            try:
+                sandbox.stop_command(argv)  # what the command left running in a container, after any ending
+            except Exception:
+                pass  # best effort, as the timeout inside a container still bounds the command:
+                      # a hung docker must not hide the interrupt, cancel or timeout that got here
+        finally:
+            checked = guard.check()  # after an interrupt or a cancel too, even one that cut the kill short
     return {"exit_code": None if expired else process.returncode,
-            "stdout": stdout.text(), "stderr": stderr.text(), "timed_out": expired}
+            "stdout": stdout.text(), "stderr": stderr.text(), "timed_out": expired, **checked}
 
 
 def command_tool(sandbox: Sandbox, policy: Policy, *, save_output: bool = False) -> Tool:
@@ -138,7 +144,8 @@ def command_tool(sandbox: Sandbox, policy: Policy, *, save_output: bool = False)
     if policy.git:
         description += (" git can commit, merge and switch branches here. The workspace may hold changes the user has "
                         "not committed: stage and commit only files you changed, by name, and do not discard or stash "
-                        "the others.")
+                        "the others. A result's git, when it has one, says what the sandbox removed from .git after "
+                        "the command or why .git was read-only for it.")
     parameters = {"type": "object", "properties": {
         "command": {"type": "string", "description": "The command line, run as /bin/sh -c COMMAND"},
         "timeout": {"type": "number", "description": f"Seconds before it is killed (default {DEFAULT_TIMEOUT})"},
@@ -156,6 +163,10 @@ def _check_policy(sandbox: Sandbox, policy: Policy) -> None:
         raise ValueError(f"the {sandbox.name} sandbox cannot limit the network to domains; use bwrap or seatbelt")
     if policy.deny_read and not sandbox.isolated:
         raise ValueError(f"the {sandbox.name} sandbox cannot hide paths; use bwrap, seatbelt or docker")
+    if policy.git and not sandbox.opens_git:
+        raise ValueError(f"the {sandbox.name} sandbox cannot let commands commit: it locks only the paths in .git that "
+                         "exist, and a process a command leaves running could make .git/commondir later, which git "
+                         "outside the sandbox would follow to other hooks; use bwrap or seatbelt")
 
 
 def _check_output_dir(policy: Policy) -> None:
@@ -306,10 +317,3 @@ def _wait(process: subprocess.Popen, timeout: float) -> bool:
                 return True
             if cancel_requested():
                 raise Cancelled("the run was cancelled while this command ran; it was killed") from None
-
-
-def _kill_group(process: subprocess.Popen) -> None:
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass  # the group is already gone

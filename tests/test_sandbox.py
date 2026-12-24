@@ -1,5 +1,6 @@
 """Sandbox backends turn a command's argv into one that runs under their restrictions."""
 
+import json
 import os
 import re
 import shlex
@@ -8,12 +9,14 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from pathlib import Path
 
 import pytest
 
+from agent.tools.registry import ToolRegistry
 from agent.tools.shell.command import command_tool, run
 from agent.tools.shell.sandbox import (BRIDGE, BRIDGE_PORT, PROTECTED, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
                            _helper_mounts, _resolv_conf, choose, git_directory, seatbelt_profile)
@@ -623,6 +626,9 @@ def test_the_git_directory_is_the_one_that_lists_the_workspace(tmp_path, reposit
     (forged / ".git").unlink()
     (forged / ".git").symlink_to(main / ".git")
     assert git_directory(forged) is None
+    (main / ".git/commondir").write_text(f"{forged}\n")  # git would read hooks and config there, which nothing locks
+    assert git_directory(main) is git_directory(linked) is None
+    (main / ".git/commondir").unlink()
     shutil.rmtree(main / ".git/hooks")
     (main / ".git/hooks").symlink_to(forged)  # a lock on a link does not hold what it leads to
     assert git_directory(main) is git_directory(linked) is None
@@ -636,13 +642,19 @@ def test_committing_needs_a_writable_workspace_with_a_git_directory_in_sight(tmp
             Policy(workspace, git=True, **options)
     with pytest.raises(ValueError, match="deny_read hides"):
         Policy(repositories["linked"], writable=True, git=True, deny_read=(main,))
+    with pytest.raises(ValueError, match="must be bools"):
+        Policy(main, writable=True, git="no")
 
 
 @needs_git
+@pytest.mark.parametrize("worktree_config", [False, True])
 @pytest.mark.parametrize("name", ["main", "linked"])
 @pytest.mark.parametrize("backend", REAL)
-def test_git_commits_merges_and_rebases_where_the_policy_lets_it(repositories, sandboxes, backend, name):
+def test_git_commits_merges_and_rebases_where_the_policy_lets_it(repositories, sandboxes, backend, name,
+                                                                 worktree_config):
     workspace, sandbox = repositories[name], sandboxes(backend)
+    if worktree_config:  # git then reads the config.worktree files, which git=True makes empty where they are missing
+        git(workspace, "config", "extensions.worktreeConfig", "true")
     script = ("echo 'TOTAL = 360' > report.py && git commit -qm 'use the total' -- report.py && "
               "git merge -q --no-edit travel && git switch -qc later travel~1 && echo x > later && "
               f"git add later && git commit -qm later && git rebase -q travel && git switch -q {name} && git repack -qad")
@@ -651,10 +663,13 @@ def test_git_commits_merges_and_rebases_where_the_policy_lets_it(repositories, s
     assert refused["exit_code"] != 0 and git(workspace, "rev-parse", "HEAD") == before
     git(workspace, "checkout", "-q", "report.py")
     done = run(script, sandbox, Policy(workspace, writable=True, git=True), timeout=60)
-    assert done["exit_code"] == 0, done
+    assert done["exit_code"] == 0 and "git" not in done, done
     assert git(workspace, "log", "-1", "--format=%s") == "Merge branch 'travel'" + (" into linked" * (name == "linked"))
     assert git(workspace, "log", "--format=%s", "-2", "later").split("\n") == ["later", "travel"]
     assert git(workspace, "status", "--short") == ""
+    store = repositories["main"] / ".git"
+    made = [store / "config.worktree", *([store / "worktrees/linked/config.worktree"] * (name == "linked"))]
+    assert [path.read_text() for path in made] == [""] * len(made)
 
 
 @needs_git
@@ -664,23 +679,28 @@ def test_what_git_runs_outside_the_sandbox_stays_locked(tmp_path, repositories, 
     main, workspace = repositories["main"], repositories[name]
     shutil.rmtree(main / ".git/hooks")  # as `git init --template=` leaves a repository
     entry = main / ".git/worktrees/linked"
-    (entry / "config.worktree").touch()  # bubblewrap can hold only what exists
+    assert not (main / ".git/config.worktree").exists() and not (entry / "config.worktree").exists()  # as git leaves
     store, entry = shlex.quote(str(main / ".git")), shlex.quote(str(entry))
     attempts = [
         f"mkdir -p {store}/hooks && echo x > {store}/hooks/pre-commit", f"echo x >> {store}/config",
         "git config core.fsmonitor x", f"echo x > {store}/info/attributes", f"mkdir {store}/modules/sub",
-        f"echo x > {entry}/commondir", f"echo x > {entry}/config.worktree", f"mv {store} {store}.old",
+        f"echo x > {entry}/commondir", f"echo x > {entry}/config.worktree", f"rm {entry}/config.worktree",
+        f"echo x > {store}/config.worktree", f"rm {store}/config.worktree", f"mv {store} {store}.old",
         f"mv {store}/info {store}/old", f"mv {store}/worktrees {store}/old", f"mv {entry} {store}/old",
         f"mkdir {store}/worktrees/new", "git worktree add -q new", f"rm -r {store}/hooks",
         f"ln -sfn /etc {store}/hooks", "echo x > .vscode/tasks.json"]
     if name == "linked":
         attempts += ["echo 'gitdir: /etc' > .git", "mv .git old"]
-    if backend is Seatbelt:  # bubblewrap can hold only what exists, and git breaks where these are empty
-        attempts += [f"echo x > {store}/commondir", f"echo x > {store}/config.worktree"]
+    if backend is Seatbelt:  # bubblewrap cannot mount over a commondir that is missing: GitGuard removes one after
+        attempts += [f"echo x > {store}/commondir"]
     (workspace / ".vscode").mkdir()
     policy, sandbox = Policy(workspace, writable=True, git=True), sandboxes(backend)
     for attempt in attempts:
         assert run(attempt, sandbox, policy)["exit_code"] != 0, attempt
+    # Made empty, so that they could be held. Under the locked worktrees, the other worktrees' entries need none.
+    own = main / ".git/worktrees/linked/config.worktree"
+    assert (main / ".git/config.worktree").read_text() == "" and (own.read_text() == "" if name == "linked"
+                                                                  else not own.exists())
     # Opening the repository's git directory opens nothing beside it. In /tmp, which bubblewrap replaces, these succeed
     # and reach nothing.
     run(f"echo x > {shlex.quote(str(tmp_path))}/out; echo x > {store}/../out", sandbox, policy)
@@ -744,3 +764,131 @@ def test_a_link_where_the_worktrees_are_listed_opens_nothing(tmp_path, repositor
     assert run("echo x > .git/worktrees/entry/file; echo x > .git/HEAD.lock", sandbox, policy)["exit_code"] != 0
     assert os.listdir(outside / "entry") == [] and not (main / ".git/HEAD.lock").exists()
     assert run("git log -1 --format=%s", sandbox, policy)["stdout"] == "notes\n"  # and stops no later command
+
+
+@needs_git
+@pytest.mark.parametrize("name", ["main", "linked"])
+@pytest.mark.parametrize("backend", REAL)
+def test_a_commondir_a_command_makes_is_removed_and_the_result_says_so(tmp_path, repositories, sandboxes, backend,
+                                                                       name):
+    # git outside the sandbox would follow it to hooks and config the command chose. bubblewrap cannot mount over a
+    # commondir that is missing, and an empty one breaks the repository, so after each command a new one is removed;
+    # Seatbelt refuses to write it at all.
+    main, workspace = repositories["main"], repositories[name]
+    (tmp_path / "chosen/hooks").mkdir(parents=True)
+    commondir, chosen = main / ".git/commondir", shlex.quote(str(tmp_path / "chosen"))
+    policy, sandbox = Policy(workspace, writable=True, git=True), sandboxes(backend)
+    for command in (f"echo {chosen} > {shlex.quote(str(commondir))}", f"ln -s {chosen} {shlex.quote(str(commondir))}",
+                    f"mkdir -p {shlex.quote(str(commondir))}/x"):
+        result = run(command, sandbox, policy, timeout=60)
+        assert not os.path.lexists(commondir), command
+        if backend is Bubblewrap:
+            shown = ".git/commondir" if name == "main" else str(commondir)
+            assert result["exit_code"] == 0 and result["git"].startswith(f"After this command the sandbox removed "
+                                                                         f"{shown}"), result
+        else:
+            assert result["exit_code"] != 0 and "git" not in result, result
+    assert git(workspace, "rev-parse", "--git-common-dir") in (".git", str(main / ".git"))
+    assert git(main, "status", "--short", "--untracked-files=no") == ""
+
+
+# The first process of a command's PID namespace, slow to end as it frees its memory, and two loops it starts in
+# sessions of their own. Killed first, bubblewrap would leave the namespace to end with that process, while the
+# loops run on after run() has returned.
+SLOW_FIRST = ("import subprocess, sys, time\n"
+              "memory = bytearray(300_000_000)\n"
+              "for _ in range(2):\n"
+              "    subprocess.Popen(['sh', '-c', sys.argv[1]], start_new_session=True,\n"
+              "                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+              "time.sleep(60)\n")
+
+
+def cancel_once_looping(policy: Policy, loop: str, ready: Path) -> None:
+    """Run SLOW_FIRST with `loop` under bubblewrap, its output closed, which run() would wait for, and cancel the run
+    once the loops have made `ready`, however long that takes on a busy machine."""
+    (policy.workspace / "first.py").write_text(SLOW_FIRST)
+    cancel, deadline, seen = threading.Event(), time.monotonic() + 60, []
+
+    def watch():
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        seen.append(ready.exists())
+        cancel.set()
+
+    threading.Thread(target=watch, daemon=True).start()
+    command = f"exec {shlex.quote(sys.executable)} -I first.py {shlex.quote(loop)} >/dev/null 2>&1"
+    call = {"id": "c", "type": "function", "function": {"name": "run_command",
+                                                        "arguments": json.dumps({"command": command, "timeout": 90})}}
+    content = json.loads(ToolRegistry([command_tool(Bubblewrap(), policy)]).execute(call, lambda c: True,
+                                                                                     cancel)["content"])
+    assert content["error"]["type"] == "Cancelled" and seen == [True], content
+
+
+@needs_git
+@needs_bwrap
+def test_a_commondir_made_until_the_command_is_killed_is_removed_once_none_of_it_runs(repositories):
+    main = repositories["main"]
+    for _ in range(2):
+        loop = "while :; do [ -e .git/commondir ] || echo .. > .git/commondir; done"
+        cancel_once_looping(Policy(main, writable=True, git=True), loop, main / ".git/commondir")
+        time.sleep(0.3)
+        assert not os.path.lexists(main / ".git/commondir")
+
+
+@needs_bwrap
+def test_nothing_a_command_started_runs_once_its_run_has_been_stopped(tmp_path):
+    log = tmp_path / "log"
+    for _ in range(2):
+        cancel_once_looping(Policy(tmp_path, writable=True), "while :; do echo x >> log; done", log)
+        size = log.stat().st_size
+        time.sleep(0.3)
+        assert log.stat().st_size == size
+
+
+@needs_git
+@pytest.mark.parametrize("name", ["main", "linked"])
+@pytest.mark.parametrize("backend", REAL)
+def test_a_link_in_the_git_directory_is_removed_after_a_command_and_closes_git_before_one(tmp_path, repositories,
+                                                                                         sandboxes, backend, name):
+    # git writes a reflog or COMMIT_EDITMSG in place, and new objects and refs into their directories, so git
+    # outside the sandbox would write through a link to any file the person can.
+    main, workspace = repositories["main"], repositories[name]
+    profile, store = tmp_path / "profile", main / ".git"
+    profile.write_text("mine\n")
+    logs = store / ("worktrees/linked/logs" if name == "linked" else "logs")  # the workspace's own reflogs
+    planted = [logs / "HEAD", store / "refs/heads/planted", store / "objects/zz"]
+    policy, sandbox = Policy(workspace, writable=True, git=True), sandboxes(backend)
+    # git can still reach logs/HEAD in a logs it cannot list, and no link could be removed from a heads it cannot write
+    hidden = f"; chmod 300 {shlex.quote(str(logs))}; chmod 500 {shlex.quote(str(store / 'refs/heads'))}"
+    result = run("; ".join(f"ln -sfn {shlex.quote(str(profile))} {shlex.quote(str(path))}" for path in planted)
+                 + hidden, sandbox, policy)
+    assert result["exit_code"] == 0 and not any(os.path.lexists(path) for path in planted), result
+    shown = [str(path.relative_to(workspace)) if path.is_relative_to(workspace) else str(path) for path in planted]
+    assert all(f"{path} (a link)" in result["git"] for path in shown), result
+    git(workspace, "commit", "-q", "--allow-empty", "-m", "outside")  # as the person would, after the command
+    assert profile.read_text() == "mine\n" and git(workspace, "log", "-1", "--format=%s") == "outside"
+
+    (logs / "planted").symlink_to(profile)  # made outside the sandbox: commands then cannot write .git
+    with pytest.raises(ValueError, match="without links"):
+        Policy(workspace, writable=True, git=True)
+    closed = run("git commit -q --allow-empty -m inside", sandbox, policy)
+    assert closed["exit_code"] != 0 and git(workspace, "log", "-1", "--format=%s") == "outside", closed
+    assert closed["git"].startswith(".git was read-only for this command:"), closed
+    assert "logs/planted is a link" in closed["git"]
+    assert (logs / "planted").is_symlink() and profile.read_text() == "mine\n"  # not removed: it was there before
+    (logs / "planted").unlink()
+    assert run("git commit -q --allow-empty -m inside", sandbox, policy)["exit_code"] == 0
+
+
+@needs_git
+@needs_bwrap
+def test_bwrap_refuses_a_hard_link_from_outside_the_git_directory(tmp_path, repositories):
+    # The git directory is a mount of its own, and a hard link cannot cross mounts. In /tmp, which bubblewrap
+    # replaces, the outside file is not even there.
+    main = repositories["main"]
+    outside = tmp_path / "profile"
+    outside.write_text("mine\n")
+    result = run(f"ln {shlex.quote(str(outside))} .git/logs/a; ln report.py .git/logs/b", Bubblewrap(),
+                 Policy(main, writable=True, git=True))
+    assert "ln: failed to create hard link '.git/logs/b' => 'report.py': Invalid cross-device link" in result["stderr"]
+    assert not (main / ".git/logs/a").exists() and not (main / ".git/logs/b").exists()
