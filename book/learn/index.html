@@ -27,11 +27,24 @@
     <link rel="stylesheet" href="learn/stage.css" />
     <script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
     <script>
-      // A module the page could not fetch, as when the connection drops, or one that failed as it ran, stops the
-      // workbench before it opens: in place of "Opening your workbench…" the page says so and offers to load it again.
+      // A module the page could not fetch, as when the connection drops or a phone moves to another network as it
+      // loads, or one that failed as it ran, stops the workbench before it opens. For a module it could not fetch, the
+      // page loads itself again, once a minute at most, with "Opening your workbench…" still showing; when that fails
+      // too, or a module failed as it ran, which loading again would not mend, the page says so and offers to load it
+      // again.
+      let retrying = false;
       addEventListener("error", (event) => {
         const main = document.querySelector("main.boot:not(:has(h1))");
-        if (!main || !(event.target instanceof HTMLScriptElement || event instanceof ErrorEvent)) return;
+        const unfetched = event.target instanceof HTMLScriptElement;
+        if (retrying || !main || !(unfetched || event instanceof ErrorEvent)) return;
+        try {
+          if (unfetched && !(Date.now() - Number(sessionStorage.getItem("agent-lab-boot-retry")) < 60000)) {
+            sessionStorage.setItem("agent-lab-boot-retry", String(Date.now()));
+            retrying = true;
+            setTimeout(() => location.reload(), 1000);
+            return;
+          }
+        } catch {}
         main.innerHTML = '<span class="boot-mark" aria-hidden="true"></span><h1>The workbench could not open.</h1>'
           + "<p>Part of the page did not load. Check the connection, then load the page again.</p>"
           + '<button class="button primary" type="button">Reload</button>';
