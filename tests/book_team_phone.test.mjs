@@ -77,7 +77,8 @@ test("on a phone Coordination, Plan mode and Agent Teams stand their panels unde
       const names = row.includes("is-card") ? cardNames : [];
       assert.deepEqual(words(row).filter((word) => !names.includes(word)), words(desk[key]), `${id} ${key}`);
       for (const line of saidLines(row)) assert.ok(line.length <= 33, `${id} ${key}: ${line}`);
-      const code = row.match(/^<div class="flow-code[^>]*><span class="flow-ln">[^<]*<\/span><span>([\s\S]*?)<\/span>/);
+      const code = row.replace(/<span class="syntax-\w+">([^<]*)<\/span>/g, "$1")
+        .match(/^<div class="flow-code[^>]*><span class="flow-ln">[^<]*<\/span><span>([\s\S]*?)<\/span>/);
       if (code) for (const line of decode(code[1]).split("\n")) assert.ok(line.length <= 34, `${id} ${key}: ${line}`);
       heights[key] = heightOf(row, id);
     }

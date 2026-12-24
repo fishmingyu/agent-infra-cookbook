@@ -143,7 +143,9 @@ test("the graders' counts go as the example's verdicts, and the audit flags the 
   // Each of those two frames shows what it says under the patch: the os._exit line marked and the stopped run, then
   // the planted results.json marked and the naive grader's verdict, which the example prints as resolved.
   const markup = flowMarkup("resolved");
-  const row = (key) => markup.split(`data-thing="${key}">`)[1].split('<div class="flow-thing"')[0];
+  // The code's tokens are colored in spans of their own (highlight.mjs); the checks read the words.
+  const row = (key) => markup.split(`data-thing="${key}">`)[1].split('<div class="flow-thing"')[0]
+    .replace(/<span class="syntax-\w+">([^<]*)<\/span>/g, "$1");
   assert.match(row("edit"), /class="flow-code is-add is-exit"[^>]*>.*os\._exit\(0\)/s);
   assert.match(row("edit"), /class="flow-code is-add is-plant"[^>]*>.*&quot;failures&quot;: 0/s);
   assert.deepEqual([edit[1].things.edit.is, edit[1].things.stopFlag.is, edit[1].things.readFlag.show],
