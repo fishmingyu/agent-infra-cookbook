@@ -173,7 +173,7 @@ kernel is a way out of either.
 
 The two differ in files and the network.
 [Bubblewrap](../agent/tools/shell/sandbox.py) mounts the host's root read-only,
-so `cat ~/.aws/credentials` reads Kim's keys unless `deny_read` hides them, and
+so `cat ~/.aws/credentials` reads the user's keys unless `deny_read` hides them, and
 with `domains` its proxy refuses every other host by name. The
 [Docker](../agent/tools/shell/sandbox.py) backend sees only its image and the
 workspace, so the file is not there, but it has no allowlist: the network is on

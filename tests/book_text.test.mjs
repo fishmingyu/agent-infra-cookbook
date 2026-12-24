@@ -35,11 +35,15 @@ function filmSettings(id) {
   return [{}, ...controls.flatMap((control) => control.options.map((option) => ({ [control.key]: option.value })))];
 }
 
+// A lesson's flow figures: its own, and any other its resources name, as Plans & Verification names its steps'.
+const flowsOf = (lesson) => [...hasFlow(lesson.id) ? [lesson.id] : [],
+  ...(lesson.resources ?? []).flatMap((block) => block.kind === "flow" && block.figure ? [block.figure] : [])];
+
 function shown(id) {
   const lesson = lessons.find((item) => item.id === id);
   const diagram = lessonDiagrams[id];
   return [...strings(lesson), ...(diagram ? strings({ title: diagram.title, cells: diagram.cells, stages: diagram.stages }) : []),
-    ...(hasFlow(id) ? flowStages(id).flatMap((stage) => strings(stage)) : []),
+    ...flowsOf(lesson).flatMap((flow) => flowStages(flow).flatMap((stage) => strings(stage))),
     ...(films[id] ? filmSettings(id).flatMap((settings) => {
       const film = events(id, settings);
       return [...film.phases.flatMap((phase) => [phase.title, phase.takeaway ?? ""].map(String)),
@@ -88,7 +92,6 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
   const { flowMarkup } = await import("../book/learn/flow.mjs");
   const { answerToolMarkup, structuredOutputMarkup } = await import("../book/learn/structured-output.mjs");
   const { toolsWalkthroughMarkup } = await import("../book/learn/tools-walkthrough.mjs");
-  const { timeAxisMarkup } = await import("../book/learn/time-axis.mjs");
   assert.deepEqual(notTitleCase("Two workers, one report"), ["workers,", "one", "report"]);
   assert.deepEqual(notTitleCase("Compare Two Licenses, One Child at a Time or Two at Once"), []);
   assert.deepEqual(notTitleCase("setup.sh Writes Outside the Project, and the Sandbox Stops It"), []);
@@ -97,8 +100,8 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
   const titles = [
     ...Object.entries(films).map(([id, spec]) => [`${id} film`, spec.title]),
     ...Object.entries(lessonDiagrams).map(([id, diagram]) => [`${id} diagram`, diagram.title]),
-    ...lessons.filter(({ id }) => hasFlow(id)).flatMap(({ id }) => headings(flowMarkup(id)).map((title) => [`${id} flow`, title])),
-    ...[structuredOutputMarkup(), answerToolMarkup(), toolsWalkthroughMarkup(), timeAxisMarkup()].flatMap((markup) =>
+    ...lessons.flatMap(flowsOf).flatMap((id) => headings(flowMarkup(id)).map((title) => [`${id} flow`, title])),
+    ...[structuredOutputMarkup(), answerToolMarkup(), toolsWalkthroughMarkup()].flatMap((markup) =>
       headings(markup)
         .filter((title) => markup.includes(`-figure">${title}`) || markup.includes(`<h2>${title}`))
         .map((title) => ["walkthrough", title])),
@@ -149,7 +152,7 @@ test("every summary is one plain sentence with its stop, short enough for one li
 // A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates (Search Indexes',
 // Evaluation's trials, Final State's five agents) is not worded: its bold marks the best value or the verdict.
 const WORDED = {
-  resolved: ["Two drafts of the task, two graders and an audit"],
+  resolved: ["Two drafts of the task, two graders and a diff audit"],
   evolve: ["A loose grader, and the hardened one"],
   isolation: ["What each level shares with the machine"],
   subagents: ["Where each history is kept"],

@@ -51,7 +51,7 @@ Talk to an LLM → Message History → System Prompt → Tools & Execution → T
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four steps: define the tool, send the request, receive a call, then
 return the result. About half of the other lessons show a flow figure that plays the mechanism step by step; the
-rest play a film, a time axis or a figure of their own. Return to the deep dives when the core contracts make sense.
+rest play a film or a figure of their own. Return to the deep dives when the core contracts make sense.
 Times are editorial estimates, not measured completion times.
 
 ## Find the implementation

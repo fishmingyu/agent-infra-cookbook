@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { flowStages } from "../book/learn/flow.mjs";
+import { flowMarkup, flowStages } from "../book/learn/flow.mjs";
 import { hasLeadIn, leadIn, leadSections, partLink, takeawaysMarkup } from "../book/learn/lead-ins.mjs";
 import { PART_LESSONS, lessonPart, renderRuntimeMap } from "../book/learn/engineering.mjs";
 import { plain } from "../book/learn/text.mjs";
@@ -12,16 +12,16 @@ const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
 const said = (id) => leadSections(id).map((section) => `${section.title} ${section.sub || ""} ${section.text}`).join(" ");
 
 test("lessons open with still sections: a heading, a line beside it if any, and at most two sentences", () => {
-  const ids = ["branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
+  const ids = ["branches", "compaction", "retrieval", "indexes", "memory", "revisions", "skills", "discovery", "mcp",
     "safety", "capabilities", "sandbox", "injection", "isolation", "program", "async", "mcp-loading", "coordination",
     "teams", "remote-agents", "eval", "trajectory", "final-state", "tracing", "workspace", "testloop",
     "commands", "checkpoints", "planning", "approvals", "always-on", "layers", "experience", "evolve", "self-edit"];
-  // Shared Budget opens on its figure, which plays the ledger; its two tables, the run's own budget and what the
-  // ledger records, stand after it.
-  assert.equal(leadIn("budget", "before"), "");
+  // Shared Budget's two tables, the run's own budget and what the ledger records, stand before its figure, which
+  // plays the ledger in their words: reserve, held and the host.
+  assert.equal(leadIn("budget", "after"), "");
   assert.equal(leadSections("budget").length, 2);
   for (const id of ["request", "system", "loop", "stream", "budget", ...ids]) {
-    assert.ok(hasLeadIn(id) && leadIn(id, id === "budget" ? "after" : "before").includes('class="lead-section'), id);
+    assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
     for (const section of leadSections(id)) {
       // A section that hands the reader the panel under it is a heading and its line, and no more.
       if (section.hands) { assert.ok(section.title && section.sub && !section.text && !section.figure, id); continue; }
@@ -48,19 +48,15 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
   assert.ok(!leadSections("stream").some((section) => section.hands));
   // Hooks opens on its figure, whose tabs name the three places.
   assert.equal(leadIn("hooks", "before") + leadIn("hooks", "after"), "");
-  // Sessions says its two words and stands its parts still before the figure plays: the figure's own parts, and
-  // every line between them under the name the figure gives it when something is on it.
-  const [stores, resumed] = leadSections("sessions");
-  assert.equal(leadSections("sessions").length, 2);
-  assert.ok(!resumed.title && !resumed.figure && leadIn("sessions", "after").includes("<strong>1 model request</strong>"));
-  assert.ok(stores.text.includes("**Context**") && stores.text.includes("**Session**"));
-  for (const name of ["Tools", "Loop", "Context", "Session", "File System"]) assert.ok(stores.figure.includes(`${name}</span>`), name);
-  assert.ok(!stores.figure.includes("Model Client"));
-  // The block is drawn wide, and turned, its columns as rows, for a phone: the same lines under the same names.
-  const names = (form) => [...stores.figure.matchAll(new RegExp(`<small class="is-${form}"[^>]*>([^<]+)</small>`, "g"))]
-    .map((match) => match[1]).sort();
-  assert.deepEqual(names("wide"), ["call", "load", "result", "save", "use", "write"]);
-  assert.deepEqual(names("tall"), names("wide"));
+  // Sessions says its two words, and the figure under it stands the parts, as the first stage's figures do, with
+  // no picture of its own over it. The figure then plays the example, so nothing after it says the example again.
+  const [stores] = leadSections("sessions");
+  assert.equal(leadSections("sessions").length, 1);
+  assert.equal(leadIn("sessions", "after"), "");
+  assert.ok(stores.text.includes("**Context**") && stores.text.includes("**Session**") && !stores.figure);
+  const figure = flowMarkup("sessions");
+  for (const name of ["Model Client", "Loop", "Tools", "Context", "Session"])
+    assert.ok(figure.includes(`>${name}<`), name);
 });
 
 test("a lesson defines the words its figure uses before the figure", () => {
@@ -168,9 +164,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(!leadSections("mcp")[0].title && leadSections("mcp")[0].text.startsWith("**MCP** is a protocol"));
   assert.ok(/<section class="lead-section"><p class="lead-text"><strong>MCP<\/strong> is a protocol/.test(leadIn("mcp", "before")));
   assert.ok(said("mcp").includes("MCP server"));
-  // The figure under the lesson plays the two things the MCP Client does, Discover and Call, so no picture before it
-  // plays them first: the section says what MCP is in words alone.
-  assert.deepEqual(flowStages("mcp").map((stage) => stage.name), ["Discover", "Call"]);
+  // The figure under the lesson plays what the MCP Client does, listing a server's tools, adapting them and calling
+  // one, so no picture before it plays them first: the section says what MCP is in words alone.
+  assert.deepEqual(flowStages("mcp").map((stage) => stage.name), ["List tools", "Adapt them", "Call one"]);
   assert.ok(!leadSections("mcp")[0].figure && !leadIn("mcp", "before").includes("sf-forms"));
   // The stylesheet draws no glow, halo or head for a line that moves, as in every figure.
   const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");

@@ -1,4 +1,4 @@
-import { MAP_PARTS, lessonPart, renderRuntimeMap } from "./engineering.mjs";
+import { MAP_PARTS, MAP_PHONE, lessonPart, mapInView, renderRuntimeMap } from "./engineering.mjs";
 import {
   PROGRESS_IDS,
   checkpointLesson,
@@ -18,7 +18,6 @@ import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
 import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup } from "./lead-ins.mjs";
-import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
@@ -27,6 +26,8 @@ import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-
 import { commandWords } from "./highlight.mjs";
 import { laidOut, watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
+import { glidePage } from "./figure-motion.mjs";
+import { headerHeight } from "./timeline.mjs";
 
 const app = document.querySelector("#app");
 const searchDialog = document.querySelector("#search-dialog");
@@ -203,7 +204,7 @@ function header(lesson) {
   return html`<header class="topbar">
     <div class="brand-slot"><a class="brand" href="#/" aria-label="The Agent Lab home"
       ><span class="brand-mark" aria-hidden="true"></span>
-      <span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
+      <span class="brand-name">The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
     ></div>${lesson ? crumbs(lesson) + facts(lesson) : ""}
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
@@ -314,13 +315,22 @@ function sidebar() {
   </aside>`;
 }
 
-// The home map as drawn for the lessons finished, kept, so a switch home draws it in a task before the rest.
+// The home map as drawn for the lessons finished, kept, so a switch home draws it in a task before the rest. Where
+// the column is too narrow for the wide map, it is drawn in one column (MAP_PHONE), and drawn again, at once, when the
+// window crosses that width.
 let homeMap = [];
+const mapPhone = matchMedia(MAP_PHONE);
+const drawMap = (stage = null) => renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage,
+  done: finishedIds(), phone: mapPhone.matches });
 function runtimeMap() {
-  const done = finishedIds(), key = [...done].join();
-  if (homeMap[0] !== key) homeMap = [key, renderRuntimeMap(coursePages(), { groups: curriculum.groups, done })];
+  const key = `${[...finishedIds()].join()} ${mapPhone.matches}`;
+  if (homeMap[0] !== key) homeMap = [key, drawMap()];
   return homeMap[1];
 }
+mapPhone.addEventListener("change", () => {
+  const figure = document.querySelector(".runtime-map");
+  if (figure) showMapStage(figure, figure.dataset.stage || null, { instant: true });
+});
 
 function home() {
   const { completed, total } = pathProgress(coursePages(), progress);
@@ -333,11 +343,15 @@ function home() {
     <section class="hero" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">What turns a model into an agent?</h1>
-        <p class="hero-description">A model only writes text. It acts as an agent once a runtime sends it the
-          conversation, runs the tools it asks for, returns the results and asks again until it answers. This book
-          builds that runtime part by part. On the map, the Loop asks the model through the Model Client and runs
-          Tools; Session keeps the conversation, and from it Context builds the model’s view: the messages each request
-          carries. A number on a part is a lesson that builds it.</p>
+        <div class="hero-description">
+          <p>A model only writes text. It acts as an agent once a runtime sends it the conversation, runs the tools it
+            asks for, returns the results and asks again until it answers. This book builds that runtime part by
+            part.</p>
+          <p>On the map, the Loop asks the model through the Model Client and runs Tools. Session keeps the
+            conversation, and from it Context builds the model’s view: the messages each request carries. A number on a
+            part is a lesson that builds it. Pick a stage in the list by the map to see the runtime after that
+            stage.</p>
+        </div>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
             ? "Start Lesson 01: Talk to an LLM"
@@ -623,11 +637,9 @@ function lessonBody(lesson) {
             ? structuredOutputMarkup()
             : lesson.resources
               ? lessonResourcesMarkup(lesson)
-              : hasTimeAxis(lesson.id)
-                ? timeAxisMarkup()
-                : hasFlow(lesson.id)
-                  ? flowMarkup(lesson.id)
-                  : playerMarkup(lesson.id)}
+              : hasFlow(lesson.id)
+                ? flowMarkup(lesson.id)
+                : playerMarkup(lesson.id)}
       ${leadIn(lesson.id, "after")}
       ${codeCardMarkup(lesson)}
       ${ideaToKeep(lesson, opensOnIdea(lesson))}
@@ -732,7 +744,6 @@ function mountFigure(main) {
   else if (route.id === "stream") releaseStream = mountStreamReplay(main);
   else if (route.id === "output") releaseWalk = mountStructuredOutput(main);
   else if (main.querySelector(".lesson-resources")) releaseWalk = mountLessonResources(main, route.id);
-  else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(main);
   else if (hasFlow(route.id)) releaseWalk = mountFlow(main, route.id);
   else mountPlayer(main);
 }
@@ -969,11 +980,16 @@ const mapPart = (node) => (node.matches("[data-component]") ? node : node.queryS
 const mapMark = (node) => mapPart(node) ? `part ${mapPart(node)}`
   : `${node.tagName} ${["d", "x", "y", "cx", "cy", "href", "transform"].map((name) => node.getAttribute(name) ?? "").join(" ")} ${node.textContent}`;
 const mapMarks = (svg) => new Set([...svg.children].map(mapMark));
-function showMapStage(figure, stage) {
+let stopMapGlide = () => {};
+// `reveal`: a stage chosen by a tap or a click, whose map the page goes to on a phone (mapInView, engineering.mjs);
+// a key's press leaves the page where the focus is.
+function showMapStage(figure, stage, { instant = false, reveal = false } = {}) {
   clearTimeout(mapTimer);
+  stopMapGlide();
   const next = document.createElement("template");
-  next.innerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage, done: finishedIds() });
+  next.innerHTML = drawMap(stage);
   const fresh = next.content.firstElementChild;
+  figure.classList.toggle("is-phone", fresh.classList.contains("is-phone"));
   const axis = figure.querySelector(".map-stages"), freshAxis = fresh.querySelector(".map-stages");
   // The block behind the item shown leaves by the edge on the side it is going to.
   axis.dataset.dir = Number(freshAxis.style.getPropertyValue("--at")) < Number(axis.style.getPropertyValue("--at")) ? "up" : "down";
@@ -1005,10 +1021,30 @@ function showMapStage(figure, stage) {
     });
     old.replaceWith(drawn);
   };
+  // A map drawn again for a window that crossed MAP_PHONE takes its place at once.
+  if (instant) return old.replaceWith(drawn);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!leaving.length || still) return draw();
+  // On a phone the page goes to the map while what the stage does without fades, and what it brings fades in as the
+  // page arrives. The parts it adds or changes are measured on the map as drawn for it, put in and taken out again in
+  // one task, so none of it is seen.
+  let glide = 0;
+  if (reveal && figure.classList.contains("is-phone")) {
+    old.replaceWith(drawn);
+    const parts = [...drawn.querySelectorAll(".e-block.is-new, .e-block.is-changed")]
+      .map((node) => node.getBoundingClientRect());
+    drawn.replaceWith(old);
+    const by = mapInView({ map: viewport.getBoundingClientRect(), parts },
+      { header: headerHeight(), screen: innerHeight });
+    if (by !== null) {
+      const moved = glidePage(scrollY + by, { on: figure, instant: still });
+      [glide, stopMapGlide] = [moved.wait, moved.stop];
+    }
+  }
+  if (still) return draw();
   for (const node of leaving) node.classList.add("e-leave");
-  mapTimer = setTimeout(draw, 170);
+  const wait = Math.max(leaving.length ? 170 : 0, glide);
+  if (!wait) return draw();
+  mapTimer = setTimeout(draw, wait);
 }
 
 // Search is drawn once, in idle time after the course loads or at the first `/`, and kept: its dialog, and a result for
@@ -1036,7 +1072,8 @@ function searchPanel() {
         autocomplete="off"
     /></label>
     <div id="search-results" class="search-results" role="listbox" aria-label="Lessons"></div>
-    <div class="search-dialog-foot">Search the learning path <kbd>esc</kbd> to close</div>`;
+    <div class="search-dialog-foot">Search the learning path <span class="search-keys"
+      ><kbd>esc</kbd> to close</span></div>`;
   const results = searchDialog.querySelector("#search-results");
   // The results fade the edge past which there are more, as every list that scrolls does (R7-G1). The dialog stays for
   // the page's life, and so does what watches its edges.
@@ -1124,7 +1161,10 @@ document.addEventListener("click", (event) => {
       }, 1600);
     };
     navigator.clipboard?.writeText(lessonMarkdown(lesson)).then(done, () => {});
-  } else if (action === "map-stage") showMapStage(button.closest(".runtime-map"), button.dataset.stage || null);
+  } else if (action === "map-stage") {
+    // A key's press clicks with no count of clicks (`detail` 0): the page stays where the focus is.
+    showMapStage(button.closest(".runtime-map"), button.dataset.stage || null, { reveal: event.detail > 0 });
+  }
   else if (action === "theme") {
     theme = theme === "light" ? "dark" : "light";
     // The whole page changes theme in one frame: no color eases from the old theme while the rest has changed.

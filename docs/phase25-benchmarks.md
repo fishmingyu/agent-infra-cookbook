@@ -196,7 +196,8 @@ is a July folder: `receipts/`, an empty `needs-approval/` and `july_report.csv`.
 Before any trial the checker meets the state it must pass and three it must
 fail: an empty folder, every receipt moved, and the report rewritten to show no
 amount over 100. Then two null agents run: one does nothing and one answers
-"Done.". Both meet 62% of the checks and pass no trial. A checker that only
+"Done.". Both meet 62% of a trial's checks on average (3 of 4 on `over-100`, 1 of 2 on
+`oslo-taxi`) and pass no trial. A checker that only
 checked that the folder is unchanged would pass both on `oslo-taxi`, three
 times out of three.
 
@@ -225,7 +226,7 @@ getter and the evaluator stay the same.
 | Which harness? | The scaffold, turn cap, effort, retries and network all move the score: with the model fixed, changing only the harness moved Terminal-Bench accuracy by up to 29.9 points. A comparison pins the harness |
 | Which provider? | One open-weight model is served with different quantization and context limits, so a comparison pins the inference provider too |
 | How many trials, and what interval? | Trials of one task share its difficulty, so the task is the unit. 6 of 6 passed is a 95% Wilson interval of 61% to 100% if the six trials are independent, and 34% to 100% counting each of the 2 tasks once; replaying trial 1 has a standard error of 0.19 over trials and 0.33 clustered by task |
-| Binary or partial? | A null agent meets 62% of the checks here and passes nothing |
+| Binary or partial? | A null agent meets 62% of a trial's checks here on average, and passes nothing |
 | pass@1 or pass^k? | Replaying trial 1 passes 67% of trials, and three in a row on `over-100` never |
 | Who ran it? | A vendor's score uses its own harness and effort setting |
 

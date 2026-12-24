@@ -149,9 +149,12 @@ test("System Prompt's figure puts example 47's rule and AGENTS.md in front of ea
   // Session never holds the system prompt.
   assert.equal(requests[1].holds.detailSession.map((key) => rows[key].said).join(", "), field(printed, "session")[0]);
   assert.ok(frames.every((frame) => frame.holds.detailSession.every((key) => rows[key].said !== "system")));
-  // AGENTS.md's lines are the ones the frame that reads it adds.
-  const read = frames.find((frame) => frame.state.active.includes("read"));
-  assert.equal(read.state.things.joined.is, "is-new");
+  // AGENTS.md's lines are the ones the frame that joins it adds. The line from the file is named "join", as the text
+  // says the app joins the file to the system prompt, never "read" into Context (R18).
+  const join = frames.find((frame) => frame.state.active.includes("join"));
+  assert.equal(join.state.things.joined.is, "is-new");
+  assert.match(join.state.caption, /^The app joins AGENTS\.md’s rule to it/);
+  assert.ok(flowMarkup("system").includes('data-edge="join"') && !flowMarkup("system").includes('data-edge="read"'));
   assert.ok(flowMarkup("system").includes('<span class="is-added">Begin with the term.</span>'));
 });
 
@@ -166,12 +169,14 @@ test("Tools & Execution's figure is example 03's run: its tools, its message, th
     [TOOLS_RUN.call.id, TOOLS_RUN.call.name, TOOLS_RUN.call.arguments]);
   const message = JSON.parse(after("---- tool results ----"));
   assert.deepEqual(message, { role: "tool", tool_call_id: TOOLS_RUN.call.id, content: TOOLS_RUN.result });
-  // The tools the example registers, with what each is for and the function config/tools.json runs for it.
+  // The tools the example registers, with what each is for, the function config/tools.json runs for it and the
+  // names of the parameters its definition sends.
   const definitions = JSON.parse(python(["-c",
     "import json; from agent import ToolRegistry; print(json.dumps(ToolRegistry.from_file().definitions()))"]));
   const config = JSON.parse(readFileSync(new URL("config/tools.json", root), "utf8"));
-  assert.deepEqual(TOOLS_RUN.tools, definitions.map(({ function: { name, description } }) =>
-    [name, description, (config.tools ?? config).find((tool) => tool.name === name).handler.split(":")[1]]));
+  assert.deepEqual(TOOLS_RUN.tools, definitions.map(({ function: { name, description, parameters } }) =>
+    [name, description, (config.tools ?? config).find((tool) => tool.name === name).handler.split(":")[1],
+      Object.keys(parameters.properties)]));
   const source = readFileSync(new URL("examples/03_tools.py", root), "utf8");
   assert.ok(source.includes(`messages=[{"role": "user", "content": ${JSON.stringify(TOOLS_RUN.ask)}}]`));
   // The figure: Tools holds the four, Context gathers what the request offers and carries, then the call, then the
@@ -180,14 +185,28 @@ test("Tools & Execution's figure is example 03's run: its tools, its message, th
   const frames = figureFrames("tools");
   const last = frames.at(-1);
   assert.deepEqual(last.holds.detailContext.map((key) => [rows[key].said, ...rows[key].lines]), [
-    ["tools", definitions.map(({ function: { name } }) => name).join(", ")], ["user", TOOLS_RUN.ask],
+    // add's definition whole, as the request carries it but for its JSON, and the other three by name (R18: the
+    // caption says the request carries a description and parameters, so one definition shows them).
+    ["tools", `add: ${definitions[0].function.description} parameters: ${
+      Object.keys(definitions[0].function.parameters.properties).join(", ")}`,
+    `${definitions.slice(1).map(({ function: { name } }) => name).join(", ")}: each in full too`], ["user", TOOLS_RUN.ask],
     ["assistant", `name: ${call.function.name}`, `arguments: ${call.function.arguments}`, `id: ${call.id}`],
     ["tool", `tool_call_id: ${message.tool_call_id}`, `content: ${message.content}`]]);
   assert.deepEqual(last.holds.detailTools.map((key) => [rows[key].said, rows[key].lines.join(" "), rows[key].tag]),
-    [...TOOLS_RUN.tools.map(([name, does, fn]) => [name, does, `runs ${fn}`]), ["add", "add(a=2, b=3) returns 5", ""]]);
-  // get_json runs read_json: the frame that says why points at that row.
-  const why = frames.find((frame) => frame.state.caption.includes("read_json"));
-  assert.ok(why.state.active.includes("def_get_json"));
+    [...TOOLS_RUN.tools.map(([name, does, fn, takes]) => [name, `${does} parameters: ${takes.join(", ")}`, `runs ${fn}`]),
+      ["add", "add(a=2, b=3) returns 5", ""]]);
+  // The model is sent all of a definition but the function, and the frame that says so tags each function "stays in
+  // Tools" (R17), which it says to the end.
+  const why = frames.findIndex((frame) => frame.state.caption.includes("stays in Tools"));
+  assert.equal(frames[why].state.caption, "Only the function stays in Tools; the request carries the other three.");
+  const names = TOOLS_RUN.tools.map(([name]) => name);
+  for (const [n, frame] of frames.entries()) for (const name of names) {
+    const [def, keep] = [`def_${name}`, `keep_${name}`].map((key) => frame.state.things[key]);
+    assert.deepEqual([def.show, keep.show, keep.at], [n < why, n >= why, def.at], `${n} ${name}`);
+  }
+  const markup = flowMarkup("tools");
+  for (const [, , fn] of TOOLS_RUN.tools)
+    assert.ok(markup.includes(`<span class="flow-tag">runs ${fn}<span class="flow-stays">stays in Tools</span></span>`), fn);
   // The example sends nothing back: no frame lights the line from the Loop to the Model Client after the call.
   const called = frames.findIndex((frame) => frame.state.things.called.show);
   assert.ok(frames.slice(called + 1).every((frame) => !frame.state.active.includes("request")));
@@ -231,17 +250,24 @@ test("The Agent Loop's sum is example 04's run, call for call", { skip: missing 
   assert.deepEqual(holds(frames.at(-1)), [...head, `assistant ${calls[0]}`,
     ...asked[0].map((call, n) => `tool ${results[n]} · ${call}`), `assistant ${calls[1]}`,
     `tool ${results.at(-1)} · ${asked[1][0]}`, `assistant ${conversation.at(-1).content}`]);
-  // A reply and its results stand dashed until the Loop adds them, together, in one frame.
-  for (const batch of [["a1", "r1", "r2"], ["a2", "r3"]]) {
-    const added = frames.findIndex((frame) => frame.state.things[batch[0]].is === "is-new");
-    assert.ok(batch.every((key) => frames[added].state.things[key].is === "is-new"), batch.join());
-    assert.ok(batch.every((key) => frames[added - 1].state.things[key].is === "is-pending"), batch.join());
-    assert.ok(frames[added].state.active.includes("stepAdd"));
+  // Context holds only what the next request carries (R17): a reply and its results stand in Held by the Loop until
+  // the Loop adds them, together, in one frame, and the answer until the Loop adds it and stops.
+  for (const batch of [["a1", "r1", "r2"], ["a2", "r3"], ["a3"]]) {
+    const added = frames.findIndex((frame) => frame.holds.detailContext.includes(batch[0]));
+    assert.ok(batch.every((key) => frames[added].state.things[key].is === "is-new"
+      && frames[added].holds.detailContext.includes(key)), batch.join());
+    assert.ok(batch.every((key) => frames[added - 1].holds.detailHeld.includes(key)
+      && !frames[added - 1].holds.detailContext.includes(key)), batch.join());
+    assert.ok(frames[added].state.active.includes(batch[0] === "a3" ? "stepStop" : "stepAdd"));
   }
-  // The Loop's panel is the outline's five steps, and the answer leaves by the check's "no".
-  assert.deepEqual(LOOP_STEPS, ["Build the request", "Ask the model", "Any tool calls?", "Run the calls", "Add to messages"]);
+  for (const frame of frames) for (const key of frame.holds.detailContext) assert.ok(!frame.holds.detailHeld.includes(key));
+  // The Loop's panel is the outline's six steps; the answer leaves by the check's "no", and the last step adds it and
+  // stops.
+  assert.deepEqual(LOOP_STEPS, ["Build the request", "Ask the model", "Any tool calls?", "Run the calls",
+    "Add to Context", "Add the answer, stop"]);
   const answer = frames.find((frame) => frame.state.things.a3.show);
   assert.ok(answer.state.active.includes("done") && answer.state.active.includes("stepCheck"));
+  assert.ok(frames.at(-1).state.active.includes("stepStop") && !frames.at(-1).state.active.includes("stepAdd"));
   // At the lesson's end, ReAct's text stands beside the same run as messages: the task, then every reply and result.
   const react = leadIn("loop", "deeper").split("<section").find((section) => section.includes("ReAct: one text"));
   const messages = react.split("This loop: messages</h4>")[1];
@@ -269,7 +295,10 @@ test("Streaming's figure reads example 67's own data: lines, and the Loop gets t
     const row = rows[keys[n]];
     if (line === "[DONE]") return assert.deepEqual(row.lines, ["[DONE]"]);
     const [{ delta, finish_reason: finish }] = JSON.parse(line).choices;
-    assert.deepEqual(row.lines, finish ? [dumps(delta), `"finish_reason": ${dumps(finish)}`] : [dumps(delta)], keys[n]);
+    // Every row is the choice's fields that are set, each by its name, at one level: the delta, and beside the last
+    // piece's empty delta its finish_reason (R16; R18, where the rows mixed bare deltas with a whole choice).
+    assert.deepEqual(row.lines, [`delta: ${dumps(delta)}`, ...finish ? [`finish_reason: ${dumps(finish)}`] : []],
+      keys[n]);
   });
   assert.deepEqual(STREAM_RUN.text, field(printed, "text").map((piece) => JSON.parse(piece)));
   assert.deepEqual(STREAM_RUN.arguments, field(printed, "arguments").map((piece) => JSON.parse(piece)));
@@ -290,6 +319,11 @@ test("Streaming's figure reads example 67's own data: lines, and the Loop gets t
   assert.deepEqual(reply("Tool call"), [false, false, false, false]);
   assert.deepEqual(reply("Stream ends"), [false, true]);
   assert.ok(frames.at(-1).state.active.includes("execute"));
+  // That last frame changes the overview alone, so a phone, whose rows stand under it, shows the Loop and Tools.
+  const [done, last] = frames.slice(-2).map((frame) => frame.state);
+  assert.deepEqual(last.about, ["loop", "tools"]);
+  assert.ok(Object.keys(last.things).every((key) => JSON.stringify(last.things[key]) === JSON.stringify(done.things[key])));
+  assert.ok(!last.active.some((key) => key in last.things || key.startsWith("detail")));
 });
 
 test("Retries draws the waits example 54's client takes: retry-after: 2, then a backoff of at most 1 s", { skip: missing }, () => {
@@ -301,16 +335,17 @@ test("Retries draws the waits example 54's client takes: retry-after: 2, then a 
   assert.deepEqual(printed.filter((line) => /^ {2}request 1, attempt/.test(line)).map((line) => line.match(/: (\d{3})/)[1]),
     ["429", "503", "200"]);
   assert.ok(printed.includes("stopped: HTTP 400: Invalid request"));
-  // The 429 the lesson shows is the one the example's server sends, body and all.
-  const [specimen] = lesson("retries").resources[0].parts;
-  const [head, body] = specimen.code.split("\n\n");
-  assert.deepEqual(head.split("\n"), ["HTTP/1.1 429 Too Many Requests", "content-type: application/json", "retry-after: 2"]);
-  assert.deepEqual(JSON.parse(body), JSON.parse(python(["-c",
-    "import json, runpy; print(json.dumps(runpy.run_module('examples.54_retries')['ANSWERS'][0][2]))"]).trim().split("\n").at(-1)));
+  // The wait the lesson's table gives as its example is the retry-after the example's server sends with its 429.
+  const waits = lesson("retries").resources.find((block) => block.title === "How long the client waits");
+  const [status, headers] = JSON.parse(python(["-c",
+    "import json, runpy; print(json.dumps(runpy.run_module('examples.54_retries')['ANSWERS'][0][:2]))"]).trim()
+    .split("\n").at(-1));
+  assert.equal(status, 429);
+  assert.equal(waits.rows[0][1], `**What it asks.** For \`retry-after: ${headers["retry-after"]}\`, ${headers["retry-after"]} s.`);
   // The backoff is drawn at random: the figure shows one draw, and its sentence says it is the one drawn here.
   const said = flowStages("retries").flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) =>
     flowState("retries", s, f).caption));
-  assert.ok(said.includes("So it backs off 1 s, less up to a quarter at random: here 0.9 s."));
+  assert.ok(said.includes("For the second retry it backs off 1 s, less up to a quarter: here 0.9 s."));
 });
 
 test("the first stage's five figures are short, say one plain sentence a frame, and grow one overview", () => {

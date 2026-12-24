@@ -67,18 +67,19 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   // it loses and says its task is another than the page's, and that two scored trials are too few for pass@3 and pass^3.
   assert.ok(!/lost connection/i.test(flowMarkup("eval")));
   const lostNote = lesson("eval").concepts.find(({ title }) => title === "A lost connection").text;
-  assert.match(plain(lostNote), /^Trial 3 of multiply, another of the three tasks, loses its connection: an error, so it is not scored\. Two scored trials are too few for pass@3 or pass\^3, and the report prints a hyphen, .+, for both\.$/);
-  // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
+  assert.match(plain(lostNote), /^Trial 3 of multiply, another of the three tasks, loses its connection: an error, so it is not scored\. Two scored trials are too few for pass@3 or pass\^3, and the example prints a hyphen, .+, for both\.$/);
+  // What the page says the example prints for pass@3 is what it prints, character for character, and named, so the
   // lone character cannot read as a dash.
-  const printed = lostNote.match(/the report prints a hyphen, `([^`]+)`/)[1];
+  const printed = lostNote.match(/the example prints a hyphen, `([^`]+)`/)[1];
   assert.equal(printed, "-");
   assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
-  // The notes: the tight task allows two model requests and every one of its trials runs out of turns.
+  // The notes: the tight task allows two model requests and every one of its trials is budget_exceeded, as the
+  // example prints it, and still scored.
   const tight = block(out, "add-nested-tight");
   assert.ok(tight[0].endsWith("max_turns 2") && tight.includes("passed 0 failed 0 budget_exceeded 3 error 0"));
   const notes = Object.fromEntries(lesson("eval").concepts.map(({ title, text }) => [title, plain(text)]));
   assert.match(notes["A run at its limit"], new RegExp("^add-nested-tight is the same sum with two model requests "
-    + "allowed\\. All three of its trials use both without an answer, which the report counts as out of turns"));
+    + "allowed\\. All three of its trials use both without an answer: each counts as budget_exceeded, and still scores 0\\.$"));
   assert.ok(out.includes("not passed, by trace: wrong result 3, out of turns 3, unscored 1"));
   // The standard error the page names is the one the report prints over the three tasks.
   assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
@@ -86,14 +87,14 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
   // The mean is a note under the code, after the notes that name the other two tasks, with this task's 67% and the
-  // report's mean. Its standard error is taken across tasks, so the note gives it in points, says how far such a mean
-  // typically lies from the mean over many tasks, and says why it is the same number: with p, 0 and 0 both are p / 3.
+  // report's mean. Its standard error is taken across tasks, so the note gives it in points, says in plain words what
+  // it measures, and what it says here: three tasks fix the mean poorly. (With p, 0 and 0, both are p / 3.)
   const titles = lesson("eval").concepts.map(({ title }) => title);
   assert.ok(titles.indexOf("The mean across tasks") > Math.max(titles.indexOf("A run at its limit"),
     titles.indexOf("A lost connection")));
   assert.equal(notes["The mean across tasks"], "add-nested-tight and multiply pass none of their scored trials, so "
-    + "with add-nested’s 67% the three tasks’ pass@1 average 22%. Its standard error, how far such a mean typically "
-    + "lies from the mean over many such tasks, is the same number here, 22 points, as two of the three are at 0%.");
+    + "with add-nested’s 67% the three tasks’ pass@1 average 22%. Its standard error, which says how far off that mean "
+    + "may be, is also 22 points: three tasks pin the mean down poorly.");
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -231,7 +232,7 @@ test("Final State names its words before its figure, and its table and Run trace
     lesson("final-state").concepts, leadSections("final-state"), flowMarkup("final-state").replace(/<[^>]+>/g, " "), film]);
   assert.doesNotMatch(words.replace(/`[^`]*`/g, ""), /harness|checker|[Cc]heckpoint/);
   assert.match(leadSections("final-state").find((section) => section.title === "Two tasks on a July folder").note,
-    /The \*\*grader\*\*, in the example the function `checks`,/);
+    /The \*\*grader\*\*, the example’s function `checks`, works out from those amounts what the folder should hold/);
   assert.ok(leadSections("final-state").every((section) => section.title && section.text));
   const out = python("examples.65_final_state");
   if (out === null) return t.skip("python3 is not installed");
@@ -301,7 +302,9 @@ test("Outcomes names the causes its six trials show as the example prints them, 
   const footer = plain(lesson("trajectory").resources.find((block) => block.footer?.[0] === "Score").footer[1]);
   const spelled = ["zero", "one", "two", "three", "four", "five", "six"];
   const twice = [...new Set(kinds.filter((kind, at) => kinds.indexOf(kind) !== at))];
-  assert.equal(footer, `${6 - trials.length} passed out of 6. The other ${spelled[trials.length]} look alike in the score; `
+  const [, failed, over] = out.match(/^trials: passed \d+, failed (\d+), budget_exceeded (\d+)/m);
+  assert.equal(footer, `${6 - trials.length} passed out of 6. The score splits the other `
+    + `${spelled[trials.length]} only into failed ${failed} and budget_exceeded ${over}; `
     + `their records name ${spelled[new Set(kinds).size]} causes, a ${twice.join(", a ")} twice.`);
   // Evaluation's summary says what it measures, as every summary does, and the copied Markdown keeps its stop.
   assert.equal(lesson("eval").summary, "Measure how often the agent is correct over repeated runs of one task.");

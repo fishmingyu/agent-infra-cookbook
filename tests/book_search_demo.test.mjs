@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, explain, search, searchDemoMarkup }
+import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, conceptSpans, explain, search,
+  searchDemoMarkup }
   from "../book/learn/search-demo.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -69,6 +70,45 @@ test("the demo draws every chunk once, the four indexes and the five questions, 
   assert.equal(markup.match(/data-index="/g).length, 4);
   assert.equal(markup.match(/data-preset="/g).length, QUESTIONS.length);
   assert.deepEqual(SEARCH_STAGES, ["BM25", "Vectors", "Hybrid", "Contextual"]);
+});
+
+test("on the Vectors tab a passage that scores marks apart the concepts the question does not mean", () => {
+  // "What goes under code 6420?" means code alone; the answer means code twice and meal once, by "dinners", so its
+  // cosine is 0.89, not the 1.00 of the passage that means code alone. The demo underlines "category" and "code" as
+  // the question's concept, and "dinners" apart, the word the sentence counts as "meal once".
+  const [question, answer] = QUESTIONS[1];
+  const text = CHUNKS.find((chunk) => chunk.text === answer).text;
+  const at = (which) => conceptSpans(question, text, which).map(([from, to]) => text.slice(from, to));
+  assert.deepEqual(at("shared").sort(), ["category", "code"]);
+  assert.deepEqual(at("other"), ["dinners"]);
+  assert.match(explain("vectors", question),
+    /the passage \*\*meal\*\* once and \*\*code\*\* twice, a cosine of \*\*0\.89\*\*/);
+  const css = readFileSync(new URL("book/learn/lesson-resources.css", root), "utf8");
+  assert.match(css, /\.sd-w\.is-other \{ box-shadow: inset 0 -2px var\(--faint\); \}/);
+  // The sentence stands in the demo's foot, which it holds at the screen's foot while the demo is taller than the
+  // screen, as on a phone, where the rows stand some 1,700 pixels deep.
+  assert.match(searchDemoMarkup(), /<div class="figure-foot"><div class="flow-foot is-ruled"><p class="sd-line-said"/);
+  const demo = readFileSync(new URL("book/learn/search-demo.mjs", root), "utf8");
+  assert.match(demo, /const releaseFoot = holdFoot\(el\);/);
+});
+
+test("a question or an index the reader picks brings the first-ranked passage and the answer into view", () => {
+  // At 390 the rows start a screen under the presets, and at 1440 the last sections stand under the held foot: a
+  // pick keeps the passages the sentence names in the room the foot leaves (roomFor), the answer where both do not
+  // fit; from the keyboard the focused control stays in view, the rows with it only where all of them fit.
+  const demo = readFileSync(new URL("book/learn/search-demo.mjs", root), "utf8");
+  assert.match(demo, /row\.classList\.toggle\("is-first", rank === 1\);/);
+  assert.match(demo, /el\.querySelectorAll\("\.sd-chunk:is\(\.is-first, \.is-answer\)"\)/);
+  assert.match(demo, /const to = keyed \? roomFor\(el, \[held, \.\.\.rows\], \[held\]\) : roomFor\(el, rows, \[answer\]\);/);
+  // The room is the one the foot leaves once it holds the new sentence, measured two frames on.
+  assert.match(demo, /frame = requestAnimationFrame\(\(\) => \{ frame = requestAnimationFrame\(\(\) => \{/);
+  assert.match(demo, /show\(\);\n {4}\/\/ [^\n]*\n {4}bring\(choice \?\? preset, event\.detail === 0\);/);
+  assert.match(demo, /chosen\.focus\(\);\n {4}bring\(chosen, true\);/);
+  // Typing a question of one's own moves nothing, so the field stays where the reader types.
+  assert.match(demo, /input\.addEventListener\("input", show\);/);
+  // In every question the example asks, under every index, one passage ranks first.
+  for (const [question] of QUESTIONS) for (const [index] of INDEXES)
+    assert.equal(search(index, question).ranks.filter((rank) => rank === 1).length, 1, `${index} ${question}`);
 });
 
 test("on a phone a chunk keeps no room for a context its index does not read", () => {

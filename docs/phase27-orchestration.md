@@ -171,8 +171,10 @@ A turn that changes a file has more lines. This one is codex-cli 0.171.0 on
 2026-12-07, started as `codex exec -s workspace-write --json -` with "Add a
 travel total to report.py." in a repository whose `AGENTS.md` names the test
 command. Of its 24 lines, the five reading commands, a second message and two
-checks are left out here, and so are the `id`, `status` and output fields; the
-lesson's picture and `examples/76_drive_harness.py` follow it:
+checks are left out here, and so are the `id`, `status` and output fields.
+`examples/76_drive_harness.py` scripts a harness that prints events like these,
+with one reading command and a shorter last message, under a session of its own,
+`session-1`; the lesson's figure plays that run:
 
 ```json
 {"type":"thread.started","thread_id":"01a24f61-528d-7552-9231-74e645bbb732"}

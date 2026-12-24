@@ -160,7 +160,8 @@ test("the figure's messages and journal are example 38's, request by request",
 test("each frame of the figure says what it shows in one plain sentence", () => {
   const captions = states.map((state) => state.caption);
   assert.deepEqual(captions, [
-    "Loop sends request 1, your first message, to the model.",
+    "You type “Read both sources”: id root, queued as a follow-up by default.",
+    "Nothing is running, so it is selected and delivered: request 1 sends it.",
     "The model calls read_a and read_b: one batch of two calls.",
     "Tools runs read_a, the first call of the batch.",
     "You steer while it runs: the app saves your message, queued.",
@@ -170,7 +171,7 @@ test("each frame of the figure says what it shows in one plain sentence", () => 
     "Only now does the journal give the Loop your steering.",
     "Request 2 sends it last, after both tool results.",
     "The model answers briefly, as you asked: Brief answer: A + B.",
-    "The journal sees your steering in the history: delivered.",
+    "Saved with request 2’s answer, your steering is marked delivered.",
     "With no steering waiting, it gives the Loop the follow-up.",
     "Request 3 sends it, after the answer it asks about.",
     "The model answers the follow-up: Summary: A + B.",
@@ -189,8 +190,19 @@ test("each frame of the figure says what it shows in one plain sentence", () => 
 test("the requests to scale end with the input each one delivers", () => {
   const context = lesson.resources.find((block) => block.kind === "context");
   const rows = context.groups[0].rows;
+  // Each block is one message, and each request sends as many as the figure's Context holds when it is sent.
   const size = (segments) => segments.reduce((sum, [, units]) => sum + units, 0);
-  for (const [, segments, note] of rows) assert.equal(note, `${size(segments).toLocaleString("en-US")} tokens`);
+  assert.ok(rows.every(([, segments]) => segments.every(([, units]) => units === 1)));
+  assert.deepEqual(rows.map(([, segments]) => size(segments)), STEERING_RUN.sent);
+  for (const [, segments, note] of rows)
+    assert.equal(note, `${size(segments)} message${size(segments) === 1 ? "" : "s"}`);
+  assert.deepEqual(rows.map(([, segments]) => segments.map(([, , tone]) => tone)),
+    STEERING_RUN.sent.map((count) => STEERING_RUN.context.slice(0, count).map(([role]) => role)));
+  // The journal is named before the figure that draws it, with the three states an input passes through, in a
+  // sentence of their own: after a colon they read as what "one at a time" means (R19-C1).
+  assert.match([context.text].flat().join(" "),
+    new RegExp(String.raw`\*\*input journal\*\*, which hands them to the Loop one at a time\. `
+      + String.raw`Each is queued, then selected for a request, then delivered\.`));
   const [first, second, third] = rows.map(([, segments]) => segments.map(([, , tone]) => tone));
   // Each request is the one before with what happened since: the history only grows.
   assert.deepEqual(second.slice(0, first.length), first);

@@ -96,6 +96,9 @@ h4 {
   justify-items: center;
   gap: 20px;
   padding: 40px;
+  /* Its heading and words stand on the middle line the mark and the button stand on, at every width. */
+  text-align: center;
+  text-wrap: balance;
 }
 .boot a {
   text-decoration: underline;
@@ -374,6 +377,9 @@ kbd {
   font-size: var(--text-body);
   line-height: 1.55;
 }
+/* Two paragraphs: what the book builds, then how to read the map. */
+.hero-description p { margin: 0; }
+.hero-description p + p { margin-top: 12px; }
 .hero > div:first-child {
   margin-bottom: 28px;
 }
@@ -398,21 +404,21 @@ kbd {
 .button:not(.primary, .secondary):hover:not(:disabled) {
   background: var(--line);
 }
+/* Its edge is clear, so its fill, and the press wash over it, reach the edge: an edge in the fill's color would keep
+   the hover's color round the pressed fill. */
 .primary {
   background: var(--accent);
   color: var(--on-accent);
-  border: 1px solid var(--accent);
+  border: 1px solid transparent;
 }
 .primary:hover {
   background: var(--accent-ink);
-  border-color: var(--accent-ink);
 }
 /* The dark theme's accent is the light end of its family and its deep step lighter still, so there the one action
    darkens a step on hover, toward the page, never toward white, and held down a step more under a dark wash. */
 :root[data-theme="dark"] .primary { --press: rgb(0 0 0 / 0.1); }
 :root[data-theme="dark"] .primary:hover {
   background: color-mix(in oklab, var(--accent) 92%, black);
-  border-color: color-mix(in oklab, var(--accent) 92%, black);
 }
 .secondary {
   background: var(--surface);
@@ -840,8 +846,13 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   align-items: center;
   gap: 7px;
 }
-.search-dialog-foot kbd {
+/* The keys are a keyboard's: a reader who only touches the screen closes search with its close button, in view at
+   its head, so there the foot says nothing of them. */
+.search-keys {
   margin-left: auto;
+}
+@media (hover: none) and (pointer: coarse) {
+  .search-keys { display: none; }
 }
 #reset-dialog {
   width: min(440px, calc(100% - 32px));
@@ -1073,9 +1084,9 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   .page-footer :is(.footer-prev, .footer-next)):focus-visible {
   outline-offset: 4px;
 }
-.search-button:hover { color: var(--ink); }
-/* The brand's words are already ink, so under the pointer it takes its press's shape in the hover's color. */
-.brand:hover:not(:active) {
+/* The top bar's words, the brand, the search and the crumbs, take one hover: under the pointer each takes its
+   press's shape in the hover's color, its words as they were. */
+:is(.brand, .search-button, .lesson-crumbs a):hover:not(:active) {
   background-image: linear-gradient(var(--hover), var(--hover)); box-shadow: 0 0 0 6px var(--hover);
 }
 
@@ -1190,9 +1201,6 @@ button.lesson-step:hover { background: var(--hover); }
 .lesson-crumbs > a,
 .lesson-crumbs > span {
   white-space: nowrap;
-}
-.lesson-crumbs a:hover {
-  color: var(--accent);
 }
 .lesson-crumbs .icon {
   width: 12px;
@@ -1631,8 +1639,9 @@ details.nav-group:not([open]) {
   .topbar .lesson-crumbs > :not([aria-current]), .topbar .lesson-crumbs > [aria-current] > .icon { display: none; }
 }
 @media (max-width: 420px) {
-  /* The mark stays, a stop for Tab with its ring; only the name gives way. */
-  .topbar:has(.lesson-crumbs) .brand > span:not(.brand-mark) { display: none; }
+  /* The mark stays, a stop for Tab with its ring; only the name gives way. The name is named by its class: what a rule
+     reaches past a :has() is restyled in every box :has() watches, as a tall figure, whenever a node in it changes. */
+  .topbar:has(.lesson-crumbs) .brand-name { display: none; }
   .topbar:has(.lesson-crumbs) :is(.brand-slot, .brand) { flex: none; }
 }
 
@@ -1828,13 +1837,15 @@ li {
 .code-copy:hover { background: var(--hover); color: var(--ink); }
 .code-copy .icon { width: 14px; height: 14px; }
 /* About 22 lines show; a longer snippet scrolls inside its box, the numbers with it, and a line longer than the box
-   scrolls sideways; the box fades over 20px each edge it holds more past (`data-fade="xy"`), so a line is cut through
-   its letters at neither its foot nor its right edge. Each line is a block that carries its own number, drawn by CSS so that
-   selecting or copying the code never takes the numbers. */
+   scrolls sideways; the code fades over 20px each edge it holds more past (`data-fade="xy"`), so a line is cut through
+   its letters at neither its foot nor its right edge. The box's ground and corners are drawn by the box round the
+   code that scrolls (`.code-box`), so the fade takes the code's letters and never the box itself. Each line is a block
+   that carries its own number, drawn by CSS so that selecting or copying the code never takes the numbers. */
+.code-box { border-radius: var(--radius); background: var(--chip); }
 .code-block {
   --fade: 20px;
   position: relative; max-height: calc(22 * 1.6em + 24px); margin: 0; padding: 12px 0; overflow: auto;
-  border-radius: var(--radius); background: var(--chip); font: 400 var(--text-xs) / 1.6 var(--mono);
+  border-radius: var(--radius); font: 400 var(--text-xs) / 1.6 var(--mono);
 }
 .code-block code {
   display: block; width: max-content; min-width: 100%; color: var(--ink); font: inherit; white-space: pre;

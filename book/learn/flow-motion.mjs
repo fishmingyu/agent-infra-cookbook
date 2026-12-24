@@ -7,7 +7,7 @@
 // `mountFlowMotion` plays a plan on the figure with the Web Animations API, so Pause and a seek stop it anywhere.
 import { FLYING, LANDS, MOTION, motionRunner, travelFor } from "./figure-motion.mjs";
 
-const TRAVELS = new Set(["travel", "emerge", "carry"]);
+export const TRAVELS = new Set(["travel", "emerge", "carry"]);
 // A thing that sets off from where it was not shown opens from its middle out (enter).
 const SHUT = { clipPath: "inset(-24px 50%)" }, OPEN = { clipPath: "inset(-24px -24px)" };
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
@@ -15,6 +15,14 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 const holders = (boxes, [x, y]) => boxes
   .filter(({ box: [left, top, width, height] }) => x >= left - 1 && x <= left + width + 1 && y >= top - 1 && y <= top + height + 1)
   .sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3]).map(({ id }) => id);
+// Where the part a thing sets off from at `point` stands, as the stage's y from its top as far down as its name stands,
+// [top, bottom], or null where it sets off from none: a part as short as a node, which a sentence names as the one
+// that acts (Loop, Tools), not a panel whose rows a thing leaves.
+const SOURCE = 72;
+export function sourceOf(boxes, point) {
+  const part = boxes.find(({ id }) => id === holders(boxes, point)[0]);
+  return part && part.box[3] <= 2 * SOURCE ? [part.box[1], part.box[1] + Math.min(part.box[3], SOURCE)] : null;
+}
 // The share of its way, from `from` to `to`, at which a thing of `size`, [width, height], centered on its way, first
 // meets `box`, [left, top, width, height]: 0 where it meets it already, 1 where it never does. A thing carried into a
 // part stops there, at the part's edge, so it never stands over the part's name (planFlowMotion's `into`).
@@ -88,19 +96,24 @@ const reaches = (share, duration) => {
 // lands; `start` says `after` is a stage's first frame.
 // `play` is a frame's own motion, from Play or the next-frame button: a thing that changes place travels, leaving
 // once its source part has changed, and what it acts on changes when it lands: the part it lands in, a thing there,
-// the metrics. A line a step starts to use draws with what travels it. `jump` settles a seek, backwards or across
-// frames, at once: a thing that changes place glides there, everything else fades, and nothing travels, since the
-// moves between are not the last frame's. `settle`, for reduced motion, moves nothing.
+// the metrics. A line a step starts to use draws with what travels it. A thing that only moves up or down inside the
+// part it stands in, as a panel's rows making room, is going nowhere: it glides there as what lands in that part
+// lands, or at once. `jump` settles a seek, backwards or across frames, at once: a thing that changes place glides
+// there, everything else fades, and nothing travels, since the moves between are not the last frame's. `settle`, for
+// reduced motion, moves nothing.
 export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, start = false }, mode = "play") {
   const none = { mode, things: {}, parts: {}, lanes: {}, metrics: 0, end: 0 };
   if (mode === "settle") return none;
   const play = mode === "play";
+  const shifts = (from, to) => from[0] === to[0] && holders(boxes, from)[0] !== undefined
+    && holders(boxes, from)[0] === holders(boxes, to)[0];
   const things = {};
   for (const key of Object.keys(after.things)) {
     const was = before.things[key], now = after.things[key];
     const moved = !same(was.at, now.at), look = thingLook(before, key) !== thingLook(after, key);
     let kind = null;
-    if (was.show && now.show) kind = moved ? (play ? "travel" : "glide") : look ? "look" : null;
+    if (was.show && now.show)
+      kind = moved ? (play && !shifts(was.at, now.at) ? "travel" : "glide") : look ? "look" : null;
     // A thing put out of sight where it starts comes out of there; one that left elsewhere appears where it stands.
     else if (!was.show && now.show) kind = play && moved && before.origins?.includes(key) ? "emerge" : "appear";
     // A thing taken out of sight somewhere else is carried there, unless a stage starts and lets it go.
@@ -131,28 +144,48 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   // a long trip is never a flash. A thing carried into a part goes only as far as the part's edge, so that is its way.
   const way = item => distance(item.from, item.to) * (item.into ? carryStop(item.from, item.to, [0, 0], item.into) : 1);
   const duration = travelFor(Math.max(0, ...moving.map(([, item]) => way(item)), ...lit.map(laneLength)));
-  // Things that leave one place together set off a little apart, so each is seen.
-  const left = [];
-  for (const [, item] of moving) {
-    const source = holders(boxes, item.from)[0] ?? item.from.join();
-    item.depart = lead + left.filter(other => other === source).length * MOTION.stagger;
-    item.duration = duration;
-    item.land = item.depart + Math.round(item.duration * LANDS);
-    left.push(source);
-  }
-  const draws = {};
-  const first = moving.length ? Math.min(...moving.map(([, item]) => item.depart)) : lead;
   // Lines a step starts to use draw in the order the step names them, each once what lands in the part it leaves
-  // has landed there, so Context loads from Session after the save reaches Session; the first set off together.
+  // has landed there, so Context loads from Session after the save reaches Session; the first set off together. A
+  // thing sets off with the line it rides, from the part the line leaves to the part it reaches, as Sessions' call
+  // comes back from Model Client along the reply once the request has reached it; one that rides none sets off once
+  // the lines and things that land in the part it leaves, or in the part its panel magnifies, have landed there, as
+  // Capabilities' writes leave the process once the script has reached it and Final State's receipts move once the
+  // line into July has, and before the lines after them. Each waits only on what comes before it, so
+  // nothing waits on itself; things that leave one place together set off a little apart, so each is seen.
   const chain = [...lit].sort((a, b) => after.active.indexOf(a.id) - after.active.indexOf(b.id));
-  for (const lane of chain) {
-    const source = holders(boxes, lineEnds(lane)[0])[0];
-    const fed = source === undefined ? [] : [
-      ...chain.filter(other => draws[other.id] && holders(boxes, lineEnds(other)[1]).includes(source))
-        .map(other => draws[other.id].land),
-      ...moving.filter(([, item]) => holders(boxes, item.to).includes(source)).map(([, item]) => item.land)];
-    const depart = Math.max(first, ...fed);
-    draws[lane.id] = { draw: true, depart, duration, land: depart + Math.round(duration * LANDS) };
+  const inner = point => holders(boxes, point)[0];
+  const rides = item => chain.find(lane => inner(lineEnds(lane)[0]) === inner(item.from)
+    && inner(lineEnds(lane)[1]) === inner(item.to));
+  // A detail panel is fed by what lands in the part it magnifies.
+  const feeds = (lane, id) => holders(boxes, lineEnds(lane)[1]).some(at => at === id || at === mirrors[id]);
+  const lastFeeding = item => Math.max(-1, ...chain.map((lane, n) => (feeds(lane, inner(item.from)) ? n : -1)));
+  const steps = chain.map((lane, n) => ({ lane, at: n, riders: [] }));
+  for (const [, item] of moving) {
+    const lane = rides(item), at = lastFeeding(item) + 0.5;
+    const step = lane ? steps[chain.indexOf(lane)]
+      : steps.find(other => !other.lane && other.at === at && inner(other.riders[0].from) === inner(item.from));
+    if (step) step.riders.push(item);
+    else steps.push({ at, riders: [item] });
+  }
+  steps.sort((a, b) => a.at - b.at);
+  const draws = {}, done = [], left = [];
+  for (const { lane, riders } of steps) {
+    const source = lane ? inner(lineEnds(lane)[0]) : inner(riders[0].from);
+    const fed = source === undefined ? [] : done.filter(({ to }) => holders(boxes, to)
+      .some(at => at === source || at === mirrors[source])).map(({ land }) => land);
+    const depart = Math.max(lead, ...fed);
+    if (lane) {
+      draws[lane.id] = { draw: true, depart, duration, land: depart + Math.round(duration * LANDS) };
+      done.push({ to: lineEnds(lane)[1], land: draws[lane.id].land });
+    }
+    for (const item of riders) {
+      const from = inner(item.from) ?? item.from.join();
+      item.depart = depart + left.filter(other => other === from).length * MOTION.stagger;
+      item.duration = duration;
+      item.land = item.depart + Math.round(item.duration * LANDS);
+      left.push(from);
+      done.push(item);
+    }
   }
   const arrivals = [...moving.map(([, item]) => item), ...lit.map(lane => ({ to: lineEnds(lane)[1], land: draws[lane.id].land }))];
   const landed = arrivals.length ? Math.max(...arrivals.map(item => item.land)) : 0;
@@ -180,8 +213,9 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
       item.moment = item.land;
       ends.push(item.depart + item.duration, item.land + MOTION.fade);
     } else if (item.kind === "glide") {
-      item.moment = 0;
-      ends.push(MOTION.grow);
+      // A row that makes room in its part moves as what lands there lands; a seek's glide starts at once.
+      item.moment = effect(at) ?? 0;
+      ends.push(item.moment + MOTION.grow);
     } else {
       // A thing that leaves where something lands gives way as it arrives; one that appears or changes there is what
       // the arrival does. One that appears on a line that starts to draw appears as the line's tip reaches it.
@@ -189,6 +223,11 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
       const arrival = line ? draws[line.id].depart + reaches(along(laneEnds(line), at), draws[line.id].duration)
         : effect(item.kind === "leave" ? before.things[key].at : at);
       item.moment = arrival === undefined ? 0 : item.kind === "leave" ? Math.max(0, arrival - MOTION.fade) : arrival;
+      // One the frame names in `first` changes before anything sets off, and one it names in `last` once everything
+      // has landed, so neither is cut by what passes over it, as Agent Teams' "waiting" goes before the run slot
+      // comes and "idle" comes once the slot has left.
+      if (play && after.first?.includes(key)) item.moment = 0;
+      if (play && after.last?.includes(key)) item.moment = landed;
       ends.push(item.moment + MOTION.fade);
     }
   }
@@ -284,32 +323,75 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
   return focusOf(spans, last, move);
 }
 
-// What a frame changes, as the stage's y from its top to its bottom, for a figure taller than the screen to keep in
-// the room its held foot leaves (timeline.mjs `roomFor`), as Tool Search's new Context rows: each thing that moves,
+// What a frame changes, as the stage's y from its top to its bottom, for a figure taller than the screen to keep in the
+// room its held foot leaves (timeline.mjs `roomFor`), as Tool Search's new Context rows: each thing that moves,
 // appears, leaves or changes its look, where it stood and where it stands (`heights` gives each thing's height, `at`
 // being its middle); each part whose look changes, its gate's included; each line a step starts to use; and the parts
 // the frame names (`about`): `span`, from its top to its bottom; `end`, where the things it changes stand after it,
-// its effect, or null; and `marks`, where those of them it marks stand (a class, as a new row's, or lit or named), or
-// null. Null where nothing changes.
-export function flowRows(before, after, { boxes, lanes }, heights = {}) {
-  const ys = [], ends = [], marks = [];
+// with the parts it names, its effect, or null; `marks`, where those of them it marks stand (a class, as a new row's,
+// or lit or named), or null; and `adds`, where those it marks stand with those it brings into view unmarked, as a
+// worker's pill for its turn, and the parts it names, as Final State's july/ over the files Tools moves in it, or
+// null. Null where nothing changes. A thing put out of sight where it starts counts from there as it comes out
+// (planFlowMotion's `emerge`) where `mode` is `play`, so where it sets off is kept with where it lands.
+export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "play") {
+  const ys = [], ends = [], marks = [], adds = [];
   const thing = ([, y], height = 0, into = ys) => into.push(y - height / 2, y + height / 2);
   const marked = (key) => after.things[key].is || after.active.includes(key) || (after.about ?? []).includes(key);
   for (const key of Object.keys(after.things)) {
     const was = before.things[key], now = after.things[key];
     if (was.show === now.show && same(was.at, now.at) && thingLook(before, key) === thingLook(after, key)) continue;
-    if (was.show) thing(was.at, heights[key]);
-    if (now.show) [ys, ends, ...(marked(key) ? [marks] : [])].forEach(into => thing(now.at, heights[key], into));
+    const emerges = mode === "play" && !was.show && now.show && !same(was.at, now.at) && before.origins?.includes(key);
+    if (was.show || emerges) thing(was.at, heights[key]);
+    if (now.show) [ys, ends, ...(marked(key) ? [marks, adds] : was.show ? [] : [adds])]
+      .forEach(into => thing(now.at, heights[key], into));
   }
-  for (const { id, box: [, y, , height] } of boxes)
-    if (partLook(before, id) !== partLook(after, id) || (after.about ?? []).includes(id)) ys.push(y, y + height);
+  for (const { id, box: [, y, , height] } of boxes) {
+    const named = (after.about ?? []).includes(id);
+    if (partLook(before, id) !== partLook(after, id) || named) ys.push(y, y + height);
+    if (named) [ends, adds].forEach(into => into.push(y, y + height));
+  }
   for (const lane of lanes) {
     const line = lane.id && after.active.includes(lane.id) && !before.active.includes(lane.id) && lineEnds(lane);
     if (line) ys.push(...line.map(([, y]) => y));
   }
   const extent = list => [Math.min(...list), Math.max(...list)];
-  return ys.length ? { span: extent(ys), end: ends.length ? extent(ends) : null,
-    marks: marks.length ? extent(marks) : null } : null;
+  const some = list => (list.length ? extent(list) : null);
+  return ys.length ? { span: extent(ys), end: some(ends), marks: some(marks), adds: some(adds) } : null;
+}
+
+// Where the page goes for a frame of a figure taller than the screen whose things travel, come out of sight or are
+// carried away, as a result carried from the gate up into Loop on a phone while Context's rows wait far below, so each
+// is seen to set off and to land, and then what the frame changes (flow.mjs followRows). `from` is where the page
+// stands; each box is `{ top, bottom }` on the screen: `cause` and `landing` where the things set off and land, `land`
+// when the last lands and `arrive` when the last has wholly arrived, in the frame's own time; `targets` what the frame
+// ends on, the best first (what it changes, its effect, what it marks with what it brings into view, what it marks),
+// and `effect` when the last of the frame's changes lands. `room(boxes, at)` says where the page goes from `at` to show
+// `boxes` in the room its held foot leaves, or null where they show there (timeline.mjs roomFor), and `rows(at)` where
+// it goes from `at` for what the frame changes. Returns `{ start, stops, end }`, where the page ends: `start` null
+// where it goes straight there, since there the trip shows whole, or a page showing the trip and one of the targets
+// whole is found; else where it stands as they set off: where the whole trip shows, so the page stands still while they
+// go, else where it is if that shows where they set off, or as near where they land as shows where they set off; then
+// the page goes with them, at `stops` ([time, place], in the frame's time), to where they land as they land, and once
+// they have arrived on to the end, arriving as the frame's last change lands, or a `travel` after they arrive where
+// that has come before.
+const EDGE = 12;
+export function pagePath({ from, cause, landing, targets, land, arrive = land, effect }, { room, rows }) {
+  // A box shows whole where its top and its bottom do, since one taller than the room counts as shown once its top
+  // stands at the room's top; it is seen up to the room's own edges, not only inside the margin `room` keeps in from
+  // them (rowsFocus's 12px), as Compaction's rows that slide up together stand in view at the end.
+  const sees = (boxes, at) => boxes.every(({ top, bottom }) => [top + EDGE, bottom - EDGE]
+    .every(edge => room([{ top: edge, bottom: edge }], at) === null));
+  const trip = [...cause, ...landing];
+  const to = rows(from);
+  if (!trip.length || sees(trip, to)) return { start: null, stops: [], end: to };
+  for (const target of targets.filter(boxes => boxes.length)) {
+    const all = room([...trip, ...target], from) ?? from;
+    if (sees(trip, all) && sees(target, all)) return { start: null, stops: [], end: all };
+  }
+  const whole = room(trip, from) ?? from, near = room(landing, from) ?? from;
+  const start = sees(trip, whole) ? whole : sees(cause, from) ? from : room(cause, near) ?? near;
+  const lands = room(landing, start) ?? start, end = rows(lands);
+  return { start, stops: [[land, lands], [Math.max(effect, arrive + MOTION.travel), end]], end };
 }
 
 // What a frame is about, where it opens a figure or moves nothing: the parts and things it names in `about`, and any
@@ -369,6 +451,12 @@ export function followPath(focus, view) {
   return { start, end: followLeft(focus, { ...view, left: start }) ?? start };
 }
 
+// How far apart on the screen, in each direction, a word may stand from the same word in what takes its place and be
+// the word kept (mountFlowMotion's keptBy); and what a copy of a word that glides there takes from its letters' style.
+const NEAR = 8;
+const LETTERS = ["fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch", "fontVariant",
+  "fontFeatureSettings", "fontVariationSettings", "fontKerning", "letterSpacing", "wordSpacing", "textTransform",
+  "textDecoration", "color"];
 // What a change of look animates on a thing and on the stage. A property the stylesheet moves itself it keeps.
 const THING_PAINT = ["color", "backgroundColor", "borderColor", "boxShadow", "opacity", "fill", "stroke"];
 const STAGE_PAINT = [...THING_PAINT, "strokeWidth", "borderStyle"];
@@ -381,7 +469,7 @@ function ownKeys(node, keys) {
   return moved.has("all") ? [] : keys.filter(key => !moved.has(kebab(key)));
 }
 // The share of its way a curve `cubic-bezier(x1, y1, x2, y2)` has gone at the share `x` of its time.
-const eased = (curve, x) => {
+export const eased = (curve, x) => {
   const [x1, y1, x2, y2] = curve.match(/-?[\d.]+/g).map(Number);
   const at = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
   let [low, high] = [0, 1];
@@ -392,23 +480,32 @@ const eased = (curve, x) => {
   }
   return at((low + high) / 2, y1, y2);
 };
+// The share of its time over which a thing that emerges opens from its middle out (mountFlowMotion's `SHUT` and
+// `OPEN`), as it moves the first 5% of its way, on `fadeEase` (CSS's ease-out), its clip ending 24px past its edges.
+const OPENS = 0.14, OPENING = "cubic-bezier(0, 0, 0.58, 1)";
 // How far along its way, from where it was (0) to where the frame puts it (1), a thing that travels stands at the share
 // `t` of its time, as each kind's keyframes move it (mountFlowMotion's enter); a carried thing ends at `stop`.
 export const wayShare = (kind, t, stop = 1) => {
   const flight = x => eased(MOTION.flightEase, Math.max(0, Math.min(1, x)));
-  if (kind === "emerge") return t < 0.14 ? 0.05 * t / 0.14 : 0.05 + 0.95 * flight((t - 0.14) / 0.86);
+  if (kind === "emerge") return t < OPENS ? 0.05 * t / OPENS : 0.05 + 0.95 * flight((t - OPENS) / (1 - OPENS));
   if (kind === "carry") return t < LANDS ? 0.98 * stop * flight(t / LANDS)
     : stop * (0.98 + 0.02 * (t - LANDS) / (1 - LANDS));
+  if (kind === "glide") return eased(MOTION.ease, Math.max(0, Math.min(1, t)));
   return flight(t);
 };
 // The moments, as shares of its time, at which a thing on its way from `from` to `to`, two boxes, first meets `box`
-// and last leaves it, or null where it never meets it, or meets it where it sets off or where it ends.
+// and last leaves it, or null where it never meets it or still meets it where it ends and stays. One that meets it
+// where it sets off meets it from 0; one carried into a part fades as it ends, so one still over the box there, as
+// Subagents' task over the name "task" by the edge it fades at, leaves it at 1; a thing that emerges is as wide as it
+// has opened.
 export function passOver(kind, from, to, box, stop = 1) {
   let first = null, last = null;
   const at = t => {
     const share = wayShare(kind, t, stop);
     const [dx, dy] = [(to.left - from.left) * share, (to.top - from.top) * share];
-    return { left: from.left + dx, top: from.top + dy, right: from.right + dx, bottom: from.bottom + dy };
+    const half = (from.right - from.left) / 2;
+    const shut = kind === "emerge" ? Math.max(0, half - (half + 24) * eased(OPENING, Math.min(1, t / OPENS))) : 0;
+    return { left: from.left + dx + shut, top: from.top + dy, right: from.right + dx - shut, bottom: from.bottom + dy };
   };
   const meets = t => {
     const thing = at(t);
@@ -419,7 +516,40 @@ export function passOver(kind, from, to, box, stop = 1) {
     first ??= n / 100;
     last = n / 100;
   }
-  return first === null || first === 0 || last === 1 ? null : [first, Math.min(1, last + 0.01)];
+  return first === null || (last === 1 && kind !== "carry") ? null : [first, Math.min(1, last + 0.01)];
+}
+
+// How a name that things on their way pass over fades, from `passes`, each [reach, left]: when a thing reaches it and
+// when it has left it, in the frame's time. For each it fades out over `fade` until the thing reaches it, at once from
+// the frame's start where that comes sooner, and back over `fade` once it has left; passes too close for it to come
+// back between them run into one, so the name stays out until the last has left. Returns `{ delay, duration, frames }`,
+// the frames as [share of the duration, shown], or null where nothing passes it.
+export function nameOut(passes, fade = MOTION.fade) {
+  if (!passes.length) return null;
+  const spans = [];
+  for (const [reach, left] of [...passes].sort((a, b) => a[0] - b[0])) {
+    const last = spans.at(-1);
+    if (last && reach - fade <= last[1] + fade) last[1] = Math.max(last[1], left);
+    else spans.push([reach, left]);
+  }
+  const delay = Math.max(0, spans[0][0] - fade), duration = spans.at(-1)[1] + fade - delay;
+  const at = (time) => Math.max(0, Math.min(1, (time - delay) / duration));
+  return { delay, duration, frames: [[0, true], ...spans.flatMap(([reach, left]) => [[at(reach - fade), true],
+    [at(reach), false], [at(left), false], [at(left + fade), true]])] };
+}
+
+// When a thing that leaves gives way to what takes its place, the things that appear keeping some of its words just
+// where they stand (mountFlowMotion), from its own `moment`, the `moments` they appear at and whether it holds words
+// they do not keep (`changed`). It stays as it was, under them, until the last has faded in (`hold`), and only then
+// fades out, so the words they keep stand still and the place is never empty. Its other words go on their own first,
+// so two words never share a spot (`out`, [delay, duration]): just before the first appears where it was to go by
+// then, and else, so as not to go before the cause it gives way to, over the first half of that one's fade, the
+// replacements fading in over the second (`half`).
+export function giveWay(moment, moments, changed) {
+  const first = Math.min(...moments), last = Math.max(...moments);
+  const half = changed && moment > first - MOTION.fade;
+  return { hold: Math.max(moment, last + MOTION.fade), half,
+    out: half ? [first, MOTION.fade / 2] : [first - MOTION.fade, MOTION.fade] };
 }
 
 // A translation of a thing, part of the way from one place to the next.
@@ -460,17 +590,19 @@ export function mountFlowMotion(root) {
   const inside = node => [node, ...node.querySelectorAll("*")];
 
   // What the reader sees now, read before the next frame is painted, so each change starts from where the eye is,
-  // even when a seek interrupts a change still under way.
-  function capture() {
+  // even when a seek interrupts a change still under way. Given the frame's plan, the look of each part of a thing is
+  // read only for a thing whose look the plan changes, the one thing `restyle` reads it for.
+  function capture(plan = null) {
     const state = new Map();
     for (const [key, node] of things) {
       const style = getComputedStyle(node);
       const box = node.getBoundingClientRect();
+      const looks = !plan || plan.things[key]?.look;
       state.set(key, {
         className: node.className, cssText: node.style.cssText, transform: style.transform, opacity: Number(style.opacity),
         box,
-        paint: inside(node).map(each => look(each, [...THING_PAINT, "visibility"])),
-        shape: inside(node).map(each => shape(each, box)),
+        paint: looks ? inside(node).map(each => look(each, [...THING_PAINT, "visibility"])) : [],
+        shape: looks ? inside(node).map(each => shape(each, box)) : [],
       });
     }
     return {
@@ -483,92 +615,305 @@ export function mountFlowMotion(root) {
     };
   }
 
-  // A copy of a thing as it looked, laid over it, for a change of look that moves or swaps its words.
-  function ghostOf(node, was) {
+  // A copy of a thing as it looked, laid over it, or, `under`, under it, for a change of look that moves or swaps its
+  // words.
+  function ghostOf(node, was, { under = false } = {}) {
     const ghost = node.cloneNode(true);
     ghost.removeAttribute("data-thing");
     ghost.className = `${was.className} figure-ghost`;
     ghost.style.cssText = was.cssText;
-    Object.assign(ghost.style, { transform: was.transform, opacity: String(was.opacity) });
-    node.after(ghost);
+    Object.assign(ghost.style, { transform: was.transform, opacity: String(was.opacity) },
+      under ? { zIndex: "auto" } : {});
+    if (under) node.before(ghost);
+    else node.after(ghost);
     return ghost;
   }
-  // A thing's new look, fading in from the old one at `delay`: each part of it recolored, or, where its words move or
-  // change, the old thing laid over the new one and faded out while the new one fades in. The thing's own opacity is
-  // its caller's: it fades in, travels or dims.
+  // A thing's new look, coming in from the old one at `delay`: each part of it recolored, or, where its words move or
+  // change, a ghost of the old thing under the new one, which keeps at full ink every word the new look keeps, those
+  // a few pixels away gliding there, while its other words fade out over the first half of a `fade`; the new look
+  // fades in over the second half, and the ghost goes once it is in, so a word kept never dims and two words never
+  // share a spot. A part whose words go as another's come, as a result's dash giving way to its sum, fades so too.
+  // The thing's own opacity is its caller's: it fades in, travels or dims. Returns the ghost, if any, and when the
+  // change ends.
   function restyle(node, was, delay, { glide, emerging = false } = {}) {
     const box = node.getBoundingClientRect();
     const nodes = inside(node);
     const opacity = Number(getComputedStyle(node).opacity);
+    const half = MOTION.fade / 2;
     if (!emerging && nodes.some((each, index) => shape(each, box) !== was.shape[index])) {
-      const ghost = ghostOf(node, was);
-      if (glide) animate(ghost, [{ transform: was.transform }, { transform: glide.to }], glide.duration,
-        { delay: glide.delay, easing: glide.easing });
-      animate(ghost, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade, { delay, finish: () => ghost.remove() });
-      fadeIn(node, delay, opacity);
-      return;
+      const ghost = ghostOf(node, was, { under: true });
+      const words = wordsAt(ghost);
+      // A ghost that goes with its thing stays where that one ends: the runner lets each effect go as it finishes, so
+      // the place it ends at is its own, and it never stands back where it set off while it fades.
+      if (glide) {
+        ghost.style.transform = glide.to;
+        animate(ghost, [{ transform: was.transform }, { transform: glide.to }], glide.duration,
+          { delay: glide.delay, easing: glide.easing });
+      }
+      setApart(ghost, apart(words, keptBy(words, wordsAt(node))), [delay, half]);
+      animate(node, [{ opacity: 0 }, { opacity }], half, { delay: delay + half });
+      animate(ghost, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade,
+        { delay: delay + MOTION.fade, finish: () => ghost.remove() });
+      return { ghost, end: delay + 2 * MOTION.fade };
     }
     if (!emerging && Math.abs(was.opacity - opacity) > 0.01) animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay });
-    nodes.forEach((each, index) => {
-      const old = was.paint[index];
-      const now = getComputedStyle(each);
+    const looks = nodes.map((each, index) => [each, was.paint[index], getComputedStyle(each)]);
+    const turns = looks.filter(([, old, now], index) => index > 0 && old.visibility !== now.visibility);
+    const swaps = turns.some(([, , now]) => now.visibility === "visible")
+      && turns.some(([, , now]) => now.visibility !== "visible");
+    looks.forEach(([each, old, now], index) => {
       const keys = ownKeys(each, THING_PAINT).filter(key => index > 0 || key !== "opacity");
-      if (index > 0 && old.visibility !== now.visibility) {
-        if (now.visibility === "visible") fadeIn(each, delay, Number(now.opacity));
-        else fadeOut(each, delay, old);
-      } else recolor(each, old, delay, keys);
+      if (!turns.some(([turned]) => turned === each)) recolor(each, old, delay, keys);
+      else if (now.visibility === "visible") {
+        if (swaps) animate(each, [{ opacity: 0 }, { opacity: Number(now.opacity) }], half, { delay: delay + half });
+        else fadeIn(each, delay, Number(now.opacity));
+      } else if (swaps) {
+        animate(each, [{ ...old, opacity: old.opacity ?? 1, visibility: "visible" },
+          { ...old, opacity: 0, visibility: "visible" }], half, { delay });
+      } else fadeOut(each, delay, old);
     });
+    return { ghost: null, end: delay + MOTION.fade };
   }
 
   // A thing on its way stands over every other, on its own ground where it has none, from when it sets off until it
-  // lands (FLYING), so it passes over rows and names and never mixes its words with theirs.
+  // lands (FLYING), so it passes over rows and names and never mixes its words with theirs. The ground lies under what
+  // it shows: a box that draws nothing and only holds one other, as Agent Teams' run slot holds its pill, gives it to
+  // that one, so no empty ground travels round the thing.
+  const clear = node => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)";
+  const holder = node => node.children.length === 1 && clear(node) && !parseFloat(getComputedStyle(node).borderTopWidth)
+    && ![...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.data.trim());
   function fly(node, depart, duration) {
     animate(node, FLYING, duration, { delay: depart, easing: "linear" });
-    const face = node.firstElementChild;
-    if (face && getComputedStyle(face).backgroundColor === "rgba(0, 0, 0, 0)") {
+    let face = node.firstElementChild;
+    while (face && holder(face)) face = face.firstElementChild;
+    if (face && clear(face)) {
       const ground = { backgroundColor: getComputedStyle(node).getPropertyValue("--surface").trim() || "white" };
       animate(face, [ground, ground], duration, { delay: depart, easing: "linear" });
     }
   }
 
-  // The words of a thing, each where its letters stand.
-  const wordsAt = node => inside(node).filter(each => !each.childElementCount && each.textContent.trim())
-    .map(each => {
-      const range = document.createRange();
-      range.selectNodeContents(each);
-      return { text: each.textContent.trim(), box: range.getBoundingClientRect() };
-    });
-  const over = (a, b) => Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5;
-  // When the thing that appears in a leaving thing's place holds every word of it just where it stands, the leaving
-  // one stays under it until it has faded in, and only then fades out: those words stand still, and none shows twice.
-  const kept = (node, moment, appearing) => {
-    const words = wordsAt(node);
-    const under = words.length && appearing.find(({ node: other, moment: at }) => at === moment
-      && words.every(word => wordsAt(other).some(each => each.text === word.text && over(each.box, word.box))));
-    return under ? moment + MOTION.fade : moment;
+  // The words of a thing as the reader sees them, each run of letters between spaces where it stands, so a line that
+  // keeps its words but one keeps them. A word whose letters stand in two texts side by side, as "unchanged):" where
+  // the mark ends before "):", is one word, made of `pieces`, each a text and the letters of it the word holds.
+  const wordsAt = node => {
+    const words = [];
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (getComputedStyle(text.parentElement).visibility !== "visible") continue;
+      for (const { 0: letters, index } of text.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + letters.length);
+        const box = range.getBoundingClientRect();
+        if (!box.width) continue;
+        const piece = { text, index, length: letters.length };
+        const last = words.at(-1), end = last?.pieces.at(-1);
+        if (end && index === 0 && end.index + end.length === end.text.data.length
+          && Math.abs(box.top - last.box.top) < 1 && Math.abs(box.left - last.box.right) < 1) {
+          last.text += letters;
+          last.pieces.push(piece);
+          last.box = { left: last.box.left, top: last.box.top, right: box.right };
+        } else words.push({ text: letters, box: { left: box.left, top: box.top, right: box.right }, pieces: [piece] });
+      }
+    }
+    return words;
   };
+  const over = (a, b) => Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5;
+  // Two boxes on the screen that share more than a sliver: a pixel each way, so things that touch at an edge do not.
+  const covers = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+    && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  // The words of `words` that `others` keep, each paired with the one that keeps it: the same letters where they
+  // stood, or within NEAR pixels of it on the screen, as the lines of a row drawn a few pixels lower than the row it
+  // replaces (Commands' calls) or the words after a count that grew (Agent Teams' earlier messages); the nearest, each
+  // of `others` keeping one word at most.
+  const keptBy = (words, others) => {
+    const pairs = [], taken = new Set();
+    for (const word of words) {
+      let best = null, gap = Infinity;
+      for (const each of others) {
+        const [dx, dy] = [Math.abs(each.box.left - word.box.left), Math.abs(each.box.top - word.box.top)];
+        if (each.text !== word.text || taken.has(each) || dx > NEAR || dy > NEAR || dx + dy >= gap) continue;
+        [best, gap] = [each, dx + dy];
+      }
+      if (best) {
+        taken.add(best);
+        pairs.push([word, best]);
+      }
+    }
+    return pairs;
+  };
+  // A thing's old words against the words of what takes their place (keptBy's pairs): those it does not keep
+  // (`changed`), and those it keeps a few pixels away, each with how far, [x, y] on the screen (`moved`).
+  const apart = (words, pairs) => {
+    const kept = new Set(pairs.map(([word]) => word));
+    return { changed: words.filter(word => !kept.has(word)),
+      moved: pairs.filter(([word, each]) => !over(word.box, each.box))
+        .map(([word, each]) => ({ word, by: [each.box.left - word.box.left, each.box.top - word.box.top] })) };
+  };
+  // What takes the place of each thing that leaves: the things that appear keeping some of its words where they stand
+  // or a few pixels away (keptBy), whenever they appear; when it gives way to them is giveWay's. `leaving` holds
+  // `{ key, node, moment }`, `node` the ghost that fades out for it, and `appearing` `{ key, node, moment }`; gives
+  // each leaving key giveWay's times with the words its replacements do not keep (`changed`) and those they keep a
+  // few pixels away (`moved`, apart), and the replacement it goes under (`under`, the first in the stage), and names
+  // each appearing key that fades in over the second half of its fade (`half`). A thing that leaves keeping none of
+  // its words in what appears over it while it fades, as Agent Teams' "running" where "completed" takes its spot,
+  // fades apart from it so two words never share the spot: out over the first half of that one's fade, from when it
+  // begins (`swaps`, by key), the new one in over the second. A thing that leaves whose words all come back, in their
+  // order and as one piece, in a thing that appears farther off than NEAR, as Agent Teams' "Waiting for the team." a
+  // row higher in the lead's next run, is the same row in a new place: it glides there (`glides`, by key: what it
+  // becomes, `other`, and how far, `by`, [x, y] on the screen), and that one shows as it arrives.
+  function placesOf(leaving, appearing) {
+    const all = appearing.map(item => ({ ...item, words: wordsAt(item.node) }));
+    const holds = new Map(), half = new Set(), swaps = new Map(), glides = new Map(), taken = new Set();
+    for (const { key, node } of leaving) {
+      const words = wordsAt(node);
+      for (const other of all) {
+        const by = !taken.has(other) && shiftOf(words, other.words);
+        if (!by) continue;
+        glides.set(key, { other, by });
+        taken.add(other);
+        break;
+      }
+    }
+    const theirs = all.filter(other => !taken.has(other));
+    for (const { key, node, moment } of leaving.filter(each => !glides.has(each.key))) {
+      const words = wordsAt(node), pairs = [];
+      const by = theirs.filter(other => {
+        const keeps = keptBy(words.filter(word => !pairs.some(([kept]) => kept === word)), other.words);
+        pairs.push(...keeps);
+        return keeps.length > 0;
+      });
+      if (!by.length) {
+        const box = node.getBoundingClientRect();
+        const meets = theirs.filter(other => Math.abs(other.moment - moment) < MOTION.fade
+          && covers(box, other.node.getBoundingClientRect()));
+        if (meets.length) swaps.set(key, Math.min(...meets.map(other => other.moment)));
+        meets.forEach(other => half.add(other.key));
+        continue;
+      }
+      const { changed, moved } = apart(words, pairs);
+      const times = giveWay(moment, by.map(other => other.moment), changed.length + moved.length > 0);
+      if (times.half) by.forEach(other => half.add(other.key));
+      const first = other => by.every(({ node: each }) =>
+        each === other || other.compareDocumentPosition(each) & Node.DOCUMENT_POSITION_FOLLOWING);
+      holds.set(key, { ...times, changed, moved, under: by.map(other => other.node).find(first) });
+    }
+    return { holds, half, swaps, glides };
+  }
+  // How far, [x, y] on the screen, `words` stand from `others` that are the same words in the same order, each moved
+  // as far as the first, where that is farther than NEAR; else null.
+  const shiftOf = (words, others) => {
+    if (!words.length || words.length !== others.length
+      || words.some((word, n) => word.text !== others[n].text)) return null;
+    const by = [others[0].box.left - words[0].box.left, others[0].box.top - words[0].box.top];
+    const whole = words.every((word, n) => Math.abs(others[n].box.left - word.box.left - by[0]) < 1
+      && Math.abs(others[n].box.top - word.box.top - by[1]) < 1);
+    return whole && Math.max(Math.abs(by[0]), Math.abs(by[1])) > NEAR ? by : null;
+  };
+  // Words of a ghost let go, each `{ word, delay, duration }`: it fades out on its own at `delay` over `duration`, at
+  // once where that is 0, and stays out while the ghost stands: each is set in a box that lays out nothing (display:
+  // contents), so the line stands as it stood, and its color fades. Only a ghost's words are set so; the thing itself
+  // is never changed. Every color is read before any word is set apart.
+  function wordsOut(words) {
+    const texts = new Map();
+    for (const { word, delay, duration } of words) {
+      for (const piece of word.pieces) {
+        texts.set(piece.text, [...texts.get(piece.text) ?? [], { ...piece, delay, duration }]);
+      }
+    }
+    const colors = new Map([...texts.keys()].map(text => [text, getComputedStyle(text.parentElement).color]));
+    for (const [text, pieces] of texts) {
+      const parts = [];
+      let at = 0;
+      for (const { index, length, delay, duration } of pieces.sort((a, b) => a.index - b.index)) {
+        if (index > at) parts.push(document.createTextNode(text.data.slice(at, index)));
+        const box = document.createElement("span");
+        Object.assign(box.style, { display: "contents", color: "transparent" });
+        box.textContent = text.data.slice(index, index + length);
+        parts.push(box);
+        if (duration) animate(box, [{ color: colors.get(text) }, { color: "transparent" }], duration, { delay });
+        at = index + length;
+      }
+      if (at < text.data.length) parts.push(document.createTextNode(text.data.slice(at)));
+      text.replaceWith(...parts);
+    }
+  }
+  // A ghost's words set apart for what takes its place, over `out`, [delay, duration]: those the new words do not
+  // keep fade out (`changed`), and those they keep a few pixels away glide there (`moved`, apart), so a word kept never
+  // fades: each piece of its letters is laid over it as a copy in its own style, and its letters in the ghost are let
+  // go at once. Everything is read before anything is written.
+  function setApart(ghost, { changed, moved }, [delay, duration]) {
+    const zoom = ghost.currentCSSZoom || 1, box = ghost.getBoundingClientRect();
+    const [left, top] = [box.left + ghost.clientLeft * zoom, box.top + ghost.clientTop * zoom];
+    const copies = moved.flatMap(({ word, by }) => word.pieces.map(({ text, index, length }) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + length);
+      const rect = range.getBoundingClientRect(), style = getComputedStyle(text.parentElement);
+      let opacity = 1;
+      for (let each = text.parentElement; each && each !== ghost; each = each.parentElement) {
+        opacity *= Number(getComputedStyle(each).opacity);
+      }
+      return { letters: text.data.slice(index, index + length), to: `translate(${by[0] / zoom}px, ${by[1] / zoom}px)`,
+        look: { ...Object.fromEntries(LETTERS.map(key => [key, style[key]])), opacity: String(opacity),
+          left: `${(rect.left - left) / zoom}px`, top: `${(rect.top - top) / zoom}px`,
+          lineHeight: `${rect.height / zoom}px` } };
+    }));
+    wordsOut([...changed.map(word => ({ word, delay, duration })),
+      ...moved.map(({ word }) => ({ word, delay: 0, duration: 0 }))]);
+    for (const { letters, to, look } of copies) {
+      const copy = document.createElement("span");
+      copy.textContent = letters;
+      Object.assign(copy.style, look,
+        { position: "absolute", margin: "0", padding: "0", whiteSpace: "pre", transform: to });
+      ghost.append(copy);
+      animate(copy, [{ transform: "none" }, { transform: to }], duration, { delay });
+    }
+  }
 
   // A line's name that a thing on its way passes over and then leaves, as Hooks' request card leaves "request" just as
   // it stops at Model Client's edge, fades out as the thing reaches it and back once it has passed, so the name is
-  // never seen cut at the thing's edge, a few letters at a time. Read before any motion is set (`ways`).
-  const wireNames = [...stage.querySelectorAll(".flow-wire-name")];
+  // never seen cut at the thing's edge, a few letters at a time. That holds for a name beside its line (a wire's) and
+  // one on it (an edge's), shown before the frame or after it, as Memory's "response", which lights as the call it
+  // carries sets off, and for a part's name a thing crosses on its way in or out, as the Loop's that Memory's call
+  // crosses to wait under it, or a panel's that the rows leaving it cross, as Held by the Loop's, and for a name a part
+  // holds under its own, as the tools Tools holds, run_command crossed by Injection's draft.md. The fade is the
+  // name's own filter, or for an edge's, in the drawing, its fill's opacity, so it goes over whatever fades the name in
+  // or out; things passing one name one after another fade it once (`nameOut`). Read before any motion is set (`ways`).
+  const lineNames = [...stage.querySelectorAll(".flow-wire-name, .flow-edge-label")];
+  const partNames = [...stage.querySelectorAll(".flow-part > :is(.flow-name, .flow-label, h3, .flow-store-label, "
+    + ".flow-held), .flow-part.is-focus > span:first-child")];
   function clearNames(ways, snapshot) {
-    const before = node => snapshot.owned[owned.findIndex(item => item.node === node)]?.shown;
-    const names = wireNames.filter(node => shown(node) && before(node))
-      .map(node => ({ node, box: node.getBoundingClientRect() }));
-    for (const { kind, from, to, depart, duration, stop } of ways) {
-      for (const { node, box } of names) {
+    // A line's name counts where it is inked before the frame or after it.
+    const inked = (node) => {
+      const was = snapshot.owned[owned.findIndex(item => item.node === node)];
+      const now = Number(getComputedStyle(node).opacity);
+      return shown(node) && (now > 0 || (was?.shown && Number(was.paint.opacity) > 0));
+    };
+    // A name's own words, as tall as their letters, not its box's padding, its line's leading nor its mark's tile, so
+    // a thing that only grazes it, as Sessions' call opening on the foot of Model Client's mark, leaves it standing.
+    const words = (node) => {
+      const texts = [...node.childNodes].filter(child => child.nodeType === Node.TEXT_NODE && child.data.trim());
+      const range = document.createRange();
+      if (texts.length) {
+        range.setStartBefore(texts[0]);
+        range.setEndAfter(texts.at(-1));
+      } else range.selectNodeContents(node);
+      const own = node instanceof SVGElement ? node.getBoundingClientRect() : range.getBoundingClientRect();
+      const box = own.width ? own : node.getBoundingClientRect();
+      return { left: box.left + 1, top: box.top + 1, right: box.right - 1, bottom: box.bottom - 1 };
+    };
+    const names = [...lineNames.filter(inked), ...partNames.filter(shown)].map(node => ({ node, box: words(node),
+      ink: node instanceof SVGElement ? ["fillOpacity", "1", "0"] : ["filter", "opacity(1)", "opacity(0)"] }));
+    for (const { node, box, ink: [key, full, none] } of names) {
+      const passes = ways.map(({ kind, from, to, depart, duration, stop }) => {
         const pass = passOver(kind, from, to, box, stop);
-        if (!pass) continue;
-        const [gone, back] = [depart + pass[0] * duration - MOTION.fade, depart + pass[1] * duration];
-        const start = Math.max(0, gone), total = back + MOTION.fade - start;
-        animate(node, [
-          { filter: "opacity(1)", offset: 0 },
-          { filter: "opacity(0)", offset: Math.max(0, (gone + MOTION.fade - start) / total) },
-          { filter: "opacity(0)", offset: (back - start) / total },
-          { filter: "opacity(1)", offset: 1 },
-        ], total, { delay: start, easing: "linear" });
-      }
+        return pass && [depart + pass[0] * duration, depart + pass[1] * duration];
+      }).filter(Boolean);
+      const out = nameOut(passes);
+      if (!out) continue;
+      const frames = out.frames.map(([offset, shows]) => ({ [key]: shows ? full : none, offset }));
+      animate(node, frames, out.duration, { delay: out.delay, easing: "linear" });
     }
   }
 
@@ -584,9 +929,29 @@ export function mountFlowMotion(root) {
       return { kind: item.kind, from: snapshot.things.get(key).box, to, depart: item.depart ?? 0,
         duration: item.duration ?? MOTION.travel, stop };
     });
-    clearNames(ways, snapshot);
+    // What leaves fades out where it stood, as it looked: a ghost of it laid there, or the thing itself where its look
+    // is the same and nothing takes its place. Each ghost is read with what appears, before anything moves, to find
+    // what takes its place (placesOf); one that something takes the place of always fades as a ghost, whose words are
+    // set apart.
+    const leaving = Object.entries(plan.things).filter(([, item]) => item.kind === "leave").map(([key, item]) => {
+      const node = things.get(key), was = snapshot.things.get(key);
+      const own = was.className === node.className && was.cssText === node.style.cssText;
+      return { key, moment: item.moment, own, node: ghostOf(node, was) };
+    });
     const appearing = Object.entries(plan.things).filter(([, item]) => item.kind === "appear")
-      .map(([key, item]) => ({ node: things.get(key), moment: item.moment }));
+      .map(([key, item]) => ({ key, node: things.get(key), moment: item.moment }));
+    const { holds, half, swaps, glides } = placesOf(leaving, appearing);
+    // A row that glides to where it now stands, as a ghost (glides), is on its way too.
+    clearNames([...ways, ...[...glides].map(([key, { other, by }]) => {
+      const from = snapshot.things.get(key).box;
+      return { kind: "glide", from, to: { left: from.left + by[0], top: from.top + by[1], right: from.right + by[0],
+        bottom: from.bottom + by[1] }, depart: other.moment, duration: MOTION.grow, stop: 1 };
+    })], snapshot);
+    // When each thing a gliding row becomes shows: once the row has arrived, gliding from when that one appears.
+    const arrives = new Map([...glides.values()].map(({ other }) => [other.key, other.moment + MOTION.grow]));
+    // A leaving thing held under its replacement fades out after the frame's other changes have ended, and so does
+    // the ghost a change of look holds under the new one.
+    let held = 0;
     for (const [key, node] of things) {
       const was = snapshot.things.get(key), item = plan.things[key];
       const style = getComputedStyle(node);
@@ -600,12 +965,17 @@ export function mountFlowMotion(root) {
         continue;
       }
       const { kind, depart = 0, land = 0, moment, duration = MOTION.travel } = item;
+      let ghost = null;
+      const restyled = change => {
+        ghost = change.ghost;
+        held = Math.max(held, change.end);
+      };
       if (kind === "travel" || kind === "glide") {
         const glide = kind === "travel" ? { to, duration, easing: MOTION.flightEase, delay: depart }
-          : { to, duration: MOTION.grow, easing: MOTION.ease, delay: 0 };
+          : { to, duration: MOTION.grow, easing: MOTION.ease, delay: plan.mode === "play" ? moment : 0 };
         animate(node, [{ transform: was.transform }, { transform: to }], glide.duration,
           { delay: glide.delay, easing: glide.easing });
-        if (item.look) restyle(node, was, moment, { glide });
+        if (item.look) restyled(restyle(node, was, moment, { glide }));
         else if (Math.abs(was.opacity - opacity) > 0.01) {
           animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay: wait });
         }
@@ -618,7 +988,7 @@ export function mountFlowMotion(root) {
           { transform: between(was.transform, to, 0.05), opacity, ...OPEN, offset: 0.14, easing: MOTION.flightEase },
           { transform: to, opacity, ...OPEN, offset: 1 },
         ], duration, { delay: depart, easing: "linear" });
-        if (item.look) restyle(node, was, land, { emerging: true });
+        if (item.look) restyled(restyle(node, was, land, { emerging: true }));
       } else if (kind === "carry") {
         // It travels as it was, as far as the edge of the part it goes into, where the line meets it, and fades there
         // as it arrives, so it never stands over the part's name.
@@ -630,21 +1000,57 @@ export function mountFlowMotion(root) {
           { transform: between(was.transform, to, stop), opacity: 0, offset: 1 },
         ], duration, { delay: depart, easing: "linear" });
       } else if (kind === "appear") {
-        fadeIn(node, moment, opacity);
+        // What takes the place of a thing whose other words fade out as it arrives comes in over the second half; what
+        // a row that glides becomes comes in over it as it arrives.
+        if (arrives.has(key)) fadeIn(node, arrives.get(key), opacity);
+        else if (half.has(key)) {
+          animate(node, [{ opacity: 0 }, { opacity }], MOTION.fade / 2, { delay: moment + MOTION.fade / 2 });
+        } else fadeIn(node, moment, opacity);
+      } else if (kind === "leave" && glides.has(key)) {
+        // A row whose words all come back elsewhere (placesOf's glides) stays as it was until what it becomes appears,
+        // glides there, under it, and goes once that has faded in over it, so none of its words ever dims.
+        const { node: fading, own } = leaving.find(each => each.key === key);
+        const { other, by } = glides.get(key), zoom = fading.currentCSSZoom || 1, arrive = arrives.get(other.key);
+        const there = `${was.transform === "none" ? "" : was.transform} translate(${by[0] / zoom}px, ${
+          by[1] / zoom}px)`;
+        other.node.before(fading);
+        Object.assign(fading.style, { transform: there, zIndex: "auto" });
+        animate(fading, [{ transform: was.transform }, { transform: there }], MOTION.grow,
+          { delay: other.moment, easing: MOTION.ease });
+        if (own) animate(node, [{ opacity: 0 }, { opacity: 0 }], arrive + 2 * MOTION.fade, { easing: "linear" });
+        animate(fading, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade,
+          { delay: arrive + MOTION.fade, finish: () => fading.remove() });
+        held = Math.max(held, arrive + 2 * MOTION.fade);
       } else if (kind === "leave") {
-        // It fades out where it stood, as it looked.
-        if (was.className === node.className && was.cssText === node.style.cssText) {
-          animate(node, [{ transform: was.transform, opacity: was.opacity }, { transform: was.transform, opacity: 0 }],
-            MOTION.fade, { delay: kept(node, moment, appearing) });
-        } else {
-          const ghost = ghostOf(node, was);
-          animate(ghost, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade,
-            { delay: kept(ghost, moment, appearing), finish: () => ghost.remove() });
+        // It fades out where it stood, as it looked, or, where something takes its place, under that once it has
+        // faded in (placesOf): its ghost goes under it, the words it keeps a few pixels away glide to where they now
+        // stand and the words it does not keep go first, so a word kept never fades; where what appears over it keeps
+        // none of its words, it goes over the first half of that one's fade (swaps). The thing itself, where its look
+        // stays the same, gives way at once under the ghost, which fades for it.
+        const { node: fading, own } = leaving.find(each => each.key === key);
+        const place = holds.get(key), swap = swaps.get(key);
+        const delay = place ? place.hold : swap ?? moment, fade = swap === undefined ? MOTION.fade : MOTION.fade / 2;
+        if (place) {
+          setApart(fading, place, place.out);
+          place.under.before(fading);
+          fading.style.zIndex = "auto";
+          if (own) animate(node, [{ opacity: 0 }, { opacity: 0 }], delay + MOTION.fade, { easing: "linear" });
         }
-      } else if (kind === "look") restyle(node, was, moment);
+        held = Math.max(held, delay + fade);
+        if (own && !place) {
+          fading.remove();
+          animate(node, [{ transform: was.transform, opacity: was.opacity }, { transform: was.transform, opacity: 0 }],
+            fade, { delay });
+        } else {
+          animate(fading, [{ opacity: was.opacity }, { opacity: 0 }], fade, { delay, finish: () => fading.remove() });
+        }
+      } else if (kind === "look") restyled(restyle(node, was, moment));
       // On its way it stands on its own ground, set after its change of look so that look's colors, held until it
-      // lands, never take the ground from under it.
-      if (TRAVELS.has(kind)) fly(node, depart, duration);
+      // lands, never take the ground from under it; so does the ghost of its old look that goes with it.
+      if (TRAVELS.has(kind)) {
+        fly(node, depart, duration);
+        if (ghost) fly(ghost, depart, duration);
+      }
     }
 
     // The parts, lines and gates: each changes at its part's or its line's moment.
@@ -680,7 +1086,7 @@ export function mountFlowMotion(root) {
     // The sentence says what is happening now: as the frame begins the old one fades out, then the new one in, so
     // two sentences never share the line.
     crossfade(caption, snapshot.caption, wait, { apart: true });
-    return plan.end;
+    return Math.max(plan.end, held);
   }
 
   return {

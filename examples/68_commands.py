@@ -78,9 +78,14 @@ def model(messages, **options):
         message = {"role": "assistant", "content": None, "tool_calls": [{"id": f"step-{done + 1}", "type": "function",
                    "function": {"name": "run_command", "arguments": json.dumps(arguments)}}]}
     else:
+        # The slow test's second run decides what the answer says of it: on a machine under load even 5 seconds may
+        # not be enough, and then the answer says so.
+        slow = [json.loads(message["content"]) for message in messages if message["role"] == "tool"][4]
+        verdict = "passes with 5 seconds" if slow["exit_code"] == 0 else (
+            "times out even with 5 seconds" if slow["timed_out"] else "fails even with 5 seconds")
         message = {"role": "assistant", "content": "The total test fails: 275, not 585. The export's whole log was "
-                   "saved, and row 50,000 is on its line 50,001. The slow test passes with 5 seconds, and the token "
-                   "is not visible to commands."}
+                   f"saved, and row 50,000 is on its line 50,001. The slow test {verdict}, and the token is not "
+                   "visible to commands."}
     finish = "tool_calls" if message.get("tool_calls") else "stop"
     return json.dumps({"model": "offline", "choices": [{"message": message, "finish_reason": finish}]})
 

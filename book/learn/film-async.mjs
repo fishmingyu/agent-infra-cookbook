@@ -38,7 +38,7 @@ export const ASYNC_RUN = {
   ],
 };
 // The example's attendee sheet has one row; the lookup adds the chair, and send counts both.
-export const CONTACTS = ["ada@example.test", "chair@example.test"];
+export const CONTACTS = ["noor@example.test", "chair@example.test"];
 export const ANSWER = `Prepared event.pdf for ${CONTACTS.length} contacts using sans-serif.`;
 
 // Synthetic seconds on one shared axis. The decoder does one thing at a time; tools may overlap.

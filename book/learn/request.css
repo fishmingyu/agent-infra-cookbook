@@ -5,8 +5,9 @@
 .request-page .topbar { position: sticky; top: 0; z-index: 5; }
 /* The workbench's controls take the text they stand in; the code card's fold pill keeps the book's own. */
 .request-page :is(button:not(.code-fold), input, select, textarea) { font: inherit; }
-/* The row the page ends on is the book's, not the workbench's: its button keeps the book's weight. */
-.request-page .lesson-footer .button { font-weight: 600; }
+/* The row the page ends on is the book's, not the workbench's: its button keeps the book's weight. Send is the
+   book's primary button, 600 and 40px tall (DESIGN.md), whatever the text it stands in. */
+.request-page .lesson-footer .button, .request-page button.rq-primary { font-weight: 600; }
 .request-page button, .request-page a, .request-page input, .request-page select, .request-page textarea { touch-action: manipulation; }
 .request-page button:focus-visible, .request-page a:focus-visible, .request-page input:focus-visible,
 .request-page select:focus-visible, .request-page textarea:focus-visible, .request-page summary:focus-visible,
@@ -50,11 +51,13 @@
 .rq-inline label { margin: 0; }
 .rq-inline input { width: 88px !important; min-height: 34px !important; padding: 5px 9px !important; }
 .rq-advanced { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px; }
-.rq-advanced summary { cursor: pointer; font-size: var(--text-xs); padding: 4px 0; color: var(--muted); list-style: none; }
-.rq-advanced summary::-webkit-details-marker { display: none; }
-/* Its chevron is drawn as the sidebar's is, and turns down as the options open. */
-.rq-advanced summary .icon { margin-right: 2px; vertical-align: -1px; color: var(--faint); transition: transform var(--motion-fade) var(--motion-ease); }
-.rq-advanced[open] summary .icon { transform: rotate(90deg); }
+.rq-advanced summary { cursor: pointer; font-size: var(--text-xs); padding: 4px 0; color: var(--muted); }
+:is(.rq-advanced, .rq-headers) summary { list-style: none; }
+:is(.rq-advanced, .rq-headers) summary::-webkit-details-marker { display: none; }
+/* Its chevron, and the request's Headers', is drawn as the sidebar's is, and turns down as the options open. */
+:is(.rq-advanced, .rq-headers) summary .icon { margin-right: 2px; vertical-align: -1px; color: var(--faint);
+  transition: transform var(--motion-fade) var(--motion-ease); }
+:is(.rq-advanced, .rq-headers)[open] summary .icon { transform: rotate(90deg); }
 .rq-advanced summary span { display: block; padding-left: 14px; color: var(--faint); margin-top: 3px; }
 .rq-advanced[open] summary { margin-bottom: 16px; }
 .rq-code-input { font: var(--text-xs)/1.55 var(--mono) !important; white-space: pre; }
@@ -63,6 +66,10 @@
 .rq-send:has(> #form-error:empty) { padding: 0; }
 .rq-primary { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius-pill); padding: 11px 20px; width: auto; min-width: 160px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
 .rq-primary:hover { background: var(--accent-ink); }
+/* In the dark theme it darkens on hover, and held down, as the page's one action does (.primary, styles.css), never
+   toward white. */
+:root[data-theme="dark"] .rq-primary { --press: rgb(0 0 0 / 0.1); }
+:root[data-theme="dark"] .rq-primary:hover { background: color-mix(in oklab, var(--accent) 92%, black); }
 .rq-primary:disabled { opacity: .6; cursor: progress; }
 #form-error { font-size: var(--text-xs); color: var(--danger); margin: 0; }
 #form-error:not(:empty) { margin-bottom: 12px; }
@@ -109,6 +116,8 @@
 .rq-plain-button:hover { background: color-mix(in srgb, var(--ink) 8%, var(--sunken)); }
 .rq-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--faint); padding: 13px 0; cursor: pointer; white-space: nowrap; }
 .rq-tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+/* A tab turns ink under the pointer, as the Code and Run card's do. */
+.rq-tabs [role="tab"]:hover { color: var(--ink); }
 /* A tab is as tall as the row of tabs, at the top of a card that clips or in a list that scrolls sideways, so its
    ring stands 2px inside its top and bottom, where neither cuts it, and 6px clear of its words at its sides. */
 .rq-tabs [role="tab"] { position: relative; }
@@ -126,6 +135,28 @@
 .rq-empty h3 { color: var(--muted); margin: 8px 0; font-size: var(--text-sm); font-weight: 600; }
 .rq-empty p { margin: 0; font-size: var(--text-xs); line-height: 1.6; }
 .rq-output-panel pre { margin: 0; font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* In Raw response the lines of the three fields the lesson's table names stand on the accent's pale band, a bar at
+   its left, and wider than the text by 8 on each side, so the text keeps its place. A field that starts right under
+   another starts its band 3px down, so the gap sets the two apart and no line moves. */
+#raw > .rq-named {
+  margin-inline: -8px;
+  padding-left: calc(var(--hang-at) + 8px);
+  padding-right: 8px;
+  background: var(--accent-pale);
+  box-shadow: inset 3px 0 var(--accent);
+}
+#raw > .rq-named + .rq-named.rq-starts {
+  background: linear-gradient(var(--accent), var(--accent)) 0 3px / 3px 100% no-repeat,
+    linear-gradient(var(--accent-pale), var(--accent-pale)) 0 3px / 100% 100% no-repeat;
+  box-shadow: none;
+}
+/* Each field's first line names it at its right, in the sans, the band's ink: the reply, why it stopped, token counts.
+   The name floats, so a first line too long to stand beside it wraps under its own start, as any raw line does, and
+   no letter of the two ever lies over the other. */
+#raw > .rq-starts[data-mark]::before {
+  content: attr(data-mark); float: right; margin-left: 12px; text-indent: 0;
+  font-family: var(--sans); font-weight: 600; color: var(--accent-ink);
+}
 /* The model's reply is read as prose, in the sans like the rest of the page. */
 .rq-output-panel .rq-prose { font-family: var(--sans); font-size: var(--text-body); line-height: 1.6; white-space: pre-wrap; }
 .rq-output-panel details { margin-top: 18px; color: var(--muted); }
@@ -187,7 +218,7 @@
 
 /* Keep the live reply and its send action together; inspect the payload on demand. */
 .rq-inspect { position: static; }
-.rq-response .rq-primary { min-width: 132px; min-height: 36px; padding: 8px 12px; font-size: var(--text-xs); }
+.rq-response .rq-primary { min-width: 132px; min-height: 40px; padding: 8px 12px; font-size: var(--text-xs); }
 .rq-response .rq-output-panel { height: auto; flex: 1 0 auto; overflow: visible; }
 .rq-response { min-height: 0; }
 .rq-label-with-help { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -281,6 +312,15 @@
   white-space: nowrap; font-size: var(--text-xs); }
 .rq-request-toolbar .rq-section-actions { flex: 0 0 auto; gap: 4px; }
 .rq-request-toolbar .rq-text-button { padding: 4px 6px; min-height: 28px; font-size: var(--text-xs) !important; }
+/* Where the row has no room for all three at their widest, "Invalid draft", the endpoint and both buttons, 422px
+   inside its padding, the endpoint takes a line of its own under the badge and the buttons, whole: a name is never
+   cut. A query on the row itself, so it holds wherever the row is narrow: on a phone, and in the form's column beside
+   the reply, as at 1024px. The row keeps one layout whatever its badge and buttons say, so a send moves nothing. */
+.rq-request-toolbar { container: rq-toolbar / inline-size; flex-wrap: wrap; row-gap: 0; }
+@container rq-toolbar (width < 430px) {
+  .rq-request-toolbar .rq-endpoint { order: 1; flex: 1 0 100%; padding-bottom: 6px; }
+  .rq-request-toolbar .rq-endpoint span { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+}
 #panel-request .rq-headers { padding: 8px 18px; border-top: 1px solid var(--line); }
 
 /* One page scrolls both columns, and their headings with them: a heading held under the top bar would slide over the
@@ -306,11 +346,21 @@
   .rq-empty { height: min(280px, calc(var(--workbench-height) - 150px)); }
   .rq-response > .rq-metrics { position: static; }
 }
-/* Stacked, a response pane keeps one height, 420px, and scrolls inside, its edges fading (edges.mjs), as Streaming's
-   do: the Raw response and the events no longer grow the workbench by thousands of pixels on a phone, and a change of
-   tab moves nothing under it (R7-04). */
+/* Stacked, the raw request keeps one height, 420px, and scrolls inside, its edges fading (edges.mjs). The response's
+   three panes stand in one cell of a grid, the hidden two kept in it unseen, so the cell is as tall as the tallest
+   and a change of tab moves nothing under it (R7-04). The reply the page opens on then shows its Raw response whole,
+   the three fields it marks in view with no scroll inside (R18); past 760px, as a streamed reply's lines or a long
+   list of events, a pane scrolls inside, so it never grows the workbench by thousands of pixels on a phone. */
 @container rq-page (max-width: 899px) {
-  .rq-workbench .rq-output-panel { height: 420px; overflow-y: auto; overscroll-behavior: contain; }
+  .rq-workbench #panel-request { height: 420px; overflow-y: auto; overscroll-behavior: contain; }
+  .rq-response { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .rq-response > .rq-section-heading { grid-row: 1; }
+  .rq-response > .rq-error { grid-row: 2; }
+  .rq-response > .rq-output-panel {
+    grid-area: 3 / 1; max-height: 760px; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .rq-response > .rq-output-panel[hidden] { display: block !important; visibility: hidden; }
+  .rq-response > .rq-metrics { grid-row: 4; }
 }
 
 .rq-request-toolbar .rq-badge.is-invalid { color: var(--danger); }

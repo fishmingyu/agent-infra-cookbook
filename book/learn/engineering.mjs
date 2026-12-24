@@ -19,8 +19,13 @@ const esc = (s) =>
 const WIDTH = 1200;
 const LID = 10; // vertical room a store's lid takes from its content
 const TOP = 96; // figures start below this line; the page heading names them
-// Sizes of the small figure text, in figure units. The stylesheet and the layout metrics both read them.
-const SIZE = { caps: 13, wire: 14, step: 11.5, label: 14.5 };
+// Sizes of the small figure text, in figure units. The stylesheet and the layout metrics both read them. The wide map
+// is shown at 720 of its 864, 0.83 of its size, from 800px up (scenes.css), so its regions' names, at 13.5, stand at
+// 11.25px, over the figures' 11px floor.
+const SIZE = { caps: 13.5, wire: 14, step: 11.5, label: 14.5 };
+// The one-column map is shown at 0.83 of its size or more: 360 of its 432 at 360px, where it takes the window's width
+// (scenes.css). Its regions' names and its tabs' numbers are set larger there, so every word on it is 11px or more.
+const PHONE_SIZE = { caps: 13.5, tab: 13.5 };
 
 // Advance widths used for layout. Lab Mono is 0.6em wide; the sans table follows Lab Sans semibold, which sets about
 // a twelfth narrower than the Arial metrics below.
@@ -79,10 +84,12 @@ const style = `
     fill:var(--fig-danger-pale,#ffe4e0)}
   .e-block.is-blocked .e-lid{stroke:var(--fig-danger,#91362e)}
   .e-badge rect{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c3ccd5);stroke-width:1}
-  .e-badge-text{fill:var(--fig-muted,#485461);font-size:10.5px;font-weight:700}
+  .e-badge-text{fill:var(--fig-muted,#485461);font-size:13.5px;font-weight:700}
   .e-badge:hover rect,.e-badge:focus rect{stroke:var(--fig-accent,#00669e)}
   .e-badge:hover .e-badge-text,.e-badge:focus .e-badge-text{fill:var(--fig-accent-ink,#004f7b)}
-  .e-badge-key{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c3ccd5)}
+  .e-badge-key{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c3ccd5)}.e-hit{fill:transparent;stroke:none}
+  .e-ring{fill:none;stroke:none}.e-badge:focus-visible{outline:none}
+  .e-badge:focus-visible .e-ring{stroke:var(--fig-accent,#00669e);stroke-width:2}
   .e-badge.is-done rect,.e-badge-key.is-done{fill:var(--fig-accent,#00669e);stroke:var(--fig-accent,#00669e)}
   .e-badge.is-done .e-badge-text,.e-badge-key.is-done+.e-badge-text{fill:var(--fig-on-accent,#ffffff)}
   .e-badge.is-done:hover rect,.e-badge.is-done:focus rect{fill:var(--fig-accent-ink,#004f7b);stroke:var(--fig-accent-ink,#004f7b)}
@@ -120,15 +127,15 @@ function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
 // outlined panel, so a panel can sit on a ground without the tints mixing.
 function boundary(x, y, w, h, label, outside = false, options = {}) {
   // A region's name stands at its top: at the left, or with `align` in the middle or at the right.
-  const { look = "", labelX = 18, align = "start" } = options;
+  const { look = "", labelX = 18, align = "start", caps = SIZE.caps } = options;
   // In sentence case, as every name in the book is, never in tracked capitals.
   const title = label;
   const cls = look ? ` is-${look}` : outside ? " is-outside" : "";
-  const wide = sansWidth(title, SIZE.caps);
+  const wide = sansWidth(title, caps);
   const at = align === "middle" ? x + w / 2 : align === "end" ? x + w - labelX : x + labelX;
   const left = align === "middle" ? at - wide / 2 : align === "end" ? at - wide : at;
   record("groups", { x, y, w, h, label });
-  record("labels", { x: left, y: y + 12, w: wide, h: SIZE.caps + 3, text: title });
+  record("labels", { x: left, y: y + 12, w: wide, h: caps + 3, text: title });
   return `<rect class="e-region${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
     ${text(at, y + 24, title, "e-caps", align)}`;
 }
@@ -241,9 +248,15 @@ const KINDS = {
 // the page (renderRuntimeMap), so on a phone it wraps under a map that scrolls sideways.
 const KEY_LEFT = 35;
 const KEY_ICON = { w: 24, h: 15 };
+// A lesson's tab is keyed as it looks on a part: a pill with a number in it; a completed one, filled. What a stage
+// adds is outlined in the accent; what it changes carries the drawn mark at its corner.
+const TAB_KEY = (done) => `<rect class="e-badge-key${done ? " is-done" : ""}" x="0" y="0" width="22" height="15"
+    rx="7.5"/>${text(11, 11, "01", "e-badge-text", "middle")}`;
+const NEW_KEY = `<rect class="e-new-key" x="1" y="1" width="20" height="13" rx="4"/>`;
 // A drawn change mark: Lucide's pencil on a small warn-pale disc, at `x`, `y` and `r` pixels across.
 const changeMark = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}"/><g class="e-change-mark"
   transform="translate(${cx - r * 0.62} ${cy - r * 0.62}) scale(${(r * 1.24) / 24})">${ICONS.pencil}</g>`;
+const CHANGE_KEY = `<g class="e-change">${changeMark(11, 7.5, 7.5)}</g>`;
 function keyEntries(found, activeLabel = "observed path", key = {}, staged = false) {
   const lines = [];
   const line = (cls, head = "") => `<path class="e-route ${cls}" d="M0 7.5H${head ? 18 : 24}"/>${
@@ -260,16 +273,13 @@ function keyEntries(found, activeLabel = "observed path", key = {}, staged = fal
   for (const [kind, label] of Object.entries(KINDS).filter(([kind]) => !(key.skip || []).includes(kind)))
     // A key is drawn as its kind is in the figure, fill included: an outside system is gray, a runtime part white.
     if (kinds.has(kind)) lines.push([`<g class="k-${kind}">${shape(kind, 0, 0, 22, 15)}</g>`, label]);
-  // A lesson's tab is keyed as it looks on a part: a pill with a number in it; a completed one, filled.
-  const tab = (done) => `<rect class="e-badge-key${done ? " is-done" : ""}" x="0" y="0" width="22" height="15"
-    rx="7.5"/>${text(11, 11, "01", "e-badge-text", "middle")}`;
+  const tab = TAB_KEY;
   if (found.badges.length) lines.push([tab(false), "lesson"]);
   const completed = [tab(true), "completed", found.done.length > 0];
   const colors = (key.colors || []).map(([color, label]) =>
     [`<g class="c-${color}"><rect class="e-shape" x="0" y="0" width="22" height="15" rx="4"/></g>`, label]);
   // What a stage adds is outlined in the accent; what it changes carries the drawn mark at its corner.
-  const marks = staged ? [[`<rect class="e-new-key" x="1" y="1" width="20" height="13" rx="4"/>`, "new part",
-    found.fresh.length > 0], [`<g class="e-change">${changeMark(11, 7.5, 7.5)}</g>`, "changed part",
+  const marks = staged ? [[NEW_KEY, "new part", found.fresh.length > 0], [CHANGE_KEY, "changed part",
     found.changed.length > 0]] : [];
   const columns = key.columns || 5;
   const entries = [];
@@ -373,14 +383,15 @@ export const PART_LESSONS = {
 };
 // What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's
 // group ids in course order. Every part on the home map, the systems outside included, is added by exactly one
-// stage; the map drawn at a stage shows the parts added up to it.
+// stage; the map drawn at a stage shows the parts added up to it. A part's changes are printed under the stage's
+// line after the part's name, joined by "; ", so each reads as a phrase after it.
 export const STAGE_CHANGES = {
   basics: { line: "One loop: ask the model, run the tools, ask again.",
     adds: ["interface", "loop", "context", "session", "client", "tools", "provider", "world"], changes: [] },
   context: { line: "The conversation is saved, kept small enough for one request, and chosen facts outlast it.",
-    adds: ["memory"], changes: [["session", "saved outside the process; a restart reads it back"],
-      ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old messages"],
-      ["context", "the start of each request kept unchanged for the provider’s cache"]] },
+    adds: ["memory"], changes: [["session", "saved outside the process, so a restart reads it back"],
+      ["session", "branches from an earlier message"], ["context", "a summary sent in place of old messages"],
+      ["context", "the start of each request kept the same for the prompt cache"]] },
   extensions: { line: "Your code and other programs join the same loop.", adds: ["hooks", "mcp", "servers"],
     changes: [["context", "skills listed, their text loaded when asked"]] },
   safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
@@ -388,24 +399,43 @@ export const STAGE_CHANGES = {
       ["context", "an untrusted tool’s text arrives labeled as data"]] },
   "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
     changes: [["tools", "found by a search, called from a program, or run in the background"]] },
-  "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
+  "multi-agent": { line: "One agent starts others, and each runs this same loop in a Session of its own.",
+    adds: ["multi"], changes: [] },
   "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
     changes: [["loop", "plans with checks"], ["loop", "what you type joins the next request"],
       ["session", "a run journal for crash recovery and pending approvals"],
       ["interface", "a trace of what each run did, kept across processes and restarts"]] },
   coding: { line: "No new part: the agent edits files and runs their tests in the sandbox.",
     adds: [], changes: [["world", "a workspace read by line ranges and changed by exact text"]] },
-  evaluation: { line: "Many runs from outside, scored by what they did and held to one allowance.", adds: [],
+  evaluation: { line: "Many runs from outside, scored by what they did and held to one budget.", adds: [],
     changes: [["interface", "trials, graders and a score"],
-      ["client", "each request reserved in an allowance shared by every run"]] },
-  orchestration: { line: "No new part: whole agent programs run as processes that a program starts and reads.",
-    adds: [], changes: [["multi", "harnesses driven as workers, each in a checkout of its own, with one command to ask through,"
-      + " a queue that merges their branches and one conversation passed between them"]] },
+      ["client", "each request reserved in one token budget that every run shares"]] },
+  orchestration: { line: "No new part: harnesses such as Claude Code run as workers the app starts and reads.",
+    adds: [], changes: [["multi", "each worker on a branch of its own"],
+      ["multi", "a worker that stops to ask a question and goes on from the answer"],
+      ["multi", "a queue that merges their branches one at a time"],
+      ["multi", "one conversation passed between harnesses"]] },
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed grader says so.", adds: [],
-    changes: [["interface", "a fixed eval out of the agent’s reach decides which change is kept"],
+    changes: [["interface", "a fixed grader out of the agent’s reach decides which change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
-      ["sandbox", "a candidate’s code, or a copy of the agent’s own tool, run with the grader out of reach"]] },
+      ["sandbox", "an evolved program’s code, or a copy of the agent’s own tool, run with the grader out of reach"]] },
 };
+// Where the home map is drawn in one column (`phone`): a window under 800px, where the page's column would show the
+// wide map, 864 wide, at less than the 0.83 of its size it has in a wider window, its words and tabs smaller than
+// there (scenes.css).
+export const MAP_PHONE = "(max-width: 799px)";
+// How far the page scrolls on a phone, where the list of stages stands far under the map, to show the map as a stage
+// draws it: to the map's top under the `header`, which shows the sentence under the map too where both fit the
+// `screen`; or, where what the stage adds or changes (`parts`, boxes on the screen) would end past the screen's foot,
+// as far down as shows them whole, `margin` in from the room's edges. Null where they already show.
+export function mapInView({ map, parts }, { header, screen, margin = 8 }) {
+  const [top, foot] = [header + margin, screen - margin];
+  const span = parts.length && [Math.min(...parts.map((box) => box.top)), Math.max(...parts.map((box) => box.bottom))];
+  if (span && span[0] >= top && span[1] <= foot) return null;
+  let by = map.top - header;
+  if (span && span[1] - by > foot) by = Math.min(span[1] - foot, span[0] - top);
+  return Math.abs(by) < 1 ? null : Math.round(by);
+}
 // The name each part of the home map carries.
 export const MAP_PARTS = { interface: "App", multi: "Multi-Agent", loop: "Loop", context: "Context",
   session: "Session", client: "Model Client", tools: "Tools", mcp: "MCP Client", hooks: "Hooks", memory: "Memory",
@@ -421,8 +451,9 @@ export const lessonPart = (lesson) => {
 // The home map. Numbered tabs connect the compact runtime topology to its questions. Drawn at a `stage`, it shows the
 // parts added up to that stage, in the places they have on the whole map, with only the lines between parts it
 // shows and the tabs of the lessons taught by then; a part the stage adds has an accent outline, one it changes a
-// mark at its corner. The first stage adds every part it shows, so it outlines none.
-function architecture(lessons = [], stage = null, done = new Set()) {
+// mark at its corner. The first stage adds every part it shows, so it outlines none. On a `phone` it is drawn in one
+// column (`phoneArchitecture`): the same parts, lines and tabs, read from the top down at the scale of the wide map.
+function architecture(lessons = [], stage = null, done = new Set(), phone = false) {
   const ids = lessons.length ? lessons.map((l) => l.id) : ORDER;
   const reached = stage ? STAGES.slice(0, STAGES.indexOf(stage) + 1) : STAGES;
   const present = new Set(reached.flatMap((group) => STAGE_CHANGES[group].adds));
@@ -434,23 +465,35 @@ function architecture(lessons = [], stage = null, done = new Set()) {
   const open = (id) => `#/lesson/${id}/0`;
   const W = 184,
     H = 54;
-  const TAB = { w: 22, step: 25 }; // a lesson's tab on a part's top edge, and the distance to the next one
+  // A lesson's tab on a part's top edge: 20 tall, how far in from the part's left corner the first may stand, and how
+  // tall a target it is (`hit`). The map is shown at 0.83 of its size or more, on a phone (PHONE_SIZE) as at 1024 and
+  // 1440, so a tab's number is 13.5, 11px or more on the screen, and a target 29 across is 24px. A part's tabs stand
+  // 29 apart, each a target as wide as that, where the part holds them so, as every part on a phone does; a wide part
+  // with more tabs than that holds stands them closer, 24 apart at the least, so no part or word moves (`tabSize`).
+  // A tab is 4 narrower than that distance, 25 at most and 21 at least.
+  const TAB = { h: 20, inset: 6, hit: 29 };
+  const tabSize = (step) => ({ ...TAB, step, w: Math.min(25, Math.max(21, step - 4)) });
   const CLEAR = 6; // the least room between a tab and a line that meets the edge it stands on
   const col = { L: 44, M: 320, R: 596 };
   const mid = { L: col.L + W / 2, M: col.M + W / 2, R: col.R + W / 2 };
   const row = { a: 226, b: 408, out: 614 };
   const d = 5; // half the gap between a call and its reply
 
-  // Where a part's tabs stand on its top edge, as their left ends: inside its corners, 12 in from each, and CLEAR or
-  // more from each line that meets that edge (`ports`, left to right). The lines part the edge into stretches, and the
+  // Where a part's tabs stand on its top edge, as their left ends: inside its corners, TAB.inset in from the left one
+  // and 12 from the right one, where a change mark may stand, and CLEAR or more from each line that meets that edge (`ports`, left to right). The lines part the edge into stretches, and the
   // tabs are dealt to them in turn from the left, in the order of their lessons, so they stand to either side of where
   // the lines meet the part. A stretch at one corner holds its tabs against it, one that reaches both corners against
   // the right one, as on a part no line meets, and one between two lines centers them.
+  // Returns the places and the tabs' size: the widest spacing at which the stretches hold them all.
   const tabPlaces = (x, w, ports, count) => {
-    const ends = [x + 12, ...ports.flatMap((at) => [at - CLEAR, at + CLEAR]), x + w - 12];
-    const stretches = ends.filter((_, i) => i % 2 === 0).map((from, i, all) => ({ from, to: ends[2 * i + 1],
-      room: Math.max(0, Math.floor((ends[2 * i + 1] - from - TAB.w) / TAB.step) + 1), tabs: 0, first: !i,
+    const ends = [x + TAB.inset, ...ports.flatMap((at) => [at - CLEAR, at + CLEAR]), x + w - 12];
+    const stretchesAt = (size) => ends.filter((_, i) => i % 2 === 0).map((from, i, all) => ({ from, to: ends[2 * i + 1],
+      room: Math.max(0, Math.floor((ends[2 * i + 1] - from - size.w) / size.step) + 1), tabs: 0, first: !i,
       last: i === all.length - 1 }));
+    const sizes = [29, 28, 27, 26, 25, 24].map(tabSize);
+    const size = sizes.find((each) => stretchesAt(each).reduce((sum, { room }) => sum + room, 0) >= count)
+      ?? sizes.at(-1);
+    const stretches = stretchesAt(size);
     for (let dealt = 0; dealt < count; ) {
       const open = stretches.filter((stretch) => stretch.tabs < stretch.room);
       // Tabs past what every stretch holds go to the last one and grow from where it holds them: on a small part, into
@@ -461,11 +504,11 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         dealt += 1;
       }
     }
-    return stretches.flatMap(({ from, to, tabs, first, last }) => {
-      const span = tabs * TAB.step - TAB.step + TAB.w;
+    return { size, places: stretches.flatMap(({ from, to, tabs, first, last }) => {
+      const span = tabs * size.step - size.step + size.w;
       const start = last ? to - span : first ? from : Math.round((from + to - span) / 2);
-      return Array.from({ length: tabs }, (_, i) => start + i * TAB.step);
-    });
+      return Array.from({ length: tabs }, (_, i) => start + i * size.step);
+    }) };
   };
 
   // A part: its name opens its own question, and each numbered tab opens a question built on it.
@@ -514,19 +557,27 @@ function architecture(lessons = [], stage = null, done = new Set()) {
       }, []);
     if (asked.length) record("badges", id);
     // 12 in from the right corner, the last tab stands 4 from the mark of a change.
-    const places = tabPlaces(x, w, ports, asked.length);
+    const { places, size: tab } = tabPlaces(x, w, ports, asked.length);
+    // A focused tab's ring follows its round ends, 2 wide and at most 2 out from it, its outer edge no further than
+    // halfway to the next tab, so it never crosses that tab, as the square of the tab's target would.
+    const ring = (bx, cy, { w: tw, h, step }) => {
+      const pad = Math.min(2, (step - tw) / 2 - 1), r = h / 2 + pad, long = tw + 2 * pad - 2 * r;
+      return `<path class="e-ring" d="M${bx - pad + r} ${cy - r}h${long}a${r} ${r} 0 0 1 0 ${2 * r}h${-long}a${r} ${r
+        } 0 0 1 0 ${-2 * r}z"/>`;
+    };
     const badges = asked
       .map((q, i) => {
         const bx = places[i];
-        record("labels", { x: bx, y: y - 9, w: TAB.w, h: 18, text: q.n, owner: id });
+        record("labels", { x: bx, y: y - tab.h / 2, w: tab.w, h: tab.h, text: q.n, owner: id });
         // A tab is filled once the reader has completed every lesson it opens.
         const finished = q.ids.every((lesson) => done.has(lesson));
         if (finished) record("done", q.n);
         return `<a class="e-badge${finished ? " is-done" : ""}" href="${open(q.id)}" aria-label="Lesson ${esc(q.n)}: ${
           esc(q.title)}${finished ? ", completed" : ""}">
         <title>Lesson ${esc(q.n)} · ${esc(q.title)}${finished ? " · completed" : ""}</title>
-        <rect x="${bx}" y="${y - 9}" width="${TAB.w}" height="18" rx="9"/>
-        ${text(bx + TAB.w / 2, y + 4, q.n, "e-badge-text", "middle")}</a>`;
+        <path class="e-hit" d="M${bx + (tab.w - tab.step) / 2} ${y - tab.hit / 2}h${tab.step}v${tab.hit}h${
+          -tab.step}z"/><rect x="${bx}" y="${y - tab.h / 2}" width="${tab.w}" height="${tab.h}" rx="${tab.h / 2}"/>
+        ${text(bx + tab.w / 2, y + tab.h / 4 - 0.5, q.n, "e-badge-text", "middle")}${ring(bx, y, tab)}</a>`;
       })
       .join("");
     // A part the stage changes carries a small drawn mark at its top right corner, clear of the tabs on that edge. It
@@ -589,6 +640,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
       { x: (from + right) / 2, y: y + d + 17, anchor: "middle", reply: true },
     ),
   ];
+  if (phone) return phoneArchitecture({ part, down, has });
   const run = row.b - 48;
   const leave = col.L + W - 8; // where the loop's lines to the session and to tools leave it
   const exit = mid.L; // where the loop's lines to tools leave it, left of the hooks
@@ -782,10 +834,110 @@ function architecture(lessons = [], stage = null, done = new Set()) {
   };
 }
 
+// The home map on a phone: 400 wide, so a phone's column shows it whole at about the scale a wide screen shows the
+// wide map, every part in a row of its own or beside one with no line between them. Session and Context stand over
+// the Loop, so their lines to it run straight down, with Memory and Hooks beside them; under it, Tools and the Model
+// Client, whose lines pass to the left of Tools, then the MCP Client; the Sandbox on the runtime's lower edge, and the
+// systems outside under it, Internet / File System in a row of its own, straight under the Sandbox. Multi-Agent, which
+// no line meets, stands under the App. Each part keeps its place at every stage, and a line is drawn only between
+// two parts the map shows, as on the wide map. A part is wide enough for its tabs at the phone's spacing (TAB), and
+// a line that meets its top edge stands where the tabs on either side of it fit.
+function phoneArchitecture({ part, down, has }) {
+  const L = 12, R = 388; // the parts' left and right edges, 12 in from the runtime's
+  const rows = { app: 72, multi: 140, session: 222, context: 342, hooks: 420, loop: 492, tools: 630, reach: 760,
+    out: 920, world: 1000 };
+  const H = 54, edge = 859; // a part's height, and the runtime's lower edge, which the Sandbox stands on
+  const x = { app: L + 16, save: 184, view: 287, hooks: 120, ask: 93, tools: 282, mcp: 316, gate: 216, api: 104 };
+  const loopEnd = rows.loop + H, toolsEnd = rows.tools + H, reachEnd = rows.reach + H;
+  const SMALL = 112, GATE = 160, d = 5;
+  return {
+    title: "One loop, and what it reaches.",
+    subtitle: "The parts that carry a run, and the lessons about each",
+    width: 400,
+    pad: 16,
+    top: 23,
+    height: 1098,
+    kind: "System architecture",
+    activeLabel: "agent loop",
+    style: `.e-caps{font-size:${PHONE_SIZE.caps}px}.e-badge-text{font-size:${PHONE_SIZE.tab}px}`,
+    key: {
+      skip: ["process", "external"],
+      call: "call",
+      columns: 5,
+      colors: [["runs", "control"], ["data", "conversation"], ["reach", "outside access"], ["yours", "your code"]],
+    },
+    groups: [
+      boundary(-16, 23, 432, 1065, "Outside", false, { look: "ground", align: "end", caps: PHONE_SIZE.caps }),
+      // The App covers the panel's top-left corner, so the panel's name stands at its right.
+      boundary(0, 96, 400, edge - 96, "Agent runtime", false, { look: "panel", align: "end", caps: PHONE_SIZE.caps }),
+    ],
+    nodes: [
+      part("interface", L, rows.app, "App (your code)", "", { family: "yours", edge: "Agent runtime", w: 246, h: 48,
+        questions: PART_LESSONS.interface }),
+      part("multi", R - 304, rows.multi, "Multi-Agent", "", { family: "runs", lesson: "subagents", w: 304, h: 48,
+        questions: PART_LESSONS.multi }),
+      part("session", 196, rows.session, "Session", "", { family: "data", kind: "store", lesson: "sessions", w: 192,
+        questions: PART_LESSONS.session }),
+      part("context", 192, rows.context, "Context", "", { family: "data", lesson: "compaction", w: 196,
+        ports: has("session") ? [x.view] : [], questions: PART_LESSONS.context }),
+      part("memory", 46, rows.context + 5, "Memory", "", { kind: "store", family: "data", lesson: "memory",
+        questions: PART_LESSONS.memory, minor: true, w: 130, h: 44 }),
+      part("hooks", 64, rows.hooks, "Hooks", "", { family: "yours", lesson: "hooks", questions: PART_LESSONS.hooks,
+        minor: true, w: SMALL, h: 40 }),
+      part("loop", L, rows.loop, "Loop", "", { family: "loop", lesson: "loop", active: true, w: 308,
+        ports: [...(has("interface") ? [x.app - d, x.app + d] : []), ...(has("hooks") ? [x.hooks] : []),
+          ...(has("session") ? [x.save] : []), ...(has("context") ? [x.view] : [])],
+        questions: PART_LESSONS.loop }),
+      part("tools", 124, rows.tools, "Tools", "", { family: "reach", lesson: "tools", w: 264,
+        ports: has("loop") ? [x.tools - d, x.tools + d] : [], questions: PART_LESSONS.tools }),
+      part("client", L, rows.reach, "Model Client", "", { family: "reach", lesson: "stream", w: 188,
+        ports: has("loop") ? [x.ask - d, x.ask + d] : [], questions: PART_LESSONS.client }),
+      part("mcp", 244, rows.reach, "MCP Client", "", { family: "reach", lesson: "mcp", w: 144,
+        ports: has("tools") ? [x.mcp - d, x.mcp + d] : [], questions: PART_LESSONS.mcp }),
+      part("sandbox", x.gate - GATE / 2, edge - 19, "Sandbox", "", { family: "reach", minor: true,
+        edge: "Agent runtime", lesson: "sandbox", questions: PART_LESSONS.sandbox,
+        ports: has("world") ? [x.gate - d, x.gate + d] : [], w: GATE, h: 38 }),
+      part("provider", L, rows.out, "Model API", "", { kind: "external", family: "outside", h: 48 }),
+      part("servers", 244, rows.out, "MCP Servers", "", { kind: "external", family: "outside", w: 144, h: 48 }),
+      part("world", x.gate - 104, rows.world, "Internet / File System", "", { kind: "external", family: "outside",
+        w: 208, h: 48 }),
+    ],
+    wires: [
+      ...(has("interface", "loop") ? [wire([[x.app - d, rows.app + 48], [x.app - d, rows.loop - 2]], "run or resume",
+        { x: x.app + d + 8, y: 214, anchor: "start" }),
+      wire([[x.app + d, rows.loop], [x.app + d, rows.app + 50]], "events, result",
+        { x: x.app + d + 8, y: 232, anchor: "start", reply: true })] : []),
+      // Context builds from Session over it, and the model's view goes down to the Loop; the Loop's messages go up to
+      // Session past Context's left, between it and Memory.
+      ...(has("session", "context") ? [wire([[x.view, rows.context - 2], [x.view, rows.session + H + 2]], "builds from",
+        { x: x.view + 8, y: 313, anchor: "start" })] : []),
+      ...(has("context", "loop") ? [wire([[x.view, rows.context + H], [x.view, rows.loop - 2]], "model’s view",
+        { x: x.view + 8, y: 448, anchor: "start" })] : []),
+      ...(has("loop", "session") ? [wire([[x.save, rows.loop], [x.save, rows.session + H / 2],
+        [194, rows.session + H / 2]], "save messages", { x: x.save - 8, y: 262, anchor: "end" })] : []),
+      ...(has("memory", "context")
+        ? [wire([[192, rows.context + 27], [176, rows.context + 27]], "", { arrow: false })] : []),
+      ...(has("hooks", "loop") ? [wire([[x.hooks, rows.loop], [x.hooks, rows.hooks + 40]], "", { arrow: false })] : []),
+      // The Loop's lines to the Model Client pass to the left of Tools; its lines to Tools come straight down.
+      ...(has("loop", "client") ? down(x.ask, loopEnd, rows.reach, "request", "response", 590, true) : []),
+      ...(has("loop", "tools") ? down(x.tools, loopEnd, rows.tools, "execute", "result", 590, true) : []),
+      ...(has("tools", "mcp") ? down(x.mcp, toolsEnd, rows.reach, "execute", "result", 742) : []),
+      // Before the sandbox, Tools reaches the systems below directly, between the Model Client and the MCP Client;
+      // once it is there, the sandbox is the way out.
+      ...(has("sandbox", "world")
+        ? [...down(x.gate, toolsEnd, edge - 19, "access", "data", 716),
+          wire([[x.gate, edge + 19], [x.gate, rows.world]], "", { arrow: false })]
+        : has("tools", "world") ? down(x.gate, toolsEnd, rows.world, "access", "data", 716) : []),
+      ...(has("client", "provider") ? down(x.api, reachEnd, rows.out, "request", "response", 900) : []),
+      ...(has("mcp", "servers") ? down(x.mcp, reachEnd, rows.out, "execute", "result", 900) : []),
+    ],
+  };
+}
+
 export function engineeringSpec(model) {
   layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [], done: [], fresh: [], changed: [] };
   try {
-    const spec = architecture(model.lessons, model.stage, model.done);
+    const spec = architecture(model.lessons, model.stage, model.done, model.phone);
     spec.top ??= TOP;
     spec.layout = layout;
     return spec;
@@ -794,7 +946,8 @@ export function engineeringSpec(model) {
   }
 }
 
-// The figure and its key. The figure's stylesheet styles the key's icons too, so a key looks as the map draws it.
+// The figure and its key. The figure's stylesheet styles the key's icons too, and the change marks under the home
+// map's stage line, so each looks as the map draws it.
 function drawEngineering(model) {
   const spec = engineeringSpec(model);
   const width = spec.width || WIDTH;
@@ -804,15 +957,17 @@ function drawEngineering(model) {
   const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
   const key = spec.legend === false ? null : keyEntries(spec.layout, spec.activeLabel, spec.key, model.staged);
   const height = bottom - spec.top;
-  const scoped = style.replace(
+  // A spec's own `style` is the figure's alone: the key draws its icons at the wide map's sizes.
+  const scope = (css, also) => css.replace(
     /([^{}]+)\{/g,
     (_, selectors) =>
       selectors
         .split(",")
         .map((selector) => (selector.trim().startsWith("@media") ? selector.trim()
-          : `#${prefix} ${selector.trim()},.map-key ${selector.trim()}`))
+          : `#${prefix} ${selector.trim()}${also ? `,${also} ${selector.trim()}` : ""}`))
         .join(",") + "{",
   );
+  const scoped = scope(style, ":is(.map-key, .map-line-change)") + scope(spec.style || "", "");
   const paths = spec.wires.map((w) => (typeof w === "string" ? w : w.path)).join("");
   const labels = spec.wires.map((w) => (typeof w === "string" ? "" : w.label)).join("");
   const body = `${spec.groups.join("")}${spec.behind ? spec.extra : ""}${paths}${spec.nodes.join("")}${labels}
@@ -837,10 +992,34 @@ function drawEngineering(model) {
 
 export const renderEngineering = (model) => drawEngineering(model).svg;
 
-// What a stage is about, in one sentence under the map. The parts it adds and changes are marked on the map itself,
-// so the line does not list them; the whole runtime has no line.
+// What a stage is about, in one sentence under the map; the whole runtime has a line of its own (wholeLine). The parts
+// it adds are outlined on the map, and what it changes in each part is printed under the line (stageChanges).
 export function stageLine(stage) {
   return stage ? esc(STAGE_CHANGES[stage].line) : "";
+}
+
+// The whole runtime's line, where the page opens: what the map shows, then how a stage and a lesson's number mark it,
+// each after the icon the key gives that mark. The page calls a lesson's tab by its number, as the line over the map
+// does. With those three rows it stands about as tall as a stage's line with its changes, so the room the line keeps,
+// as tall as the tallest, holds words where the reader first sees it.
+export function wholeLine(stages) {
+  const row = (icon, lead, rest) => `<span class="map-line-change"><svg class="map-key-icon" width="${KEY_ICON.w}"
+    height="${KEY_ICON.h}" viewBox="0 0 ${KEY_ICON.w} ${KEY_ICON.h}" overflow="visible" aria-hidden="true">${
+    icon}</svg><span><b>${lead}</b> ${rest}</span></span>`;
+  return `The whole runtime, as the course’s ${stages} stages build it.${
+    row(NEW_KEY, "A stage", "shows the runtime as it stands after it, each part it adds outlined.")}${
+    row(CHANGE_KEY, "A part it changes", "carries this mark, and the change is named under the stage’s sentence.")}${
+    row(TAB_KEY(false), "A lesson number", "opens that lesson, and fills once you complete it.")}`;
+}
+
+// What a stage changes, one row for each part it changes, in the order the stage lists them: the change mark the map
+// draws on that part, its name and its changes. A touch screen shows no title, so the rows say it in the page.
+export function stageChanges(stage) {
+  const changes = stage ? STAGE_CHANGES[stage].changes : [];
+  return [...new Set(changes.map(([id]) => id))].map((id) => `<span class="map-line-change"><svg class="map-key-icon"
+    width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g class="e-change">${changeMark(8, 8, 7.5)}</g></svg><span><b>${
+    esc(MAP_PARTS[id])}</b>: ${esc(changes.filter(([part]) => part === id).map(([, what]) => what).join("; "))}.</span></span>`)
+    .join("");
 }
 
 // The home map. Given the curriculum's `groups`, it has an axis of the stages beside it that draws the map as it
@@ -848,12 +1027,13 @@ export function stageLine(stage) {
 // is marked on the axis: every stage up to the one shown, or all of them for the whole runtime. The axis is as tall
 // as the map's ground: it is told how much of the figure lies over the ground, in it and under it. A block of
 // color stands behind the item shown, at row `--at`: one for each stage from 0, then the whole runtime.
-export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done = new Set() } = {}) {
+export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done = new Set(), phone = false } = {}) {
   const model = {
     id: "runtime",
     lessons,
     stage,
     done,
+    phone,
     caption: "The loop calls the model and the tools; context decides what the model sees from the saved history.",
   };
   const stages = groups.filter((group) => group.id in STAGE_CHANGES);
@@ -862,8 +1042,10 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done
   const { svg: art, key } = drawEngineering({ ...model, staged: stages.length > 0 });
   const [, left, top, wide, total] = art.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).map(Number);
   // The sentence under the map starts where the map's key starts, and opens on the stage's number as the axis shows it.
+  // Under the sentence, what the stage changes in each part, as the mark on that part would say on hover.
   const said = (id) => id ? `<span class="map-line-n" aria-hidden="true">${stages.findIndex((group) => group.id === id) + 1}</span><span>${
-    stageLine(id)}</span>` : "";
+    stageLine(id)}${stageChanges(id)}</span>` : `<span class="map-line-n is-end" aria-hidden="true"></span><span>${
+    wholeLine(stages.length)}</span>`;
   const [, groundTop, ground] = art.match(/class="e-region is-ground" x="\S+" y="(\S+)" width="\S+" height="(\S+)"/).map(Number);
   // The axis ends on the whole runtime: a node after the last stage, reached only when the whole runtime is shown.
   const reached = shown + 1;
@@ -891,7 +1073,7 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done
       said(stage)}</p>${
       // Every stage's line, laid unseen under the one shown, so the row is as tall as the longest and nothing moves.
       [null, ...stages.map((group) => group.id)].map((id) => `<p aria-hidden="true">${said(id)}</p>`).join("")}</div>` : "";
-  return `<figure class="runtime-map"${
+  return `<figure class="runtime-map${phone ? " is-phone" : ""}"${
     stage ? ` data-stage="${esc(stage)}"` : ""}>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
       ${art}</div>${key ?? ""}${control}</figure>`;

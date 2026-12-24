@@ -1,5 +1,6 @@
 import { watchEdges } from "./edges.mjs";
 import { glidePage } from "./figure-motion.mjs";
+import { flowMarkup, mountFlow } from "./flow.mjs";
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { outside, part } from "./lead-ins.mjs";
 import { holdFoot, PLAY_WORDS, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
@@ -385,34 +386,6 @@ function figure(id) {
   </figure>`;
 }
 
-// What examples/13_output.py prints, row for row: the runtime asks for an answer that matches a schema, checks each
-// answer with parse_output, and sends one that fails back to the model as a notice that says what is wrong.
-// tests/book_output.test.mjs runs the example and compares.
-export const COOKBOOK_RUN = {
-  task: "Return France's population as a JSON object.",
-  messages: [
-    ["assistant", "France has about 68 million people."],
-    ["notice", "[Output check] the answer is not JSON: Expecting value: line 1 column 1 (char 0). Answer again with"
-      + " only the JSON."],
-    ["assistant", '{"country": "France", "population": "68 million"}'],
-    ["notice", "[Output check] the answer does not match the schema: $.population should be number, not string."
-      + " Answer again with only the JSON."],
-    ["assistant", '```json\n{"country": "France", "population": 68000000}\n```'],
-  ],
-  output: "{'country': 'France', 'population': 68000000}",
-  turns: 3,
-};
-const ROLE_ACTOR = { user: "you", assistant: "model", notice: "runtime" };
-function cookbookRun() {
-  const row = (role, text) => `<li${role === "notice" ? ' class="is-aside"' : ""}><span class="player-chip actor-${
-    ROLE_ACTOR[role]}">${role}</span><code>${escape(text)}</code></li>`;
-  return `<ol class="concept-rows so-run" aria-label="The messages of the run examples/13_output.py makes">${row("user", COOKBOOK_RUN.task)}${
-    COOKBOOK_RUN.messages.map(([role, text]) => row(role, text)).join("")}</ol>
-    <p class="so-run-result"><code>parse_output</code> strips the code fence around the third answer, so
-      <code>result.output</code> is <code>${escape(COOKBOOK_RUN.output)}</code>, after ${COOKBOOK_RUN.turns} model
-      requests.</p>`;
-}
-
 export function requestParts() {
   const before = `{\n  "model": ${JSON.stringify(REPORT_REQUEST.model)},
   "messages": [{"role": "user",
@@ -430,6 +403,9 @@ export function requestParts() {
   return { before, schema, after: "    }}\n}" };
 }
 
+// The page: what a schema is and the formats a request can ask for; then, smaller, how a provider enforces strict
+// mode, on the same travel report; then this runtime's way, which the flow figure plays (flow.mjs `outputScene`) on
+// the example's own question, outside the page's own styles, so the page changes examples once.
 export function structuredOutputMarkup() {
   return `<div class="so-lesson">
     <section class="so-intro" aria-labelledby="so-shape-title">
@@ -452,11 +428,12 @@ export function structuredOutputMarkup() {
       <p class="so-note">Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
-    <section class="so-section" aria-labelledby="so-decoding-title">
+    <section class="so-section so-decoding" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
         <p class="so-subtitle">How strict mode makes the answer match the schema</p></div>
       <p>In strict mode the provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
-        This runs during generation, <strong>at the provider</strong>, when the request asks for it.</p>
+        This runs during generation, <strong>at the provider</strong>, when the request asks for it. The figure’s
+        probabilities are made up, to show the steps.</p>
       ${figure("decoding")}
     </section>
     <section class="so-section so-cookbook" aria-labelledby="so-example-title">
@@ -467,11 +444,13 @@ export function structuredOutputMarkup() {
         its fields and allows no others. Not every model has <strong>strict mode</strong>, so <code>parse_output</code>
         checks each answer.</p>
       <p>An answer that fails goes back to the model as a <strong>notice</strong> that says what is wrong: an entry the
-        runtime adds in a role of its own, sent as a user message. In <code>examples/13_output.py</code> the scripted
-        model needs three answers:</p>
-      ${cookbookRun()}
-      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
+        runtime adds in a role of its own, sent as a user message. <code>examples/13_output.py</code> asks for another
+        object, a country and its population, and the scripted model needs three answers.</p>
     </section>
+  </div>
+  ${flowMarkup("output")}
+  <div class="so-lesson">
+    <p class="so-note so-after-flow">A schema checks only the form. Check the values against the source data.</p>
   </div>`;
 }
 
@@ -482,7 +461,7 @@ export function structuredOutputMarkup() {
 export function answerToolMarkup() {
   return `<section class="lead-section" aria-labelledby="so-tool-title">
     <div class="lead-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
-      <p>Claude Code’s way: the same schema, as a tool’s input</p></div>
+      <p>Claude Code’s way: the travel report’s schema, as a tool’s input</p></div>
     <p class="lead-text">Claude Code, Anthropic’s coding agent, enforces a schema in Tools, not at the provider. It
       adds a tool named <strong><code>StructuredOutput</code></strong>, whose <strong><code>input_schema</code> is your output
       schema</strong>: the model answers by calling it, and Claude Code checks the call. This runtime has no such
@@ -564,7 +543,7 @@ function updateTool(host, fresh) {
 }
 
 export function mountStructuredOutput(root) {
-  const dispose = [];
+  const dispose = [mountFlow(root, "output") ?? (() => {})];
   for (const figure of root.querySelectorAll("[data-output-figure]")) {
     const scene = scenes[figure.dataset.outputFigure];
     const host = figure.querySelector(".so-animation");

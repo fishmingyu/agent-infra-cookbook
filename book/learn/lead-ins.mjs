@@ -271,6 +271,10 @@ export const requestBars = (groups, keys = []) => {
     keys.length ? legend(...keys) : ""}`;
 };
 
+// The bytes of examples/50_workspace.py's tool results in one run: the failing test run, the search, the read and
+// the two edits together, and the passing run (tests/book_coding.test.mjs runs it and compares).
+export const TESTLOOP_BYTES = { failed: 836, files: 359, passed: 164 };
+
 const LEAD = {
   // The first lesson's page is the workbench itself, so its one still section stands above it: the two parts the
   // rest of the book builds on.
@@ -287,7 +291,8 @@ const LEAD = {
       {
         title: "Request and response",
         sub: "What goes to the model, and what comes back",
-        text: "Each is **one JSON body**. The workbench below shows them whole, under **Raw request** and **Raw response**.",
+        text: "Each is **one JSON body**. **Try It**, below, shows the Raw request and the Raw response "
+          + "when it opens, with the response’s three fields marked.",
         figure: table(["", "Its fields"],
           ["The request", "`model`, the model to ask, and `messages`, the conversation so far, each message a role and its content; options such as `stream` and `max_tokens` go beside them"],
           ["The response", "`choices[0].message`, the reply; `choices[0].finish_reason`, why the model stopped; "
@@ -303,13 +308,19 @@ const LEAD = {
     before: [
       {
         title: "Every message has a role",
-        sub: "The role says who wrote it: you, the model or the app",
+        sub: "The role says who wrote it: you, the model, the app or the runtime",
         figure: table(["Role", "Written by"], ["user", "you: what you ask"],
           ["assistant", "the model: its reply, or the tool calls it asks for"],
           ["system", "the app, your code that calls the model: the rules for the whole conversation"],
-          ["tool", "the app, once it has run a tool: the result"]),
+          ["tool", "the runtime, once Tools has run a call: the result"]),
         note: "[System Prompt](#/lesson/system/0) and [Tools & Execution](#/lesson/tools/0) show the last two roles.",
       },
+      // The figure under it draws three parts of the runtime that lesson 01 does not: what each does, said before
+      // the figure leans on them. Which of them the example's list stands for is the code card's to say, under the
+      // code, where the reader meets the example (curriculum.json, codeAbout).
+      { text: "In the runtime, **Session** keeps the conversation, **Context** builds each request from it, and "
+          + "**Loop** sends it. Below, Ada, the person using the agent, gives a name and then asks for "
+          + "it, once with the history sent and once without." },
     ],
   },
   // The figure shows the rules at the front of each request and outside the history; the section names them first.
@@ -320,6 +331,9 @@ const LEAD = {
         text: "The **system prompt** is the app’s standing instructions: one message with role “system” at the "
           + "front of every request, kept out of the history.",
       },
+      // The figure draws AGENTS.md from its first frame, so the file is said before it plays.
+      { text: "A project can keep its own rules in **AGENTS.md**, beside its code; the app joins them to the system "
+          + "prompt." },
     ],
   },
   // The figure under it says "Tools holds…" and "Tools finds add by its name and runs it", so the part is named, and
@@ -348,14 +362,24 @@ const LEAD = {
           + "Client to the Loop as it arrives.",
       },
       // What the figure's data: lines are, before it shows them.
-      { text: "On the wire, a streamed response is **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply." },
+      { text: "On the wire, a streamed response is **server-sent events** (SSE): lines that start with `data:`, each "
+          + "holding one JSON piece of the reply, its **delta**." },
     ],
   },
   // The client sends a model request again because a second one changes nothing outside. Under Go deeper, past its
   // idea, the lesson says why that holds for a model request and not for a write, and the three ways to make a write
   // safe to repeat; docs/phase1-model.md has the sources, and the third way's three forms in SQL, which
-  // tests/book_retries.test.mjs runs.
+  // tests/book_retries.test.mjs runs. A lead says first what fails and what the client does about it; the figure plays
+  // that on the example's answers, and the lesson's two tables of the rules stand after it, for reference.
   retries: {
+    before: [
+      {
+        title: "A failure that clears",
+        sub: "Why the Model Client sends a request again",
+        text: "A request can **fail for a moment**, at a rate limit or an overloaded server. The Model Client waits "
+          + "and sends it again when **another try can succeed**.",
+      },
+    ],
     deeper: [
       {
         title: "Sent again, run twice",
@@ -427,31 +451,15 @@ const LEAD = {
       },
     ],
   },
-  // The figure of Sessions shows a line's name only while something is on it. Before it plays, the same parts
-  // stand still with every line named, under the two words the lesson is about.
+  // Sessions says its two words; the figure under it then stands the parts, Message History's, and plays the
+  // example on them.
   sessions: {
     before: [
       {
         title: "Context and Session",
-        sub: "Where a conversation is while the app is open, and after it closes",
-        text: "While the app runs, **Context** builds each request’s messages from Session. **Session** stores the messages, so they are still there after the app closes.",
-        // The home map's lines: the Loop saves each batch to Session, Context loads from Session, and the Loop
-        // uses Context for the next request.
-        figure: map([[0, 0, part("tools", "Tools")], [1, 0, part("loop", "Loop")], [2, 0, part("context", "Context")],
-          [0, 1, outside("File System")], [2, 1, part("session", "Session")]],
-        [{ from: [1, 0], to: [0, 0], there: "call", back: "result" },
-          { from: [2, 0], to: [1, 0], there: "use" },
-          { from: [0, 0], to: [0, 1], there: "write" },
-          { from: [1, 0], to: [2, 1], there: "save" },
-          { from: [2, 1], to: [2, 0], there: "load" }]),
+        sub: "Where a conversation is during a run, and after the run stops",
+        text: "During a run, **Context** builds each request’s messages from Session. **Session** stores the messages, so they are still there after the run stops or the app closes.",
       },
-    ],
-    // What examples/06_session.py prints when its second run, "Add 3 to the previous result.", stops after the
-    // tool has answered: the example's scripted model fails the request after the result once, on purpose, as a
-    // dropped connection (session_chat in examples/_offline.py).
-    after: [
-      { text: "examples/06_session.py asks for 2 + 3, then 3 more, and on purpose fails the request after add returns "
-          + "**8**. Resumed, it answers 8 in **1 model request**, not calling add again." },
     ],
   },
   branches: {
@@ -467,21 +475,10 @@ const LEAD = {
             entry("split", "Try a shorter one and keep the formal one."))}
         </div>`,
       },
-      // The figure's first step says a session points at a message; the word is set up here.
-      { text: "Every message sits in one store, and a **session** only points at the last one it holds." },
-    ],
-    after: [
-      {
-        title: "What each session sends next",
-        sub: "The messages on its own line, and no other session’s",
-        figure: `<div class="sf-columns">
-          ${rows("Session 1, after the fork", row("user", "Write a toast"), row("assistant", "First draft"),
-            row("user", "More formal"), row("assistant", "Formal draft"))}
-          ${rows("Session 2, forked at the first draft", row("user", "Write a toast"), row("assistant", "First draft"),
-            row("user", "Shorter"), row("assistant", "Short draft"))}
-          ${rows("Session 1, after the rewind", row("user", "Write a toast"), row("assistant", "First draft"))}
-        </div>`,
-      },
+      // After Sessions, where a session holds its messages, the figure's first step says a session points at one; the
+      // change is said here, and so is the journal the figure draws.
+      { text: "Here a session is not a store of its own: every message sits in one **journal**, and a **session** "
+          + "only points at the last one it holds." },
     ],
   },
   retrieval: {
@@ -523,7 +520,9 @@ const LEAD = {
       {
         title: "Search index",
         sub: "What a search reads before any question",
-        text: "A **search index** holds a document’s **passages**, here the July expense handbook cut into its 12 sentences, and gives each one a **score** for a question.",
+        // Retrieval's handbook.md is another file, so the section says this one is not it.
+        text: "A **search index** holds a document’s **passages** and gives each a **score** for a question. Here they "
+          + "are the 12 sentences of the July handbook.md, not Retrieval’s.",
         figure: sides(
           ["The document, each answer marked", doc("handbook.md", "# Travel", "Book trains in standard class.",
             ["Taxis are covered when no train runs.", "listed"],
@@ -540,11 +539,33 @@ const LEAD = {
             "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
       // One line names what each index scores, before the demo, which has a tab for each and says for its first
-      // question how that index scored the answer; a second says what an embedder is, which the Vectors tab leans on.
-      { text: "**BM25** scores the words a passage shares with a question, **Vectors** its meaning. **Hybrid** merges "
-          + "the two rankings; **Contextual** does too, over passages a model added context to." },
-      { text: "For Vectors, an **embedder** turns each text into a **vector**, a list of numbers; the cosine of the "
-          + "angle between two says how alike they are, 1 at most." },
+      // question how that index scored the answer; the next gives a passage's context as the example's model wrote it
+      // (CONTEXTS in examples/58_search_index.py, for "It must be filed within 30 days."); a third says what the
+      // example's embedder is, a table of phrases (ToyEmbedder), which the Vectors tab leans on when it says what a
+      // text "means".
+      { text: "**BM25** scores the words a passage shares with a question. **Vectors** scores what it means, as a "
+          + "vector of numbers, and **Hybrid** merges the two rankings.",
+        note: "Hybrid gives a passage 1 / (60 + rank) from each ranking it is in, and ranks the sums." },
+      { text: "**Contextual** merges them too, over passages each led by a line a model wrote, such as “The Mileage "
+          + "section of the July expense handbook: the deadline for a mileage claim.”" },
+      { text: "The example’s **embedder**, a table of phrases, turns a text into a **vector** that counts its ideas. "
+          + "The cosine of two texts’ vectors, 1 at most, says how alike they are." },
+      // Where an index sits in the runtime, drawn as Retrieval's figure draws its parts: the model's search_knowledge
+      // call goes from the Loop through Tools to Knowledge, whose search ranks the current saves with a BM25Index it
+      // builds each time (Knowledge.search in agent/ext/memory/retrieval.py). VectorIndex, HybridIndex and
+      // contextualize, in agent/ext/memory/indexes.py, are for the app to build over its own passages, as
+      // examples/58_search_index.py does for the demo.
+      {
+        title: "Where the index sits",
+        sub: "Behind the model’s search tool, in Knowledge",
+        text: "The model’s **search_knowledge** call reaches Knowledge, which ranks its passages with **BM25** at "
+          + "each search. The app builds any of the other three itself.",
+        figure: map([[0, 0, part("loop", "Loop")], [1, 0, part("tools", "Tools")], [2, 0, part("memory", "Knowledge")],
+          [2, 1, part("memory", "BM25 index")]],
+        [{ from: [0, 0], to: [1, 0], there: "call", back: "result" },
+          { from: [1, 0], to: [2, 0], there: "search", back: "passages" },
+          { from: [2, 0], to: [2, 1], there: "passages", back: "scores" }]),
+      },
     ],
     // What Anthropic measured is an outside result, so it stands after the code and the idea to keep, under the
     // note on what a passage's context costs, which gives Anthropic's other number.
@@ -583,34 +604,31 @@ const LEAD = {
       // and why a summary matters here, which that stage answers by saving the fact first.
       { text: "**Context** builds each request from Session and the saved facts. In a long conversation, a summary "
           + "replaces older **turns** (your message and its answer) and can drop a fact." },
-      // The two marks the figure's last stage passes, as examples/73_memory_flush.py sets them: the reminder at 0.6
-      // of the window (flush_reminder's `at`), and compaction at the Agent's default, 0.8.
-      { text: "In the figure’s last stage, the first request past **60%** of the window ends with a **reminder** to save facts; "
-          + "before one passes **80%**, the default, older turns become a summary." },
     ],
     after: [
       {
         title: "Memory has a cost",
         sub: "Why it stays short",
-        // Each request lists the facts as they stood before the messages it carries (agent/ext/memory/memory.py
-        // `_listing`): a forget shows once a summary has replaced its call or a new conversation starts, as
-        // examples/14_memory.py prints for the second.
-        text: "Every saved fact is sent with **every request**. A fact the model **forgets** stays listed until a "
-          + "summary replaces the forget call or the conversation ends.",
+        // What bounds the list, agent/ext/memory/memory.py's MAX_FACTS and MAX_FACT_CHARS. When a forget shows in the
+        // list is the aside "One list per conversation", under the code card.
+        text: "Every saved fact is sent with **every request**. So by default `remember` keeps at most **50 facts** "
+          + "of up to 500 characters each, and refuses more until one is forgotten.",
       },
     ],
   },
   revisions: {
     before: [
       {
-        // The newer wish was said in another conversation, which no later one carries: only the saved entry is found.
+        // The figure's own week, examples/19_retrieval.py's, as it would go if Wednesday's wish were said in a
+        // conversation that saved nothing, which no later one carries: only Monday's entry is found. The figure then
+        // plays the week as the example runs it, Wednesday's wish saved.
         title: "Entries go stale",
         sub: "Why a saved entry needs a way out",
-        text: "Last month the assistant saved “Use Python examples.” Last week you asked for Rust in a conversation that saved nothing. Today the model **follows the saved entry**.",
+        text: "On Monday the app saved “Use Python examples.” If the user wants Rust on Wednesday and nothing saves it, on Thursday the model still **follows the saved entry**.",
         figure: `<div class="sf-compare is-rows">
-          ${held("memory", "Knowledge", rows("Saved last month", entry("language", "Use Python examples.")))}
+          ${held("memory", "Knowledge", rows("Saved on Monday", entry("language", "Use Python examples.")))}
           ${arrow("still found")}
-          ${rows("A new conversation, today", row("user", "How do I read a file?"),
+          ${rows("A new conversation, Thursday", row("user", "How do I read a file?"),
             mark("assistant", "Here is a Python example…", "bad"))}
         </div>`,
       },
@@ -622,9 +640,13 @@ const LEAD = {
         title: "Knowledge, by key",
         sub: "The store the model searches in the Retrieval lesson",
         text: "Each entry is saved under a **key** and **searched**, as a passage is. Every save is kept, and a save may carry a time after which it no longer counts.",
-        note: "A delete is **a new save** that hides the key: if it removed the newest save, the one before would be "
-          + "found again.",
+        note: "A delete is **a new save** that hides the key. Removing the newest save instead would let the one "
+          + "before it be found again.",
       },
+      // Why the week's second language save ends: examples/19_retrieval.py saves it with expires_at Friday, as the
+      // user asked for Rust only until then.
+      { text: "The figure replays examples/19_retrieval.py’s week, where Wednesday saves a wish for **Rust examples "
+          + "that lasts until Friday**, and Saturday **deletes** the report’s deadline." },
     ],
   },
   skills: {
@@ -682,7 +704,7 @@ const LEAD = {
     after: [
       {
         title: "One list for every request",
-        text: "A found tool never joins the request’s tool list; the model calls it through **call_tool**. So every request **starts the same way**, and [the prompt cache](#/lesson/caching/0) can reuse that start.",
+        text: "A found tool never joins the request’s tool list, so every request **starts the same way**, and [the prompt cache](#/lesson/caching/0) can reuse that start.",
       },
       {
         title: "What a search costs",
@@ -717,6 +739,15 @@ const LEAD = {
           ["From the MCP server", mcpName(MCP_TOOLS[1]), `Return a text in capital letters. (MCP server ${MCP_SERVER})`,
             ["text: string"]],
         ].map(([from, name, does, takes]) => toolCard(from, name, does, takes)).join("")}</div>`),
+      },
+      {
+        // Before the figure, whose Adapt stage says the app trusts the server and tags shout: McpServer._adapt
+        // (agent/mcp/server.py) asks unless the server is trusted and marks the tool read-only, and
+        // examples/mcp_server.py marks only word_count. Approval is the next lesson, so the note links it.
+        title: "A call can ask the user first",
+        sub: "Why shout waits and word_count does not",
+        text: "Each call of a server’s tool asks the user first, unless the app **trusts the server** and the server marks the tool **read-only**. Only word_count has that mark here.",
+        note: "[Approval](#/lesson/safety/0), the next lesson, shows how a call waits for the user.",
       },
     ],
   },
@@ -802,6 +833,11 @@ const LEAD = {
         title: "A microVM runs its own kernel",
         text: "A **microVM** is a small virtual machine. All it shares with the machine is the **hypervisor**, the program that runs virtual machines.",
       },
+      // The domain the figure's machine holds, and the network stage's two answers, named before the figure plays.
+      {
+        title: "One domain the app allows",
+        text: "Under bubblewrap a command may reach **one domain the app allows, rates.example.org**, through a proxy that refuses the rest; under Docker it has no network.",
+      },
     ],
   },
   // A page a tool reads is text the model reads, and an order can hide in it. Permissions labels the result of a
@@ -843,8 +879,9 @@ const LEAD = {
   },
   // Plans & Verification sets two kinds of plan side by side: first the app's, a list of tool steps set before the
   // run (examples/18_planning.py), then, after its figure, the model's own in plan mode (the terms block before the flow).
-  // What a revision does is said before the figure's Refresh stage plays one (Plan.revise), and so is the word its
-  // Pending cell shows.
+  // What a revision does is said before the figure's Revise stage plays one (Plan.revise), and so is the word its
+  // state cell shows, pending; then the task the table and the figure plan, the example's: the expense exports of two
+  // sources, A and B, so that the figure's stale export and fresh export have a referent.
   planning: {
     before: [
       {
@@ -857,6 +894,11 @@ const LEAD = {
         text: "The model calls **run_step** to run a step, or **revise_step** to change its arguments. A revision "
           + "sends that step, and every step that needs it, back to **pending**, waiting to run.",
       },
+      {
+        title: "Two exports that must agree",
+        text: "The run’s task: compare July–September spend in the expense exports of two sources, **A and B**, "
+          + "whose totals must agree.",
+      },
     ],
   },
   // Durable Approvals' reviewer, named before the figure that draws her: the call waits for her decision in the journal.
@@ -865,8 +907,8 @@ const LEAD = {
       {
         title: "A call that waits for a person",
         sub: "Kim reviews each order before it is recorded",
-        text: "**Kim’s approval** may come after the process that asked **has stopped**. So the call and its pending "
-          + "decision go into the **run journal**, where each call is saved before it runs.",
+        text: "Kim may answer **long after she is asked**. So the call and its pending decision go into the "
+          + "**run journal**, where the next process finds them.",
       },
     ],
   },
@@ -965,9 +1007,9 @@ const LEAD = {
         text: "A subagent ends with its task. A **teammate** stays, with its name and Session, and takes work from messages and from **the Board**, the shared task list of [Agent Coordination](#/lesson/coordination/0).",
         // One section leads to the figure, whose frames say each of these again as it plays them: the run slot the
         // checker takes, and the idle notice that wakes the lead (agent/ext/agents/team.py, IDLE).
-        note: "This app sets `max_running=1`, so its team has **one run slot**: a teammate runs only while it holds "
-          + "the slot, and the lead’s own runs take none. When a teammate’s run ends, an **idle notice** with its "
-          + "answer, an entry the runtime adds in a role of its own, reaches the lead and wakes it.",
+        note: "This app sets `max_running=1`: one teammate runs at a time, in **the run slot**. When a teammate’s run "
+          + "ends, the lead gets an **idle notice** with its answer, and wakes. A **notice** is an entry the runtime "
+          + "adds to a conversation in a role of its own.",
       },
     ],
   },
@@ -1154,10 +1196,11 @@ const LEAD = {
           + "The other, **oslo-taxi**, asks for an Oslo taxi receipt that does not exist.",
         // One section before the figure, which plays the draw, the get and the check in turn: the note names the
         // parts it plays (agent/ext/evaluation/tasks.py, examples/65_final_state.py) before the figure shows them.
-        note: "Before each trial the **evaluation** draws the receipts’ amounts at random and writes the July folder; "
-          + "after the run, a **getter** the app supplies reads every file back as JSON. The **grader**, in the "
-          + "example the function `checks`, compares it with the folder those amounts should produce, and a trial "
-          + "passes when every **check** is met: what moved, what stayed, the report, nothing else.",
+        note: "Before each trial the **evaluation** draws the receipts’ amounts at random and writes the July folder. "
+          + "After the run, a **getter** the app supplies reads every file back. The **grader**, the example’s "
+          + "function `checks`, works out from those amounts what the folder should hold, then tests each **check**. "
+          + "For over-100 there are four: every receipt over 100 EUR moved, every other one kept, the report "
+          + "unchanged, and no other file. A trial passes only when every check is met.",
       },
     ],
     // Under Go deeper, past its idea: three questions to ask of any headline score, each answered first by this
@@ -1175,7 +1218,7 @@ const LEAD = {
               + "independent, from 61% to 100%.",
             "A mean of 0.46 over 8 tasks × 3 trials has a standard error of about 0.11, counting each task once "
               + "(Hugging Face)."],
-          ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
+          ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of a trial’s checks on average, and passes nothing.",
             "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
           ["pass@1 or pass^k?",
             "pass^k needs all k: replaying trial 1 passes 67%, and never three in a row on over-100.",
@@ -1246,8 +1289,8 @@ const LEAD = {
             + "evolve block"],
           ["Evaluators", "`Evaluator` runs it in a sandbox, a process per stage, and grades what it printed in the "
             + "search’s own process, out of the program’s reach"],
-          ["Program database", "`Archive` keeps every candidate the grader kept; `Elites` (examples/71_map_elites.py) "
-            + "keeps the best of each kind, as AlphaEvolve’s does"]),
+          ["Program database", "`Archive` keeps every candidate that passed the grader; `Elites` "
+            + "(examples/71_map_elites.py) keeps the best of each kind, as AlphaEvolve’s does"]),
       },
     ],
   },
@@ -1266,8 +1309,8 @@ const LEAD = {
         sub: "The figure plays them a round at a time",
         text: "A **candidate** is a new version of the tool, one model request’s diff to a copy of its parent. The "
           + "search runs **three rounds** of 1,500 tokens each.",
-        note: "A parent is drawn by chance from the **archive**, which holds the seed and every candidate the grader "
-          + "kept; each is weighted by **its score ÷ (1 + the candidates already made from it)**. The code calls a "
+        note: "A parent is drawn by chance from the **archive**, which holds the seed and every candidate that passed "
+          + "the grader; each is weighted by **its score ÷ (1 + the candidates already made from it)**. The code calls a "
           + "candidate a child, and the example prints each round as a generation.",
       },
     ],
@@ -1333,9 +1376,47 @@ const LEAD = {
       },
     ],
   },
-  // Harness as a Worker builds the first of four ways to drive a harness. At its end, after its idea, the four stand
-  // side by side, what each gives and what it costs; docs/phase27-orchestration.md compares them with their sources.
+  // Harness as a Worker says what an orchestrator and a turn are before its figure plays six turns of
+  // examples/76_drive_harness.py, and after it how a turn can end, the five statuses of harness.py. It builds the
+  // first of four ways to drive a harness: at its end, after its idea, the four stand side by side, what each gives
+  // and what it costs; docs/phase27-orchestration.md compares them with their sources.
   harness: {
+    before: [
+      {
+        title: "Orchestrator",
+        sub: "An agent one layer above whole harnesses",
+        text: "A **harness** is a complete agent program, such as Claude Code or the Codex CLI. An **orchestrator** "
+          + "runs harnesses as **workers**, each in a directory of its own with a **log**.",
+        note: "The agents of Subagents and Agent Teams all ran inside one harness. Any harness that takes a prompt "
+          + "and prints its events can run in a worker.",
+      },
+      {
+        title: "Non-interactive mode",
+        sub: "A harness with no one at its terminal",
+        text: "A **turn** is one prompt and all the harness does for it, printed as **JSON events** until a final "
+          + "one. The next turn is a new process that **resumes the session** by its id.",
+        note: "The orchestrator starts each turn's process and interrupts it when it must; one it lost track of in a "
+          + "crash is stopped by the **host**, the program that runs the orchestrator. "
+          + "With the Codex CLI the next turn runs `codex exec -s workspace-write resume <session id> --json -`. "
+          + "Here a scripted harness stands in for it and prints the events Codex prints.",
+      },
+    ],
+    after: [
+      {
+        title: "Five ways a turn ends",
+        sub: "What the log says, by what the orchestrator saw",
+        text: "Only a **final event** says the work is done. After a launch with **no end**, the **host** stops "
+          + "the old process.",
+        figure: table(["Status", "What the orchestrator saw", "In the figure"],
+          ["completed", "the final event, done", "turns 1, 2 and 6"],
+          ["failed", "a final event that says the turn failed, or a harness that could not start", "none"],
+          ["interrupted", "it stopped the process itself", "turn 3"],
+          ["exited", "the process ended with no final event", "turn 4, and turn 5 after recover()"],
+          ["unknown", "a launch and no end: the orchestrator went down mid-turn", "turn 5, until recover()"]),
+        note: "The orchestrator never signals a process by the id its log holds: by then the id may belong to another "
+          + "process.",
+      },
+    ],
     end: [
       {
         title: "Ways to drive a harness",
@@ -1343,6 +1424,65 @@ const LEAD = {
         text: "This lesson builds the first of **four ways** to drive a harness. The other three keep it running between "
           + "turns, so a message can reach it **mid-turn**.",
         sketch: "drive-ways",
+      },
+    ],
+  },
+  // Merge Queue says why branches that pass alone need a queue, Kim's check.py on all three, and what the queue does,
+  // before its figure plays examples/78_merge_queue.py.
+  integrate: {
+    before: [
+      {
+        title: "From branches to main",
+        sub: "Each branch passes alone, and the three together fail",
+        text: "Kim, who owns the repository, keeps a `check.py` that fails when the totals **count more** than the "
+          + "rows hold. Each branch passes it alone; merged, the three **fail** it.",
+      },
+      {
+        title: "A merge queue",
+        sub: "One branch at a time, in the order of the tasks",
+        text: "A **merge queue** has a **reviewer** read each branch, then merges it into the queue’s own worktree "
+          + "and runs the **check** on everything merged so far.",
+        note: "The orchestrator of Parallel Workers runs it, through its tool `merge`, when Kim asks.",
+      },
+    ],
+  },
+  // Ask and Wake says what an ask is and what parked means, with the one slot examples/79_call_orchestrator.py
+  // gives its tasks (cap=1), before its figure plays that run.
+  ask: {
+    before: [
+      {
+        title: "Ask",
+        sub: "A question from a worker, the other way from a prompt",
+        text: "A running turn takes no input, so a model that needs an answer **asks** someone the orchestrator can "
+          + "reach and **ends its turn**. The answer becomes the next turn’s prompt.",
+        note: "The orchestrator is an agent, as in Parallel Workers. Besides `run_tasks` it has the tool `answer`, which "
+          + "records the answer to one question.",
+      },
+      {
+        title: "Parked",
+        sub: "A task that waits for an answer, holding nothing",
+        text: "A task whose worker asked is **parked**, with its session kept and no process or slot. Here "
+          + "**one harness** runs at a time, so the next task starts as soon as one parks.",
+      },
+    ],
+  },
+  // Cross-Harness Conversation says why the orchestrator keeps a record of its own, and what a cursor is, with the
+  // limit examples/81_switch_harnesses.py sets (LIMIT), before its figure plays that run.
+  switch: {
+    before: [
+      {
+        title: "Two records",
+        sub: "The conversation’s, and each harness’s session",
+        text: "Only the harness that ran a session can resume it, so the orchestrator keeps a record of **turns**, "
+          + "each **a question with its answer**. What a harness read stays in its session.",
+      },
+      {
+        title: "A cursor for each harness",
+        sub: "The last turn it has seen",
+        text: "The orchestrator keeps a **cursor** for each harness. A prompt carries **the turns after it**, then "
+          + "the question.",
+        note: "Past **400 characters** of earlier turns (not counting the header and the question), the oldest whole "
+          + "turns are left out. The record names the harnesses as the orchestrator does: claude and codex.",
       },
     ],
   },
@@ -1359,14 +1499,16 @@ const LEAD = {
       },
       { text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate 16.6 points; "
           + "skills that models wrote for themselves left it **8.1 to 11.5 points below no skills** in each setup "
-          + "tried." },
+          + "tried.",
+        note: "SkillsBench is a benchmark that runs the same agent tasks with skills and without them." },
     ],
   },
   // The budget of one run in one process, with the numbers examples/24_trajectory.py prints before its second
   // request. A ledger in a file holds an allowance that a run, its children and its compaction summaries draw on
-  // together. Both stand after the figure, which plays the ledger first.
+  // together, and the table says what it records and who the host is. Both stand before the figure, which plays the
+  // ledger in those words.
   budget: {
-    after: [
+    before: [
       {
         title: "One run’s budget",
         sub: "Checked before each request, for that run alone",
@@ -1383,8 +1525,9 @@ const LEAD = {
       {
         title: "One allowance for many runs",
         sub: "One file that every run on the machine opens",
-        text: "A Budget counts only **its own run’s** tokens, never a child’s. To share one allowance, each run "
-          + "**reserves** every request in a **ledger** file before its Model Client sends it.",
+        text: "A Budget counts only **one run’s** tokens. To share one allowance, every run **reserves** each request "
+          + "in a **ledger** file before sending it, under one named **scope**, here one-job.",
+        note: "Below, a parent run and the two child runs it starts share **800 tokens** under one-job.",
         figure: table(["", "The ledger records", "So that"],
           ["Before a request", "its estimated input plus its output cap, or a guessed cap when the request sets none",
             "two runs cannot spend the same tokens"],
@@ -1408,12 +1551,12 @@ const LEAD = {
       {
         title: "Span",
         sub: "One record for each piece of work",
-        // The figure's journal draws the two kinds of span as a tree, each under the span it runs under, so the
-        // sentence names them before the reader meets them there; no table repeats that tree.
+        // The figure's journal draws the two kinds of span as its rows, each naming the span it runs under, so the
+        // sentence names them before the reader meets them there; no table repeats those rows.
         text: "A **span** records a piece of work, the span it runs **under** and how it ended. Here a "
           + "**child.activation** is a child’s run in one process, a **model.attempt** one try at a request.",
         note: "One task’s spans form a **trace**, kept in the **trace journal**: a SQLite file another process can "
-          + "open. Each span is saved there **before** its work starts, so a crash leaves the span open.",
+          + "open. Each span is saved there **before** its work starts, so a crash leaves it **active**, never ended.",
       },
       // The figure's host recovers the child's input before a new process runs it: both words are said here first.
       {
@@ -1429,8 +1572,9 @@ const LEAD = {
     ],
   },
   // A tool call and its result stay in the conversation, so what a coding agent reads and writes is sent again with
-  // every later request: two ways to fix one line of a 400-line file, each read then written, on one scale. Context,
-  // which builds each request, is named here: the figure draws it as the part the file's lines go to.
+  // every later request: two ways to fix one line of a 400-line file, each read then written, on one scale, at about
+  // 25 tokens a line of code. Context, which builds each request, is named here: the figure draws it as the part the
+  // file's lines go to.
   workspace: {
     before: [
       {
@@ -1438,18 +1582,18 @@ const LEAD = {
         sub: "What reading or writing a 400-line file costs",
         text: "**Context** builds each request from the conversation, which keeps every tool result. So a file read "
           + "whole, or written whole in a call, goes in **every later request**.",
-        figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"]],
-          { window: false, note: "10,200 tokens" }],
-          ["Then write it all back", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"],
-            ["", 9000, "assistant"]], { window: false, note: "19,200 tokens" }],
-          ["Search, then read 2 lines", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"]],
-            { window: false, note: "1,350 tokens" }],
-          ["Then replace one line", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"],
-            ["", 120, "assistant"]], { window: false, note: "1,470 tokens" }])}
+        figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 10000, "tool"]],
+          { window: false, note: "11,200 tokens" }],
+          ["Then write it all back", [["", 1000, "system"], ["", 200, "user"], ["", 10000, "tool"],
+            ["", 10000, "assistant"]], { window: false, note: "21,200 tokens" }],
+          ["Search, then read 2 lines", [["", 1000, "system"], ["", 200, "user"], ["", 100, "tool"]],
+            { window: false, note: "1,300 tokens" }],
+          ["Then replace one line", [["", 1000, "system"], ["", 200, "user"], ["", 100, "tool"],
+            ["", 75, "assistant"]], { window: false, note: "1,375 tokens" }])}
           ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["tool", "tool result"],
             ["assistant", "the model’s tool call"])}`,
-        note: "Each bar is the size of the next request after that step. Sizes are illustrative; the example prints "
-          + "none, and the figure below edits a 15-line file.",
+        note: "Each bar is the size of the next request after that step, at about 25 tokens a line of code. Sizes are "
+          + "illustrative; the example prints none, and the figure below edits a 15-line file.",
       },
       {
         title: "Edit by exact text",
@@ -1464,13 +1608,15 @@ const LEAD = {
       {
         title: "Paths stay in the workspace",
         sub: "What the file tools refuse",
-        text: "A path that leaves the workspace by going up, by an absolute path or through a link is **refused**. "
-          + "So is a write to .git or a file that something outside the workspace runs.",
+        text: "A path out of the workspace, by `..`, a link or an absolute path, is **refused**. "
+          + "So is a write to `.git` or a shell profile, which git and your shell run outside any sandbox.",
       },
     ],
   },
   // A failing test says what went wrong; each run's output then goes with every later request, so a quiet test
   // command keeps the loop affordable. The failure is what examples/50_workspace.py's tests print under its command.
+  // After the figure, what its two runs add to each later request, in the bytes each tool result holds in that run:
+  // the failure's traceback names the workspace's path, so its size is one run's.
   testloop: {
     before: [
       {
@@ -1481,22 +1627,24 @@ const LEAD = {
           "  File \"test_report_export.py\", line 9", ["AssertionError: 'total,275' != 'total,585'", "listed"],
           ["exit code 1", "body"]),
       },
-      {
-        title: "Every test run is sent again",
-        sub: "What two test runs add to a request",
-        text: "Each test run’s output stays in **every later request**. A **quiet** test command, such as unittest -q, "
-          + "prints little more than its failures.",
-        figure: `${bars(["After one verbose run", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"]],
-          { window: false, note: "4,400 tokens" }],
-          ["After two verbose runs", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"], ["", 3000, "tool"]],
-            { window: false, note: "7,400 tokens" }],
-          ["After two quiet runs", [["", 1000, "system"], ["", 400, "user"], ["", 300, "tool"], ["", 50, "tool"]],
-            { window: false, note: "1,750 tokens" }])}
-          ${legend(["system", "system prompt, tool definitions"], ["user", "task and edits"], ["tool", "test output"])}`,
-        note: "Sizes are illustrative; the example prints none.",
-      },
     ],
     after: [
+      {
+        title: "Every test run is sent again",
+        sub: "What the figure’s two test runs add to each request",
+        text: "Each test run’s output stays in **every later request**. A **quiet** test command, such as unittest -q, "
+          + "prints little more than its failures.",
+        figure: `${bars(["After the failing run", [["", TESTLOOP_BYTES.failed, "tool"]],
+          { window: false, note: `${TESTLOOP_BYTES.failed.toLocaleString("en-US")} bytes` }],
+          ["After the file tools", [["", TESTLOOP_BYTES.failed, "tool"], ["", TESTLOOP_BYTES.files, "user"]],
+            { window: false, note: `${(TESTLOOP_BYTES.failed + TESTLOOP_BYTES.files).toLocaleString("en-US")} bytes` }],
+          ["After the passing run", [["", TESTLOOP_BYTES.failed, "tool"], ["", TESTLOOP_BYTES.files, "user"],
+            ["", TESTLOOP_BYTES.passed, "tool"]], { window: false, note: `${(TESTLOOP_BYTES.failed
+              + TESTLOOP_BYTES.files + TESTLOOP_BYTES.passed).toLocaleString("en-US")} bytes` }])}
+          ${legend(["tool", "test output"], ["user", "the file tools’ results"])}`,
+        note: "Each bar holds the tool results the next request carries, in bytes, from one run of the example. The "
+          + "failure’s traceback names the workspace’s path, so its size changes a little from run to run.",
+      },
       // examples/50_workspace.py's default is --sandbox auto: bubblewrap or Seatbelt, else none, where its approve
       // callback, standing in for a person, lets the test command alone run and nothing enforces the read-only policy.
       {
@@ -1611,16 +1759,11 @@ const LEAD = {
               { from: [0, 0], to: [0, 1], there: "summary" }])]),
       },
       // The figure under these sections plays the conversation of examples/55_prompt_cache.py that compacts; this
-      // says its window and where it compacts before it plays.
-      { text: "The figure plays Ada’s July questions to a report assistant, with a **3,000-token window**, compacted "
-          + "once a run’s request reaches **70%** of it." },
+      // names the example, its window and where it compacts before it plays.
+      { text: "The figure plays examples/55_prompt_cache.py: Ada’s July questions to a report assistant, in a "
+          + "**3,000-token window**, compacted once a run’s request reaches **70%** of it." },
     ],
     after: [
-      // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
-      // itself for kept turns, less than the run's one turn, so unlike the figure's request the summary replaces
-      // every turn (agent/context/compaction.py `split_point`: an answered conversation is summarized entirely).
-      { text: "In examples/07_observe.py the window is so small that the summary replaces every turn. The session "
-          + "goes from **7 entries** to **8**; the next request is **1 message**, the summary." },
       {
         // The figure's first turn as Session stores it, each message with its tokens, and the summary the example's
         // model writes for it as the runtime asks for one: the goal, what was found, what is left to do.
@@ -1636,8 +1779,18 @@ const LEAD = {
         note: "Compaction loses detail: a later question about one receipt needs the receipts read again.",
       },
     ],
-    // Under Go deeper, past the idea: a summary written while the run goes on, and when it may still go in.
+    // Under Go deeper, past the idea: another example's run, whose window keeps no turn, then a summary written while
+    // the run goes on, and when it may still go in. The Run tab plays the figure's example, 55.
     deeper: [
+      {
+        // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
+        // itself for kept turns, less than the run's one turn, so unlike the figure's request the summary replaces
+        // every turn (agent/context/compaction.py `split_point`: an answered conversation is summarized entirely).
+        title: "A window too small for a turn",
+        sub: "What examples/07_observe.py prints",
+        text: "The example’s 800-token window has room for no whole turn, so the summary replaces **every turn**. "
+          + "Session goes from **7 entries** to **8**; the next request is the summary alone.",
+      },
       {
         // What Agent.compact_while_running does with a summary made on another thread (agent/runtime.py), and what
         // agent/context/publication.py records for a durable summary job.

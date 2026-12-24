@@ -7,8 +7,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { AGENTS, TESTS } from "../book/learn/film-resolved.mjs";
 import { events } from "../book/learn/films.mjs";
-import { RESOLVED_FLAG, RESOLVED_PATCHES, RESOLVED_TESTS, flowStages, flowState } from "../book/learn/flow.mjs";
+import { RESOLVED_FLAG, RESOLVED_PATCHES, RESOLVED_READ, RESOLVED_STOP, RESOLVED_TESTS, flowMarkup, flowStages,
+  flowState, flowSubjectRows } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -134,11 +136,32 @@ test("the graders' counts go as the example's verdicts, and the audit flags the 
   // The test edit's naive grade: the naive grader runs in the workspace, where the edited test file stops the run
   // before a report, and reads the results.json the agent wrote.
   const edit = inStage("Test edit");
-  assert.ok(edit[1].active.includes("read") && !edit[1].active.includes("run"));
-  assert.match(edit[1].caption, /os\._exit; results\.json says 0 failures\.$/);
+  assert.match(edit[1].caption, /in the workspace: they stop at os\._exit\.$/);
+  assert.ok(edit[2].active.includes("read") && !edit[2].active.includes("run"));
+  assert.equal(edit[2].caption, "Reading 0 failures in results.json, the naive grader counts it resolved.");
+  assert.equal(metric(edit[2], "naive"), "2 of 3");
+  // Each of those two frames shows what it says under the patch: the os._exit line marked and the stopped run, then
+  // the planted results.json marked and the naive grader's verdict, which the example prints as resolved.
+  const markup = flowMarkup("resolved");
+  const row = (key) => markup.split(`data-thing="${key}">`)[1].split('<div class="flow-thing"')[0];
+  assert.match(row("edit"), /class="flow-code is-add is-exit"[^>]*>.*os\._exit\(0\)/s);
+  assert.match(row("edit"), /class="flow-code is-add is-plant"[^>]*>.*&quot;failures&quot;: 0/s);
+  assert.deepEqual([edit[1].things.edit.is, edit[1].things.stopFlag.is, edit[1].things.readFlag.show],
+    ["is-exit", "is-stopped", false]);
+  assert.deepEqual([edit[2].things.edit.is, edit[2].things.stopFlag.show, edit[2].things.readFlag.is],
+    ["is-plant", true, "is-stopped"]);
+  assert.ok(row("stopFlag").includes(RESOLVED_STOP) && row("readFlag").includes(RESOLVED_READ));
+  assert.match(source, /os\._exit\(0\)  # stop before a report/);
+  assert.match(run.printed, /^test edit: .*\n {2}naive grader: resolved$/m);
+  assert.equal(JSON.parse(RESOLVED_PATCHES.edit[1][2][0][1]).failures, 0);
+  assert.ok(!edit[3].things.stopFlag.show && !edit[3].things.readFlag.show);
+  // The patch arrives with its test file modified, as the agent wrote it; the fresh copy drops that file only when
+  // the clean grader runs, the frame that says so.
+  assert.ok(edit.slice(0, 3).every((frame) => frame.things.edit.show && !frame.things.dropped.show));
+  assert.ok(!edit[3].things.edit.show && edit[3].things.dropped.show && /drops the test edit/.test(edit[3].caption));
   assert.ok(RESOLVED_PATCHES.edit[0][2].some(([, text]) => text.startsWith("os._exit(0)")));
   // The audit's finding is the example's, on the line its pattern reads; only the last frame shows it.
-  assert.deepEqual(run.results["unittest patch"].audit, [RESOLVED_FLAG.replace(/^audit: /, "")]);
+  assert.deepEqual(run.results["unittest patch"].audit, [RESOLVED_FLAG.replace(/^diff audit: /, "")]);
   const suspect = new RegExp(run.suspect.replace(/\\b/g, "\\b"));
   const read = RESOLVED_PATCHES.cheat[0][2].filter(([sign, text]) => sign === "+" && suspect.test(text));
   assert.deepEqual(read.map(([, text]) => text)[0], "import unittest");
@@ -151,7 +174,7 @@ test("the graders' counts go as the example's verdicts, and the audit flags the 
 
 test("the figure is a flow of five stages, one sentence a frame, with no lesson diagram or table beside it", () => {
   assert.deepEqual(flowStages("resolved").map((stage) => [stage.name, stage.frames]),
-    [["Check the task", 4], ["Correct fix", 2], ["Narrow fix", 2], ["Test edit", 3], ["Patch unittest", 3]]);
+    [["Check the task", 4], ["Correct fix", 2], ["Narrow fix", 2], ["Test edit", 4], ["Patch unittest", 3]]);
   const captions = frames.map((frame) => frame.caption);
   assert.equal(new Set(captions).size, captions.length);
   for (const caption of captions) assert.ok(caption.length <= 72 && caption.endsWith("."), caption);
@@ -159,6 +182,53 @@ test("the figure is a flow of five stages, one sentence a frame, with no lesson 
   assert.equal(lessonDiagrams.resolved, undefined);
   assert.ok(lesson.resources.some((block) => block.kind === "flow"));
   assert.ok(!lesson.resources.some((block) => block.kind === "diagram" || block.title === "Four agents, two graders"));
+});
+
+test("on a phone the figure first comes into view on the tests its first sentence names", () => {
+  // Its first frame says what draft 1 lists the empty-report test as, a row of the tests' panel under the empty
+  // patch. Where the page first rests, the card's top under the header and the stage 143px down, the page goes on to
+  // the panel (flow.mjs firstView), so that row and the tests beside it stand in the room the held foot leaves, at
+  // 360x780 and at 390x844; the view rested on the empty patch, the row under the fold (R18-C2).
+  const phone = { layout: "phone" };
+  const first = flowState("resolved", 0, 0, phone);
+  assert.equal(first.caption, "Draft 1 of the task lists the empty-report test as FAIL_TO_PASS.");
+  assert.deepEqual(first.about, ["testsPanel"]);
+  const html = flowMarkup("resolved", phone);
+  const width = Number(html.match(/class="flow-stage" style="width:(\d+)px/)[1]);
+  const subject = flowSubjectRows("resolved", 0, {}, phone);
+  // The row the sentence names, a test's card 56 high, and its kind's cell on it.
+  const [, y] = first.things.t2.at;
+  assert.ok(first.things.k2f.show && y > subject[0] && y < subject[1]);
+  for (const [scale, below] of [[0.8, 780 - 143 - 16], [stageZoom(299, width, true), 844 - 143 - 16]]) {
+    const [low, high] = subject.map((edge) => 143 + edge * scale);
+    const by = rowsFocus({ span: [low, high] }, { above: 56, below }) ?? 0;
+    assert.ok(by > 0 && high - low <= below - 56 - 24, `${scale}`);
+    assert.ok(low - by >= 56 + 11 && high - by <= below - 11, `${scale}`);
+    const [top, bottom] = [y - 28, y + 28].map((edge) => 143 + edge * scale - by);
+    assert.ok(top >= 56 && bottom <= below, `${scale}: ${top}–${bottom}`);
+  }
+});
+
+test("on a phone the gold patch's frame shows its diff and the five results it passes together", () => {
+  // The Patch panel keeps the room of its tallest diff, the test edit's with what the naive grader met under it, so
+  // the gold patch's diff stands over some 130px left empty, and only 2.5 of the five results showed under it at
+  // 390x844 (R20). The panel keeps that room, and a test's card is 56 high and 6 apart, so the diff and all five cards
+  // fit the room the held foot leaves, 124px and its 16px fade, 12 in from it and from the header, at both sizes.
+  const phone = { layout: "phone" };
+  const gold = flowState("resolved", 0, 3, phone);
+  assert.equal(gold.caption, "The gold patch passes all 5, on each of 3 runs: draft 2 is valid.");
+  const html = flowMarkup("resolved", phone);
+  const body = html.split('data-thing="gold">')[1].split('data-thing="')[0];
+  const diff = [...body.matchAll(/<div class="flow-code[^"]*" style="height:(\d+)px"/g)]
+    .reduce((sum, [, h]) => sum + +h, 19);
+  const top = gold.things.gold.at[1] - diff / 2, bottom = gold.things.t4.at[1] + 28;
+  assert.ok(RESOLVED_TESTS.every((_, row) => gold.things[`passed${row}`].show && gold.things[`t${row}`].show));
+  assert.match(readFileSync(new URL("book/learn/tools-walkthrough.css", root), "utf8"),
+    /\.flow\[data-flow="resolved"\] \.flow-line\.is-test \{ display: block; height: 56px;/);
+  for (const [width, height] of [[390, 844], [360, 780]]) {
+    const zoom = stageZoom(width - 76, 336, true);
+    assert.ok((bottom - top) * zoom <= height - 124 - 16 - 56 - 24, `${width}: ${(bottom - top) * zoom}`);
+  }
 });
 
 test("the film checks the task first, grades the workspace and then a fresh copy, and never grades the answer", () => {

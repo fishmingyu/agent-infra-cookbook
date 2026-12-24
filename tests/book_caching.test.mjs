@@ -21,8 +21,10 @@ const frames = (layout) => flowStages("caching").flatMap((stage, s) => [...Array
   return { stage: stage.name, ...state, parts: parts.map(([key]) => key), looks: parts.map(([, thing]) => thing.is) };
 }));
 const run = frames();
-// The frames where the provider has answered: the metric says what it read.
-const read = run.filter((state) => state.metrics.cached[0] !== "—");
+// The frames where the provider has answered: the metric says what it read. A request it answers over two frames, as
+// request 6, its new parts dashed until the second, counts once, by its last.
+const read = run.filter((state, at) => state.metrics.cached[0] !== "—"
+  && run[at + 1]?.metrics.request[0] !== state.metrics.request[0]);
 const cachedOf = (state) => state.parts.slice(0, state.looks.filter((look) => look === "is-cached").length);
 
 test("a request is read from the cache as one run of parts from its start, and the metric says how much", () => {
@@ -87,11 +89,26 @@ test("after a compaction the cache starts again from the summary; the summary re
   assert.deepEqual(summaryRequest.parts, JULY_REQUESTS.summary);
   assert.deepEqual(cachedOf(summaryRequest), JULY_REQUESTS.summary.slice(0, -1));
   assert.equal(JULY_PARTS.ask[2], SIZE.instruction);
+  // On a phone the summary request is taller than the screen too, so its answer comes in two frames, as request 6's
+  // does: the travel turn read from the cache with the instruction dashed after it, and then the instruction, new,
+  // which the page brings into view. Until the provider reads it, the instruction is dashed.
+  const [asked, resent] = [-2, -1].map((back) => run[run.indexOf(summaryRequest) + back]);
+  assert.deepEqual(asked.looks, summaryRequest.looks.map((look, at) => at < 6 ? "" : "is-pending"));
+  assert.deepEqual(resent.looks, summaryRequest.looks.map((look) => look === "is-new" ? "is-pending" : look));
+  assert.equal(resent.metrics.cached[0], summaryRequest.metrics.cached[0]);
+  assert.equal(summaryRequest.caption, `The rest is new: the instruction to summarize, ${SIZE.instruction} tokens.`);
   // The next request shares the tools and the system prompt with it, and nothing from the summary on.
   assert.deepEqual(fifth.parts, JULY_REQUESTS.compacted[0]);
   assert.deepEqual(cachedOf(fifth), ["tools", "system"]);
   assert.equal(fifth.looks[2], "is-new");
   assert.deepEqual(cachedOf(sixth), fifth.parts);
+  // On a phone request 6 is taller than the screen, so its answer comes in two frames: the run read from the cache,
+  // all of request 5, with the new parts dashed after it, and then those parts, new.
+  const before = run[run.indexOf(sixth) - 1];
+  assert.equal(before.metrics.cached[0], sixth.metrics.cached[0]);
+  assert.deepEqual(before.parts, sixth.parts);
+  assert.deepEqual(before.looks, sixth.looks.map((look) => look === "is-new" ? "is-pending" : look));
+  assert.deepEqual(sixth.parts.filter((_, at) => sixth.looks[at] === "is-new"), ["c3", "r1", "r2"]);
 });
 
 test("the film's requests report what the figure draws, and its bar brackets exactly the cached part", () => {

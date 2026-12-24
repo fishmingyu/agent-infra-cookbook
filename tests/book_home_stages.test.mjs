@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MAP_PARTS, STAGE_CHANGES, engineeringSpec, renderRuntimeMap, stageLine } from "../book/learn/engineering.mjs";
+import {
+  MAP_PARTS, MAP_PHONE, STAGE_CHANGES, engineeringSpec, mapInView, renderRuntimeMap, stageChanges, stageLine, wholeLine,
+} from "../book/learn/engineering.mjs";
 import { lessonNumber } from "../book/learn/learning-path.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -106,12 +108,34 @@ test("the stage control names every stage, presses the one shown, and the line u
       `All 0/${count()} completed`]);
   const safety = renderRuntimeMap(pages, { groups: curriculum.groups, stage: "safety" });
   assert.ok(safety.includes('data-stage="safety"\n        aria-pressed="true"') || /data-stage="safety"\s+aria-pressed="true"/.test(safety));
-  // The line is the stage's sentence alone: what it adds and changes is marked on the map, and the whole runtime
-  // has no line.
+  // The line is the stage's sentence; what it adds is outlined on the map. The whole runtime's line, where the page
+  // opens, opens on the axis's ring and says how a stage and a lesson's number mark the map, a row each after the
+  // key's icon, so the room the line keeps, as tall as the tallest stage's, holds words there (R11 UI: a blank band of
+  // 108px). The tab is called by its number, as the line over the map calls it, never a tab (R19).
   assert.equal(stageLine("safety"), "A call is decided before it runs, and bounded while it runs.");
   assert.ok(stageLine("long-running").startsWith("No new part"));
   assert.equal(stageLine(null), "");
+  const whole = renderRuntimeMap(pages, { groups: curriculum.groups })
+    .match(/<p aria-live="polite" data-stage-line>([\s\S]*?)<\/p>/)[1];
+  assert.match(whole, /^<span class="map-line-n is-end" aria-hidden="true"><\/span><span>The whole runtime, as the course’s 11 stages build it\./);
+  assert.ok(whole.endsWith(`<span>${wholeLine(11)}</span>`));
+  assert.deepEqual([...whole.matchAll(/<span class="map-line-change"><svg class="map-key-icon"[\s\S]*?<\/svg><span><b>([^<]+)<\/b>/g)]
+    .map(([, lead]) => lead), ["A stage", "A part it changes", "A lesson number"]);
   for (const stage of stages) assert.ok(/^[A-Z].{20,90}\.$/.test(stageLine(stage)) && !stageLine(stage).includes("<"), stage);
+  // Under the line, each part the stage changes has a row: the map's change mark, the part's name and its changes,
+  // as the mark's title says on hover. A touch screen shows no title, so the page prints them (R16).
+  for (const stage of stages) {
+    const shown = renderRuntimeMap(pages, { groups: curriculum.groups, stage });
+    const line = shown.match(/<p aria-live="polite" data-stage-line>([\s\S]*?)<\/p>/)[1];
+    assert.ok(line.includes(stageLine(stage)), stage);
+    const rows = [...line.matchAll(/<span class="map-line-change"><svg[^>]*>[\s\S]*?<\/svg><span><b>([^<]+)<\/b>: ([^<]+)\.<\/span>/g)]
+      .map(([, part, what]) => `${part}: ${what}`);
+    const changes = STAGE_CHANGES[stage].changes;
+    assert.deepEqual(rows, [...new Set(changes.map(([id]) => id))].map((id) => `${MAP_PARTS[id]}: ${
+      changes.filter(([part]) => part === id).map(([, what]) => what).join("; ")}`), stage);
+  }
+  assert.match(stageChanges("orchestration"), /<b>Multi-Agent<\/b>: each worker on a branch of its own; /);
+  assert.equal(stageChanges("multi-agent"), "");
 });
 
 test("a completed lesson fills its tab, a stage counts its completed lessons, and the key names a filled tab", () => {
@@ -189,4 +213,123 @@ test("at every stage a part's tabs stand inside its corners, to either side of t
   assert.deepEqual(sides("tools", box("tools").x + box("tools").w / 2), [4, 4]);
   assert.deepEqual(sides("sandbox", box("sandbox").x + box("sandbox").w / 2), [2, 2]);
   assert.deepEqual(sides("context", box("context").x + box("context").w / 2), [3, 3]);
+});
+
+test("on a phone the map stands whole in one column, with the parts, lines and tabs of the wide map", () => {
+  // At 390 the wide map, 864 wide, showed 331 of its 600 pixels and cut off Session, the MCP Client and Multi-Agent
+  // (R14); at 651-800 it stood at 0.69-0.79, its words 8.9-10.7px and its tabs 17-19px targets (R12 UI). Under 800px
+  // the map is drawn 400 wide, every part inside it, and shown at the column's width, so nothing scrolls out of view;
+  // at 768 it stood 460 wide in a 700px column beside an empty strip of 240 (R13 UI), so it takes the whole column.
+  assert.equal(MAP_PHONE, "(max-width: 799px)");
+  const css = readFileSync(new URL("../book/learn/scenes.css", import.meta.url), "utf8");
+  assert.match(css, /\.runtime-map \.engineering-art \{\n {2}min-width: 592px;\n {2}max-width: 720px;/);
+  assert.match(css, /\.runtime-map\.is-phone \.engineering-art \{\n {2}min-width: 0;\n {2}max-width: none;\n\}/);
+  // From 800px the wide map stands at 720 of its 864, and every word on it is 11px or more there: its regions' names,
+  // "Outside" and "Agent runtime", stood at 10.8px (R13 UI).
+  const wide = renderRuntimeMap(pages, { groups: curriculum.groups });
+  assert.match(wide, /viewBox="-20 23 864 \d+"/);
+  const set = (cls) => Number([...wide.matchAll(new RegExp(`#eng-runtime \\.e-${cls}(?:,[^{]*)?\\{[^}]*font-size:([\\d.]+)px`,
+    "g"))].at(-1)[1]);
+  for (const cls of ["caps", "badge-text", "wire-label", "label", "name", "part"])
+    assert.ok(set(cls) * 720 / 864 >= 11, cls);
+  const map = renderRuntimeMap(pages, { groups: curriculum.groups, phone: true });
+  assert.match(map, /^<figure class="runtime-map is-phone">/);
+  assert.match(map, /viewBox="-16 23 432 1075"/);
+  const spec = (stage, phone) => engineeringSpec({ id: "runtime", lessons: pages, stage, phone });
+  const named = (s) => s.layout.labels.filter((label) => !/^\d\d$/.test(label.text)).map((label) => label.text).sort();
+  const tabbed = (s) => s.layout.labels.filter((label) => /^\d\d$/.test(label.text))
+    .map((label) => `${label.owner} ${label.text}`).sort();
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const where = Object.fromEntries(spec(null, true).layout.boxes.map(({ id, x, y, w, h }) => [id, [x, y, w, h]]));
+  for (const stage of [null, ...stages]) {
+    const [wide, phone] = [spec(stage, false), spec(stage, true)];
+    // The same parts, the same names on the same lines, the same tabs on the same parts.
+    const ids = (s) => s.layout.boxes.map(({ id }) => id).sort();
+    assert.deepEqual(ids(phone), ids(wide), String(stage));
+    assert.deepEqual(named(phone), named(wide), String(stage));
+    assert.deepEqual(tabbed(phone), tabbed(wide), String(stage));
+    assert.equal(phone.wires.length, wide.wires.length, String(stage));
+    for (const box of phone.layout.boxes) {
+      // Every part keeps its place at every stage, stands inside the 400 the map is wide and holds its words.
+      assert.deepEqual([box.x, box.y, box.w, box.h], where[box.id], `${stage}: ${box.id} stays where it is`);
+      assert.ok(box.x >= 0 && box.x + box.w <= 400 && box.need <= box.h && box.width <= box.w, `${stage}: ${box.id}`);
+      for (const label of phone.layout.labels) {
+        assert.ok(label.owner === box.id || !overlaps(box, label), `${stage}: "${label.text}" covers ${box.id}`);
+      }
+      // A part's tabs stand inside its corners, clear of the lines that meet its top edge.
+      const ports = phone.layout.wires.flatMap(({ points }) => [points.slice(-2), points.slice(0, 2).reverse()])
+        .filter(([[ax, ay], [bx, by]]) => ax === bx && ay < by && by >= box.y - 3 && by <= box.y && bx > box.x
+          && bx < box.x + box.w)
+        .map(([, [x]]) => x);
+      for (const tab of phone.layout.labels.filter((label) => label.owner === box.id && /^\d\d$/.test(label.text))) {
+        assert.ok(tab.x >= box.x && tab.x + tab.w <= box.x + box.w - 12, `${stage}: ${box.id} ${tab.text} overhangs`);
+        for (const x of ports) {
+          assert.ok(tab.x >= x + 6 || tab.x + tab.w <= x - 6, `${stage}: ${box.id} ${tab.text} at ${x}`);
+        }
+      }
+    }
+    phone.layout.labels.forEach((a, i) => phone.layout.labels.slice(i + 1).forEach((b) =>
+      assert.ok(!overlaps(a, b), `${stage}: "${a.text}" / "${b.text}"`)));
+    // A part's tabs stand 29 or more apart, so each, a target 29 across, is 24px or more where the map is shown at
+    // 0.83 of its size (R9 UI: 16 by 13 at 390).
+    for (const box of phone.layout.boxes) {
+      const tabs = phone.layout.labels.filter((label) => label.owner === box.id && /^\d\d$/.test(label.text))
+        .map((label) => label.x).sort((a, b) => a - b);
+      tabs.slice(1).forEach((x, i) => assert.ok(x - tabs[i] >= 29, `${stage}: ${box.id} ${x}`));
+    }
+  }
+  // At 360 the map takes the window's width, 360 of its 432, and every word on it is 11px or more there: the regions'
+  // names and the tabs' numbers are set larger than the wide map's, and the smallest of the rest are the lines' names.
+  const drawn = renderRuntimeMap(pages, { groups: curriculum.groups, phone: true });
+  assert.match(css, /@media \(max-width: 460px\) \{\n {2}\.runtime-map\.is-phone > \.engineering-viewport \{\n {4}margin-inline: -22px;/);
+  const scale = 360 / 432;
+  // The size a class is set at: the last rule that sets it, as the stylesheet reads.
+  const last = (cls) => Number([...drawn.matchAll(new RegExp(`#eng-runtime \\.e-${cls}(?:,[^{]*)?\\{[^}]*font-size:([\\d.]+)px`,
+    "g"))].at(-1)[1]);
+  assert.deepEqual([last("caps"), last("badge-text")], [13.5, 13.5]);
+  for (const cls of ["caps", "badge-text", "wire-label", "label"]) assert.ok(last(cls) * scale >= 11, cls);
+  assert.match(drawn, /<path class="e-hit" d="M[\d.]+ [\d.]+h29v29h-29z"\/>/);
+  // A focused tab shows a ring round as the tab, 2 wide, in place of the square outline of its target, which crossed
+  // the next tab (R11 UI): its outer edge stands no further out than halfway to the next tab.
+  for (const map of [drawn, renderRuntimeMap(pages, { groups: curriculum.groups })]) {
+    assert.match(map, /#eng-runtime \.e-badge:focus-visible[^{]*\{outline:none\}/);
+    assert.match(map, /#eng-runtime \.e-badge:focus-visible \.e-ring[^{]*\{stroke:var\(--fig-accent,#00669e\);stroke-width:2\}/);
+    const badges = [...map.matchAll(/<a class="e-badge[\s\S]*?<\/a>/g)].map(([badge]) => badge);
+    assert.ok(badges.length > 40);
+    for (const badge of badges) {
+      const [x, w, h] = badge.match(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number);
+      const [left, long, r] = badge.match(/<path class="e-ring" d="M([\d.]+) [\d.]+h([\d.]+)a([\d.]+) /).slice(1).map(Number);
+      const [from, to] = [left - r - 1, left + long + r + 1];
+      assert.ok(r > h / 2 && from >= x - 3 && to <= x + w + 3, badge.slice(0, 80));
+    }
+  }
+  // The home page draws the map for the window it opens in, and again, at once, when the window crosses MAP_PHONE.
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /const mapPhone = matchMedia\(MAP_PHONE\);/);
+  assert.match(app, /if \(figure\) showMapStage\(figure, figure\.dataset\.stage \|\| null, \{ instant: true \}\);/);
+});
+
+test("on a phone a tapped stage brings its map into view under the header, with what the stage adds or changes", () => {
+  // At 390x844 the map, 970 high, stands over its key and the list of stages; a tap on stage 2 left the redrawn map
+  // some 700px above and its sentence under the fold (R20). The page goes to the map's top under the 56px header.
+  const room = { header: 56, screen: 844 };
+  const at = (map, ...parts) => ({ map: { top: map },
+    parts: parts.map(([top, bottom]) => ({ top: map + top, bottom: map + bottom })) });
+  assert.equal(mapInView(at(-709, [171, 332]), room), -765);
+  // A stage that adds no part, as the first and the whole runtime, shows the map's top all the same.
+  assert.equal(mapInView(at(-709), room), -765);
+  // Where what the stage changes would end past the screen's foot there, as Coding Agents' Internet / File System at
+  // the map's foot, the page goes as far down as shows it whole, and no farther than shows its top.
+  assert.equal(mapInView(at(-1000, [873, 887]), room), -1000 + 887 - 836);
+  assert.equal(mapInView(at(-1000, [40, 900]), room), -1000 + 40 - 64);
+  // Where it already shows, the page stays; and where the map stands under the header, so does the page.
+  assert.equal(mapInView(at(-300, [400, 500]), room), null);
+  assert.equal(mapInView(at(56), room), null);
+  // Only a tap or a click on a phone moves the page: a key's press clicks with no count of clicks, and leaves the
+  // page where the focus is; the wide map stands beside its list, and nothing moves there.
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /\{ reveal: event\.detail > 0 \}/);
+  assert.match(app, /if \(reveal && figure\.classList\.contains\("is-phone"\)\) \{/);
+  assert.match(app, new RegExp(String.raw`mapInView\(\{ map: viewport\.getBoundingClientRect\(\), parts \},\s+`
+    + String.raw`\{ header: headerHeight\(\), screen: innerHeight \}\)`));
 });

@@ -3,12 +3,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  COOKBOOK_RUN, toolLayout, ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
+  toolLayout, ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
   FORMAT_ANSWERS, answerChecks, answerToolMarkup, candidateTransition, carryWay, frameDuration, reportProblem, requestParts,
   structuredOutputMarkup, visibleTokenChoices,
 } from "../book/learn/structured-output.mjs";
+import { OUTPUT_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { leadIn } from "../book/learn/lead-ins.mjs";
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
@@ -221,7 +222,7 @@ test("the same request under three response formats: what is JSON, and what is t
     [{ json: false, schema: false }, { json: true, schema: false }, { json: true, schema: true }]);
   assert.equal(reportProblem(JSON.parse(FORMAT_ANSWERS[1].answer)), "total must be a number.");
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
-  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-decoding-title"'));
+  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-example-title"'));
   assert.equal(formats.split('class="so-format"').length - 1, 3);
   assert.deepEqual([...formats.matchAll(/<li class="is-(met|unmet)">/g)].map((match) => match[1]),
     ["unmet", "unmet", "met", "unmet", "met", "met"]);
@@ -230,49 +231,71 @@ test("the same request under three response formats: what is JSON, and what is t
   assert.ok(formats.includes("json_object") && formats.includes("is a string where the schema asks for a number"));
 });
 
-test("the provider's way follows the formats, and Claude Code's way, through Tools, stands after the code", () => {
+test("the provider's way follows the formats, then the runtime's check as the page's film; Claude Code's way comes after",
+  () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   const end = leadIn("output", "end").replace(/\s+/g, " ");
-  // No map of the two ways stands between the formats and Constrained decoding: the decoding figure plays the
-  // provider's way and the tool call's figure, after the code, plays the way through Tools. Strict mode is said to
-  // be asked for by the request and enforced by the provider.
+  const flow = flowMarkup("output").replace(/\s+/g, " ");
+  // No map of the two ways stands between the formats and the runtime's check. Constrained decoding, the provider's
+  // way, stands smaller next, on the formats' travel report; then In this cookbook says what the runtime asks for and
+  // why it still checks, and the figure under it plays examples/13_output.py's run, so the page changes examples once:
+  // decoding stood after the run that ignores strict mode, and the page went back to the report (R16). Strict mode is
+  // said to be asked for by the request and enforced by the provider.
   assert.ok(!markup.includes("Where a schema is enforced") && !markup.includes("so-ways"));
-  assert.ok(markup.indexOf('id="so-decoding-title"') > markup.indexOf('class="so-formats"'));
+  const order = ['class="so-formats"', 'id="so-decoding-title"', 'data-output-figure="decoding"',
+    'id="so-example-title"', 'data-flow="output"', 'class="so-note so-after-flow"'].map((part) => markup.indexOf(part));
+  assert.ok(order.every((at, index) => at > 0 && (!index || at > order[index - 1])), order.join(" "));
+  assert.equal(markup.split('data-flow="output"').length, 2, "the runtime's film stands once");
+  assert.ok(markup.includes(flow));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
-  // The runtime's own check, In this cookbook, comes straight after the provider's way and is the page's last section
-  // before its code: an idea first, then the code. The tool call, the mechanism this runtime lacks, is Claude Code's;
-  // it stands at the lesson's end, after the Code card and the idea to keep (app.mjs places the end there), and its
-  // film is titled so and says it uses Claude's own message format.
-  assert.ok(markup.indexOf('id="so-decoding-title"') < markup.indexOf('id="so-example-title"'));
-  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'));
-  const between = markup.slice(markup.indexOf('id="so-decoding-title"'), markup.indexOf('id="so-example-title"'));
-  assert.equal(between.split('class="so-section').length, 2, "In this cookbook follows Constrained decoding");
-  assert.ok(!cookbook.includes('class="so-section'), "In this cookbook is the last section before the code");
+  // Its probabilities come from no example, and the page says so once, before the figure plays them (R18).
+  assert.ok(markup.includes("The figure’s probabilities are made up, to show the steps."));
+  const decoding = markup.slice(markup.indexOf('id="so-decoding-title"'), markup.indexOf('id="so-example-title"'));
+  assert.ok(!decoding.includes('data-flow="output"'), "Constrained decoding stands before the runtime's run");
+  const after = markup.slice(markup.indexOf('data-flow="output"'));
+  assert.ok(!after.includes('class="so-section'), "the runtime's run is the last section before the code");
+  const css = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
+  assert.match(css, /\n\.so-decoding \.so-figure \{ max-width: 760px; \}/);
+  assert.ok(markup.includes('<section class="so-section so-decoding" aria-labelledby="so-decoding-title">'));
+  // The tool call, the mechanism this runtime lacks, is Claude Code's; it stands at the lesson's end, after the Code
+  // card and the idea to keep (app.mjs places the end there), and its film is titled so and says it uses Claude's own
+  // message format.
   assert.ok(!markup.includes('id="so-tool-title"') && !markup.includes("StructuredOutput"),
     "nothing of Claude Code's tool call stands before the code");
   const page = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
-  const order = ["? structuredOutputMarkup()", "${codeCardMarkup(lesson)}", "${ideaToKeep(lesson, opensOnIdea(lesson))}",
-    '${leadIn(lesson.id, "end")}'].map((part) => page.indexOf(part));
-  assert.ok(order.every((at, index) => at > 0 && (!index || at > order[index - 1])), order.join(" "));
+  const parts = ["? structuredOutputMarkup()", "${codeCardMarkup(lesson)}",
+    "${ideaToKeep(lesson, opensOnIdea(lesson))}", '${leadIn(lesson.id, "end")}'].map((part) => page.indexOf(part));
+  assert.ok(parts.every((at, index) => at > 0 && (!index || at > parts[index - 1])), parts.join(" "));
   assert.equal(leadIn("output", "before") + leadIn("output", "after"), "");
+  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'), markup.indexOf('data-flow="output"'));
   assert.ok(cookbook.includes("Pass the schema to <code>agent.run</code> as <code>output_schema</code>"));
   assert.ok(cookbook.includes("sets <code>strict</code> only for a closed schema: every object requires all its fields"));
   assert.ok(cookbook.includes("Not every model has <strong>strict mode</strong>, so <code>parse_output</code>"
     + " checks each answer"));
-  assert.ok(cookbook.includes("<code>parse_output</code> strips the code fence around the third answer"));
+  // The figure under it asks for another object than the travel report above it: the sentence says so first.
+  assert.ok(cookbook.includes("<code>examples/13_output.py</code> asks for another object, a country and its "
+    + "population, and the scripted model needs three answers."));
+  // The figure says what the paragraph left out: parse_output strips the fence around the third answer.
+  const captions = flowStages("output").flatMap((stage, n) =>
+    [...Array(stage.frames).keys()].map((frame) => flowState("output", n, frame).caption));
+  assert.ok(captions.includes("Once parse_output strips the fence, the JSON matches the schema."));
   assert.equal(leadIn("output", "end"), `<div class="lead-in is-end">${answerToolMarkup()}</div>`);
   const tooled = end.slice(end.indexOf('id="so-tool-title"'));
   assert.ok(end.indexOf('id="so-tool-title"') > 0);
   assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This runtime has no such tool"));
+  // It goes back to the travel report, past the run of examples/13_output.py, and its subtitle says which schema.
+  assert.ok(tooled.includes("Claude Code’s way: the travel report’s schema, as a tool’s input"));
   assert.ok(tooled.includes("enforces a schema in Tools, not at the provider"));
   assert.ok(tooled.includes(">In Claude Code: A Total Sent as a String Goes Back for Another Try<"));
   assert.ok(tooled.includes("<code>tool_use</code> block, its arguments in <code>input</code>"));
 });
 
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
-  // The page's own sections hold the decoding figure; its end, after the code, holds the tool call's.
-  const markup = (structuredOutputMarkup() + leadIn("output", "end")).replace(/\s+/g, " ");
+  // The page's own sections hold the decoding figure; its end, after the code, holds the tool call's. The runtime's
+  // film, a flow figure with stages of its own, is set aside here (book_learning.test.mjs reads it).
+  const markup = (structuredOutputMarkup().replace(flowMarkup("output"), "") + leadIn("output", "end"))
+    .replace(/\s+/g, " ");
   assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
   assert.ok(markup.indexOf('data-output-figure="decoding"') < markup.indexOf('data-output-figure="tool"'));
   // Each plays on the transport every figure has: back, Play and next, the clock, and a plain track.
@@ -327,7 +350,7 @@ test("the Schema section stands its answer under its request where narrow, and i
   assert.match(css, /\.so-intro-heading \{ display: flex; align-items: baseline; flex-wrap: wrap;/);
 });
 
-test("code in the page's running text, its notes and the run's result takes the tint of every lesson's running text", () => {
+test("code in the page's running text and its notes takes the tint of every lesson's running text", () => {
   const css = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
   const shared = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
   const declarations = selector => css.match(new RegExp(`\\n${selector.replace(/[.>]/g, "\\$&")} \\{([^}]*)\\}`))?.[1].trim();
@@ -335,15 +358,15 @@ test("code in the page's running text, its notes and the run's result takes the 
   assert.equal(declarations(".so-section > p code"), keep);
   // No rule of the page's own takes the ink or the size back from a note's code.
   assert.doesNotMatch(css, /\.so-note code/);
-  // The code is in the sections' own paragraphs: their text, a note and the run's result, and at the lesson's end the
-  // tool call's sentence and the note under its figure, which take the same tint as every lead-in's (lead-ins.css).
+  // The code is in the sections' own paragraphs: their text and a note, and at the lesson's end the tool call's
+  // sentence and the note under its figure, which take the same tint as every lead-in's (lead-ins.css).
   const leads = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
   assert.equal(leads.match(/\n\.lead-text code, \.lead-note code[^{]*\{([^}]*)\}/)[1].trim(), keep);
   const paragraphs = [...(structuredOutputMarkup() + answerToolMarkup())
-    .matchAll(/<p(?: class="(?:so-(?:note|footnote|run-result)|lead-(?:text|note))")?>([\s\S]*?)<\/p>/g)]
+    .matchAll(/<p(?: class="(?:so-(?:note|footnote)|lead-(?:text|note))")?>([\s\S]*?)<\/p>/g)]
     .map(([, text]) => text);
   for (const name of ["StructuredOutput", "input_schema", '"total": "125"', '"strict": false', "output_schema",
-    "response_format", "parse_output", "result.output"])
+    "response_format", "parse_output", "examples/13_output.py"])
     assert.ok(paragraphs.some(text => [name, name.replace(/"/g, "&quot;")].some(form => text.includes(`<code>${form}</code>`))), name);
 });
 
@@ -393,7 +416,7 @@ test("the tool figure's parts fit the figure's width, and a box rests only on a 
   }
 });
 
-// In this cookbook shows the runtime's own way, as examples/13_output.py runs it: what it prints, row for row.
+// The runtime's film plays its own way, as examples/13_output.py runs it: what it prints, row for row.
 function python(args) {
   try {
     return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: new URL("../", import.meta.url), encoding: "utf8",
@@ -404,20 +427,43 @@ function python(args) {
   }
 }
 const printed = python(["-m", "examples.13_output"]);
-test("In this cookbook shows the messages example 13 prints", { skip: printed === null && "python3 is missing" }, () => {
+test("the runtime's film shows what example 13 asks, answers and prints",
+  { skip: printed === null && "python3 is missing" }, () => {
   const rows = [], lines = printed.trimEnd().split("\n");
   for (const line of lines) {
     const match = line.match(/^(assistant|notice): (.*)$/);
     if (match) rows.push([match[1], match[2]]);
     else if (rows.length && !/^(asked for|output|model turns):/.test(line)) rows.at(-1)[1] += "\n" + line;
   }
-  assert.deepEqual(rows, COOKBOOK_RUN.messages);
-  assert.ok(lines.includes(`output: ${COOKBOOK_RUN.output}`));
-  assert.ok(lines.includes(`model turns: ${COOKBOOK_RUN.turns}`));
-  const source = execFileSync("cat", ["examples/13_output.py"], { cwd: new URL("../", import.meta.url), encoding: "utf8" });
-  assert.ok(source.includes(`agent.run(${JSON.stringify(COOKBOOK_RUN.task)}`));
-  // A notice is a role of its own, which the runtime adds; the page draws it in the runtime's color.
-  const markup = structuredOutputMarkup();
-  assert.equal((markup.match(/<span class="player-chip actor-runtime">notice<\/span>/g) || []).length, 2);
-  assert.equal((markup.match(/<span class="player-chip actor-model">assistant<\/span>/g) || []).length, 3);
+  // Three answers, the first two each followed by the notice that says what is wrong with it.
+  const { answers, errors, notice } = OUTPUT_RUN;
+  assert.deepEqual(rows, [["assistant", answers[0]], ["notice", notice(errors[0])], ["assistant", answers[1]],
+    ["notice", notice(errors[1])], ["assistant", answers[2]]]);
+  assert.ok(lines.includes(`output: ${OUTPUT_RUN.output}`));
+  assert.ok(lines.includes("model turns: 3"));
+  assert.match(lines[0], /^asked for: \{"type": "json_schema", "json_schema": \{"name": "answer", "strict": true/);
+  const source = readFileSync(new URL("../examples/13_output.py", import.meta.url), "utf8");
+  assert.ok(source.includes(`agent.run(${JSON.stringify(OUTPUT_RUN.task)}`));
+  for (const line of OUTPUT_RUN.schema) assert.ok(source.includes(line), line);
+  // The figure's rows say it: what is asked, each answer and its notice in Context, and what parse_output reads,
+  // raises and returns.
+  const figure = flowMarkup("output");
+  const said = (key) => {
+    const at = figure.indexOf(`data-thing="${key}"`);
+    const row = figure.slice(figure.indexOf(">", at) + 1, figure.indexOf('<div class="flow-thing"', at + 1))
+      .split('<div class="figure-foot"')[0];
+    return row.replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ").trim();
+  };
+  const flat = (text) => text.replace(/\s+/g, " ");
+  assert.equal(said("schema"), `schema ${OUTPUT_RUN.schema.join(" ")} strict: true`);
+  assert.equal(said("task"), `user ${OUTPUT_RUN.task}`);
+  assert.deepEqual(["a1", "n1", "a2", "n2", "a3"].map(said), rows.map(([role, text]) => flat(`${role} ${text}`)));
+  assert.deepEqual(["r1", "r2", "r3"].map(said), [`reads ${answers[0]}`, `reads ${answers[1]}`,
+    `reads ${answers[2].split("\n")[1]} fence stripped`]);
+  assert.deepEqual(["e1", "e2", "ok"].map(said), [`ValueError ${errors[0]}`, `ValueError ${errors[1]}`,
+    `returns ${OUTPUT_RUN.output}`]);
+  // A notice is a role of its own, which the runtime adds; the figure draws it in the runtime's color.
+  assert.equal((figure.match(/<span class="player-chip actor-runtime">notice<\/span>/g) || []).length, 2);
+  assert.equal((figure.match(/<span class="player-chip actor-model">assistant<\/span>/g) || []).length, 3);
 });

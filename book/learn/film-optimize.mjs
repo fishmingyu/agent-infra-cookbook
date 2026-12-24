@@ -57,7 +57,7 @@ function optimizeFilm({ heldOut = "checked" } = {}) {
   f.event("you", `optimize(agent, search, ${checked ? "held_out" : "[]"}, lineage)`, checked
     ? "Three search tasks, two held-out tasks and two rounds of rewriting."
     : "Three search tasks, no held-out task and two rounds of rewriting.", {});
-  run(search, SEARCH, PASSED[0].search, "search", "The model adds where it should multiply; multiply-tight runs out of turns.");
+  run(search, SEARCH, PASSED[0].search, "search", "The model adds where it should multiply; multiply-tight runs out of model requests.");
   if (checked) run(held, HELD, PASSED[0].held, "held-out", "add-pairs passes. multiply-pairs fails the same way.");
   write(0, true, "Even the starting prompt is a line, so it can be returned to.");
 
@@ -65,8 +65,8 @@ function optimizeFilm({ heldOut = "checked" } = {}) {
     f.event("runtime", `reflect: the prompt + ${failures}`, reflectNote, { line: 1 });
     f.event("model", `proposal: + ${RULES[n]}`, note, { line: 1, seen: true });
     run(search, SEARCH, PASSED[n].search, "search", {
-      1: "multiply passes now. multiply-tight still runs out of turns.",
-      2: "A product is answered 45 at once, so even the two-turn task passes.",
+      1: "multiply passes now. multiply-tight still runs out of model requests.",
+      2: "A product is answered 45 at once, so even multiply-tight, with two model requests, passes.",
     }[n]);
     scores[n] = { search: rate(PASSED[n].search, SEARCH), held: rate(PASSED[n].held, HELD) };
     if (checked) run(held, HELD, PASSED[n].held, "held-out", {
@@ -81,7 +81,7 @@ function optimizeFilm({ heldOut = "checked" } = {}) {
       : `${rose} · no held-out split`, kept
       ? `Candidate ${n} is kept, and the next round starts from it.`
       : `The held-out split fell, so candidate ${n} is rejected and the prompt stays candidate ${current}.`,
-    { tag: "gate", line: kept ? 6 : 4 });
+    { tag: "rule", line: kept ? 6 : 4 });
     write(n, kept, kept ? `Candidate ${n} names candidate ${current} as the one it came from.`
       : "It is written all the same, with its reason, so the attempt can be read later.");
     if (kept) current = n;

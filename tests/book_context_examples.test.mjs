@@ -6,10 +6,11 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { ANSWER, CACHE_READS, FLUSH_FACT, FLUSH_REMINDER, FLUSH_SUMMARY, JULY_PARTS, JULY_REQUESTS, JULY_SUMMARY, LIMIT,
-  RETRIEVAL_CONTEXT, SCORES, flowMarkup, flowStages, flowState, handbookPassages } from "../book/learn/flow.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
-import { DAYS, KEYS, searchAt } from "../book/learn/time-axis.mjs";
+import { ANSWER, BRANCH_RUN, CACHE_READS, FLUSH_ANSWER, FLUSH_FACT, FLUSH_REMINDER, FLUSH_SIZES, FLUSH_SUMMARY,
+  FLUSH_UNSENT, JULY_PARTS, JULY_REQUESTS, JULY_SUMMARY, LIMIT, RETRIEVAL_CONTEXT, RETRIEVAL_SENT, SCORES, SESSION_RUN,
+  WEEK, WEEK_CONTEXT, WEEK_ROWS, WEEK_TOOLS,
+  flowMarkup, flowStages, flowState, foundOn, handbookPassages } from "../book/learn/flow.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -51,28 +52,58 @@ function spied(code) {
   }
 }
 
-const week = example("19_retrieval");
+// examples/19_retrieval.py's week, with a spy that prints the rows Knowledge holds at the end and Friday's run as the
+// model reads it: its messages, and the tools its request offers.
+const week = spied(`
+import json, runpy, sys
+from agent import Agent
+from agent.ext.memory.retrieval import Knowledge
+runs, rows = [], []
+ran, closed = Agent.run, Knowledge.close
+def run(self, *args, **kwargs):
+    result = ran(self, *args, **kwargs)
+    runs.append({"tools": [tool.name for tool in self.tools], "messages": result.messages})
+    return result
+def close(self):
+    rows.extend(self._db.execute("SELECT key, revision, text, expires, deleted FROM knowledge ORDER BY id").fetchall())
+    closed(self)
+Agent.run, Knowledge.close = run, close
+sys.argv = ["examples.19_retrieval", "--offline"]
+runpy.run_module("examples.19_retrieval", run_name="__main__")
+print("SPY " + json.dumps({"runs": runs, "rows": rows}))
+`);
+const weekOut = week && execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.19_retrieval", "--offline"],
+  { cwd: root, encoding: "utf8", timeout: 60000 });
 test("Updates & expiry draws the week examples/19_retrieval.py replays, day by day", { skip: skip(week) }, () => {
-  const days = week.split("\n").filter((line) => DAYS.includes(line.slice(0, 3)));
-  assert.deepEqual(days.map((line) => line.slice(0, 3)), DAYS);
+  const days = weekOut.split("\n").filter((line) => WEEK.includes(line.slice(0, 3)));
+  assert.deepEqual(days.map((line) => line.slice(0, 3)), WEEK);
+  // What each day's search finds of each key is what the example prints, its text and revision, or nothing.
   for (const [day, line] of days.entries()) {
-    for (const { key } of KEYS) {
-      const printed = line.split(`${key}: `)[1].split(/ \(revision \d+\)| {2}|$/)[0];
-      assert.equal(searchAt(key, day).text ?? "nothing", printed, `${DAYS[day]} ${key}`);
+    for (const key of ["language", "deadline"]) {
+      const printed = line.split(`${key}: `)[1].split(/ {2}|$/)[0];
+      const { row } = foundOn(key, WEEK[day]);
+      assert.equal(row ? `${row.text} (revision ${row.revision})` : "nothing", printed, `${WEEK[day]} ${key}`);
     }
   }
-  // Each key is saved twice, and the newer save's end is what the example does on that day: it expires on Friday,
-  // and the key is deleted on Saturday. Neither brings the older save back, through the store or the model's tool.
-  const ends = Object.fromEntries(KEYS.map(({ key, saves }) => [key, saves.at(-1)]));
-  assert.deepEqual(KEYS.map(({ saves }) => saves.length), [2, 2]);
-  assert.match(days[ends.language.ends], /^Fri {2}language expires/);
-  assert.equal(ends.language.how, "expired");
-  assert.match(days[ends.deadline.ends], /^Sat {2}delete deadline/);
-  assert.equal(ends.deadline.how, "deleted");
-  assert.match(week, /the model searches 'Python examples': 0 found\nSat/);
-  assert.match(week, /older saves found: 0\n$/);
-  // The revision a search reads is the newest: the second save of each key, once it is made.
-  assert.match(days[3], /Use Rust examples\. \(revision 2\).*Report due Monday\. \(revision 2\)/);
+  // The rows are the store's own, in order: every save and the delete, each with its key's revision; the second
+  // language save expires on Friday, as the example saves it, and the delete is a tombstone.
+  const DAY = 24 * 60 * 60;
+  assert.deepEqual(week.rows, WEEK_ROWS.map(({ key, revision, text, expires, deleted }) =>
+    [key, revision, text, expires ? WEEK.indexOf(expires) * DAY : null, deleted ? 1 : 0]));
+  assert.match(days[2], /^Wed {2}save language until Fri/);
+  assert.match(days[4], /^Fri {2}language expires/);
+  assert.match(days[5], /^Sat {2}delete deadline/);
+  // Friday's run is the figure's: the tools offered, the question, the search, its empty result and the answer.
+  const [friday] = week.runs;
+  assert.deepEqual(friday.tools, WEEK_TOOLS);
+  const said = (message) => message.tool_calls
+    ? `Tool call: ${message.tool_calls[0].function.name} ${message.tool_calls[0].function.arguments}` : message.content;
+  assert.deepEqual(friday.messages.map((message) => [message.role, said(message)]),
+    WEEK_CONTEXT.map(([, role, text]) => [role, text]));
+  assert.match(weekOut, /the model searches 'Python examples': 0 found\nSat/);
+  assert.match(weekOut, /older saves found: 0\n$/);
+  const tool = text(thing("revisions", "none"));
+  assert.equal(tool, "tool [] 0 found");
   // The code card shows the store that keeps every revision and the search that reads the newest of a key.
   assert.deepEqual(lesson("revisions").code, ["agent/ext/memory/retrieval.py::Knowledge._write",
     "agent/ext/memory/retrieval.py::Knowledge.search"]);
@@ -127,9 +158,59 @@ test("Saved facts saves before compaction as examples/73_memory_flush.py does: r
     const at = (key) => run.findIndex((state) => state.things[key].show);
     assert.ok(at("part4") < at("reminder") && at("reminder") < at("fact2") && at("fact2") < at("summary"));
     assert.ok(at("summary") <= at("listed4") && text(thing("memory", "listed4")).endsWith(`[2] ${FLUSH_FACT}`));
-    // The reminder is part of one request: the batch the model's call brings is kept, the reminder is not.
+    // The model's call waits at the Loop while the reminder that asked for it stands in Context, and Context holds
+    // the call only once it is saved with its result. The reminder is part of one request: the batch the call brings
+    // is kept, the reminder is not.
+    const called = run.findIndex((state) => state.things.asks.show);
+    assert.ok(run[called].things.reminder.show && !run[called].things.call3.show);
+    assert.equal(run[called].caption, "The model calls the remember tool.");
     const kept = at("call3");
-    assert.ok(!run[kept].things.reminder.show && run[kept].things.result3.show && run[kept].active.includes("session"));
+    assert.equal(run[kept].things.call3.is, "is-new");
+    assert.ok(kept > called && !run[kept].things.reminder.show && run[kept].things.result3.show
+      && run[kept].active.includes("session"));
+    assert.equal(run[kept].caption, "Rebuilt from the saved messages, Context has the call but no reminder.");
+    // Then the model answers that request, and Session stores the answer after the tool's result and before part 5,
+    // as the example prints it and its roles: Context holds it from the next frame until the summary (R21-A).
+    assert.equal(text(thing("memory", "answer4")), `assistant ${FLUSH_ANSWER}`);
+    assert.equal(flush.slice(flush.indexOf("saved: ")).match(/answer: (.*)/)[1], FLUSH_ANSWER);
+    assert.match(flush.match(/^stored: (.*)$/m)[1], /, user, assistant, tool, assistant, user, compaction, assistant$/);
+    const answered = at("answer4");
+    assert.equal(answered, kept + 1);
+    assert.equal(run[answered].things.answer4.is, "is-new");
+    assert.equal(run[answered].caption, `The model’s answer, “${FLUSH_ANSWER}”, is saved after the result.`);
+    assert.ok(run[answered].things.result3.at[1] < run[answered].things.answer4.at[1]);
+    // The stage names the example it plays, in its first sentence, and the page before the figure does not.
+    assert.match(run[0].caption, /examples\/73_memory_flush\.py/);
+    assert.ok(!leadIn("memory", "before").includes("73_memory_flush"));
+    // The panel's header says the size of the request it holds, each as the example prints it: after part 3, then
+    // with part 4, the first past 60%; with the call and its result; with part 5, past 80%; after the summary.
+    const printed = [...flush.matchAll(/request: ([\d,]+ of 2,000 tokens \(\d+%\))/g)].map(([, size]) => size);
+    // The rows under the header are a request not sent yet once the answer joins them, and once the summary lands,
+    // and the header says so, as Compaction's gauge does: 645 is the first size it gives the request the summary
+    // starts, as it lists both facts (R21-A: 1,676 stood over the summary).
+    const faces = [...thing("memory", "size").matchAll(/<span class="flow-face">(.*?)<\/span>/g)]
+      .map(([, face]) => text(face).replace(/^request: /, ""));
+    assert.deepEqual(faces, [...FLUSH_SIZES.map(([tokens, share]) =>
+      `${tokens.toLocaleString("en-US")} of 2,000 tokens (${share}%)`), FLUSH_UNSENT.replace(/^request: /, "")]);
+    assert.deepEqual(faces.slice(0, -1), [printed[3], printed[4], printed[5], printed[6], printed[7]]);
+    const shown = (key) => run.find((state) => state.things[key].show && state.things[key].is === "is-new").things.size.is;
+    assert.deepEqual(["euros", "part4", "result3", "answer4", "part5", "summary", "listed4"].map(shown),
+      ["face-0", "face-1", "face-2", "face-5", "face-3", "face-5", "face-4"]);
+    // The size past compaction's mark stands over the request it counts: part 5 under the call and its result, which
+    // the next frame's summary replaces (R20). Until then the list holds the first fact alone, while Memory holds
+    // both: the second shows as the call that saved it, and that frame's sentence names the call.
+    const over = at("part5"), summed = at("summary");
+    assert.equal(summed, over + 1);
+    assert.ok(["call3", "result3", "answer4", "part4", "listed3", "fact2"].every((key) => run[over].things[key].show));
+    assert.equal(over, answered + 1);
+    assert.ok(!run[over].things.summary.show && run[over].active.includes("size"));
+    assert.equal(run[over].caption, "Part 5 would make the request 1,676 tokens: 84%, past compaction’s 80%.");
+    assert.ok(!run[summed].things.call3.show && !run[summed].things.answer4.show && run[summed].things.part5.show
+      && run[summed].things.listed3.show);
+    assert.ok(run[summed].things.part5.at[1] < run[over].things.part5.at[1]);
+    assert.match(run[summed].caption, /the call that saved fact 2, become a summary/);
+    assert.equal(at("listed4"), summed + 1);
+    assert.ok(run[0].things.size.show === false && run.slice(1).every((state) => state.things.size.show));
   });
 
 const documents = example("49_documents");
@@ -176,11 +257,35 @@ test("Retrieval cuts, scores and answers as examples/49_documents.py does", { sk
     assert.deepEqual(drawn.map(({ score, ...rest }) => rest), sent.map(({ score, ...rest }) => rest));
     drawn.forEach(({ score }, at) => assert.ok(Math.abs(score - sent[at].score) < 1e-9, String(score)));
   });
-  // The model is sent two messages, then four: the figure counts them as it sends them.
-  assert.deepEqual([...documents.matchAll(/request: (\d) messages/g)].map(([, count]) => count), ["2", "4"]);
-  const requests = frames("retrieval")
-    .filter((state, at, run) => state.metrics.request[0] !== run[at - 1]?.metrics.request[0]);
-  assert.deepEqual(requests.slice(1).map((state) => state.metrics.sent[0]), ["2", "4"]);
+  // Context's panel shows that result trimmed to what the lesson is about: each passage's key, the first three words
+  // of its text, which Knowledge's panel just above shows whole, and its score to two places, as Knowledge's panel
+  // has it, and "…" for the rest and the fields later lessons read.
+  const shown = text(thing("retrieval", "found"));
+  const result = JSON.parse(searched[RETRIEVAL_CONTEXT.findIndex(([key]) => key === "found")].content);
+  for (const { key, text: passage, score } of result) {
+    const start = `${passage.split(" ").slice(0, 3).join(" ")}…`;
+    const fields = `{"key": "${key}", "text": ${JSON.stringify(start)}, "score": ${score.toFixed(2)}, …}`;
+    assert.ok(shown.includes(fields), key);
+  }
+  assert.doesNotMatch(shown, /revision|expires_at|trust|"id"/);
+  // The model is sent two messages, then four: the figure counts them as it sends them, in Context's panel, by the
+  // request sent, so the count stands where the reader looks as it is sent (R18: a strip over the stage stood out of
+  // view at 1440 while the sentence showed, and read "—" on a phone).
+  const printed = [...documents.matchAll(/request: (\d) messages/g)].map(([, count]) => Number(count));
+  assert.deepEqual(printed, [2, 4]);
+  assert.deepEqual(RETRIEVAL_SENT, printed);
+  const faces = [...thing("retrieval", "count").matchAll(/<span class="flow-face">(.*?)<\/span>/g)]
+    .map(([, face]) => face.replace(/<[^>]+>/g, ""));
+  assert.deepEqual(faces, printed.map((count, index) => `Request ${index + 1} sent: ${count} messages`));
+  const run = frames("retrieval");
+  const sent = run.filter((state, at) => state.things.count.show
+    && state.things.count.is !== run[at - 1]?.things.count.is);
+  assert.deepEqual(sent.map((state) => [state.things.count.is, state.caption.split(" ").slice(0, 3).join(" ")]),
+    [["face-0", "Request 1 goes"], ["face-1", "Request 2 sends"]]);
+  // It is lit as it changes, while the sentence names the request it counts.
+  assert.ok(!sent[0].active.includes("count") && sent[1].active.includes("count"));
+  assert.ok(sent.every((state) => state.active.includes("detailContext")));
+  assert.ok(!flowMarkup("retrieval").includes("flow-metric"));
 });
 
 const observed = example("07_observe");
@@ -190,11 +295,19 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     const after = Number(observed.match(/stored entries after compaction: (\d+)/)[1]);
     const sent = Number(observed.match(/model context messages after compaction: (\d+)/)[1]);
     assert.deepEqual([before, after, sent], [7, 8, 1]);
-    const said = leadSections("compaction").find((section) => !section.title && section.text.includes("07_observe"));
+    // The run is another example's, not the figure's, so the page says it under Go deeper, past the lesson's idea,
+    // and nowhere after the figure; the Run tab plays the figure's example (R18: the reader followed two runs).
+    const said = leadSections("compaction").find((section) => section.text?.includes("**every turn**"));
+    assert.equal(said.title, "A window too small for a turn");
+    assert.ok(leadIn("compaction", "deeper").includes("A window too small for a turn"));
+    assert.ok(!leadIn("compaction", "after").includes("07_observe"));
     // Its window is too small to keep the run's one turn, unlike the figure's request, which keeps its newest turns;
-    // the sentence says the summary replaces every turn, so the one message sent does not contradict the figure.
-    assert.equal(said.text, `In examples/07_observe.py the window is so small that the summary replaces every turn. ` +
-      `The session goes from **${before} entries** to **${after}**; the next request is **${sent} message**, the summary.`);
+    // the sentence says the summary replaces every turn, so the one message sent, the summary, does not contradict
+    // the figure.
+    assert.equal(sent, 1);
+    assert.equal(said.text, `The example’s 800-token window has room for no whole turn, so the summary replaces `
+      + `**every turn**. Session goes from **${before} entries** to **${after}**; `
+      + `the next request is the summary alone.`);
     assert.match(read("examples/07_observe.py"), /context_window=800\)/);
     // The figure plays example 55's conversation that compacts, and does what this run does: Session gains the
     // summary and keeps every message, and the request carries the summary instead of the turn it replaces.
@@ -207,30 +320,44 @@ const branched = example("37_branches");
 test("Branches draws the fork and the rewind examples/37_branches.py makes, and what each session sends next",
   { skip: skip(branched) }, () => {
     const printed = (who) => branched.match(new RegExp(`^${who} sends: (.*)$`, "m"))[1].split(" | ");
-    // The still section after the figure lists, in three columns, what the example prints for each session.
-    const after = leadSections("branches").find((section) => section.title === "What each session sends next");
-    const columns = after.figure.split('<div class="sf-list">').slice(1)
-      .map((list) => [...list.matchAll(/<\/span><span>([^<]+)<\/span>/g)].map(([, words]) => words));
-    assert.deepEqual(columns, [printed("session 1"), printed("session 2"), printed("session 1 after the rewind")]);
-    // The figure holds the same six messages, and the rewind leaves the formal draft stored.
-    const figure = flowMarkup("branches");
-    for (const words of new Set([...printed("session 1"), ...printed("session 2")])) assert.ok(figure.includes(words), words);
+    // What each session sends is the figure's to say, its journal and what Context loads: no still section after it
+    // lists those lines again.
+    assert.equal(leadIn("branches", "after"), "");
+    // The journal holds session 1's four messages, then the two session 2 adds after the first draft, each row a
+    // message as the example has it; Shorter, the one that does not follow the row over it, says what it follows.
+    const [one, two, rewound] = [printed("session 1"), printed("session 2"), printed("session 1 after the rewind")];
+    const said = (key) => text(thing("branches", key).split('<div class="figure-foot"')[0]);
+    const rows = [...one, ...two.slice(2)];
+    assert.deepEqual([...BRANCH_RUN.first, ...BRANCH_RUN.second].map(([, words]) => words), rows);
+    assert.deepEqual(["j1", "j2", "j3", "j4", "j5", "j6"].map(said),
+      [...BRANCH_RUN.first, ...BRANCH_RUN.second].map(([role, words]) => `${role} ${words}`
+        + (words === two[2] ? ` after ${two[1]}` : "")));
+    assert.deepEqual([said("j3x"), said("j4x")], [`user ${one[2]} on no session’s line`,
+      `assistant ${one[3]} on no session’s line`]);
+    // Each session is a name and its head, the last message on its line: session 1's at the fork and after the rewind,
+    // session 2's at the fork point and then at each message it adds.
+    assert.deepEqual(["h1", "h1r", "h2a", "h2b", "h2c"].map(said), [`session 1 head: ${one.at(-1)}`,
+      `session 1 head: ${rewound.at(-1)}`, `session 2 head: ${two[1]} base: ${two[1]}`,
+      `session 2 head: ${two[2]} base: ${two[1]}`, `session 2 head: ${two.at(-1)} base: ${two[1]}`]);
+    // Context loads a session's line: session 2's request carries its line up to Shorter, and after the rewind
+    // session 1's line is what the example prints it sends.
+    const all = frames("branches");
+    const shown = (state) => ["c1", "c2", "c3"].filter((key) => state.things[key].show).map(said)
+      .map((row) => row.split(" ").slice(1).join(" "));
+    const loads = all.filter((state) => state.active.includes("load"));
+    assert.deepEqual(loads.map(shown), [two.slice(0, 3), rewound]);
+    // The rewind leaves the formal draft stored, on no session's line.
     assert.match(branched, /^formal draft still stored: True$/m);
-    const end = frames("branches").at(-1).things;
-    assert.ok(end.a2.show && end.first.at[0] === end.a1.at[0]);
-    // A line to a message is drawn only once the message is there: the fork's reply line waits for its reply.
-    for (const state of frames("branches")) {
-      assert.equal(state.hide.includes("forkReply"), !state.things.a3.show, state.caption);
-      if (state.things.u3.show) assert.ok(!state.hide.includes("fork"), state.caption);
-    }
+    const end = all.at(-1).things;
+    assert.ok(end.j3x.show && end.j4x.show && !end.j3.show && !end.j4.show && end.h1r.show && end.h2c.show);
     // The Run tab says which of the example's lines are the lesson's: the first four, what the page draws and lists.
     const about = read("examples/37_branches.py").split('"""')[1].split("\n\n")[0].replace(/\s+/g, " ");
     assert.match(about, /The first four lines are the Branches lesson's: what each session sends next, and that the formal draft stays stored\./);
     assert.deepEqual(branched.split("\n").slice(0, 4).map((line) => line.split(":")[0]),
       ["session 1 sends", "session 2 sends", "session 1 after the rewind sends", "formal draft still stored"]);
-    // The code card shows the fork and the rewind, each marked in its stage.
+    // The code card shows the fork, how a session's line is read from its head, and the rewind, each in its stage.
     assert.deepEqual(lesson("branches").code, ["agent/context/branches.py::BranchJournal.fork",
-      "agent/context/branches.py::BranchSession.rewind"]);
+      "agent/context/branches.py::BranchSession.get_log", "agent/context/branches.py::BranchSession.rewind"]);
     assert.deepEqual(Object.keys(lesson("branches").codeSteps), flowStages("branches").map((stage) => stage.name));
   });
 
@@ -317,6 +444,14 @@ test("Context Compaction plays the conversation of examples/55_prompt_cache.py t
     // The request that would have gone uncompacted: the stable conversation's fifth, which the figure names.
     assert.equal(stable[4].messages.reduce((sum, message) => sum + message.tokens, stable[4].tokens), 2161);
     assert.ok(frames("compaction").some((state) => state.caption.includes("without compaction it would be 2,161")));
+    // The Run tab runs the same example, and says which of its runs the figure plays, by the numbers it prints.
+    assert.equal(lesson("compaction").example, "uv run python -m examples.55_prompt_cache");
+    const printed = example("55_prompt_cache");
+    const third = printed.slice(printed.indexOf("A conversation that compacts"));
+    assert.match(third, /request 4 {2}2,112 tokens/);
+    assert.match(third, /request 5 {2}1,845 tokens/);
+    assert.match(printed.slice(0, printed.indexOf("The time at the top")), /request 5 {2}2,161 tokens/);
+    assert.match(lesson("compaction").exampleAbout, /the third is the figure’s\. Its request 4 sends 2,112 tokens, past 70% of the 3,000-token window, so the run compacts; request 5 sends 1,845, where the first conversation’s sends 2,161\./);
   });
 
 test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cached tokens of all it sends",
@@ -349,45 +484,128 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     // and shows the clock before the figure plays it.
     const [specimen] = lesson("caching").resources;
     assert.equal(specimen.kind, "specimen");
-    assert.match(specimen.text, new RegExp("^A provider keeps \\*\\*the prompt cache\\*\\*, its store of what " +
-      "earlier requests began with, and reads a request from it only as far as the request matches an earlier one, "));
+    assert.match(specimen.text, new RegExp("^A provider keeps \\*\\*the prompt cache\\*\\*: what earlier requests " +
+      "began with\\. It reads a request from it only as far as the request matches an earlier one, "));
     assert.match(specimen.text, /It charges less for the tokens it reads from the cache, and answers sooner\./);
     assert.match(specimen.text, /\. In examples\/55_prompt_cache\.py a report assistant helps Ada, who is preparing her /);
   });
 
-// The Sessions example as its lesson runs it: with SQLite, which saves each batch as the figure's Loop does.
-const sessionRun = (() => {
-  try {
-    return execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.06_session", "--offline", "--backend", "sqlite"],
-      { cwd: root, encoding: "utf8", timeout: 60000 });
-  } catch (error) {
-    if (error.code === "ENOENT") return null;
-    throw error;
-  }
-})();
-test("Sessions says what examples/06_session.py prints: a resumed run answers from the stored tool result",
+// The Sessions example as its lesson runs it, with SQLite, which saves each batch as the figure's Loop does: what it
+// prints, and every request its scripted model is sent, the one that fails included.
+const sessionRun = spied(`
+import contextlib, io, json, runpy, sys
+from agent import ScriptedClient
+requests, original = [], ScriptedClient.__init__
+def spy(self, respond, *args, **kwargs):
+    def recorded(messages, **params):
+        requests.append(json.loads(json.dumps(messages)))
+        return respond(messages, **params)
+    original(self, recorded, *args, **kwargs)
+ScriptedClient.__init__ = spy
+sys.argv = ["06_session", "--offline", "--backend", "sqlite"]
+printed = io.StringIO()
+with contextlib.redirect_stdout(printed):
+    runpy.run_module("examples.06_session", run_name="__main__")
+print("SPY " + json.dumps({"printed": printed.getvalue(), "requests": requests}))
+`);
+test("Sessions plays what examples/06_session.py sends and stores: a batch saved, a request lost, a run resumed",
   { skip: skip(sessionRun) }, () => {
     assert.equal(lesson("sessions").example, "uv run python -m examples.06_session --offline --backend sqlite");
-    const [, second] = sessionRun.split(/^Stored completed history after .*$/m);
-    const calls = [...sessionRun.matchAll(/"name": "add", "arguments": "\{\\"a\\": (\d+), \\"b\\": (\d+)\}"/g)];
-    const result = second.match(/content: +(\d+)/)[1], turns = second.match(/model turns: +(\d+)/)[1];
-    // The add of the second run was stored before the failure; resumed, it is not called again.
-    assert.match(sessionRun, /Stored completed history after APIConnectionError: simulated failure after the tool completed/);
-    assert.equal(new Set(calls.map(([call]) => call)).size, 2);
-    assert.equal(second.match(/"id": "followup"/g).length, 1, "the resumed conversation holds one call of add");
-    const [said] = leadSections("sessions").filter((section) => !section.title);
-    // The two questions are the example's, 2 + 3 and then 3 more; its second run fails once the add has answered, a
-    // failure its scripted model stages (examples/_offline.py), which the page says is on purpose.
-    assert.deepEqual(calls.map(([, a, b]) => [Number(a), Number(b)]).filter((pair, i, all) =>
-      all.findIndex((other) => other.join() === pair.join()) === i), [[2, 3], [5, 3]]);
-    assert.match(read("examples/_offline.py"),
-      /raise APIConnectionError\("simulated failure after the tool completed"\)/);
-    assert.equal(said.text, "examples/06_session.py asks for 2 + 3, then 3 more, and on purpose fails the request " +
-      `after add returns **${result}**. Resumed, it answers ${result} in **${turns} model request**, ` +
-      "not calling add again.");
+    const { printed, requests } = sessionRun;
+    const [, second] = printed.split(/^Stored completed history after .*$/m);
+    const answer = second.match(/content: +(\d+)/)[1], turns = second.match(/model turns: +(\d+)/)[1];
+    // A message as a row of the figure says it: its role, then its text, a call as the call, and a result with the
+    // call it answers.
+    const called = ({ name, arguments: args }) => `${name}(${Object.values(JSON.parse(args)).join(", ")})`;
+    const calls = Object.fromEntries(requests.flat().flatMap((message) => message.tool_calls ?? [])
+      .map((call) => [call.id, called(call.function)]));
+    const row = (message) => message.tool_calls
+      ? `assistant tool_calls: ${message.tool_calls.map(({ id }) => calls[id])}`
+      : message.role === "tool" ? `tool ${message.content} ${calls[message.tool_call_id]}`
+        : `${message.role} ${message.content}`;
+    const said = (key) => text(thing("sessions", key).split('<div class="figure-foot"')[0]);
+    // Five requests: two in the first run, two in the second, the last of which fails, and the resumed one, which
+    // sends what the failed one sent.
+    assert.equal(requests.length, 5);
+    assert.deepEqual(requests[4], requests[3]);
+    const [system, ...sent] = requests[4];
+    assert.ok(system.role === "system" && system.content.startsWith(`${SESSION_RUN.system}\n`));
+    assert.equal(said("system"), `system ${SESSION_RUN.system} …`);
+    // Context holds what that request carries, and Session the same seven messages and then the answer.
+    assert.deepEqual(["c1", "c2", "c3", "c4", "c5", "c6", "c7"].map(said), sent.map(row));
+    assert.deepEqual(["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"].map(said),
+      [...sent.map(row), `assistant ${answer}`]);
+    // The error is the one the example reports when it stores what was completed.
+    const error = printed.match(/^Stored completed history after (APIConnectionError): (.*)$/m);
+    assert.equal(said("failed"), `error ${error[1]}: ${error[2]}`);
+    assert.equal(`${error[1]}: ${error[2]}`, SESSION_RUN.error);
+    // The figure's story: the call and its result are saved as one batch and loaded into Context, the request after
+    // them fails and takes Context's rows with it, and the resumed run sends them again and saves the answer.
+    const all = frames("sessions");
+    const saved = all.findIndex((state) =>
+      state.caption === "Loop saves the call and its result to Session, as one batch.");
+    assert.ok(saved > 0 && ["s6", "s7"].every((key) => all[saved].things[key].is === "is-new"
+      && !all[saved - 1].things[key].show));
+    assert.equal(all[saved + 1].caption, "Context loads them from Session.");
+    // Context holds only what it loads from Session (R17): while the Loop holds the call and its result they travel
+    // as pills, the call from the Model Client to the Loop and on to Tools, the 8 from Tools back to the Loop, which
+    // holds it until it saves the batch (R9 UI), and Context's rows for them come only as it loads them.
+    const asked = all.findIndex((state) => state.caption === "Loop sends them, and the model asks for add(5, 3).");
+    assert.ok(asked > 0);
+    for (const state of all.slice(0, saved + 1)) assert.ok(["c6", "c7"].every((key) => !state.things[key].show));
+    assert.ok(["c6", "c7"].every((key) => all[saved + 1].things[key].show && all[saved + 1].things[key].is === "is-new"));
+    const box = (part) => flowMarkup("sessions").match(new RegExp(`data-part="${part}"[^>]*?style="left:(\\d+)px;`
+      + "top:(\\d+)px;width:(\\d+)px;height:(\\d+)px")).slice(1).map(Number);
+    const inside = ([x, y], [left, top, width, height]) => x > left && x < left + width && y > top && y <= top + height;
+    // The Model Client, the Loop and Tools are each 72 high with the name at the top (R10 UI). The call sets off
+    // inside the Model Client, under its name, and goes into the Loop at that height, under the Loop's name, so it
+    // neither opens on an outline nor crosses a name or the response's (R12 UI); it rests inside the Loop and is
+    // carried on into Tools; the 8 opens whole inside Tools, under its name, and rests whole inside the Loop.
+    for (const part of ["client", "loop", "tools"]) assert.equal(box(part)[3], 72, part);
+    const [start, rest] = [all[asked - 1].things.asks.at, all[asked].things.asks.at];
+    assert.ok(!all[asked - 1].things.asks.show && inside(start, box("client"))
+      && start[1] - 14 >= box("client")[1] + 34);
+    assert.equal(start[1], rest[1]);
+    assert.ok(all[asked].things.asks.show && inside(rest, box("loop")) && rest[1] - 14 >= box("loop")[1] + 34);
+    assert.ok(!all[asked + 1].things.asks.show && inside(all[asked + 1].things.asks.at, box("tools")));
+    assert.deepEqual([all[asked + 1].caption, all[asked + 2].caption],
+      ["Loop hands add(5, 3) to Tools.", "Tools runs it and returns 8 to the Loop."]);
+    // The 8 sets off where the call stood in Tools, and rests where the call rested in the Loop.
+    assert.deepEqual([all[asked + 1].things.returns.show, all[asked + 1].things.returns.at],
+      [false, all[asked + 1].things.asks.at]);
+    assert.ok(all[asked + 2].things.returns.show);
+    assert.deepEqual(all[asked + 2].things.returns.at, all[asked].things.asks.at);
+    assert.equal(text(thing("sessions", "asks")), "add(5, 3)");
+    assert.match(text(thing("sessions", "returns")), /^8 /);
+    // On a phone the Model Client stands over the Loop and Tools under it, so a pill that came down into the Loop or
+    // up out of Tools would cross a name: the call and the 8 each start where they rest in the Loop, and appear there
+    // as their line lands.
+    const phone = flowStages("sessions").flatMap((stage, s) =>
+      [...Array(stage.frames).keys()].map((frame) => flowState("sessions", s, frame, { layout: "phone" })));
+    assert.deepEqual([phone[asked - 1].things.asks.at, phone[asked + 1].things.returns.at],
+      [phone[asked].things.asks.at, phone[asked].things.asks.at]);
+    assert.deepEqual(phone[asked + 2].things.returns.at, phone[asked].things.asks.at);
+    assert.ok(all[saved - 1].things.returns.show && !all[saved].things.returns.show);
+    // The error stands under the request it ends, which goes only in the frame that says it is gone (R16).
+    const [failed, gone] = all.filter((state) => state.stage === "The request fails");
+    assert.ok(failed.things.failed.show && ["system", "c1", "c7"].every((key) => failed.things[key].show));
+    assert.ok(gone.caption.startsWith("Its request is gone")
+      && ["system", "c1", "c7"].every((key) => !gone.things[key].show));
+    assert.ok(failed.things.failed.at[1] > failed.things.c7.at[1]);
+    // One frame says Session kept everything; no other repeats it.
+    assert.equal(all.filter((state) => /Session still holds/.test(state.caption)).length, 1);
+    const end = all.at(-1);
+    assert.equal(end.stage, "Resume");
+    assert.ok(end.things.s8.show && !end.things.failed.show && end.things.c7.show);
+    assert.match(end.caption, new RegExp(`answer, ${answer}, after ${turns} model request`));
+    assert.equal(turns, "1");
+    // The page says nothing else about the example: the figure plays it.
+    assert.deepEqual(leadSections("sessions").map((section) => section.title), ["Context and Session"]);
     assert.match(lesson("sessions").exampleAbout, /on purpose, a simulated dropped connection/);
     // The code card is the store that writes each batch through, and what a resumed run reads back.
     assert.deepEqual(lesson("sessions").code, ["agent/context/session.py::SQLiteSession.add_items",
       "agent/context/session.py::SQLiteSession.get_log"]);
-    assert.deepEqual(Object.keys(lesson("sessions").codeSteps), ["Save results", "Resume"]);
+    assert.deepEqual(Object.keys(lesson("sessions").codeSteps), ["Save each batch", "Resume"]);
+    assert.ok(Object.keys(lesson("sessions").codeSteps).every((name) =>
+      flowStages("sessions").some((stage) => stage.name === name)));
   });

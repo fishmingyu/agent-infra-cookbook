@@ -39,7 +39,7 @@ def read_html():
 
 
 def read_xls():
-    return ends("read_xls", [{"name": "Ada", "email": "ada@example.test"}])
+    return ends("read_xls", [{"name": "Noor", "email": "noor@example.test"}])
 
 
 def read_style():

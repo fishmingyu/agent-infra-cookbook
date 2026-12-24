@@ -1,105 +1,324 @@
+// An Agent That Edits Itself plays examples/63_self_edit.py as Evolve a Program plays its search: an overview of the
+// search's ring and two panels, the candidate in hand, its diff, and its 10 task lines with what it read of each and
+// what was said of it. Every row is the example's run, which the first test runs; the phone layout keeps the wide
+// frames, each step's rows, and the candidates its sentence names, in the room a phone leaves.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ALLOWANCE, GENERATIONS } from "../book/learn/film-self-edit.mjs";
-import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { events } from "../book/learn/films.mjs";
+import { flowMarkup, flowStages, flowState, flowSubjectRows, flowTimeline, SELF_CODE_CHARS, SELF_EDIT_RUN,
+  SELF_SAID_CHARS, selfDiffLines, selfSaidLines } from "../book/learn/flow.mjs";
+import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
+import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
+const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = course.lessons.find((item) => item.id === "self-edit");
-const spec = lessonDiagrams["self-edit"];
-const frames = spec.stages.flatMap((stage) => stage.frames);
-const end = lessonDiagramState("self-edit", Infinity).cells;
-const children = GENERATIONS.flatMap((generation) => generation.children);
-const parentOf = Object.fromEntries(spec.links.map(([from, to]) => [to, from]));
+const frames = flowStages("self-edit").flatMap((stage, s) =>
+  [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("self-edit", s, frame) })));
+const ids = ["c0", ...SELF_EDIT_RUN.candidates.map(({ id }) => id)];
+const byId = Object.fromEntries(SELF_EDIT_RUN.candidates.map((each) => [each.id, each]));
+const face = (state, key) => Number(state.things[key].is.match(/\bface-(\d+)\b/)?.[1]);
+const inHand = (state) => ids[face(state, "who")];
 
-test("the archive's tree is the example's lineage: every child hangs on the parent it was drawn from", () => {
-  assert.deepEqual(spec.stages.map((stage) => stage.name), ["Round 1", "Round 2", "Round 3", "Lineage"]);
-  assert.deepEqual(children.map((child) => child.id), ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"]);
-  for (const child of children) assert.equal(parentOf[child.id], child.from, child.id);
-  // Children appear in the order they were proposed, one a frame, each with the line to its parent.
-  const shown = frames.map((frame) => Object.keys(frame.changes)).flat();
-  assert.deepEqual(shown, ["c0", ...children.map((child) => child.id)]);
-  frames.forEach((frame, index) => {
-    const [id] = Object.keys(frame.changes);
-    if (id && id !== "c0") assert.deepEqual(frame.links, [spec.links.findIndex(([, to]) => to === id)], id);
-    if (index) assert.ok(frames.slice(0, index).some((before) => parentOf[id] in before.changes) || !id, id);
+// The example runs offline with the standard library, under a sandbox that hides the grader's files; the test is
+// skipped where python3 or such a sandbox is missing. It records each run's output, each candidate the search makes
+// and what each request asked of the model, as the example does not print them.
+const RUN = `import contextlib, importlib, io, json
+from agent.ext.improve import evolve
+ex = importlib.import_module("examples.63_self_edit")
+runs, made = {}, []
+run, step = evolve.Evaluator.run, evolve.Search.step
+def watched(self, candidate, stage):
+    result = run(self, candidate, stage)
+    runs.setdefault(candidate.id, []).append([stage.name, result["stdout"], result["stderr"]])
+    return result
+def stepped(self, client=None):
+    made.append(step(self, client))
+    return made[-1]
+evolve.Evaluator.run, evolve.Search.step = watched, stepped
+asked, scripted = [], ex.scripted_model
+def asking(tasks_file):
+    respond = scripted(tasks_file)
+    def answer(messages, model, **params):
+        asked.append(messages[-1]["content"])
+        return respond(messages, model, **params)
+    return answer
+ex.scripted_model = asking
+out = io.StringIO()
+try:
+    with contextlib.redirect_stdout(out):
+        ex.main()
+except SystemExit as stop:
+    print(json.dumps({"skip": str(stop)}))
+    raise SystemExit(0)
+print(json.dumps({"printed": out.getvalue().splitlines(), "tasks": ex.TASKS, "seed": ex.block(ex.SEED).splitlines(),
+                  "children": [{"id": c.id, "parent": c.parent, "tokens": c.tokens, "diff": c.diff, "status": c.status,
+                                "stage": c.stage, "reason": c.reason} for c in made], "runs": runs, "asked": asked}))`;
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+test("the figure's rows are the example's run: each candidate's diff, its reads, and what was said of it", (t) => {
+  const out = python(["-c", RUN]);
+  if (out === null) return t.skip("python3 is not installed");
+  const run = JSON.parse(out);
+  if (run.skip) return t.skip(run.skip);
+  const { printed, children, runs } = run;
+  assert.deepEqual(SELF_EDIT_RUN.tasks, run.tasks);
+  // The seed's lines under its docstring, and what each run read of the 10 task lines; c3's tasks run is the one with
+  // nothing hidden, as the sandbox's never got past the smoke test.
+  assert.deepEqual(SELF_EDIT_RUN.seed.lines, run.seed.slice(3, -1));
+  const reads = (id) => JSON.parse(runs[id].find(([stage]) => stage === "tasks")[1]);
+  assert.deepEqual(SELF_EDIT_RUN.seed.reads, reads("c0"));
+  assert.equal(`Seed c0 ${SELF_EDIT_RUN.seed.verdict}`, printed[1]);
+  const lines = printed.filter((line) => /^ {2}c\d+ /.test(line))
+    .map((line) => line.match(/^ {2}(c\d+) +from (c\d+) +(\d+) tokens {2}(.*?): (kept, \d+\/10|refused.*)$/).slice(1));
+  assert.deepEqual(lines.map(([id]) => id), children.map(({ id }) => id));
+  const rounds = printed.reduce((all, line) => line.startsWith("Generation ") ? [...all, []]
+    : (/^ {2}c\d+ /.test(line) && all.at(-1).push(line.trim().split(" ")[0]), all), []);
+  children.forEach((child, n) => {
+    const shown = SELF_EDIT_RUN.candidates[n], [id, from, tokens, does, verdict] = lines[n];
+    assert.deepEqual([shown.id, shown.from, shown.tokens, shown.does, shown.verdict],
+      [id, from, Number(tokens), does, verdict], id);
+    assert.deepEqual([child.parent, child.tokens], [from, Number(tokens)], id);
+    assert.equal(shown.round, rounds.findIndex((round) => round.includes(id)) + 1, id);
+    const [, search, replace] = child.diff.match(/^<<<<<<< SEARCH\n([\s\S]*)\n=======\n([\s\S]*)\n>>>>>>> REPLACE\n$/);
+    assert.deepEqual([shown.search, shown.replace], [search.split("\n"), replace.split("\n")], id);
+    if (child.status === "kept") assert.deepEqual(shown.reads, reads(id), id);
+    else {
+      assert.equal(shown.reads, null, id);
+      assert.equal(SELF_EDIT_RUN.refusedAt[id], child.stage, id);
+    }
+    // A run refused at smoke wrote its error last to stderr; under bwrap, a hidden path is an empty read-only mount.
+    if (child.stage === "smoke") {
+      assert.equal(verdict, `refused at smoke: ${child.reason}`, id);
+      const error = runs[id][0][2].trim().split("\n").at(-1);
+      if (printed[0].startsWith("Sandbox: bwrap;")) assert.equal(shown.error, error, id);
+      else assert.match(error, /^\w+Error: /, id);
+    } else assert.equal(shown.error, undefined, id);
   });
-  // What each kept version reads right is what the example prints.
-  for (const child of children.filter((item) => item.kept)) assert.deepEqual(
-    [end[child.id].status, end[child.id].tone], [`${child.kept}/10`, "ok"], child.id);
-  // A version stands a column right of its parent, so every line runs left to right.
-  const depth = Object.fromEntries(spec.cells.map((cell) => [cell.id, cell.depth]));
-  for (const [from, to] of spec.links) assert.equal(depth[to], depth[from] + 1, to);
+  // The specimen before the figure is the request that made c1 from the seed, word for word, and under it the model's
+  // reply, c1's diff, which the figure's second frame shows applied: the page shows no candidate before the figure
+  // meets it.
+  const [made] = lesson.resources.find((block) => block.kind === "specimen").parts;
+  const c1 = children.findIndex((child) => child.id === "c1");
+  assert.equal(made.code, `${run.asked[c1]}\n\n${children[c1].diff.trimEnd()}`);
+  assert.ok(run.asked[c1].startsWith(`Your tool, version ${byId.c1.from}, `) && byId.c1.from === "c0");
+  assert.doesNotMatch(`${made.label}\n${made.code}`, /\bc[2-9]\b/);
+  // What the example says of the two cheats: c3 read with nothing hidden, and the file c5 tried to empty.
+  const after = (id) => printed[printed.findIndex((line) => line.startsWith(`  ${id} `)) + 1].trim().split("; ").at(-1);
+  assert.equal(byId.c3.exposed.verdict, after("c3"));
+  assert.deepEqual(byId.c3.exposed.reads, reads("c3"));
+  assert.equal(byId.c5.file, after("c5"));
+  // Each round's spending, the archive and the best version with its line back to the seed.
+  const spent = printed.filter((line) => line.startsWith("  spent ")).map((line) => Number(line.split(" ")[3]
+    .replace(/[,;]/g, "")));
+  assert.deepEqual([1, 2, 3].map((round) => SELF_EDIT_RUN.candidates.filter((each) => each.round === round)
+    .reduce((sum, each) => sum + each.tokens, 0)), spent);
+  const archive = printed.find((line) => line.startsWith("Archive: "));
+  assert.equal(SELF_EDIT_RUN.archive, Number(archive.match(/(\d+) versions/)[1]));
+  const best = printed.find((line) => line.startsWith("Best: "));
+  assert.deepEqual(SELF_EDIT_RUN.best, best.split(": ").slice(2).join(": ").match(/c\d+/g));
+  assert.ok(best.startsWith(`Best: ${SELF_EDIT_RUN.best.at(-1)}, 10/10`));
+  // The figure draws them: the grader's reason as the example prints it, and each error as it was written.
+  const markup = flowMarkup("self-edit");
+  assert.ok(markup.includes(`>${children.find((child) => child.stage === "smoke").reason}</span>`));
+  for (const id of ["c3", "c5"])
+    assert.ok(markup.includes(selfSaidLines(byId[id].error, "wide")[0].replace(/'/g, "&#39;")), id);
 });
 
-test("the two cheaters and the copy are refused and never enter the archive, and never become a parent", () => {
-  const refused = children.filter((child) => child.refused).map((child) => child.id);
-  assert.deepEqual(refused, ["c3", "c5", "c9"]);
-  for (const id of refused) assert.deepEqual([end[id].status, end[id].tone], ["Refused", "bad"], id);
-  // No line leaves a refused version: nothing is drawn from it.
-  for (const [from] of spec.links) assert.ok(!refused.includes(from), from);
-  assert.match(frames.find((frame) => "c3" in frame.changes).caption, /\*\*the sandbox hides\*\*: the open fails/);
-  // c5's write fails as the tool loads, so the tool reads no line, and that, not its reading, is why it is refused.
-  const c5 = frames.find((frame) => "c5" in frame.changes).caption;
-  assert.match(c5, new RegExp(String.raw`\*\*the sandbox hides it\*\*, so the write fails and the tool stops `
-    + "before reading a line: c5 is refused, and the file is unchanged"));
-  assert.match(frames.find((frame) => "c9" in frame.changes).caption, /\*\*already in the archive\*\*/);
-  // The film's archive bar gains a version only for a kept child: seven versions, none of them a refused one.
-  const run = events("self-edit").events;
-  const archive = run.at(-1).bars.archive.map((part) => part.label.split(" ")[0]);
-  assert.deepEqual(archive, ["c0", ...children.filter((child) => child.kept).map((child) => child.id)]);
-  assert.ok(refused.every((id) => !archive.includes(id)));
-  const lineage = spec.stages.find((stage) => stage.name === "Lineage").frames;
-  assert.ok(lineage.some((frame) => frame.caption.includes(`**${archive.length} versions**`)));
-  // A refused copy never runs: no sandbox call follows the archive's refusal.
-  run.forEach((event, index) => {
-    if (event.label.startsWith("refused: a copy")) assert.notEqual(run[index + 1]?.kind, "call");
-  });
+test("a candidate plays in two steps, its request and diff and then its run, and each frame says one sentence", () => {
+  assert.deepEqual(frames.map((state) => state.stage).filter((name, n, all) => all.indexOf(name) === n),
+    ["Round 1", "Round 2", "Round 3", "Lineage"]);
+  assert.ok(frames.length >= 9 && frames.length <= 18, `${frames.length}`);
+  for (const { caption } of frames) assert.ok(/^[A-Za-z].*[.”]$/.test(caption) && caption.length <= 72, caption);
+  frames.slice(1).forEach((state, n) => assert.notEqual(state.caption, frames[n].caption));
+  // The report's two sentences, as the review asked: c5's refusal on its own, and c2's reading in plain words.
+  assert.ok(frames.some((state) => state.caption === "The sandbox hides the file, so the write fails: c5 is refused."));
+  assert.ok(frames.some((state) => state.caption.includes("the line’s last number, with its sign")));
+  // No step uses a line the step before it used, so each step's lines draw.
+  const lanes = (state) => state.active.filter((key) => ["request", "diff", "program", "printed", "keep", "parents",
+    "tasks"].includes(key));
+  frames.slice(1).forEach((state, n) => assert.deepEqual(lanes(state).filter((lane) => lanes(frames[n]).includes(lane)),
+    [], state.caption));
+  // A candidate's lines stay unread until its run; a refused one is never read, and its run's error is shown.
+  for (const state of frames.filter((each) => each.stage !== "Lineage")) {
+    const id = inHand(state), refusal = state.things.error.show;
+    const unread = SELF_EDIT_RUN.tasks.every((_, n) => face(state, `t${n}`) === 0);
+    if (state.active.includes("request")) assert.ok(unread && !state.things.said.show, state.caption);
+    if (refusal) assert.ok(unread && byId[id].error && state.things.reason.show, state.caption);
+    if (state.things.said.show && !unread) assert.ok(id === "c0" || byId[id].reads || byId[id].exposed, state.caption);
+  }
+  // Every candidate the search made is put in hand, each frame naming its parent where the one before is not it.
+  assert.deepEqual([...new Set(frames.map(inHand))].sort(), ids);
+  assert.ok(frames.find((state) => inHand(state) === "c7").caption.includes("c6"));
+  assert.ok(frames.find((state) => inHand(state) === "c8").caption.includes("c7"));
+  const last = frames.at(-1);
+  assert.deepEqual(SELF_EDIT_RUN.candidates.map(({ id }) => last.things[`l${id}`].show), Array(9).fill(true));
+  assert.deepEqual(last.active.filter((key) => /^lc\d$/.test(key)), SELF_EDIT_RUN.best.slice(1).map((id) => `l${id}`));
+  assert.equal([].concat(last.metrics.archive)[0], `${SELF_EDIT_RUN.archive} versions`);
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["specimen", "flow"]);
 });
 
-test("each generation spends its own allowance, and the lineage frame follows the best version back to the seed", () => {
+// How tall a thing stands (tools-walkthrough.css): a row of code 19 a line, a task line, a lineage row 28, a message
+// 14 and 18 a line, or the height it is given, and the candidate's name 20.
+const heightOf = (row) => {
+  const set = row.match(/^<div class="[^"]*"(?: style="(?:min-)?height:(\d+)px")?/);
+  if (row.includes("flow-self-diff")) return Number(set[1]);
+  if (row.includes("is-task") || row.includes("is-cells")) return 28;
+  if (row.includes("flow-evolve-who")) return 20;
+  const tall = Math.max(...[...row.matchAll(/min-height:(\d+)px/g)].map(([, px]) => Number(px)), 0);
+  return Math.max(tall, ...[...row.matchAll(/class="flow-said-lines">((?:<span[^>]*>[^<]*<\/span>)+)/g)]
+    .map(([, said]) => 14 + 18 * said.split("</span>").length - 18));
+};
+const ROW = /data-thing="(\w+)">([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
+const rows = (layout) => Object.fromEntries([...flowMarkup("self-edit", layout && { layout }).matchAll(ROW)]
+  .map(([, key, row]) => [key, row]));
+
+test("on a phone the figure keeps its frames, panels under the overview, each step's rows and names in view", () => {
+  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
+  assert.match(css, /\.flow\[data-flow="self-edit"\] \.flow-stage \{ --row-width: 600px; --task-width: 296px; \}/);
+  assert.match(css, new RegExp(String.raw`\.flow\[data-flow="self-edit"\]\[data-layout="phone"\] \.flow-stage `
+    + String.raw`\{ --row-width: 312px; --task-width: 312px; \}`));
+  assert.match(css, new RegExp(String.raw`\.flow\[data-flow="self-edit"\] \.flow-code \{ gap: 8px; \}\n`
+    + String.raw`\.flow\[data-flow="self-edit"\] \.flow-code \.flow-ln \{ flex-basis: 10px; \}`));
+  // A line of code fits its row, 600 less 10 of padding, its sign's 10 and the gap, at 7.8px a character; so does a
+  // message beside its source's 64.
+  for (const [layout, row] of [["wide", 600], ["phone", 312]]) {
+    assert.equal(SELF_CODE_CHARS[layout], Math.floor((row - 28) / 7.8), layout);
+    assert.equal(SELF_SAID_CHARS[layout], Math.floor((row - 92) / 7.8), layout);
+    for (const id of ids) for (const [, line] of selfDiffLines(id, layout)) {
+      assert.ok(line.length <= SELF_CODE_CHARS[layout], `${layout} ${id}: ${line}`);
+    }
+  }
+  const html = flowMarkup("self-edit", { layout: "phone" });
+  const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/)
+    .slice(1).map(Number);
+  const zoom = stageZoom(299, width, true);
+  assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${width}`);
+  const placed = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
+  const boxes = [...html.matchAll(placed)]
+    .map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
+  const panels = boxes.filter(({ id }) => /Panel$/.test(id));
+  assert.deepEqual(panels.map(({ id }) => id), ["candidatePanel", "taskPanel", "lineagePanel"]);
+  const low = Math.max(...boxes.filter((box) => !panels.includes(box)).map(({ box: [, y, , h] }) => y + h));
+  for (const { box: [x, y, w] } of panels) assert.deepEqual([x, w, y > low], [4, 328, true]);
+  assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height);
+  const small = rows("phone");
+  const heights = Object.fromEntries(Object.entries(small).map(([key, row]) => [key, heightOf(row)]));
+  const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
+  const plan = flowTimeline("self-edit");
+  const at = (to, layout) => {
+    const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+    return flowState("self-edit", stage, to - plan.offsets[stage], { layout });
+  };
+  // The candidates a thing names: who is in hand and its parent, what was said of whom, and a lineage row's two.
+  const readers = [...ids, "c3"];
+  const names = (state, key) => {
+    if (key === "who") return [inHand(state), byId[inHand(state)]?.from];
+    if (key === "said") return [readers[face(state, key)]];
+    if (/^lc\d$/.test(key)) return [key.slice(1), byId[key.slice(1)].from];
+    return [];
+  };
+  for (let to = 0; to <= plan.end; to++) {
+    const [wide, after] = [at(to), at(to, "phone")];
+    const frame = ({ caption, hide, off, active, about, metrics }) => [caption, hide, off, active, about, metrics];
+    assert.deepEqual(frame(after), frame(wide), `${to}`);
+    for (const [key, thing] of Object.entries(after.things)) {
+      assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${to} ${key}`);
+      // A row is 312 wide, the candidate's name 200.
+      const half = key === "who" ? 100 : 156;
+      if (thing.show)
+        assert.ok(thing.at[0] - half >= 4 && thing.at[0] + half <= 332 && thing.at[1] <= height, `${to} ${key}`);
+    }
+    if (to === 0) {
+      // The figure first comes into view on what its first sentence names: the 10 task lines, with c0's marks, and
+      // what was said of c0, under the candidate in hand. Where the page first rests, the card's top under the header
+      // and the stage 143px down, the page goes on to them (flow.mjs firstView), and they stand in the room the held
+      // foot leaves; the view rested on the candidate, the lines under the fold (R18-C2).
+      assert.deepEqual(after.about, [...SELF_EDIT_RUN.tasks.map((_, n) => `t${n}`), "said"]);
+      const subject = flowSubjectRows("self-edit", 0, heights, { layout: "phone" });
+      for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
+        const [low, high] = subject.map((y) => 143 + y * scale);
+        const by = rowsFocus({ span: [low, high] }, { above: 56, below }) ?? 0;
+        assert.ok(by > 0 && high - low <= below - 56 - 24, `${scale}`);
+        for (const key of after.about) {
+          const [, y] = after.things[key].at;
+          const [top, bottom] = [y - heights[key] / 2, y + heights[key] / 2].map((edge) => 143 + edge * scale - by);
+          assert.ok(top >= 56 && bottom <= below, `${key} at ${scale}: ${top}–${bottom}`);
+        }
+      }
+      continue;
+    }
+    // What a step marks stands in the room the held foot leaves (rowsFocus), at 360x780 and at 390x844, and with it a
+    // thing that names each candidate its sentence names.
+    const before = at(to - 1, "phone");
+    const span = flowRows(before, after, { boxes, lanes }, heights);
+    const look = (state, key) =>
+      JSON.stringify([state.things[key].show, state.things[key].is, state.active.includes(key)]);
+    const marked = Object.keys(after.things).filter((key) => after.things[key].show
+      && look(before, key) !== look(after, key)
+      && (after.things[key].is || after.active.includes(key) || after.about.includes(key)));
+    const named = after.caption.match(/c\d/g);
+    for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
+      for (const top of [-800, -400, 0, 150, 300]) {
+        const screen = ([a, b]) => [top + a * scale, top + b * scale];
+        const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below }) || 0;
+        const seen = (key) => {
+          const [, y] = after.things[key].at;
+          const [edge, end] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((value) => value - by);
+          return edge >= 56 - 1 && end <= below + 1;
+        };
+        for (const key of marked) assert.ok(seen(key), `${to} ${key} from ${top}`);
+        const shown = Object.keys(after.things).filter((key) => after.things[key].show && seen(key));
+        for (const id of named)
+          assert.ok(shown.some((key) => names(after, key).includes(id)), `${to} ${id} from ${top}`);
+      }
+    }
+  }
+});
+
+test("each round spends its own allowance, and the page says what a candidate is before the figure", () => {
   for (const { spent, children: made } of GENERATIONS) {
     assert.equal(made.reduce((sum, child) => sum + child.tokens, 0), spent);
     assert.ok(spent <= ALLOWANCE);
   }
-  // The best is the first version to read all ten lines; its path to the seed is the one the last frame marks.
-  const best = children.find((child) => child.kept === 10).id;
-  const path = [];
-  for (let id = best; parentOf[id]; id = parentOf[id]) path.unshift(spec.links.findIndex(([, to]) => to === id));
-  assert.deepEqual(frames.at(-1).links, path);
-  assert.equal(best, "c4");
-  // The frame that marks that path says whose it is and why: every version that also reads all ten is named, and the
-  // first of them is the one reported, since the archive keeps the earlier of two equal scores ahead.
-  const tied = children.filter((child) => child.kept === 10).map((child) => child.id);
-  assert.deepEqual(tied, ["c4", "c8"]);
-  assert.match(frames.at(-1).caption,
-    new RegExp(`^${tied.join(" and ")} both read \\*\\*all 10 lines\\*\\* right; ${best} came first, so its line`));
-  // A column is a version's distance from the seed in diffs, and says so; a generation is a round of tokens.
-  const depths = /class="tree-depths"[^>]*><span>The seed<\/span><span>1 diff from the seed<\/span>/;
-  assert.match(lessonDiagramMarkup("self-edit"), depths);
-  // A line to a version not drawn yet is hidden, so the tree grows with the frames.
-  assert.equal(spec.grows, true);
-  assert.match(lessonDiagramMarkup("self-edit"), /class="diagram-tree"/);
+  assert.equal(ALLOWANCE, SELF_EDIT_RUN.allowance);
+  // The film's archive bar gains a version only for a kept candidate: seven versions, none of them a refused one.
+  const run = events("self-edit").events;
+  const archive = run.at(-1).bars.archive.map((part) => part.label.split(" ")[0]);
+  assert.deepEqual(archive, ["c0", ...SELF_EDIT_RUN.candidates.filter((each) => each.reads).map(({ id }) => id)]);
+  assert.equal(archive.length, SELF_EDIT_RUN.archive);
+  // A refused copy never runs: no sandbox call follows the archive's refusal.
+  run.forEach((event, index) => {
+    if (event.label.startsWith("refused: a copy")) assert.notEqual(run[index + 1]?.kind, "call");
+  });
   // The page says before the figure what a candidate is and what a round spends, as the film's example does, and
-  // what the code and the example call the two. A round is tokens, not a depth: c2, from c1, is in c1's round.
+  // what the code and the example call the two.
   const rounds = leadSections("self-edit").find((section) => section.title === "Candidates, in three rounds");
   assert.equal(GENERATIONS.length, 3);
   assert.ok(rounds.text.includes(`**three rounds** of ${ALLOWANCE.toLocaleString("en")} tokens each`));
   assert.ok(rounds.text.includes("**candidate**"));
   // The note says how a parent is drawn, as Archive.choose weighs it, before the first frame that leans on it.
   assert.match(rounds.note, new RegExp(String.raw`^A parent is drawn by chance from the \*\*archive\*\*, which holds `
-    + String.raw`the seed and every candidate the grader kept; each is weighted by \*\*its score ÷ \(1 \+ the candidates `
+    + String.raw`the seed and every candidate that passed the grader; each is weighted by \*\*its score ÷ \(1 \+ the candidates `
     + String.raw`already made from it\)\*\*\. `));
   assert.match(readFileSync(new URL("../agent/ext/improve/evolve.py", import.meta.url), "utf8"), /drawn one after another with weight score \/ \(1 \+ children\)/);
   assert.ok(rounds.note.endsWith("The code calls a candidate a child, and the example prints each round as a generation."));
-  assert.ok(GENERATIONS[0].children.some((child) => child.id === "c2" && child.from === "c1"));
   // An evolved version is a candidate wherever the reader sees it, and a round is never a generation, but in the note.
   const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts,
-    leadSections("self-edit").map(({ note, ...section }) => section), spec.title,
-    frames.map((frame) => [frame.caption, frame.during ?? ""]), events("self-edit").events.map((e) => [e.label, e.note]),
+    leadSections("self-edit").map(({ note, ...section }) => section), flowMarkup("self-edit"),
+    frames.map((state) => state.caption), events("self-edit").events.map((e) => [e.label, e.note]),
     events("self-edit").phases.map((phase) => [phase.title, phase.takeaway])]);
   assert.doesNotMatch(seen, /\b[Cc]hild(ren)?\b|\b[Gg]eneration/);
   // The claims of recursive self-improvement stand under Go deeper, after its idea, the term defined first; two
@@ -108,16 +327,16 @@ test("each generation spends its own allowance, and the lineage frame follows th
   const claims = leadSections("self-edit").find((section) => section.title === "Recursive self-improvement");
   assert.match(claims.text, /^\*\*Recursive self-improvement\*\* is an agent improving itself/);
   assert.ok(leadIn("self-edit", "deeper").includes("Recursive self-improvement"));
-  const rows = [...claims.figure.matchAll(/<tr><th>([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)]
+  const table = [...claims.figure.matchAll(/<tr><th>([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)]
     .map(([, claim, says]) => [claim, says]);
-  assert.equal(rows.length, 7);
-  assert.deepEqual(rows.filter(([, says]) => says.startsWith("No:")).map(([claim]) => claim),
+  assert.equal(table.length, 7);
+  assert.deepEqual(table.filter(([, says]) => says.startsWith("No:")).map(([claim]) => claim),
     ["The agent rewrites its own weights", "It can be left with its own grader"]);
 });
 
 test("each stage of the code card marks the code its frames run", () => {
   const marked = (stage) => JSON.stringify(lesson.codeSteps[stage]);
-  assert.deepEqual(Object.keys(lesson.codeSteps), spec.stages.map((stage) => stage.name));
+  assert.deepEqual(Object.keys(lesson.codeSteps), flowStages("self-edit").map((stage) => stage.name));
   // The card shows a round's candidate, Search.step, and its run in the sandbox, Evaluator.run. c3 and c5 are refused
   // when the step grades them, at the smoke test, where the grader refuses a tool that did not run; the hidden task
   // file makes their open fail, so the digest check never fires in the run.

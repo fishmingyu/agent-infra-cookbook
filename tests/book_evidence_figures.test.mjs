@@ -1,6 +1,7 @@
 // The flow figures of Evaluation, Outcomes, Shared budget, Skills from experience and Workspace layers draw what
 // their examples run and keep: each test runs the example offline and compares the figure's rows, lines and numbers
 // with what it prints, and the phone layouts keep the wide frames, each step's rows in the room a phone leaves.
+// Optimize the Prompt's figure is drawn the same way; tests/book_optimize.test.mjs compares its rows.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -17,7 +18,7 @@ const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = (id) => course.lessons.find((item) => item.id === id);
-const FIGURES = ["eval", "trajectory", "budget", "experience", "layers"];
+const FIGURES = ["eval", "trajectory", "budget", "experience", "layers", "optimize"];
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
 function python(args) {
@@ -141,11 +142,36 @@ print(json.dumps({"messages": trial.messages, "audit": trial.audit, "environment
   const run = frames("trajectory");
   const answered = run.filter((state) => state.stage === "Answer").at(-1);
   assert.deepEqual([answered.metrics.answer, answered.metrics.outcome[0]], [["passed", "ok"], "—"]);
+  // The answer check leaves failed_checks empty, and the grader adds its failed check to that list: the record's row
+  // shows [] when the answer passes and the grader's check once it runs, in one place.
+  const evals = read("agent/ext/evaluation/evals.py");
+  assert.ok(evals.indexOf("record.failed_checks = check_answer(") < evals.indexOf("record.failed_checks.extend(grade(record))"));
+  assert.deepEqual([words(row.checks0), answered.things.checks0.show, answered.things.checks.show],
+    [`failed_checks ${OUTCOME_RECORD.passed}`, true, false]);
+  assert.deepEqual(answered.things.checks0.at, run.at(-1).things.checks.at);
   const end = run.at(-1);
   assert.deepEqual([end.metrics.outcome, end.metrics.trial], [["failed", "bad"], [OUTCOME_RECORD.cause, "bad"]]);
   // The record names its cause: the failed call's error, read from the audit, as failure_cause reads it.
   assert.ok(end.things.e.is === "is-stopped" && end.things.audit.is === "is-stopped");
   assert.match(read("agent/ext/evaluation/evals.py"), /if entry\.get\("kind"\) == "tool_execution" and entry\.get\("failed"\)/);
+  // observe reads the folder into the record, and grade reads only the record's environment: in the figure the folder's
+  // line ends in the Evaluation, and the grader is given the trial and sends its checks back.
+  const example = read("examples/24_trajectory.py");
+  assert.ok(example.includes("observe=lambda: dict(folder),")
+    && example.includes("grade=lambda trial: [] if 'reports/q3.md' in trial.environment['files']"));
+  for (const layout of [undefined, "phone"]) {
+    const markup = flowMarkup("trajectory", layout && { layout });
+    const part = /data-part="evaluation"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/;
+    const [ex, ey, ew, eh] = markup.match(part).slice(1).map(Number);
+    const [x, y] = markup.match(/data-edge="observe"\s+d="[^"]*?H(\d+)V(\d+)"/).slice(1).map(Number);
+    assert.ok(x > ex && x < ex + ew && y === ey + eh, `${layout}: the folder's line ends in the Evaluation`);
+  }
+  const observed = run.find((state) => state.things.env.show);
+  assert.ok(observed.active.includes("observe") && observed.active.includes("evaluation"));
+  assert.ok(!observed.active.includes("grader"), observed.caption);
+  const graded = run.find((state) => state.things.checks.show);
+  assert.deepEqual(graded.active.filter((key) => ["trial", "grade"].includes(key)), ["trial", "grade"]);
+  assert.match(graded.caption, /^The grader sees no reports\/q3\.md in environment/);
 });
 
 test("Shared budget's figure draws the example's ledger as one bar, and its rows as the ledger keeps them", (t) => {
@@ -177,9 +203,15 @@ test("Shared budget's figure draws the example's ledger as one bar, and its rows
     assert.equal(words(row[key]), `${used} spent ${held} held${uncertain ? ", uncertain" : ""} `
       + `${BUDGET_RUN.limit - used - held} available`, key);
   }
-  // In about 15 frames, a bar for each change, and the figure stands where the film would, before both tables.
+  // In about 16 frames, a bar for each change, and the figure stands after both tables, which name what it plays.
   const run = frames("budget");
-  assert.equal(run.length, 15);
+  assert.equal(run.length, 16);
+  // The host's report has a frame of its own, about the Host, which a phone shows a screen over the row (R20); the
+  // ledger settles the row in the next.
+  const told = run.findIndex((state) => state.about.includes("host"));
+  assert.match(run[told].caption, /^The host reports the stream’s cost from the provider’s records: 40\.$/);
+  assert.ok(run[told].active.includes("hUsage") && run[told].things.s4u.show && run[told].things.x2.show);
+  assert.ok(run[told + 1].things.s4s.show && run[told + 1].things.n4.show && !run[told + 1].things.x2.show);
   const shown = run.map((state) => Object.keys(BUDGET_RUN.bars).filter((key) => state.things[key].show));
   assert.ok(shown.every((keys) => keys.length === 1));
   assert.deepEqual([...new Set(shown.flat())], Object.keys(BUDGET_RUN.bars));
@@ -187,8 +219,10 @@ test("Shared budget's figure draws the example's ledger as one bar, and its rows
   const refused = run.find((state) => state.things.x1.show);
   assert.ok(refused.things.b3.show && !refused.things.r3.show);
   assert.ok(!lesson("budget").resources);
-  assert.equal(leadIn("budget", "before"), "");
-  assert.ok(leadIn("budget", "after").includes("One run’s budget") && leadIn("budget", "after").includes("One allowance"));
+  assert.equal(leadIn("budget", "after"), "");
+  const before = leadIn("budget", "before");
+  assert.ok(before.indexOf("One run’s budget") >= 0 && before.indexOf("One allowance") > before.indexOf("One run’s budget"));
+  assert.ok(before.includes("the host, the process that starts the runs"));
 });
 
 test("Skills from experience's figure magnifies the drafts' SKILL.md lines as the example writes and grades them", (t) => {
@@ -228,6 +262,11 @@ print(json.dumps([draft("reports/july.md"), draft("reports/july-meals.md")]))`;
   // Approval is asked only after the replays; the refused draft is never asked about and stays in staging.
   const asked = run.findIndex((state) => state.active.includes("ask"));
   assert.ok(asked > run.findIndex((state) => state.things.r2.show));
+  // The ask shows as the example's line without its answer, which joins it when the reviewer approves, in its place.
+  assert.equal(`${DRAFT_PRINTS.r3a}: approved`, DRAFT_PRINTS.r3);
+  assert.ok(run[asked].things.r3a.show && !run[asked].things.r3.show);
+  assert.ok(!run[asked + 1].things.r3a.show && run[asked + 1].things.r3.show);
+  assert.deepEqual(run[asked].things.r3a.at, run[asked + 1].things.r3.at);
   assert.ok(!run.slice(run.findIndex((state) => state.things.h2.show)).some((state) => state.active.includes("ask")));
   const end = run.at(-1);
   assert.deepEqual([end.metrics.staging[0], end.metrics.catalog[0]], ["meals-total", "monthly-report"]);
@@ -237,7 +276,7 @@ print(json.dumps([draft("reports/july.md"), draft("reports/july-meals.md")]))`;
   assert.ok(!lesson("experience").resources.some((block) => block.kind === "specimen"));
 });
 
-test("Workspace layers' figure steps one edit, two layers, with the workspace's real lines", (t) => {
+test("Workspace layers' figure steps a bad edit discarded and a good one committed, with the example's lines", (t) => {
   const out = python(["-m", "examples.59_workspace_layers"]);
   if (out === null) return t.skip("python3 is not installed");
   const listed = [...out.split("run 1")[1].split("[tool] edit_file")[0].matchAll(/^\s+(?:-> )?(\d)\t(.*)$/gm)]
@@ -257,6 +296,30 @@ test("Workspace layers' figure steps one edit, two layers, with the workspace's 
   assert.equal(run[committed].stage, "Commit");
   assert.ok(run.slice(0, committed).every((state) => state.things.w5.show && state.metrics.workspace[0] === "total,,695"));
   for (const stage of ["Discard", "Commit"]) assert.ok(run.filter((state) => state.stage === stage).at(-1).things.none.show);
+  // What each run is asked and what the model answers stand in a panel, as the example prints them; the second run's
+  // task replaces the first's, since each run starts a new conversation (R17-C1: no message was on screen).
+  const asked = [...out.matchAll(/^you: (.*)$/gm)].map(([, text]) => text);
+  const answered = [...out.matchAll(/^answer: (.*)$/gm)].map(([, text]) => text);
+  assert.deepEqual([asked, answered], [LAYERS_RUN.tasks, LAYERS_RUN.answers]);
+  assert.deepEqual(["t1", "a1", "t2", "a2"].map((key) => words(row[key])),
+    [`user ${asked[0]}`, `assistant ${answered[0]}`, `user ${asked[1]}`, `assistant ${answered[1]}`]);
+  for (const [n, key] of [[0, "a1"], [1, "a2"]]) {
+    const shown = run.findIndex((state) => state.things[key].show);
+    assert.ok(run[shown].caption.startsWith("The model answers that"), key);
+    assert.ok(run[shown].things[`t${n + 1}`].show && !run[shown].things[`t${2 - n}`].show, key);
+  }
+  // The first edit deletes Lena's row: the copy shows it where it stood, struck through, and it alone is marked.
+  const edited = run.find((state) => state.caption.startsWith("edit_file deletes"));
+  assert.equal(words(row.ug), "- Lena,travel,310");
+  assert.ok(row.ug.includes('class="flow-code is-del is-struck"'));
+  assert.deepEqual(Object.entries(edited.things).filter(([, thing]) => thing.show && thing.is).map(([key]) => key),
+    ["ug"]);
+  const copy = ["uf", "u1", "ug", "u2", "u3", "u4"].map((key) => edited.things[key].at[1]);
+  assert.deepEqual(copy, [...copy].sort((a, b) => a - b));
+  assert.deepEqual(["u1", "u2", "u3", "u4"].map((key) => words(row[key])),
+    LAYERS_RUN.first.map((line, n) => `${n + 1} ${line}`));
+  assert.match(read("book/learn/tools-walkthrough.css"),
+    /\.flow\[data-flow="layers"\] \.flow-code\.is-struck > span:last-child \{ text-decoration: line-through; \}/);
   assert.ok(!lesson("layers").resources.some((block) => block.kind === "specimen"));
   assert.ok(!leadIn("layers", "before").includes("sf-doc"));
 });
@@ -273,7 +336,7 @@ const heightOf = (row, phone) => {
   if (row.startsWith('<div class="flow-diff">')) return 19 * (row.match(/class="flow-code/g) ?? []).length;
   if (row.startsWith('<div class="flow-code is-file is-two"')) return 38;
   if (row.startsWith('<div class="flow-code is-file"')) return 19;
-  const code = row.match(/^<div class="flow-code" style="height:(\d+)px"/);
+  const code = row.match(/^<div class="flow-code(?: is-del is-struck)?" style="height:(\d+)px"/);
   if (code) return Number(code[1]);
   if (row.startsWith('<div class="flow-budget')) return phone ? 88 : 52;
   if (row.includes("is-empty")) return 32;
@@ -284,8 +347,12 @@ const heightOf = (row, phone) => {
 test("on a phone each figure keeps its frames, its panels under its overview, and each step's rows in view", () => {
   const css = read("book/learn/tools-walkthrough.css");
   assert.match(css, /\[data-flow="layers"\]\)\[data-layout="phone"\] \.flow-stage \{ --row-width: 292px; \}/);
+  // A draft's name stands over its tag in two rows of 19 with no gap between, its 38 in all, so the tag never
+  // stands on the draft's first line (the flex row's gap, carried into the grid, once pushed it there).
+  assert.match(css, /\.flow-code\.is-file\.is-two \{\n {2}display: grid; grid-template-columns: 18px 1fr; grid-template-rows: 19px 19px; gap: 0 10px; height: 38px;\n\}/);
   for (const id of FIGURES) {
     const html = flowMarkup(id, { layout: "phone" });
+    const metrics = [...html.matchAll(/data-metric="([^"]+)"/g)].map(([, key]) => key);
     const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1).map(Number);
     const zoom = stageZoom(299, width, true);
     assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${id}: ${width}`);
@@ -341,15 +408,35 @@ test("on a phone each figure keeps its frames, its panels under its overview, an
       const marked = Object.keys(after.things).filter((key) => after.things[key].show
         && look(before, key) !== look(after, key)
         && (after.things[key].is || after.active.includes(key) || after.about.includes(key)));
+      // A tile the frame names in `about`, as optimize's prompt kept, stands over the stage in rows of two, each 55
+      // high and 8 apart, the last 12 over the stage's top, as the page lays them at 360 and at 390; the page keeps it
+      // in the room with what the frame changes (flow.mjs `followRows`), and it stands there.
+      const named = after.about.filter((key) => metrics.includes(key) && !(key in after.things));
+      const rowsOver = Math.ceil(metrics.length / 2);
+      const tileAt = (key) => -12 - (rowsOver - Math.floor(metrics.indexOf(key) / 2)) * 63 + 8;
+      const extent = (list) => (list.length ? [Math.min(...list.map(([a]) => a)), Math.max(...list.map(([, b]) => b))]
+        : null);
       for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
-          const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-            marks: span.marks && screen(span.marks) }, { above: 56, below });
+          const tiles = named.map((key) => [top + tileAt(key), top + tileAt(key) + 55]);
+          const own = (box) => [...box ? [screen(box)] : [], ...tiles];
+          const by = (span || tiles.length) && rowsFocus({ span: extent(own(span?.span)),
+            end: span?.end && extent(own(span.end)), adds: extent(own(span?.adds)), marks: extent(own(span?.marks)) },
+          { above: 56, below });
+          for (const [n, [lowEdge, high]] of tiles.entries()) {
+            const [from, to] = [lowEdge - (by ?? 0), high - (by ?? 0)];
+            assert.ok(from >= 56 - 1 && to <= below + 1, `${id} ${to} ${named[n]} tile from ${top}: ${from}–${to}`);
+          }
           for (const key of marked) {
             const [, y] = after.things[key].at;
             const [lowEdge, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
             assert.ok(lowEdge >= 56 - 1 && high <= below + 1, `${id} ${to} ${key} from ${top}: ${lowEdge}–${high}`);
+          }
+          // A part the frame names in `about`, as the Host that reports the stream's cost, stands there too (R20).
+          for (const { id: part, box: [, y, , h] } of boxes.filter(({ id: part }) => after.about.includes(part))) {
+            const [lowEdge, high] = screen([y, y + h]).map((edge) => edge - (by ?? 0));
+            assert.ok(lowEdge >= 56 - 1 && high <= below + 1, `${id} ${to} ${part} from ${top}: ${lowEdge}–${high}`);
           }
         }
       }

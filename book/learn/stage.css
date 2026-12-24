@@ -31,7 +31,7 @@
 }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage); }
 .flow-transport [data-tw="play"] {
-  min-width: 72px; height: 40px; min-height: 0; padding: 0 16px; border-radius: 8px; box-shadow: var(--shadow-xs);
+  min-width: 72px; height: 40px; min-height: 0; padding: 0 16px; border-radius: 8px;
   font: 600 var(--text-sm) / 1 var(--sans);
 }
 /* Play, Pause and Replay stand in one cell, the words not said unseen, so the button is as wide as the widest of
@@ -141,14 +141,16 @@
 /* Controls: a pill for a button with words, a circle for one with an icon, on a soft fill or the accent. */
 .button { border-radius: var(--radius-pill); }
 .secondary { background: var(--stage); border-color: transparent; }
-.secondary:hover:not(:disabled) { background: var(--stage-edge); }
+.secondary:hover:not(:disabled) { background: var(--stage-hover); }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]), .flow-transport [data-tw="play"],
 :is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls .button {
   border-radius: var(--radius-pill);
 }
 /* A step is not the one action, so it stands on the soft fill at rest, as every such button does, and darkens on hover. */
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]) { background: var(--stage); }
-.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage-edge); }
+.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) {
+  background: var(--stage-hover);
+}
 .icon-button, .lesson-step { border-radius: var(--radius-pill); }
 .lesson-step { border-color: var(--line); }
 /* A track of settings is a pill, and so is the setting raised on it. */
@@ -156,7 +158,7 @@
 .tw-stages { border-radius: 14px; }
 .tw-stages button { border-radius: 11px; }
 .rq-plain-button { border-radius: var(--radius-pill); background: var(--stage); }
-.rq-plain-button:hover { background: var(--stage-edge); }
+.rq-plain-button:hover { background: var(--stage-hover); }
 /* A field takes focus with a soft ring in the accent, not the browser's outline. */
 :is(.rq-config input:not([type=checkbox]), .rq-config select, .rq-config textarea):focus-visible {
   outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
@@ -165,5 +167,5 @@
 svg.icon { stroke-width: 1.9; }
 /* The code card's own controls: Copy is a pill on the soft fill, and a snippet's box takes the card's rounder corner. */
 .code-copy { border-color: transparent; border-radius: var(--radius-pill); background: var(--stage); }
-.code-copy:hover { background: var(--stage-edge); }
-.code-block { border-radius: 12px; }
+.code-copy:hover { background: var(--stage-hover); }
+:is(.code-box, .code-block) { border-radius: 12px; }

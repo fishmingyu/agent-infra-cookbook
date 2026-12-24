@@ -233,3 +233,21 @@ test("Anthropic's numbers are marked as Anthropic's and linked, and the reductio
   const retrieval = course.lessons.find((item) => item.id === "retrieval");
   assert.ok(retrieval.concepts.some((concept) => plain(concept.text).includes("200,000 tokens")));
 });
+
+test("before the demo the page gives a passage's context as the example's model wrote it, and where the index sits",
+  () => {
+  // The line a model writes for "It must be filed within 30 days.", the passage no index finds without it, quoted
+  // from the example's CONTEXTS, so Contextual is a picture before its tab plays.
+  const source = read("examples/58_search_index.py");
+  const written = source.match(/"It must be filed within 30 days\.":\s*"([^"]+)"/)[1];
+  const before = leadIn("indexes", "before");
+  assert.ok(before.includes(`<strong>Contextual</strong> merges them too`) && before.includes(`“${written}”`));
+  // The index stands where the runtime has it: the model's search_knowledge call goes from the Loop through Tools to
+  // Knowledge, whose search ranks its passages with a BM25 index (Knowledge.search builds one each time).
+  const sits = leadSections("indexes").find((section) => section.title === "Where the index sits");
+  for (const name of ["Loop", "Tools", "Knowledge", "BM25 index"])
+    assert.ok(sits.figure.includes(`${name}</span>`), name);
+  assert.ok(sits.text.includes("**search_knowledge**") && sits.text.includes("**BM25**"));
+  assert.match(read("agent/ext/memory/retrieval.py"), /index = BM25Index\(/);
+  assert.ok(before.indexOf("Contextual</strong> merges") < before.indexOf("Where the index sits"));
+});
