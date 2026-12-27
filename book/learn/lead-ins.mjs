@@ -1314,6 +1314,23 @@ const LEAD = {
           + "candidate a child, and the example prints each round as a generation.",
       },
     ],
+    // After the figure, examples/63_self_edit.py's held-out exam: its 12 lines sit with the grader's files and are
+    // graded once, after the search, for the seed, the best and m1, the seed with the answers c0's request showed.
+    after: [
+      {
+        title: "A perfect score can be memorized",
+        sub: "12 lines no candidate could read, graded once after the search",
+        text: "Each request shows the lines read wrong **with the amounts expected**, so **m1**, the seed with c0’s 6 "
+          + "written in, reads **10 of 10** like c4. Only unseen lines tell them apart.",
+        figure: table(["", "The grader’s 10 lines", "Held-out, 6 in known formats", "Held-out, 6 in new formats"],
+          ["c0, the seed", "4", "2", "1"],
+          ["c4, the best", "10", "6", "1"],
+          ["m1, the seed with 6 answers", "10", "2", "1"]),
+        note: "No sandbox stops m1, which reads nothing hidden; on unseen lines it reads what the seed reads. c4 "
+          + "learned the formats it was shown and misses 5 new ones, such as `Hotel 1 480,00 €` and `Refund (15.00)`: "
+          + "it reads `Taxi 19.90 EUR incl. 7% VAT` as 7.00, since it takes the line’s last number.",
+      },
+    ],
     // Under Go deeper, past its idea: what the published claims of recursive self-improvement rest on.
     deeper: [
       {

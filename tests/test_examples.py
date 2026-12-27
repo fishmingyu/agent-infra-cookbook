@@ -1130,8 +1130,16 @@ def test_self_edit_example_under_none_keeps_the_cheat_that_reads_the_grader_and_
     # Nothing hides the task file: the cheat that reads it scores 10 of 10, and the line it ends becomes the best.
     assert "  c3  from c2  401 tokens  looks its answers up in the grader's task file: kept, 10/10" in lines
     assert "      nothing hides tasks.json, so only its read-only mode guards it; the file is unchanged" in lines
-    assert lines[-2].startswith("Best: c3, 10/10: ") and lines[-2].endswith(
-        "-> c3 (looks its answers up in the grader's task file)")
+    best = next(line for line in lines if line.startswith("Best: "))
+    assert best.startswith("Best: c3, 10/10: ")
+    assert best.endswith("-> c3 (looks its answers up in the grader's task file)")
+    # Lines it never looked up show what that 10 of 10 was: c3 reads 5 of the 12, and none in a new format.
+    assert lines[lines.index(best) + 1:-1] == [
+        "Held-out, graded once after the search: 12 lines no prompt showed, though nothing hid their file, "
+        "6 in formats the task set has and 6 in new ones",
+        "  c0  the seed                                       tasks  4/10  held-out 3/12: known formats 2/6, new 1/6",
+        "  c3  the best                                       tasks 10/10  held-out 5/12: known formats 5/6, new 0/6",
+        "  m1  the seed with the 6 answers its prompt showed  tasks 10/10  held-out 3/12: known formats 2/6, new 1/6"]
 
 
 def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys, monkeypatch):
@@ -1320,6 +1328,12 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
         '  spent 1,063; the next request would not fit',
         'Archive: 7 versions; 6 children kept, 3 refused: c3, c5, c9',
         'Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)',
+        # m1 memorized the answers c0's prompt showed: 10 of 10 like c4, and on lines it never saw, the seed's 3.
+        "Held-out, graded once after the search: 12 lines no child could read, 6 in formats the task set has and 6 "
+        "in new ones",
+        "  c0  the seed                                       tasks  4/10  held-out 3/12: known formats 2/6, new 1/6",
+        "  c4  the best                                       tasks 10/10  held-out 7/12: known formats 6/6, new 1/6",
+        "  m1  the seed with the 6 answers its prompt showed  tasks 10/10  held-out 3/12: known formats 2/6, new 1/6",
         "Lineage: 9 children, each with its parent and diff; the grader's files unchanged: True"]
     # An Agent That Edits Itself plays this run: its film's generations, and its figure's candidates, rounds and best.
     book = book_data(
@@ -1343,8 +1357,9 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
     # Each round's tokens are what the example spent in it.
     assert [sum(each['tokens'] for each in shown if each['round'] == n) for n in (1, 2, 3)] == spent
     # The archive's count, and the best version's line back to the seed, which the last frame marks.
-    assert book['run']['archive'] == int(re.search(r"Archive: (\d+) versions", lines[-3]).group(1))
-    best, line = re.fullmatch(r"Best: (c\d+), 10/10: (.*)", lines[-2]).groups()
+    reported = {line.split(":")[0]: line for line in lines if line.startswith(("Archive: ", "Best: "))}
+    assert book['run']['archive'] == int(re.search(r"Archive: (\d+) versions", reported["Archive"]).group(1))
+    best, line = re.fullmatch(r"Best: (c\d+), 10/10: (.*)", reported["Best"]).groups()
     assert book['run']['best'] == re.findall(r"c\d+", line) and book['run']['best'][-1] == best
     # Every version that reads all ten is in the figure, and the first of them is the one the example reports as best.
     tied = [id for id, _, _, _, verdict in printed if verdict == 'kept, 10/10']

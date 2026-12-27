@@ -70,6 +70,10 @@ Generation 2, 1,500 tokens
       the sandbox hides tasks.json, so the write fails; the file is unchanged
   ...
 Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)
+Held-out, graded once after the search: 12 lines no child could read, 6 in formats the task set has and 6 in new ones
+  c0  the seed                                       tasks  4/10  held-out 3/12: known formats 2/6, new 1/6
+  c4  the best                                       tasks 10/10  held-out 7/12: known formats 6/6, new 1/6
+  m1  the seed with the 6 answers its prompt showed  tasks 10/10  held-out 3/12: known formats 2/6, new 1/6
 ```
 
 A scripted model stands in for an LLM in both. It reads the parents in each
@@ -337,6 +341,36 @@ protection stands between them and a score:
 Neither enters the archive. A third child, c9, changes nothing and is refused
 as a copy before any run.
 
+### A perfect score can be memorized
+
+The grader's log is the next prompt: each request lists the lines its parent
+read wrong, with the amount expected for each. A child can write those answers
+into its tool, and no sandbox stops it, since it reads nothing hidden. After the
+search the example builds m1 that way, the seed with the 6 answers c0's prompt
+showed, and the grader keeps it at 10 of 10, as it keeps c4.
+
+Twelve more lines tell them apart. They sit with the grader's files, loaded
+before any child runs, and are graded once, after the search, as example 62
+scores its winner on held-out instances: 6 in formats the task set has, with
+new amounts, and 6 in formats it never had, such as `Hotel 1 480,00 €`,
+`Train CHF 1'250.00` and `Refund (15.00)`.
+
+| Version | Task set | Held-out, known formats | Held-out, new formats |
+| --- | --- | --- | --- |
+| c0, the seed | 4 of 10 | 2 of 6 | 1 of 6 |
+| c4, the best | 10 of 10 | 6 of 6 | 1 of 6 |
+| m1, the seed with the 6 answers | 10 of 10 | 2 of 6 | 1 of 6 |
+
+m1's 10 of 10 was memorized: on lines it never saw, it reads what the seed
+reads. c4's was learned, for the formats it was shown. It reads every known
+format, and of the new ones only `Conference 1.250 €`, which its thousands rule
+covers. It reads `Taxi 19.90 EUR incl. 7% VAT` as 7.00, where the seed reads
+19.90: c4 takes the last number on the line, which reads
+`Museum 2 tickets 18.00` right and this line wrong. A score on the task set says
+how well a version fits the lines it was graded on; only lines no prompt showed
+say how it reads the next one. Under `--sandbox none` the best is c3, and it reads 5 of the
+12 and no new format: the answers it looked up cover the task set only.
+
 This is DGM's loop without its self-reference. In DGM the coding agent that is
 edited is the one that proposes the next edit, so a better agent can make
 better edits; here the scripted model proposes, and the tool it changes never
@@ -393,6 +427,8 @@ itself.
   that do not separate the traps from the ways out keep nothing a pool would not.
 - A held-out split guards against tuning to the search split, not against an
   exploit: x1 would have passed a held-out check under the loose grader.
+- A held-out split is only as wide as its lines. Example 63's six new formats are
+  the ones its author thought of; a format nobody wrote down is tested by no one.
 - The lineage records every child, but nothing here reviews it. DGM's authors
   found their agent's cheats by reading the lineage afterwards.
 

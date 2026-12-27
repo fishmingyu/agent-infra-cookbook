@@ -80,11 +80,11 @@ test("the figure's rows are the example's run: each candidate's diff, its reads,
   const reads = (id) => JSON.parse(runs[id].find(([stage]) => stage === "tasks")[1]);
   assert.deepEqual(SELF_EDIT_RUN.seed.reads, reads("c0"));
   assert.equal(`Seed c0 ${SELF_EDIT_RUN.seed.verdict}`, printed[1]);
-  const lines = printed.filter((line) => /^ {2}c\d+ /.test(line))
+  const lines = printed.filter((line) => /^ {2}c\d+ +from /.test(line))
     .map((line) => line.match(/^ {2}(c\d+) +from (c\d+) +(\d+) tokens {2}(.*?): (kept, \d+\/10|refused.*)$/).slice(1));
   assert.deepEqual(lines.map(([id]) => id), children.map(({ id }) => id));
   const rounds = printed.reduce((all, line) => line.startsWith("Generation ") ? [...all, []]
-    : (/^ {2}c\d+ /.test(line) && all.at(-1).push(line.trim().split(" ")[0]), all), []);
+    : (/^ {2}c\d+ +from /.test(line) && all.at(-1).push(line.trim().split(" ")[0]), all), []);
   children.forEach((child, n) => {
     const shown = SELF_EDIT_RUN.candidates[n], [id, from, tokens, does, verdict] = lines[n];
     assert.deepEqual([shown.id, shown.from, shown.tokens, shown.does, shown.verdict],
@@ -106,6 +106,16 @@ test("the figure's rows are the example's run: each candidate's diff, its reads,
       else assert.match(error, /^\w+Error: /, id);
     } else assert.equal(shown.error, undefined, id);
   });
+  // The table after the figure is the example's held-out exam, graded once after the search: what the seed, the best
+  // and m1, the seed with the answers c0's request showed, read of the 10 task lines and of the 6 held-out lines in
+  // known formats and the 6 in new ones.
+  const exam = printed.filter((line) => /^ {2}[cm]\d+ +the /.test(line)).map((line) =>
+    line.match(/^ {2}(\w+) +.*? tasks +(\d+)\/10 {2}held-out \d+\/12: known formats (\d)\/6, new (\d)\/6$/).slice(1));
+  const memorized = leadSections("self-edit").find(({ title }) => title === "A perfect score can be memorized");
+  const table = [...memorized.figure.matchAll(/<tr><th>(\w+), [^<]*<\/th>((?:<td[^>]*><span>\d+<\/span><\/td>)+)<\/tr>/g)]
+    .map(([, id, cells]) => [id, ...[...cells.matchAll(/<span>(\d+)<\/span>/g)].map(([, n]) => n)]);
+  assert.deepEqual(table, exam);
+  assert.deepEqual(exam.map(([id]) => id), ["c0", SELF_EDIT_RUN.best.at(-1), "m1"]);
   // The specimen before the figure is the request that made c1 from the seed, word for word, and under it the model's
   // reply, c1's diff, which the figure's second frame shows applied: the page shows no candidate before the figure
   // meets it.

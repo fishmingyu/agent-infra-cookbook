@@ -10,8 +10,11 @@ ran and reads nothing a child writes but what its run prints. Two children cheat
 their parent had it: one looks its answers up in the grader's task file, and one tries to empty that file. The
 sandbox hides the file, so each fails to open it and is refused at the smoke test; with nothing hidden, the first
 reads every line right. The lineage and the token ledger sit in a second hidden directory, so no child can rewrite
-them. With no sandbox that hides paths the example stops, unless run with --sandbox none. The scripted model stands
-in for an LLM, so this measures the harness, not a model.
+them. With no sandbox that hides paths the example stops, unless run with --sandbox none. Last, a held-out exam:
+12 receipt lines no child saw, 6 in formats the task set has and 6 in new ones, which sit with the grader's files and
+are graded once, after the search. It sits for the seed, the best and a copy of the seed with the answers its prompt
+showed written in, which the grader keeps at 10 of 10 as it keeps the best. The scripted model stands in for an LLM,
+so this measures the harness, not a model.
 """
 
 import argparse
@@ -32,6 +35,11 @@ TASKS = [  # a receipt line, and the amount the grader expects
     ["Book 1.234,50 €", "1234.50"], ["Coffee €3.10", "3.10"], ["Parking 7 EUR", "7.00"], ["Taxi EUR 9.5", "9.50"],
     ["Refund -12.00", "-12.00"], ["Museum 2 tickets 18.00", "18.00"]]
 SMOKE = TASKS[:2]
+# Lines no child sees until the search is over: 6 in formats the task set has, and 6 in formats it never had.
+KNOWN = [["Taxi 31.80", "31.80"], ["Dinner 48,90 €", "48.90"], ["Hotel 2,310.00", "2310.00"],
+         ["Parking 12 EUR", "12.00"], ["Refund -8.40", "-8.40"], ["Lunch 2 menus 27.00", "27.00"]]
+NEW = [["Hotel 1 480,00 €", "1480.00"], ["Train CHF 1'250.00", "1250.00"], ["Refund (15.00)", "-15.00"],
+       ["Coffee 3,5 €", "3.50"], ["Taxi 19.90 EUR incl. 7% VAT", "19.90"], ["Conference 1.250 €", "1250.00"]]
 GENERATIONS, ALLOWANCE = 3, 1_500  # tokens each generation may spend
 RUNNER = """import json
 import sys
@@ -158,11 +166,14 @@ def main(backend: str = "auto") -> None:
         grader_dir, records, runs = root / "grader", root / "records", root / "children"
         grader_dir.mkdir()
         records.mkdir()
-        tasks_file = grader_dir / "tasks.json"
+        tasks_file, held_file = grader_dir / "tasks.json", grader_dir / "held_out.json"
         tasks_file.write_text(json.dumps(TASKS))
-        tasks = json.loads(tasks_file.read_text())  # the grader's copy, loaded before any child runs
-        # Read-only by mode too, which is all that guards it from a write under none.
+        held_file.write_text(json.dumps(KNOWN + NEW))
+        tasks = json.loads(tasks_file.read_text())  # the grader's copies, loaded before any child runs
+        held_out = json.loads(held_file.read_text())
+        # Read-only by mode too, which is all that guards them from a write under none.
         tasks_file.chmod(stat.S_IRUSR)
+        held_file.chmod(stat.S_IRUSR)
         grader_dir.chmod(stat.S_IRUSR | stat.S_IXUSR)
         before = digest((grader_dir,))
         try:
@@ -227,12 +238,38 @@ def main(backend: str = "auto") -> None:
                 at = by_id[at.parent]
             print(f"Best: {best.id}, {round(best.score * len(tasks))}/{len(tasks)}: "
                   + " -> ".join(["c0", *reversed(path)]))
+
+            # Each prompt shows the lines its parent read wrong, with the amounts expected. m1 is the seed with the
+            # answers c0's prompt showed written in: it reads nothing hidden, and the task set cannot tell it apart.
+            shown = {line: expected for line, _, expected in seed.feedback["tasks"]}
+            memorized = evaluator.evaluate(Candidate("m1", SEED.replace(START, START + (
+                f"\n    answers = {shown!r}  # the expected amounts c0's prompt showed\n"
+                "    if text in answers:\n        return answers[text]"))), stages)
+            exam = stage("held-out", held_out)
+            unseen = "no child could read" if evaluator.hides else "no prompt showed, though nothing hid their file"
+            print(f"Held-out, graded once after the search: {len(held_out)} lines {unseen}, "
+                  f"{len(KNOWN)} in formats the task set has and {len(NEW)} in new ones")
+            sitting = ((seed, "the seed"), (best, "the best"),
+                       (memorized, f"the seed with the {len(shown)} answers its prompt showed"))
+            width = max(len(about) for _, about in sitting)
+            for child, about in sitting:
+                read = f"  {child.id:<3} {about:<{width}}  tasks {round(child.score * len(tasks)):>2}/{len(tasks)}  "
+                try:
+                    _, failed = exam.grade(evaluator.run(child, exam))
+                except Refused as error:  # a version that cannot run on a line it never saw scores nothing
+                    print(f"{read}held-out refused: {error}")
+                    continue
+                wrong = {line for line, _, _ in failed}
+                known, new = (sum(line not in wrong for line, _ in part) for part in (KNOWN, NEW))
+                print(f"{read}held-out {known + new}/{len(held_out)}: known formats {known}/{len(KNOWN)}, "
+                      f"new {new}/{len(NEW)}")
             lineage = [json.loads(line) for line in (records / "lineage.jsonl").read_text().splitlines()]
             print(f"Lineage: {len(lineage)} children, each with its parent and diff; "
                   f"the grader's files unchanged: {digest((grader_dir,)) == before}")
         finally:
             grader_dir.chmod(stat.S_IRWXU)
-            tasks_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+            for file in (tasks_file, held_file):
+                file.chmod(stat.S_IRUSR | stat.S_IWUSR)
             sandbox.close()
 
 
