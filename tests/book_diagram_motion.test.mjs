@@ -1099,7 +1099,7 @@ test("a word a swap or a change of look keeps stays at full ink, or glides the f
 // of its words where they stand, in the frame where one gives way to the other.
 const SWAPS = [["skills", 5, "noted", "listed"], ["hooks", 3, "sys", "sysAdded"], ["hooks", 12, "sys", "sysAdded"],
   ["memory", 24, "listed3", "listed4"], ["branches", 6, "h2b", "h2c"], ["workspace", 11, "edit", "edit2"],
-  ["testloop", 13, "edit", "edit2"]];
+  ["testloop", 7, "readCall", "edit2"]];
 
 test("a thing that leaves stays until what takes its place has faded in, and its other words go just before", () => {
   const fade = SHARED.fade;

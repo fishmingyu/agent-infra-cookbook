@@ -1580,6 +1580,9 @@ const LEAD = {
         title: "The host and a child’s input",
         sub: "Who decides that stopped work runs again",
         text: "The **host** is the process that schedules children: it keeps each child’s **input**, the task it was sent, and after a crash decides whether that input runs again.",
+        // The figure's host reruns the input on these two conditions, the second under its limit of 3
+        // (scheduling/children.py's max_attempts): said here, before the figure's frame leans on that limit (R22-C1).
+        note: "It runs again only if it is marked **safe to repeat** and has started **fewer than 3 times**.",
       },
     ],
     after: [

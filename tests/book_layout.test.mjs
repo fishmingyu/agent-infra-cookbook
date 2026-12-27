@@ -1097,11 +1097,11 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
   assert.match(source, /if \(el\.getBoundingClientRect\(\)\.top > headerHeight\(\) \+ ARRIVED\) return;\n\s+seen\(\);/);
   assert.match(source, /if \(to !== null && to > scrollY\) stopRows = glidePage\(to, \{ on: drawing, instant: /);
   assert.match(source, /function go\(toStage, toFrame, mode, \{ follows = true \} = \{\}\) \{\n\s+seen\(\);/);
-  // Checkpoints: the refused edit moves nothing and names the checkpoint's empty list of files, and the view goes
-  // there from the file, the row's start in view (R3-C2).
-  assert.equal(flowState("checkpoints", 0, 3).caption,
-    "The text occurs twice, so it is refused: nothing is written or saved.");
-  const still = flowFocusAt("checkpoints", 2, 3, { nothing: 660 });
+  // Checkpoints: the refused edit names the checkpoint's empty list of files, and the view goes there with the file's
+  // two lines it finds, the row's start in view (R3-C2); the edit and its refusal are one frame (R22-C1).
+  assert.equal(flowState("checkpoints", 0, 2).caption,
+    "The first edit is refused, its text found twice: still nothing is saved.");
+  const still = flowFocusAt("checkpoints", 1, 2, { nothing: 660, f5: 660, f15: 660 });
   assert.deepEqual(still.span, [364, 1024]);
   assert.ok(shows(followLeft(onPhone(still), { ...PHONE, left: 0 }) ?? 0, 356, 356 + 300));
 });
@@ -1139,7 +1139,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.deepEqual(ran.last, [264, 264]);
   assert.ok(shows(followLeft(onPhone(ran), PHONE) ?? 0, 208, 320));
   assert.equal(flowState("testloop", 3, 1).caption, "They open the changed file, and the test that failed passes.");
-  const reran = flowFocusAt("testloop", 13, 14, { fixed: 660 });
+  const reran = flowFocusAt("testloop", 7, 8, { fixed: 660 });
   assert.ok(flowState("testloop", 3, 1).active.includes("fixed"));
   assert.deepEqual([reran.last, reran.head], [[364, 1024], 356]);
   assert.ok(shows(followLeft(onPhone(reran), PHONE) ?? 0, 356, 356 + 300));

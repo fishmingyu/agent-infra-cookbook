@@ -1386,7 +1386,7 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
           { caption: "A second run starts on a new Session, with record_order safe to repeat.", sTold: { show: false },
             sCall: { show: false }, sInterrupted: { show: false }, sNone: { show: true }, call: { show: true },
             active: ["loop"] },
-          { caption: "Its journal and its order system are new too, and both start empty.", row: { show: false },
+          { caption: "Its journal and order system are new too: neither holds order 41 yet.", row: { show: false },
             safe0: { show: false }, tried1: { show: false }, interrupted: { show: false }, order: { show: false },
             noCalls: { show: true }, noOrders: { show: true }, active: ["store", "outside"], metrics: { orders: "0" } },
           // The first run's save, attempt and write in one frame, as the reader has seen them; the stop in its own.
@@ -1484,7 +1484,6 @@ const approvalsScene = ({ size, at, panels }) => {
       paused: `<span class="flow-pill is-notice">Paused</span>`,
       asked: `<span class="flow-pill is-there">order-41</span>`,
       asked99: `<span class="flow-pill is-there">order-99</span>`,
-      confirmed: `<span class="flow-pill is-result">recorded</span>`,
     },
     stages: [
       {
@@ -1497,7 +1496,7 @@ const approvalsScene = ({ size, at, panels }) => {
             pending99: journal.cellAt("decision", 1), tried41: journal.cellAt("attempts", 0),
             tried41again: journal.cellAt("attempts", 0), tried99: journal.cellAt("attempts", 1),
             recorded41: journal.cellAt("result", 0), order: orders.rowAt(),
-            paused: rests.loop, asked: rests.app, asked99: rests.app, confirmed: rests.tools }),
+            paused: rests.loop, asked: rests.app, asked99: rests.app }),
             ...journal.head && { head: { at: journal.headAt, show: true } },
             noCalls: { at: journal.emptyAt, show: true },
             orderHead: { at: orders.headAt, show: true }, noOrders: { at: orders.emptyAt, show: true },
@@ -1548,26 +1547,23 @@ const approvalsScene = ({ size, at, panels }) => {
             metrics: { waiting: "—" } },
           { caption: "The app resumes the run, and Process B reads the approval.", approved41: { is: "" },
             paused: { show: false }, active: ["row41", "read", "loop"] },
-          // DurableSession.claim saves the attempt; the call is then checked, and its approval read, as it runs.
-          { caption: "An attempt is saved before Tools runs it: attempts goes to 1.", tried41: { show: false },
-            tried41again: { show: true, is: "is-new" }, active: ["save", "store"] },
-          { caption: "Tools runs the call and writes order-41 to the order system.", tried41again: { is: "" },
-            noOrders: { show: false }, order: { show: true, is: "is-new" },
-            active: ["call", "tools", "write", "outside"], metrics: { orders: "1" } },
-          { caption: "The order system confirms the write to Tools.", order: { is: "" }, confirmed: { show: true },
-            active: ["confirm", "tools"] },
-          { caption: "The result is saved beside the call, and the call is done.",
-            confirmed: { show: false },
-            recorded41: { show: true, is: "is-new" }, active: ["result", "loop", "save", "store"] },
+          // DurableSession.claim saves the attempt; the call is then checked, and its approval read, as it runs. The
+          // attempt, the write, its confirmation and the result are Durable Execution's, the lesson before, word for
+          // word: one frame passes them here, its motion the attempt and the write, the result fading in (R22-C1).
+          { caption: "Approved, it runs as in Durable Execution, and order-41 is recorded.", tried41: { show: false },
+            tried41again: { show: true, is: "is-new" }, noOrders: { show: false }, order: { show: true, is: "is-new" },
+            recorded41: { show: true, is: "is-new" }, metrics: { orders: "1" },
+            active: ["save", "store", "call", "tools", "write", "outside"] },
         ],
       },
       {
         name: "A second call",
         hide: AFTER_CRASH,
         frames: [
-          { caption: "Only now is order 99’s decision saved as pending.", recorded41: { is: "" },
-            pending99: { show: true, is: "is-new" }, active: ["save-again", "store"],
-            metrics: { waiting: ["order-99", "warn"] } },
+          // Why order 99 waits too: an approval names one call and its arguments (DurableSession.approve).
+          { caption: "Kim’s decision named only order 41, so order 99’s is saved as pending.", recorded41: { is: "" },
+            tried41again: { is: "" }, order: { is: "" }, pending99: { show: true, is: "is-new" },
+            active: ["save-again", "store"], metrics: { waiting: ["order-99", "warn"] } },
           // As with order 41, the question rests in the app, where Kim reviews, and the run pauses on it.
           { caption: "Kim is asked to review order 99.", pending99: { is: "" }, asked99: { show: true },
             active: ["row99", "ask", "app"] },
@@ -1705,6 +1701,7 @@ const steeringScene = (layout) => {
       ...journal.head && { head: journal.head },
       ...Object.fromEntries(STEERING_RUN.inputs.map((values, i) => [`j${i}`, inputRow(layout.records, values)])),
       queued0: journal.cell("state", "queued", "warn"),
+      selected0: journal.cell("state", "selected"),
       done0: journal.cell("state", "delivered", "ok"),
       queued1: journal.cell("state", "queued", "warn"),
       selected1: journal.cell("state", "selected"),
@@ -1716,22 +1713,33 @@ const steeringScene = (layout) => {
     },
     stages: [
       {
-        name: "While it works",
+        // The first input arrives before any run, so it has a stage of its own, not "While it works" (R22-C1).
+        name: "First input",
         frames: [
-          // enqueue saves the first input queued, in the mode an input takes unless it asks for another. With no run
-          // in progress it goes at once: the journal selects it, the example stops, which marks it delivered, and
-          // reopens the journal, and request 1 sends it.
-          { caption: "You type “Read both sources”: id root, queued as a follow-up by default.",
+          // enqueue saves the first input queued, in the mode an input takes unless it asks for another. A follow-up
+          // is selected only when no run is in progress (InputJournal._select's idle phase), and none is: the journal
+          // selects it, and it is saved in the Session. The example stops and reopens the journal, which finds it
+          // there and marks it delivered (InputJournal._reconcile), and request 1 sends it. Each input goes from
+          // selected to delivered so, once the journal next finds it saved: the steering and the follow-up too.
+          { caption: "You type “Read both sources”: saved as root, a follow-up by default.",
             ...startHidden({ j1: journal.rowAt(1), j2: journal.rowAt(2), queued1: state(1), selected1: state(1),
-              done1: state(1), queued2: state(2), selected2: state(2), done2: state(2), done0: state(0),
-              ...Object.fromEntries(inContext.map((at, i) => [`c${i}`, at])) }),
+              done1: state(1), queued2: state(2), selected2: state(2), done2: state(2), selected0: state(0),
+              done0: state(0), ...Object.fromEntries(inContext.map((at, i) => [`c${i}`, at])) }),
             ...journal.head && { head: { at: journal.headAt, show: true } },
             j0: { at: journal.rowAt(0), show: true }, queued0: { at: state(0), show: true },
             active: ["app", "queue", "journal", "detailJournal"], about: ["j0"], metrics: { queued: "1" } },
-          { caption: "Nothing is running, so it is selected and delivered: request 1 sends it.",
-            queued0: { show: false }, done0: { show: true, is: "is-new" }, c0: { show: true, is: "is-new" },
-            active: sends(STEERING_RUN.sent[0]), metrics: { requests: "1", queued: "0" } },
-          { caption: "The model calls read_a and read_b: one batch of two calls.", done0: { is: "" }, c0: { is: "" },
+          { caption: "Follow-ups wait only for a run in progress; none is, so it is selected.",
+            queued0: { show: false }, selected0: { show: true, is: "is-new" }, c0: { show: true, is: "is-new" },
+            active: takes, metrics: { queued: "0" } },
+          { caption: "The journal finds it saved, so it is delivered: request 1 sends it.", selected0: { show: false },
+            done0: { show: true, is: "is-new" }, c0: { is: "" }, active: sends(STEERING_RUN.sent[0]),
+            metrics: { requests: "1" } },
+        ],
+      },
+      {
+        name: "While it works",
+        frames: [
+          { caption: "The model calls read_a and read_b: one batch of two calls.", done0: { is: "" },
             c1: { show: true, is: "is-new" },
             active: answers },
           { caption: "Tools runs read_a, the first call of the batch.", c1: { is: "" },
@@ -1761,15 +1769,17 @@ const steeringScene = (layout) => {
             active: sends(STEERING_RUN.sent[1]), metrics: { requests: "2" } },
           { caption: "The model answers briefly, as you asked: Brief answer: A + B.",
             c5: { show: true, is: "is-new" }, active: answers },
+          // The Loop saved the steering in the Session before request 2; the journal finds it there at the next
+          // boundary, after the answer, and marks it so (InputJournal._reconcile). It ends this stage, about the
+          // steering, not the follow-up's (R22-C1).
+          { caption: "After that answer, the journal finds your steering saved: delivered.", c5: { is: "" },
+            selected1: { show: false }, done1: { show: true, is: "is-new" },
+            active: ["journal", "detailJournal", "j1", "c4"] },
         ],
       },
       {
         name: "Follow-up",
         frames: [
-          // The next boundary finds the steering in the history, and marks it so (InputJournal._reconcile).
-          { caption: "Saved with request 2’s answer, your steering is marked delivered.", c5: { is: "" },
-            selected1: { show: false }, done1: { show: true, is: "is-new" },
-            active: ["journal", "detailJournal", "j1"] },
           { caption: "With no steering waiting, it gives the Loop the follow-up.", done1: { is: "" },
             queued2: { show: false }, selected2: { show: true, is: "is-new" }, c6: { show: true, is: "is-new" },
             active: takes, metrics: { queued: "0" } },
@@ -2891,8 +2901,11 @@ const codingFigures = (g) => {
   const edits = { read: [calls.readCall, calls.readBack], edit: [calls.edit, calls.refused],
     edit2: [calls.edit2, calls.edited] };
   const W = overFile({ none: [ws.none], pair: [ws.search, ws.searched], ...edits }, false, CODING_OFF.workspace);
-  const T = overFile({ task: [tl.task], run: [calls.runCall, calls.failed], search: [ws.search, ws.searched], ...edits,
+  // Edit, Test, Fix says its search and its refused edit, Workspace Tools' rows, and draws the read and the edit that
+  // lands.
+  const T = overFile({ task: [tl.task], run: [calls.runCall, calls.failed], read: edits.read, edit2: edits.edit2,
     done: [tl.run2, tl.passed, tl.answer] }, true, CODING_OFF.testloop);
+  const landed = Object.fromEntries(Object.entries(calls).filter(([key]) => !["edit", "refused"].includes(key)));
   const K = overFile({ label: [cp.label, cp.copy], opened: [cp.label, cp.nothing] }, true, CODING_OFF.checkpoints);
   const cutRows = { tests: [cm.tests, cm.testsFailed], log: [cm.log, cm.cut], grep: [cm.grep, cm.found],
     slow: [cm.slow, cm.timedOut], slow2: [cm.slow2, cm.slowPassed] };
@@ -2994,14 +3007,14 @@ const codingFigures = (g) => {
 
   // Edit, test, fix (examples/50_workspace.py). The model runs the tests before it changes anything; the failure
   // is its evidence, and it lands in Context with the lines that name the test, its line and the total it expected.
-  // The search, the read and the edits are Workspace Tools' lesson, so this figure passes them quickly, a frame for
-  // the search, three for the read, three for the refused edit and one for the edit that lands, each with the newest
-  // call and its result. The tests run again
-  // and pass. When to answer is the model's choice: this one
-  // answers once the last run's exit code is 0. The calls are the example's six, in its order.
+  // The search, the read and the edits are Workspace Tools' lesson, the one before, so this figure passes them in two
+  // frames that say so, one for the search and the read and one for the edits, Context showing the newest call and
+  // its result: the read's, then the edit that lands. Frame by frame they replayed that lesson, 35s of Play with
+  // nothing new (R22-C1). The tests run again and pass. When to answer is the model's choice: this one answers once
+  // the last run's exit code is 0. The calls it draws are the example's, in its order.
   const testloop = figure("Tests Fail at 275, Not 585, Then Pass After the Fix",
     [contextPanel(T.top), filePanel(T.bottom)], CODING_OFF.testloop,
-    { ...file.rows, ...calls, search: ws.search, searched: ws.searched, ...tl }, [
+    { ...file.rows, ...landed, ...tl }, [
       {
         // Running the tests first is the habit the lesson teaches: the Problem tag stands from the failure it finds.
         name: "Run first",
@@ -3011,10 +3024,9 @@ const codingFigures = (g) => {
           { caption: "The first request carries the task: fix report_export.py, run the tests.",
             active: ["context", "use", "loop", "request", "model", "detailContext"], about: ["task"], ...T.fileShown(),
             task: { at: T.rows.task[0], show: true, is: "" },
-            ...unseen({ runCall: T.rows.run[0], failed: T.rows.run[1], search: T.rows.search[0],
-              searched: T.rows.search[1], readCall: T.rows.read[0],
-              readBack: T.rows.read[1], edit: T.rows.edit[0], refused: T.rows.edit[1], edit2: T.rows.edit2[0],
-              edited: T.rows.edit2[1], run2: T.rows.done[0], passed: T.rows.done[1], answer: T.rows.done[2] }) },
+            ...unseen({ runCall: T.rows.run[0], failed: T.rows.run[1], readCall: T.rows.read[0],
+              readBack: T.rows.read[1], edit2: T.rows.edit2[0], edited: T.rows.edit2[1], run2: T.rows.done[0],
+              passed: T.rows.done[1], answer: T.rows.done[2] }) },
           { caption: "Before any change, the model asks run_command to run the tests.", active: ASKS,
             about: ["runCall"], task: gone, runCall: showing() },
           { caption: "Tools runs them in the sandbox, where they open report_export.py.", active: RAN,
@@ -3028,35 +3040,21 @@ const codingFigures = (g) => {
         frames: [
           { caption: "The next request carries the failure, the model’s evidence.",
             active: ["context", "use", "loop", "request", "model", "detailContext", "failed"], failed: showing("") },
-          // The search and its one line come back in one frame, the line it finds lit: the read is what the next three
-          // frames are about.
-          { caption: "It calls search_files for def total: one match, on line 4.",
-            active: ["files", "detailFiles", "f4", ...ANSWERED], runCall: gone, failed: gone,
-            search: showing(), searched: showing() },
-          { caption: "Then it asks read_file for lines 4 and 5.", active: ASKS, search: gone, searched: gone,
-            readCall: showing() },
-          { caption: "Tools reads those 2 lines, and none of the others.",
-            active: ["loop", "call", "tools", "read", "files", "detailFiles", "f4", "f5"], readCall: showing("") },
-          { caption: "Only those 2 of the file’s 15 lines come back into Context.",
-            active: ["files", "lines", ...ANSWERED], readBack: showing() },
+          // The search and the read in one frame: Context shows the newest call and its result, the read's 2 lines,
+          // which stand lit in the file.
+          { caption: "As in Workspace Tools, it finds def total and reads lines 4 and 5.",
+            active: ["files", "detailFiles", "f4", "f5", ...ANSWERED], runCall: gone, failed: gone,
+            readCall: showing(), readBack: showing() },
         ],
       },
       {
         name: "Change one line",
         frames: [
-          { caption: "Its first edit asks edit_file to replace expenses[1:] with expenses.", active: ASKS,
-            readCall: gone, readBack: gone, edit: showing() },
-          // Tools finds the text twice, then the refusal comes back: two frames, so that on a phone each stands in
-          // the room the foot leaves, the two lines it names and then the refusal under its call.
-          { caption: "Tools finds that text twice, on lines 5 and 15.",
-            active: ["loop", "call", "tools", "read", "files", "detailFiles", "f5", "f15"],
-            ...alike(["f5", "f15"], { is: "is-twice" }) },
-          { caption: "So it writes nothing, and the edit is refused.", active: [...ANSWERED, "f5", "f15"],
-            refused: showing("is-stopped") },
-          { caption: "Its second edit names more of line 5, which now adds every expense.",
+          // The refused edit and the one that lands in one frame, the second's call and result in Context.
+          { caption: "As there, one edit is refused; the next makes line 5 add every expense.",
             active: ["loop", "call", "tools", "write", "files", "detailFiles", "result", "add", "context",
-              "detailContext"], edit: gone, refused: gone, edit2: showing(), edited: showing(), f5: gone,
-            f15: { is: "" }, fixed: showing() },
+              "detailContext"], readCall: gone, readBack: gone, edit2: showing(), edited: showing(), f5: gone,
+            fixed: showing() },
         ],
       },
       {
@@ -3113,7 +3111,7 @@ const codingFigures = (g) => {
       {
         name: "Saved whole",
         frames: [
-          { caption: "The model asks grep for row 50000, from the middle that was cut.", active: ASKS, log: gone,
+          { caption: "The model asks run_command to grep the saved log for row 50000.", active: ASKS, log: gone,
             cut: gone, grep: showing() },
           { caption: "In the sandbox, grep opens the saved log in the workspace.",
             active: [...RAN, "detailFiles", "saved"], grep: showing("") },
@@ -3159,11 +3157,11 @@ const codingFigures = (g) => {
             copy: { at: K.rows.label[1], show: false, is: "" } },
           { caption: "Reading lines 4 and 5 changes no file, so nothing is saved.",
             active: ["loop", "call", "tools", "read", "files", "detailFiles", "f4", "f5"], label: showing("") },
-          { caption: "The first edit names expenses[1:], found on lines 5 and 15.",
-            active: ["loop", "call", "tools", "read", "files", "detailFiles", "f5", "f15"],
-            ...alike(["f5", "f15"], { is: "is-twice" }) },
-          { caption: "The text occurs twice, so it is refused: nothing is written or saved.",
-            active: ["tools", "detailStore", "nothing"], about: ["nothing"] },
+          // The refused edit is the third time the reader sees it, after Workspace Tools and Edit, Test, Fix: one
+          // frame, its two lines outlined in the file and the checkpoint still empty (R22-C1).
+          { caption: "The first edit is refused, its text found twice: still nothing is saved.",
+            active: ["loop", "call", "tools", "read", "files", "detailFiles", "f5", "f15", "detailStore", "nothing"],
+            ...alike(["f5", "f15"], { is: "is-twice" }), about: ["nothing"] },
         ],
       },
       {
@@ -5507,11 +5505,11 @@ const planStepsScene = (layout) => {
             ...Object.fromEntries(ids.flatMap((id, n) => [[id, { at: stepsIn.rowAt(n), show: true }],
               [`${id}Pending`, { at: places[`${id}Pending`], show: true }]])),
             active: ["plan", "detailPlan"] },
-          { caption: "run_step a: A’s read runs, and a fails its check.", noCalls: { show: false },
+          { caption: "run_step a: the read of source A runs, and step a fails its check.", noCalls: { show: false },
             aPending: { show: false }, ...step(0, ["aFailed"]) },
           { caption: "It ran without error, yet it ends on 2026-08-31: failed, total 12,100.", ...result(0) },
-          { caption: "run_step b: B’s read runs through 2026-09-30, so b is verified.", bPending: { show: false },
-            ...step(1, ["bVerified"]) },
+          { caption: "run_step b: the read of source B reaches 2026-09-30; step b is verified.",
+            bPending: { show: false }, ...step(1, ["bVerified"]) },
           { caption: "Its result comes back verified, with B’s total, 18,240.", ...result(1) },
         ],
       },
