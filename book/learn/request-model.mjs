@@ -96,6 +96,10 @@ export function readSSE(event) {
 // the tokens of the request and the reply; and the name Raw response gives each, on its first line.
 export const NAMED_FIELDS = [["choices", 0, "message"], ["choices", 0, "finish_reason"], ["usage"]];
 export const FIELD_MARKS = ["the reply", "why it stopped", "token counts"];
+// The two fields of a request the table names first, and the name Raw request gives each, as Raw response names its
+// three: the model to ask, and the conversation so far.
+export const REQUEST_FIELDS = [["model"], ["messages"]];
+export const REQUEST_MARKS = ["the model to ask", "the conversation so far"];
 /**
  * A JSON value's lines as JSON.stringify(value, null, 2) writes them, each with `named`: whether it belongs to one of
  * the `fields` paths, so Raw response can mark the fields the table names; `starts`: whether it is the first line

@@ -228,13 +228,23 @@ export function explain(index, question) {
   }
   if (index === "vectors") {
     const why = alike(question);
+    // What the passage means beside the question: the concepts both mean, those the passage means as well, and those
+    // it means where the question means others (R22: the counts of each read as too much at once).
+    const mine = concepts(chunk.text), asked = concepts(question);
+    const both = mine.filter((name) => asked.includes(name)), more = mine.filter((name) => !asked.includes(name));
+    const lacks = asked.filter((name) => !mine.includes(name));
+    const it = why ? "the passage" : "it";
+    const what = !more.length ? `${it} means ${quoted(both)}${lacks.length ? `, not ${quoted(lacks)}` : ", as the question does"}`
+      : !lacks.length ? `${it} means ${quoted(more)} as well as ${quoted(both)}`
+        : `${it} means ${both.length ? `${quoted(both)}, as the question does, and ` : ""}${quoted(more)} where the question means ${
+          quoted(lacks)}`;
     // The passage ranked over it, by what it means: a cosine of 1.00 is a passage that means what the question means,
     // in the same measure, and the sentence says so.
     const first = CHUNKS[top].text, cosine = score(index, result.scores[top]), same = cosine === "1.00";
     const over = `${same && concepts(first).length === 1 ? `**${concepts(first)[0]}** alone` : counted(first)}${
       same ? ", as the question does" : ""}: a cosine of ${cosine}`;
-    return `${lead}: ${why ? `${why}, so ` : ""}the question means ${counted(question)}, the passage ${counted(chunk.text)
-      }, a cosine of **${score(index, result.scores[target])}**${rank > 1 ? `; ${CHUNKS[top].id} means ${over}` : ""}.`;
+    return `${lead}: ${why ? `${why}, and ` : ""}${what}: a cosine of **${score(index, result.scores[target])}**${
+      rank > 1 ? `; ${CHUNKS[top].id} means ${over}` : ""}.`;
   }
   const parts = Object.entries(result.parts[target]);
   const sum = parts.map(([, r]) => `1 / (60 + ${r})`).join(" + ");
@@ -263,6 +273,10 @@ const tokens = (text) => text.split(/([\p{L}\p{N}_]+)/u).map((piece, i, all) => 
     escape(piece)}</span>`;
 }).join("");
 
+// How many of the lesson's questions an index ranks the answer to first: each tab says it, as the table under the
+// lesson does.
+export const firsts = (index) => QUESTIONS.filter(([question, answer]) =>
+  search(index, question).ranks[CHUNKS.findIndex((chunk) => chunk.text === answer)] === 1).length;
 export function searchDemoMarkup() {
   const [first] = QUESTIONS[0];
   let section = "";
@@ -280,7 +294,9 @@ export function searchDemoMarkup() {
   return `<section class="walkthrough search-demo" data-search-demo aria-labelledby="search-demo-title">
     <header class="tw-head is-ruled"><h2 id="search-demo-title">Ask the July Handbook</h2>
       <div class="player-segmented" role="radiogroup" aria-label="Index">${INDEXES.map(([key, name], i) =>
-        `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}">${name}</button>`).join("")}
+        `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}" aria-label="${name}, the answer ${
+          ""}ranked first for ${firsts(key)} of ${QUESTIONS.length} questions">${name}<small>${firsts(key)} of ${
+          QUESTIONS.length}</small></button>`).join("")}
       </div></header>
     <div class="sd-ask">
       <label for="search-demo-question">Question</label>

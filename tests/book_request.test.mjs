@@ -109,11 +109,11 @@ test("every raw pane wraps a line under its own start, and compact JSON between 
   const source = readFileSync(new URL("../book/learn/request-ui.mjs", import.meta.url), "utf8");
   // The request's JSON and headers, the proposed calls and a response without a stream: a line to a block that
   // hangs two places past its own indent (hangingLines).
-  assert.match(source, /\$\("request-body"\)\.innerHTML = hangingLines\(JSON\.stringify\(body, null, 2\)\);/);
+  assert.match(source, /\$\("request-body"\)\.innerHTML = rawLines\(body, REQUEST_FIELDS, REQUEST_MARKS\);/);
   assert.match(source, /\$\("request-headers"\)\.innerHTML = hangingLines\(/);
   assert.match(source, /\$\("calls"\)\.innerHTML = hangingLines\(JSON\.stringify\(result\.calls, null, 2\)\);/);
   assert.match(source, /\$\("raw"\)\.innerHTML = rawLines\(data\);/);
-  assert.match(source, /const rawLines = \(data\) => jsonLines\(data\)\.map\(\(\{ text, named, starts, field \}\) => `<span class="code-hang\$\{\n\s+named \? " rq-named" : ""\}\$\{starts \? " rq-starts" : ""\}"\$\{starts \? ` data-mark="\$\{FIELD_MARKS\[field\]\}"` : ""\}\$\{\n\s+hangStyle\(text\)\}>\$\{highlightJSON\(text\) \|\| " "\}<\/span>`\)/);
+  assert.match(source, /const rawLines = \(data, fields = undefined, marks = FIELD_MARKS\) => jsonLines\(data, fields\)\.map\(\(\{ text, named, starts,\n\s+field \}\) => `<span class="code-hang\$\{named \? " rq-named" : ""\}\$\{starts \? " rq-starts" : ""\}"\$\{starts\n\s+\? ` data-mark="\$\{marks\[field\]\}"` : ""\}\$\{hangStyle\(text\)\}>\$\{highlightJSON\(text\) \|\| " "\}<\/span>`\)/);
   // A raw SSE line is a block of its own too, and breaks after a comma between fields, as its event does.
   assert.match(source, /\$\("raw"\)\.insertAdjacentHTML\("beforeend", hangingLines\(event\.text, \(line\) => fieldBreaks\(highlightJSON\(line\)\)\)\);/);
   assert.match(source, /row\.kind === "stream" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
@@ -294,9 +294,9 @@ test("Raw response marks the lines of the three fields the table names, and the 
     ["the reply", "why it stopped", "token counts"]);
   assert.ok(lines.every((line) => line.starts === ("field" in line)));
   const marked = readFileSync(new URL("../book/learn/request.css", import.meta.url), "utf8");
-  assert.match(marked, /#raw > \.rq-starts\[data-mark\]::before \{\n {2}content: attr\(data-mark\); float: right;/);
+  assert.match(marked, /:is\(#raw, #request-body\) > \.rq-starts\[data-mark\]::before \{\n {2}content: attr\(data-mark\); float: right;/);
   const css = readFileSync(new URL("../book/learn/request.css", import.meta.url), "utf8");
-  assert.match(css, /#raw > \.rq-named \+ \.rq-named\.rq-starts \{\n {2}background: linear-gradient\(var\(--accent\), var\(--accent\)\) 0 3px/);
+  assert.match(css, /:is\(#raw, #request-body\) > \.rq-named \+ \.rq-named\.rq-starts \{\n {2}background: linear-gradient\(var\(--accent\), var\(--accent\)\) 0 3px/);
   const text = readFileSync(new URL("../book/learn/lead-ins.mjs", import.meta.url), "utf8");
   assert.match(text, /"Each is \*\*one JSON body\*\*\. \*\*Try It\*\*, below, shows the Raw request and the Raw /);
 });

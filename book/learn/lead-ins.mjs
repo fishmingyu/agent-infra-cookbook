@@ -292,7 +292,7 @@ const LEAD = {
         title: "Request and response",
         sub: "What goes to the model, and what comes back",
         text: "Each is **one JSON body**. **Try It**, below, shows the Raw request and the Raw response "
-          + "when it opens, with the response’s three fields marked.",
+          + "when it opens, with the fields of each marked.",
         figure: table(["", "Its fields"],
           ["The request", "`model`, the model to ask, and `messages`, the conversation so far, each message a role and its content; options such as `stream` and `max_tokens` go beside them"],
           ["The response", "`choices[0].message`, the reply; `choices[0].finish_reason`, why the model stopped; "
@@ -420,7 +420,7 @@ const LEAD = {
     before: [
       {
         title: "Loop",
-        sub: "The part that runs the calls and asks again",
+        sub: "The part that hands the calls to Tools and asks again",
         text: "One request is rarely enough, since the model needs the results of the calls it asks for. A reply that "
           + "asks for none is the **answer**.",
       },
@@ -539,17 +539,19 @@ const LEAD = {
             "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
       // One line names what each index scores, before the demo, which has a tab for each and says for its first
-      // question how that index scored the answer; the next gives a passage's context as the example's model wrote it
-      // (CONTEXTS in examples/58_search_index.py, for "It must be filed within 30 days."); a third says what the
-      // example's embedder is, a table of phrases (ToyEmbedder), which the Vectors tab leans on when it says what a
-      // text "means".
+      // question how that index scored the answer, each tab counting the lesson's questions it ranks the answer to
+      // first; Hybrid's formula is its tab's sentence (R22). The next gives a passage's context as the example's model
+      // wrote it (CONTEXTS in examples/58_search_index.py, for "It must be filed within 30 days."); a third says what
+      // the example's embedder is, a table of phrases (ToyEmbedder), which the Vectors tab leans on when it says what
+      // a text "means".
       { text: "**BM25** scores the words a passage shares with a question. **Vectors** scores what it means, as a "
           + "vector of numbers, and **Hybrid** merges the two rankings.",
-        note: "Hybrid gives a passage 1 / (60 + rank) from each ranking it is in, and ranks the sums." },
+        note: "Each tab of the demo counts the lesson’s five questions whose answer its index ranks first." },
       { text: "**Contextual** merges them too, over passages each led by a line a model wrote, such as “The Mileage "
           + "section of the July expense handbook: the deadline for a mileage claim.”" },
-      { text: "The example’s **embedder**, a table of phrases, turns a text into a **vector** that counts its ideas. "
-          + "The cosine of two texts’ vectors, 1 at most, says how alike they are." },
+      { text: "The example’s **embedder** looks each phrase up in a table of concepts (cab, taxi → taxi; airport → "
+          + "flight) and counts those a text names: that count is its **vector**.",
+        note: "The cosine of two texts’ vectors, 1 at most, says how alike they are." },
       // Where an index sits in the runtime, drawn as Retrieval's figure draws its parts: the model's search_knowledge
       // call goes from the Loop through Tools to Knowledge, whose search ranks the current saves with a BM25Index it
       // builds each time (Knowledge.search in agent/ext/memory/retrieval.py). VectorIndex, HybridIndex and
@@ -1423,10 +1425,12 @@ const LEAD = {
           ["completed", "the final event, done", "turns 1, 2 and 6"],
           ["failed", "a final event that says the turn failed, or a harness that could not start", "none"],
           ["interrupted", "it stopped the process itself", "turn 3"],
-          ["exited", "the process ended with no final event", "turn 4, and turn 5 after recover()"],
-          ["unknown", "a launch and no end: the orchestrator went down mid-turn", "turn 5, until recover()"]),
-        note: "The orchestrator never signals a process by the id its log holds: by then the id may belong to another "
-          + "process.",
+          ["exited", "the process ended with no final event",
+            "turn 4, and turn 5 once the host has stopped its process"],
+          ["unknown", "a launch and no end: the orchestrator went down mid-turn",
+            "turn 5, until the old process is gone"]),
+        note: "The orchestrator never signals a process by the process id its log holds: by then that id may belong to "
+          + "another program.",
       },
     ],
     end: [
@@ -1452,8 +1456,8 @@ const LEAD = {
       {
         title: "A merge queue",
         sub: "One branch at a time, in the order of the tasks",
-        text: "A **merge queue** has a **reviewer** read each branch, then merges it into the queue’s own worktree "
-          + "and runs the **check** on everything merged so far.",
+        text: "A **merge queue** has a **reviewer** read each branch, then merges it into **queue**, a branch in the "
+          + "queue’s own worktree, and runs the **check** on everything merged so far.",
         note: "The orchestrator of Parallel Workers runs it, through its tool `merge`, when Kim asks.",
       },
     ],
@@ -1468,7 +1472,8 @@ const LEAD = {
         text: "A running turn takes no input, so a model that needs an answer **asks** someone the orchestrator can "
           + "reach and **ends its turn**. The answer becomes the next turn’s prompt.",
         note: "The orchestrator is an agent, as in Parallel Workers. Besides `run_tasks` it has the tool `answer`, which "
-          + "records the answer to one question.",
+          + "records the answer to one question. Here travel-total’s worker has `ask` as an MCP tool, and "
+          + "meals-total’s the program ask.py in its shell.",
       },
       {
         title: "Parked",
@@ -1524,8 +1529,8 @@ const LEAD = {
       {
         title: "One run’s budget",
         sub: "Checked before each request, for that run alone",
-        text: "The agent of the Outcomes lesson runs with **Budget(1000, reserve_output=32)**, a hook that stops a run "
-          + "before any request could take it past 1,000 tokens.",
+        text: "The example of the Outcomes lesson also gives its agent **Budget(1000, reserve_output=32)**, a hook "
+          + "that stops a run before any request could take it past 1,000 tokens.",
         figure: table(["Before the second request", "Tokens"],
           ["Reported by the first request, 40 in and 8 out", "48"],
           ["The second request, as the runtime estimates its messages and tools", "about 164"],
@@ -1575,6 +1580,9 @@ const LEAD = {
         title: "The host and a child’s input",
         sub: "Who decides that stopped work runs again",
         text: "The **host** is the process that schedules children: it keeps each child’s **input**, the task it was sent, and after a crash decides whether that input runs again.",
+        // The figure's host reruns the input on these two conditions, the second under its limit of 3
+        // (scheduling/children.py's max_attempts): said here, before the figure's frame leans on that limit (R22-C1).
+        note: "It runs again only if it is marked **safe to repeat** and has started **fewer than 3 times**.",
       },
     ],
     after: [

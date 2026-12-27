@@ -93,15 +93,24 @@ print(json.dumps([{"answer": t.answer, "failed": t.failed_checks, "outcome": t.o
   assert.deepEqual(["f1", "f2", "o2"].map((key) => words(row[key])), ["[]", "equals '14'", "failed"]);
   assert.deepEqual(["s1", "s2", "s3"].map((key) => words(row[key]).split(" ").slice(0, 2).join(" ")),
     EVAL_RUN.scores.map(([name, value]) => `${name} ${value}`));
-  // Each trial starts on an empty Session: the prompt alone, then the calls, and only the trial's own answer.
+  // Each trial starts on an empty Session: the prompt alone, then the calls, and only the trial's own answer. Trial 3
+  // runs as trial 1 did, so its first step lands the prompt and the calls with their results, no answer yet, and its
+  // second the answer and its verdict.
   const run = frames("eval");
-  for (const stage of ["Trial 2", "Trial 3"]) {
-    const start = run.find((state) => state.stage === stage);
-    assert.deepEqual(Object.entries(start.things).filter(([key, thing]) => thing.show && row[key].includes("player-chip"))
-      .map(([key]) => key), ["u"], stage);
-  }
+  const session = (state) => Object.entries(state.things)
+    .filter(([key, thing]) => thing.show && row[key].includes("player-chip")).map(([key]) => key);
+  assert.deepEqual(session(run.find((state) => state.stage === "Trial 2")), ["u"]);
+  const third = run.filter((state) => state.stage === "Trial 3");
+  assert.equal(third.length, 2);
+  assert.deepEqual(session(third[0]), ["u", "c1", "r5", "r9", "c2", "r14"]);
+  assert.ok(third[1].things.a14.show && third[1].things.o3.show && third[1].caption.endsWith("trial 3 passed."));
+  // Once scored, the scores stand in the Session's place, as tall, each value large, over the outcomes they count.
   const end = run.at(-1);
-  assert.ok(end.things.a14.show && !end.things.a15.show && end.things.s3.show);
+  assert.ok(!end.things.a15.show && end.things.s3.show && end.hide.includes("sessionPanel"));
+  assert.ok(run.filter((state) => state.stage !== "Score").every((state) => state.hide.includes("scoresPanel")));
+  const box = (part) => flowMarkup("eval").match(new RegExp(`data-part="${part}"[^>]*?style="([^"]+)"`))[1];
+  assert.equal(box("scoresPanel"), box("sessionPanel"));
+  assert.match(row.s1, /class="flow-line is-score"[^>]*>[\s\S]*<b>0\.67<\/b>/);
   assert.deepEqual(["trial", "requests", "passed", "failed"].map((key) => end.metrics[key][0]), ["3 of 3", "9", "2", "1"]);
   // The scores are pass_at_k and pass_hat_k over the three trials.
   const source = read("agent/ext/evaluation/evals.py");
@@ -333,12 +342,15 @@ const heightOf = (row, phone) => {
   if (row.startsWith('<div class="flow-line is-cells"')) return 34;
   if (row.startsWith('<div class="flow-line is-card"')) return 120;
   if (row.startsWith('<span class="flow-cell')) return 26;
+  if (row.startsWith('<span class="flow-pill')) return 27;
   if (row.startsWith('<div class="flow-diff">')) return 19 * (row.match(/class="flow-code/g) ?? []).length;
   if (row.startsWith('<div class="flow-code is-file is-two"')) return 38;
   if (row.startsWith('<div class="flow-code is-file"')) return 19;
   const code = row.match(/^<div class="flow-code(?: is-del is-struck)?" style="height:(\d+)px"/);
   if (code) return Number(code[1]);
   if (row.startsWith('<div class="flow-budget')) return phone ? 88 : 52;
+  const score = row.match(/^<div class="flow-line is-score" style="height:(\d+)px"/);
+  if (score) return Number(score[1]);
   if (row.includes("is-empty")) return 32;
   if (row.startsWith("<span></span>")) return 0;
   throw new Error(`no height for ${row.slice(0, 80)}`);
@@ -358,13 +370,15 @@ test("on a phone each figure keeps its frames, its panels under its overview, an
     assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${id}: ${width}`);
     const boxes = [...html.matchAll(/data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g)]
       .map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
-    // The panels stand under the overview, 312 wide, one under another, and the stage ends with the lowest.
+    // The panels stand under the overview, 312 wide, one under another, and the stage ends with the lowest. A panel
+    // that takes another's place in a stage of its own, as Evaluation's scores take the Session's, stands in its box.
     const panels = boxes.filter(({ id: part }) => /Panel$/.test(part));
     const overview = boxes.filter((box) => !panels.includes(box));
     const low = Math.max(...overview.map(({ box: [, y, , h] }) => y + h));
-    panels.forEach(({ box: [x, y, w] }, n) => {
+    const places = panels.filter(({ box }, n) => !panels.slice(0, n).some((other) => other.box.join() === box.join()));
+    places.forEach(({ box: [x, y, w] }, n) => {
       assert.deepEqual([x, w], [12, 312], id);
-      assert.ok(y > low && (n === 0 || y > panels[n - 1].box[1]), id);
+      assert.ok(y > low && (n === 0 || y > places[n - 1].box[1]), id);
     });
     assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
     // A row holds what it holds on a desktop, its lines folded, and no line past the row's characters.

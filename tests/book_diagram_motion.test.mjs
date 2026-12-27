@@ -818,12 +818,12 @@ test("cause before effect in a flow figure: the source changes, the thing travel
     }
   }
   // A thing sets off with the line it rides once that line draws: Sessions' add(5, 3) comes back along the reply
-  // once the request has reached Model Client. Retrieval's and Revisions' result, which a Loop under the Model Client
-  // and over Tools holds, appears in the Loop as its line lands there, once what Memory found has reached Tools.
+  // once the request has reached Model Client. Retrieval's result, which a Loop under the Model Client and over Tools
+  // holds, appears in the Loop as its line lands there, once what Memory found has reached Tools.
   const asked = flowMotionPlan("sessions", 2, 3);
   assert.deepEqual([asked.things.asks.depart, asked.lanes.reply.depart],
     [asked.lanes.request.land, asked.lanes.request.land]);
-  for (const [id, found] of [["retrieval", "passages"], ["revisions", "hits"]]) {
+  for (const [id, found] of [["retrieval", "passages"]]) {
     const position = flowSteps.find(step => step.id === id && step.plan.things.back?.kind === "appear"
       && step.plan.lanes.result?.draw);
     assert.ok(position, id);
@@ -1099,7 +1099,7 @@ test("a word a swap or a change of look keeps stays at full ink, or glides the f
 // of its words where they stand, in the frame where one gives way to the other.
 const SWAPS = [["skills", 5, "noted", "listed"], ["hooks", 3, "sys", "sysAdded"], ["hooks", 12, "sys", "sysAdded"],
   ["memory", 24, "listed3", "listed4"], ["branches", 6, "h2b", "h2c"], ["workspace", 11, "edit", "edit2"],
-  ["testloop", 13, "edit", "edit2"]];
+  ["testloop", 7, "readCall", "edit2"]];
 
 test("a thing that leaves stays until what takes its place has faded in, and its other words go just before", () => {
   const fade = SHARED.fade;

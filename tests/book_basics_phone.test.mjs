@@ -34,7 +34,8 @@ const FIGURES = {
   tools: ["detailTools", "detailContext"],
   // What the Loop holds stands under Context, as it does wide, so a batch it adds goes up into Context.
   loop: ["detailLoop", "detailContext", "detailHeld"],
-  stream: ["detailWire"],
+  // What the Loop holds first, near the Loop: its text, and at the end the call (R22).
+  stream: ["detailHeld", "detailWire"],
 };
 
 test("on a phone the first stage's figures stand their panels under the overview, their rows folded at 33", () => {
