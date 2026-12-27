@@ -931,10 +931,12 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   .mobile-menu {
     display: grid;
   }
+  /* The drawer slides in and out on the fade's time and easing, as the scrim beside it dims and clears, so the two
+     move as one; its shadow comes and goes with it. */
   .sidebar {
     width: 260px;
     transform: translateX(-100%);
-    transition: transform 0.2s;
+    transition: transform var(--motion-fade) ease-out, box-shadow var(--motion-fade) ease-out;
   }
   .menu-open .sidebar {
     transform: translateX(0);
@@ -1825,14 +1827,21 @@ li {
 .code-panel { min-width: 0; display: grid; gap: 12px; align-content: start; padding: 16px 20px 20px; }
 .code-panel[aria-hidden="true"] { display: none; }
 .code-snippet { min-width: 0; margin: 0; }
-.code-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; }
+/* The file's name, the code's and what the stage marks are one run of words, which wraps beside Copy: Copy ends their
+   first row, at its right, so where they take more than a row, as on a phone, it never stands alone on a row of its
+   own. Their first row stands centered on Copy. */
+.code-file { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 8px; }
+.code-where {
+  display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0;
+  padding-top: calc((28px - 1.3 * var(--text-xs)) / 2);
+}
 .code-file a {
   display: inline-flex; align-items: center; gap: 5px; color: var(--ink); text-decoration: none;
   font: 600 var(--text-xs) / 1.3 var(--mono);
 }
 .code-file a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .code-file a .icon { width: 13px; height: 13px; color: var(--muted); }
-.code-file > code { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--mono); }
+.code-where > code { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--mono); }
 .code-copy {
   display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 28px; margin-left: auto; padding: 0 10px;
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted);
@@ -1915,10 +1924,14 @@ li {
 /* Which stage marks lines here, in the accent beside the code's name; every stage's words share one cell. */
 .code-now { display: inline-grid; max-width: 100%; color: var(--accent-ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
 /* Where the stage's lines are more than a phone's line holds, they wrap, the cell as tall as the longest. */
-.code-now > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; }
+.code-now > span { grid-area: 1 / 1; display: inline-flex; align-items: start; gap: 6px; }
 .code-now > span[aria-hidden="true"] { visibility: hidden; }
-/* The step's mark: a dot in the accent, the color of the bar beside the lines it names. */
-.code-now i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+/* The step's mark: a dot in the accent, the color of the bar beside the lines it names, centered on their first
+   line. */
+.code-now i {
+  flex: none; width: 6px; height: 6px; margin-top: calc((1.3em - 6px) / 2); border-radius: 50%;
+  background: var(--accent);
+}
 .code-about { max-width: 68ch; margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); }
 .code-about code {
   padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--chip); color: var(--ink);

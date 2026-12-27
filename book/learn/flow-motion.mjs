@@ -577,8 +577,8 @@ export function mountFlowMotion(root) {
   const owned = [...stage.querySelectorAll("*")]
     .filter(node => !node.closest("[data-thing], [data-flow-packet], .flow-record-rules, defs"))
     .map(node => ({ node, owner: owner(node) })).filter(item => item.owner);
+  // The sentence, with the tag its step carries after its last word (flow.mjs `sentenceMarkup`).
   const caption = root.querySelector("[data-flow-caption]");
-  const tag = root.querySelector("[data-flow-tag]");
   const metrics = [...root.querySelectorAll("[data-metric] b")];
 
   // Where each part of a thing stands within it, so a change that moves or swaps words is told from one of color.
@@ -610,7 +610,6 @@ export function mountFlowMotion(root) {
       owned: owned.map(({ node }) => ({ shown: shown(node), paint: look(node, STAGE_PAINT) })),
       packets: packets.map(shown),
       caption: words(caption),
-      tag: tag && { shown: shown(tag), paint: look(tag), word: words(tag.querySelector("[data-flow-tag-word]")) },
       metrics: metrics.map(words),
     };
   }
@@ -1073,18 +1072,8 @@ export function mountFlowMotion(root) {
       } else if (was && !now) fadeOut(node, wait);
     });
     metrics.forEach((node, index) => crossfade(node, snapshot.metrics[index], plan.metrics));
-    if (tag) {
-      const now = shown(tag);
-      if (snapshot.tag.shown !== now) {
-        if (now) fadeIn(tag, wait);
-        else fadeOut(tag, wait, snapshot.tag.paint);
-      } else if (now) {
-        recolor(tag, snapshot.tag.paint, wait);
-        crossfade(tag.querySelector("[data-flow-tag-word]"), snapshot.tag.word, wait);
-      }
-    }
     // The sentence says what is happening now: as the frame begins the old one fades out, then the new one in, so
-    // two sentences never share the line.
+    // two sentences never share the line; a step's tag goes and comes with its sentence.
     crossfade(caption, snapshot.caption, wait, { apart: true });
     return Math.max(plan.end, held);
   }

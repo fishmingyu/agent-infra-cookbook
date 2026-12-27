@@ -159,21 +159,20 @@
 }
 /* The step's sentence is the figure's voice, what it says the step did: it reads as running text does, and a rule in the
    accent at its left marks it as the line to read, so it never passes for a label under the stage. */
-.flow-step-said {
-  display: flex; align-items: baseline; gap: 10px; min-width: 0; padding-left: 12px;
-  border-left: 3px solid var(--accent);
-}
-.flow-step-said .flow-said-now { flex: 1; }
+.flow-step-said { min-width: 0; padding-left: 12px; border-left: 3px solid var(--accent); }
 /* The sentence is the size of the figure's other words; the one word it marks is semibold, its focus. */
 .walkthrough .flow-step-said strong { font-weight: 600; }
-/* A stage that shows a problem, and the stage that fixes it, say so after the sentence, which always starts on the
-   row's left edge. */
+/* A stage that shows a problem, and the stage that fixes it, say so right after the sentence's last word, on its
+   line, the word and the tag kept together so the tag never starts a line alone (flow.mjs `sentenceMarkup`). A step
+   with no tag leaves no room for one: the sentence takes the foot's whole width, and every sentence is laid unseen
+   with its own tag, so the foot is as tall as the longest of them. The tag stands centered on the line's words, inside
+   the line's height, so it never makes its line taller. */
+.flow-said-end { white-space: nowrap; }
+.flow-said-end > .flow-said-word { white-space: normal; }
 .flow-step-tag {
-  flex: none; padding: 1px 8px; border-radius: var(--radius-sm); font: 600 var(--text-xs) / 1.6 var(--sans);
+  display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: var(--radius-sm);
+  font: 600 var(--text-xs) / 1.6 var(--sans); white-space: nowrap; vertical-align: middle;
 }
-.flow-step-tag { display: inline-grid; }
-.flow-step-tag > span { grid-area: 1 / 1; text-align: center; }
-.flow-step-tag > span[aria-hidden="true"], .flow-step-tag[data-tag=""] { visibility: hidden; }
 .flow-step-tag[data-tag="problem"] { background: var(--danger-pale); color: var(--danger); }
 .flow-step-tag[data-tag="fix"] { background: var(--ok-pale); color: var(--ok); }
 /* A step that shows a run that did not happen, as what a cheat would score with nothing hidden. */
@@ -238,10 +237,10 @@
 /* A name joined by hyphens stands whole on one line, and breaks at its hyphens only where it is longer than the line
    (flow.mjs `sentenceMarkup`). */
 .flow-said-word { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-/* The fading copy of the sentence or the tag (figure-motion.mjs) stands where its words stood, placed against the
+/* The fading copy of the sentence and its tag (figure-motion.mjs) stands where its words stood, placed against the
    foot itself, never in the cell its stack gives the lines it fades over, which would set it in by the foot's
    padding. */
-:is(.flow-said-now, .flow-step-tag) > .figure-ghost { grid-area: auto; }
+.flow-said-now > .figure-ghost { grid-area: auto; }
 .flow-timeline { gap: 20px; align-items: start; padding-top: 20px; container-type: inline-size; }
 .flow-transport { display: flex; flex: none; align-items: center; gap: 6px; }
 .flow-transport [data-tw="play"] { min-width: 82px; }

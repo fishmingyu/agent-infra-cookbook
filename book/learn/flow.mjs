@@ -13127,9 +13127,18 @@ const partLabel = (label, kind, as) => kind === "pane"
   : as ? partName(label, as) : `<span class="flow-label">${escape(label)}</span>`;
 
 // A step's sentence, escaped, each name joined by hyphens (meals-total, x-should-retry, 2026-09-30) kept whole on its
-// line (`.flow-said-word`), and broken at its hyphens only where it is longer than the whole line.
-const sentenceMarkup = (text) => escape(text)
+// line (`.flow-said-word`), and broken at its hyphens only where it is longer than the whole line. A step that shows a
+// problem, its fix or a run that did not happen (`tag`) says so after the sentence's last word, the tag riding on that
+// word (`.flow-said-end`) so a line that wraps never leaves it alone at the start of a line; a step with no tag leaves
+// no room for one.
+const sentenceWords = (text) => escape(text)
   .replace(/\S*\w-\w\S*/g, (word) => `<span class="flow-said-word">${word}</span>`);
+const sentenceMarkup = (text, tag = "") => {
+  if (!tag) return sentenceWords(text);
+  const last = text.search(/\S+\s*$/), end = sentenceWords(text.slice(last).trimEnd());
+  return `${sentenceWords(text.slice(0, last))}<span class="flow-said-end">${end} <span class="flow-step-tag"
+    data-tag="${tag}">${TAGS[tag]}</span></span>`;
+};
 
 // The controls of a figure whose stages are places: play this place, or step through it, with the clock counting
 // the place's own steps. Nothing leads from one place to the next.
@@ -13162,20 +13171,12 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
   const named = ([x, y, w]) => lanes.filter((lane) => lane.label && [lane.from, lane.to].includes(x + w))
     .map(({ label, y: at }) => `<span class="flow-lane" style="top:${at - y}px">${escape(label)}</span>`).join("");
   const opening = stateFor(scene, at, 0);
-  // A stage that shows a problem, or the fix for it, says so before its number; the tag keeps its place, unseen,
-  // in a stage that has none, so the line beside it never moves.
-  // A figure that shows a run that did not happen tags it "What if", and its tag is wide enough for that word too.
-  const tags = [...new Set(scene.stages.flatMap((stage) => [stage.tag, ...stage.frames.map((frame) => frame.tag)]))]
-    .filter(Boolean);
-  const tag = tags.length
-    ? `<span class="flow-step-tag" data-flow-tag data-tag="${opening.tag}"><span data-flow-tag-word>${
-      TAGS[opening.tag || "problem"]}</span>${[...new Set(["problem", "fix", ...tags])].map((key) =>
-      `<span aria-hidden="true">${TAGS[key]}</span>`).join("")}</span>` : "";
-  // The line that says what is happening, read out as it changes, over every line the figure says, laid unseen in
-  // one cell so the foot is as tall as the longest and keeps its height from step to step.
-  const captions = [...new Set(everyState(scene).map((state) => state.caption))];
+  // The line that says what is happening, read out as it changes, over every line the figure says, each with the tag
+  // its step carries after its last word (`sentenceMarkup`), laid unseen in one cell so the foot is as tall as the
+  // longest and keeps its height from step to step.
+  const said = [...new Set(everyState(scene).map(({ caption, tag }) => sentenceMarkup(caption, tag)))];
   const current = `<div class="flow-said-now"><p data-flow-caption aria-live="polite"></p>${
-    captions.map((caption) => `<p aria-hidden="true">${sentenceMarkup(caption)}</p>`).join("")}</div>`;
+    said.map((html) => `<p aria-hidden="true">${html}</p>`).join("")}</div>`;
   // A figure with a `subtitle` stands under a heading of its own, outside the card; the card holds the figure alone.
   const figure = `<section class="walkthrough flow${scene.timeline ? " has-data-flow" : ""}${scene.detail ? " has-detail" : ""}${
     scene.subtitle ? " has-outside-title" : ""}" data-flow="${id}"
@@ -13244,7 +13245,7 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
       }).join("")}
     </div></div></div>
     <div class="figure-foot"><div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
-      current}${tag}</div></div>
+      current}</div></div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${
       placeControls(plan.stages[at].frames)}</footer>`}</div>
   </section>`;
@@ -13337,9 +13338,10 @@ function mountScene(el, id, layout) {
   // halfway between a row's lower edge and the next one's upper edge, so a message of several lines keeps the same
   // gap to its rules as a row of one; `half` is half a row's height in the stage's own pixels. Rows are measured, so
   // the rules are first drawn as the stage is first laid out, before it is painted (`resize`). Of panels a layout
-  // stands in one place (`shares`), each counts only its own rows, and one hidden has none.
+  // stands in one place (`shares`), each counts only its own rows, and one hidden has none. Every record's rows are
+  // measured before any rule is written, so a step lays the stage out once for them all, not once for each record.
   function rule(state) {
-    for (const { id: part, box: [x, y, width, height] } of records) {
+    const measured = records.map(({ id: part, box: [x, y, width, height] }) => {
       const occupied = new Map(), own = scene.shares?.[part], hidden = state.hide.includes(part);
       for (const key of messageKeys) {
         const item = state.things[key];
@@ -13350,7 +13352,9 @@ function mountScene(el, id, layout) {
         occupied.set(item.at[1], { x: item.at[0], y: item.at[1], fresh: row?.fresh || item.is.includes("is-new"),
           half: Math.max(row?.half ?? 0, messageNodes.get(key).offsetHeight / 2) });
       }
-      const rows = [...occupied.values()].sort((a, b) => a.y - b.y);
+      return { part, x, y, rows: [...occupied.values()].sort((a, b) => a.y - b.y) };
+    });
+    for (const { part, x, y, rows } of measured) {
       const layer = el.querySelector(`[data-rules-for="${part}"]`);
       const retained = new Set();
       rows.slice(1).forEach((row, index) => {
@@ -13388,11 +13392,6 @@ function mountScene(el, id, layout) {
       metric.dataset.tone = tone;
       metric.querySelector("b").textContent = text;
     }
-    const tag = el.querySelector("[data-flow-tag]");
-    if (tag) {
-      tag.dataset.tag = state.tag;
-      tag.querySelector("[data-flow-tag-word]").textContent = TAGS[state.tag || "problem"];
-    }
     el.querySelectorAll("[data-part], [data-of]").forEach((node) => {
       node.classList.toggle("is-off", state.off.includes(node.dataset.part || node.dataset.of));
       node.classList.toggle("is-gone", state.hide.includes(node.dataset.part || node.dataset.of));
@@ -13419,7 +13418,7 @@ function mountScene(el, id, layout) {
       chooseTab(placeTabs, placeTabs[stage]);
       viewport.setAttribute("aria-labelledby", placeTabs[stage].id);
     }
-    el.querySelector("[data-flow-caption]").innerHTML = sentenceMarkup(state.caption);
+    el.querySelector("[data-flow-caption]").innerHTML = sentenceMarkup(state.caption, state.tag);
     if (timeline) {
       el.querySelectorAll("[data-time-mark], [data-time-guide]").forEach(mark =>
         mark.classList.toggle("is-current", Number(mark.dataset.timeMark ?? mark.dataset.timeGuide) === stage));
