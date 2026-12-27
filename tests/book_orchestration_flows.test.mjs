@@ -84,9 +84,9 @@ test("Harness as a Worker plays the six turns examples/76_drive_harness.py print
   const recover = code("harness").slice(code("harness").indexOf("    def recover("));
   assert.match(recover, /Once neither a process nor a process group with its recorded id exists/);
   assert.match(recover, /since the id may by now belong to another one/);
-  const stop = captions.indexOf("The host stops the old process. The orchestrator won’t: "
-    + `process id ${HARNESS_RUN.pids[4]} `
-    + "may now be another program’s.");
+  // It says what the orchestrator does, nothing, and why, in words that need no verb supplied.
+  const stop = captions.indexOf("The host stops the old process. The orchestrator signals nothing: "
+    + `by now ${HARNESS_RUN.pids[4]} may be another program’s.`);
   assert.ok(stop > 0, "the host stops the old process");
   assert.equal(captions[stop + 1], "The old process is gone, so turn 5 is logged as exited.");
   // The process id that sentence names is the one turn 5's row of the log shows, marked in that step; and turn 5
@@ -103,7 +103,13 @@ test("Harness as a Worker plays the six turns examples/76_drive_harness.py print
   // turn 1's in the step after its launch, before its first event, and every later turn's with its launch.
   assert.equal(new Set(HARNESS_RUN.pids).size, HARNESS_RUN.prompts.length);
   assert.match(code("harness"), /journal\.write\(\{"record": "started", "pid": process\.pid\}/);
-  const pidAt = captions.findIndex((caption) => caption.includes(`process id, ${HARNESS_RUN.pids[0]}`));
+  // The id is the one the system gave the process in one run, and the note under the figure says the example does
+  // not print it: every run gets new ones.
+  const pidAt = captions.findIndex((caption) =>
+    caption.includes(`process id the system gave it, ${HARNESS_RUN.pids[0]} in this run`));
+  assert.match(lesson("harness").resources[0].note,
+    /The process ids are one run’s: .* new ones on every run, and the example does not print them\./);
+  assert.ok(lines.every((line) => !line.includes(String(HARNESS_RUN.pids[0]))));
   assert.ok(pidAt === 1 && !state(0).things.pid1.show && state(1).things.pid1.is === "is-new"
     && !state(1).things.sess1.show, captions[pidAt]);
   assert.ok(captions.slice(0, stop).every((caption) => !/\bhost\b/.test(caption)));
@@ -329,6 +335,12 @@ test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each tur
     Math.max(0, ...SWITCH_RUN.turns.slice(0, n + 1).flatMap((turn, m) => (turn.harness === name ? [m + 1] : []))),
     `${name} after turn ${n + 1}`)));
   assert.deepEqual(SWITCH_RUN.cursors.at(-1), [6, 5]);
+  // The step that reads what the prompt left out marks nothing new, its point one line of the prompt in view, so Play
+  // holds it a second longer than its words (flowHolds).
+  const steps = flowStages("switch").flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
+    flowState("switch", s, frame)));
+  const cut = steps.findIndex((state) => state.caption.startsWith("Turn 1 is left out"));
+  assert.equal(flowTimeline("switch").holds[cut], steps[cut].caption.split(/\s+/).length * 240 + 1000);
 });
 
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };

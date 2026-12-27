@@ -124,7 +124,11 @@ test("the budget figure starts each hold before its request goes out, and says w
   // estimate(body) plus the cap sent, so the stream may have cost more and what reads as available may be spent. The
   // bar holds that reservation hatched in the warning's color.
   const stopped = run.filter((state) => state.stage === "Cost unknown" && metric(state, "ledger") === "stopped");
-  assert.ok(stopped.some((state) => /^Its cost may exceed the 120 held, so the 360 may not all be free\.$/.test(state.caption)));
+  // The two sentences name whose request and whose cost: the parent's next request, and the stream that dropped.
+  assert.ok(stopped.some((state) => /^The parent’s next request, for 120, would fit, but the ledger stops it\.$/
+    .test(state.caption)));
+  assert.ok(stopped.some((state) => /^The stream held 120 but may have cost more: the 360 may not all be free\.$/
+    .test(state.caption)));
   assert.match(source, /receipt = self\.reserve\(input_tokens \+ output, label=label/);
   assert.ok(stopped.every((state) => state.things.b8.show));
   assert.match(flowMarkup("budget"), /data-thing="b8"><div class="flow-budget is-uncertain"/);

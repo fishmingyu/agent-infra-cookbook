@@ -5466,7 +5466,7 @@
       "resources": [
         {
           "kind": "flow",
-          "note": "Five scripted agents then try both tasks, to test the grader on agents that should fail and on one that should pass."
+          "note": "Five scripted agents then try both tasks, to test the grader on agents that should fail and on one that should pass: the figure’s last stage plays trial 2 of two that fail, and the table under it scores all five."
         },
         {
           "kind": "comparison",
@@ -5577,6 +5577,10 @@
             "if task == \"oslo-taxi\":",
             4
           ]
+        ],
+        "Other agents": [
+          "\"answer\": bool(",
+          "return {\"moved\": all("
         ]
       },
       "doc": "docs/phase25-benchmarks.md",
@@ -5723,7 +5727,7 @@
       "resources": [
         {
           "kind": "flow",
-          "note": "Turn 1 follows a real turn of the Codex CLI, its reading commands and checks left out. Codex named that session `01a24f61-528d…`; the scripted harness names its own `session-1`."
+          "note": "Turn 1 follows a real turn of the Codex CLI, its reading commands and checks left out. Codex named that session `01a24f61-528d…`; the scripted harness names its own `session-1`. The process ids are one run’s: the system gives out new ones on every run, and the example does not print them."
         }
       ],
       "minutes": 8,

@@ -1118,12 +1118,12 @@ run trace under **Go deeper** exposes the individual events and alternative cond
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
 evidence can be seen, and count its reading time from that point. Every flow figure keeps a step, once its motion
-ends, 240ms for each word of its sentence and 250ms for each thing the step brings into view, as the rows a panel
-gains, up to 2s (flow.mjs `flowHolds`; a scene may set its own `readMs`), and never less than its `frameMs` from its
-start; a step with more to see than that, as where a candidate cheats in Self-edit or its exam tells memorizing from
-reading, or a `data:` line of Streaming the reader checks against the sentence, stays longer (`lingerMs`). Structured
-Output's token-by-token figure, which is not a flow figure, keeps the same reading time after each step's motion
-where its own fixed pace is shorter (`frameDuration`). A step that shows a run that did not happen says so in its
+ends, 240ms for each word of its sentence and 250ms for each thing the step brings into view or marks where it stands,
+as the rows a panel gains or the lines a check marks, up to 2s (flow.mjs `flowHolds`; a scene may set its own `readMs`),
+and never less than its `frameMs` from its start. A thing that only loses its mark adds no time; a step with more to see
+than its rows, as a `data:` line of Streaming the reader checks against the sentence, may stay longer (`lingerMs`).
+Structured Output's token-by-token figure, which is not a flow figure, keeps the same reading time after each step's
+motion where its own fixed pace is shorter (`frameDuration`). A step that shows a run that did not happen says so in its
 sentence ("If nothing were hidden, …") and is tagged "What if" in the warning's colors, after its last word as a
 `Problem` tag stands, the lines it would read in the
 warning's pale, so it never reads as a cheat that worked. Every frame of a flow figure has a sentence of its

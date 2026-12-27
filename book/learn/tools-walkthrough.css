@@ -1761,12 +1761,19 @@
   padding: 2px 6px; font-size: var(--text-sm);
 }
 .flow[data-flow="eval"] .flow-line.is-card { grid-template-columns: 116px 1fr; }
-/* A score, in the Session's place once the trials are done: its name, its value large, and what it counts at the
-   right; on a phone what it counts stands under the value. */
+/* A score, in the Session's place once the trials are done: its name in ink, its value a step larger, in figures of
+   one width, and what it counts at the right; on a phone what it counts stands under the value. The score a step
+   adds is marked in the accent, not the green of a trial that passed, since 0.00 is a score too. */
 .flow[data-flow="eval"] .flow-line.is-score {
   display: grid; grid-template-columns: 92px auto 1fr; align-items: center; gap: 12px; padding: 0 14px 0 10px;
 }
-.flow[data-flow="eval"] .flow-line.is-score > b { font: 400 var(--text-2xl) / 1 var(--mono); color: var(--ink); }
+.flow[data-flow="eval"] .flow-line.is-score > .flow-source {
+  text-align: left; font: 400 var(--text-sm) / 1.3 var(--mono); color: var(--ink);
+}
+.flow[data-flow="eval"] .flow-line.is-score > b {
+  font: 600 var(--text-lg) / 1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.flow[data-flow="eval"] .flow-thing.is-new .flow-line.is-score { background: var(--accent-pale); }
 .flow[data-flow="eval"] .flow-line.is-score > span:last-child {
   justify-self: end; font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted);
 }
@@ -1849,9 +1856,10 @@
 }
 .flow[data-flow="final-state"] .flow-line.is-wire .flow-source { flex-basis: 92px; }
 .flow[data-flow="final-state"][data-layout="phone"] .flow-line.is-wire .flow-source { flex-basis: 72px; }
-/* A check met says so in the tone of its lines: at the row's end, and on a phone, where its lines take the row's
-   width, under its name, the row two lines tall at least (flow.mjs `finalRow`). */
+/* A check met says so in the tone of its lines, and one missed in the danger's: at the row's end, and on a phone,
+   where its lines take the row's width, under its name, the row two lines tall at least (flow.mjs `finalRow`). */
 .flow[data-flow="final-state"] .flow-line.is-wire > .flow-tag { color: var(--ok); }
+.flow[data-flow="final-state"] .flow-line.is-wire:has(.is-bad) > .flow-tag { color: var(--danger); }
 .flow[data-flow="final-state"][data-layout="phone"] .flow-line.is-wire:has(> .flow-tag) {
   position: relative; min-height: 50px;
 }
@@ -2157,9 +2165,13 @@
 .flow[data-flow="harness"] [data-rules-for="turnsPanel"] { --row-width: 324px; }
 .flow[data-flow="harness"] [data-rules-for="eventsPanel"] { --row-width: 600px; }
 .flow[data-flow="harness"][data-layout="phone"] [data-rules-for] { --row-width: 312px; }
-/* The log's turns hold four columns, the process id among them, so a cell keeps 4 of padding at each side; the id a
-   step names is outlined, as Cross-Harness Conversation's cursors are. */
-.flow[data-flow="harness"] :is(.flow-line.is-cells > span, .flow-cell) { padding-inline: 4px; }
+/* The log's turns hold four columns, the process id among them: a row keeps 6 of padding at each side, and a cell 6
+   at each side of its words, so two columns' words stand 12 apart; a cell laid over a row is as wide as its words
+   (flow.mjs TURN_COLUMNS). The id a step names is outlined 3 off its digits, as Cross-Harness Conversation's cursors
+   are. */
+.flow[data-flow="harness"] .flow-line.is-cells { padding-inline: 6px; }
+.flow[data-flow="harness"] :is(.flow-line.is-cells > span, .flow-cell) { padding-inline: 6px; }
+.flow[data-flow="harness"] .flow-thing[data-thing^="pid"] .flow-cell { padding-inline: 3px; }
 .flow[data-flow="harness"] .flow-thing.is-active .flow-cell {
   background: var(--accent-pale); box-shadow: 0 0 0 1px var(--accent); color: var(--accent-ink);
 }
