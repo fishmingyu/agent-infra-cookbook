@@ -205,7 +205,9 @@ export const lessonDiagrams = {
   // the Request panel shows it; a transfer is a tool call, and the role changes only once its whole batch is saved,
   // with the state, so the second question starts with policy. One pill travels a step: the reply's call, from the
   // tool it calls, or its answer, from the role, down the role's column into the reply. A frame that sends a request
-  // changes the panel alone, so a phone, which stands the panel under the roles, shows it whole.
+  // changes the panel alone, so a phone, which stands the panel under the roles, shows it whole. The first transfer
+  // takes three steps, its call, its result and its saved batch; the second, which the reader has seen once, one:
+  // the call lands, then its batch is saved and the state changes, in that order.
   // tests/book_multi_agent_examples.test.mjs runs the example and compares.
   handoffs: {
     title: "One Conversation Passed From Role to Role",
@@ -263,13 +265,11 @@ export const lessonDiagrams = {
         }, { cascade: [["you"], ["answer-1"]], names: ["you", "state"] }),
         frame("So **request 4** starts with policy, her words last in its history.", sent(4),
           { names: sentCells(4) }),
-        frame("The report is writer’s, so policy hands it on: **transfer_to_writer**.", {
-          ...settled(4), "call-3": state("Running", "active", ""),
-        }, { transfers: [down("policy-transfer_to_writer", "call-3", "transfer_to_writer()")], then: ["call-3"] }),
-        frame("Its batch is saved, and **writer is active**.", {
-          "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"), state: state("writer", "active"),
-          ...activeRole("writer"),
-        }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")], names: ["state", "call-3"] }),
+        frame("Policy calls **transfer_to_writer**; once its batch is saved, **writer is active**.", {
+          ...settled(4), "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"),
+          state: state("writer", "active"), ...activeRole("writer"),
+        }, { transfers: [down("policy-transfer_to_writer", "call-3", "transfer_to_writer()")],
+          cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")], names: ["state", "call-3"] }),
         frame("**Request 5** swaps in writer’s section and tools.", sent(5),
           { names: sentCells(5) }),
         frame("Writer calls **add_to_draft** with policy’s answer, read from the history.", {

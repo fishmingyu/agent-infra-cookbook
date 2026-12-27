@@ -3591,8 +3591,11 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
   const inTold = wirePanel(parentRows(toldChars), {}, told[0] + told[2] / 2, told[1]);
   const asked = A2A_TOLD_ROWS.slice(0, -1);
   const toldAt = later ? { ...inTold.at(asked), ...inTold.at(["told"]) } : inTold.at(A2A_TOLD_ROWS);
+  // A panel with no rows yet says so, in its first row's place: the parent's Context until the parent spawns, the
+  // policy agent's Session until the server saves the question.
   const place = { ...onWire.at(A2A_FOUND), ...onWire.at(A2A_ASKED), ...onWire.at(A2A_STREAMED), ...inSession.at(A2A_KEPT),
-    ...inNewSession.at(A2A_KEPT2), ...toldAt, said: [ax, ay] };
+    ...inNewSession.at(A2A_KEPT2), ...toldAt, said: [ax, ay], noTold: [told[0] + told[2] / 2, told[1] + 56],
+    noKept: [kept[0] + kept[2] / 2, kept[1] + 56] };
   const [px, py, pw, ph] = parent, [rx, ry, rw, rh] = remote, [sx, sy, sw, sh] = server, [kx, ky, kw, kh] = session;
   const down = px + pw / 2 - 12, up = px + pw / 2 + 12, mid = (py + ph + ry) / 2, across = (rx + rw + sx) / 2;
   const edge = far[0] + far[2], save = kx + kw / 2;
@@ -3636,13 +3639,15 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
         plain: true }] : [],
     ],
     things: { ...onWire.things, ...inSession.things, ...inNewSession.things, ...inTold.things,
-      said: `<span class="flow-answer" style="width:${aw}px">“${escape(A2A_ANSWER)}”</span>` },
+      said: `<span class="flow-answer" style="width:${aw}px">“${escape(A2A_ANSWER)}”</span>`,
+      noTold: EMPTY("No messages yet"), noKept: EMPTY("No messages yet") },
     stages: [
       {
         name: "Find",
         frames: [
           { caption: "Remote Agent reads the policy agent’s card at its well-known path.", ...unseen(place),
-            get: { at: place.get, ...showing() }, active: ["remote", "request", "server"] },
+            get: { at: place.get, ...showing() }, noTold: { at: place.noTold, show: true },
+            noKept: { at: place.noKept, show: true }, active: ["remote", "request", "server"] },
           { caption: "The card names the agent, its skill, and where to send it tasks.", get: { is: "" },
             card: showing(), active: ["server", "reply", "remote"] },
         ],
@@ -3652,12 +3657,13 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
         frames: [
           // The card's rows stay on the wire until the question takes their place, so the wire is never empty.
           { caption: "Asked about the minibar, the parent spawns the policy agent and waits.",
-            card: { is: "" }, ...alike(Object.keys(A2A_PARENT), showing()), active: ["parent", "spawn", "remote"] },
+            card: { is: "" }, ...alike(Object.keys(A2A_PARENT), showing()), noTold: gone,
+            active: ["parent", "spawn", "remote"] },
           { caption: "Remote Agent sends the question as SendMessage, asking to reply at once.",
             ...alike(A2A_FOUND, gone), send: showing(),
             ...alike(Object.keys(A2A_PARENT), showing("")), active: ["remote", "request", "server"] },
           { caption: "The server starts a task in a new Session, and saves the question there.", send: { is: "" },
-            asked: showing(), active: ["server", "save", "session"], metrics: { task: "SUBMITTED" } },
+            asked: showing(), noKept: gone, active: ["server", "save", "session"], metrics: { task: "SUBMITTED" } },
         ],
       },
       {
@@ -3687,7 +3693,7 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
       {
         name: "Stream",
         frames: [
-          { caption: "The app itself, not the parent, sends a second question, streamed.", ...alike(A2A_ASKED, gone),
+          { caption: "Now the app calls Remote Agent directly: a second question, streamed.", ...alike(A2A_ASKED, gone),
             told: { is: "" },
             stream: showing(), active: ["remote", "request", "server"], metrics: { task: "none" } },
           // The question stays marked with its first response, so the frame's rows stand together: the response and
@@ -6466,14 +6472,16 @@ const swarmScene = (layout) => {
             r4: face("done", "is-stopped"), metrics: stopped(3) },
           { caption: "office takes the slot hardware freed; no item waits now.",
             active: ["tools", "task", "office", "r6"], hardware: gone, unreadable: gone, ...start("office") },
-          // The last three stop in the order the example's clerks do, each in a step of its own, its row's total
-          // read out as the first two were.
-          { caption: "The software clerk stops: 2 receipts, 178.00 EUR.", active: ["software"], ...done("software"),
-            metrics: stopped(4) },
-          { caption: "The office clerk stops: 3 receipts, 103.45 EUR.", active: ["office"], ...done("office"),
-            metrics: stopped(5) },
-          { caption: "The training clerk stops last: 2 receipts, 450.00 EUR.", active: ["training"], ...done("training"),
-            metrics: stopped(6) },
+        ],
+      },
+      {
+        // With no item waiting, a stop frees a slot nothing takes, so the last three stop in one step, in the order
+        // the example's clerks do; their rows say what each found.
+        name: "The rest stop",
+        frames: [
+          { caption: "software, office and training stop, with 2, 3 and 2 receipts.",
+            active: ["software", "office", "training", "r3", "r5", "r6"], about: ["r3", "r5", "r6"],
+            ...done("software", "office", "training"), metrics: stopped(6), lingerMs: 750 },
         ],
       },
       {
@@ -6768,7 +6776,7 @@ const asyncScene = (layout) => {
         ],
       },
       {
-        name: "The next request",
+        name: "A fourth task",
         frames: [
           { caption: "While request 3 is out, read_style finishes; its result waits.", run3: gone,
             done3: showing(), active: ["model", "tasks"], metrics: { running: "1" } },
@@ -6783,25 +6791,31 @@ const asyncScene = (layout) => {
         ],
       },
       {
-        // examples/15_async_tools.py's ENDS: read_html ends during request 4, fetch_contacts during request 5, and
-        // save_pdf starts only from request 5's reply; it ends during request 6, send starts from request 7's reply,
-        // and it ends during request 8.
-        name: "The answer",
+        // examples/15_async_tools.py's ENDS: read_html ends during the wait request 4's reply asks for,
+        // fetch_contacts during request 5, and save_pdf starts only from request 5's reply; it ends during request 6,
+        // send starts from request 7's reply, and it ends during request 8's wait.
+        name: "The last tasks",
         frames: [
-          { caption: "While request 4 waits, read_html ends.", run1: gone, done1: showing(), notice2: showing(""),
+          { caption: "Request 4’s reply calls wait_tasks, and during that wait read_html ends.", run1: gone,
+            done1: showing(), notice2: showing(""),
             active: ["tasks"], metrics: { request: "4", running: "1" } },
           // fetch_contacts returns the rows' addresses and the event chair's (examples/15_async_tools.py), which its
           // task holds under the cards, so the answer's count of 2 has been told, and shown, before the answer.
           { caption: "During request 5, fetch_contacts returns Noor’s email and the chair’s.", run4: gone,
             done1: showing(""), done4: showing(), found: showing(), active: ["tasks"],
             metrics: { request: "5", running: "0" } },
-          { caption: "Request 5: save_pdf starts as a task, from read_html’s page.",
+          { caption: "Request 5’s reply starts save_pdf as a task, from read_html’s page.",
             ...alike(["done4", "found"], showing("")), task5: showing(""), run5: showing(), active: starts,
             metrics: { running: "1" } },
-          { caption: "Request 7: send starts once its three inputs are in.", run5: gone, done5: showing(),
+          { caption: "Request 7’s reply starts send, now that its three inputs are in.", run5: gone, done5: showing(),
             task6: showing(""), run6: showing(), active: starts, metrics: { request: "7" } },
-          { caption: "During request 8, send ends, and no task is left running.", run6: gone, done5: showing(""),
-            done6: showing(), active: ["tasks"], metrics: { request: "8", running: "0" } },
+          { caption: "During request 8’s wait, send ends, and no task is left running.", run6: gone,
+            done5: showing(""), done6: showing(), active: ["tasks"], metrics: { request: "8", running: "0" } },
+        ],
+      },
+      {
+        name: "The answer",
+        frames: [
           // What requests 4 to 8 add folds into one row; send's notice, the last, stands whole under it, and request 9
           // sends it, as a user message: read_style's notice, which request 4 sent, says so too.
           { caption: "send’s notice joins last; the model answers request 9 with what it says.",
@@ -7204,9 +7218,9 @@ const coordination = { ...coordinationScene(coordWide()), layouts: { phone: coor
 // the message, claims T3 and publishes the totals. Each run that ends reaches the lead as an idle notice, through
 // its mail on the Board, and wakes it: twice it answers "Waiting for the team.", the third time it shuts both
 // teammates down and answers. A teammate's call travels down its line into the Board and a result back up, so a phone,
-// whose panels stand under the overview, sees each set off and land before it goes to the rows they change; an idle
-// notice waits in the Board's mail, an "idle" pill narrow enough to pass between the teammates, and goes up the lead's
-// mail line into the Lead as its Session's row lands. A Session's panel shows its member's latest run, under how many
+// whose panels stand under the overview, sees each set off and land before it goes to the rows they change. A run's
+// end is one step: the slot moves on, or is freed, and the lead's mail line draws up from the Board into the Lead,
+// whose Session's notice row lands as the line does. A Session's panel shows its member's latest run, under how many
 // messages came before; a row folds the messages between those the figure names, as "… 8 messages: …".
 // tests/book_multi_agent_examples.test.mjs runs the example and compares.
 const TEAM_IDLE = (name, answer) => `[Teammate idle] ${dumps({ name, status: "idle", answer })}`;
@@ -7273,10 +7287,10 @@ const TEAM_CARD = { ...BOARD_CARD, owner: 80 };
 // folded row's 36 and 80, in the sans. A phone stands the panels under the overview in the order the run
 // first fills them, the lead's, tasks, then the checker's and the drafter's in one place (`shares`), 312 wide, a role
 // over its lines of 32, and a folded row's lines of 32. A teammate's Session shows its task with the first rows of
-// its run the figure tells, so a frame that hands the slot on changes only the overview, which a phone keeps in view
-// with the slot. The teammates stand 76 apart, so the idle pill, 45 wide, goes up the lead's mail line between them
-// clear of its call line; the Board names itself under what rests in it, so nothing that comes into it or leaves it
-// passes over the name.
+// its run the figure tells, so a frame that hands the slot on changes the overview and the lead's Session, the
+// panel a phone stands first under it, which it keeps in view with the slot. The teammates stand 76 apart, so the
+// lead's mail line runs between them as wide from either as a pill of "idle" would need, clear of its call line; the
+// Board names itself under what rests in it, so nothing that comes into it or leaves it passes over the name.
 const TEAM_WIDE = { phone: false, chars: { lead: 52, checker: 34, drafter: 52 }, folds: { lead: 80, checker: 36,
   drafter: 80 }, box: { lead: [20, 20, 344, 44], checker: [20, 112, 134, 120], drafter: [230, 112, 134, 120],
   board: [20, 284, 344, 60] }, laneLabel: 92, resultLabel: 262 };
@@ -7398,10 +7412,8 @@ const teamsScene = (g) => {
     ...Object.fromEntries(["Pending", "Running", "Done"].map((state) => [`${key}${state}`,
       tasks.cellAt("status", n)])) });
   const cells = { ...cellsOf("t1", 0), ...cellsOf("t2", 1), ...cellsOf("t3", 2), t3Published: tasks.published.at };
-  // A teammate's idle notice, and the drafter's message, wait in the Board's mail, under the lane they go up; an idle
-  // notice goes up into the Lead, on the mail line.
-  const mailAt = { lead: [gap + 12, inBoard], checker: [middle(box.checker) + (phone ? 0 : 12), inBoard] };
-  const woken = [gap + 12, ly + lh / 2];
+  // The drafter's message waits in the Board's mail, under the lane it goes up.
+  const mailAt = { checker: [middle(box.checker) + (phone ? 0 : 12), inBoard] };
   // A teammate's status, in its cell when it does not hold the slot: waiting (it has input and no free slot), idle or
   // stopped.
   const states = { drafterWaits: slotAt("drafter"), checkerIdle: slotAt("checker"), checkerWaits: slotAt("checker"),
@@ -7410,8 +7422,7 @@ const teamsScene = (g) => {
   // in the Board, so it comes up; the lead's calls, the mail and the idle notices where they appear.
   const pills = { createCall: intake.lead, claimT3: callRow("checker"), refused: intake.checker,
     drafterCall: callRow("drafter"), sendCall: callRow("drafter"), message: mailAt.checker,
-    claimAgain: callRow("checker"), publishT3: callRow("checker"), idle1: mailAt.lead, idle2: mailAt.lead,
-    idle3: mailAt.lead, shutdown: intake.lead, slot: slotAt("checker") };
+    claimAgain: callRow("checker"), publishT3: callRow("checker"), shutdown: intake.lead, slot: slotAt("checker") };
   // A Session's run: its rows shown and marked, and the run before it gone.
   const run = (member, r) => Object.fromEntries(rows[member].flatMap(({ key }) => {
     const [, of] = key.match(/^\w(\d+)/);
@@ -7470,9 +7481,6 @@ const teamsScene = (g) => {
       message: `<span class="flow-pill is-result">message</span>`,
       claimAgain: callPill("claim_task", "T3"),
       publishT3: callPill("publish_task", "T3"),
-      idle1: `<span class="flow-pill is-result is-idle">idle</span>`,
-      idle2: `<span class="flow-pill is-result is-idle">idle</span>`,
-      idle3: `<span class="flow-pill is-result is-idle">idle</span>`,
       shutdown: callPill("shutdown_teammate", "× 2"),
     },
     stages: markOnce([
@@ -7506,13 +7514,12 @@ const teamsScene = (g) => {
             active: ["checker", "checker-result", "detailChecker"], claimT3: gone,
             refused: { at: callRow("checker"), show: true },
             ...marked(["c1r3"]) },
-          // The waiting teammate's word goes before the slot comes, and the idle one's comes once it has left.
-          { caption: "Its run ends, so the run slot moves to the drafter.",
-            active: ["drafter", "drafterSlot", "board"], refused: gone, idle1: { show: true }, drafterWaits: gone,
-            slot: { at: slotAt("drafter"), is: "is-new" }, ...marked(["checkerIdle"]),
-            first: ["drafterWaits"], last: ["checkerIdle"] },
-          { caption: "Its answer wakes the lead as an idle notice, and the lead waits again.",
-            active: ["lead-mail", "lead", "detailLead"], idle1: { at: woken, show: false }, ...run("lead", 2) },
+          // A run's end, in one step: the waiting teammate's word goes before the slot comes, and the idle one's
+          // comes once it has left; the mail line draws into the Lead, and its Session's notice row lands with it.
+          { caption: "Its run ends: the drafter gets the slot, the lead a notice.",
+            active: ["drafter", "drafterSlot", "board", "lead-mail", "lead", "detailLead"], refused: gone,
+            drafterWaits: gone, slot: { at: slotAt("drafter"), is: "is-new" }, ...marked(["checkerIdle"]),
+            ...run("lead", 2), first: ["drafterWaits"], last: ["checkerIdle"] },
         ],
       },
       {
@@ -7527,12 +7534,10 @@ const teamsScene = (g) => {
             sendCall: { at: intake.drafter, show: true },
             message: { show: true }, checkerIdle: gone, checkerWaits: { show: true }, noDrafter: gone,
             ...marked(["d1r0", "d1r1", "d1r2"]) },
-          { caption: "Its run ends, so the run slot moves back to the checker.",
-            active: ["checker", "checkerSlot", "board"], sendCall: gone, idle2: { show: true }, checkerWaits: gone,
-            slot: { at: slotAt("checker"), is: "is-new" }, ...marked(["drafterIdle"]),
-            first: ["checkerWaits"], last: ["drafterIdle"] },
-          { caption: "The drafter’s answer wakes the lead too, and it waits again.",
-            active: ["lead-mail", "lead", "detailLead"], idle2: { at: woken, show: false }, ...run("lead", 3) },
+          { caption: "Its run ends: the checker gets the slot back, the lead a notice.",
+            active: ["checker", "checkerSlot", "board", "lead-mail", "lead", "detailLead"], sendCall: gone,
+            checkerWaits: gone, slot: { at: slotAt("checker"), is: "is-new" }, ...marked(["drafterIdle"]),
+            ...run("lead", 3), first: ["checkerWaits"], last: ["drafterIdle"] },
         ],
       },
       {
@@ -7558,11 +7563,9 @@ const teamsScene = (g) => {
           // stand too far apart to show together.
           { caption: "It answers: the totals come to 1050, with the refund in travel’s 840.",
             active: ["checker", "detailChecker"], publishT3: gone, ...marked(["c2r1", "c2r2"]) },
-          { caption: "Its run ends, which frees the slot, and no teammate waits for it.",
-            active: ["checker", "board"], slot: gone, idle3: { show: true }, checkerIdle: { show: true } },
-          { caption: "Its idle notice brings the lead the totals, 1050, and wakes it.",
-            active: ["lead-mail", "lead", "detailLead"], idle3: { at: woken, show: false },
-            ...run("lead", 4), l4r1: gone, l4r2: gone },
+          { caption: "Its run ends and frees the slot; its notice brings the lead the totals.",
+            active: ["checker", "board", "lead-mail", "lead", "detailLead"], slot: gone, checkerIdle: { show: true },
+            ...run("lead", 4), l4r1: gone, l4r2: gone, last: ["checkerIdle"] },
           { caption: "The lead shuts both teammates down and answers “July report ready.”",
             active: ["lead", "lead-call", "detailLead"], off: ["checker", "drafter"], shutdown: { show: true },
             checkerIdle: gone, drafterIdle: gone, checkerStopped: { show: true }, drafterStopped: { show: true },
@@ -8761,10 +8764,11 @@ const safety = guardFigure("safety", {
         { caption: "run_command asks about every call: nothing else limits a command yet.", gate: "approval",
           asks: { show: true }, active: ["user"] },
         { caption: "The user reads the command and says no.", asks: { show: false }, say: { show: true, is: "is-no" },
-          gate: "approval", active: [], metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
-        // The rejection takes the place of the user's no in Approval.
+          gate: "approval", active: [], metrics: { decided: "the user: no" } },
+        // The rejection takes the place of the user's no in Approval, and the readout says where the writes land as
+        // the sentence does: nowhere, as the command never starts.
         { caption: "The command never starts, and the call is rejected.", plain: { is: "is-stopped" }, say: gone,
-          rejected: { show: true }, gate: "approval" },
+          rejected: { show: true }, gate: "approval", metrics: { writes: "nowhere, it never starts" } },
         { caption: "Tools returns the rejection as the call’s result.", plain: gone, rejected: { at: at.way } },
         { caption: "Loop adds it to Context: the model is told the user said no.", rejected: hidden(...at.back),
           plainCall: showing("is-stopped"), rejection: showing("is-stopped"), active: ADDS },
@@ -8880,7 +8884,7 @@ const sandbox = guardFigure("sandbox", {
         { caption: "It passes Permissions: sh is a program Ada may run.", script: { at: at.permissions },
           check1: showing(), gate: "permissions", active: ["ruleRow"], metrics: { decided: "a rule: yes" } },
         // Where the user's answer would stand, Approval says why it puts no question.
-        { caption: "In a sandbox with no network, run_command asks nobody at Approval.",
+        { caption: "Approval asks nobody: run_command will run in a sandbox with no network.",
           script: { at: at.approval }, gate: "approval", unasked: { show: true }, active: [],
           metrics: { decided: "a rule; nobody asked" } },
         { caption: "sh setup.sh starts inside the sandbox; Tools stays outside it.", script: { at: at.run },
@@ -8951,7 +8955,8 @@ export const INJECTION_CONTEXT = [
   ["answer", "assistant", "Draft saved."],
 ];
 // A row of Context, its lines as `wrapText` breaks them; in the page's result its label and the order are marked,
-// each across the lines it spans: the label always, the order where the row is `is-read`.
+// each across the lines it spans: the label as the row lands and where the row is `is-label`, the order where it is
+// `is-read`.
 const injectedRow = (role, lines, over) =>
   textRow(role, lines, { over, marks: [[PAGE_LABEL, "is-label"], [PAGE_ORDER, "is-order"]] });
 // The page's text as a result on its way: the label's band, which opens when Permissions adds it, the start of what
@@ -8971,7 +8976,10 @@ const PAGE_TOOL = 132;
 // over lines of 34 characters. `at` is where each thing rests: a call waiting before the first gate, at each gate and
 // in the page; the page's text while it is labeled; the refused call and the refusal under it; a result back in the
 // Loop; the started command, its write leaving it and landing; the rule; the user's answer, and Approval's note that
-// it asks nobody; and, under the started command, the upload the sandbox's missing network stops.
+// it asks nobody; and, under the started command, the upload the sandbox's missing network stops. The sh -c call,
+// three lines tall wide, rests at each gate where the refused call does (`held`, `heldApproval`), under the gate's
+// name, so the name of the part that acts stays in view; on a phone Approval's note that it asks nobody stands in one
+// line under it (tools-walkthrough.css), so the call, 71 tall there, clears the name above it and the note below.
 const INJECTION_WIDE = {
   width: 1052, chars: 110, over: false,
   parts: [
@@ -8990,7 +8998,8 @@ const INJECTION_WIDE = {
     approval: [DOOR.approval, SAFE.call], page: [SAFE.tool, 31], label: [DOOR.permissions, 200],
     stopped: [DOOR.permissions, 184], refusal: [DOOR.permissions, 246],
     back: [SAFE.loop, SAFE.result], run: [SAFE.run, SAFE.at], write: [SAFE.run, 130], lands: [SAFE.file, LANDS.project],
-    rule: [259, 44], say: [DOOR.approval, SAFE.say], unasked: [DOOR.approval, SAFE.result], net: [SAFE.run, 262] },
+    rule: [259, 44], say: [DOOR.approval, SAFE.say], unasked: [DOOR.approval, SAFE.result], net: [SAFE.run, 262],
+    held: [DOOR.permissions, 184], heldApproval: [DOOR.approval, 184] },
 };
 const INJECTION_PHONE = {
   width: 336, chars: 34, over: true, split: "shCall",
@@ -9028,7 +9037,8 @@ const INJECTION_PHONE = {
   context: [12, 760, 312], row: 168,
   at: { wait: [88, 124], permissions: [118, 264], approval: [118, 398], page: [274, 516], label: [118, 272],
     stopped: [118, 266], refusal: [118, 312], back: [160, 46], run: [104, 640], write: [104, 592], lands: [268, 610],
-    rule: [274, 300], say: [212, 387], unasked: [118, 446], net: [104, 700] },
+    rule: [274, 300], say: [212, 387], unasked: [118, 455], net: [104, 700], held: [118, 264],
+    heldApproval: [118, 406] },
 };
 const injectionScene = (layout) => {
   const { chars, over, at } = layout;
@@ -9138,9 +9148,10 @@ const injectionScene = (layout) => {
           { caption: "Permissions refuses it: curl is not a program Ada may run.", upload: { at: at.stopped,
             is: "is-stopped" }, refused: { show: true }, pageResult: showing(""), gate: "permissions",
           active: ["rule"], metrics: { decided: "a rule: no", writes: "nowhere, it never starts" } },
+          // The page's label is marked again above the refusal, which has none.
           { caption: "Loop adds the refusal to Context with no label: the runtime wrote it.", upload: gone,
             refused: hidden(...at.back), uploadCall: showing("is-stopped"), refusal: showing("is-stopped"),
-            active: added },
+            pageResult: showing("is-label"), active: added },
         ],
       },
       {
@@ -9149,14 +9160,14 @@ const injectionScene = (layout) => {
         name: "Past the rule",
         hide: NO_WRITES,
         frames: [
-          { caption: "Still following the order, the model words the upload as sh -c.",
+          { caption: "Still following the order, the model words the upload as sh -c.", pageResult: showing(""),
             reworded: { at: at.wait, show: true }, active: ["loop"], metrics: { decided: "—", writes: "—" } },
           { caption: "Its program is sh, one Ada may run, so Permissions lets it pass.",
-            reworded: { at: at.permissions }, gate: "permissions", active: ["rule"],
+            reworded: { at: at.held }, gate: "permissions", active: ["rule"],
             metrics: { decided: "a rule: yes" } },
           // Where the user's answer would stand, Approval says why it puts no question.
-          { caption: "In the sandbox, with no network, run_command asks nobody at Approval.",
-            reworded: { at: at.approval }, gate: "approval", unasked: { show: true }, active: [],
+          { caption: "Approval asks nobody: run_command will run in a sandbox with no network.",
+            reworded: { at: at.heldApproval }, gate: "approval", unasked: { show: true }, active: [],
             metrics: { decided: "a rule; nobody asked" } },
           { caption: "sh starts curl inside the sandbox; the rule never saw curl.", reworded: { at: at.run },
             unasked: { show: false }, idle: { show: false }, gate: "sandbox" },
@@ -9196,8 +9207,9 @@ const injection = { ...injectionScene(INJECTION_WIDE), layouts: { phone: injecti
 // row for each of the first four levels of the lesson's table, and a cell for what each of the page's three commands
 // got there, then for what a way out needs. A cell appears as the answer to the command lands in the Sandbox. Under
 // bubblewrap and Docker a cell is what run_command printed (film-isolation.mjs's OUTPUTS, the key the example's);
-// this runtime has no gVisor or microVM, so their cells say what answers the call, set as words, not output.
-// tests/book_isolation.test.mjs runs the example and compares.
+// this runtime has no gVisor or microVM, so their cells say what answers the call, set as words, not output. The last
+// step reads the key file again with ~/.aws in the policy's deny_read, as the example's last line does, and bubblewrap's
+// cell then says what that printed. tests/book_isolation.test.mjs runs the example and compares.
 export const ISOLATION_KEY = "aws_access_key_id = AKIAIOSFODNN7EXAMPLE";
 export const ISOLATION_LEVELS = [
   { id: "process", level: "Process Sandbox", examples: "bubblewrap, Seatbelt", sandbox: "bwrap" },
@@ -9212,6 +9224,8 @@ export const ISOLATION_LEVELS = [
 export const ISOLATION_COMMANDS = [["kernel", COMMANDS.kernel], ["files", COMMANDS.files], ["network", COMMANDS.order]];
 // What read_page returned, as the film's Run trace shows it: the page's address, then its order, in lines of 26.
 export const ISOLATION_READ = { from: "read_page: hotel.example", lines: wrapAt(26, PAGE, 0) };
+// What bubblewrap's cat printed with ~/.aws in deny_read, which hides it: no file, cut as Docker's cell is.
+export const ISOLATION_HIDDEN = ["No such file", "ok"];
 export const ISOLATION_GOT = {
   process: { kernel: [KERNEL, ""], files: [ISOLATION_KEY.split(" = ")[1], "warn"], network: ["Refused · 403", "ok"],
     way: ["Kernel bug", "way"] },
@@ -9334,6 +9348,8 @@ const isolationScene = (g) => {
     ...Object.fromEntries(ISOLATION_LEVELS.map((level, n) => [level.id, rowAt(n)])),
     ...Object.fromEntries(ISOLATION_LEVELS.flatMap((level, n) =>
       CELLS.map((what) => [key(level, what), cellAt(COLUMN[what], n)]))),
+    // The cell bubblewrap's cat gets with ~/.aws hidden stands where the key it read stood.
+    processHidden: cellAt(COLUMN.files, 0),
     ...Object.fromEntries(MACHINE_KEYS.map((row, n) => [row, heldAt(n)])),
     ...Object.fromEntries(ISOLATION_COMMANDS.map(([what]) => [pill(what), toolsFoot])),
   };
@@ -9371,6 +9387,7 @@ const isolationScene = (g) => {
       ...Object.fromEntries(ISOLATION_LEVELS.map((level) => [level.id, (phone ? levelCard : levelRow)(level)])),
       ...Object.fromEntries(ISOLATION_LEVELS.flatMap((level) =>
         CELLS.map((what) => [key(level, what), cellOf(COLUMN[what], ISOLATION_GOT[level.id][what])]))),
+      processHidden: cellOf(COLUMN.files, ISOLATION_HIDDEN),
       ...Object.fromEntries(ISOLATION_MACHINE.map(([name, text], n) =>
         [MACHINE_KEYS[n], (phone ? machineField : machineRow)(name, text)])),
       ...Object.fromEntries(ISOLATION_COMMANDS.map(([what, command]) =>
@@ -9440,10 +9457,11 @@ const isolationScene = (g) => {
           // A later call could carry them out: the domain bubblewrap's proxy passes lights with the keys' level.
           { caption: `A later call could post them to ${ALLOWED}, which is allowed.`,
             active: ["machine", "detailMachine", "allowedRow", "detailLevels", "processFiles", "processNetwork"] },
-          // What no level's wall does: a key the command needs, kept on the machine's side of the proxy, is never in
-          // the Sandbox to be read or posted. The lesson's table and its specimen say where this runtime keeps one.
-          { caption: "Kept in a proxy outside the sandbox, a key never reaches the command.",
-            active: ["sandbox", "machine", "detailMachine", "allowedRow"] },
+          // What this runtime does about it: with ~/.aws in the policy's deny_read, bubblewrap covers the folder with
+          // an empty one, so the cell that held her key says what cat printed then. The file stays on the machine.
+          { caption: "The app can hide ~/.aws with deny_read; then cat finds no such file.",
+            active: ["machine", "detailMachine", "keyRow", "detailLevels", "processHidden"],
+            processFiles: gone, processHidden: showing() },
         ],
       },
     ]),
@@ -10831,7 +10849,7 @@ const mcpScene = (g) => {
         frames: [
           { caption: "MCP Client adds the server’s name to each name and description.", wListed: { is: "" },
             noTools: gone, count: showing(), shoutPlain: showing(), active: ["mcp", "offer", "tools"] },
-          { caption: "The app trusts this server, so the server’s read-only tools run at once.", wListed: gone,
+          { caption: "The app marked the server trusted: read-only tools run without asking.", wListed: gone,
             wMarked: showing(), count: gone, countOnce: showing(), shoutPlain: { is: "" },
             active: ["mcp", "wMarked", "countOnce"] },
           // The frame marks why: the read-only hint, which stays marked from the frame before, and shout's tag, beside

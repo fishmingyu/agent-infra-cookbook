@@ -104,11 +104,11 @@ test("on a phone Coordination, Plan mode and Agent Teams stand their panels unde
       const frame = ({ caption, hide, off, down, active, about, metrics, tag }) =>
         [caption, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics, tag];
       assert.deepEqual(frame(after), frame(wide), `${id} ${to}`);
-      // The shared place shows the drafter's Session from the step whose answer adds its rows (the 10th) until the
-      // checker's next run starts (the 13th), and the checker's at every other step; the wide layout hides neither.
+      // The shared place shows the drafter's Session from the step whose answer adds its rows (the 9th) until the
+      // checker's next run starts (the 11th), and the checker's at every other step; the wide layout hides neither.
       if (shared.length) {
         assert.deepEqual(after.hide.filter((part) => shared.includes(part)),
-          [to >= 9 && to <= 11 ? "detailChecker" : "detailDrafter"], `${id} ${to}`);
+          [to >= 8 && to <= 9 ? "detailChecker" : "detailDrafter"], `${id} ${to}`);
         assert.ok(!wide.hide.some((part) => shared.includes(part)), `${id} ${to}`);
       }
       for (const [key, thing] of Object.entries(after.things)) {
@@ -318,11 +318,10 @@ test("on a phone Tracing stands the host's input and the trace journal under the
   }
 });
 
-test("Agent Teams carries each idle notice up the lead's mail line into the Lead, and its run slot cuts no status",
+test("Agent Teams brings each idle notice up the lead's mail line into the Lead, and its run slot cuts no status",
   () => {
-  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
-  assert.match(css, /\.flow\[data-flow="teams"\] \.flow-pill\.is-idle \{ padding-inline: 6px; \}/);
-  // The idle pill: "idle" in the 13px mono, 0.6em a character, 6px either side and its 1px border.
+  // The mail line runs between the teammates, as wide apart from either as a pill of "idle" would need: "idle" in the
+  // 13px mono, 0.6em a character, 6px either side and its 1px border.
   const half = (4 * 13 * 0.6 + 2 * 6 + 2) / 2;
   for (const layout of [undefined, "phone"]) {
     const html = flowMarkup("teams", { layout });
@@ -343,20 +342,19 @@ test("Agent Teams carries each idle notice up the lead's mail line into the Lead
     const inBoard = ([x, y]) => x >= board[0] && x <= board[0] + board[2] && y >= board[1] && y <= board[1] + board[3];
     for (const state of states) for (const thing of Object.values(state.things))
       if (thing.show && inBoard(thing.at)) assert.ok(thing.at[1] + 27 / 2 <= board[1] + board[3] - 25, String(layout));
+    // No pill stands for a notice: in the step a run ends, the mail line draws up from the Board into the Lead, and
+    // the Lead's Session row the notice is appears as the line lands, in the same step as the slot moves on.
+    assert.ok(!/is-idle/.test(html), String(layout));
+    const mailLine = html.match(/data-edge="lead-mail"\s+d="M(\d+) (\d+)V(\d+)"/).slice(1).map(Number);
+    assert.deepEqual(mailLine, [mail, board[1], lead[1] + lead[3]], String(layout));
     let carried = 0, moved = 0;
     for (let to = 1; to <= plan.end; to++) {
       const motion = flowMotionPlan("teams", to - 1, to, "play", { layout });
-      for (const key of ["idle1", "idle2", "idle3"]) {
-        if (!states[to - 1].things[key].show || states[to].things[key].show) continue;
-        // The notice rides the mail line from the Board into the Lead, and fades at its edge as the Lead's Session
-        // row it brings appears.
-        const item = motion.things[key], row = Object.keys(motion.things).find((other) => /^l\dr0$/.test(other)
-          && motion.things[other].kind === "appear");
-        assert.equal(item.kind, "carry", key);
-        assert.deepEqual([item.from[0], item.to[0]], [mail, mail], key);
-        assert.ok(inBoard(item.from) && item.to[1] > lead[1] && item.to[1] < lead[1] + lead[3], key);
-        assert.equal(item.land, motion.lanes["lead-mail"].land, key);
-        assert.equal(motion.things[row].moment, item.land, key);
+      const row = Object.keys(motion.things).find((key) => /^l\dr0$/.test(key) && motion.things[key].kind === "appear");
+      if (row) {
+        assert.ok(motion.lanes["lead-mail"].draw, `${to} ${row}`);
+        assert.equal(motion.things[row].moment, motion.lanes["lead-mail"].land, `${to} ${row}`);
+        assert.ok(states[to].caption.startsWith("Its run ends"), states[to].caption);
         carried++;
       }
       // Where the run slot goes from one teammate to the other, the status it goes to has faded before the slot is

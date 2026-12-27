@@ -11,6 +11,7 @@ import { A2A_ANSWER, A2A_PARENT, A2A_POLICY, A2A_SESSION, A2A_STREAM_SESSION, A2
 import { HANDOFF_ANSWERS, HANDOFF_HISTORY, HANDOFF_ROLES, HANDOFF_SENT, HANDOFF_SYSTEM, lessonDiagrams }
   from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { motionPlan } from "../book/learn/lesson-diagram-motion.mjs";
 import { REMOTE } from "../book/learn/film-remote-agents.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
@@ -226,23 +227,24 @@ test("the Agent Teams figure plays examples/53_agent_team.py in its order, one r
       }
     }
     // The slot goes to the checker as it is added, to the drafter as the checker's refused run ends, back to the
-    // checker as the drafter's run ends, and is free once the checker's second run ends. Each frame that hands it on
-    // posts the idle notice of the run that ended to the Board, and the next frame carries it to the lead, whose next
-    // run starts with it.
+    // checker as the drafter's run ends, and is free once the checker's second run ends. A run's end is one step:
+    // the frame that hands the slot on, or frees it, also brings the idle notice of the run that ended up the mail
+    // line into the Lead, whose next run starts with it.
     const moves = holders.flatMap((now, n) => (n && now !== holders[n - 1] ? [[n, now]] : []));
     assert.deepEqual(moves.map(([, now]) => now), ["checker", "drafter", "checker", null]);
     assert.deepEqual(moves.map(([n]) => all[n].caption), ["It adds the checker, who takes the one run slot.",
-      "Its run ends, so the run slot moves to the drafter.", "Its run ends, so the run slot moves back to the checker.",
-      "Its run ends, which frees the slot, and no teammate waits for it."]);
+      "Its run ends: the drafter gets the slot, the lead a notice.",
+      "Its run ends: the checker gets the slot back, the lead a notice.",
+      "Its run ends and frees the slot; its notice brings the lead the totals."]);
     // The checker's last answer comes the step before, in its Session: the answer and the run's end, which the overview
     // shows, are steps of their own, since a phone stands them too far apart to show together.
     const [freed] = moves.at(-1);
     assert.ok(all[freed - 1].caption.startsWith("It answers: the totals come to 1050")
-      && all[freed - 1].things.c2r2.is === "is-new" && !all[freed - 1].things.idle3.show);
-    for (const [[n], idle, notice] of [[moves[1], "idle1", "l2r0"], [moves[2], "idle2", "l3r0"],
-      [moves[3], "idle3", "l4r0"]]) {
-      assert.ok(all[n].things[idle].show && !all[n + 1].things[idle].show, idle);
-      assert.ok(all[n + 1].things[notice].show && all[n + 1].things[notice].is === "is-new", notice);
+      && all[freed - 1].things.c2r2.is === "is-new" && !all[freed - 1].things.l4r0.show);
+    for (const [[n], notice] of [[moves[1], "l2r0"], [moves[2], "l3r0"], [moves[3], "l4r0"]]) {
+      assert.ok(!all[n - 1].things[notice].show && all[n].things[notice].show && all[n].things[notice].is === "is-new",
+        notice);
+      assert.ok(all[n].active.includes("lead-mail") && all[n].active.includes("detailLead"), notice);
     }
     // The checker's next run starts on its own Session with the drafter's message, which waited in the Board's mail.
     const woke = all.findIndex(({ caption }) => caption.startsWith("The checker’s next run starts"));
@@ -349,7 +351,7 @@ test("the Agent Swarm figure plays examples/51_agent_swarm.py: its slots, which 
   const out = python(["-m", "examples.51_agent_swarm"]), source = readFileSync(new URL("examples/51_agent_swarm.py", root), "utf8");
   const figure = flowMarkup("swarm"), run = flowRun("swarm");
   assert.deepEqual(flowStages("swarm").map(stage => [stage.name, stage.frames]),
-    [["One call", 4], ["A slot frees", 4], ["A failure is a row", 5], ["One table", 3]]);
+    [["One call", 4], ["A slot frees", 4], ["A failure is a row", 2], ["The rest stop", 1], ["One table", 3]]);
   for (const { caption } of run) assert.ok(caption.length <= 72 && /^[^.]+(?:\.\d[^.]*)*\.$/.test(caption), caption);
   // The call, its task and its items, and the order the clerks start and stop in, are the example's.
   assert.ok(source.includes(`TASK = "${SWARM_RUN.task}"`));
@@ -878,17 +880,27 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
   assert.deepEqual(answers, HANDOFF_ANSWERS);
   assert.deepEqual(["answer-1", "answer-2"].map(key => cell("handoffs", key).title), answers);
   // A transfer changes the role only after its batch: the frames its call travels and returns in keep the role, and
-  // the frame its batch is saved in names the new one, which the next request carries. The role a question ends with
-  // is the one the example prints, and the second question starts with it.
-  for (const [at, step] of steps.entries()) {
-    const transfer = step.transfers.find(move => move.text.startsWith("transfer_to_"));
-    if (!transfer) continue;
+  // the frame its batch is saved in names the new one, which the next request carries. The first transfer takes a
+  // frame for each; the second, one, in which the call lands, then the batch is saved and only then does the state
+  // name the new role. The role a question ends with is the one the example prints, and the second question starts
+  // with it.
+  const transfers = steps.flatMap((step, at) => step.transfers.filter(move => move.text.startsWith("transfer_to_"))
+    .map(move => [at, move]));
+  assert.deepEqual(transfers.map(([, move]) => move.text), ["transfer_to_policy()", "transfer_to_writer()"]);
+  for (const [n, [at, transfer]] of transfers.entries()) {
     const to = transfer.text.slice("transfer_to_".length, -2);
-    const saved = states.findIndex((cells, index) => index > at && cells[transfer.to].status === "Saved");
-    assert.ok(saved > at, transfer.to);
-    for (const cells of states.slice(at, saved)) assert.notEqual(cells.state.status, to);
+    const saved = states.findIndex((cells, index) => index >= at && cells[transfer.to].status === "Saved");
+    assert.equal(saved - at, n ? 0 : 2, transfer.to);
+    for (const cells of [states[at - 1], ...states.slice(at, saved)]) assert.notEqual(cells.state.status, to);
     assert.equal(states[saved].state.status, to);
     assert.equal(states[saved][to].status, "Active");
+    if (n) {
+      const plan = motionPlan(lessonDiagramState("handoffs", at - 1), lessonDiagramState("handoffs", at),
+        diagram, "play");
+      const [move] = plan.transfers;
+      assert.ok(plan.moments[transfer.to] >= move.land && plan.moments.state > plan.moments[transfer.to]
+        && plan.moments[to] > plan.moments.state, JSON.stringify(plan.moments));
+    }
   }
   const roles = printed.filter(line => line.startsWith("active role: ")).map(line => line.slice("active role: ".length));
   const answered = key => states.find(cells => cells[key].tone === "ok").state.status;
@@ -939,10 +951,10 @@ test("a cascade, a row's name and a phone's view say what the run did: Teams, Ha
   // the Session, which holds no call, so the view goes to its panel.
   const crash = flowStages("durable").findIndex(stage => stage.name === "Crash");
   assert.deepEqual([0, 1].map(frame => flowState("durable", crash, frame).about), [["worker-a"], ["sessionPanel"]]);
-  // Subagents: Go deeper names example 56, whose parent answers you without waiting, and says what it shows.
+  // Subagents: Go deeper names example 56, whose parent answers Ada without waiting, and says what it shows.
   const subagents = course.lessons.find(lesson => lesson.id === "subagents");
   assert.deepEqual(subagents.moreExamples.map(more => more.example), ["uv run python -m examples.56_async_subagents"]);
-  assert.match(subagents.moreExamples[0].note, /without waiting; a reader’s answer joins your next request/);
+  assert.match(subagents.moreExamples[0].note, /answers Ada without waiting; a reader’s answer joins her next request/);
   const later = python(["-m", "examples.56_async_subagents"]);
   assert.match(later, /wait_agent calls: 0$/m);
   assert.ok(later.indexOf("(agent-2 completed: Meals:") < later.indexOf("you: The hotel invoice")

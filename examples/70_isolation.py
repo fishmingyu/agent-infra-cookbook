@@ -2,7 +2,8 @@
 machine has, and print what each returns. In bubblewrap the release is the machine's own, the key file in the home
 folder is read, and the proxy refuses example.com by name. With `--sandbox docker` the release is the machine's too,
 the container has no such file, and with no network the name does not resolve; Docker's default image has no curl,
-so pass `--image` with one that has. Without a sandbox nothing runs, since each command would need approval.
+so pass `--image` with one that has. Last, the key file is read again with ~/.aws in the policy's deny_read, which
+hides it: there is no such file. Without a sandbox nothing runs, since each command would need approval.
 
 The commands run with HOME set to a temporary folder that holds a stand-in ~/.aws/credentials, never your own, and
 the only domain the network allows is rates.example.org, which they never ask for. Nothing leaves the machine.
@@ -53,5 +54,8 @@ with tempfile.TemporaryDirectory(dir=Path.home(), prefix=".cookbook-isolation-")
             print(f"The machine's kernel: {platform.release()}")
             for command in COMMANDS:
                 print(f"{command}: {said(run(command, sandbox, policy))}")
+            # The figure's last step: the key folder hidden from the command, which then finds no file there.
+            hidden = Policy(workspace, writable=True, domains=domains, deny_read=(home / ".aws",))
+            print(f"{COMMANDS[1]}, with ~/.aws in deny_read: {said(run(COMMANDS[1], sandbox, hidden))}")
     finally:
         sandbox.close()

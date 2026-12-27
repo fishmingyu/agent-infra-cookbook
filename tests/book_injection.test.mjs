@@ -137,6 +137,13 @@ test("the injected call is refused in Permissions before any approval, and the r
   for (const state of every)
     for (const [key, thing] of Object.entries(state.things)) if (key !== "text") assert.ok(!thing.is.includes("labeled"), key);
   for (const [key] of INJECTION_CONTEXT) assert.equal(row(key).includes("is-label"), key === "pageResult", key);
+  // The label is marked where it changes something to see: as the page's result lands, and as the refusal lands with
+  // none; in every other frame it stands unmarked, so a mark is news.
+  const marks = every.filter((state) => state.things.pageResult.show
+    && /is-new|is-label/.test(state.things.pageResult.is)).map((state) => state.caption);
+  assert.deepEqual(marks, [read.at(-1).caption, end.caption]);
+  assert.match(readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8"),
+    /\.flow\[data-flow="injection"\] \.flow-thing:is\(\.is-new, \.is-label\) \.flow-hit\.is-label \{/);
 });
 
 test("worded as sh -c, the upload passes the rule, nobody is asked, and the sandbox's missing network stops it", () => {

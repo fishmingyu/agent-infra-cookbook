@@ -663,7 +663,7 @@ test("the MCP figure lists a server's tools, adapts them for Tools, and passes a
   assert.deepEqual([all[tagged].things.shout.is, all[tagged + 1].things.shout.is], ["is-new", ""]);
   assert.deepEqual([all[tagged - 1].things.wMarked.is, all[tagged].things.wMarked.is], ["is-new", "is-new"]);
   assert.match(rowOf("wMarked"), /<span class="flow-hit is-added">readOnlyHint: true<\/span>/);
-  assert.equal(all[tagged - 1].caption, "The app trusts this server, so the server’s read-only tools run at once.");
+  assert.equal(all[tagged - 1].caption, "The app marked the server trusted: read-only tools run without asking.");
   // word_count takes its tag in that frame, so the two tags stand side by side as shout takes its own.
   assert.equal(first("countOnce"), tagged - 1);
   assert.deepEqual([all[tagged - 1].things.countOnce.is, all[tagged].things.countOnce.is], ["is-new", ""]);

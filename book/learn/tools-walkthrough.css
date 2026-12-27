@@ -1057,7 +1057,6 @@
 .flow[data-flow="teams"][data-layout="phone"] .team-published > span:first-child { flex: 0 0 56px; }
 .flow[data-flow="teams"] .flow-thing.is-new .team-published { background: var(--ok-pale); }
 /* An idle notice's pill is 45 wide, so it passes between the teammates on the lead's mail line (flow.mjs). */
-.flow[data-flow="teams"] .flow-pill.is-idle { padding-inline: 6px; }
 .flow[data-flow="teams"] .flow-pill.is-refused {
   border-color: var(--danger); background: var(--danger-pale); color: var(--danger);
 }
@@ -1389,9 +1388,9 @@
 .flow[data-flow="revisions"] .flow-line.is-none > span:not(.flow-source, .flow-tag) {
   font-family: var(--sans); color: var(--muted);
 }
-/* Prompt Injection: the label in the page's result is marked from the moment it lands; the order the page planted is
-   marked while the model reads it. */
-.flow[data-flow="injection"] .flow-hit.is-label {
+/* Prompt Injection: the label in the page's result is marked as it lands, and again where the refusal lands with
+   none; the order the page planted is marked while the model reads it. */
+.flow[data-flow="injection"] .flow-thing:is(.is-new, .is-label) .flow-hit.is-label {
   border-radius: 3px; background: var(--accent-pale); color: var(--accent-ink); box-shadow: 0 0 0 1px var(--accent);
 }
 .flow[data-flow="injection"] .flow-thing.is-read .flow-hit.is-order {
@@ -1513,6 +1512,9 @@
   border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); white-space: nowrap;
   font: 400 var(--text-xs) / 1.3 var(--sans);
 }
+/* On a phone Injection's note stands in one line, under the sh -c call resting in Approval (flow.mjs
+   INJECTION_PHONE). */
+.flow[data-flow="injection"][data-layout="phone"] .flow-asked { grid-auto-flow: column; column-gap: 0.3em; }
 .flow[data-flow="injection"] .flow-thing.is-active > .flow-card {
   border-color: var(--accent); background: var(--accent-pale);
 }

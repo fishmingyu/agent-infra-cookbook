@@ -229,12 +229,20 @@ export function wayBetween(starts, ends, size, way, keep = []) {
 }
 // What a pill on its way costs over a line of words that runs on past one of its ends, more than the share of the pill
 // the line is under, by `hidden`, how many pixels of the line it hides: little where the line runs on only before it,
-// so it hides the line's end, more where the line's words run on `after` it, as where it hides the line's start or its
-// middle, and the more the more of the line it hides. So where it must cross a row it crosses the row's end, by as
-// little of it as it can, and in a one-column layout it goes by the rows' right ends.
-const cutCost = (hidden, after) => 0.5 + hidden / (after ? 3 : 12);
+// so it hides the line's end, more where words run on `after` it, as where it hides the line's start or its middle,
+// and the more the more of the line it hides. A line it hides whole, where the row the line starts goes on to its
+// right (rowEnd), as a tool's name with its result beside it, costs half what a cut at the line's end does
+// (`rowOn`): the row reads cut at its start, though no word of the line shows cut. So where it must cross a row it
+// crosses the row's end, by as little of it as it can, and in a one-column layout it goes by the rows' right ends.
+const cutCost = (hidden, after, rowOn = false) => (0.5 + hidden / (after ? 3 : 12)) / (rowOn ? 2 : 1);
+// Where a line's row ends: the right of the last line of its cell beside it, the lines of a cell beside one another
+// standing across some of the same height; a line in no cell ends its own row.
+const rowEnd = (line, all) => line.cell === null ? line.box.right : Math.max(line.box.right, ...all
+  .filter(other => other.cell === line.cell && other.box.top < line.box.bottom && line.box.top < other.box.bottom)
+  .map(other => other.box.right));
 // Whether a way of straight legs passes clear of `words`, and how much of them it covers on its way, looked at every
-// 4px: the share of the pill each line is under, and for a line that runs on past its ends what that cut costs.
+// 4px: the share of the pill each line is under, and for a line that runs on past its ends, or whose row does past
+// the pill's right (`end`), what that cut costs.
 const clearRoute = (points, size, words) =>
   points.slice(1).every((point, i) => clearWay(points[i], point, size, words));
 const crossed = (points, size, words) => {
@@ -249,7 +257,8 @@ const crossed = (points, size, words) => {
           * (Math.min(pill.bottom, line.bottom) - Math.max(pill.top, line.top));
         const hidden = Math.min(pill.right, line.right) - Math.max(pill.left, line.left);
         sum += area / (size.width * size.height) + (line.right > pill.right + 1 ? cutCost(hidden, true)
-          : line.left < pill.left - 1 ? cutCost(hidden, false) : 0);
+          : line.left < pill.left - 1 ? cutCost(hidden, false)
+            : (line.end ?? line.right) > pill.right + 1 ? cutCost(hidden, false, true) : 0);
       }
     }
   });
@@ -350,9 +359,12 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, opens: opensView
     return [over, ...off.filter(rest => rest.tier === off[0]?.tier)].filter(Boolean)
       .map(rest => [rest.spot, cost(rest, rest === over)]);
   };
-  const tolls = (starts, toll, words = lines) => words.map(line => ({ box: line.box, toll: toll(line),
+  // A row's end counts for the words of other cells; its source's own it leaves as it always does.
+  const tolls = (starts, toll, words = lines) => words.map(line => ({ box: line.box,
+    end: mine(line) ? line.box.right : rowEnd(line, lines), toll: toll(line),
     leaves: starts.map(([spot]) => spot).filter(spot => left(spot)(line)) }));
-  const wayFrom = start => boxes(lines.filter(line => !left(start)(line)));
+  const wayFrom = start => lines.filter(line => !left(start)(line)).map(line => ({ ...line.box,
+    end: mine(line) ? line.box.right : rowEnd(line, lines) }));
   // A way by right angles inside what shows where it can (`trip`), and else anywhere in its `bounds`.
   const routed = (start, land, options) => (trip === room ? null
     : routeAround(start, land, size, { ...options, inside: trip, unreached: null }))
@@ -435,8 +447,9 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, opens: opensView
 // way over it costs more than one in the clear, and 8 while the pill still meets one of the line's `leaves`, the spots
 // it may open at over that line, which it is free to leave: it crosses words only where no way is clear, however long,
 // and then the fewest it can, where it covers least, a whole short line rather than part of a long one, whose ends
-// would show beside it, and a line's end rather than its start or middle, whose words would run on after it; it keeps
-// a little off them where it can and turns as seldom as it can. It lands over none of
+// would show beside it, and a row's end rather than its start or middle, whose words would run on after it (to a
+// line's `end`, where its row ends, where it is given); it keeps a little off them where it can and turns as seldom as
+// it can. It lands over none of
 // `lands`, the words on screen as it lands, 6px off them where it can, and off `seams`, the scene's hairlines, before
 // that, and 2px off `fills`, the status pills on screen, as near `land.ideal` as the way lets it; where `inside` is
 // given, its whole box stays between that box's left and right on the way. Where nothing reaches where it lands, it
@@ -570,7 +583,7 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
     // rather than its start or its middle; a line it opened over it leaves by the shorter way, either side.
     let over = 0, close = false;
     for (let at = column.starting[j]; at < column.starting[j + 1]; at++) {
-      const index = column.listed[at], line = words[index], { box: word } = line;
+      const index = column.listed[at], line = words[index], { box: word, end = word.right } = line;
       if (!touches(left, top, right, bottom, word, 10)) continue;
       close = true;
       if (!touches(left, top, right, bottom, word, CLEAR)) continue;
@@ -581,9 +594,9 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
       for (let n = 0; !leaving && n < (opened[index]?.length ?? 0); n++) {
         leaving = touches(left, top, right, bottom, opened[index][n], 0);
       }
-      const after = word.right > right + 1;
-      const cut = touches(left, top, right, bottom, word, 0) && (word.left < left - 1 || after)
-        ? cutCost(hidden, after && !leaving) : 0;
+      const after = word.right > right + 1, rowOn = !after && word.left >= left - 1 && end > right + 1;
+      const cut = touches(left, top, right, bottom, word, 0) && (word.left < left - 1 || after || rowOn)
+        ? cutCost(hidden, after && !leaving, rowOn) : 0;
       over += (leaving ? 8 : line.toll) * (0.2 + covered / area + cut);
     }
     // Over another place, where it goes only where its own leaves no clear way, each pixel costs a little more.
