@@ -76,12 +76,12 @@ const decode = (text, phase, caption, choices = [], options = {}) => ({
   text, phase, caption, candidates: choices, masked: ["filter", "sample", "append", "complete"].includes(phase),
   selected: null, appended: null, complete: false, ...options,
 });
+// A token may hold more than one character: the number starts with `12`. Three rounds of choices, each with its own
+// point: a type, a bracket, and a field the schema does not allow; after `12`, `0` is allowed as `5` is, so the schema
+// would take a wrong total as well.
 const first = tokenChoices([
-  ["1", true, "Start a number"], ['"', false, "A string is not a number"], ["}", false, "A value is still missing"],
+  ["12", true, "Start a number"], ['"', false, "A string is not a number"], ["}", false, "A value is still missing"],
 ], [0.2, 0.6, 0.15, 0.05]);
-const second = tokenChoices([
-  ["}", true, "Close the object"], ["2", true, "Continue the number"], [",", false, "No extra fields are allowed"],
-], [0.16, 0.56, 0.2, 0.08]);
 const third = tokenChoices([
   ["5", true, "Continue the number"], ["]", false, "This is an object, not an array"],
   ["0", true, "Continue the number"],
@@ -95,17 +95,12 @@ export const DECODING_FRAMES = [
   decode(PREFIX, "prefix", "Generate `title`, then begin `total`."),
   decode(PREFIX, "score", "Calculate the **next-token probabilities** for the text so far.", first),
   decode(PREFIX, "filter", "**Filter by schema:** block invalid tokens, rescale the rest to 100%.", first),
-  decode(PREFIX, "sample", "Choose `1` from the **allowed tokens**.", first, { selected: "1" }),
-  decode(PREFIX + "1", "append", "Append `1` to the generated text.", first, { appended: "1" }),
-  decode(PREFIX + "1", "score", "Calculate the probabilities after `1`.", second),
-  decode(PREFIX + "1", "filter", "`total` already has a number, so `}` is **allowed**.", second),
-  decode(PREFIX + "1", "sample", "Choose `2`, the **most likely allowed token**.", second,
-    { selected: "2" }),
-  decode(PREFIX + "12", "append", "Append `2` to continue `total`.", second,
-    { appended: "2" }),
+  decode(PREFIX, "sample", "Choose `12`, the **most likely allowed token**.", first, { selected: "12" }),
+  decode(PREFIX + "12", "append", "Append `12` to the generated text.", first, { appended: "12" }),
   decode(PREFIX + "12", "score", "Calculate the probabilities after `12`.", third),
   decode(PREFIX + "12", "filter", "`]` cannot close this object: **its probability becomes 0**.", third),
-  decode(PREFIX + "12", "sample", "Choose `5` from the remaining probabilities.", third, { selected: "5" }),
+  decode(PREFIX + "12", "sample", "Choose `5`; `0` was **allowed** too, though `120` is a wrong total.", third,
+    { selected: "5" }),
   decode(PREFIX + "125", "append", "Append `5`: `total` is now `125`.", third, { appended: "5" }),
   decode(PREFIX + "125", "score", "Calculate the probabilities after `125`.", last),
   decode(PREFIX + "125", "filter", "**No extra fields:** the comma that would start one is blocked.", last),

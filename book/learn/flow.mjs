@@ -220,14 +220,18 @@ const saidHeight = (lines) => 30 + 18 * lines;
 // the Loop saves what each step adds to Session, Context loads it from there, and the Loop uses Context. Session
 // stands over Context, beside Model Client, and the save line climbs between the two columns.
 // A longer conversation, the last stage's, takes the room of both: by then neither of the first two is running.
-// The Loop is 72 tall, its name at its top, so the model's call rests in it under its name.
+// Its panel holds the window's gauge under its header (`FLUSH_ROOM`), and the two first conversations share that
+// room, half each. The Loop is 72 tall, its name at its top, so the model's call rests in it under its name.
+const FLUSH_GAUGE = 52, FLUSH_ROOM = FLUSH_GAUGE;
 const FACTS = { model: [20, 64, 132, 44], loop: [20, 233, 132, 72], tools: [20, 488, 132, 44],
   session: [220, 54, 132, 64], context: [220, 247, 132, 44], memory: [220, 478, 132, 64],
-  first: [400, 20, 620, 202], second: [400, 236, 620, 222], later: [400, 20, 620, 438], saved: [400, 472, 620, 122] };
+  first: [400, 20, 620, 202 + FLUSH_ROOM / 2], second: [400, 236 + FLUSH_ROOM / 2, 620, 222 + FLUSH_ROOM / 2],
+  later: [400, 20, 620, 438 + FLUSH_ROOM], saved: [400, 472 + FLUSH_ROOM, 620, 122] };
 const factRow = (panel) => (row, show = true) => ({ at: [710, FACTS[panel][1] + 58 + row * 40], show });
 const inFirst = factRow("first"), inSecond = factRow("second"), inSaved = factRow("saved");
-// A row of the longer conversation, `taller` pixels lower for the rows of several lines above it.
-const inLater = (row, taller = 0, show = true) => ({ at: [710, FACTS.later[1] + 58 + row * 40 + taller], show });
+// A row of the longer conversation, under the gauge, `taller` pixels lower for the rows of several lines above it.
+const inLater = (row, taller = 0, show = true) =>
+  ({ at: [710, FACTS.later[1] + 58 + FLUSH_ROOM + row * 40 + taller], show });
 // The list is one message of two lines, so it and the rows under it stand lower by half a row each.
 const inSecondAfter = (row, show = true) =>
   ({ at: [710, FACTS.second[1] + 58 + row * 40 + Math.min(row, 2) * 10], show });
@@ -254,14 +258,22 @@ const FLUSH_EARLIER = "Its answer, then parts 1 to 3 of the July export, each an
 // 80%; and after the summary. The panel's header says it (`sizeOf`), so the share stands beside the rows it counts.
 export const FLUSH_SIZES = [[1073, 54], [1323, 66], [1423, 71], [1676, 84], [645, 32]];
 const FLUSH_WINDOW = 2000;
-// The count, one face a size, each the example's line, then a face for a request not sent yet, as Compaction's gauge
-// says of its own: the rows under the header once the model's answer joins them, and once the summary starts the
-// request; 1,676 stood over the summary's rows, as if it counted them (R21-A).
+// The window as a gauge under the panel's header, as Compaction draws its own: a face a size, each the example's line
+// over a bar filled to its share, then a face for a request not sent yet, which the rows under the header are once
+// the model's answer joins them, and once the summary starts the request (1,676 stood over the summary's rows, as if
+// it counted them: R21-A). Two marks stand on the bar, the example's: the reminder's at 60%
+// (`memory.flush_reminder(0.6)`) and compaction's at 80% (`compact_at=0.8`), each named beside it, the first to its
+// left and the second to its right, so the two names fit a phone's bar side by side. A request past the reminder's
+// mark fills in the warning's tone.
 export const FLUSH_UNSENT = "request: not sent yet";
-const sizeOf = () => `<div class="flow-head-count">${FLUSH_SIZES.map(([tokens, share]) =>
-  `<span class="flow-face">request: <b${share >= 60 ? ' class="is-warn"' : ""}>${tokens.toLocaleString("en-US")}</b> of ${
-  FLUSH_WINDOW.toLocaleString("en-US")} tokens (${share}%)</span>`).join("")}<span class="flow-face">${
-  FLUSH_UNSENT}</span></div>`;
+export const FLUSH_MARKS = [[60, "remind"], [80, "compact"]];
+const sizeOf = (width) => `<div class="flow-window" style="width:${width}px">${FLUSH_SIZES.map(([tokens, share]) =>
+  `<span class="flow-face${share >= 60 ? " is-warn" : ""}"><span class="flow-window-say">request: <b>${
+    tokens.toLocaleString("en-US")}</b> of ${FLUSH_WINDOW.toLocaleString("en-US")} tokens (${share}%)</span>${
+    ""}<span class="flow-window-bar"><i style="width:${share}%"></i></span></span>`).join("")}${
+  ""}<span class="flow-face"><span class="flow-window-say">${FLUSH_UNSENT}</span><span class="flow-window-bar">${
+  ""}</span></span>${FLUSH_MARKS.map(([share, name], n) => `<span class="flow-window-mark${n ? " is-after" : ""}" ${
+  ""}style="left:${share}%"><small>${name} ${share}%</small></span>`).join("")}</div>`;
 const several = (html, lines) => html.replace('class="flow-line"', `class="flow-line is-${lines}"`);
 // A row the runtime writes into the request, not the person: its role says so under it, in the role's own column, so
 // the message keeps the row's whole width.
@@ -270,7 +282,7 @@ const byRuntime = (html) => html.replace(/<span class="player-chip[^"]*">[^<]*<\
 // Its layouts: the stage, as tall as its lowest box; the parts' boxes; the lines; where each row stands, and how the
 // rows are drawn. On a phone Memory's panel stands first under the overview, by the Memory it magnifies, then the
 // first conversation's over the second's; the longer conversation takes the room of both, as on a desktop.
-const FACTS_WIDE = { size: [1040, 614], box: FACTS, phone: false,
+const FACTS_WIDE = { size: [1040, FACTS.saved[1] + FACTS.saved[3] + 20], box: FACTS, phone: false, gauge: 584,
   at: { notStarted: inSecond(0), nothingSaved: inSaved(0), system: inFirst(0), said: inFirst(1, false),
     call: inFirst(2, false), result: inFirst(3, false), fact: inSaved(0, false), copy: inSaved(0, false),
     system2: inSecondAfter(0, false), listed: inSecondAfter(1, false), asked: inSecondAfter(2, false),
@@ -283,11 +295,11 @@ const FACTS_WIDE = { size: [1040, 614], box: FACTS, phone: false,
     // Part 5 arrives under the call, its result and the answer, rises under the summary that replaces them, and goes
     // down a row of the list again as the list takes the second fact.
     part5: inLater(8, 20, false), part5Up: inLater(3, 40), part5Down: inLater(3, 60),
-    // The request's size, at the right of the panel's header; the model's call where it waits, in the Loop under its
-    // name, as Sessions holds it (`restIn`), and where it goes, into Tools. The Model Client stands over the Loop, so a
-    // call that came down into the Loop would cross its name: the call starts where it waits, and appears there as the
+    // The window's gauge, under the panel's header; the model's call where it waits, in the Loop under its name, as
+    // Sessions holds it (`restIn`), and where it goes, into Tools. The Model Client stands over the Loop, so a call
+    // that came down into the Loop would cross its name: the call starts where it waits, and appears there as the
     // response lands.
-    size: { at: [FACTS.later[0] + FACTS.later[2] - 18 - 150, FACTS.later[1] + 14], show: false },
+    size: { at: [710, FACTS.later[1] + 36 + FLUSH_GAUGE / 2], show: false },
     asks: [86, 286], waits: [86, 286], runs: [86, 510] },
   lanes: [
     { id: "request", x: 70, from: 233, to: 108, label: "request", labelAt: [36, 171] },
@@ -300,10 +312,9 @@ const FACTS_WIDE = { size: [1040, 614], box: FACTS, phone: false,
     { id: "save", y: 510, from: 152, to: 220, label: "save", labelAt: [186, 502] },
     { id: "list", x: 286, from: 478, to: 291, label: "facts", labelAt: [310, 388] },
     // The dashed guides from Context to the conversation it holds now, and from Memory to what it holds.
-    { d: "M352 247L400 20M352 291L400 222", plain: true, of: "guideFirst" },
-    { d: "M352 247L400 236M352 291L400 458", plain: true, of: "guideSecond" },
-    { d: "M352 247L400 20M352 291L400 458", plain: true, of: "guideLater" },
-    { d: "M352 478L400 472M352 542L400 594", plain: true },
+    ...[["guideFirst", FACTS.first], ["guideSecond", FACTS.second], ["guideLater", FACTS.later]].map(([of, [, y, , h]]) =>
+      ({ d: `M352 247L400 ${y}M352 291L400 ${y + h}`, plain: true, of })),
+    { d: `M352 478L400 ${FACTS.saved[1]}M352 542L400 ${FACTS.saved[1] + FACTS.saved[3]}`, plain: true },
   ] };
 // The messages of each conversation and the facts as a phone draws them, by their lines: a message's role over them,
 // a fact's id over its text, and a list or a reminder the runtime writes in one message of several lines.
@@ -322,9 +333,9 @@ const factLines = (key) => FACT_SAID[FACT_AS[key] ?? key]
   .flatMap((text) => foldSaid(text, ["fact", "fact2"].includes(key) ? 0 : 2));
 // The empty rows stand 34 high; the parts the figure leaves out take two lines of 18 there.
 const factHeight = (key) => key === "empty" ? 34 : key === "parts" ? 48 : saidHeight(factLines(key).length);
-// The longer conversation's panel has no room in its header for the request's size beside its name: the size stands
-// on a line of its own under the header, and the rows `SIZE_ROOM` lower.
-const SIZE_ROOM = 26;
+// The longer conversation's panel holds the window's gauge under its header, as on a desktop, and its rows
+// `SIZE_ROOM` lower.
+const SIZE_ROOM = FLUSH_GAUGE + 2;
 const FACTS_PHONE_BOX = { model: [12, 30, 132, 44], loop: [12, 126, 124, 72], tools: [12, 264, 124, 44],
   session: [200, 20, 124, 64], context: [200, 140, 124, 44], memory: [200, 254, 124, 64],
   saved: [4, 338, 328, 174], first: [4, 526, 328, 286], second: [4, 826, 328, 340],
@@ -349,7 +360,9 @@ const PHONE_FACTS = { ...factRows("saved", [["nothingSaved", "empty"]]), ...fact
 // A row that takes the place of a taller one, or a shorter, stands from the same top.
 const fromTop = (key, under, as) => PHONE_FACTS[under] - factHeight(as) / 2 + factHeight(key) / 2;
 const onPhone = (key, show = true, y = PHONE_FACTS[key]) => ({ at: [168, y], show });
-const FACTS_PHONE = { size: [336, 1166 + SIZE_ROOM], box: FACTS_PHONE_BOX, phone: true,
+// The gauge stands from the rows' left edge, 24 short of their right, so the name of compaction's mark, right of the
+// mark, ends inside the panel.
+const FACTS_PHONE = { size: [336, 1166 + SIZE_ROOM], box: FACTS_PHONE_BOX, phone: true, gauge: 288,
   at: { notStarted: onPhone("notStarted"), nothingSaved: onPhone("nothingSaved"), system: onPhone("system"),
     said: onPhone("said", false), call: onPhone("call", false), result: onPhone("result", false),
     fact: onPhone("fact", false), copy: onPhone("fact", false), system2: onPhone("system2", false),
@@ -361,8 +374,8 @@ const FACTS_PHONE = { size: [336, 1166 + SIZE_ROOM], box: FACTS_PHONE_BOX, phone
     fact2: onPhone("fact2", false),
     summary: onPhone("summary", false), listed4: onPhone("listed4", false), part5: onPhone("part5", false),
     summaryDown: onPhone("summaryDown"), part5Up: onPhone("part5Up"), part5Down: onPhone("part5Down"),
-    size: { at: [FACTS_PHONE_BOX.later[0] + FACTS_PHONE_BOX.later[2] - 10 - 150, FACTS_PHONE_BOX.later[1] + 44],
-      show: false }, asks: [74, 179], waits: [74, 179], runs: [74, 286] },
+    size: { at: [12 + 288 / 2, FACTS_PHONE_BOX.later[1] + 36 + FLUSH_GAUGE / 2], show: false },
+    asks: [74, 179], waits: [74, 179], runs: [74, 286] },
   lanes: [
     { id: "request", x: 62, from: 126, to: 74, label: "request", labelAt: [28, 100] },
     { id: "reply", x: 86, from: 74, to: 126, label: "response", labelAt: [124, 100] },
@@ -411,7 +424,7 @@ const factsThings = (g) => {
       fact2: passage("fact 2", FLUSH_FACT),
       summary: byRuntime(several(line("user",
         `${FLUSH_SUMMARY[0]} … ${FLUSH_SUMMARY[1]}\n${FLUSH_SUMMARY[2]}`), "two")),
-      size: sizeOf(), asks: callPill("remember", "remember"),
+      size: sizeOf(g.gauge), asks: callPill("remember", "remember"),
     };
   }
   const role = { system: "system", said: "user", call: "assistant", result: "tool", asked: "user", answer: "assistant",
@@ -431,7 +444,7 @@ const factsThings = (g) => {
     parts: EMPTY(FLUSH_EARLIER).replace("is-empty", "is-empty is-wrapped"),
     part4: said("part4"), part5: said("part5"), reminder: written("reminder"), listed4: written("listed4"),
     call3: said("call3"), result3: said("result3"), answer4: said("answer4"), fact2: phoneEntry("fact 2", FLUSH_FACT),
-    summary: written("summary"), size: sizeOf(), asks: callPill("remember", "remember"),
+    summary: written("summary"), size: sizeOf(g.gauge), asks: callPill("remember", "remember"),
   };
 };
 const factsScene = (g) => ({
@@ -513,7 +526,7 @@ const factsScene = (g) => ({
       frames: [
         { caption: "The user asks a question.", active: ["loop", "keep", "session", "load", "context", "detailSecond"],
           listed: { is: "" }, asked: { ...g.at.askedIn, show: true, is: "is-new" } },
-        { caption: "The request carries the messages in Context to the model.",
+        { caption: "The request carries the listed fact and the question to the model.",
           active: ["context", "read", "loop", "request", "model", "detailSecond", "listed"], asked: { is: "" } },
         // The answer follows the fact the request listed: the fact reached a conversation that never mentioned it.
         { caption: "The model answers in one sentence: the fact reached a new conversation.",
@@ -535,23 +548,27 @@ const factsScene = (g) => ({
           parts: g.at.parts, part4: g.at.part4, reminder: g.at.reminder,
           call3: g.at.call3, result3: g.at.result3, answer4: g.at.answer4, fact2: g.at.fact2,
           summary: g.at.summary, listed4: g.at.listed4, part5: g.at.part5, size: g.at.size },
-        // The panel's header says the size of the request it holds, as the example prints it, from here on.
-        { caption: "The user names the currency, then sends the export in parts.",
-          active: ["loop", "keep", "session", "load", "context", "detailLater"], listed3: { is: "" },
-          euros: { show: true, is: "is-new" }, parts: { show: true }, size: { show: true, is: "face-0" } },
+        // The window's gauge comes with its two marks, before any request fills it; from here on it says the size of
+        // the request the panel holds, as the example prints it.
+        { caption: "At 60% the runtime reminds the model to save facts; at 80% it compacts.",
+          active: ["context", "detailLater", "size"], listed3: { is: "" }, size: { show: true, is: "face-5" } },
+        { caption: "The user names the currency, then pastes the receipts export in parts.",
+          active: ["loop", "keep", "session", "load", "context", "detailLater", "size"],
+          euros: { show: true, is: "is-new" }, parts: { show: true }, size: { is: "face-0" } },
         { caption: "Part 4 makes the request 1,323 tokens: 66%, past the reminder’s 60%.",
           active: ["loop", "keep", "session", "load", "context", "detailLater", "size"], euros: { is: "" },
           part4: { show: true, is: "is-new" }, size: { is: "face-1" } },
         { caption: "So the runtime ends that request with a reminder, and sends it.",
           active: ["context", "detailLater", "read", "loop", "request", "model"], part4: { is: "" },
           reminder: { show: true, is: "is-new" }, about: ["reminder"] },
-        { caption: "The model calls the remember tool.", active: ["model", "reply", "loop"],
-          reminder: { is: "" }, asks: { at: g.at.waits, show: true } },
-        { caption: "Tools saves the fact to Memory.", asks: hidden(...g.at.runs),
-          active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], fact2: { show: true, is: "is-new" } },
+        // The first stage drew the call's round trip; here the model's call goes on to Tools in the frame it comes,
+        // and the save lands in Memory.
+        { caption: "The model saves the currency with remember: fact 2.",
+          active: ["model", "reply", "loop", "execute", "tools", "save", "memory", "detailMemory"],
+          reminder: { is: "" }, fact2: { show: true, is: "is-new" } },
         // The reminder was part of one request: the next is built from the saved messages, which never held it, and
         // the call takes its place.
-        { caption: "Rebuilt from the saved messages, Context has the call but no reminder.",
+        { caption: "The reminder is never saved: rebuilt from Session, Context has the call.",
           active: ["tools", "return", "loop", "keep", "session", "load", "context", "detailLater"], fact2: { is: "" },
           reminder: { show: false }, call3: { at: g.at.call3.at, show: true, is: "is-new" },
           result3: { show: true, is: "is-new" }, size: { is: "face-2" } },
@@ -568,13 +585,15 @@ const factsScene = (g) => ({
           active: ["loop", "keep", "session", "load", "context", "detailLater", "size"], answer4: { is: "" },
           part5: { show: true, is: "is-new" }, size: { is: "face-3" } },
         // The request the summary starts is not sent yet, so the header gives no size until it is: 645.
-        { caption: "So the older turns, with the call that saved fact 2, become a summary.",
+        { caption: "So the older turns become a summary, and it says nothing of euros.",
           active: ["context", "session", "detailLater"], part5: { ...g.at.part5Up, is: "" },
           ...Object.fromEntries(["euros", "parts", "part4", "call3", "result3", "answer4"]
             .map((key) => [key, { show: false }])),
           summary: { show: true, is: "is-new" }, size: { is: "face-5" } },
+        // On a phone the page takes in Memory's panel with the request under it (`about`).
         { caption: "The next request lists both facts from Memory, then part 5: 645 tokens.",
-          active: ["memory", "list", "context", "detailMemory", "detailLater"], listed3: { show: false },
+          active: ["memory", "list", "context", "detailMemory", "detailLater"], about: ["detailMemory"],
+          listed3: { show: false },
           listed4: { show: true, is: "is-new" }, summary: { ...g.at.summaryDown, is: "" },
           part5: { ...g.at.part5Down, is: "" }, size: { is: "face-4" } },
         { caption: "The currency outlived the turns that named it.",
@@ -3421,7 +3440,7 @@ const retriesScene = (layout) => {
             active: ["client", "post", "api"], metrics: { attempt: "2 of 3" } },
           { caption: "The API answers 503 Service Unavailable, and names no wait.", a2: { is: "" },
             r503: showing(), active: ["api", "answer", "client"] },
-          { caption: "For the second retry it backs off 1 s, less up to a quarter: here 0.9 s.", r503: { is: "" },
+          { caption: "The second retry backs off 1 s, less up to a quarter: this time 0.9 s.", r503: { is: "" },
             w2: showing(), active: ["client"], metrics: { slept: "2.9 s" } },
         ],
       },
@@ -3441,12 +3460,12 @@ const retriesScene = (layout) => {
       {
         name: "Not retried",
         frames: [
-          { caption: "Loop runs the tool call and sends request 2, with its result.",
+          { caption: "Loop sends request 2, with the result of the tool call.",
             ...alike(RETRY_FIRST, gone), b1: showing(), active: ["loop", "chat", "client", "post", "api"],
             metrics: { attempt: "1 of 3", loop: "waiting", slept: "0 s" } },
-          { caption: "The API answers 400 Bad Request: the request itself is wrong.", b1: { is: "" },
+          { caption: "Set up to fail here, the API answers 400 Bad Request.", b1: { is: "" },
             r400: showing(), active: ["api", "answer", "client"] },
-          { caption: "Another try would fail the same way: the error reaches Loop.", r400: { is: "" },
+          { caption: "A 400 is a fault no retry fixes, so the error reaches Loop.", r400: { is: "" },
             x1: showing("is-stopped"), active: ["client", "error", "loop"],
             metrics: { loop: ["stopped: HTTP 400", "bad"] } },
         ],
@@ -7621,7 +7640,7 @@ const retrievalLanes = ({ model, loop, tools, context, memory, file }, panels, g
     ...guides ? [{ d: `${guide(panels.memory, memory)}${guide(panels.context, context)}`, plain: true }] : [],
   ];
 };
-// Where the model's call and its result stand on Retrieval's overview, which Updates & Expiry shares: each rests in the
+// Where the model's call and its result stand on Retrieval's overview: each rests in the
 // Loop under its name (`restIn`), the call while Tools runs it, and the result until it goes on into Context with the
 // call, as the one batch the Loop adds (loop.py's _execute). The Model Client stands over the Loop and Tools under it,
 // so a pill that came down into the Loop or rose out of Tools would cross a part's name: each starts where it rests,
@@ -7751,10 +7770,12 @@ const retrievalScene = (layout) => {
           { caption: "Lines 3-4 share six words with it (days twice): the best score.",
             ...alike(scores, showing()), active: ["memory", "detailMemory"], about: ["p1", "s1"] },
           // The frame ends on the two passages that came back, once the result is seen to reach the Loop, so on a
-          // phone the view rests between the overview and Context, where the next frame adds them.
-          { caption: "The two best come back as one result, each with its key, text and score.",
+          // phone the view rests between the overview and Context, where the next frame adds them. The two are lit in
+          // Knowledge's panel, with their scores, before they leave.
+          { caption: "The two best, lines 3-4 and 6, come back as one result to the Loop.",
             ...alike(scores, showing("")), ...alike(passages, showing("")), back: { at: held.rests, show: true },
-            active: ["memory", "passages", "tools", "result", "loop"], about: best },
+            active: ["memory", "passages", "tools", "result", "loop", ...best, ...best.map((key) => `s${key.slice(1)}`)],
+            about: best },
           { caption: "The call and its result go into Context together, as one batch.", back: hidden(...held.adds),
             call: showing(), found: showing(), active: ["loop", "add", "context", "detailContext"] },
         ],
@@ -7902,8 +7923,6 @@ const revisionsScene = (layout) => {
   const settled = (...things) => alike(things, { is: "" });
   const stored = ["app", "save", "memory", "detailRows"], asks = ["app", "ask", "memory", "detailFound"];
   const sends = ["context", "use", "loop", "request", "model", "detailContext"];
-  const replies = ["model", "reply", "loop", "add", "context", "detailContext"];
-  const held = heldAt(overview);
   return {
     title: "What a Search Finds, Day by Day",
     timeline: true,
@@ -7939,8 +7958,6 @@ const revisionsScene = (layout) => {
       offered: textRow("tools", said.offered, { over }),
       ...Object.fromEntries(WEEK_CONTEXT.map(([key, role]) => [key, textRow(role, said[key], { over,
         tag: key === "none" ? "0 found" : "" })])),
-      held: SEARCH_CALL,
-      back: `<span class="flow-pill is-result">[]</span>`,
     },
     stages: [
       {
@@ -7948,9 +7965,8 @@ const revisionsScene = (layout) => {
         frames: [
           { caption: "Monday: the app saves “Use Python examples.” under the key language.", ...unseen(places),
             r1: { at: places.r1, ...showing() }, waiting: { at: places.waiting, ...showing("face-0") }, active: stored,
-            held: hidden(...held.rests), back: hidden(...held.rests),
             metrics: { day: "Mon", kept: "1" } },
-          { caption: "The day’s search finds it, revision 1; deadline has no save yet.", ...settled("r1"),
+          { caption: "The app searches Knowledge each day: it finds revision 1, no deadline.", ...settled("r1"),
             ...searched("Mon"), active: asks },
           { caption: "Tuesday: “Report due Friday.” is saved under deadline, and found.", r2: showing(),
             ...searched("Tue"), active: [...stored, "ask", "detailFound"], metrics: { day: "Tue", kept: "2" } },
@@ -7982,28 +7998,22 @@ const revisionsScene = (layout) => {
       {
         name: "Ask",
         frames: [
+          // Retrieval has shown a tool's round trip, so here it takes a step each way (R22): the question goes out
+          // with the request; the model's call goes to Tools, which searches the saves that still count, the one it
+          // reads lit in the day's finds, holding neither word of the query; the call and its empty result go into
+          // Context as one batch; and the next request brings the answer. Each step draws three lines at most, so its
+          // motion ends within the frame.
           { caption: "The app asks the model which examples the user wants.", ...quiet("Fri"),
             waiting: gone, offered: showing(""), asked: showing(),
-            active: ["loop", "add", "context", "detailContext"] },
-          { caption: "It goes to the model, offering Knowledge’s save, search and forget.", ...settled("asked"),
-            active: [...sends, "offered"] },
-          // The call waits in the Loop while Tools runs it, and the result comes back to it: Context has neither
-          // until the Loop adds the two, as one batch.
-          { caption: "The model calls search_knowledge with the words “Python examples”.",
-            held: { at: held.rests, show: true }, active: ["model", "reply", "loop"] },
-          { caption: "Tools searches only the saves that still count for those words.", held: hidden(...held.runs),
-            active: ["loop", "calls", "tools", "search", "memory", "detailFound"] },
-          // The one save the search reads, lit in the day's finds: it holds neither word of the query. Then what comes
-          // back to the Loop, in a frame of its own, as on a phone the day's finds and the Loop stand a screen apart.
-          { caption: "Only “Report due Monday.” counts; it has no word of “Python examples”.",
-            active: ["tools", "search", "memory", "detailFound", "deadline2"], about: ["deadline2"] },
-          { caption: "So the search comes back to the Loop empty: the result is [].",
-            back: { at: held.rests, show: true }, active: ["memory", "hits", "tools", "result", "loop"] },
-          { caption: "The call and that result go into Context together, as one batch.", back: hidden(...held.adds),
-            call: showing(), none: showing(), active: ["loop", "add", "context", "detailContext"] },
-          { caption: "The next request carries the result, [], to the model.", ...settled("call", "none"),
-            active: [...sends, "none"] },
-          { caption: "The model follows the result: “No Python preference.”", answer: showing(), active: replies },
+            active: ["loop", "add", "context", "detailContext", "use", "request", "model"] },
+          { caption: "The model searches “Python examples”; only “Report due Monday.” counts.",
+            ...settled("asked"), active: ["model", "reply", "loop", "calls", "tools", "search", "memory", "detailFound",
+              "deadline2"], about: ["deadline2"] },
+          { caption: "So the result is []: the call and [] go into Context as one batch.", call: showing(),
+            none: showing(), active: ["memory", "hits", "tools", "result", "loop", "add", "context", "detailContext"],
+            about: ["call", "none"] },
+          { caption: "With [] in the next request, the model answers “No Python preference.”",
+            ...settled("call", "none"), answer: showing(), active: [...sends, "none", "reply", "add"] },
         ],
       },
       {
@@ -9630,7 +9640,8 @@ const toolsScene = (g) => {
     returned: { role: "tool", lines: [`tool_call_id: ${call.id}`, `content: ${result}`] },
   });
   // Each definition's function stays in Tools: from the frame that says the request leaves it out, the definition
-  // gives way to the same row with "stays in Tools" under its tag, wide, and after it on a phone (`keeps`).
+  // gives way to the same row with "stays in Tools" under its tag, wide, and after it on a phone (`keeps`). In that
+  // frame the three parts the request carries, the name, the description and the parameters, are marked (`is-sent`).
   const keeps = tools.map(([name]) => `keep_${name}`);
   for (const [name] of tools) {
     const row = rows[`def_${name}`];
@@ -9665,19 +9676,21 @@ const toolsScene = (g) => {
             ...Object.fromEntries(defs.map((key) => [key, { at: at[key], ...showing() }])),
             active: ["tools", "detailTools"] },
           { caption: "Only the function stays in Tools; the request carries the other three.",
-            ...alike(defs, gone), ...alike(keeps, { show: true }), active: ["tools", "detailTools"] },
+            ...alike(defs, gone), ...alike(keeps, { show: true, is: "is-sent" }), active: ["tools", "detailTools"] },
         ],
       },
       {
         name: "Send the request",
         frames: [
           { caption: "Tools offers every definition to Context, for the request.", offered: showing(),
-            active: ["tools", "offer", "context", "detailContext"] },
+            ...alike(keeps, { is: "" }), active: ["tools", "offer", "context", "detailContext"] },
           { caption: "Your message joins them: Use add to calculate 2 + 3.", offered: { is: "" }, asked: showing(),
             active: ["context", "detailContext"] },
-          // On a phone the page goes up to the Loop and the line it sends the request on (`about`).
-          { caption: "Loop sends the request: your message and the four definitions.", asked: { is: "" },
-            active: ["context", "use", "loop", "request", "client", "detailContext"], about: ["client", "loop"] },
+          // The frame's subject is what the request carries, Context's two rows (`about`): on a phone their panel
+          // stands under Tools', too far under the Loop for both to fit the view, so the page stays on the rows and
+          // the sentence names what they hold, not the Loop.
+          { caption: "The request carries your message and the four definitions.", asked: { is: "" },
+            active: ["context", "use", "loop", "request", "client", "detailContext"], about: ["offered", "asked"] },
         ],
       },
       {
@@ -9795,7 +9808,9 @@ const loopScene = (g) => {
           { caption: "Loop asks the model.", task: { is: "" }, active: ["loop", "request", "client", "stepAsk"] },
           { caption: "The reply has tool calls: it asks for add(2, 3) and add(4, 5).", idle: gone, a1: showing(),
             active: ["client", "reply", "loop", "stepCheck", "next3", "detailHeld"] },
-          { caption: "Loop runs the calls, and their results come back: 5 and 9.", a1: { is: "" },
+          // Tools runs the calls, lit on the overview; the sentence says what the Loop's panel shows, the results it
+          // holds, as on a phone the page stays on that panel, a screen under Tools.
+          { caption: "Both calls run, and their results come back to the Loop: 5 and 9.", a1: { is: "" },
             r1: showing(), r2: showing(), active: ["loop", "execute", "tools", "return", "stepRun", "detailHeld"] },
           { caption: "Loop adds the reply and both results to Context, as one batch.", ...add(["a1", "r1", "r2"]),
             active: ["loop", "add", "context", "stepAdd", "detailContext"] },
@@ -9811,7 +9826,7 @@ const loopScene = (g) => {
             active: ["again", "stepBuild", "context", "use", "loop", "detailContext"], about: ["detailLoop"] },
           { caption: "The model reads 5 and 9, and asks for add(5, 9).", a2: showing(),
             active: ["loop", "request", "client", "reply", "stepAsk", "stepCheck", "next3", "detailHeld"] },
-          { caption: "Loop runs it, and its result comes back: 14.", a2: { is: "" }, r3: showing(),
+          { caption: "The call runs, and its result comes back to the Loop: 14.", a2: { is: "" }, r3: showing(),
             active: ["loop", "execute", "tools", "return", "stepRun", "detailHeld"] },
           { caption: "Loop adds the reply and its result to Context.", ...add(["a2", "r3"]),
             active: ["loop", "add", "context", "stepAdd", "detailContext"] },
@@ -9838,7 +9853,9 @@ const loopFlow = { ...loopScene(BASIC_WIDE), layouts: { phone: loopScene(BASIC_P
 // streams it, a data: line a piece. Model Client's panel shows each line's choice, its delta and, on the last piece,
 // its finish_reason, as `iter_sse_data` reads it, and
 // beside it what StreamAccumulator has gathered: the text grows and goes on to the Loop at once; the call's pieces are
-// held, grey, until data: [DONE] ends the stream. tests/book_basics_examples.test.mjs reads the example's own lines.
+// held, grey, until data: [DONE] ends the stream. A second panel holds what the Loop has: the text, each piece as it
+// comes, and the call only once the stream has ended (R22: the point stood only in the first panel's grey notes).
+// tests/book_basics_examples.test.mjs reads the example's own lines.
 export const STREAM_RUN = { ask: "Compute 2 + 3.", text: ["Let me ", "add those."], call: { id: "call_1", name: "add" },
   arguments: ['{"a": 2, ', '"b": 3}'] };
 // Each data: line as [key, what it carries, what Model Client has once it is read, what becomes of that]. What a line
@@ -9884,10 +9901,28 @@ const streamScene = (g) => {
   rows.head = { html: `<div class="flow-line is-basic is-stream is-head"><span class="flow-said-lines"><span>${
     "data: line, what it carries"}</span></span><span class="flow-has"><span>Model Client has and passes on</span></span></div>`,
   height: g.phone ? 46 : 28 };
+  // What the Loop holds: nothing until the first text piece; the text as it grows, the newer taking the older's place;
+  // and under it the call, which comes only after [DONE]. Wide, its panel stands under the overview, 332 wide, so its
+  // rows stand as a phone's do, as Structured Output's parse_output does: the role over the lines (`is-stacked`).
+  const { text: [t1, t2], call: { name }, arguments: [x1, x2] } = STREAM_RUN;
+  const stacked = (spec) => ({ ...spec, kind: g.phone ? "" : "is-stacked" });
+  Object.assign(rows, basicThings(g.phone ? g : { ...g, phone: true }, {
+    said1: stacked({ role: "assistant", lines: [t1.trim()] }),
+    said2: stacked({ role: "assistant", lines: [t1 + t2] }),
+    call: stacked({ role: "assistant", lines: [`tool_calls: ${name}(${x1 + x2})`] }),
+  }));
+  rows.idle = { html: EMPTY("Nothing held"), height: rows.said1.height };
+  const heldPanel = ["detailHeld", "Held by the Loop", "loop", [["idle", "said1", "said2"], ["call"]]];
+  // Wide, what the Loop holds stands under the overview and Model Client's panel at the right; on a phone the Loop's
+  // stands first under the overview, near the Loop, and Model Client's under it.
   const slots = [["head"], ...list.map(([key]) => [key])];
-  const { parts: [wire], at } = stackPanels(g, g.panel, g.phone ? 328 : 20,
-    [["detailWire", "Model Client", "client", slots]], rows, g.phone ? 8 : 4);
-  const parts = [...basicParts(g, ["client", "api", "loop", "context", "tools"]), wire];
+  const wirePanel = ["detailWire", "Model Client", "client", slots];
+  const [held, wired] = g.phone ? (() => {
+    const upper = stackPanels(g, g.panel, 328, [heldPanel], rows);
+    return [upper, stackPanels(g, g.panel, upper.bottom + 14, [wirePanel], rows, 8)];
+  })() : [stackPanels(g, g.left, 330, [heldPanel], rows), stackPanels(g, g.panel, 20, [wirePanel], rows, 4)];
+  const [wire] = wired.parts, at = { ...wired.at, ...held.at };
+  const parts = [...basicParts(g, ["client", "api", "loop", "context", "tools"]), wire, ...held.parts];
   const arrive = (key, extra = []) => ({ [key]: showing(), active: ["api", "data", "client", "detailWire", ...extra] });
   return {
     title: "Compute 2 + 3: Text Shown at Once, a Call Held to the End",
@@ -9895,7 +9930,7 @@ const streamScene = (g) => {
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
-    mirrors: { detailWire: "client" },
+    mirrors: { detailWire: "client", detailHeld: "loop" },
     parts,
     focus: [],
     gates: [],
@@ -9907,20 +9942,20 @@ const streamScene = (g) => {
         name: "Text",
         frames: [
           { caption: "Loop asks for a streamed reply to Compute 2 + 3, with add on offer.", ...placed(at),
-            head: { at: at.head, show: true },
+            head: { at: at.head, show: true }, idle: { at: at.idle, show: true },
             active: ["context", "use", "loop", "request", "client", "post", "api"] },
           { caption: "The first data: line opens the reply: an assistant message, no text.", ...arrive("open") },
-          { caption: "A text piece arrives, and goes on to the Loop at once.", open: { is: "" },
-            ...arrive("text1", ["reply", "loop"]) },
-          { caption: "The next one joins it: the Loop has “Let me add those.”", text1: { is: "" },
-            ...arrive("text2", ["reply", "loop"]) },
+          { caption: "A text piece arrives, and goes on to the Loop at once.", open: { is: "" }, idle: gone,
+            said1: showing(), ...arrive("text1", ["reply", "loop", "detailHeld"]) },
+          { caption: "The next one joins it: the Loop has “Let me add those.”", text1: { is: "" }, said1: gone,
+            said2: showing(), ...arrive("text2", ["reply", "loop", "detailHeld"]) },
         ],
       },
       {
         name: "Tool call",
         frames: [
           { caption: "A tool call starts with its name and id; its arguments follow.", text2: { is: "" },
-            ...arrive("name") },
+            said2: { is: "" }, ...arrive("name") },
           { caption: "Its arguments come in pieces, and Model Client holds each one.", name: { is: "" },
             ...arrive("args1") },
           { caption: "The last piece closes the arguments; the call is still held.", args1: { is: "" },
@@ -9934,10 +9969,10 @@ const streamScene = (g) => {
         frames: [
           { caption: "data: [DONE] ends the stream, so Model Client lets the call go.", finish: { is: "" },
             ...arrive("done") },
-          // The [DONE] row keeps its look, so what the frame changes is the overview alone, and a phone, whose rows
-          // stand under it, goes up to the Loop and Tools.
-          { caption: "Only now does the Loop get the call, and may hand it to Tools.",
-            active: ["client", "reply", "loop", "execute", "tools"], about: ["loop", "tools"] },
+          // The [DONE] row keeps its look; the call lands in what the Loop holds, which on a phone stands under the
+          // overview, so the page takes in the Loop, Tools and the call together.
+          { caption: "Only now does the Loop get the call, and may hand it to Tools.", call: showing(), active: ["client", "reply", "loop", "execute", "tools", "detailHeld"],
+            about: ["loop", "tools", "detailHeld"] },
         ],
       },
     ],
@@ -9986,22 +10021,37 @@ const outputScene = (g) => {
   Object.assign(rows, basicThings(stacked, Object.fromEntries(["r1", "r2", "r3", "e1", "e2", "ok"].map((key) =>
     [key, { ...said[key], kind: [said[key].kind, g.phone ? "" : "is-stacked"].filter(Boolean).join(" ") }]))));
   rows.idle = { html: EMPTY("Nothing held"), height: rows.task.height };
-  const context = ["detailContext", "Context", "context",
-    [["schema"], ["task"], ["a1"], ["n1"], ["a2"], ["n2"], ["a3"]]];
-  const check = ["detailCheck", "parse_output", "", [["r1", "r2", "r3"], ["e1", "e2", "ok"]]];
-  // What the Loop holds, an answer at a time, under Context: each answer stands at the panel's top, and goes up into
-  // Context as the Loop adds it.
   const answers = ["idle", "a1", "a2", "a3"];
-  const holds = ["detailHeld", "Held by the Loop", "loop", [answers]];
-  const top = stackPanels(g, g.panel, g.phone ? 328 : 20, [context], rows);
-  const held = stackPanels(g, g.panel, top.bottom + 14, [holds], rows);
   const tall = Math.max(...answers.map((key) => rows[key].height));
-  for (const key of answers) held.at[key] = [held.at[key][0], held.at[key][1] - (tall - rows[key].height) / 2];
-  const checks = stackPanels(g, g.phone ? g.panel : g.left, g.phone ? held.bottom + 14 : 330, [check], rows);
-  const at = { ...top.at, ...checks.at, ...Object.fromEntries(answers.map((key) => [key, held.at[key]])) };
-  // parse_output is a function the Loop calls, so it and its panel take the Loop's color, without a mark.
-  const detail = [...top.parts, ...held.parts, ...checks.parts]
-    .map((part) => part.id === "detailCheck" ? { ...part, family: "runs" } : part);
+  // The three panels, in a set for each part of the run (R22): Context, as tall as the rows it holds; what the Loop
+  // holds under it, an answer at a time at the panel's top, which goes up into Context as the Loop adds it; and
+  // parse_output's, under the overview wide and under the other two on a phone. The first set holds the request, the
+  // second the prose answer and its notice too, the third, the whole panels, every answer: the Loop adding an answer
+  // brings the next set, so Context keeps no room for answers to come, which stood empty between its last row and what
+  // the Loop holds (300px on a phone), but for the match's, whose frame keeps what parse_output returned. Each frame
+  // hides the other sets.
+  const SETS = [["1", 2], ["2", 4], ["", 7]].map(([n, count]) => {
+    const context = [`detailContext${n}`, "Context", "context",
+      [["schema"], ["task"], ["a1"], ["n1"], ["a2"], ["n2"], ["a3"]].slice(0, count)];
+    const top = stackPanels(g, g.panel, g.phone ? 328 : 20, [context], rows);
+    const held = stackPanels(g, g.panel, top.bottom + 14, [[`detailHeld${n}`, "Held by the Loop", "loop", [answers]]],
+      rows);
+    for (const key of answers) held.at[key] = [held.at[key][0], held.at[key][1] - (tall - rows[key].height) / 2];
+    const checks = stackPanels(g, g.phone ? g.panel : g.left, g.phone ? held.bottom + 14 : 330,
+      [[`detailCheck${n}`, "parse_output", "", [["r1", "r2", "r3"], ["e1", "e2", "ok"]]]], rows);
+    // parse_output is a function the Loop calls, so it and its panel take the Loop's color, without a mark.
+    const parts = [...top.parts, ...held.parts, ...checks.parts]
+      .map((part) => part.id.startsWith("detailCheck") ? { ...part, family: "runs" } : part);
+    const ids = { context: `detailContext${n}`, held: `detailHeld${n}`, check: `detailCheck${n}`, guide: `guide${n}` };
+    return { top, held, checks, parts, ids };
+  });
+  const [first, second, last] = SETS, top = last.top;
+  // Each thing where the set of its part puts it: an answer held, and what parse_output makes of it.
+  const at = { ...top.at, idle: first.held.at.idle, a1: first.held.at.a1, a2: second.held.at.a2, a3: last.held.at.a3,
+    r1: first.checks.at.r1, e1: first.checks.at.e1, r2: second.checks.at.r2, e2: second.checks.at.e2,
+    r3: last.checks.at.r3, ok: last.checks.at.ok };
+  const detail = SETS.flatMap((set) => set.parts);
+  const others = (set) => SETS.filter((each) => each !== set).flatMap(({ ids }) => Object.values(ids));
   // An answer the Loop adds goes up from where it is held to its place in Context.
   const add = (key) => ({ [key]: { at: top.at[key], show: true, is: "is-new" } });
   const parser = { id: "check", label: "parse_output", box: g.tools, kind: "node", family: "runs" };
@@ -10009,66 +10059,72 @@ const outputScene = (g) => {
   // The Loop hands parse_output the answer's text, and has back a value or the error that says what is wrong.
   const [hand, back] = basicLanes(g, ["execute", "return"]);
   // A model's answer comes to the Loop, which holds it until it adds it to Context.
-  const asked = ["context", "use", "loop", "request", "client", "reply", "detailHeld"];
-  const checked = ["loop", "answer", "check", "result", "detailCheck"];
+  const asked = ({ ids }) => ["context", "use", "loop", "request", "client", "reply", ids.held];
+  const checked = ({ ids }) => ["loop", "answer", "check", "result", ids.check];
+  const adds = ({ ids }) => ["loop", "add", "context", ids.context];
   return {
     title: "France’s Population: Two Answers Sent Back, the Third One Kept",
     timeline: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
-    mirrors: { detailContext: "context", detailCheck: "check", detailHeld: "loop" },
+    mirrors: Object.fromEntries(SETS.flatMap(({ ids }) => [[ids.context, "context"], [ids.check, "check"],
+      [ids.held, "loop"]])),
     parts,
     focus: [],
     gates: [],
     lanes: [...basicLanes(g, ["request", "reply", "add", "use"]), { ...hand, id: "answer", label: "answer" },
       { ...back, id: "result", label: "result" },
-      ...g.phone ? [] : [basicGuide(g, "context", top.parts[0].box)]],
+      ...g.phone ? [] : SETS.map((set) => ({ ...basicGuide(g, "context", set.top.parts[0].box), of: set.ids.guide }))],
     things: html(rows),
     stages: [
       {
         name: "Ask with a schema",
+        hide: others(first),
         frames: [
           { caption: "Context builds the request: the task, and the schema in strict mode.", ...placed(at),
             schema: { at: at.schema, ...showing() }, task: { at: at.task, ...showing() },
-            idle: { at: at.idle, show: true }, active: ["context", "detailContext"] },
+            idle: { at: at.idle, show: true }, active: ["context", first.ids.context] },
           // The scripted model ignores response_format, as a model without strict mode does.
           { caption: "Loop sends it; this model has no strict mode, so it answers in prose.", schema: { is: "" },
-            task: { is: "" }, idle: gone, a1: showing(), active: asked },
+            task: { is: "" }, idle: gone, a1: showing(), active: asked(first) },
         ],
       },
       {
         name: "Prose",
+        hide: others(first),
         frames: [
           { caption: "Loop hands the answer to parse_output, which reads it as JSON.", a1: { is: "" }, r1: showing(),
-            active: ["loop", "answer", "check", "detailCheck"] },
+            active: ["loop", "answer", "check", first.ids.check] },
           { caption: "It is not JSON, so parse_output raises a ValueError that says so.", r1: { is: "" },
-            e1: showing(), active: ["check", "result", "loop", "detailCheck"] },
-          { caption: "Loop adds the answer and a notice with the error, together.", e1: { is: "" }, ...add("a1"),
-            n1: showing(), active: ["loop", "add", "context", "detailContext"] },
+            e1: showing(), active: ["check", "result", "loop", first.ids.check] },
+          // The answer and its notice take the next set's Context; parse_output's rows go with the set they stood in.
+          { caption: "Loop adds the answer and a notice with the error, together.", hide: others(second),
+            r1: gone, e1: gone, ...add("a1"), n1: showing(), active: adds(second) },
         ],
       },
       {
         name: "Text for a number",
+        hide: others(second),
         frames: [
           { caption: "The model reads the notice and answers in JSON this time.", ...alike(["a1", "n1"], { is: "" }),
-            r1: gone, e1: gone, a2: showing(), active: asked },
+            a2: showing(), active: asked(second) },
           { caption: "This time parse_output finds the population is text, not a number.", a2: { is: "" },
-            r2: showing(), e2: showing(), active: checked },
-          { caption: "Loop adds the answer and its notice, and asks once more.", ...alike(["r2", "e2"], { is: "" }),
-            ...add("a2"), n2: showing(), active: ["loop", "add", "context", "detailContext"] },
+            r2: showing(), e2: showing(), active: checked(second) },
+          { caption: "Loop adds the answer and its notice, and asks once more.", hide: others(last), r2: gone,
+            e2: gone, ...add("a2"), n2: showing(), active: adds(last) },
         ],
       },
       {
         name: "A match",
+        hide: others(last),
         frames: [
           { caption: "The model answers with the JSON in a code fence.", ...alike(["a2", "n2"], { is: "" }),
-            r2: gone, e2: gone, a3: showing(), active: asked },
+            a3: showing(), active: asked(last) },
           { caption: "Once parse_output strips the fence, the JSON matches the schema.", a3: { is: "" },
-            r3: showing(), ok: showing(), active: checked },
+            r3: showing(), ok: showing(), active: checked(last) },
           { caption: "Loop adds the answer; result.output holds it, after 3 model requests.",
-            ...alike(["r3", "ok"], { is: "" }), ...add("a3"),
-            active: ["loop", "add", "context", "detailContext", "ok"] },
+            ...alike(["r3", "ok"], { is: "" }), ...add("a3"), active: [...adds(last), "ok"] },
         ],
       },
     ],
@@ -10142,7 +10198,8 @@ const sessionScene = (g) => {
   // the Model Client under its name, and the result in Tools where the call went; on a phone each starts where it
   // rests, and appears there.
   const rest = restIn(g.loop), ran = restIn(g.tools);
-  const sets = g.phone ? { asks: rest, returns: rest } : { asks: restIn(g.client), returns: ran };
+  const sets = g.phone ? { asks: rest, returns: rest, answers: rest }
+    : { asks: restIn(g.client), returns: ran, answers: restIn(g.client) };
   // A message enters Session's panel as the Loop's save lands, which lights the panel; a request that fails has no
   // response.
   const context = ["system", ...C], asked = ["context", "use", "loop", "request", "client", "reply"];
@@ -10158,7 +10215,8 @@ const sessionScene = (g) => {
     gates: [],
     lanes: g.lanes ?? basicLanes(g, ["request", "reply", "save", "load", "use", "execute", "return"]),
     things: { ...html(rows), asks: callPill("add", escape(runs[1][1])),
-      returns: `<span class="flow-pill is-result">${escape(runs[1][2])}</span>` },
+      returns: `<span class="flow-pill is-result">${escape(runs[1][2])}</span>`,
+      answers: `<span class="flow-pill">answer: ${escape(runs[1][3])}</span>` },
     stages: [
       {
         name: "Save each batch",
@@ -10200,10 +10258,11 @@ const sessionScene = (g) => {
         frames: [
           { caption: "Session opens again from its file, and Context loads all seven.", failed: gone,
             ...alike(context, showing()), active: ["session", "load", "context", "detailContext"] },
-          { caption: "The model reads the 8 and answers without calling add again.", ...alike(context, { is: "" }),
-            active: [...asked, "detailContext"] },
-          { caption: "The run saves the answer, 8, after 1 model request this time.", s8: showing(),
-            active: ["loop", "save", "session", "detailSession"] },
+          // The answer comes back as the call did, and rests in the Loop until the run saves it.
+          { caption: "The model reads the 8 and answers 8, without calling add again.", ...alike(context, { is: "" }),
+            answers: { at: rest, show: true }, active: [...asked, "detailContext"] },
+          { caption: "The run saves the answer, 8, after 1 model request this time.", answers: { show: false },
+            s8: showing(), active: ["loop", "save", "session", "detailSession"] },
         ],
       },
     ],

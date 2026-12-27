@@ -29,10 +29,12 @@ const codeLines = (row) => {
 // How tall a row stands (tools-walkthrough.css): a message or an entry 30 for its role or name and 18 a line; the
 // program 16 and 18 a line; its changed lines 18 each; a count or an archived program 48; an empty row 34, or 48 on
 // two lines; the pills 27; the program's line of who made it 19; a message of Sessions 34, or 52 on its way, the part
-// it comes from over it; its saved file 40 and the note that Context is cleared 22; the size of a request 20. Tool
+// it comes from over it; its saved file 40 and the note that Context is cleared 22; the size of a request 20, or 52
+// as a gauge with its bar. Tool
 // search's message or entry stands its role or name right over its lines, with less padding: 26 and 18 a line.
 const heightOf = (row, id) => {
   if (row.includes("flow-head-count")) return 20;
+  if (row.startsWith('<div class="flow-window"')) return 52;
   if (row.includes("flow-said-lines")) return (id === "discovery" ? 26 : 30) + 18 * saidLines(row).length;
   if (row.startsWith('<div class="flow-line is-code">')) return 16 + 18 * codeLines(row).length;
   const lines = row.match(/^<div class="flow-evolve-code is-(two|three)"/);
@@ -56,8 +58,10 @@ const FIGURES = {
   discovery: { panels: ["offered", "said", "held"], columns: 33 },
   // Structured Output, Sessions and Branches stand a row's role or name over its lines, as the first stage's figures
   // do; Branches' sessions stand over its messages, so a frame that names both shows both. What Structured Output's
-  // Loop holds stands under Context, as it does wide, over what parse_output reads.
-  output: { panels: ["detailContext", "detailHeld", "detailCheck"], columns: 33 },
+  // Loop holds stands under Context, as it does wide, over what parse_output reads, in a set of the three for each
+  // part of the run (`sets`), each Context as tall as that part needs (R22).
+  output: { panels: ["detailContext", "detailHeld", "detailCheck"], columns: 33,
+    sets: [["detailContext1", "detailHeld1", "detailCheck1"], ["detailContext2", "detailHeld2", "detailCheck2"]] },
   sessions: { panels: ["detailSession", "detailContext"], columns: 33 },
   branches: { panels: ["detailHeads", "detailJournal", "detailContext"], columns: 33 },
   hooks: { panels: ["detailTools", "detailRequest"], columns: 33 },
@@ -72,7 +76,7 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="output"\], \[data-flow="sessions"\], \[data-flow="branches"\]\) \.flow-stage \{\n {2}--row-width: 312px;/);
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="hooks"\], \[data-flow="mcp"\]\) \.flow-stage \{ --row-width: 312px; \}/);
   const phone = { layout: "phone" };
-  for (const [id, { panels, instead = {}, columns, beside = 0 }] of Object.entries(FIGURES)) {
+  for (const [id, { panels, instead = {}, columns, beside = 0, sets = [] }] of Object.entries(FIGURES)) {
     const html = flowMarkup(id, phone);
     const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1)
       .map(Number);
@@ -83,11 +87,16 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
     // The panels, 328 wide, stand under the overview one under another, and the stage ends with the lowest.
     const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
     const box = (part) => boxes.find((each) => each.id === part).box;
-    const overview = boxes.filter((each) => !panels.includes(each.id) && !(each.id in instead));
-    const tops = panels.map((part) => box(part)[1]);
-    assert.deepEqual(tops, [...tops].sort((a, b) => a - b), id);
-    assert.ok(tops[0] > Math.max(0, ...overview.map(({ box: [, y, , h] }) => y + h)), id);
-    for (const part of [...panels, ...Object.keys(instead)]) assert.deepEqual([box(part)[0], box(part)[2]], [4, 328], id);
+    const overview = boxes.filter((each) => !panels.includes(each.id) && !(each.id in instead)
+      && !sets.flat().includes(each.id));
+    for (const set of [panels, ...sets]) {
+      const tops = set.map((part) => box(part)[1]);
+      assert.deepEqual(tops, [...tops].sort((a, b) => a - b), id);
+      assert.ok(tops[0] > Math.max(0, ...overview.map(({ box: [, y, , h] }) => y + h)), id);
+    }
+    for (const part of [...panels, ...Object.keys(instead), ...sets.flat()]) {
+      assert.deepEqual([box(part)[0], box(part)[2]], [4, 328], id);
+    }
     for (const [part, of] of Object.entries(instead)) assert.equal(box(part)[1], box(of)[1], `${id} ${part}`);
     assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
     // A row holds what it holds on a desktop, folded: the same characters, only its spaces moved, and the dot that

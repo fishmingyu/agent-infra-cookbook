@@ -321,11 +321,19 @@ test("Streaming's figure reads example 67's own data: lines, and the Loop gets t
   assert.deepEqual(reply("Tool call"), [false, false, false, false]);
   assert.deepEqual(reply("Stream ends"), [false, true]);
   assert.ok(frames.at(-1).state.active.includes("execute"));
-  // That last frame changes the overview alone, so a phone, whose rows stand under it, shows the Loop and Tools.
+  // What the Loop holds says so in a panel of its own (R22): each text piece as it comes, and the call only in that
+  // last frame, which a phone shows with the Loop and Tools, the panel standing first under the overview.
   const [done, last] = frames.slice(-2).map((frame) => frame.state);
-  assert.deepEqual(last.about, ["loop", "tools"]);
-  assert.ok(Object.keys(last.things).every((key) => JSON.stringify(last.things[key]) === JSON.stringify(done.things[key])));
-  assert.ok(!last.active.some((key) => key in last.things || key.startsWith("detail")));
+  const held = (key) => frames.findIndex((frame) => frame.state.things[key].show);
+  assert.deepEqual(["said1", "said2"].map(held), [2, 3]);
+  assert.deepEqual(["said1", "said2"].map((key) => frames[held(key)].state.active.includes("detailHeld")), [true, true]);
+  assert.equal(held("call"), frames.length - 1);
+  assert.ok(frames.slice(3, -1).every((frame) => frame.state.things.said2.show && !frame.state.things.call.show));
+  assert.equal(rows.said2.lines.join(" "), STREAM_RUN.text.join(""));
+  assert.ok(frames.at(-1).holds.detailHeld.includes("call") && frames.at(-1).holds.detailHeld.includes("said2"));
+  assert.deepEqual(last.about, ["loop", "tools", "detailHeld"]);
+  assert.ok(Object.keys(last.things).every((key) => key === "call"
+    || JSON.stringify(last.things[key]) === JSON.stringify(done.things[key])));
 });
 
 test("Retries draws the waits example 54's client takes: retry-after: 2, then a backoff of at most 1 s", { skip: missing }, () => {
@@ -344,10 +352,10 @@ test("Retries draws the waits example 54's client takes: retry-after: 2, then a 
     .split("\n").at(-1));
   assert.equal(status, 429);
   assert.equal(waits.rows[0][1], `**What it asks.** For \`retry-after: ${headers["retry-after"]}\`, ${headers["retry-after"]} s.`);
-  // The backoff is drawn at random: the figure shows one draw, and its sentence says it is the one drawn here.
+  // The backoff is drawn at random: the figure shows one draw, and its sentence says it is this time's.
   const said = flowStages("retries").flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) =>
     flowState("retries", s, f).caption));
-  assert.ok(said.includes("For the second retry it backs off 1 s, less up to a quarter: here 0.9 s."));
+  assert.ok(said.includes("The second retry backs off 1 s, less up to a quarter: this time 0.9 s."));
 });
 
 test("the first stage's five figures are short, say one plain sentence a frame, and grow one overview", () => {

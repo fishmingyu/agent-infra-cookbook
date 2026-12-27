@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, conceptSpans, explain, search,
-  searchDemoMarkup }
+import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, conceptSpans, explain, firsts,
+  search, searchDemoMarkup }
   from "../book/learn/search-demo.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -75,14 +75,18 @@ test("the demo draws every chunk once, the four indexes and the five questions, 
 test("on the Vectors tab a passage that scores marks apart the concepts the question does not mean", () => {
   // "What goes under code 6420?" means code alone; the answer means code twice and meal once, by "dinners", so its
   // cosine is 0.89, not the 1.00 of the passage that means code alone. The demo underlines "category" and "code" as
-  // the question's concept, and "dinners" apart, the word the sentence counts as "meal once".
+  // the question's concept, and "dinners" apart, the meal the sentence says the passage means as well.
   const [question, answer] = QUESTIONS[1];
   const text = CHUNKS.find((chunk) => chunk.text === answer).text;
   const at = (which) => conceptSpans(question, text, which).map(([from, to]) => text.slice(from, to));
   assert.deepEqual(at("shared").sort(), ["category", "code"]);
   assert.deepEqual(at("other"), ["dinners"]);
-  assert.match(explain("vectors", question),
-    /the passage \*\*meal\*\* once and \*\*code\*\* twice, a cosine of \*\*0\.89\*\*/);
+  assert.match(explain("vectors", question), /: it means \*\*meal\*\* as well as \*\*code\*\*: a cosine of \*\*0\.89\*\*/);
+  // Each tab counts the lesson's questions whose answer its index ranks first, as the table under the lesson does.
+  const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
+  const { footer } = course.lessons.find((item) => item.id === "indexes").resources.find((table) => table.footer);
+  assert.deepEqual(INDEXES.map(([key]) => `${firsts(key)} of 5`), footer.slice(1));
+  for (const [key, name] of INDEXES) assert.ok(searchDemoMarkup().includes(`>${name}<small>${firsts(key)} of 5</small>`));
   const css = readFileSync(new URL("book/learn/lesson-resources.css", root), "utf8");
   assert.match(css, /\.sd-w\.is-other \{ box-shadow: inset 0 -2px var\(--faint\); \}/);
   // The sentence stands in the demo's foot, which it holds at the screen's foot while the demo is taller than the

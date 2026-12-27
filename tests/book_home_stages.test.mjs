@@ -330,6 +330,15 @@ test("on a phone a tapped stage brings its map into view under the header, with 
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   assert.match(app, /\{ reveal: event\.detail > 0 \}/);
   assert.match(app, /if \(reveal && figure\.classList\.contains\("is-phone"\)\) \{/);
-  assert.match(app, new RegExp(String.raw`mapInView\(\{ map: viewport\.getBoundingClientRect\(\), parts \},\s+`
+  assert.match(app, new RegExp(String.raw`mapInView\(\{ map: viewport\.getBoundingClientRect\(\), parts, line \},\s+`
     + String.raw`\{ header: headerHeight\(\), screen: innerHeight \}\)`));
+  // On a phone the stage's sentence stands right under the map (scenes.css), and comes into view with what the stage
+  // changes where both fit the room: Coding Agents' Internet / File System at the map's foot, then the sentence.
+  const line = (map, top, bottom) => ({ top: map + top, bottom: map + bottom });
+  assert.equal(mapInView({ ...at(-1000, [873, 887]), line: line(-1000, 980, 1100) }, room), -1000 + 1100 - 836);
+  // Where they do not fit together, the stage's parts win, as before.
+  assert.equal(mapInView({ ...at(-709, [171, 332]), line: line(-709, 980, 1100) }, room), -765);
+  assert.equal(mapInView({ ...at(-709), line: line(-709, 980, 1100) }, room), -765);
+  const scenes = readFileSync(new URL("../book/learn/scenes.css", import.meta.url), "utf8");
+  assert.match(scenes, /@media \(max-width: 799px\) \{[\s\S]*?\.runtime-map > \.map-stage-line \{\n {4}order: 1;/);
 });

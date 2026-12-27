@@ -292,7 +292,7 @@ const LEAD = {
         title: "Request and response",
         sub: "What goes to the model, and what comes back",
         text: "Each is **one JSON body**. **Try It**, below, shows the Raw request and the Raw response "
-          + "when it opens, with the response’s three fields marked.",
+          + "when it opens, with the fields of each marked.",
         figure: table(["", "Its fields"],
           ["The request", "`model`, the model to ask, and `messages`, the conversation so far, each message a role and its content; options such as `stream` and `max_tokens` go beside them"],
           ["The response", "`choices[0].message`, the reply; `choices[0].finish_reason`, why the model stopped; "
@@ -420,7 +420,7 @@ const LEAD = {
     before: [
       {
         title: "Loop",
-        sub: "The part that runs the calls and asks again",
+        sub: "The part that hands the calls to Tools and asks again",
         text: "One request is rarely enough, since the model needs the results of the calls it asks for. A reply that "
           + "asks for none is the **answer**.",
       },
@@ -539,17 +539,19 @@ const LEAD = {
             "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
       // One line names what each index scores, before the demo, which has a tab for each and says for its first
-      // question how that index scored the answer; the next gives a passage's context as the example's model wrote it
-      // (CONTEXTS in examples/58_search_index.py, for "It must be filed within 30 days."); a third says what the
-      // example's embedder is, a table of phrases (ToyEmbedder), which the Vectors tab leans on when it says what a
-      // text "means".
+      // question how that index scored the answer, each tab counting the lesson's questions it ranks the answer to
+      // first; Hybrid's formula is its tab's sentence (R22). The next gives a passage's context as the example's model
+      // wrote it (CONTEXTS in examples/58_search_index.py, for "It must be filed within 30 days."); a third says what
+      // the example's embedder is, a table of phrases (ToyEmbedder), which the Vectors tab leans on when it says what
+      // a text "means".
       { text: "**BM25** scores the words a passage shares with a question. **Vectors** scores what it means, as a "
           + "vector of numbers, and **Hybrid** merges the two rankings.",
-        note: "Hybrid gives a passage 1 / (60 + rank) from each ranking it is in, and ranks the sums." },
+        note: "Each tab of the demo counts the lesson’s five questions whose answer its index ranks first." },
       { text: "**Contextual** merges them too, over passages each led by a line a model wrote, such as “The Mileage "
           + "section of the July expense handbook: the deadline for a mileage claim.”" },
-      { text: "The example’s **embedder**, a table of phrases, turns a text into a **vector** that counts its ideas. "
-          + "The cosine of two texts’ vectors, 1 at most, says how alike they are." },
+      { text: "The example’s **embedder** looks each phrase up in a table of concepts (cab, taxi → taxi; airport → "
+          + "flight) and counts those a text names: that count is its **vector**.",
+        note: "The cosine of two texts’ vectors, 1 at most, says how alike they are." },
       // Where an index sits in the runtime, drawn as Retrieval's figure draws its parts: the model's search_knowledge
       // call goes from the Loop through Tools to Knowledge, whose search ranks the current saves with a BM25Index it
       // builds each time (Knowledge.search in agent/ext/memory/retrieval.py). VectorIndex, HybridIndex and

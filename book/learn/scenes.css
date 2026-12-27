@@ -136,6 +136,14 @@
   min-width: 0;
   max-width: none;
 }
+/* From 600px to 799px the column would show it at up to 1.66 of its size, its words larger than the page's headings:
+   it stops at 1.25, 540px of its 432, in the column's middle. */
+@media (min-width: 461px) {
+  .runtime-map.is-phone .engineering-art {
+    max-width: 540px;
+    margin-inline: auto;
+  }
+}
 /* At 460px and less it takes the window's width, out over the column's 22px gutters (styles.css), so it is shown at
    0.83 of its size or more: every word on it is 11px or more and its tabs are 24px apart (PHONE_SIZE, engineering.mjs).
    Its parts then stand at the column's edges, as the key and the sentence under it do, and its ground meets the
@@ -400,8 +408,15 @@
     grid-row: auto;
     grid-column: auto;
   }
+  /* The sentence of the stage shown stands right under the map, over the key and the list of stages, so a stage
+     chosen in the list, which the page then goes up to the map for (mapInView, engineering.mjs), is said where its
+     map ends. */
   .runtime-map > .map-stage-line {
-    padding-left: 0;
+    order: 1;
+    padding: 12px 0 8px;
+  }
+  .runtime-map > :is(.map-key, .map-stages) {
+    order: 2;
   }
   /* The stages stand on two even columns, as the key over them does; on a phone, where two names would not fit
      beside each other, one to a row. */

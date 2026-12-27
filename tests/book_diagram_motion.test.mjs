@@ -818,12 +818,12 @@ test("cause before effect in a flow figure: the source changes, the thing travel
     }
   }
   // A thing sets off with the line it rides once that line draws: Sessions' add(5, 3) comes back along the reply
-  // once the request has reached Model Client. Retrieval's and Revisions' result, which a Loop under the Model Client
-  // and over Tools holds, appears in the Loop as its line lands there, once what Memory found has reached Tools.
+  // once the request has reached Model Client. Retrieval's result, which a Loop under the Model Client and over Tools
+  // holds, appears in the Loop as its line lands there, once what Memory found has reached Tools.
   const asked = flowMotionPlan("sessions", 2, 3);
   assert.deepEqual([asked.things.asks.depart, asked.lanes.reply.depart],
     [asked.lanes.request.land, asked.lanes.request.land]);
-  for (const [id, found] of [["retrieval", "passages"], ["revisions", "hits"]]) {
+  for (const [id, found] of [["retrieval", "passages"]]) {
     const position = flowSteps.find(step => step.id === id && step.plan.things.back?.kind === "appear"
       && step.plan.lanes.result?.draw);
     assert.ok(position, id);

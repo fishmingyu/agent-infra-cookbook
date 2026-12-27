@@ -1,6 +1,6 @@
 import { fieldBreaks, hangStyle, hangingLines, highlightJSON } from "./highlight.mjs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped, problemShown,
-  jsonLines, FIELD_MARKS } from "./request-model.mjs";
+  jsonLines, FIELD_MARKS, REQUEST_FIELDS, REQUEST_MARKS } from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 import { watchEdges } from "./edges.mjs";
 import { mountHints } from "./hints.mjs";
@@ -46,8 +46,9 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     let error = null;
     try { requestBody(state); } catch (problem) { error = problem; }
     const body = showingSent && lastSent ? lastSent.body : requestDraft(state);
-    // A line of the JSON or the headers that wraps hangs under its own start, as every raw line of the response does.
-    $("request-body").innerHTML = hangingLines(JSON.stringify(body, null, 2));
+    // A line of the JSON or the headers that wraps hangs under its own start, as every raw line of the response does;
+    // the body's model and messages are marked and named, as Raw response marks its three fields.
+    $("request-body").innerHTML = rawLines(body, REQUEST_FIELDS, REQUEST_MARKS);
     $("request-url").textContent = showingSent && lastSent ? lastSent.url : "/chat/completions";
     $("request-url").title = $("request-url").textContent;
     $("request-headers").innerHTML = hangingLines(JSON.stringify(showingSent && lastSent ? lastSent.headers : HEADERS, null, 2), escape);
@@ -111,9 +112,9 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     } else if (event.type === "error") throw new Error(event.message);
     else if (event.type === "done") { if (providerError) throw new Error(providerError); status("Complete", "success"); addEvent("done", "Request finished. No history saved."); }
   }
-  const rawLines = (data) => jsonLines(data).map(({ text, named, starts, field }) => `<span class="code-hang${
-    named ? " rq-named" : ""}${starts ? " rq-starts" : ""}"${starts ? ` data-mark="${FIELD_MARKS[field]}"` : ""}${
-    hangStyle(text)}>${highlightJSON(text) || " "}</span>`).join("");
+  const rawLines = (data, fields = undefined, marks = FIELD_MARKS) => jsonLines(data, fields).map(({ text, named, starts,
+    field }) => `<span class="code-hang${named ? " rq-named" : ""}${starts ? " rq-starts" : ""}"${starts
+    ? ` data-mark="${marks[field]}"` : ""}${hangStyle(text)}>${highlightJSON(text) || " "}</span>`).join("");
   function project(data) {
     if (data.error) { providerError = data.error.message || JSON.stringify(data.error); return; }
     acceptResponse(result, data);

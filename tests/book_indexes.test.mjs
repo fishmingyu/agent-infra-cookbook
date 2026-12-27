@@ -88,10 +88,14 @@ test("the film and the page hold what the example prints", { skip: printed === n
   assert.equal(said("bm25"), `BM25 ranks the answer, ${cab.answer}, ${ORDINAL[answerRank("bm25", 0)]}: it shares `
     + `${shares(cab.answer)} with the question, while ${top.id} shares ${shares(top.id)}, for ${top.score} against `
     + `${bm25.score}.`);
-  // The vectors name the question's and the passage's concepts as the example prints them.
-  const concepts = (line) => list(line.split(", ").map((pair) => pair.split(" ")[0]));
-  assert.ok(said("vectors").includes(`the question means ${concepts(cab.vectors.asked)}, the passage `
-    + `${concepts(cab.vectors.chunk)}, a cosine of ${parseHit(cab.hits.vectors[0]).score}.`), said("vectors"));
+  // The vectors name the concepts the passage means with the question, and the one it means where the question means
+  // another, as the example prints them.
+  const concepts = (line) => line.split(", ").map((pair) => pair.split(" ")[0]);
+  const [question, chunk] = [concepts(cab.vectors.asked), concepts(cab.vectors.chunk)];
+  const of = (names, other, keep) => list(names.filter((name) => other.includes(name) === keep));
+  assert.ok(said("vectors").includes(`it means ${of(chunk, question, true)}, as the question does, and `
+    + `${of(chunk, question, false)} where the question means ${of(question, chunk, false)}: a cosine of `
+    + `${parseHit(cab.hits.vectors[0]).score}.`), said("vectors"));
   const fused = parseHit(cab.hits.hybrid[0]).score;
   assert.ok(said("hybrid").includes(`= ${fused}, from BM25 ${ORDINAL[answerRank("bm25", 0)]}`));
   // The second section's context is the one the example's model wrote, in front of the passage's own text.

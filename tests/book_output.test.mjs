@@ -66,11 +66,18 @@ test("filtering zeroes invalid probability and this example chooses the most lik
 
 test("a brace cannot replace a missing number, but becomes valid once the number starts", () => {
   const before = DECODING_FRAMES.find(frame => frame.phase === "filter");
-  const after = DECODING_FRAMES.find(frame => frame.phase === "filter" && frame.text.endsWith("1"));
+  const after = DECODING_FRAMES.find(frame => frame.phase === "filter" && frame.text.endsWith("125"));
   assert.equal(before.candidates.find(item => item.token === "}").filtered, 0);
   assert.ok(after.candidates.find(item => item.token === "}").filtered > 0);
   for (const frame of DECODING_FRAMES.filter(frame => frame.candidates.length))
     assert.ok(frame.candidates.filter(item => !item.valid).every(item => item.filtered === 0));
+  // The figure shows what the lesson's idea says: an answer of the right shape can still hold a wrong value. After
+  // `12`, `0` is as allowed as `5`, and the step that chooses `5` says so.
+  const fifth = DECODING_FRAMES.find(frame => frame.selected === "5");
+  assert.ok(fifth.candidates.find(item => item.token === "0").filtered > 0);
+  assert.match(fifth.caption, /`0` was \*\*allowed\*\* too, though `120` is a wrong total/);
+  // No round repeats another's point: one blocks a type, one a bracket, one a field (R22).
+  assert.equal(DECODING_FRAMES.filter(frame => frame.phase === "score").length, 3);
 });
 
 test("successive token sets vary their content and order, with time to read each replacement", () => {

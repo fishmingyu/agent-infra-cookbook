@@ -99,7 +99,7 @@
       "code": [
         "agent/model/client.py::chat_body"
       ],
-      "codeAbout": "`chat_body` builds the JSON body of every request: the model’s name and the whole `messages` list the app passes it. In the Run tab’s example the app keeps that list itself: there, `messages` is the Session.",
+      "codeAbout": "`chat_body` builds the JSON body of every request: the model’s name and the whole `messages` list the app passes it. The Run tab’s example keeps the list in a variable, `messages`, which stands in for Session.",
       "codeFolds": [
         [
           "if stream:\noptions = params.pop('stream_options', {})",

@@ -698,17 +698,18 @@ const flowParts = (id) => Object.fromEntries([...flowMarkup(id).matchAll(
 function readable(id, overview) {
   const parts = flowParts(id), all = flowFrames(id);
   const panels = Object.entries(parts).filter(([, part]) => part.classes.includes("is-record"));
-  const panelOf = ([x, y]) => panels.find(([, { box: [left, top, width, height] }]) =>
-    x > left && x < left + width && y > top && y < top + height)?.[0];
+  // The panel a point stands in, of those the frame shows: Structured Output stands a set of panels for each part.
+  const panelOf = ([x, y], hide = []) => panels.find(([id, { box: [left, top, width, height] }]) => !hide.includes(id)
+    && x > left && x < left + width && y > top && y < top + height)?.[0];
   for (const [at, state] of all.entries()) {
     assert.ok(/^[A-Z0-9].*\.$/.test(state.caption) && state.caption.length <= 72, state.caption);
     assert.ok(state.active.some((part) => overview.includes(part)), state.caption);
     for (const [key, thing] of Object.entries(state.things)) {
       const before = at ? all[at - 1].things[key] : { show: false };
-      if (before.show && thing.show && panelOf(before.at) === panelOf(thing.at))
+      if (before.show && thing.show && panelOf(before.at, all[at - 1]?.hide) === panelOf(thing.at, state.hide))
         assert.deepEqual(before.at, thing.at, `${state.caption} ${key}`);
       if (!thing.show || !thing.is || (before.show && before.is === thing.is)) continue;
-      const panel = panelOf(thing.at);
+      const panel = panelOf(thing.at, state.hide);
       assert.ok(state.active.includes(key) || state.active.includes(panel), `${state.caption} ${key} in ${panel}`);
     }
   }
@@ -930,17 +931,22 @@ test("the output figure plays the runtime's check: each answer read by parse_out
   // it, and Context holds only what the next request carries (R17): a wrong answer goes up into Context with its
   // notice, together, and the next request carries both.
   assert.ok(all[0].things.schema.show && all[0].things.task.show);
-  const within = (part, [x, y]) => {
-    const [left, top, width, height] = parts[part].box;
+  // Each part of the run shows a set of the three panels (R22): an answer stands in the one its frame shows.
+  const within = (part, [x, y], state) => {
+    const shown = Object.keys(parts).find((id) => id.startsWith(part) && /^\D*\d?$/.test(id) && !state.hide.includes(id));
+    const [left, top, width, height] = parts[shown].box;
     return x > left && x < left + width && y > top && y < top + height;
   };
+  for (const state of all) assert.equal(state.hide.filter((id) => id.startsWith("detail")).length, 6, state.caption);
   for (const [answer, notice, error] of [["a1", "n1", "e1"], ["a2", "n2", "e2"], ["a3", null, "ok"]]) {
     const asked = all.findIndex((state) => state.things[answer].show);
     const raised = all.findIndex((state) => state.things[error].show);
-    const added = all.findIndex((state) => state.things[answer].show && within("detailContext", state.things[answer].at));
+    const added = all.findIndex((state) => state.things[answer].show
+      && within("detailContext", state.things[answer].at, state));
     assert.ok(asked < raised && raised < added, answer);
-    assert.ok(all.slice(asked, added).every((state) => within("detailHeld", state.things[answer].at)), answer);
-    assert.ok(all[asked].active.includes("detailHeld") && all[added].active.includes("detailContext"), answer);
+    assert.ok(all.slice(asked, added).every((state) => within("detailHeld", state.things[answer].at, state)), answer);
+    assert.ok(all[asked].active.some((id) => id.startsWith("detailHeld"))
+      && all[added].active.some((id) => id.startsWith("detailContext")), answer);
     assert.equal(all[added].things[answer].is, "is-new");
     assert.equal(all[raised].things[error].is, "is-new");
     if (notice) {
