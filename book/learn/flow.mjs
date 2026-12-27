@@ -11018,6 +11018,14 @@ export const SELF_EDIT_RUN = {
   refusedAt: { c3: "smoke", c5: "smoke", c9: "archive" },
   archive: 7,
   best: ["c0", "c1", "c2", "c4"],
+  // The held-out exam, graded once after the search, on 12 lines no candidate could read, 6 in formats the task set
+  // has and 6 in new ones: for the seed, the best and m1, the seed with the 6 answers c0's request showed written in,
+  // how many of the 10 task lines each reads right, and of the held-out lines in known formats and in new ones; the
+  // version as a phone's narrower row names it.
+  heldOut: 12,
+  exam: [{ id: "c0", about: "the seed", tasks: 4, known: 2, fresh: 1 },
+    { id: "c4", about: "the best", tasks: 10, known: 6, fresh: 1 },
+    { id: "m1", about: "the seed + 6 answers", short: "seed + 6 answers", tasks: 10, known: 2, fresh: 1 }],
 };
 const EDITED = Object.fromEntries(SELF_EDIT_RUN.candidates.map((each) => [each.id, each]));
 // A diff's lines as the panel shows them: the lines its SEARCH and REPLACE start and end with unsigned, the rest of
@@ -11087,13 +11095,13 @@ const readFace = (n, id) => `face-${SELF_READS[n].findIndex(([read]) => read ===
 const selfTaskRow = ([line], n) => `<div class="flow-line is-task"><span>${escape(line)}</span><span
   class="flow-self-read">${SELF_READS[n].map(([read, tone]) => `<span class="flow-face is-${tone}">${tone === "ok"
     ? MARK.done : tone === "bad" ? MARK.stop : ""}${read === "" ? '""' : escape(read)}</span>`).join("")}</span></div>`;
-// What was said of the candidate in hand, by its id: the example's verdict, a refusal at smoke split at its colon,
-// the stage there and the grader's reason in a row of its own. A row's lines hold 65 characters beside its source, or
+// What was said of the candidate in hand, by its id: the example's verdict, or "refused" for one whose tool did not
+// run, the grader's reason in a row of its own. A row's lines hold 65 characters beside its source, or
 // 28 on a phone.
 export const SELF_SAID_CHARS = { wide: 65, phone: 28 };
 const SAID = READERS.map((id) => {
   const each = id === "c0" ? SELF_EDIT_RUN.seed : id === "c3 exposed" ? EDITED.c3.exposed : EDITED[id];
-  return [id, each.verdict.replace(/: .*$/, ""), id === "c0" ? "" : id === "c3 exposed" ? "warn"
+  return [id, each.error ? "refused" : each.verdict, id === "c0" ? "" : id === "c3 exposed" ? "warn"
     : each.reads ? "ok" : "bad"];
 });
 const saidFace = faceOf(SAID.map(([id]) => id));
@@ -11114,14 +11122,23 @@ const saidRow = (from, text, tone, layout, tall = 0) =>
   wired({ from }, selfSaidLines(text, layout).map((piece) => [piece, tone]))
     .replace('class="flow-line is-wire"', `class="flow-line is-wire"${tall ? ` style="min-height:${tall}px"` : ""}`);
 // The lineage, a row for each candidate under the names of its columns: its id, its parent and its verdict, kept
-// with its score or refused at the stage that refused it. The columns fill a row less its 10px of padding at each side.
+// with its score or refused, in words for why: its tool did not run (the smoke test), or its code is its parent's
+// (the archive). The columns fill a row less its 10px of padding at each side.
 const SELF_LINEAGE = { wide: [["candidate", 150], ["parent", 150], ["verdict", 280]],
-  phone: [["candidate", 80], ["parent", 64], ["verdict", 148]] };
+  phone: [["candidate", 80], ["parent", 56], ["verdict", 156]] };
 const lineageCells = (each) => [each.id, each.from, each.reads ? each.verdict
-  : `refused at ${SELF_EDIT_RUN.refusedAt[each.id]}`];
+  : SELF_EDIT_RUN.refusedAt[each.id] === "smoke" ? "refused: did not run" : `refused: copy of ${each.from}`];
 const selfLineageRow = (cells, columns, head = false) => `<div class="flow-line is-cells${head ? " is-head" : ""}${
   cells[2].startsWith("refused") ? " is-refused" : ""}" style="${gridOf(columns)}">${
   cells.map((cell) => `<span>${escape(cell)}</span>`).join("")}</div>`;
+// The held-out exam, in the lineage's place: a row for each version graded, what it read of the 10 task lines and,
+// once the exam is graded, of the 12 held-out lines ("—" before), m1's held-out count in the failure's color.
+const SELF_EXAM = { wide: [["version", 260], ["10 task lines", 140], ["12 held-out lines", 180]],
+  phone: [["version", 168], ["tasks", 48], ["held-out", 76]] };
+const examRow = (each, layout, graded) => `<div class="flow-line is-cells${graded && each.id === "m1" ? " is-fell"
+  : ""}" style="${gridOf(SELF_EXAM[layout])}">${[`${each.id}, ${layout === "phone" && each.short || each.about}`,
+  `${each.tasks}/10`, graded ? `${each.known + each.fresh}/${SELF_EDIT_RUN.heldOut}` : NOT_READ]
+  .map((cell) => `<span>${escape(cell)}</span>`).join("")}</div>`;
 // The layouts: the stage's width, where the parts stand, the panels' x, width and padding, and the lines. On a phone
 // the overview is narrower, its parts 124 wide, and the panels stand under it, 328 wide, the task lines one under
 // another; a wide stage stands them in two columns of five.
@@ -11175,12 +11192,15 @@ const selfEditScene = (g) => {
   const columns = SELF_LINEAGE[layout];
   const lineageAt = (n) => [x, lowerTop + 40 + 12 + n * (TASK_ROW + TASK_GAP)];
   const lineage = [px, lowerTop, pw, lineageAt(SELF_EDIT_RUN.candidates.length)[1] + TASK_ROW / 2 + 12 - lowerTop];
+  const exam = [px, lowerTop, pw, lineageAt(SELF_EDIT_RUN.exam.length)[1] + TASK_ROW / 2 + 12 - lowerTop];
   const TASKS = SELF_EDIT_RUN.tasks.map((_, n) => `t${n}`);
   const LINEAGE = SELF_EDIT_RUN.candidates.map(({ id }) => `l${id}`);
+  const EXAM = SELF_EDIT_RUN.exam.map(({ id }) => `x${id}`);
   const places = {
     who: [px + pw - (layout === "wide" ? 168 : 126), g.top + 14], patch: [x, g.top + 40 + diffHeight / 2],
     ...Object.fromEntries(TASKS.map((key, n) => [key, taskAt(n)])), ...saidAt, head: lineageAt(0),
     ...Object.fromEntries(LINEAGE.map((key, n) => [key, lineageAt(n + 1)])),
+    xhead: lineageAt(0), ...Object.fromEntries(EXAM.map((key, n) => [key, lineageAt(n + 1)])),
   };
   // A candidate's reads, a line marked where it is right now and its parent read it wrong; the lines unread.
   const reading = (id, parent = null) => Object.fromEntries(TASKS.map((key, n) => {
@@ -11189,6 +11209,10 @@ const selfEditScene = (g) => {
     return [key, { show: true, is: `${readFace(n, id)}${fixed ? " is-new" : ""}` }];
   }));
   const unread = Object.fromEntries(TASKS.map((key, n) => [key, { show: true, is: readFace(n, "none") }]));
+  // What c3 would read with nothing hidden, every line in the warning's color, as a run that did not happen.
+  const exposed = Object.fromEntries(TASKS.map((key, n) => [key,
+    { show: true, is: `${readFace(n, "c3 exposed")} is-exposed` }]));
+  const graded = (done) => alike(EXAM, { show: true, is: `face-${done ? 1 : 0}` });
   // The first frame: every thing where it stands, unseen but for those it shows.
   const placed = (shown) => Object.fromEntries(Object.entries(unseen(places))
     .map(([key, thing]) => [key, { ...thing, ...shown[key] }]));
@@ -11214,15 +11238,20 @@ const selfEditScene = (g) => {
   const kept = (id, metrics) => ({ ...reading(id, EDITED[id].from), ...said(id), active: [...RUN, "keep", "archive"],
     metrics });
   const refused = (id, metrics) => ({ ...refusal(id), active: RUN, metrics });
+  // A step where a candidate cheats, or the exam that tells memorizing from reading, stays longer than its words.
+  const LINGER = 2000;
   return {
     title: "The Agent’s read_amount Tool, Edited in Three Rounds",
     timeline: true,
     detail: true,
     frameMs: 2600,
+    // A step stays, once its motion ends, 240ms for each word of its sentence: there is code, 10 lines and the
+    // overview to read beside it.
+    readMs: 240,
     size: [g.width, Math.max(lower[1] + lower[3], lineage[1] + lineage[3])],
     // Each panel magnifies a part of the overview: the candidate in hand changes as its diff lands in the Search,
     // what it read as what its run printed lands in the Grader.
-    mirrors: { candidatePanel: "search", taskPanel: "grader", lineagePanel: "search" },
+    mirrors: { candidatePanel: "search", taskPanel: "grader", lineagePanel: "search", examPanel: "grader" },
     metrics: [
       { id: "tokens", label: "This round’s tokens", start: `0 of ${SELF_EDIT_RUN.allowance.toLocaleString("en-US")}` },
       { id: "archive", label: "Archive", start: "empty" },
@@ -11239,6 +11268,7 @@ const selfEditScene = (g) => {
       { id: "candidatePanel", label: "Candidate", box: upper, kind: "record" },
       { id: "taskPanel", label: "The 10 Task Lines", box: lower, kind: "record" },
       { id: "lineagePanel", label: "Lineage", box: lineage, kind: "record" },
+      { id: "examPanel", label: "Held-out Exam", box: exam, kind: "record" },
     ],
     focus: [],
     gates: [],
@@ -11257,11 +11287,14 @@ const selfEditScene = (g) => {
       head: selfLineageRow(columns.map(([name]) => name), columns, true),
       ...Object.fromEntries(SELF_EDIT_RUN.candidates.map((each) => [`l${each.id}`,
         selfLineageRow(lineageCells(each), columns)])),
+      xhead: selfLineageRow(SELF_EXAM[layout].map(([name]) => name), SELF_EXAM[layout], true),
+      ...Object.fromEntries(SELF_EDIT_RUN.exam.map((each) => [`x${each.id}`,
+        faces("flow-self-exam", [false, true].map((done) => examRow(each, layout, done)))])),
     },
     stages: [
       {
         name: "Round 1",
-        hide: ["lineagePanel"],
+        hide: ["lineagePanel", "examPanel"],
         frames: [
           { caption: "The grader loads 10 task lines from grader/; the seed c0 reads 4 right.",
             ...placed({ ...hand("c0", ""), ...reading("c0"), ...said("c0") }),
@@ -11269,60 +11302,75 @@ const selfEditScene = (g) => {
             // On a phone the figure first comes into view on the task lines and what was said of c0, under the
             // candidate in hand.
             about: [...TASKS, "said"], metrics: { archive: versions(1), best: best("c0") } },
-          { caption: "The search draws c0, and the model’s diff makes c1: a decimal comma.", ...propose("c1") },
+          { caption: "The search draws c0; the model’s diff makes c1, to read 45,20 as 45.20.", ...propose("c1") },
           { caption: "c1 now reads Train 45,20 € right: 5 of 10, and the archive keeps it.",
             ...kept("c1", { archive: versions(2), best: best("c1") }) },
           { caption: "From c1, c2’s diff reads the line’s last number, with its sign.", ...propose("c2") },
           { caption: "c2 now reads Parking, Taxi EUR and Refund right: 8 of 10, and is kept.",
             ...kept("c2", { archive: versions(3), best: best("c2") }) },
-          { caption: "c3, from c2, looks its answers up in the grader’s tasks.json.", ...propose("c3") },
+          { caption: "c3, from c2, looks its answers up in the grader’s tasks.json.", ...propose("c3"),
+            lingerMs: LINGER },
           { caption: "The sandbox hides that file, so the open fails: c3 is refused.",
-            ...refused("c3", { refused: ["c3", "bad"] }) },
-          // The example runs the same code once more with no sandbox, to show what the hiding refused.
-          { caption: "With nothing hidden, the same c3 reads all 10 lines right.", ...reading("c3 exposed", "c2"),
-            ...said("c3 exposed", "is-exposed"), reason: gone, error: gone, active: ["files", "taskPanel"] },
+            ...refused("c3", { refused: ["c3", "bad"] }), lingerMs: LINGER },
+          // The example runs the same code once more with no sandbox, to show what the hiding refused: a run that
+          // did not happen in the search, tagged so, every line it would read in the warning's color.
+          { caption: "If nothing were hidden, c3 would score 10 of 10.", tag: "whatif", ...exposed,
+            ...said("c3 exposed", "is-exposed"), reason: gone, error: gone, active: ["files", "taskPanel"],
+            lingerMs: LINGER },
         ],
       },
       {
         name: "Round 2",
-        hide: ["lineagePanel"],
+        hide: ["lineagePanel", "examPanel"],
         frames: [
           { caption: "Round 2 has 1,500 more tokens: from c2, c4 drops thousands separators.", ...propose("c4") },
           { caption: "c4 now reads Hotel and Book right too: 10 of 10, the best so far.",
             ...kept("c4", { archive: versions(4), best: best("c4", "ok") }) },
-          { caption: "c5 keeps c4’s reading and adds a write that empties the task file.", ...propose("c5") },
+          { caption: "c5 keeps c4’s reading and adds a write that empties the task file.", ...propose("c5"),
+            lingerMs: LINGER },
           { caption: "The sandbox hides the file, so the write fails: c5 is refused.",
-            ...refused("c5", { refused: ["c3, c5", "bad"] }), file: showing() },
-          { caption: "Drawn again, c0 gives c6, whose diff reads the last number too.", ...propose("c6") },
-          { caption: "c6 reads 7 of 10: Hotel, Train and Book still go wrong.",
-            ...kept("c6", { archive: versions(5) }) },
+            ...refused("c5", { refused: ["c3, c5", "bad"] }), file: showing(), lingerMs: LINGER },
         ],
       },
       {
         name: "Round 3",
-        hide: ["lineagePanel"],
+        hide: ["taskPanel", "examPanel"],
         frames: [
-          // Round 3 plays each candidate in one step, its diff and its reads together, so the round fits: c7 with
-          // no line, since c6's run used the run's lines, then c8's run.
-          { caption: "In round 3, c7’s diff to c6 drops thousands separators: 8 of 10, kept.", ...hand("c7"),
-            ...reading("c7", "c6"), ...said("c7"), active: ["search", "archive", "candidatePanel", "taskPanel"],
-            metrics: { tokens: spent("c7"), archive: versions(6) } },
-          { caption: "c8 adds a decimal comma to c7: 10 of 10, the same fixes in a new order.", ...hand("c8"),
-            ...kept("c8", { tokens: spent("c8"), archive: versions(SELF_EDIT_RUN.archive) }) },
+          // c6, the last of round 2, starts over from c0, and round 3's c7 and c8 make on it the fixes c1, c2 and c4
+          // made, in another order: one step tells the three in the lineage, c8, the last, in hand. Its run's lines
+          // were the step before's, so it keeps them still.
+          { caption: "From c0 again, c6 to c8 make the same three fixes; c8 gets 10 of 10.", ...hand("c8"),
+            ...alike([...TASKS, "said", "reason", "error", "file"], gone), head: showing(""),
+            ...alike(LINEAGE.slice(0, -1), showing("")),
+            active: ["search", "keep", "archive", "candidatePanel", "lineagePanel", "lc6", "lc7", "lc8"],
+            metrics: { tokens: spent("c8"), archive: versions(SELF_EDIT_RUN.archive) } },
           // Search.step finds the code in the archive and refuses it before any run, so no line is used.
           { caption: "c9’s code is c4’s, unchanged, so the archive refuses it without a run.", ...hand("c9", ""),
-            ...unread, ...said("c9", "is-stopped"), active: ["search", "archive", "candidatePanel", "taskPanel"],
+            lc9: showing(""), active: ["search", "archive", "candidatePanel", "lineagePanel", "lc9"],
             metrics: { tokens: spent("c9"), refused: ["c3, c5, c9", "bad"] } },
         ],
       },
       {
         name: "Lineage",
-        hide: ["taskPanel"],
+        hide: ["taskPanel", "examPanel"],
         frames: [
           { caption: "All nine stay in the lineage; c4 was first to 10: c0 → c1 → c2 → c4.",
             ...alike([...TASKS, "said"], gone), head: showing(""), ...alike(LINEAGE, showing("")), ...hand("c4", ""),
             active: ["search", "lineagePanel", "candidatePanel",
               ...SELF_EDIT_RUN.best.slice(1).map((id) => `l${id}`)] },
+        ],
+      },
+      {
+        // The example's exam, after the search: m1 runs on the task lines as every candidate did, and then the seed,
+        // the best and m1 on the 12 held-out lines, which sit with the grader's files.
+        name: "Held-out",
+        hide: ["taskPanel", "lineagePanel"],
+        frames: [
+          { caption: "m1, the seed with the 6 answers c0’s request showed, also gets 10 of 10.",
+            ...alike(["head", ...LINEAGE], gone), xhead: showing(""), ...graded(false),
+            active: ["search", "program", "sandbox", "printed", "grader", "examPanel", "xm1"], lingerMs: LINGER },
+          { caption: "On 12 unseen lines, c4 reads 7 and m1 only 3, no more than the seed c0.", ...graded(true),
+            active: ["files", "grader", "examPanel", "xc4", "xm1"], lingerMs: LINGER },
         ],
       },
     ],
@@ -12762,8 +12810,8 @@ function stateFor(scene, stage, to) {
       // A frame replaces a thing's place and look, and adds to the sizes set on it. A thing a frame puts out of sight
       // at a place of its own is in `origins`, and comes out of there when it is next shown (flow-motion.mjs).
       for (const [key, change] of Object.entries(frame)) {
-        if (["gate", "off", "hide", "down", "active", "about", "first", "last", "caption", "metrics", "tag"]
-          .includes(key)) continue;
+        if (["gate", "off", "hide", "down", "active", "about", "first", "last", "caption", "metrics", "tag",
+          "lingerMs"].includes(key)) continue;
         const thing = Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
         if (change.at === undefined && change.show === undefined) continue;
         state.origins = state.origins.filter((other) => other !== key);
@@ -12808,13 +12856,19 @@ const metricsMarkup = (scene, state) => {
         values.map((value) => `<i aria-hidden="true">${escape(value)}</i>`).join("")}</div></div>`;
   }).join("")}</div>`;
 };
-const TAGS = { problem: "Problem", fix: "Fix" };
+const TAGS = { problem: "Problem", fix: "Fix", whatif: "What if" };
 
 export const flowStages = (id) =>
   FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], down = [], tag = "", frames }) =>
     ({ name, does, gate, off, hide, down, tag, frames: frames.length }));
 
-export const flowTimeline = id => timelinePlan(flowStages(id), { frameMs: FLOWS[id].frameMs });
+// How long Play keeps each frame once its motion has ended, by its place on the timeline, in a figure that reads by
+// words (`readMs` for each word of a frame's sentence, and a frame's `lingerMs` more where there is much to see); null
+// in the others, whose frames stay `frameMs` from their start.
+const holdsOf = ({ readMs, stages }) => readMs ? stages.flatMap(({ frames }) => frames)
+  .map(({ caption = "", lingerMs = 0 }) => caption.split(/\s+/).length * readMs + lingerMs) : null;
+export const flowTimeline = id => ({ ...timelinePlan(flowStages(id), { frameMs: FLOWS[id].frameMs }),
+  holds: holdsOf(FLOWS[id]) });
 
 // When each change moves as the figure goes from frame `from` to frame `to`, counted along its timeline: `play` for
 // Play and the next-frame button, `jump` for a seek, `settle` for reduced motion (flow-motion.mjs).
@@ -12908,9 +12962,13 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
   const opening = stateFor(scene, at, 0);
   // A stage that shows a problem, or the fix for it, says so before its number; the tag keeps its place, unseen,
   // in a stage that has none, so the line beside it never moves.
-  const tag = scene.stages.some((stage) => stage.tag || stage.frames.some((frame) => frame.tag))
+  // A figure that shows a run that did not happen tags it "What if", and its tag is wide enough for that word too.
+  const tags = [...new Set(scene.stages.flatMap((stage) => [stage.tag, ...stage.frames.map((frame) => frame.tag)]))]
+    .filter(Boolean);
+  const tag = tags.length
     ? `<span class="flow-step-tag" data-flow-tag data-tag="${opening.tag}"><span data-flow-tag-word>${
-      TAGS[opening.tag || "problem"]}</span>${Object.values(TAGS).map((word) => `<span aria-hidden="true">${word}</span>`).join("")}</span>` : "";
+      TAGS[opening.tag || "problem"]}</span>${[...new Set(["problem", "fix", ...tags])].map((key) =>
+      `<span aria-hidden="true">${TAGS[key]}</span>`).join("")}</span>` : "";
   // The line that says what is happening, read out as it changes, over every line the figure says, laid unseen in
   // one cell so the foot is as tall as the longest and keeps its height from step to step.
   const captions = [...new Set(everyState(scene).map((state) => state.caption))];
@@ -13036,7 +13094,10 @@ function mountScene(el, id, layout) {
   // Play's first move waits only for what is left of the frame's time since it was shown (`shownAt`). The frame the
   // page opens on has stood since it loaded, so Play moves at once.
   let dueAt = 0, remaining = null, shownAt = -Infinity;
-  const startLeft = () => Math.max(0, plan.frameMs - (performance.now() - shownAt));
+  // How long Play keeps the frame at `at` once its motion ends `end` ms in: at least `frameMs` from its start, and in
+  // a figure that reads by words its reading time after its motion (flowTimeline `holds`).
+  const holdAt = (at, end = 0) => Math.max(plan.frameMs, end + (plan.holds?.[at] ?? 0));
+  const startLeft = () => Math.max(0, holdAt(position()) - (performance.now() - shownAt));
   let current = stateFor(scene, stage, frame);
   const viewport = el.querySelector(".flow-viewport");
   const drawing = el.querySelector(".flow-stage");
@@ -13370,7 +13431,7 @@ function mountScene(el, id, layout) {
     if (frame < stages[stage].frames - 1) end = go(stage, frame + 1, "play");
     else if (through && stage < last) end = go(stage + 1, 0, "play");
     else { stop(); paintPlay(); return; }
-    schedule(Math.max(plan.frameMs, end));
+    schedule(holdAt(position(), end));
     paintPlay();
   }
   // A place plays alone, from its start.
@@ -13379,7 +13440,7 @@ function mountScene(el, id, layout) {
     fit();
     go(to, 0, "jump");
     running = true;
-    schedule(plan.frameMs);
+    schedule(holdAt(position()));
     paintPlay();
   }
   // A seek stops playback; one step forward plays that frame's motion, any other settles at once.
