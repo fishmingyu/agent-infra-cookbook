@@ -362,7 +362,7 @@ test("Durable approvals plays Durable execution's steps again, with a decision b
       "The call now has its result, and the two go into the Session together.",
       "The model reads that result and answers: inspect the backend."],
     "Safe to repeat": ["A second run starts on a new Session, with record_order safe to repeat.",
-      "Its journal and its order system are new too, and both start empty.",
+      "Its journal and order system are new too: neither holds order 41 yet.",
       "The call is saved as safe to repeat, and attempt 1 writes order-41.",
       "Process A stops again before its result is saved.",
       "Process B finds attempt 1 with no result, and saves attempt 2.",
@@ -380,13 +380,14 @@ test("Durable approvals plays Durable execution's steps again, with a decision b
     "Process stops": ["Process A exits while Kim is still reviewing order 41."],
     Resume: ["Process B starts on the same journal and resumes the run.",
       "It finds order 41 still pending and pauses, without asking Kim again."],
+    // Once approved, the call runs as Durable Execution's does, which the reader has just seen frame by frame: one
+    // frame passes the attempt, the write, its confirmation and the result (R22-C1).
     Decide: ["Kim approves order 41; the app saves her decision beside its call.",
       "The app resumes the run, and Process B reads the approval.",
-      "An attempt is saved before Tools runs it: attempts goes to 1.",
-      "Tools runs the call and writes order-41 to the order system.", "The order system confirms the write to Tools.",
-      "The result is saved beside the call, and the call is done."],
-    "A second call": ["Only now is order 99’s decision saved as pending.", "Kim is asked to review order 99.",
-      "The run pauses again, and order 99 waits for Kim."],
+      "Approved, it runs as in Durable Execution, and order-41 is recorded."],
+    // Order 99 waits because a decision names one call (DurableSession.approve), which the frame says.
+    "A second call": ["Kim’s decision named only order 41, so order 99’s is saved as pending.",
+      "Kim is asked to review order 99.", "The run pauses again, and order 99 waits for Kim."],
   });
   // The second figure is the first one with the app where the Session stands, over the journal: the same parts and
   // lines, and no Session's panel.
@@ -465,15 +466,17 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   assert.ok(run[decided].active.includes("decide") && run[decided].things.paused.show);
   assert.ok(!run[decided + 1].things.paused.show && run[decided + 1].active.includes("read"));
   assert.match(run[decided + 1].caption, /resumes the run/);
-  // Nothing is recorded until then: attempt 1 is saved, the order is written, and its result saved beside the call.
+  // Nothing is recorded until then: attempt 1 is saved, the order written and its result saved beside the call, in
+  // one frame, as the reader has just seen Durable Execution's do (R22-C1).
   const orderAt = run.findIndex((state) => orders(state).length);
   assert.ok(orderAt > decided + 1 && run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
-  assert.deepEqual(journal(run[orderAt - 1])[0].attempts, "1");
+  assert.deepEqual([journal(run[orderAt - 1])[0].attempts, journal(run[orderAt])[0].attempts], ["0", "1"]);
+  assert.ok(run[orderAt].active.indexOf("save") < run[orderAt].active.indexOf("write"));
   assert.deepEqual(orders(run[orderAt]), [{ id: "order-41" }]);
   // Order 99's decision is saved only once order 41's result is, Kim is asked about it, and the run pauses on it.
   const resultAt = run.findIndex((state) => journal(state)[0]?.result);
   const decidedAt = run.findIndex((state) => journal(state)[1]?.decision);
-  assert.ok(resultAt > orderAt && decidedAt === resultAt + 1);
+  assert.ok(resultAt === orderAt && decidedAt === resultAt + 1);
   const asked99 = run.findIndex((state) => state.things.asked99.show);
   assert.ok(asked99 === decidedAt + 1 && run[asked99].active.includes("ask"));
   assert.match(run[asked99].caption, /^Kim is asked to review order 99\./);

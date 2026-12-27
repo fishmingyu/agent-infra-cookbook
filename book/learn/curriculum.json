@@ -3834,17 +3834,17 @@
           ],
           "rows": [
             [
-              "Read source A",
+              "a · Read source A",
               "**None.** It can run first.",
               "**Through September 30.** A read that stops sooner fails."
             ],
             [
-              "Read source B",
+              "b · Read source B",
               "**None.** It can run first.",
               "**Through September 30.** A read that stops sooner fails."
             ],
             [
-              "Compare totals",
+              "compare · Compare totals",
               "**Both reads, verified.** Until then the step is refused.",
               "**Equal totals.** The two reads must agree."
             ]
@@ -3858,7 +3858,7 @@
         {
           "kind": "terms",
           "title": "Plan mode lets the model write only its plan",
-          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**: a file, plan.md, with no steps or checks. Ada, who uses the agent, asks it to fix total() in report_export.py, which leaves out the first expense. reminders(), in the same file, skips it on purpose, and a careless fix would change both. So Ada **reads the plan before any file changes**: one permission rule lets the model write only plan.md until she approves.",
+          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**: a file, plan.md, with no steps or checks. Ada, who uses the agent, asks it to fix total() in report_export.py, which leaves out the first expense. reminders(), in the same file, skips it on purpose, and a careless fix would change both. So Ada **reads the plan before any file changes**: one permission rule lets the model write only plan.md until she approves. The app passes each run a **context**, a dict the rule reads: `context[\"mode\"]` names the mode.",
           "items": [
             [
               "Plan mode",
@@ -4236,7 +4236,7 @@
           "title": "Where each input lands",
           "text": [
             "You ask for both expense sources, then type two messages while they are read. A **steering** message joins request 2, after the tool results; a **follow-up** waits for the answer and joins request 3.",
-            "The app saves each message in an **input journal**, which hands them to the Loop one at a time. Each is queued, then selected for a request, then delivered."
+            "The app saves each message in an **input journal**, which hands them to the Loop one at a time. Each is queued, then selected for a request, then delivered once the journal finds it saved in the Session."
           ],
           "groups": [
             {
@@ -4408,6 +4408,11 @@
         "agent/ext/long_running/inputs.py::InputJournal._select"
       ],
       "codeSteps": {
+        "First input": [
+          "def enqueue(self, request_id, text, *, mode='follow_up')",
+          "\"AND (? = 'idle' OR mode = 'steering') \"",
+          "SET state = 'selected', before_count"
+        ],
         "While it works": [
           "if mode not in ('steering', 'follow_up')",
           [
@@ -4501,7 +4506,7 @@
         },
         {
           "title": "Kept in memory",
-          "text": "The queue and the clock **live in the process**. A **DurableSession** journals each turn’s tool calls, not the events still waiting."
+          "text": "The queue and the clock **live in the process**. A run journal, as in [Durable Execution](#/lesson/durable/0), saves each turn’s tool calls, not the events still waiting."
         }
       ],
       "source": "agent/ext/long_running/always_on.py",
@@ -4857,7 +4862,7 @@
       "short": "Commands & Tests",
       "summary": "Run a command in the sandbox with a time limit; long output is cut and can be saved.",
       "minutes": 6,
-      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**. Where the app saves output, as the example does, the marker left in the middle **names a file that keeps it**, up to 10 MB, for the model to search.",
+      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A command that floods its output sends back only **its start and its end**. Where the app saves output, as the example does, the marker left in the middle **names a file that keeps it**, up to 10 MB, for the model to search.",
       "concepts": [
         {
           "title": "The saved output is read-only",
