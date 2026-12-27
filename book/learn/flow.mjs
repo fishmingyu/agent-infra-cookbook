@@ -9542,9 +9542,10 @@ const systemScene = (g) => {
         frames: [
           { caption: "The app’s rule is the system prompt: “Answer in one sentence.”", ...placed(at),
             rule: { at: at.rule, ...showing() }, active: ["context", "detailContext"] },
-          // The app joins the file to the system prompt once, before the first request (Agent.from_files); the
-          // line is named for that, and lands on the system message, whose two new lines take the new fill.
-          { caption: "The app joins AGENTS.md’s rule to it, under a heading naming the file.", rule: gone,
+          // The file is joined to the system prompt once, before the first request (Agent.from_files); the line
+          // from AGENTS.md is named for that, and lands on the system message, whose two new lines take the new fill.
+          // The overview draws no app, so the sentence names what it draws: the file and the line into Context.
+          { caption: "AGENTS.md’s rule is joined to it, under a heading naming the file.", rule: gone,
             joined: showing(), active: ["file", "join", "context", "detailContext"] },
         ],
       },

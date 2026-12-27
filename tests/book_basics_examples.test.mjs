@@ -150,10 +150,12 @@ test("System Prompt's figure puts example 47's rule and AGENTS.md in front of ea
   assert.equal(requests[1].holds.detailSession.map((key) => rows[key].said).join(", "), field(printed, "session")[0]);
   assert.ok(frames.every((frame) => frame.holds.detailSession.every((key) => rows[key].said !== "system")));
   // AGENTS.md's lines are the ones the frame that joins it adds. The line from the file is named "join", as the text
-  // says the app joins the file to the system prompt, never "read" into Context (R18).
+  // says the file is joined to the system prompt, never "read" into Context (R18); the sentence names the file and
+  // that line, not the app, which the overview does not draw (R21).
   const join = frames.find((frame) => frame.state.active.includes("join"));
   assert.equal(join.state.things.joined.is, "is-new");
-  assert.match(join.state.caption, /^The app joins AGENTS\.md’s rule to it/);
+  assert.match(join.state.caption, /^AGENTS\.md’s rule is joined to it/);
+  assert.ok(!flowMarkup("system").includes('data-part="app"'));
   assert.ok(flowMarkup("system").includes('data-edge="join"') && !flowMarkup("system").includes('data-edge="read"'));
   assert.ok(flowMarkup("system").includes('<span class="is-added">Begin with the term.</span>'));
 });
