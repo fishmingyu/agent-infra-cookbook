@@ -10,7 +10,8 @@ import test from "node:test";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "../book/learn/film-isolation.mjs";
 import { events } from "../book/learn/films.mjs";
 import {
-  ISOLATION_COMMANDS, ISOLATION_GOT, ISOLATION_KEY, ISOLATION_LEVELS, ISOLATION_MACHINE, ISOLATION_READ, flowMarkup,
+  ISOLATION_COMMANDS, ISOLATION_GOT, ISOLATION_HIDDEN, ISOLATION_KEY, ISOLATION_LEVELS, ISOLATION_MACHINE, ISOLATION_READ,
+  flowMarkup,
   flowMotionPlan,
   flowStages, flowState, flowTimeline, hasFlow,
 } from "../book/learn/flow.mjs";
@@ -65,8 +66,8 @@ test("the proxy checks the host and adds no key: the headers it adds close the c
   assert.match(proxy, /if not domain_allowed\(host, self\.domains\):\n\s+return _reply\(client, 403/);
   const added = [...proxy.matchAll(/b"([A-Z][\w-]+): /g)].map(([, header]) => header);
   assert.deepEqual([...new Set(added)], ["Connection", "Proxy-Authorization"]);
-  // The chapter says why, beside domain fronting: the lesson ends its figure on a key kept in a proxy, and leaves
-  // what a proxy sees inside HTTPS to the chapter.
+  // The chapter says why, beside domain fronting: the lesson's specimen shows a key kept in a proxy, and leaves
+  // what a proxy sees inside HTTPS to the chapter. Its figure never says this runtime's proxy holds one.
   assert.match(read("docs/phase5-safety.md").replace(/\s+/g, " "),
     /For the same reason it adds no key: to add one to an HTTPS request a proxy must decrypt it, posing as the site, and this one does not decrypt\./);
   assert.ok(!lesson.concepts.some((concept) => /fronting|HTTPS/.test(concept.text)));
@@ -254,9 +255,11 @@ test("a stage sends its command into the Sandbox, and a cell appears as the answ
     assert.ok(!answered.active.includes("call"));
     for (const level of elsewhere) assert.equal(answered.things[cellKey(level, what)].is, "is-new");
   }
-  // At the end every level has a cell for each command and for its way out.
+  // At the end every level has a cell for each command and for its way out; bubblewrap's key cell has given way to
+  // what cat printed with ~/.aws hidden (the test below).
   for (const level of ISOLATION_LEVELS) for (const what of ["kernel", "files", "network", "way"])
-    assert.ok(end.things[cellKey(level, what)].show, `${level.id} ${what}`);
+    assert.equal(end.things[cellKey(level, what)].show, `${level.id} ${what}` !== "process files", `${level.id} ${what}`);
+  assert.ok(end.things.processHidden.show);
 });
 
 test("what a way out needs at each level is what the table says it shares, and reading the keys needed none", () => {
@@ -277,12 +280,22 @@ test("what a way out needs at each level is what the table says it shares, and r
   assert.ok(keys.active.includes("processFiles") && keys.active.includes("keyRow"));
   assert.ok(!keys.active.some((key) => key.endsWith("Way")));
   assert.doesNotMatch(keys.caption, /\bbug\b/);
-  // What could carry them out is a later call to the one domain allowed; the figure ends on what keeps a key from
-  // leaving that way, the idea to keep's last sentence.
+  // What could carry them out is a later call to the one domain allowed; the figure ends on what this runtime does
+  // about it: deny_read hides ~/.aws, and the cell that held her key, marked new where it stood, says what cat printed
+  // then, while the key file stays on her machine. The idea to keep's last sentence and its concept say it again.
   const out = frameOf(`post them to ${ALLOWED}`);
   assert.equal(frames.indexOf(out), frames.length - 2);
   assert.ok(out.active.includes("allowedRow"));
-  assert.equal(end.caption, "Kept in a proxy outside the sandbox, a key never reaches the command.");
+  assert.equal(end.caption, "The app can hide ~/.aws with deny_read; then cat finds no such file.");
+  assert.ok(!end.things.processFiles.show && end.things.processHidden.show && end.things.processHidden.is === "is-new");
+  assert.deepEqual(end.things.processHidden.at, end.things.processFiles.at);
+  assert.ok(["keyRow", "processHidden"].every((key) => end.active.includes(key)) && end.things.keyRow.show);
+  assert.ok(frames.slice(0, -1).every((frame) => !frame.things.processHidden.show));
+  assert.deepEqual(ISOLATION_HIDDEN, ISOLATION_GOT.container.files, "the same words as Docker's missing file");
+  // No step says this runtime's proxy holds a key: a step names it only for the domains it checks.
+  assert.ok(frames.every((frame) => !/proxy/.test(frame.caption) || /bubblewrap’s proxy (allows|refuses)/.test(frame.caption)));
+  assert.match(read("agent/tools/shell/sandbox.py"), /if path\.is_dir\(\):\n\s+args \+= \["--tmpfs", str\(path\), "--remount-ro"/);
+  assert.match(lesson.concepts[0].text, /\*\*deny_read\*\*/);
   assert.match(lesson.takeaway, /A key the command never holds is one it cannot leak\.$/);
 });
 
@@ -326,6 +339,8 @@ test("examples/70_isolation.py runs the figure's commands in this machine's sand
   if (name === "bwrap" || !said[COMMANDS.order].endsWith("curl: not found")) assert.equal(said[COMMANDS.order], OUTPUTS[name].order[0]);
   // The figure's cells for this level: the key bubblewrap reads is the example's own, whole; a refusal is a 403.
   const level = ISOLATION_LEVELS.find((each) => each.sandbox === name), got = ISOLATION_GOT[level.id];
+  // Read again with ~/.aws in deny_read, the key file is not there, under either sandbox.
+  assert.match(said[`${COMMANDS.files}, with ~/.aws in deny_read`], new RegExp(`${ISOLATION_HIDDEN[0]} or directory$`));
   if (name === "bwrap") {
     assert.equal(said[COMMANDS.files], ISOLATION_KEY);
     assert.ok(said[COMMANDS.files].endsWith(got.files[0]));

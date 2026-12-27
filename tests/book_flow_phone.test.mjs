@@ -238,15 +238,15 @@ test("on a phone Isolation Levels stands its panels under the overview, and the 
       }
     }
   }
-  // Every frame but the first three, the page's order and the machine's rows it is after, the three that carry a
-  // command into the Sandbox and the last, a key kept outside it, acts on a level.
-  assert.equal(acted, plan.end + 1 - 7);
+  // Every frame but the first three, the page's order and the machine's rows it is after, and the three that carry a
+  // command into the Sandbox, acts on a level.
+  assert.equal(acted, plan.end + 1 - 6);
   // The frame before the last lights bubblewrap's keys and its network beside the domain they could go to; the last
-  // the Sandbox, the machine and that domain, without a level.
+  // the key file on the machine and the cell bubblewrap's cat gets once deny_read hides it, where the key stood.
   const [before, last] = [at(plan.end - 1, "phone"), at(plan.end, "phone")];
   assert.ok(["processFiles", "processNetwork", "allowedRow"].every((key) => before.active.includes(key)));
-  assert.ok(["sandbox", "machine", "allowedRow"].every((key) => last.active.includes(key)));
-  assert.ok(!last.active.some((key) => key.startsWith("process")));
+  assert.ok(["machine", "keyRow", "processHidden"].every((key) => last.active.includes(key)));
+  assert.ok(!last.things.processFiles.show && last.things.processHidden.show);
 });
 
 test("on a phone Hooks opens on its three methods, so building request 1 takes the page to its rows", () => {

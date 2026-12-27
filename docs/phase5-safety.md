@@ -69,7 +69,9 @@ machine has, with `HOME` pointed at a stand-in key file, and prints what each re
 In bubblewrap the release is the host's, the key is read and the proxy answers the
 request with `curl: (56) CONNECT tunnel failed, response 403`. With `--sandbox docker`
 the release is the host's too and the container has no such file; pass `--image` with an
-image that has curl to see `Could not resolve host`. Without a sandbox nothing runs.
+image that has curl to see `Could not resolve host`. Last, it reads the key file again with
+`~/.aws` in the policy's `deny_read`, and under either sandbox there is no such file. Without a
+sandbox nothing runs.
 
 ## Three layers
 

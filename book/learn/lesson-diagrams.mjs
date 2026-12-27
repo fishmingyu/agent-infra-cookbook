@@ -637,14 +637,18 @@ export function mountLessonDiagram(root, id) {
       return null;
     }
     // Where the pill leaves and lands; the view goes with the frame's last pill, and stands where it leaves while any
-    // pill before it goes.
+    // pill before it goes. A pill into a cell as wide as the view, as Handoffs' call row, which a saved transfer's
+    // effects follow in another column, has no way across the scene to go with: the view holds where it leaves while
+    // it goes, and goes on to the effects once it has landed.
     const [start, end] = [inside(scrollFor(focus.start)), inside(whole(inside(scrollFor(focus.end))))];
     const [leaves, lands] = [inScene(from), inScene(to)];
-    ports = index => index === transfers.length - 1 ? [start, end] : [start, start];
+    const across = to !== undefined;
+    ports = index => index === transfers.length - 1 && across ? [start, end] : [start, start];
     const wait = glideFor(scroller.scrollLeft, start);
     return { wait, pan: (pill) => {
       stopPan = panAlong(scroller, { start, end, wait, on: canvas, done: () => !pill.isConnected,
         share: () => {
+          if (!across) return null;
           const box = pill.getBoundingClientRect(), now = scroller.getBoundingClientRect();
           return (box.left + box.width / 2 - now.left + scroller.scrollLeft - leaves) / (lands - leaves);
         } });

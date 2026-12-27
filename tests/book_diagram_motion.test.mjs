@@ -42,9 +42,13 @@ test("cause before effect: a transfer leaves once its source has changed and lan
     for (const move of plan.transfers) {
       moves++;
       const where = `${id} ${after.position} ${move.from}→${move.to}`;
-      // A transfer happens at the frame's time, after the clock; a source that changes shows it first.
+      // A transfer happens at the frame's time, after the clock; a source that changes shows it first, unless its
+      // change is one of the effects the frame's cascade lists, as the role a saved transfer leaves going quiet in
+      // Handoffs, which follow the pill's landing.
       assert.ok(move.depart >= clock, where);
-      if (plan.moments[move.from] !== undefined && after.cells[move.from].tone !== "idle") {
+      const effect = (after.cascade ?? []).flat().includes(move.from);
+      if (plan.moments[move.from] !== undefined && effect) assert.ok(plan.moments[move.from] >= move.land, where);
+      else if (plan.moments[move.from] !== undefined && after.cells[move.from].tone !== "idle") {
         assert.ok(plan.moments[move.from] + MOTION.fade <= move.depart, where);
       }
       if (plan.moments[move.to] !== undefined) assert.ok(plan.moments[move.to] >= move.land, where);
@@ -209,7 +213,10 @@ test("where the view glides as a frame begins, a pill opens and lands in what wi
   // stop a step goes to (stepsOf), the glide with the frame's last pill, or a schedule's glide to the bars it names.
   assert.match(page, /const \[opens, lands\] = ports\?\.\(index\) \?\? \[glideTo \?\? from, glideTo \?\? from\];/);
   assert.match(page, /ports = index => \[stops\[index\], stops\[index\]\];/);
-  assert.match(page, /ports = index => index === transfers\.length - 1 \? \[start, end\] : \[start, start\];/);
+  // A pill into a cell as wide as the view, as Handoffs' call row, opens and lands where the view holds as it goes,
+  // and the view goes on to the frame's effects once it has landed.
+  assert.match(page, /ports = index => index === transfers\.length - 1 && across \? \[start, end\] : \[start, start\];/);
+  assert.match(page, /share: \(\) => \{\n\s+if \(!across\) return null;/);
   assert.match(page, /if \(!shown\(from\)\) ports = index => \[from, after\.names\.includes\(planned\.transfers\[index\]\?\.to\) \? target : from\];/);
   // A cell as wide as the view leads the view only where what shows of it cannot hold a pill: two REACH wide.
   assert.match(page, /if \(shows >= 2 \* REACH\) return null;/);
@@ -404,6 +411,16 @@ test("by right angles a pill sets out from its cheapest spot, leans into the nex
       .map(pill => Math.min(pill.right, row.box.right) - Math.max(pill.left, row.box.left));
   }));
   assert.ok(hidden <= 380 - (408 - 60) + 1, `hides ${hidden}px of the row: ${through}`);
+  // A row whose first words it could hide whole, its last ones showing beside it, as a tool's name with its result
+  // (`end`, where the row ends), reads cut at its start: it crosses the row at its end instead, as Programmatic Tools'
+  // calls do down a phone's Tools panel. Without `end` the first words are a line of their own, hidden whole.
+  const start = { left: 225, top: 100, right: 275, bottom: 120 }, rest = { left: 320, top: 100, right: 380, bottom: 120 };
+  const below = { left: 200, top: 340, right: 420, bottom: 380 };
+  const across = (end) => routeAround([[[250, 40], 0]], { box: below, edge: "top", ideal: [250, 360] }, size,
+    { words: [{ box: start, toll: 400, ...end && { end } }, { box: rest, toll: 400 }],
+      bounds: { left: 200, top: 0, right: 420, bottom: 400 } });
+  assert.ok(across(380).every(([x]) => x === 250 || x >= rest.left + size.width / 2), JSON.stringify(across(380)));
+  assert.ok(across().at(-1)[0] < rest.left, JSON.stringify(across()));
   // A line costs little to cross only while the pill still meets the spot it opened at, over that line: farther on
   // it goes round it, and lands at the cheapest of its spots.
   const far = { box: { left: 250, top: 120, right: 350, bottom: 140 }, toll: 400, leaves: [[300, 40]] };
@@ -611,9 +628,14 @@ test("a placeholder has gone before its place's first row shows, and comes back 
           assert.ok(holder.delay >= gone + MOTION.fade, where);
         }
       });
-      // Whatever waits, a pill still leaves once its source has changed, and its target still changes as it lands.
+      // Whatever waits, a pill still leaves once its source has changed, or, where that change is one of the frame's
+      // effects, the source changes once it has landed, and its target still changes as it lands.
       for (const move of plan.transfers) {
-        if (plan.moments[move.from] !== undefined) assert.ok(move.depart >= plan.moments[move.from], `${id} ${from}→${to}`);
+        const effect = (after.cascade ?? []).flat().includes(move.from);
+        if (plan.moments[move.from] !== undefined) {
+          assert.ok(effect ? plan.moments[move.from] >= move.land : move.depart >= plan.moments[move.from],
+            `${id} ${from}→${to}`);
+        }
         if (plan.moments[move.to] !== undefined) assert.ok(plan.moments[move.to] >= move.land, `${id} ${from}→${to}`);
       }
     }

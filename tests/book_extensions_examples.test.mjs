@@ -159,8 +159,14 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
     ["4", "5", "5", "7", "8"]);
   assert.ok(first("done1") < first("done4") && first("done4") < first("task5") && first("task5") < first("task6"));
   assert.equal(first("done5"), first("task6"));
-  assert.match(frames[first("task5")].caption, /^Request 5: save_pdf starts as a task/);
-  assert.match(frames[first("task6")].caption, /^Request 7: send starts once its three inputs are in/);
+  // A request does not wait or start anything: its reply calls wait_tasks, or the tool that starts a task.
+  assert.match(frames[first("done1")].caption, /^Request 4’s reply calls wait_tasks, and during that wait read_html ends/);
+  assert.match(frames[first("task5")].caption, /^Request 5’s reply starts save_pdf as a task/);
+  assert.match(frames[first("task6")].caption, /^Request 7’s reply starts send, now that its three inputs are in/);
+  assert.match(run.out, /^request 4 with read_style: wait_tasks -> /m);
+  assert.match(run.out, /^request 8 with no results: wait_tasks -> /m);
+  // The stage named for the answer holds only the answer; the tasks that end and start before it have their own.
+  assert.deepEqual(flowStages("async").map((stage) => [stage.name, stage.frames]).slice(-3), [["A fourth task", 5], ["The last tasks", 5], ["The answer", 1]]);
   const finished = frames[first("done4")];
   assert.equal(finished.metrics.running[0], "0");
   const last = run.messages.at(-2);
@@ -515,7 +521,7 @@ print(json.dumps(log))`));
   assert.ok(marked[1].includes('"annotations": {"readOnlyHint": True}') && !marked[2].includes("readOnlyHint"));
   const adapt = flowStages("mcp").findIndex((stage) => stage.name === "Adapt them");
   assert.deepEqual([1, 2].map((frame) => flowState("mcp", adapt, frame).caption),
-    ["The app trusts this server, so the server’s read-only tools run at once.",
+    ["The app marked the server trusted: read-only tools run without asking.",
       "Only word_count is marked read-only, so shout asks the user first."]);
   assert.ok(!leadIn("mcp", "before").includes("asks the user first"));
   const [more] = lesson("mcp").concepts;
@@ -890,7 +896,9 @@ test("Approval says what it does with run_command's call where the user's answer
   for (const id of ["sandbox", "injection"]) {
     const frames = shown(id, "unasked");
     assert.equal(frames.length, 1, id);
-    assert.ok(frames[0].gate === "approval" && /asks nobody at Approval/.test(frames[0].caption), id);
+    // It says the command will run in the sandbox, which it enters only at the next step.
+    assert.ok(frames[0].gate === "approval"
+      && frames[0].caption === "Approval asks nobody: run_command will run in a sandbox with no network.", id);
     assert.ok(framesOf(id).every((state) => !state.things.say?.show), id);
   }
 });
