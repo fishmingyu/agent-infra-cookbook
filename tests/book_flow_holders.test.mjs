@@ -503,9 +503,9 @@ test("a thing the Loop or Tools holds rests under the part's name, never over it
 });
 
 test("the board publishes a draft only against its own revision and keeps a refused one with its worker", () => {
-  // The panels hold the Board's rows: at the end of "Old revision" the report holds Lea's line at revision 1, and
+  // The panels hold the Board's rows: at the end of "A stale draft" the report holds Lea's line at revision 1, and
   // Bo's task runs on while his draft and the refusal stand in Bo.
-  const refused = atEnd("coordination", "Old revision"), shown = (state) => (key) => state.things[key].show;
+  const refused = atEnd("coordination", "A stale draft"), shown = (state) => (key) => state.things[key].show;
   assert.deepEqual(["rev1", "line1", "introDone", "appendixRunning", "boDraft", "refused"].filter(shown(refused)).length, 6);
   assert.ok(!["rev0", "rev2", "line2", "appendixDone"].some(shown(refused)));
   // The refusal is red in itself, so no mark of its own takes the eye from the row it adds to what Bo is told.

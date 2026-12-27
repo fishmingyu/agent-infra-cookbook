@@ -544,11 +544,12 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   assert.match(diagrams, /const ends = boxesOf\(endsOf\(after\)\);/);
   // A frame names the cells its sentence is about (`names`): Handoffs' "Its result records the move" ends on the
   // reply's row, the frames that save a transfer's batch on the state and that row, which stood under the held foot at
-  // 360 while the page went on to the role cards (ML8-05), and the frame after the first on the Request panel's head
-  // and the history the saved batch joins.
+  // 360 while the page went on to the role cards (ML8-05), and the request that then carries that batch on the
+  // Request panel's head, the section and tools it swaps in, and the history the saved batch joins.
   const handoffs = lessonDiagrams.handoffs.stages.flatMap(stage => stage.frames);
   for (const [words, ends] of [["Its result records **the move to policy**", ["call-1"]],
-    ["The **batch** is saved", ["state", "call-1"]], ["The saved batch joins **the history**", ["sent", "sent-2"]],
+    ["The **batch** is saved", ["state", "call-1"]],
+    ["the saved batch joins **the history**", ["sent", "sent-section-policy", "sent-tools-policy", "sent-2"]],
     ["writer is active", ["state", "call-3"]]]) {
     const index = handoffs.findIndex(frame => frame.caption.includes(words));
     assert.ok(index >= 0, words);

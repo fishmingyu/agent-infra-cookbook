@@ -885,12 +885,15 @@ test("on a phone Async Tools and MCP Loading stand their panels under the overvi
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
+    const shared = [...html.matchAll(/data-part="([^"]+)" data-shared/g)].map(([, part]) => part);
+    if (id === "async") assert.deepEqual(shared, ["detailContext", "detailLater"]);
     for (let to = 0; to <= plan.end; to++) {
       // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands
-      // differs, and the servers' cards name their own columns, so the table has no row of names.
+      // differs, and the servers' cards name their own columns, so the table has no row of names. Panels a phone
+      // stands in one place (`shares`) are hidden by turns, which the wide stage, with room for both, never does.
       const [wide, after] = [at(to), at(to, "phone")];
       const frame = ({ caption, hide, off, down, active, about, metrics }) =>
-        [caption, hide, off, down, active, about, metrics];
+        [caption, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics];
       assert.deepEqual(frame(after), frame(wide));
       assert.deepEqual(Object.keys(wide.things).filter((key) => !(key in after.things)),
         id === "async" ? [] : ["head"]);
@@ -967,10 +970,15 @@ test("on a phone Retries, Remote agents and Resolved stand their panels under th
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
+    // Panels a phone stands in one place (`shares`), as Remote agents' parent's Context and its last row, are hidden
+    // by turns, which the wide stage, with room for both, never does.
+    const shared = [...html.matchAll(/data-part="([^"]+)" data-shared/g)].map(([, part]) => part);
+    if (id === "remote-agents") assert.deepEqual(shared, ["told", "toldLater"]);
     for (let to = 0; to <= plan.end; to++) {
       // The same frames as the wide layout; only where a thing stands differs.
       const [wide, after] = [at(to), at(to, "phone")];
-      const frame = ({ caption, hide, off, down, active, about, metrics }) => [caption, hide, off, down, active, about, metrics];
+      const frame = ({ caption, hide, off, down, active, about, metrics }) =>
+        [caption, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics];
       assert.deepEqual(frame(after), frame(wide));
       assert.deepEqual(Object.keys(wide.things).filter((key) => !(key in after.things)), expected);
       for (const [key, thing] of Object.entries(after.things)) {

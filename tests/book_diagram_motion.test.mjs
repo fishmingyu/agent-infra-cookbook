@@ -871,13 +871,13 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   assert.deepEqual([gate.parts.permissions, gate.metrics], [gate.things.read.land, gate.things.read.land]);
   const page = flowMotionPlan("injection", 2, 3);
   assert.deepEqual([page.things.read.kind, page.things.read.into], ["carry", [606, 14, 116, 34]]);
-  // "Nothing running" gives way as the command arrives, and the draft is marked landed, and counted, as it lands.
-  // In the sandbox the command needs no question, so nobody says yes on the way.
-  const inside = offsets("injection")[3];
-  const starts = flowMotionPlan("injection", inside + 2, inside + 3);
-  assert.equal(starts.things.idle.moment + MOTION.fade, starts.things.draft.land);
+  // "Nothing running" gives way as the reworded upload arrives, and the draft is marked landed, and counted, as it
+  // lands. In the sandbox a command needs no question, so nobody says yes on the way.
+  const past = offsets("injection")[3], draft = offsets("injection")[4];
+  const starts = flowMotionPlan("injection", past + 2, past + 3);
+  assert.equal(starts.things.idle.moment + MOTION.fade, starts.things.reworded.land);
   assert.equal(starts.things.say, undefined);
-  const lands = flowMotionPlan("injection", inside + 3, inside + 4);
+  const lands = flowMotionPlan("injection", draft, draft + 1);
   assert.deepEqual([lands.things.written.moment, lands.metrics], [lands.things.written.land, lands.things.written.land]);
   // Durable execution: Tools writes once the call has reached it, and the order appears in the order system's panel,
   // and is counted, as the write lands there.

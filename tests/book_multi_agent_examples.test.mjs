@@ -12,7 +12,7 @@ import { HANDOFF_ANSWERS, HANDOFF_HISTORY, HANDOFF_ROLES, HANDOFF_SENT, HANDOFF_
   from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { REMOTE } from "../book/learn/film-remote-agents.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -349,7 +349,7 @@ test("the Agent Swarm figure plays examples/51_agent_swarm.py: its slots, which 
   const out = python(["-m", "examples.51_agent_swarm"]), source = readFileSync(new URL("examples/51_agent_swarm.py", root), "utf8");
   const figure = flowMarkup("swarm"), run = flowRun("swarm");
   assert.deepEqual(flowStages("swarm").map(stage => [stage.name, stage.frames]),
-    [["One call", 4], ["A slot frees", 4], ["A failure is a row", 3], ["One table", 3]]);
+    [["One call", 4], ["A slot frees", 4], ["A failure is a row", 5], ["One table", 3]]);
   for (const { caption } of run) assert.ok(caption.length <= 72 && /^[^.]+(?:\.\d[^.]*)*\.$/.test(caption), caption);
   // The call, its task and its items, and the order the clerks start and stop in, are the example's.
   assert.ok(source.includes(`TASK = "${SWARM_RUN.task}"`));
@@ -546,7 +546,8 @@ print(json.dumps([result.messages for result in seen]))`])).find(messages =>
   assert.equal(REMOTE.parent, "No: the travel policy excludes the minibar.");
   assert.equal(shown[answered].caption, `The parent answers no: ${REMOTE.parent.slice("No: ".length)}`);
   assert.ok(reply > 0 && answered > reply);
-  assert.equal(shown[reply].caption, "The reply comes at once, as asked: this task had already completed.");
+  // SendMessage asked for an early reply, but the policy agent had finished first: the reply is the completed task.
+  assert.equal(shown[reply].caption, "Asked to reply early, the server sends the task, already completed.");
   // The parent's question and its calls land in its Context as the parent spawns the policy agent, before the wire
   // carries the task.
   const spawned = shown.findIndex(frame => frame.things.question.show);
@@ -572,9 +573,11 @@ print(json.dumps([context.session.get_items() for context in found["server"].con
   assert.ok(answered < opened && shown.slice(answered, opened).every(frame => frame.things.policy.show));
   for (const frame of shown) assert.ok(frame.caption.length <= 72 && frame.caption.endsWith("."), frame.caption);
   assert.equal(lessonDiagrams["remote-agents"], undefined);
-  // Every call the A2A client makes stands under Go deeper, after the idea: the three the figure plays, GetTask,
+  // Every call the A2A client makes stands after the figure, before its idea: the three the figure plays, GetTask,
   // which the example's client does not need, and CancelTask. The waits between GetTask calls are RemoteAgent's.
   const calls = leadSections("remote-agents").find(section => section.title === "A2A, call by call");
+  assert.ok(leadIn("remote-agents", "after").includes("A2A, call by call"));
+  assert.ok(!leadIn("remote-agents", "deeper").includes("A2A, call by call"));
   assert.ok(calls.figure.includes("CancelTask") && calls.text.includes("**CancelTask**") && calls.text.includes("**GetTask**"));
   assert.match(a2a, /^POLL = \(0\.05, 1\.0\)/m);
   assert.ok(calls.figure.includes("after 50 ms, then twice as long each time, up to a second"));
@@ -753,7 +756,7 @@ test("the Agent Coordination figure plays examples/22_coordination.py: the Board
   assert.deepEqual(["rev1", "line1", "introDone", "appendixRunning"].filter(key => shown(at("Publish")).includes(key)).length, 4);
   assert.match(printed, /^bo   publish_task appendix from report revision 0: refused: artifact conflict/m);
   assert.match(printed, /^task states: intro completed, appendix running$/m);
-  assert.ok(shown(at("Old revision")).includes("refused") && !shown(at("Old revision")).includes("rev2"));
+  assert.ok(shown(at("A stale draft")).includes("refused") && !shown(at("A stale draft")).includes("rev2"));
   assert.match(printed, /^bo   read_artifact report: revision 1: Introduction: July spending by category\.$/m);
   assert.match(printed, /^bo   publish_task appendix from report revision 1: report now at revision 2$/m);
   assert.match(printed, /^task states: intro completed, appendix completed$/m);
@@ -815,8 +818,7 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
   // section and tools of the role each carries, and no other role's.
   const shownRole = cells => HANDOFF_ROLES.map(([id]) => id).filter(id =>
     ["section", "tools"].every(part => cells[`sent-${part}-${id}`].tone !== "idle"));
-  // A request is sent where the head lights its number; the head may name it, quiet, a frame before, as the
-  // history it will send gains a saved batch.
+  // A request is sent where the head lights its number.
   const asked = states.map(cells => [cells.sent.status, cells.sent.detail, shownRole(cells), cells.sent.tone])
     .filter(([status, , , tone], index, all) => status && tone === "active"
       && !all.slice(0, index).some(([earlier, , , was]) => earlier === status && was === "active"))
@@ -824,9 +826,8 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
   assert.deepEqual(asked, requests.map(([n, role, messages]) => [`Request ${n}`, `${messages} messages`, [role]]));
   // What each request sends, as the example sends it: the agent's line and the role's section as the system prompt,
   // the role's tools, and the history, a call as its tool's name and arguments. The panel shows each request's
-  // messages after the last one's, marked in the first frame whose head names it: the frame that sends it, or for
-  // request 2 the frame before, where the saved batch of the first transfer joins the history, the role it moves to
-  // not yet sent.
+  // messages after the last one's, marked in the first frame whose head names it, the frame that sends it: request
+  // 2's carries the saved batch of the first transfer, the frame after the one that saves it.
   const script = ["import contextlib, importlib, io, json, sys", "sys.path.insert(0, '.')",
     "example = importlib.import_module('examples.52_handoffs')", "sent, model = [], example.model",
     "def spy(requests):", "    respond = model(requests)",
@@ -850,10 +851,11 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
     const at = states.findIndex(cells => cells.sent.status === `Request ${index + 1}`);
     assert.equal(states[at][`sent-${index + 1}`].tone, "ok");
     assert.ok(states.slice(0, at).every(cells => cells[`sent-${index + 1}`].tone === "idle"), String(index + 1));
+    assert.equal(states[at].sent.tone, "active");
     if (index === 1) {
-      assert.equal(states[at].sent.tone, "quiet");
       assert.equal(states[at - 1].state.status, "policy");
-      assert.deepEqual(shownRole(states[at]), ["triage"]);
+      assert.equal(states[at - 1]["call-1"].status, "Saved");
+      assert.deepEqual(shownRole(states[at]), ["policy"]);
     }
   }
   // The bars before the figure are its first three requests, each with the role and the messages the example prints.

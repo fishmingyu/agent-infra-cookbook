@@ -229,12 +229,15 @@ test("on a phone Isolation Levels stands its panels under the overview, and the 
       }
     }
   }
-  // Every frame but the first three, the page's order and the machine's rows it is after, and the three that carry a
-  // command into the Sandbox acts on a level.
-  assert.equal(acted, plan.end + 1 - 6);
-  // The last frame lights bubblewrap's keys and its network beside the domain they could go to.
-  const last = at(plan.end, "phone");
-  assert.ok(["processFiles", "processNetwork", "allowedRow"].every((key) => last.active.includes(key)));
+  // Every frame but the first three, the page's order and the machine's rows it is after, the three that carry a
+  // command into the Sandbox and the last, a key kept outside it, acts on a level.
+  assert.equal(acted, plan.end + 1 - 7);
+  // The frame before the last lights bubblewrap's keys and its network beside the domain they could go to; the last
+  // the Sandbox, the machine and that domain, without a level.
+  const [before, last] = [at(plan.end - 1, "phone"), at(plan.end, "phone")];
+  assert.ok(["processFiles", "processNetwork", "allowedRow"].every((key) => before.active.includes(key)));
+  assert.ok(["sandbox", "machine", "allowedRow"].every((key) => last.active.includes(key)));
+  assert.ok(!last.active.some((key) => key.startsWith("process")));
 });
 
 test("on a phone Hooks opens on its three methods, so building request 1 takes the page to its rows", () => {
@@ -245,7 +248,7 @@ test("on a phone Hooks opens on its three methods, so building request 1 takes t
   assert.equal(first.caption, "The hook has three methods: before_request, before_tool, after_tool.");
   assert.deepEqual(first.active, ["hooks", "passRequest", "passCall", "passResult"]);
   assert.deepEqual(["noRequest", "sys", "task"].map((key) => first.things[key].show), [true, false, false]);
-  assert.equal(built.caption, "Loop builds request 1: the system prompt, then your task.");
+  assert.equal(built.caption, "Loop builds request 1: the system prompt, then the user’s task.");
   assert.deepEqual(["noRequest", "sys", "task"].map((key) => [built.things[key].show, built.things[key].is]),
     [[false, ""], [true, "is-new"], [true, "is-new"]]);
   // The empty row stands where the system prompt's first line will.

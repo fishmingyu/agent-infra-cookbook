@@ -231,10 +231,11 @@ test("a still figure draws runtime parts as the flow figures do, and carries no 
   // Knowledge names a store, as Session and Memory do; what is code is a call on it.
   assert.ok(!/\(\)|SQLite|Knowledge\.|search_knowledge|read_skill|before_request|compact_at/.test(all));
   // The closing table of the unit's last lesson sets the four controls of Hooks and Safety Controls side by side,
-  // under Go deeper, after its idea to keep, so the figure stands next to the code its stages mark. Permissions is a
-  // hook, so the heading puts the two first: the loop runs the hooks in order, then approval, then the command in its sandbox.
-  assert.equal(leadIn("sandbox", "after"), "");
-  const table = leadIn("sandbox", "deeper");
+  // right after its figure and before its idea to keep, the unit's summary where a reader reaches it in order; only
+  // the limit the figure leaves out, temporary files, stands under Go deeper. Permissions is a hook, so the heading
+  // puts the two first: the loop runs the hooks in order, then approval, then the command in its sandbox.
+  const table = leadIn("sandbox", "after");
+  assert.ok(!leadIn("sandbox", "deeper").includes("Four things") && leadIn("sandbox", "deeper").includes("Temporary files"));
   assert.ok(table.includes("<p>Hooks and permissions check first, approval next, the sandbox last</p>"));
   const capabilities = readFileSync(new URL("../agent/ext/safety/capabilities.py", import.meta.url), "utf8");
   assert.match(capabilities, /^class Capabilities\(Hook\):/m);

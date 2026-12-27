@@ -740,15 +740,6 @@ const LEAD = {
             ["text: string"]],
         ].map(([from, name, does, takes]) => toolCard(from, name, does, takes)).join("")}</div>`),
       },
-      {
-        // Before the figure, whose Adapt stage says the app trusts the server and tags shout: McpServer._adapt
-        // (agent/mcp/server.py) asks unless the server is trusted and marks the tool read-only, and
-        // examples/mcp_server.py marks only word_count. Approval is the next lesson, so the note links it.
-        title: "A call can ask the user first",
-        sub: "Why shout waits and word_count does not",
-        text: "Each call of a server’s tool asks the user first, unless the app **trusts the server** and the server marks the tool **read-only**. Only word_count has that mark here.",
-        note: "[Approval](#/lesson/safety/0), the next lesson, shows how a call waits for the user.",
-      },
     ],
   },
   safety: {
@@ -778,6 +769,16 @@ const LEAD = {
           ["When", "as a call arrives, if its tool asks", "on every call, before approval"]),
       },
     ],
+    // The figure's last step, said as the limit it is: what sh goes on to start, the rule never reads
+    // (examples/23_capabilities.py, may_run), which Sandbox and Prompt Injection then play.
+    after: [
+      {
+        title: "A rule reads only the command",
+        sub: "What sh then starts, it never sees",
+        text: "Ada’s rule read **sh setup.sh**, not the lines sh ran. So the upload it refused as `curl` would **pass** it worded as `sh -c 'curl …'`.",
+        note: "[Sandbox](#/lesson/sandbox/0) and [Prompt Injection](#/lesson/injection/0) show what stops it then.",
+      },
+    ],
   },
   sandbox: {
     before: [
@@ -793,21 +794,22 @@ const LEAD = {
         text: "**run_command** asks first only without a sandbox, or with the network open. In a sandbox with no network, or only listed domains, it **runs without a question**.",
       },
     ],
-    // The four controls side by side, under Go deeper, so the figure stands next to the code its stages mark and
-    // the idea to keep ends the lesson.
-    deeper: [
+    // The four controls side by side, the unit's summary, right after its last figure and before the idea to keep.
+    after: [
       {
         title: "Four things that can stop a call",
         sub: "Hooks and permissions check first, approval next, the sandbox last",
         text: "They differ in **who decides** and **what they look at**.",
         figure: table(["", "Decided by", "When", "Looks at"],
-          ["Hook", "your code", "before a call; after it, it can change the result", "the call and its result"],
+          ["Hook", "the app’s code", "before a call; after it, it can change the result", "the call and its result"],
           ["Permissions", "the app’s rule", "before a call starts", "the call’s arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
       },
-      // After the table, a limit of the sandbox the figure does not draw: where a command's temporary files go
-      // (agent/tools/shell/sandbox.py: bwrap and Docker mount a tmpfs at /tmp; Seatbelt allows TMP and /private/tmp).
+    ],
+    // Under Go deeper, a limit of the sandbox the figure does not draw: where a command's temporary files go
+    // (agent/tools/shell/sandbox.py: bwrap and Docker mount a tmpfs at /tmp; Seatbelt allows TMP and /private/tmp).
+    deeper: [
       {
         title: "Temporary files still land",
         sub: "A sandboxed command may still write to /tmp, outside the project",
@@ -822,21 +824,12 @@ const LEAD = {
       {
         text: "A sandbox shares part of **the machine** it runs on, often its **kernel**, which answers each **system call**: a program’s request to read a file or open a connection.",
       },
-      // The four levels: three, then the microVM in a section of its own, glossed with the two words its column and
-      // the table lean on: a virtual machine and the hypervisor, "all it shares with the machine", as its wall says.
+      // The four levels, the microVM glossed with the word its column and the table lean on: the hypervisor, all it
+      // shares with the machine. The domain bubblewrap's proxy allows is named by the figure's third step.
       {
         title: "Four levels on your machine",
         sub: "Each shares less with it than the one before",
-        text: "A **process sandbox** and a **container** share the machine’s kernel; gVisor, a **user-space kernel**, answers system calls itself.",
-      },
-      {
-        title: "A microVM runs its own kernel",
-        text: "A **microVM** is a small virtual machine. All it shares with the machine is the **hypervisor**, the program that runs virtual machines.",
-      },
-      // The domain the figure's machine holds, and the network stage's two answers, named before the figure plays.
-      {
-        title: "One domain the app allows",
-        text: "Under bubblewrap a command may reach **one domain the app allows, rates.example.org**, through a proxy that refuses the rest; under Docker it has no network.",
+        text: "A **process sandbox** and a **container** share the kernel; **gVisor** answers system calls itself. A **microVM** shares only the **hypervisor**, which runs it as a virtual machine.",
       },
     ],
   },
@@ -936,12 +929,13 @@ const LEAD = {
       {
         title: "A tool that runs in the background",
         sub: "An event announcement from a page, a sheet and a style guide",
-        text: "A **background tool** returns a **task ID** at once, and its result joins a later model request. Here the model builds an event announcement from three files.",
+        text: "A **background tool** returns a **task id** at once, and its result joins a later model request. Here the model builds an event announcement from three files.",
+        note: "The result joins as a **notice**: an entry the runtime adds to the conversation in a role of its own.",
       },
     ],
   },
-  // MCP Loading's two choices, named before the figure plays them: what each costs, and the list a lazy start offers
-  // in place of the server's own (agent/mcp/cache.py).
+  // MCP Loading's two choices, named before the figure plays them: what each costs, then the two settings the
+  // figure's servers take, lazy_start, whose list comes from the cache (agent/mcp/cache.py), and always_load.
   "mcp-loading": {
     before: [
       {
@@ -950,9 +944,9 @@ const LEAD = {
         text: "Starting every server at startup costs **time**, and sending every tool’s definition in every request costs **tokens**. Each can be made **lazy**, put off until needed, on its own.",
       },
       {
-        title: "A lazy start offers a cached list",
-        sub: "The tools the server listed on its last run",
-        text: "A server that has not started cannot list its tools. With **lazy_start**, the runtime offers the server’s list from its last run, and starts the server on **the first call**.",
+        title: "Two settings, one for each cost",
+        sub: "lazy_start and always_load",
+        text: "With **lazy_start** a server starts on **its first call**, its list offered from its last run. With **always_load** its tools go in **every request**; the rest wait for a search.",
       },
     ],
   },
@@ -992,7 +986,8 @@ const LEAD = {
       {
         title: "The Board numbers each version",
         sub: "A shared database of tasks, each claimed by its owner, and the report",
-        text: "Each version of the report gets a number, its **revision**. The **Board** accepts a draft only if the revision it started from is still current, a check called **compare-and-set**.",
+        // The two words the figure's Publish stage leans on, publish and base, named before it plays them.
+        text: "Each version of the report has a **revision** number. An agent **publishes** a draft with the revision it began from, its **base**; the Board takes it only if that is current.",
       },
     ],
   },
@@ -1027,10 +1022,10 @@ const LEAD = {
         text: "Here the **A2A client** is `RemoteAgent`, which the parent spawns like any child; the **A2A server**, `A2AServer`, serves a policy agent that answers travel-policy questions.",
       },
     ],
-    // Under Go deeper, past its idea: every call the A2A client makes, the three the figure plays, GetTask, which the
-    // example's client never needs, its task done before SendMessage answers, and CancelTask (RemoteAgent in
+    // After the figure, before its idea: every call the A2A client makes, the three the figure plays, GetTask, which
+    // the example's client never needs, its task done before SendMessage answers, and CancelTask (RemoteAgent in
     // agent/ext/agents/a2a.py; the waits are POLL's).
-    deeper: [
+    after: [
       {
         title: "A2A, call by call",
         sub: "What the client sends, and what the server answers",

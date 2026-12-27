@@ -235,6 +235,8 @@ token.
 - The proxy decides from the host name in the request and never looks inside
   TLS. Through an allowed host on a shared CDN, a request can reach another
   site there, which is domain fronting; Claude Code's sandbox warns of the same.
+  For the same reason it adds no key: to add one to an HTTPS request a proxy
+  must decrypt it, posing as the site, and this one does not decrypt.
 - HTTP, HTTPS and git over SSH go through the proxy; other protocols do not.
   Docker has no domain allowlist.
 - The `none` backend has no limit but the timeout; LangChain also limits CPU

@@ -974,9 +974,11 @@
   flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 4px 18px; font-size: var(--text-sm);
 }
 .flow[data-flow="coordination"] .flow-line.is-said .flow-said-lines > span { line-height: 18px; white-space: pre; }
-/* A draft's path over its text, as wide as its panel's rows; what Bo is told, a message as wide as the report's rows,
-   its role beside its lines, or over them on a phone, its lines where flow.mjs broke them (`wrapText`). */
-.flow[data-flow="coordination"]:not([data-layout="phone"]) .flow-line.is-draft { width: 324px; }
+/* A draft's path over its text, as wide as its panel's rows, and so the rule between two drafts; what Bo is told, a
+   message as wide as the report's rows, its role beside its lines, or over them on a phone, its lines where flow.mjs
+   broke them (`wrapText`). */
+.flow[data-flow="coordination"]:not([data-layout="phone"])
+  :is(.flow-line.is-draft, [data-rules-for="detailDrafts"] .flow-record-rule) { width: 324px; }
 .flow[data-flow="coordination"] .flow-line.is-told { font-size: var(--text-sm); }
 .flow[data-flow="coordination"] .flow-line.is-told.is-block {
   height: auto; align-items: start; padding-block: 4px; line-height: 18px;

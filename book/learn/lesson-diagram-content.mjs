@@ -99,7 +99,7 @@ export const HANDOFF_HISTORY = [
   ["tool", '{"month": "July", "lines": 1}'],
 ];
 export const HANDOFF_SENT = [["triage", 1], ["policy", 3], ["policy", 5], ["policy", 7], ["writer", 9], ["writer", 11]];
-// A role, each tool it is offered, and a place of the runtime's under the three: what you wrote last, the extension's
+// A role, each tool it is offered, and a place of the runtime's under the three: what Ada wrote last, the extension's
 // state and the reply's batch, one at a time. Under them the Request panel: what the next request sends, the active
 // role's section and its tools, each role's in one place, and the history, the messages each request adds after
 // those of the one before (`sent-N`).
@@ -211,7 +211,7 @@ export const lessonDiagrams = {
     title: "One Conversation Passed From Role to Role",
     cells: [
       ...HANDOFF_ROLES.flatMap(([id, section, tools]) => [role(id, section), ...tools.map(tool => offered(id, tool))]),
-      place("you", "You"),
+      place("you", "Ada"),
       place("state", "Handoffs State", "the active role, saved with each batch"),
       reply("call-1", "transfer_to_policy()"),
       reply("call-2", "read_policy(\"hotel\")"),
@@ -225,7 +225,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Triage first",
-        frame("You ask why your hotel refund was rejected, and the state starts at **triage**.", {
+        frame("Ada, the user, asks why her hotel refund was rejected; the state starts at **triage**.", {
           you: state("", "active", "Why was my hotel refund rejected?"), state: state("triage", "active"),
           ...activeRole("triage"),
         }, { cascade: [["you"], ["state"], roleCells("triage")] }),
@@ -236,51 +236,46 @@ export const lessonDiagrams = {
           ...settled(1), "call-1": state("Running", "active", ""),
         }, { transfers: [down("triage-transfer_to_policy", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
         // The move waits for the end of the batch: the result returns under triage, and the role changes as the batch
-        // is saved. Then the saved batch shows in the history, under request 2's number, not yet sent: it stands
-        // under the Request panel's head, which a phone sets below the room the state's frame fills. Request 2 then
-        // swaps only the section and the tools.
-        frame("Its result records **the move to policy**. The move takes effect once the call and its result are "
-          + "saved as one **batch**.", {
+        // is saved, with the state. Request 2 then carries that batch in the history, and swaps the section and the
+        // tools, a change of the Request panel alone.
+        frame("Its result records **the move to policy**; it counts once the **batch** is saved.", {
           "call-1": state("Returned", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"),
         }, { names: ["call-1"] }),
         frame("The **batch** is saved, and the state with it, which now names **policy**.", {
           "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
           ...activeRole("policy"),
-        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")], names: ["state", "call-1"] }),
-        frame("The saved batch joins **the history**, which request 2 will send.", {
-          sent: state("Request 2", "quiet", "4 messages"), "sent-1": shown(""), "sent-2": state("", "ok", ""),
-        }, { cascade: [["sent"], ["sent-2"]], names: ["sent", "sent-2"] })),
+        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")], names: ["state", "call-1"] })),
       stage("Policy answers",
-        frame("**Request 2** swaps in policy’s section and tools over **the same history**.",
-          { ...sent(2), "sent-2": state("", "active", "") }, { names: sentCells(2) }),
+        frame("**Request 2** swaps in policy’s section and tools; the saved batch joins **the history**.", sent(2),
+          { names: sentCells(2) }),
         frame("Policy calls **read_policy**, which only it has.", {
-          ...settled(2, false), "call-1": state("", "idle", ""),
+          ...settled(2), "call-1": state("", "idle", ""),
           "call-2": state("Saved", "ok", "→ hotel refunds need an itemized receipt, and a card statement is not one"),
         }, { transfers: [down("policy-read_policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
         frame("No transfer in that batch, so policy stays, and **request 3** carries the policy text it read.", sent(3),
           { names: sentCells(3) }),
-        frame("Its reply is policy’s **answer** to you.", {
+        frame("Its reply is policy’s **answer** to Ada.", {
           ...settled(3), "call-2": state("", "idle", ""), "answer-1": state("Answered", "ok", ""),
         }, { transfers: [down("policy", "answer-1", "answer")], then: ["answer-1"] })),
       stage("The next question",
-        frame("You ask to add it to the July report; the state still names **policy**.", {
+        frame("Ada asks to add it to the July report; the state still names **policy**.", {
           you: state("", "active", "Add it to the July report"), "answer-1": state("", "idle", ""),
         }, { cascade: [["you"], ["answer-1"]], names: ["you", "state"] }),
-        frame("So **request 4** starts with policy, your words last in its history.", sent(4),
+        frame("So **request 4** starts with policy, her words last in its history.", sent(4),
           { names: sentCells(4) }),
-        frame("The report is writer’s work, so policy calls **transfer_to_writer**.", {
+        frame("The report is writer’s, so policy hands it on: **transfer_to_writer**.", {
           ...settled(4), "call-3": state("Running", "active", ""),
         }, { transfers: [down("policy-transfer_to_writer", "call-3", "transfer_to_writer()")], then: ["call-3"] }),
-        frame("Once that batch is saved, with the state, **writer is active**.", {
+        frame("Its batch is saved, and **writer is active**.", {
           "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"), state: state("writer", "active"),
           ...activeRole("writer"),
         }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")], names: ["state", "call-3"] }),
-        frame("**Request 5** swaps in writer’s section and tools, the move in its history.", sent(5),
+        frame("**Request 5** swaps in writer’s section and tools.", sent(5),
           { names: sentCells(5) }),
         frame("Writer calls **add_to_draft** with policy’s answer, read from the history.", {
           ...settled(5), "call-3": state("", "idle", ""), "call-4": state("Saved", "ok", "→ {\"month\": \"July\", \"lines\": 1}"),
         }, { transfers: [down("writer-add_to_draft", "call-4", "add_to_draft(…)")], then: ["call-4"] }),
-        frame("**Request 6** adds that call and its result to the history.", sent(6), { names: sentCells(6) }),
+        frame("**Request 6** carries that call and its result.", sent(6), { names: sentCells(6) }),
         frame("Its reply is writer’s **answer**: the line is in the July report.", {
           ...settled(6), "call-4": state("", "idle", ""), "answer-2": state("Answered", "ok", ""),
         }, { transfers: [down("writer", "answer-2", "answer")], then: ["answer-2"] })),

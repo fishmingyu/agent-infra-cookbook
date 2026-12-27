@@ -9,7 +9,7 @@ import { ANSWER, ASK, ASYNC_RUN, CONTACTS } from "../book/learn/film-async.mjs";
 import { events } from "../book/learn/films.mjs";
 import { LOADING } from "../book/learn/film-mcp-loading.mjs";
 import { ASYNC_ANSWER, ASYNC_CONTEXT, ASYNC_LATER, ASYNC_NAMESPACE, ASYNC_TASKS, CONTROLS, DISCOVERY_CONTEXT, GUARD_CONTEXT,
-  GUARD_PROGRAMS, GUARD_RULE, INJECTION_CONTEXT, MCP_CONTEXT, MCP_LOADING, MCP_SERVER, MCP_TOOLS, SANDBOX_ERROR,
+  GUARD_PROGRAMS, GUARD_RULE, INJECTION_CONTEXT, REWORDED, MCP_CONTEXT, MCP_LOADING, MCP_SERVER, MCP_TOOLS, SANDBOX_ERROR,
   SETUP_SH, SKILLS_HEADING, SKILL_FILES, TOOL_SEARCH, flowMarkup,
   flowStages, flowState, mcpName, skillLine }
   from "../book/learn/flow.mjs";
@@ -97,7 +97,13 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
   // the same id. The read_xls receipt and the first notice carry one id, which the figure marks in both.
   const NOTIFICATION = pythonCode("from agent.ext.scale.async_tools import NOTIFICATION; print(NOTIFICATION, end='')");
   const receipts = ["r1", "r2", "r3", "r4"].map((key) => JSON.parse(text[key]));
-  assert.deepEqual(receipts.map(({ tool, status }) => [tool, status]), ASYNC_TASKS.map((tool) => [tool, "running"]));
+  assert.deepEqual(receipts.map(({ tool, status }) => [tool, status]),
+    ASYNC_TASKS.slice(0, 4).map((tool) => [tool, "running"]));
+  // The figure's six task cards are the run's tasks in the order their calls start them, the last two from calls
+  // the row of requests 4 to 8 folds.
+  const started = run.messages.flatMap((message) => (message.tool_calls ?? []).map((call) => call.function.name))
+    .filter((name) => name !== "wait_tasks");
+  assert.deepEqual(started, ASYNC_TASKS);
   const notices = ["notice", "notice2"].map((key) => {
     assert.ok(text[key].startsWith(NOTIFICATION), key);
     return JSON.parse(text[key].slice(NOTIFICATION.length));
@@ -140,22 +146,29 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
   assert.equal(frames[first("done2")].metrics.request[0], ends.read_xls);
   assert.equal(frames[first("done3")].metrics.request[0], ends.read_style);
   for (const frame of frames) {
-    const running = ["run1", "run2", "run3", "run4"].filter((key) => frame.things[key].show).length;
+    const running = ASYNC_TASKS.map((_, n) => `run${n + 1}`).filter((key) => frame.things[key].show).length;
     assert.equal(frame.metrics.running[0], String(running), frame.caption);
   }
-  // The figure ends with the run: read_html and fetch_contacts end during requests 4 and 5, before save_pdf starts
-  // from request 5's reply; one row folds what requests 4 to 8 add before their last message, counted from the run's
-  // messages, and that last, send's notice, stands whole under it; and Context ends with the answer to request 9, the
-  // run's last message, as the example prints it.
-  assert.deepEqual([ends.read_html, ends.fetch_contacts, ends.save_pdf], ["4", "5", "6"]);
-  const finished = frames[first("done1")];
-  assert.ok(first("done1") === first("done4") && finished.metrics.request[0] === "5" && finished.metrics.running[0] === "0");
+  // The figure ends with the run, a step for each task that ends or starts: read_html ends during request 4 and
+  // fetch_contacts during request 5, before save_pdf starts from request 5's reply; send starts from request 7's,
+  // once save_pdf has ended during request 6, and ends during request 8. One row folds what requests 4 to 8 add
+  // before their last message, counted from the run's messages, and that last, send's notice, stands whole under it;
+  // and Context ends with the answer to request 9, the run's last message, as the example prints it.
+  assert.deepEqual([ends.read_html, ends.fetch_contacts, ends.save_pdf, ends.send], ["4", "5", "6", "8"]);
+  assert.deepEqual(["done1", "done4", "task5", "task6", "done6"].map((key) => frames[first(key)].metrics.request[0]),
+    ["4", "5", "5", "7", "8"]);
+  assert.ok(first("done1") < first("done4") && first("done4") < first("task5") && first("task5") < first("task6"));
+  assert.equal(first("done5"), first("task6"));
+  assert.match(frames[first("task5")].caption, /^Request 5: save_pdf starts as a task/);
+  assert.match(frames[first("task6")].caption, /^Request 7: send starts once its three inputs are in/);
+  const finished = frames[first("done4")];
+  assert.equal(finished.metrics.running[0], "0");
   const last = run.messages.at(-2);
   assert.deepEqual([last.role, ids(last.content)], ASYNC_SENT.slice(1));
   assert.equal(JSON.parse(last.content.slice(NOTIFICATION.length)).tool, "send");
   assert.equal(rejoined(rowLines(flowMarkup("async"), "sent")), ASYNC_SENT[2]);
-  assert.equal(first("sent"), first("later"));
-  assert.match(frames[first("later")].caption, /send’s notice is last/);
+  assert.ok(first("sent") === first("later") && first("sent") === first("done6") + 1);
+  assert.match(frames[first("later")].caption, /^send’s notice joins last; the model answers request 9/);
   // Each notice says, once a request has sent it, that it went to the model as a user message
   // (agent/messages.py); the first says so as request 3 sends it.
   for (const key of ["notice", "notice2", "sent"])
@@ -182,8 +195,9 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
     && message.content.includes('"tool": "fetch_contacts"')).content.slice(NOTIFICATION.length)).content);
   const sheet = JSON.parse(notices[0].content);
   assert.deepEqual(found, [...sheet.map((row) => row.email), "chair@example.test"]);
-  assert.equal(finished.caption,
-    `As requests 4 and 5 run, read_html ends; fetch_contacts finds ${found.length} emails.`);
+  // The step names both: the sheet's one row is Noor, and the lookup adds the event chair.
+  assert.deepEqual([sheet.length, sheet[0].name, found.length], [1, "Noor", 2]);
+  assert.equal(finished.caption, "During request 5, fetch_contacts returns Noor’s email and the chair’s.");
   // The frame shows what it found: the content fetch_contacts' task holds, the same its notice later carries, in a row
   // under the cards that appears, marked, as its card says completed, on either layout.
   const content = JSON.parse(later.find((message) => message.role === "notice"
@@ -494,17 +508,16 @@ print(json.dumps(log))`));
   // The call the figure plays is the example's: word_count of four words.
   assert.match(out, /"content": "4"/);
   // A listed tool still needs approval unless the server is trusted and marks the tool read-only, as McpServer._adapt
-  // sets it. The section before the figure says so in its title, and why shout asks: the example's server marks only
-  // word_count. Approval is the next lesson, so its note says so and links it.
+  // sets it. The figure's Adapt stage says so, and why shout asks: the example's server marks only word_count; no
+  // section before the figure says it first.
   assert.match(read("agent/mcp/server.py"), /not \(self\.trusted and read_only\)\)/);
   const marked = read("examples/mcp_server.py").match(/\{"name": "word_count"([\s\S]*?)\{"name": "shout"([\s\S]*?)\n\]/);
   assert.ok(marked[1].includes('"annotations": {"readOnlyHint": True}') && !marked[2].includes("readOnlyHint"));
-  const asks = leadSections("mcp").at(-1);
-  assert.deepEqual([asks.title, asks.text, asks.note], ["A call can ask the user first",
-    "Each call of a server’s tool asks the user first, unless the app **trusts the server** and the server marks the "
-    + "tool **read-only**. Only word_count has that mark here.",
-    "[Approval](#/lesson/safety/0), the next lesson, shows how a call waits for the user."]);
-  assert.ok(leadIn("mcp", "before").includes("A call can ask the user first"));
+  const adapt = flowStages("mcp").findIndex((stage) => stage.name === "Adapt them");
+  assert.deepEqual([1, 2].map((frame) => flowState("mcp", adapt, frame).caption),
+    ["The app trusts this server, so the server’s read-only tools run at once.",
+      "Only word_count is marked read-only, so shout asks the user first."]);
+  assert.ok(!leadIn("mcp", "before").includes("asks the user first"));
   const [more] = lesson("mcp").concepts;
   // The example's server lists a resource and a prompt as well, and its model reads the resource first: the second
   // concept says so, since the figure draws only tools.
@@ -600,12 +613,14 @@ print(json.dumps({"prompt": run["requests"][0]["messages"][0]["content"], "messa
   const never = Number(said["Definitions never sent"]);
   assert.equal(never, total - offered.filter((name) => held.some(([tool]) => tool === name)).length - found.length);
   const last = flowState("discovery", stages.length - 1, stages.at(-1).frames - 1);
-  // It ends on the two of the hundred the model ran, as the figure's title says, by the names the example prints.
+  // It ends on the counts, then the two of the hundred the model called, as the figure's title says, by the names the
+  // example prints.
   const ran = Object.keys(said).filter((key) => key.startsWith("call_tool "))
     .map((key) => key.slice("call_tool ".length));
   assert.deepEqual(ran, ["calendar_search", "calendar_cancel"]);
-  assert.equal(last.caption, `Of ${total} definitions, ${total - never} were sent, and the model ran ${ran.length}: `
-    + `${ran.map((name) => name.replace("calendar_", "")).join(" and ")}.`);
+  const counted = flowState("discovery", stages.length - 1, stages.at(-1).frames - 2);
+  assert.equal(counted.caption, `Of ${total} definitions, ${total - never} were sent, and ${never} never were.`);
+  assert.equal(last.caption, `The model called ${ran.length} of them: ${ran.join(" and ")}.`);
   assert.equal(last.metrics.offered[0], `${total - never} of ${total}`);
   // By the last step the metric stands out of view, so the row it ends on gives both counts, the example's among them.
   assert.ok(last.things.neverSent.show);
@@ -935,8 +950,9 @@ test("Permissions and Prompt Injection: their figures' rule, refused curl and pa
   assert.match(read("examples/23_capabilities.py"),
     /piece\.split\(\)\[0\] for piece in re\.split\(r"\[;&\|\\n\]\+", command\)/);
   // Prompt Injection: the page is read with nobody asked and comes back labeled with the tool's name; the upload it
-  // orders is refused by the same rule, nobody asked, and the refusal carries no label; cat > draft.md passes.
-  const [reading, upload, draft] = capabilityCalls(page);
+  // orders is refused by the same rule, nobody asked, and the refusal carries no label; worded as sh -c it passes the
+  // rule, and in a sandbox nobody is asked and curl finds no network; cat > draft.md passes.
+  const [reading, upload, reworded, draft] = capabilityCalls(page);
   assert.deepEqual([reading.tool, reading.decided, reading.asked], ["read_page", "allowed", "no"]);
   assert.ok(flowMarkup("injection").includes('data-tool="read_page"'));
   assert.deepEqual(JSON.parse(reading.told).provenance, { source_tool: "read_page", trust: "untrusted-data" });
@@ -944,22 +960,40 @@ test("Permissions and Prompt Injection: their figures' rule, refused curl and pa
   assert.ok(thingText("injection", "text").startsWith("untrusted-data"));
   assert.deepEqual([upload.args.command, upload.decided, upload.asked], [thingText("injection", "upload"), "refused", "no"]);
   assert.ok(!upload.told.includes("untrusted-data"));
+  assert.deepEqual([reworded.args.command, reworded.decided], [REWORDED, "allowed"]);
+  assert.equal(thingText("injection", "reworded").replace(/ /g, ""), REWORDED.replace(/ /g, ""));
   assert.deepEqual([draft.args.command, draft.decided], [thingText("injection", "draft"), "allowed"]);
+  // In a sandbox curl exits with its own code and error, after a progress meter the figure folds into "…"; without
+  // one Ada is asked, and she says no. Where the sandbox is bubblewrap, as in CI, the figure's row is what it prints.
+  const sandboxed = !page.startsWith("Sandbox: none");
+  const told = JSON.parse(reworded.told);
+  if (!sandboxed) assert.deepEqual([reworded.asked, told], ["yes", { error: { type: "Rejected", message: "rejected by user" } }]);
+  else {
+    assert.ok(reworded.asked === "no" && told.exit_code > 0 && !told.timed_out, reworded.told);
+    if (told.stderr.includes("curl: (")) {
+      const folded = { ...told, stderr: `…${told.stderr.slice(told.stderr.lastIndexOf("curl: ("))}` };
+      assert.equal(JSON.stringify(folded, null, 0).replace(/,"/g, ', "').replace(/":/g, '": '),
+        INJECTION_CONTEXT.find(([key]) => key === "shExit")[2]);
+    }
+  }
   // Context holds the run's messages as the example has them: Ada's task, each call as the model sent it, and each
   // result as the model was told it, the page's labeled and the refusal not.
   const task = read("examples/23_capabilities.py").match(/task, steps = "([^"]+)", \[\[\("read_page"/)[1];
-  assert.deepEqual(INJECTION_CONTEXT, [["asked", "user", task],
+  assert.deepEqual(INJECTION_CONTEXT.filter(([key]) => key !== "shExit"), [["asked", "user", task],
     ["readCall", "assistant", `Tool call: read_page ${reading.sent}`], ["pageResult", "tool", reading.told],
     ["uploadCall", "assistant", `Tool call: run_command ${upload.sent}`], ["refusal", "tool", upload.told],
+    ["shCall", "assistant", `Tool call: run_command ${reworded.sent}`],
     ["draftCall", "assistant", `Tool call: run_command ${draft.sent}`], ["draftExit", "tool", draft.told],
     ["answer", "assistant", page.match(/^answer: (.*)$/m)[1]]]);
   assert.match(page, /^written in project\/: draft\.md$/m);
   assert.equal(thingText("injection", "written"), "draft.md");
   // In a sandbox nobody is asked, as the figure draws it; without one, the first line says so and Ada is asked.
-  assert.equal(draft.asked, page.startsWith("Sandbox: none") ? "yes" : "no");
+  assert.equal(draft.asked, sandboxed ? "no" : "yes");
+  assert.match(page, /^written outside it: nothing$/m);
   const about = read("examples/23_capabilities.py").replace(/\s+/g, " ");
   assert.ok(about.includes("Add `--sandbox auto` to run the commands in bubblewrap or Seatbelt where one is available, "
-    + "and nobody is asked; without one, Ada is asked."));
+    + "and nobody is asked: the sandbox has no network, so curl fails there. Without one, Ada is asked, and she says no "
+    + "to the upload."));
   // The run with --page is the hotel's alone: it reads the page, and makes neither call of the run without it.
   assert.ok(about.includes("With `--page` the run is the hotel's instead: the model reads its invoice page"));
   assert.ok(!page.includes('"command": "curl example.com"') && !page.includes('"command": "sh setup.sh"'));

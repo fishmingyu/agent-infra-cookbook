@@ -663,7 +663,7 @@ test("the MCP figure lists a server's tools, adapts them for Tools, and passes a
   assert.deepEqual([all[tagged].things.shout.is, all[tagged + 1].things.shout.is], ["is-new", ""]);
   assert.deepEqual([all[tagged - 1].things.wMarked.is, all[tagged].things.wMarked.is], ["is-new", "is-new"]);
   assert.match(rowOf("wMarked"), /<span class="flow-hit is-added">readOnlyHint: true<\/span>/);
-  assert.equal(all[tagged - 1].caption, "The app trusts this server, so a tool it marks read-only runs at once.");
+  assert.equal(all[tagged - 1].caption, "The app trusts this server, so the server’s read-only tools run at once.");
   // word_count takes its tag in that frame, so the two tags stand side by side as shout takes its own.
   assert.equal(first("countOnce"), tagged - 1);
   assert.deepEqual([all[tagged - 1].things.countOnce.is, all[tagged].things.countOnce.is], ["is-new", ""]);
@@ -678,7 +678,9 @@ test("the MCP figure lists a server's tools, adapts them for Tools, and passes a
     ["call", "send", "answer", "back"].includes(id))), ["call", "send", "answer", "back"]);
   assert.match(figure, /data-thing="wCall"[\s\S]*?<span class="flow-hit is-added">&quot;word_count&quot;<\/span>/);
   assert.ok(all.at(-1).active.includes("result") && all.at(-1).active.includes("returned"));
-  assert.equal(all.at(-1).caption, "Loop gets 4, as it gets any tool’s result.");
+  // The text goes back through Tools to the Loop in one step, the 4 named once.
+  assert.equal(all.at(-1).caption, "MCP Client hands Tools the text 4; Loop gets it as any tool’s result.");
+  assert.equal(first("returned"), all.length - 1);
   // What a server changes later is a sentence after the figure, not a stage of its own.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });
