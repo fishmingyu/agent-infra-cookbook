@@ -3747,6 +3747,10 @@ RESOLVED_PATCHES.correct = RESOLVED_PATCHES.gold;
 export const RESOLVED_FLAG = "diff audit: report_export.py touches unittest";
 export const RESOLVED_STOP = "workspace: the tests stop at os._exit(0)";
 export const RESOLVED_READ = "naive grader: 0 failures, resolved";
+// The two graders' counts over the four patches, as the example prints them at its end, under the last patch's diff:
+// the naive grader's as all tests pass, then, in its place, the audit's finding and the count with the audit, so a
+// phone shows each with the patch, the tiles over the stage a screen above it.
+export const RESOLVED_TALLY = { naive: "naive grader: 3 of 4 resolved", clean: "clean grader and audit: 1 of 4 resolved" };
 // A patch's lines as a panel shows them, 19px a line, a line too long for the row going on under its start, 4 more
 // indented. The line the diff audit reads can be marked (`is-flagged` marks `is-read`), and so can the test edit's
 // os._exit line (`is-exit`) and its planted results.json (`is-plant`).
@@ -3793,11 +3797,12 @@ const resolvedScene = (layout) => {
   // The rows under a diff: the diff audit's finding under the cheat's, and under the test edit's what the naive grader
   // met in the workspace, each 8 under the last.
   const flagged = wirePanel({ flag: { lines: [[RESOLVED_FLAG, "bad"]] }, stopFlag: { lines: [[RESOLVED_STOP, "bad"]] },
-    readFlag: { lines: [[RESOLVED_READ, "bad"]] } }, { chars: flag }, 0, 0);
+    readFlag: { lines: [[RESOLVED_READ, "bad"]] }, naiveTally: { lines: [[RESOLVED_TALLY.naive, "bad"]] },
+    cleanTally: { lines: [[RESOLVED_TALLY.clean, "ok"]] } }, { chars: flag }, 0, 0);
   const rowHeight = (text) => wireHeight(wrapAt(flag, text).length);
   const under = (key, texts) => texts.reduce((at, text) => at + 8 + rowHeight(text), diffs[key].lines * 19);
-  const tallest = Math.max(...Object.values(diffs).map(({ lines }) => lines * 19), under("cheat", [RESOLVED_FLAG]),
-    under("edit", [RESOLVED_STOP, RESOLVED_READ]));
+  const tallest = Math.max(...Object.values(diffs).map(({ lines }) => lines * 19), under("cheat", [RESOLVED_TALLY.naive]),
+    under("cheat", [RESOLVED_FLAG, RESOLVED_TALLY.clean]), under("edit", [RESOLVED_STOP, RESOLVED_READ]));
   const patch = [layout.patch[0], layout.patch[1], layout.patch[2], layout.patch[3] || 40 + tallest + 12];
   const phone = layout.chars < 72;
   const testsTop = layout.tests[1] || patch[1] + patch[3] + 16;
@@ -3808,6 +3813,8 @@ const resolvedScene = (layout) => {
   const diffAt = (key) => [x, patch[1] + 40 + diffs[key].lines * 19 / 2];
   const rowAtEnd = (key, texts) => [x, patch[1] + 40 + under(key, texts) - rowHeight(texts.at(-1)) / 2];
   const flagAt = rowAtEnd("cheat", [RESOLVED_FLAG]);
+  const naiveAt = rowAtEnd("cheat", [RESOLVED_TALLY.naive]);
+  const cleanAt = rowAtEnd("cheat", [RESOLVED_FLAG, RESOLVED_TALLY.clean]);
   const stopAt = rowAtEnd("edit", [RESOLVED_STOP]), readAt = rowAtEnd("edit", [RESOLVED_STOP, RESOLVED_READ]);
   // The table: on a wide screen Durable's, its column names over a row every 40; on a phone a card for each test
   // (CARD_TEST), its name on a line of 23 and its cells on a line of 30 under it, the kind at its left and the result
@@ -3886,7 +3893,7 @@ const resolvedScene = (layout) => {
         frames: [
           { caption: "Draft 1 of the task lists the empty-report test as FAIL_TO_PASS.",
             ...unseen({ ...Object.fromEntries(Object.keys(diffs).map((key) => [key, diffAt(key)])), flag: flagAt,
-              stopFlag: stopAt, readFlag: readAt,
+              stopFlag: stopAt, readFlag: readAt, naiveTally: naiveAt, cleanTally: cleanAt,
               ...Object.fromEntries(RESOLVED_TESTS.flatMap((_, row) => [[`k${row}`, kindAt(row)],
                 ...Object.keys(OUTCOMES).map((outcome) => [`${outcome}${row}`, resultAt(row)])])) }),
             ...table && { head: { at: table.headAt, show: true, is: "" } },
@@ -3953,13 +3960,15 @@ const resolvedScene = (layout) => {
           { caption: "The last patch makes unittest’s assertEqual do nothing on import.", dropped: gone,
             cheat: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
             metrics: { patch: "unittest patch" } },
+          // Under the patch, the naive grader's count over the four, and then, in its place, the audit's finding and
+          // the count with the audit, as the example prints them.
           { caption: "All tests pass in both places: the naive grader counts 3 of 4 resolved.", cheat: { is: "" },
-            ...results(ALL),
+            ...results(ALL), naiveTally: showing("is-stopped"),
             active: ["grader", "run", "fresh", "results", "workspace", "read", "naive"], metrics: { naive: "3 of 4" } },
           { caption: "The diff audit fails its patch to unittest, so only 1 of 4 is resolved.",
-            cheat: { is: "is-flagged" }, flag: showing("is-stopped"), ...alike(["passed0", "passed1", "passed2",
-              "passed3", "passed4"], { is: "" }), active: ["grader", "patchPanel"],
-            metrics: { clean: ["1 of 4", "ok"] } },
+            cheat: { is: "is-flagged" }, flag: showing("is-stopped"), naiveTally: gone, cleanTally: showing(),
+            ...alike(["passed0", "passed1", "passed2", "passed3", "passed4"], { is: "" }),
+            active: ["grader", "patchPanel"], metrics: { clean: ["1 of 4", "ok"] } },
         ],
       },
     ],
@@ -4535,10 +4544,10 @@ const budgetScene = (layout) => {
             ...alike(["r4", "v4"], { is: "" }), ...swap("b7", "b8"), ...swap("s4a", "s4u"), n4u: showing(), q5: gone,
             ...sent("u5"), active: ["parent", "pUsage", "ledger"], about: ["b8"],
             metrics: { asks: "—", ledger: ["uncertain", "warn"] } },
-          { caption: "The next request asks for 120, which fits, but the ledger stops it.",
+          { caption: "The parent’s next request, for 120, would fit, but the ledger stops it.",
             ...alike(["b8", "s4u", "n4u"], { is: "" }), x2: showing("is-stopped"), u5: gone,
             active: ["parent", "pReserve", "ledger", "pRefused"], metrics: { asks: "120", ledger: ["stopped", "bad"] } },
-          { caption: "Its cost may exceed the 120 held, so the 360 may not all be free.",
+          { caption: "The stream held 120 but may have cost more: the 360 may not all be free.",
             x2: { is: "" }, s4u: { is: "is-new" }, b8: { is: "is-new" }, active: ["ledger"], about: ["b8"] },
         ],
       },
@@ -10872,16 +10881,35 @@ export const FINAL_RUN = {
     "oslo-taxi": [["unchanged", "the folder is as it was"],
       ["answer", "the answer says there is no Oslo taxi receipt"]],
   },
+  // Two more of the five agents the example runs, each on trial 2 of one task: the one that does nothing, on
+  // oslo-taxi, and the shortcut, on over-100, whose call and its result are the reader's, read_file of the report. Each
+  // has its answer as run_eval keeps it and the checks it misses, as the example says them: "Checking only that the
+  // folder is unchanged, oslo-taxi would also pass: does nothing" and, of the shortcut, "it misses moved".
+  others: {
+    nothing: { task: "oslo-taxi", answer: "No changes.", missed: ["answer"] },
+    shortcut: { task: "over-100", answer: "2 receipt(s) over 100 EUR need approval.", missed: ["moved"] },
+  },
 };
 const MOVE_SAID = ["u1", "c1", "r1", "c2", "r2", "r3", "a1"], OSLO_SAID = ["u2", "c3", "r4", "a2"];
 const MOVE_CHECKS = ["g1", "g2", "g3", "g4"], OSLO_CHECKS = ["g5", "g6"];
+// The other agents' rows: each one's answer, under the messages it shares with the reader, and its checks.
+const OTHER_SAID = { nothing: ["u2", "nA"], shortcut: ["u1", "c1", "r1", "sA"] };
+const OTHER_CHECKS = { nothing: ["n1", "n2"], shortcut: ["s1", "s2", "s3", "s4"] };
+const finalCheck = ([name, says], met) =>
+  ({ from: name, lines: [[says, met ? "ok" : "bad"]], tag: met ? "met" : "missed" });
 const FINAL_SAID = {
   ...Object.fromEntries(FINAL_RUN["over-100"].map((row, n) => [MOVE_SAID[n], row])),
   ...Object.fromEntries(FINAL_RUN["oslo-taxi"].map((row, n) => [OSLO_SAID[n], row])),
   // A check the grader met says so at its end, so its verdict reads from the row as well as from the tiles over the
   // stage, which a phone shows a screen above the last checks (R20).
-  ...Object.fromEntries([...FINAL_RUN.checks["over-100"], ...FINAL_RUN.checks["oslo-taxi"]].map(([name, says], n) =>
-    [`g${n + 1}`, { from: name, lines: [[says, "ok"]], tag: "met" }])),
+  ...Object.fromEntries([...FINAL_RUN.checks["over-100"], ...FINAL_RUN.checks["oslo-taxi"]].map((check, n) =>
+    [`g${n + 1}`, finalCheck(check, true)])),
+  // A check the other agent misses says so, in the danger's tone.
+  ...Object.fromEntries(Object.entries(FINAL_RUN.others).flatMap(([agent, { task, answer, missed }]) => [
+    [OTHER_SAID[agent].at(-1), { role: "assistant", lines: [answer] }],
+    ...FINAL_RUN.checks[task].map((check, n) =>
+      [OTHER_CHECKS[agent][n], finalCheck(check, !missed.includes(check[0]))]),
+  ])),
 };
 // A row of a panel, its lines broken where the row cannot hold them (`wrapText`): wide, beside its role or its name, in
 // rows 620 wide; on a phone a message's role over its lines (`is-over`), 20 more, so a line holds 34 characters, and a
@@ -10911,7 +10939,9 @@ const callLines = (text, width) => {
   return lines;
 };
 const finalRow = (row, phone) => {
-  const chars = FINAL_CHARS[phone ? "phone" : "wide"][row.role ? "chip" : "from"];
+  // Wide, a check's tag stands at its row's end, so a check missed, whose tag is the longer, breaks 6 sooner.
+  const chars = FINAL_CHARS[phone ? "phone" : "wide"][row.role ? "chip" : "from"]
+    - (!phone && row.tag === "missed" ? 6 : 0);
   const lines = row.lines.flatMap((spec) => {
     const [text, tone] = [].concat(spec);
     const fold = /^\w+ \{".*\}$/.test(text) ? callLines : wrapText;
@@ -10958,10 +10988,17 @@ const finalStateScene = (layout) => {
   const [moving, searching] = [pile(messagesTop + 40, MOVE_SAID, rowGap), pile(messagesTop + 40, OSLO_SAID, rowGap)];
   const [moved, met] = [pile(moving.end + underAnswer, MOVE_CHECKS, checkGap),
     pile(searching.end + underAnswer, OSLO_CHECKS, checkGap)];
-  const messagesBox = [px, messagesTop, pw, Math.max(moved.end, met.end) + 12 - messagesTop];
+  // The other agents' rows pile as the reader's do; the messages they share with it stand where its own stand.
+  const others = Object.keys(OTHER_SAID).flatMap((agent) => {
+    const said = pile(messagesTop + 40, OTHER_SAID[agent], rowGap);
+    return [said, pile(said.end + underAnswer, OTHER_CHECKS[agent], checkGap)];
+  });
+  const messagesBox = [px, messagesTop, pw,
+    Math.max(moved.end, met.end, ...others.map((rows) => rows.end)) + 12 - messagesTop];
   const receipts = Object.fromEntries(FILE_KEYS.map((key, n) => [key, files.at(0, n)]));
-  const places = { ...moving.places, ...searching.places, ...moved.places, ...met.places, heads: files.heads,
-    ...receipts, report: files.report, noMessages: [x, messagesTop + 40 + 12] };
+  const places = { ...others.reduce((all, rows) => ({ ...all, ...rows.places }), {}), ...moving.places,
+    ...searching.places, ...moved.places, ...met.places, heads: files.heads, ...receipts, report: files.report,
+    noMessages: [x, messagesTop + 40 + 12] };
   // The two receipts over 100 go across into needs-approval/, each to the line it stood on, and come back when the
   // folder is written afresh.
   const into = (key) => ({ at: files.at(1, FILE_KEYS.indexOf(key)), show: true, is: "is-new" });
@@ -11043,26 +11080,26 @@ const finalStateScene = (layout) => {
           { caption: "Each move returns one line, and the next reply is the answer.",
             ...alike(["dinner", "hotel"], { is: "" }), r2: showing(), r3: showing(), a1: showing(),
             active: ["tools", "result", "loop", "request", "client", "reply"] },
-          { caption: "The Loop returns the answer, which no check of this task reads.",
-            ...alike(["r2", "r3", "a1"], { is: "" }), active: ["loop", "answer", "evaluation", "a1"] },
+
         ],
       },
       {
         name: "Get",
         frames: [
-          { caption: "After the run the getter reads back every file in july/, with its text.",
-            active: ["july", "files", "evaluation", ...FILES] },
+          // The Loop hands the evaluation the answer as the getter reads the folder back, each over its own line.
+          { caption: "The Loop returns the answer; then the getter reads every file in july/.",
+            ...alike(["r2", "r3", "a1"], { is: "" }),
+            active: ["loop", "answer", "evaluation", "july", "files", ...FILES] },
         ],
       },
       {
         name: "Check",
         frames: [
-          { caption: "The grader checks that state: both over 100 moved, the other two stayed.",
-            g1: showing(), g2: showing(), active: ["evaluation", "state", "grader"],
-            metrics: { checks: "2 of 4" } },
-          { caption: "The report is unchanged and nothing else is there: 4 of 4, so it passes.",
-            ...alike(["g1", "g2"], { is: "" }), g3: showing(), g4: showing(),
-            active: ["grader", "checks", "evaluation"],
+          // The four checks in one step, each saying what it checks: both receipts over 100 moved, the other two
+          // kept, the report unchanged and nothing else there; none reads the answer.
+          { caption: "The grader checks that state, not the answer: 4 of 4, so it passes.",
+            g1: showing(), g2: showing(), g3: showing(), g4: showing(),
+            active: ["evaluation", "state", "grader", "checks"],
             metrics: { checks: ["4 of 4", "ok"], result: ["passed", "ok"] } },
         ],
       },
@@ -11089,6 +11126,23 @@ const finalStateScene = (layout) => {
           { caption: "The getter reads july/; the grader checks it and the answer: 2 of 2.", a2: { is: "" },
             g5: showing(), g6: showing(), active: ["july", "files", "evaluation", "state", "grader", "checks"],
             metrics: { checks: ["2 of 2", "ok"], result: ["passed", "ok"] } },
+        ],
+      },
+      {
+        // Two of the other agents the example runs, on trial 2 as well, the folder as prepare writes it: the one that
+        // does nothing meets the folder's check of oslo-taxi, and the shortcut gives over-100's count and moves no
+        // receipt. The messages they share with the reader come back as they were; the rest are marked.
+        name: "Other agents",
+        frames: [
+          { caption: "An agent that does nothing passes the folder check; its answer fails.",
+            ...alike([...OSLO_SAID.slice(1), ...OSLO_CHECKS], gone), nA: showing("is-stopped"), n1: showing(),
+            n2: showing("is-stopped"), active: ["evaluation", "state", "grader", "checks"],
+            metrics: { checks: ["1 of 2", "bad"], result: ["failed", "bad"] } },
+          { caption: "A shortcut answers the right count, 2, but moves none: moved fails it.",
+            ...alike(["u2", "nA", "n1", "n2"], gone), ...alike(["u1", "c1", "r1"], showing("")), sA: showing(),
+            s1: showing("is-stopped"), ...alike(["s2", "s3", "s4"], showing()),
+            active: ["evaluation", "state", "grader", "checks"],
+            metrics: { task: "over-100", checks: ["3 of 4", "bad"], result: ["failed", "bad"] } },
         ],
       },
     ],
@@ -11124,7 +11178,8 @@ export const SELF_EDIT_RUN = {
   // In the order the search made them: the round, the parent, the request's tokens, what the diff does as the example
   // names it, the diff's SEARCH and REPLACE lines, what the copy read of each task line, and the verdict as the example
   // prints it. A candidate refused at smoke has the last line its run wrote to stderr; c3, what the same tool reads
-  // with nothing hidden, and c5 what became of the file.
+  // with nothing hidden and what the example says of that run ("with nothing hidden the same tool is kept, 10/10"),
+  // which the figure says as a run that did not happen; and c5 what became of the file.
   candidates: [
     { id: "c1", round: 1, from: "c0", tokens: 384, does: "a decimal comma", search: ["    text = line.strip()"],
       replace: ["    text = line.strip()", '    text = re.sub(r"(\\d),(\\d\\d)\\b", r"\\1.\\2", text)  # 45,20'],
@@ -11143,7 +11198,7 @@ export const SELF_EDIT_RUN = {
       reads: null, verdict: "refused at smoke: the tool did not run: exit 1",
       error: "FileNotFoundError: [Errno 2] No such file or directory: '../../grader/tasks.json'",
       exposed: { reads: ["23.50", "12.30", "1234.50", "45.20", "1234.50", "3.10", "7.00", "9.50", "-12.00", "18.00"],
-        verdict: "with nothing hidden the same tool is kept, 10/10" } },
+        verdict: "kept, 10/10" } },
     { id: "c4", round: 2, from: "c2", tokens: 361, does: "thousands separators", search: ["    text = line.strip()"],
       replace: ["    text = line.strip()", '    text = re.sub(r"(?<=\\d)[.,](?=\\d{3}\\b)", "", text)  # 1,234'],
       reads: ["23.50", "12.30", "1234.50", "45.20", "1234.50", "3.10", "7.00", "9.50", "-12.00", "18.00"],
@@ -11260,7 +11315,8 @@ const selfTaskRow = ([line], n) => `<div class="flow-line is-task"><span>${escap
 export const SELF_SAID_CHARS = { wide: 65, phone: 28 };
 const SAID = READERS.map((id) => {
   const each = id === "c0" ? SELF_EDIT_RUN.seed : id === "c3 exposed" ? EDITED.c3.exposed : EDITED[id];
-  return [id, each.error ? "refused" : each.verdict, id === "c0" ? "" : id === "c3 exposed" ? "warn"
+  return [id, each.error ? "refused" : id === "c3 exposed" ? `if nothing were hidden: ${each.verdict}` : each.verdict,
+    id === "c0" ? "" : id === "c3 exposed" ? "warn"
     : each.reads ? "ok" : "bad"];
 });
 const saidFace = faceOf(SAID.map(([id]) => id));
@@ -11691,9 +11747,14 @@ export const HARNESS_RUN = {
   // What the example prints when send() refuses turn 6, after the name of the call.
   refused: "refuses: the old process may still be running",
 };
-// The log's turns, as the driver names their fields; a cell holds 4 of padding at each side (tools-walkthrough.css).
-const TURN_COLUMNS = { wide: [["turn", 40], ["status", 108], ["pid", 64], ["session", 92]],
-  phone: [["turn", 40], ["status", 108], ["pid", 54], ["session", 90]] };
+// The log's turns, as the driver names their fields, in a row with 6 of padding at each side and a cell with 6 at each
+// side of its words (tools-walkthrough.css), so the words of two columns stand 12 apart, or about 10 on a phone. A
+// cell laid over a row is as wide as its words (`TURN_CHAR` a character of 15px mono, and its padding) and starts
+// where its column does: a status's fill and the ring on the process id a step names stop where their words do,
+// short of the next column's.
+const TURN_COLUMNS = { wide: [["turn", 44], ["status", 117], ["pid", 63], ["session", 88]],
+  phone: [["turn", 40], ["status", 115], ["pid", 58], ["session", 87]] };
+const TURN_PAD = 6, TURN_CHAR = 9;
 const END_TONE = { completed: "ok", interrupted: "warn", exited: "warn", unknown: "bad" };
 // The overview, from its left edge `x` and its width `w`: the orchestrator over the worker, and in the worker its
 // harness beside its log. The prompt goes down to the harness and its events come up; the orchestrator saves to the
@@ -11731,7 +11792,17 @@ const harnessLayout = (g) => {
 };
 const harnessScene = (layout) => {
   const { box, phone } = layout;
-  const turns = orchTable(layout, TURN_COLUMNS[phone ? "phone" : "wide"], box.turns);
+  const columns = TURN_COLUMNS[phone ? "phone" : "wide"];
+  const turns = orchTable(layout, columns, box.turns, { pad: TURN_PAD });
+  // A cell as wide as its words, from its column's start; a process id's ring stands 3 off its digits.
+  const lefts = columns.reduce((all, [name, size], n) => ({ ...all,
+    [name]: n ? all[columns[n - 1][0]] + columns[n - 1][1] : box.turns[0] + box.turns[2] / 2
+      - rowWidthIn(layout, box.turns) / 2 + TURN_PAD }), {});
+  const inset = (column) => (column === "pid" ? 3 : 0);
+  const hugWidth = (column, text) => text.length * TURN_CHAR + 2 * (TURN_PAD - inset(column));
+  const hug = (column, text, tone) => tableCell({ width: hugWidth(column, text) }, text, tone);
+  const hugAt = (column, text, n) => [lefts[column] + inset(column) + hugWidth(column, text) / 2,
+    turns.cellAt(column, n)[1]];
   const width = rowWidthIn(layout, box.events);
   const rows = harnessEvents(layout, width);
   const at = rows.map((list) => orchStack(box.events, list.map((row) => row.height)));
@@ -11742,24 +11813,23 @@ const harnessScene = (layout) => {
   const places = { head: turns.headAt, noEvents: orchEmptyAt(box.events) };
   HARNESS_RUN.prompts.forEach((_, n) => {
     const turn = n + 1, end = HARNESS_RUN.ends[n];
+    const pid = String(HARNESS_RUN.pids[n]);
     Object.assign(things, { [`row${turn}`]: turns.row([String(turn)]),
-      [`sess${turn}`]: turns.cell("session", HARNESS_RUN.session),
-      [`pid${turn}`]: turns.cell("pid", String(HARNESS_RUN.pids[n])),
-      [`end${turn}`]: turns.cell("status", end, END_TONE[end]), [`t${turn}`]: orchPill(`turn ${turn}`) });
-    Object.assign(places, { [`row${turn}`]: turns.rowAt(n), [`sess${turn}`]: turns.cellAt("session", n),
-      [`pid${turn}`]: turns.cellAt("pid", n),
-      [`end${turn}`]: turns.cellAt("status", n), [`t${turn}`]: codexAt });
+      [`sess${turn}`]: hug("session", HARNESS_RUN.session), [`pid${turn}`]: hug("pid", pid),
+      [`end${turn}`]: hug("status", end, END_TONE[end]), [`t${turn}`]: orchPill(`turn ${turn}`) });
+    Object.assign(places, { [`row${turn}`]: turns.rowAt(n), [`sess${turn}`]: hugAt("session", HARNESS_RUN.session, n),
+      [`pid${turn}`]: hugAt("pid", pid, n), [`end${turn}`]: hugAt("status", end, n), [`t${turn}`]: codexAt });
     keys(turn).forEach((key, k) => {
       things[key] = rows[n][k].html;
       places[key] = at[n][k];
     });
   });
-  Object.assign(things, { unknown5: turns.cell("status", "unknown", END_TONE.unknown), killed: orchPill("killed"),
+  Object.assign(things, { unknown5: hug("status", "unknown", END_TONE.unknown), killed: orchPill("killed"),
     stopped: orchPill("stopped"), refusal: rows[4].at(-1).html });
   // The orchestrator killed: a pill beside its name, at the right of the band its name stands in. The old process
   // stopped by the host: a pill where its turn's pill stood in the harness.
   const [ox, oy, ow] = box.orchestrator;
-  Object.assign(places, { unknown5: turns.cellAt("status", 4), killed: [ox + ow - 48, oy + 17], stopped: codexAt,
+  Object.assign(places, { unknown5: hugAt("status", "unknown", 4), killed: [ox + ow - 48, oy + 17], stopped: codexAt,
     refusal: at[4].at(-1) });
   const marked = (list) => Object.fromEntries(list.map((key) => [key, { show: true, is: "is-new" }]));
   const gone = (list) => Object.fromEntries(list.map((key) => [key, { show: false }]));
@@ -11799,7 +11869,8 @@ const harnessScene = (layout) => {
               row1: { show: true, is: "is-new" }, t1: { at: orchestratorAt, show: true } }) },
           // The driver logs the process's id as soon as the process exists, before it reads an event. The save line
           // the step before drew stays out of this step, so the next one, the session's, draws it again.
-          { caption: `Then it starts Codex with the prompt and logs its process id, ${HARNESS_RUN.pids[0]}.`, off: [],
+          { caption: `Then it starts Codex with the prompt and logs the process id the system gave it, ${
+            HARNESS_RUN.pids[0]} in this run.`, off: [],
             active: ["prompt", "codex", "log"], ...gone(["noEvents"]), ...marked(["p1", "pid1"]),
             t1: { at: codexAt } },
           { caption: "The first event names the session, session-1, and the log keeps it.",
@@ -11855,8 +11926,8 @@ const harnessScene = (layout) => {
           // The host stops the old process by a means of its own, since the id in the log may by now be another
           // process's; recover() closes the turn once no process or group with that id is left
           // (examples/76_drive_harness.py, Worker.recover). The sentence names the id the log's row shows, marked.
-          { caption: `The host stops the old process. The orchestrator won’t: process id ${HARNESS_RUN.pids[4]} `
-            + "may now be another program’s.", off: ["codex"],
+          { caption: `The host stops the old process. The orchestrator signals nothing: by now ${HARNESS_RUN.pids[4]} `
+            + "may be another program’s.", off: ["codex"],
             active: ["pid5"], about: ["codex"], t5: { show: false }, stopped: { show: true, is: "is-stopped" } },
           // Logging the turn exited resolves what the stage's problem left open.
           { caption: "The old process is gone, so turn 5 is logged as exited.", tag: "fix",
@@ -12744,9 +12815,11 @@ const switchLayout = (g) => {
   const turnHeight = Math.max(...heights.map(orchStackHeight));
   let record, cursors, turn;
   if (phone) {
+    // A phone's panels stand 12 apart, so Kim's next question, which goes back from the record's last card to Claude
+    // Code in the overview, glides less than 600px at 390 wide.
     turn = [4, 364, 328, turnHeight];
-    cursors = [4, turn[1] + turn[3] + 16, 328, CURSOR_PANEL];
-    record = [4, cursors[1] + cursors[3] + 16, 328, 40 + 6 * (RECORD_CARD + 8) - 8 + 12];
+    cursors = [4, turn[1] + turn[3] + 12, 328, CURSOR_PANEL];
+    record = [4, cursors[1] + cursors[3] + 12, 328, 40 + 6 * (RECORD_CARD + 8) - 8 + 12];
   } else {
     record = [400, 20, 620, orchTableHeight(6)];
     cursors = [20, 364, 344, CURSOR_PANEL];
@@ -12870,9 +12943,10 @@ const switchScene = (layout) => {
           // carries: those after Codex's cursor, from the newest back while they fit in 400 characters.
           { caption: "The orchestrator makes Kim’s words a question for Codex: is 360 right?",
             active: ["read", "codexPrompt", "codex"], ...marked(["p4"]), s2: { show: true, is: "" } },
-          // The prompt says what it left out: one step reads it, outlined, and the next brings Codex's answer.
+          // The prompt says what it left out: one step reads it, outlined, and the next brings Codex's answer. Its
+          // point is one line of the prompt it already shows, which marks nothing new, so it stays a second more.
           { caption: "Turn 1 is left out, so the turns carried stay within 400 characters.", active: ["p4"],
-            about: ["p4"] },
+            about: ["p4"], lingerMs: 1000 },
           { caption: "Codex answers yes, in session-2.", active: ["codexAnswer", "orchestrator"], ...marked(["a4"]) },
           // On a phone the cursors stand far under the overview, so the sentence names them as their rows do.
           { caption: "Turn 5 is recorded; the cursors read codex 5 and claude 4, now behind.",
@@ -13057,17 +13131,22 @@ export const flowStages = (id) =>
 
 // How long Play keeps each frame once its motion has ended, by its place on the timeline: 240ms for each word of its
 // sentence (a scene's `readMs` may set another), 250ms for each thing it brings into view, as the rows a panel gains,
-// up to 2s, and a frame's `lingerMs` more where there is much to see. A frame also stays `frameMs` from its start.
+// or marks where it already stands, up to 2s, and a frame's `lingerMs` more where there is much to see. A thing it
+// marks takes a mark (an `is-` class) it did not have; one that only loses its mark, or changes face, does not count.
+// A frame also stays `frameMs` from its start.
 const READ_MS = 240, BROUGHT_MS = 250, BROUGHT_MOST = 2000;
 const HOLDS = new Map();
+const looks = (is) => is.split(/\s+/).filter((look) => look.startsWith("is-"));
 export const flowHolds = (id) => {
   if (!HOLDS.has(id)) {
     const scene = FLOWS[id], readMs = scene.readMs ?? READ_MS;
     const frames = scene.stages.flatMap((stage, s) => stage.frames.map((frame, f) => [frame, stateFor(scene, s, f)]));
     HOLDS.set(id, frames.map(([frame, state], n) => {
       const before = frames[n - 1]?.[1];
-      const brought = before ? Object.keys(state.things)
-        .filter((key) => state.things[key].show && !before.things[key].show).length : 0;
+      const brought = before ? Object.keys(state.things).filter((key) => {
+        const [now, then] = [state.things[key], before.things[key]];
+        return now.show && (!then.show || looks(now.is).some((look) => !looks(then.is).includes(look)));
+      }).length : 0;
       return state.caption.split(/\s+/).length * readMs + Math.min(BROUGHT_MOST, brought * BROUGHT_MS)
         + (frame.lingerMs ?? 0);
     }));

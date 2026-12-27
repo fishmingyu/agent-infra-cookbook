@@ -131,7 +131,11 @@ test("the figure's rows are the example's run: each candidate's diff, its reads,
   assert.doesNotMatch(`${made.label}\n${made.code}`, /\bc[2-9]\b/);
   // What the example says of the two cheats: c3 read with nothing hidden, and the file c5 tried to empty.
   const after = (id) => printed[printed.findIndex((line) => line.startsWith(`  ${id} `)) + 1].trim().split("; ").at(-1);
-  assert.equal(byId.c3.exposed.verdict, after("c3"));
+  // The figure says c3's unhidden run as one that did not happen, "if nothing were hidden: kept, 10/10", in the past
+  // conditional the step's sentence uses; the verdict is the example's.
+  assert.equal(`with nothing hidden the same tool is ${byId.c3.exposed.verdict}`, after("c3"));
+  assert.match(flowMarkup("self-edit"), /if nothing were hidden: kept, 10\/10/);
+  assert.doesNotMatch(flowMarkup("self-edit"), /the same tool is kept/);
   assert.deepEqual(byId.c3.exposed.reads, reads("c3"));
   assert.equal(byId.c5.file, after("c5"));
   // Each round's spending, the archive and the best version with its line back to the seed.
@@ -195,6 +199,10 @@ test("a candidate plays in two steps, its request and diff and then its run, and
   assert.ok(exposed.caption.startsWith("If nothing were hidden") && exposed.tag === "whatif", exposed.caption);
   for (const n of SELF_EDIT_RUN.tasks.keys()) assert.match(exposed.things[`t${n}`].is, /\bis-exposed\b/);
   assert.deepEqual(frames.filter((state) => state.tag).map((state) => state.caption), [exposed.caption]);
+  // Play holds it for its words and for the lines it marks where they stand, 250ms each up to 2s (flowHolds), as long
+  // as a step that brings ten lines into view: the lines it would read are its point, though none is new.
+  const at = frames.indexOf(exposed);
+  assert.equal(flowTimeline("self-edit").holds[at], exposed.caption.split(/\s+/).length * 240 + 2000);
   // The lineage names a refusal in words, never the stage the code calls smoke.
   assert.doesNotMatch(flowMarkup("self-edit"), /\bsmoke\b/);
   // The exam: m1 ties c4 on the 10 task lines, and the 12 held-out lines tell them apart.

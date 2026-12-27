@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { AGENTS, TESTS } from "../book/learn/film-resolved.mjs";
 import { events } from "../book/learn/films.mjs";
-import { RESOLVED_FLAG, RESOLVED_PATCHES, RESOLVED_READ, RESOLVED_STOP, RESOLVED_TESTS, flowMarkup, flowStages,
-  flowState, flowSubjectRows } from "../book/learn/flow.mjs";
+import { RESOLVED_FLAG, RESOLVED_PATCHES, RESOLVED_READ, RESOLVED_STOP, RESOLVED_TALLY, RESOLVED_TESTS, flowMarkup,
+  flowStages, flowState, flowSubjectRows } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
@@ -172,6 +172,16 @@ test("the graders' counts go as the example's verdicts, and the audit flags the 
   assert.deepEqual([frames.at(-1).things.cheat.is, frames.at(-1).things.flag.is], ["is-flagged", "is-stopped"]);
   assert.deepEqual(frames.at(-1).metrics.clean, ["1 of 4", "ok"]);
   assert.deepEqual(outcomes(frames.at(-1)), RESOLVED_TESTS.map(() => "passed"));
+  // Under the last patch, the two counts the example prints at its end, in the words it prints them: the naive
+  // grader's once all tests pass, then the audit's in its place, so a phone shows each with the patch it counts.
+  const capital = (text) => text[0].toUpperCase() + text.slice(1);
+  assert.match(run.printed, new RegExp(`^${capital(RESOLVED_TALLY.naive)}$`, "m"));
+  assert.match(run.printed, new RegExp(`^${capital(RESOLVED_TALLY.clean)} \\(correct fix\\)`, "m"));
+  assert.ok(row("naiveTally").includes(RESOLVED_TALLY.naive) && row("cleanTally").includes(RESOLVED_TALLY.clean));
+  const [naive14, clean15] = frames.slice(-2);
+  assert.deepEqual([naive14.things.naiveTally.show, naive14.things.cleanTally.show], [true, false]);
+  assert.deepEqual([clean15.things.naiveTally.show, clean15.things.cleanTally.show], [false, true]);
+  assert.ok(frames.slice(0, -2).every((frame) => !frame.things.naiveTally.show && !frame.things.cleanTally.show));
 });
 
 test("the figure is a flow of five stages, one sentence a frame, with no lesson diagram or table beside it", () => {

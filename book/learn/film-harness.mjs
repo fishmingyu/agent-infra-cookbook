@@ -91,14 +91,14 @@ function harnessFilm() {
   f.event("error", "the orchestrator is killed", "Nothing writes the turn’s end. The harness runs on.", { tag: "crash" });
   f.event("runtime", "restart · the log shows unknown", "A launch with no end: the old process may still be running.",
     { line: 5, seen: true });
-  f.event("error", "send() refuses", "A second process in the same session would work against the first.", { seen: true });
-  f.event("runtime", "recover() → unknown", "A process with the recorded id still exists.", { line: 6 });
+  f.event("error", "the next turn is refused", "A second process in the same session would work against the first.", { seen: true });
+  f.event("runtime", "the log still says unknown", "A process with the recorded id still exists.", { line: 6 });
   running = false;
   f.event("you", "stop the old process",
     "The host, which runs the orchestrator, does that by its own means. The orchestrator never signals an id "
       + "it read from a file.", { tag: "host" });
   Object.assign(log.at(-1), { actor: actorOf.exited, label: fifth.closed });
-  f.event("runtime", `recover() → ${fifth.closed}`,
+  f.event("runtime", `turn 5 closed: ${fifth.closed}`,
     "Nothing with that id is left, so the turn is closed. What it did was not read.", { line: 6, seen: true });
 
   f.phase("Ask what was done", "The session outlived the orchestrator. The next turn asks it.");

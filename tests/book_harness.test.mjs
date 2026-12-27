@@ -35,8 +35,12 @@ test("each turn ends in the film as the example prints it, and the log ends with
   });
   const unknown = run.events.find((event) => event.label === "restart · the log shows unknown");
   assert.equal(unknown.bars.log.at(-1).label, "unknown");
-  assert.ok(labels.indexOf("send() refuses") < labels.indexOf("recover() → unknown"));
-  assert.ok(labels.indexOf("recover() → unknown") < labels.indexOf("recover() → exited"));
+  // The refusal and the two looks at the log are said in the page's words, never by a call the page does not
+  // introduce: the next turn refused, the log still unknown, then turn 5 closed once the old process is gone.
+  const [refused, still, closed] = ["the next turn is refused", "the log still says unknown", "turn 5 closed: exited"]
+    .map((label) => labels.indexOf(label));
+  assert.ok(refused > 0 && refused < still && still < closed, labels.join("\n"));
+  assert.ok(labels.every((label) => !/\b(send|recover)\(\)/.test(label)), labels.join("\n"));
   const end = run.events.at(-1).bars.log.map((segment) => segment.label).join(", ");
   assert.ok(pinned.includes(`'turns in the log: ${end}'`), end);
   // Six processes, one for each turn.
