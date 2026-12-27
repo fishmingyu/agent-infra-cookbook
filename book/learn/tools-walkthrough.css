@@ -90,6 +90,10 @@
    stage, and a new process that takes its place is drawn in the same outline under its own name. */
 .flow-part.is-frame.is-down { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .flow-part.is-gone, .flow-lines path.is-gone { opacity: 0; }
+/* Panels that share a place (flow.mjs `shares`) trade it in turn: the one that leaves fades over the first half of
+   `fade` and the one that comes over the second, so their names never stand over each other. */
+.flow-part[data-shared] { transition: opacity calc(var(--motion-fade) / 2) ease-out; }
+.flow-part[data-shared]:not(.is-gone) { transition-delay: calc(var(--motion-fade) / 2); }
 /* The numbers a reader compares from step to step. Each has a box of its own width, so a change moves nothing. */
 .flow-metrics {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; padding: 14px 20px 0;
@@ -370,6 +374,8 @@
   transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
 }
 .flow-thing.is-shown { opacity: 1; }
+/* A row of a panel that shares its place with another (flow.mjs `shares`) is hidden with its panel. */
+.flow-thing.is-gone, .flow-thing.is-shown.is-gone { opacity: 0; }
 .flow-card {
   display: grid; gap: 4px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--surface);
