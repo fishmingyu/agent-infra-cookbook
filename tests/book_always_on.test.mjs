@@ -261,7 +261,7 @@ test("the lesson stands after Steering on the course, on the App, with a film, f
     "The agent files Rail Nord and answers: Filed 1 receipt.",
     "At 10:00 the next tick is due, a schedule event again.",
     "Turn 4 stores its notice in the same Session, after turn 3.",
-    "Nothing new since the last check: four turns, one at a time.",
+    "Turn 4 answers: Nothing new since the last check.",
   ]);
   for (const caption of captions) {
     assert.ok(caption.length <= 72, caption);

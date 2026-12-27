@@ -359,7 +359,7 @@ test("on a phone the coding figures and Plans & Verification's steps open with f
     testloop: "The first request carries the task: fix report_export.py, run the tests.",
     commands: "The model asks run_command to run the report’s tests.",
     checkpoints: "Ada’s message arrives; the app opens checkpoint 1, with it as the label.",
-    "plan-steps": "The app’s plan: three steps, all pending; compare needs a and b." };
+    "plan-steps": "The app’s plan: three steps, all pending; compare needs steps a and b." };
   // How tall each stands (tools-walkthrough.css): a line of the file 18, a message or a field 30 for its role or name
   // and 18 a line, a step's card 66.
   const heightOf = (row) => {

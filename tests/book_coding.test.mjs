@@ -177,7 +177,7 @@ test("Edit, Test, Fix lands the tests' real failure in Context, then their pass,
   assert.equal(reading.caption, "As in Workspace Tools, it finds def total and reads lines 4 and 5.");
   assert.ok(reading.things.readCall.show && reading.active.includes("f4") && reading.active.includes("f5"));
   const edited = frames("testloop").find((state) => state.things.edited.show);
-  assert.equal(edited.caption, "As there, one edit is refused; the next makes line 5 add every expense.");
+  assert.equal(edited.caption, "As there, it names text that occurs once: line 5 now adds every expense.");
   assert.ok(JSON.parse(made[3][1]).old_text === "expenses[1:]" && /occurs 2 times/.test(made[3][2]));
   assert.ok(edited.things.fixed.show && !edited.things.f5.show);
   assert.equal(read("examples/50_workspace.py").match(/^TEST_COMMAND = "([^"]+)"/m)[1], TEST_COMMAND);

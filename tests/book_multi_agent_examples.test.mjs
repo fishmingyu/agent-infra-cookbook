@@ -648,7 +648,7 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
   const { aPending, comparePending, bVerified } = all[reset].things;
   assert.ok(aPending.is === "is-new" && comparePending.show && comparePending.is === "" && bVerified.show);
   assert.ok(["a", "compare"].every((row) => all[reset].active.includes(row)));
-  assert.equal(all[reset].caption, "revise_step a asks for a fresh export: a is reset, and so is compare.");
+  assert.equal(all[reset].caption, "revise_step a asks for a fresh export: step a and compare are reset.");
   assert.match(printed, /^revisions: 1$/m);
   // The comparison is refused, and runs nothing, while a is not verified.
   const refused = all[appears("result2")];

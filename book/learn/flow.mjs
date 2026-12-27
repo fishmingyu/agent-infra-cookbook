@@ -1740,9 +1740,8 @@ const steeringScene = (layout) => {
         frames: [
           // enqueue saves the first input queued, in the mode an input takes unless it asks for another. A follow-up
           // is selected only when no run is in progress (InputJournal._select's idle phase), and none is: the journal
-          // selects it, and it is saved in the Session. The example stops and reopens the journal, which finds it
-          // there and marks it delivered (InputJournal._reconcile), and request 1 sends it. Each input goes from
-          // selected to delivered so, once the journal next finds it saved: the steering and the follow-up too.
+          // selects it, and it is saved in the Session. Each input goes from selected to delivered once the journal
+          // next finds it saved: root when the example reopens the journal, the steering and the follow-up later.
           { caption: "You type “Read both sources”: saved as root, a follow-up by default.",
             ...startHidden({ j1: journal.rowAt(1), j2: journal.rowAt(2), queued1: state(1), selected1: state(1),
               done1: state(1), queued2: state(2), selected2: state(2), done2: state(2), selected0: state(0),
@@ -1750,10 +1749,16 @@ const steeringScene = (layout) => {
             ...journal.head && { head: { at: journal.headAt, show: true } },
             j0: { at: journal.rowAt(0), show: true }, queued0: { at: state(0), show: true },
             active: ["app", "queue", "journal", "detailJournal"], about: ["j0"], metrics: { queued: "1" } },
-          { caption: "Follow-ups wait only for a run in progress; none is, so it is selected.",
+          { caption: "A follow-up waits only while a run is in progress; none is: selected.",
             queued0: { show: false }, selected0: { show: true, is: "is-new" }, c0: { show: true, is: "is-new" },
             active: takes, metrics: { queued: "0" } },
+          // The example closes the run's stream here and opens the journal again from its file, as after a restart;
+          // reopened, the journal finds root in the Session and marks it delivered (InputJournal._reconcile), and
+          // request 1 sends it. In a run that goes on, an input is so marked at the journal's next selection (R23-C1).
+          { caption: "The example stops here and reopens its journal, as after a restart.",
+            j0: { is: "is-new" }, selected0: { is: "" }, c0: { is: "" }, active: ["journal", "detailJournal"] },
           { caption: "The journal finds it saved, so it is delivered: request 1 sends it.", selected0: { show: false },
+            j0: { is: "" },
             done0: { show: true, is: "is-new" }, c0: { is: "" }, active: sends(STEERING_RUN.sent[0]),
             metrics: { requests: "1" } },
         ],
@@ -2029,7 +2034,7 @@ const alwaysOnScene = (layout) => {
           { caption: "Turn 4 stores its notice in the same Session, after turn 3.", ...gone("e3", ...turnOf(2)),
             noEvents: { show: true }, f2: { show: true, is: "" }, ...shown("t3s0"), active: stores,
             metrics: { turn: "turn 4" } },
-          { caption: "Nothing new since the last check: four turns, one at a time.", ...settled("t3s0"),
+          { caption: "Turn 4 answers: Nothing new since the last check.", ...settled("t3s0"),
             ...shown("t3s1"), active: answers, metrics: { turn: "none" } },
         ],
       },
@@ -3073,7 +3078,7 @@ const codingFigures = (g) => {
         name: "Change one line",
         frames: [
           // The refused edit and the one that lands in one frame, the second's call and result in Context.
-          { caption: "As there, one edit is refused; the next makes line 5 add every expense.",
+          { caption: "As there, it names text that occurs once: line 5 now adds every expense.",
             active: ["loop", "call", "tools", "write", "files", "detailFiles", "result", "add", "context",
               "detailContext"], readCall: gone, readBack: gone, edit2: showing(), edited: showing(), f5: gone,
             fixed: showing() },
@@ -5547,7 +5552,7 @@ const planStepsScene = (layout) => {
       {
         name: "Run the reads",
         frames: [
-          { caption: "The app’s plan: three steps, all pending; compare needs a and b.", ...startHidden(places),
+          { caption: "The app’s plan: three steps, all pending; compare needs steps a and b.", ...startHidden(places),
             ...callsIn.head && { callHead: { at: callsIn.headAt, show: true } },
             ...stepsIn.head && { stepHead: { at: stepsIn.headAt, show: true } },
             noCalls: { at: callsIn.emptyAt, show: true },
@@ -5566,7 +5571,7 @@ const planStepsScene = (layout) => {
         name: "Refused",
         tag: "problem",
         frames: [
-          { caption: "The model calls run_step compare, though a is not verified.", ...step(2, []) },
+          { caption: "The model calls run_step compare, though step a is not verified.", ...step(2, []) },
           { caption: "The Plan refuses it before compare runs: dependencies are not verified.", ...result(2) },
         ],
       },
@@ -5575,15 +5580,15 @@ const planStepsScene = (layout) => {
         tag: "fix",
         frames: [
           // Both rows it resets light; only a's state changes, since compare, refused, was pending already.
-          { caption: "revise_step a asks for a fresh export: a is reset, and so is compare.",
+          { caption: "revise_step a asks for a fresh export: step a and compare are reset.",
             aFailed: { show: false }, ...step(3, ["aPending"]), active: [...calling, "a", "compare"] },
-          { caption: "The result names a and compare, which needs a; b stays verified.", ...result(3) },
+          { caption: "The result names step a and compare; step b stays verified.", ...result(3) },
         ],
       },
       {
         name: "Compare",
         frames: [
-          { caption: "run_step a again: the fresh export reaches 2026-09-30; a is verified.",
+          { caption: "run_step a again: the export now reaches 2026-09-30; step a is verified.",
             aPending: { show: false }, ...step(4, ["aVerified"]) },
           { caption: "Its result is verified now, with the same total as B: 18,240.", ...result(4) },
           { caption: "Both reads are verified, so run_step compare runs: the totals agree.",

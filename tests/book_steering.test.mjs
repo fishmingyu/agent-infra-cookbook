@@ -164,7 +164,10 @@ test("each frame of the figure says what it shows in one plain sentence", () => 
     // say a follow-up waits only for a run in progress, and that delivered means the journal found it saved, as each
     // input's state goes (R22-C1).
     "You type “Read both sources”: saved as root, a follow-up by default.",
-    "Follow-ups wait only for a run in progress; none is, so it is selected.",
+    "A follow-up waits only while a run is in progress; none is: selected.",
+    // The example stops and reopens its journal before request 1, which is when root is found and delivered; the
+    // figure says so, since a run that goes on marks an input at the journal's next selection (R23-C1).
+    "The example stops here and reopens its journal, as after a restart.",
     "The journal finds it saved, so it is delivered: request 1 sends it.",
     "The model calls read_a and read_b: one batch of two calls.",
     "Tools runs read_a, the first call of the batch.",
