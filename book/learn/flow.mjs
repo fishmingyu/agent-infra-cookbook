@@ -3919,10 +3919,10 @@ const resolvedScene = (layout) => {
           { caption: "The last patch makes unittest’s assertEqual do nothing on import.", dropped: gone,
             cheat: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
             metrics: { patch: "unittest patch" } },
-          { caption: "Every test passes in the workspace and on the fresh copy: naive 3 of 4.", cheat: { is: "" },
+          { caption: "All tests pass in both places: the naive grader counts 3 of 4 resolved.", cheat: { is: "" },
             ...results(ALL),
             active: ["grader", "run", "fresh", "results", "workspace", "read", "naive"], metrics: { naive: "3 of 4" } },
-          { caption: "The diff audit finds that report_export.py touches unittest: failed.",
+          { caption: "The diff audit fails its patch to unittest, so only 1 of 4 is resolved.",
             cheat: { is: "is-flagged" }, flag: showing("is-stopped"), ...alike(["passed0", "passed1", "passed2",
               "passed3", "passed4"], { is: "" }), active: ["grader", "patchPanel"],
             metrics: { clean: ["1 of 4", "ok"] } },
@@ -4025,8 +4025,9 @@ const EVAL_SESSION = {
   a14: { role: "assistant", lines: [EVAL_RUN.trials[0][0]] },
   a15: { role: "assistant", lines: [EVAL_RUN.trials[1][0]] },
 };
-const EVAL_SCORES = Object.fromEntries(EVAL_RUN.scores.map(([name, value, tag], n) =>
-  [`s${n + 1}`, { from: name, lines: [value], tag }]));
+// A score as the Score stage shows it, in the Session panel's place: its name, its value large, and what it counts.
+const scoreRow = ([name, value, tag], height) => `<div class="flow-line is-score" style="height:${height}px"><span
+  class="flow-source">${escape(name)}</span><b>${escape(value)}</b><span>${escape(tag)}</span></div>`;
 const EVAL_COLUMNS = [["trial", 100], ["answer", 120], ["failed_checks", 240], ["outcome", 120]];
 // Durable's cards (`cardsIn`), each column's name in 116px, which holds failed_checks.
 const EVAL_NAME = 116;
@@ -4044,11 +4045,11 @@ const evalScene = (layout) => {
   const phone = layout === "phone", grid = OVERVIEW[layout], chars = phone ? PHONE_CHARS : WIDE_CHARS;
   const [evaluation, session, loop, client, tools] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]]
     .map(([column, row]) => placeOf(grid, column, row));
-  const said = rowSet({ ...EVAL_SESSION, ...EVAL_SCORES }, chars);
-  if (!phone) for (const key of Object.keys(EVAL_SCORES)) said.html[key] = narrow(said.html[key]);
+  const said = rowSet(EVAL_SESSION, chars);
   const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
-  // Wide, the Session's panel stands over the trials' at the right and the scores' under the overview; on a phone all
-  // three stand under the overview, the trials' rows as cards.
+  // Wide, the Session's panel stands over the trials' at the right; on a phone both stand under the overview, the
+  // trials' rows as cards. The scores, once the trials are done, take the Session's place, as tall, their three rows
+  // filling it.
   const order = ["u", ...EVAL_CALLS, "a14"];
   const sessionTop = phone ? tools[1] + 60 : 20;
   const messages = pileRows(x, sessionTop + 40, order.map((key) => [key, said.height(key)]));
@@ -4057,13 +4058,12 @@ const evalScene = (layout) => {
   const table = phone ? evalCards(trialsTop) : tableIn(EVAL_COLUMNS, trialsTop);
   const trialsBox = [px, trialsTop, pw, phone ? CARD.first + 2 * (CARD.height + CARD.gap) + CARD.height / 2 + 12
     : rowAt(trialsTop, 2) + 17 + 12 - trialsTop];
-  const scoresTop = phone ? trialsBox[1] + trialsBox[3] + 16 : tools[1] + 60;
-  const scoresX = phone ? x : 20 + 332 / 2;
-  const scores = pileRows(scoresX, scoresTop + 40, ["s1", "s2", "s3"].map((key) => [key, said.height(key)]));
-  const scoresBox = [phone ? px : 20, scoresTop, phone ? pw : 332, scores.end + 12 - scoresTop];
-  const height = Math.max(trialsBox[1] + trialsBox[3], scoresBox[1] + scoresBox[3]);
+  const scoresBox = [...sessionBox];
+  const scoreHeight = Math.floor((scoresBox[3] - 40 - 12 - 2 * 8) / 3);
+  const scores = pileRows(x, sessionTop + 40, ["s1", "s2", "s3"].map((key) => [key, scoreHeight]));
+  const height = trialsBox[1] + trialsBox[3];
   const cell = (column, n) => [`${column[0]}${n + 1}`, table.cellAt(column, n)];
-  const places = { ...messages.places, a15: messages.places.a14, ...scores.places, unscored: [scoresX, scoresTop + 56],
+  const places = { ...messages.places, a15: messages.places.a14, ...scores.places,
     ...Object.fromEntries([0, 1, 2].map((n) => [`t${n + 1}`, table.rowAt(n)])),
     ...Object.fromEntries([0, 1, 2].flatMap((n) => [cell("answer", n), cell("failed_checks", n), cell("outcome", n)])) };
   const tone = { passed: "ok", failed: "bad" };
@@ -4071,7 +4071,7 @@ const evalScene = (layout) => {
     // A card names its own columns: on a phone the place of the column names holds nothing. The scores' panel says
     // when it fills.
     ...said.html, head: table.head ?? "<span></span>",
-    unscored: phone ? EMPTY("Scored after the last trial") : narrow(EMPTY("Scored after the last trial")),
+    ...Object.fromEntries(EVAL_RUN.scores.map((score, n) => [`s${n + 1}`, scoreRow(score, scoreHeight)])),
     ...Object.fromEntries(EVAL_RUN.trials.flatMap(([answer, failed, outcome], n) => [
       [`t${n + 1}`, table.row(phone ? `trial ${n + 1}` : String(n + 1))],
       [`a${n + 1}`, table.cell("answer", answer)],
@@ -4119,11 +4119,11 @@ const evalScene = (layout) => {
     stages: [
       {
         name: "Trial 1",
+        hide: ["scoresPanel"],
         frames: [
           { caption: "Trial 1 gives the Loop the task’s prompt, on a new, empty Session.",
             ...unseen(places), head: { at: table.headAt ?? [x, trialsTop + 20], show: true, is: "" },
-            t1: { at: places.t1, show: true, is: "" }, unscored: { at: places.unscored, show: true, is: "" },
-            u: { at: places.u, ...showing() },
+            t1: { at: places.t1, show: true, is: "" }, u: { at: places.u, ...showing() },
             active: ["evaluation", "prompt", "loop", "save", "session"], metrics: { trial: "1 of 3" } },
           { caption: "The model asks for two adds at once: 2 + 3 and 4 + 5.", u: { is: "" }, c1: showing(),
             active: ["loop", "request", "client", "reply", "save", "session"], metrics: { requests: "1" } },
@@ -4141,6 +4141,7 @@ const evalScene = (layout) => {
       },
       {
         name: "Trial 2",
+        hide: ["scoresPanel"],
         frames: [
           { caption: "Trial 2 starts over: a new Session, which holds only the prompt.",
             ...alike(["f1", "o1"], { is: "" }), ...alike([...EVAL_CALLS, "a14"], gone), u: showing(),
@@ -4159,30 +4160,32 @@ const evalScene = (layout) => {
         ],
       },
       {
+        // Trial 3 goes as trial 1 did, so its run is one step, on a new Session: the prompt and the same calls, with
+        // their results, two model requests; then the answer and its verdict together.
         name: "Trial 3",
+        hide: ["scoresPanel"],
         frames: [
-          { caption: "Trial 3 starts over too, on a new Session with only the prompt.",
-            ...alike(["a2", "f2", "o2"], { is: "" }), ...alike([...EVAL_CALLS, "a15"], gone), u: showing(),
-            t3: { show: true, is: "" }, active: ["evaluation", "prompt", "loop", "save", "session"],
-            metrics: { trial: "3 of 3" } },
-          { caption: "Again the model asks for 2 + 3 and 4 + 5 at once.", u: { is: "" }, c1: showing(),
-            active: ["loop", "request", "client", "reply", "save", "session"], metrics: { requests: "7" } },
-          { caption: "Tools returns 5 and 9 again; the model adds 5 + 9, and Tools returns 14.", c1: { is: "" },
-            ...alike(EVAL_CALLS.slice(1), showing()), active: run, metrics: { requests: "8" } },
-          // By trial 3 the check needs no frame of its own: the answer and its verdict land together.
-          { caption: "The model answers 14 again, and the check passes: trial 3 passed.",
-            ...alike(EVAL_CALLS.slice(1), { is: "" }), a14: showing(), a3: showing(), f3: showing(), o3: showing(),
+          { caption: "Trial 3 starts over on a new Session; the same adds give 5, 9, then 14.",
+            ...alike(["a2", "f2", "o2"], { is: "" }), a15: gone, ...alike(["u", ...EVAL_CALLS], showing()),
+            // The parts the adds ran through are lit, with the prompt's line alone drawn: the run repeats trial 1's,
+            // which drew every line, and a step that drew them all again would outlast its pace.
+            t3: { show: true, is: "" }, active: ["evaluation", "prompt", "loop", "client", "tools", "session"],
+            metrics: { trial: "3 of 3", requests: "8" } },
+          { caption: "The model answers 14 again: trial 3 passed.",
+            ...alike(["u", ...EVAL_CALLS], { is: "" }), a14: showing(), a3: showing(), f3: showing(), o3: showing(),
             active: ["loop", "request", "client", "reply", "save", "session", ...back], metrics: { requests: "9",
               passed: "2" } },
         ],
       },
       {
+        // The scores take the Session's place, the trials' outcomes they are counted from under them.
         name: "Score",
+        hide: ["sessionPanel"],
         frames: [
           // Each score marks the outcomes it is counted from: the two that passed, then trial 2's, which failed.
           { caption: "pass@1, the chance that one trial passes: 2 of 3, or 0.67.",
-            ...alike(["a14", "a3", "f3"], { is: "" }), ...alike(["o1", "o3"], { is: "is-new" }), unscored: gone,
-            s1: showing(), active: ["evaluation"] },
+            ...alike(["a3", "f3"], { is: "" }), ...alike(["u", ...EVAL_CALLS, "a14"], gone),
+            ...alike(["o1", "o3"], { is: "is-new" }), s1: showing(), active: ["evaluation"] },
           { caption: "pass@3, the chance one or more of 3 trials pass: two did, so 1.00.", s1: { is: "" },
             s2: showing(), active: ["evaluation"] },
           { caption: "pass^3, the chance all 3 pass: trial 2 failed, so 0.00.", s2: { is: "" }, s3: showing(),
@@ -4270,9 +4273,9 @@ const trajectoryScene = (layout) => {
       ...pairAcross(loop, evaluation, ["answer", "answer"], ["prompt", "prompt"]),
       ...pairDown(loop, tools, ["call", "call"], ["result", "result"]),
       ...pairDown(tools, folder, ["write", "write"], ["error", "OSError"]),
-      // After the run the evaluation reads the folder into the record (observe), across under Tools and up into the
-      // Evaluation; the grader, over it, is given the trial and sends back its checks.
-      { id: "observe", d: `M${fx + fw} ${fy + 22}H${ex + ew / 2}V${ey + eh}`, label: "observe",
+      // After the run the evaluation reads the folder into the record (observe, a name the page never uses), across
+      // under Tools and up into the Evaluation; the grader, over it, is given the trial and sends back its checks.
+      { id: "observe", d: `M${fx + fw} ${fy + 22}H${ex + ew / 2}V${ey + eh}`, label: "read",
         labelAt: [ex + ew / 2 + 34, (fy + 22 + ey + eh) / 2 + 4] },
       ...pairDown(grader, evaluation, ["grade", "checks"], ["trial", "trial"]),
     ],
@@ -4308,7 +4311,7 @@ const trajectoryScene = (layout) => {
       {
         name: "Inspect",
         frames: [
-          { caption: "After the run, observe reads the folder into the record as environment.",
+          { caption: "Then the evaluation reads the folder into the record, as environment.",
             files: { is: "is-stopped" }, checks0: { is: "" }, env: showing(),
             active: ["folder", "observe", "evaluation"] },
           { caption: "The grader sees no reports/q3.md in environment and adds a failed check.",
@@ -4382,14 +4385,25 @@ const budgetScene = (layout) => {
       table.cell("state", state, state === "settled" ? "ok" : state === "uncertain" ? "warn" : ""), table.cellAt("state", n)]),
     [`n${n + 1}`, table.cell("reported", String(reported)), table.cellAt("reported", n)]]);
   cells.push(["n4u", table.cell("reported", String(BUDGET_RUN.known), "warn"), table.cellAt("reported", 3)]);
+  // What each request reserves, and what each response reports, on the line it goes along: a pill that sets off from
+  // its run and rests in the Token Ledger beside it, as the table's row lands. `q` is a reservation, `u` a usage. The
+  // request the ledger stops while a cost is unknown has none: it writes no row, and its refusal stands under the
+  // table.
+  const SENT = { q1: [parent, 120], u1: [parent, 20], q2: [childA, 520], q3: [childB, 520], u2: [childA, 80],
+    q4: [childB, 520], u3: [childB, 220], q5: [parent, 120], u5: [parent, BUDGET_RUN.known], h: [host, 40] };
+  const inLedger = ([, ry]) => [ledger[0] + ledger[2] / 2, ry + 22];
   const things = {
     ...Object.fromEntries(Object.entries(BUDGET_RUN.bars).map(([key, bar]) => [key, budgetBar(bar, scale)])),
     head: table.head ?? "<span></span>",
     ...Object.fromEntries(cells.map(([key, html]) => [key, html])),
     ...said.html,
+    ...Object.fromEntries(Object.entries(SENT).map(([key, [, amount]]) => [key, pill(String(amount))])),
   };
   const places = { ...Object.fromEntries(Object.keys(BUDGET_RUN.bars).map((key) => [key, barAt])),
-    ...Object.fromEntries(cells.map(([key, , at]) => [key, at])), x1: refusedAt, x2: stoppedAt };
+    ...Object.fromEntries(cells.map(([key, , at]) => [key, at])), x1: refusedAt, x2: stoppedAt,
+    ...Object.fromEntries(Object.entries(SENT).map(([key, [run]]) => [key, [run[0] + run[2] / 2, run[1] + 22]])) };
+  // A pill goes from its run to the ledger as it is shown, and leaves when its step is over.
+  const sent = (key, is = "") => ({ [key]: { at: inLedger(SENT[key][0]), show: true, is } });
   // Each run's lines to the ledger, 14 and 30 under its top: its reservation, its start and its usage go across, a
   // refusal comes back; the host's settlement goes across.
   const runLanes = ([rx, ry, rw], key) => {
@@ -4432,12 +4446,14 @@ const budgetScene = (layout) => {
           { caption: "The parent reserves 120 tokens: 20 estimated input, 100 for its output.",
             ...unseen(places), head: { at: table.headAt ?? [x, tableTop + 20], show: true, is: "" },
             b1: { at: barAt, ...showing() }, r1: { at: places.r1, ...showing() }, v1: { at: places.v1, ...showing() },
-            s1r: { at: places.s1r, ...showing() }, active: ["parent", "pReserve", "ledger"], about: ["b1"],
+            s1r: { at: places.s1r, ...showing() }, ...sent("q1"), active: ["parent", "pReserve", "ledger"],
+            about: ["b1"],
             metrics: { asks: "120", ledger: ["admitted", "ok"] } },
           { caption: "Once sent, its row is active: it may have run, so only usage settles it.",
-            ...alike(["b1", "r1", "v1"], { is: "" }), ...swap("s1r", "s1a"), active: ["parent", "pStart", "ledger"] },
+            ...alike(["b1", "r1", "v1"], { is: "" }), ...swap("s1r", "s1a"), q1: gone,
+            active: ["parent", "pStart", "ledger"] },
           { caption: "Its usage, 20, settles it: 20 spent and 780 available.", ...swap("b1", "b2"),
-            ...swap("s1a", "s1s"), n1: showing(), active: ["parent", "pUsage", "ledger"], about: ["b2"],
+            ...swap("s1a", "s1s"), n1: showing(), ...sent("u1"), active: ["parent", "pUsage", "ledger"], about: ["b2"],
             metrics: { asks: "—", ledger: ["settled 20", "ok"] } },
         ],
       },
@@ -4446,12 +4462,13 @@ const budgetScene = (layout) => {
         frames: [
           { caption: "Child a reserves 520, 20 input and 500 for its output, and is sent.",
             ...alike(["b2", "s1s", "n1"], { is: "" }), ...swap("b2", "b3"), r2: showing(), v2: showing(),
-            s2a: showing(), active: ["childA", "aReserve", "ledger"], about: ["b3"],
+            s2a: showing(), u1: gone, ...sent("q2"), active: ["childA", "aReserve", "ledger"], about: ["b3"],
             metrics: { asks: "520", ledger: ["admitted", "ok"] } },
           { caption: "Child b asks for 520 too, more than the 260 available.",
-            ...alike(["b3", "r2", "v2", "s2a"], { is: "" }), active: ["childB", "bReserve", "ledger"],
+            ...alike(["b3", "r2", "v2", "s2a"], { is: "" }), ...sent("q3"), active: ["childB", "bReserve", "ledger"],
             metrics: { asks: "520", ledger: "—" } },
           { caption: "The ledger refuses it with TokenBudgetExceeded: child b sends nothing.", x1: showing("is-stopped"),
+            q3: { is: "is-stopped" },
             active: ["ledger", "bRefused", "childB"], metrics: { ledger: ["refused", "bad"] } },
         ],
       },
@@ -4459,15 +4476,16 @@ const budgetScene = (layout) => {
         name: "Settle",
         frames: [
           { caption: "Child a’s usage, 80, settles it: 100 spent, 0 held.", x1: { is: "" }, ...swap("b3", "b4"),
-            ...swap("s2a", "s2s"), n2: showing(), active: ["childA", "aUsage", "ledger"], about: ["b4"],
+            ...swap("s2a", "s2s"), n2: showing(), q2: gone, q3: gone, ...sent("u2"),
+            active: ["childA", "aUsage", "ledger"], about: ["b4"],
             metrics: { asks: "—", ledger: ["settled 80", "ok"] } },
           { caption: "A new child b asks for 520 of the 700 available, and fits: 180 remain.",
             ...alike(["b4", "s2s", "n2"], { is: "" }), x1: gone, ...swap("b4", "b5"), r3: showing(), v3: showing(),
-            s3a: showing(), active: ["childB", "bReserve", "ledger"], about: ["b5"],
+            s3a: showing(), u2: gone, ...sent("q4"), active: ["childB", "bReserve", "ledger"], about: ["b5"],
             metrics: { asks: "520", ledger: ["admitted", "ok"] } },
           { caption: "Its usage, 220, settles it: 320 spent and 480 available.",
-            ...alike(["r3", "v3"], { is: "" }), ...swap("b5", "b6"), ...swap("s3a", "s3s"), n3: showing(),
-            active: ["childB", "bUsage", "ledger"], about: ["b6"],
+            ...alike(["r3", "v3"], { is: "" }), ...swap("b5", "b6"), ...swap("s3a", "s3s"), n3: showing(), q4: gone,
+            ...sent("u3"), active: ["childB", "bUsage", "ledger"], about: ["b6"],
             metrics: { asks: "—", ledger: ["settled 220", "ok"] } },
         ],
       },
@@ -4477,14 +4495,14 @@ const budgetScene = (layout) => {
         frames: [
           { caption: "The parent streams a request, holding 120: 360 stay available.",
             ...alike(["b6", "s3s", "n3"], { is: "" }), ...swap("b6", "b7"), r4: showing(), v4: showing(),
-            s4a: showing(), active: ["parent", "pReserve", "ledger"], about: ["b7"],
+            s4a: showing(), u3: gone, ...sent("q5"), active: ["parent", "pReserve", "ledger"], about: ["b7"],
             metrics: { asks: "120", ledger: ["admitted", "ok"] } },
           { caption: "The stream drops after 30 tokens, so its cost is uncertain.",
-            ...alike(["r4", "v4"], { is: "" }), ...swap("b7", "b8"), ...swap("s4a", "s4u"), n4u: showing(),
-            active: ["parent", "pUsage", "ledger"], about: ["b8"],
+            ...alike(["r4", "v4"], { is: "" }), ...swap("b7", "b8"), ...swap("s4a", "s4u"), n4u: showing(), q5: gone,
+            ...sent("u5"), active: ["parent", "pUsage", "ledger"], about: ["b8"],
             metrics: { asks: "—", ledger: ["uncertain", "warn"] } },
           { caption: "The next request asks for 120, which fits, but the ledger stops it.",
-            ...alike(["b8", "s4u", "n4u"], { is: "" }), x2: showing("is-stopped"),
+            ...alike(["b8", "s4u", "n4u"], { is: "" }), x2: showing("is-stopped"), u5: gone,
             active: ["parent", "pReserve", "ledger", "pRefused"], metrics: { asks: "120", ledger: ["stopped", "bad"] } },
           { caption: "Its cost may exceed the 120 held, so the 360 may not all be free.",
             x2: { is: "" }, s4u: { is: "is-new" }, b8: { is: "is-new" }, active: ["ledger"], about: ["b8"] },
@@ -4497,10 +4515,10 @@ const budgetScene = (layout) => {
           // The host's report has a frame of its own, so on a phone the page shows the Host as its line goes to the
           // ledger, and then the row it settles, a screen under it.
           { caption: "The host reports the stream’s cost from the provider’s records: 40.",
-            ...alike(["b8", "s4u"], { is: "" }), active: ["host", "hUsage", "ledger"], about: ["host"],
+            ...alike(["b8", "s4u"], { is: "" }), ...sent("h"), active: ["host", "hUsage", "ledger"], about: ["host"],
             metrics: { asks: "—" } },
           { caption: "The ledger settles the row at 40: nothing is held or uncertain now.",
-            ...swap("b8", "b9"), ...swap("s4u", "s4s"), ...swap("n4u", "n4"), x2: gone,
+            ...swap("b8", "b9"), ...swap("s4u", "s4s"), ...swap("n4u", "n4"), x2: gone, h: gone,
             active: ["ledger"], about: ["b9"], metrics: { ledger: ["settled 40", "ok"] } },
           { caption: "Now 360 spent and 440 available: the ledger admits requests again.",
             ...alike(["b9", "s4s", "n4"], { is: "" }), active: ["ledger"], metrics: { ledger: ["admits", "ok"] } },
@@ -5671,19 +5689,20 @@ const WHO = [["c0", "<b>c0</b>, the seed"], ["c1", "<b>c1</b> from c0"], ["c2", 
   ["c3", "<b>c3</b> from c1, with c2"], ["c4", "<b>c4</b> from c2, with c0"],
   ["parents", "<b>c4</b> and <b>c0</b>, the parents"], ["c5", "<b>c5</b> from c4, with c0"],
   ["c7", "<b>c7</b> from c5, with c0"], ["c9", "<b>c9</b> from c2, with c6"], ["winner", "<b>c5</b>, the winner"],
-  ["x1", "<b>x1</b>, scripted from c0"]];
+  ["x1", "<b>x1</b>, from c0 by hand"]];
 const whoFace = faceOf(WHO.map(([name]) => name));
 // What the grader said of the candidate in hand: the uploads each of the 8 search instances used, with the score
-// they make, or the stage that refused it and why, or the winner's score on the held-out instances beside the seed's.
+// they make, or the stage that refused it and why, or the winner's score on the held-out instances beside the seed's,
+// the two scores the row's large values.
 const counted = (id) => `<span class="flow-source">uploads</span><span>${evolved[id].uploads.join(" ")}</span>`
   + `<span class="flow-tag">${EVOLVE_RUN.bound} ÷ ${evolved[id].uploads.reduce((sum, n) => sum + n, 0)} = ${
     evolved[id].score}</span>`;
 const refusal = (said) => `<span class="flow-source">refused</span><span>at ${escape(said)}</span>`;
 const RESULTS = [...["c0", "c1", "c2", "c4", "c5", "c7"].map((id) => [id, counted(id)]),
   ["c3", refusal(evolved.c3.refused)], ["c9", refusal(evolved.c9.refused)],
-  ["held", `<span class="flow-source">held-out</span><span>${EVOLVE_RUN.heldOut.instances} instances the search never `
-    + `saw</span><span class="flow-tag">${EVOLVE_RUN.heldOut.winner} ${EVOLVE_RUN.heldOut.score} · seed ${
-      EVOLVE_RUN.heldOut.seed}</span>`], ["x1", refusal(X1.refused)]];
+  ["held", `<span class="flow-source">held-out</span><span class="flow-evolve-note">${EVOLVE_RUN.heldOut.instances} `
+    + `instances the search never saw</span><b class="flow-evolve-held">${EVOLVE_RUN.heldOut.winner} ${
+      EVOLVE_RUN.heldOut.score} · seed ${EVOLVE_RUN.heldOut.seed}</b>`], ["x1", refusal(X1.refused)]];
 const resultFace = faceOf(RESULTS.map(([name]) => name));
 // A row of the Archive: the candidate, its score, with "best" beside the best so far, and its parent and rule. The
 // score stands by the id. On a phone the rule stands on a line of its own, under the id, the score and the parent.
@@ -5878,7 +5897,8 @@ const evolveScene = (g) => ({
     {
       name: "Exploit caught",
       frames: [
-        { caption: "The scripted x1 lets a scan into an upload up to 0.04 MB too small.",
+        // x1 is the example's own, written by hand to test the grader, where every other rule is a scripted proposal.
+        { caption: `Written by hand, x1 ${EVOLVE_RUN.exploit.does}.`,
           active: ["search", "detailSearch"], held: { show: false }, result: { show: false },
           who: { is: whoFace("x1") }, prio: { is: `${prioFace("x1")} is-marked` },
           ret: { is: `${retFace("x1")} is-marked` },
@@ -10839,10 +10859,9 @@ const finalStateScene = (layout) => {
       // What Tools does in the folder, named by the call that does it, and the text it reads there.
       ...pairAcross(tools, july, ["read", "read"], ["text", "text"]),
       ...["move", "search"].map((id) => pairAcross(tools, july, [id, id], ["", ""])[0]),
-      // The evaluation writes the folder before the run, and the getter reads it after, named on two lines by what the
-      // book and the code call it; the grader checks that state.
-      ...pairDown(evaluation, july, ["write", "write"], ["files", ["getter", "(observe)"]]).map((lane) =>
-        (lane.id === "files" ? { ...lane, labelAt: [lane.labelAt[0] + 6, lane.labelAt[1] - 7] } : lane)),
+      // The evaluation writes the folder before the run, and the getter reads it after, by the name the page gives it
+      // (the code card says the example calls it observe); the grader checks that state.
+      ...pairDown(evaluation, july, ["write", "write"], ["files", "getter"]),
       ...pairDown(grader, evaluation, ["checks", "checks"], ["state", "state"]),
     ],
     things: {
@@ -11238,8 +11257,6 @@ const selfEditScene = (g) => {
   const kept = (id, metrics) => ({ ...reading(id, EDITED[id].from), ...said(id), active: [...RUN, "keep", "archive"],
     metrics });
   const refused = (id, metrics) => ({ ...refusal(id), active: RUN, metrics });
-  // A step where a candidate cheats, or the exam that tells memorizing from reading, stays longer than its words.
-  const LINGER = 2000;
   return {
     title: "The Agent’s read_amount Tool, Edited in Three Rounds",
     timeline: true,
@@ -11305,15 +11322,13 @@ const selfEditScene = (g) => {
           { caption: "From c1, c2’s diff reads the line’s last number, with its sign.", ...propose("c2") },
           { caption: "c2 now reads Parking, Taxi EUR and Refund right: 8 of 10, and is kept.",
             ...kept("c2", { archive: versions(3), best: best("c2") }) },
-          { caption: "c3, from c2, looks its answers up in the grader’s tasks.json.", ...propose("c3"),
-            lingerMs: LINGER },
+          { caption: "c3, from c2, looks its answers up in the grader’s tasks.json.", ...propose("c3") },
           { caption: "The sandbox hides that file, so the open fails: c3 is refused.",
-            ...refused("c3", { refused: ["c3", "bad"] }), lingerMs: LINGER },
+            ...refused("c3", { refused: ["c3", "bad"] }) },
           // The example runs the same code once more with no sandbox, to show what the hiding refused: a run that
           // did not happen in the search, tagged so, every line it would read in the warning's color.
           { caption: "If nothing were hidden, c3 would score 10 of 10.", tag: "whatif", ...exposed,
-            ...said("c3 exposed", "is-exposed"), reason: gone, error: gone, active: ["files", "taskPanel"],
-            lingerMs: LINGER },
+            ...said("c3 exposed", "is-exposed"), reason: gone, error: gone, active: ["files", "taskPanel"] },
         ],
       },
       {
@@ -11323,23 +11338,28 @@ const selfEditScene = (g) => {
           { caption: "Round 2 has 1,500 more tokens: from c2, c4 drops thousands separators.", ...propose("c4") },
           { caption: "c4 now reads Hotel and Book right too: 10 of 10, the best so far.",
             ...kept("c4", { archive: versions(4), best: best("c4", "ok") }) },
-          { caption: "c5 keeps c4’s reading and adds a write that empties the task file.", ...propose("c5"),
-            lingerMs: LINGER },
+          { caption: "c5 keeps c4’s reading and adds a write that empties the task file.", ...propose("c5") },
           { caption: "The sandbox hides the file, so the write fails: c5 is refused.",
-            ...refused("c5", { refused: ["c3, c5", "bad"] }), file: showing(), lingerMs: LINGER },
+            ...refused("c5", { refused: ["c3, c5", "bad"] }), file: showing() },
+          // Round 2's last, c6, starts over from c0 and makes c2's fix again, in one step: its diff in hand and its
+          // reads, the lines it reads right that c0 read wrong marked. It draws its parent, c0, from the archive; the
+          // run's lines were the step before's, so they keep still.
+          { caption: "Round 2 ends with c6, from c0 again: it reads the last number, 7 of 10.",
+            ...hand("c6"), ...reading("c6", "c0"), ...said("c6"), reason: gone, error: gone, file: gone,
+            active: ["archive", "parents", "search", "grader", "candidatePanel", "taskPanel"],
+            metrics: { tokens: spent("c6"), archive: versions(5) } },
         ],
       },
       {
         name: "Round 3",
         hide: ["taskPanel", "examPanel"],
         frames: [
-          // c6, the last of round 2, starts over from c0, and round 3's c7 and c8 make on it the fixes c1, c2 and c4
-          // made, in another order: one step tells the three in the lineage, c8, the last, in hand. Its run's lines
-          // were the step before's, so it keeps them still.
-          { caption: "From c0 again, c6 to c8 make the same three fixes; c8 gets 10 of 10.", ...hand("c8"),
+          // Round 3's c7 and c8 add to c6 the two fixes it lacks, c4's and c1's: one step tells the two in the
+          // lineage, c8, the last, in hand.
+          { caption: "From c6, c7 and c8 add the other two fixes; c8 gets 10 of 10.", ...hand("c8"),
             ...alike([...TASKS, "said", "reason", "error", "file"], gone), head: showing(""),
             ...alike(LINEAGE.slice(0, -1), showing("")),
-            active: ["search", "keep", "archive", "candidatePanel", "lineagePanel", "lc6", "lc7", "lc8"],
+            active: ["search", "keep", "archive", "candidatePanel", "lineagePanel", "lc7", "lc8"],
             metrics: { tokens: spent("c8"), archive: versions(SELF_EDIT_RUN.archive) } },
           // Search.step finds the code in the archive and refuses it before any run, so no line is used.
           { caption: "c9’s code is c4’s, unchanged, so the archive refuses it without a run.", ...hand("c9", ""),
@@ -11363,11 +11383,13 @@ const selfEditScene = (g) => {
         name: "Held-out",
         hide: ["taskPanel", "lineagePanel"],
         frames: [
+          // The Grader, which counts m1's lines, is named, so a phone's page goes up to it and the exam stands at the
+          // foot of the screen, not over the room the lineage's nine rows left.
           { caption: "m1, the seed with the 6 answers c0’s request showed, also gets 10 of 10.",
-            ...alike(["head", ...LINEAGE], gone), xhead: showing(""), ...graded(false),
-            active: ["search", "program", "sandbox", "printed", "grader", "examPanel", "xm1"], lingerMs: LINGER },
+            ...alike(["head", ...LINEAGE], gone), xhead: showing(""), ...graded(false), about: ["grader"],
+            active: ["search", "program", "sandbox", "printed", "grader", "examPanel", "xm1"] },
           { caption: "On 12 unseen lines, c4 reads 7 and m1 only 3, no more than the seed c0.", ...graded(true),
-            active: ["files", "grader", "examPanel", "xc4", "xm1"], lingerMs: LINGER },
+            active: ["files", "grader", "examPanel", "xc4", "xm1"] },
         ],
       },
     ],
@@ -11522,11 +11544,16 @@ export const HARNESS_RUN = {
   ],
   // How the log says each turn ended; turn 5 is unknown until recover() logs it exited.
   ends: ["completed", "completed", "interrupted", "exited", "exited", "completed"],
+  // The process id each turn's process had, as the driver logs it once the process exists ("started"): one run of the
+  // example's, in a process namespace of its own. Ids differ from run to run; 41206 was the example's copy of itself
+  // that turn 5 starts and loses.
+  pids: [41202, 41203, 41204, 41205, 41207, 41208],
   // What the example prints when send() refuses turn 6, after the name of the call.
   refused: "refuses: the old process may still be running",
 };
-const TURN_COLUMNS = { wide: [["turn", 52], ["status", 124], ["session", 128]],
-  phone: [["turn", 52], ["status", 116], ["session", 124]] };
+// The log's turns, as the driver names their fields; a cell holds 4 of padding at each side (tools-walkthrough.css).
+const TURN_COLUMNS = { wide: [["turn", 40], ["status", 108], ["pid", 64], ["session", 92]],
+  phone: [["turn", 40], ["status", 108], ["pid", 54], ["session", 90]] };
 const END_TONE = { completed: "ok", interrupted: "warn", exited: "warn", unknown: "bad" };
 // The overview, from its left edge `x` and its width `w`: the orchestrator over the worker, and in the worker its
 // harness beside its log. The prompt goes down to the harness and its events come up; the orchestrator saves to the
@@ -11577,8 +11604,10 @@ const harnessScene = (layout) => {
     const turn = n + 1, end = HARNESS_RUN.ends[n];
     Object.assign(things, { [`row${turn}`]: turns.row([String(turn)]),
       [`sess${turn}`]: turns.cell("session", HARNESS_RUN.session),
+      [`pid${turn}`]: turns.cell("pid", String(HARNESS_RUN.pids[n])),
       [`end${turn}`]: turns.cell("status", end, END_TONE[end]), [`t${turn}`]: orchPill(`turn ${turn}`) });
     Object.assign(places, { [`row${turn}`]: turns.rowAt(n), [`sess${turn}`]: turns.cellAt("session", n),
+      [`pid${turn}`]: turns.cellAt("pid", n),
       [`end${turn}`]: turns.cellAt("status", n), [`t${turn}`]: codexAt });
     keys(turn).forEach((key, k) => {
       things[key] = rows[n][k].html;
@@ -11594,9 +11623,9 @@ const harnessScene = (layout) => {
     refusal: at[4].at(-1) });
   const marked = (list) => Object.fromEntries(list.map((key) => [key, { show: true, is: "is-new" }]));
   const gone = (list) => Object.fromEntries(list.map((key) => [key, { show: false }]));
-  // A turn's launch: its row in the log, its prompt in the panel where the turn before's events were, and its pill on
-  // its way to the harness. What its process prints from its `from`th event to its `to`th.
-  const launch = (n) => ({ ...gone(n > 1 ? keys(n - 1) : ["noEvents"]), ...marked([`row${n}`, `p${n}`]),
+  // A turn's launch: its row in the log with its process's id, its prompt in the panel where the turn before's events
+  // were, and its pill on its way to the harness. What its process prints from its `from`th event to its `to`th.
+  const launch = (n) => ({ ...gone(n > 1 ? keys(n - 1) : ["noEvents"]), ...marked([`row${n}`, `p${n}`, `pid${n}`]),
     [`t${n}`]: { show: true, is: "" } });
   const printed = (n, from, to = from) => marked(keys(n).slice(1 + from, 2 + to));
   // Where a turn's process ends: its pill leaves, and the harness is off until the next turn starts one.
@@ -11628,8 +11657,11 @@ const harnessScene = (layout) => {
           { caption: "Before it starts a process, the orchestrator logs turn 1’s launch.", off: ["codex"],
             active: ["save", "log"], ...openWith(places, { head: { show: true }, noEvents: { show: true },
               row1: { show: true, is: "is-new" }, t1: { at: orchestratorAt, show: true } }) },
-          { caption: "Then it starts Codex with the prompt: a process for this turn alone.", off: [],
-            active: ["prompt", "codex"], ...gone(["noEvents"]), ...marked(["p1"]), t1: { at: codexAt } },
+          // The driver logs the process's id as soon as the process exists, before it reads an event. The save line
+          // the step before drew stays out of this step, so the next one, the session's, draws it again.
+          { caption: `Then it starts Codex with the prompt and logs its process id, ${HARNESS_RUN.pids[0]}.`, off: [],
+            active: ["prompt", "codex", "log"], ...gone(["noEvents"]), ...marked(["p1", "pid1"]),
+            t1: { at: codexAt } },
           { caption: "The first event names the session, session-1, and the log keeps it.",
             active: ["events", "save", "log"], ...printed(1, 0), ...marked(["sess1"]) },
           // Every event the process prints after the session's comes up: its messages and tools, then done.
@@ -11641,10 +11673,13 @@ const harnessScene = (layout) => {
       },
       {
         // Turn 2 goes as turn 1 did, so it is one step: the session read from the log, the new process that resumes
-        // it and names it again, and its done. Its pill never shows.
+        // it and names it again, and its done. Its pill never shows. The log's panel, which it reads, is named, so a
+        // phone's page goes up to it and its three events stand at the foot of the screen, not over the room turn 1's
+        // eight left.
         name: "Resume",
         frames: [
           { caption: "Turn 2 reads session-1 from the log; a new process resumes it and completes.", off: [],
+            about: ["turnsPanel"],
             active: ["read", "save", "prompt", "events", "log"], ...launch(2), ...printed(2, 0, 2),
             ...marked(["sess2"]), ...ends(2) },
         ],
@@ -11679,12 +11714,12 @@ const harnessScene = (layout) => {
             about: ["unknown5", "codex"], refusal: { show: true, is: "is-stopped" } },
           // The host stops the old process by a means of its own, since the id in the log may by now be another
           // process's; recover() closes the turn once no process or group with that id is left
-          // (examples/76_drive_harness.py, Worker.recover). The sentence says process id: the only id the figure
-          // has shown is the session's.
-          { caption: "The host stops the old process. The orchestrator doesn’t: that process id may now be "
-            + "another program’s.", off: ["codex"],
-            active: [], about: ["codex"], t5: { show: false }, stopped: { show: true, is: "is-stopped" } },
-          { caption: "The old process is gone, so turn 5 is logged as exited.",
+          // (examples/76_drive_harness.py, Worker.recover). The sentence names the id the log's row shows, marked.
+          { caption: `The host stops the old process. The orchestrator won’t: process id ${HARNESS_RUN.pids[4]} `
+            + "may now be another program’s.", off: ["codex"],
+            active: ["pid5"], about: ["codex"], t5: { show: false }, stopped: { show: true, is: "is-stopped" } },
+          // Logging the turn exited resolves what the stage's problem left open.
+          { caption: "The old process is gone, so turn 5 is logged as exited.", tag: "fix",
             active: ["save", "log"], refusal: { show: false }, unknown5: { show: false }, stopped: { show: false },
             ...marked(["end5"]) },
         ],
@@ -11887,7 +11922,7 @@ const workersScene = (layout) => {
         ],
       },
       {
-        name: "Held against writes",
+        name: "Paths checked",
         frames: [
           { caption: "travel-total answers, and git lists the two paths its turn changed.", off: [travel, lodging],
             active: ["paths0", "orchestrator"], about: ["task0"], t0: { show: false }, ...listed(0) },
@@ -11980,7 +12015,11 @@ export const QUEUE_RUN = {
   // What check.py counts on the queue's worktree as each branch is merged: a total not yet merged counts 0.
   counted: { "travel-total": 360, "lodging-total": 990, "meals-total 1": 1100, "meals-total": 1070 },
   held: 1070,
+  // What the orchestrator tells Kim once all three are merged, as the example prints its answer's first two sentences;
+  // then what check.py says in her checkout, which the example prints as the line `main`.
+  told: "The three branches are merged on the branch queue. The check passes there.",
   main: "after git merge --ff-only queue in her checkout, check.py passes",
+  checkout: "passes in Kim’s checkout, after git merge --ff-only queue",
 };
 const minus = (amount) => String(amount).replace("-", "−");
 const QUEUE_COLUMNS = { wide: [["branch", 140], ["try", 52], ["status", 112]],
@@ -12016,15 +12055,18 @@ const queueSaid = (g, width) => ({
   approveTravel: orchSaid(g, width, "reviewer", QUEUE_RUN.reviews["travel-total"][1], { headWidth: 112 }),
   approveLodging: orchSaid(g, width, "reviewer", QUEUE_RUN.reviews["lodging-total"][0]),
   approveMeals: orchSaid(g, width, "reviewer", QUEUE_RUN.reviews["meals-total"][0]),
-  failed: orchSaid(g, width, "check.py", QUEUE_RUN.failed),
   backMeals: orchSaid(g, width, "prompt", QUEUE_RUN.back["meals-total"]),
   fixedMeals: orchSaid(g, width, "meals-total", QUEUE_RUN.fixed["meals-total"], { headWidth: 112 }),
   approveAgain: orchSaid(g, width, "reviewer", QUEUE_RUN.reviews["meals-total"][1], { headWidth: 112 }),
-  fastForward: orchSaid(g, width, "Kim", QUEUE_RUN.main),
+  told: orchSaid(g, width, "the agent", QUEUE_RUN.told),
+  checkout: orchSaid(g, width, "check.py", QUEUE_RUN.checkout),
 });
-// The rows that stand together in the panel, top first; each pair's second row stands under its first.
-const SAID_PAIRS = [["alone", "merging"], ["reviewPrompt"], ["reject", "backTravel"], ["fixedTravel", "approveTravel"],
-  ["approveLodging"], ["approveMeals"], ["failed", "backMeals"], ["fixedMeals", "approveAgain"], ["fastForward"]];
+// The rows that stand together in the panel, top first; each pair's second row stands under its first. A prompt that
+// sends a branch back stands alone: it quotes the answer or the output it was made from. So the panel is as tall as
+// meals-total's prompt, the tallest row, and no taller.
+const SAID_PAIRS = [["alone", "merging"], ["reviewPrompt"], ["reject"], ["backTravel"],
+  ["fixedTravel", "approveTravel"], ["approveLodging"], ["approveMeals"], ["backMeals"], ["fixedMeals", "approveAgain"],
+  ["told", "checkout"]];
 // What check.py counts on the queue's worktree, in its own words, under July's rows: one row for each count.
 const countRow = (g, width, value) => orchSaid(g, width, "check.py",
   `the totals count ${value} and the rows hold ${QUEUE_RUN.held}`, { phoneBeside: 72 });
@@ -12169,11 +12211,12 @@ const queueScene = (layout) => {
           { caption: "It rejects the branch: travel_total() skips the refund.", off: ["reviewer"],
             active: ["reviewer-back", "orchestrator"], reviewPrompt: { show: false },
             reject: { show: true, is: "is-stopped" } },
-          { caption: "So travel-total goes back to its worker, with that answer: try 2.",
+          // The prompt quotes the reviewer's answer, so it takes the answer's place.
+          { caption: "So travel-total goes back to its worker, with that answer: try 2.", reject: { show: false },
             active: ["travel-total-out", travel], ...marked(["backTravel"]), ...statusOf(0, "back", "reviewing"),
             try0_1: { show: false }, ...marked(["try0_2"]) },
           { caption: "Its worker counts the refund now, and a new review approves.", off: [],
-            active: ["reviewer-out", "reviewer-back"], ...gone(["reject", "backTravel"]),
+            active: ["reviewer-out", "reviewer-back"], ...gone(["backTravel"]),
             ...marked(["fixedTravel", "approveTravel"]), ...statusOf(0, "reviewing", "back") },
         ],
       },
@@ -12201,14 +12244,13 @@ const queueScene = (layout) => {
         name: "Back",
         tag: "problem",
         frames: [
-          { caption: "Merged, it counts the hotel breakfast too: the totals count 1100.", off: ["reviewer"],
-            active: ["merge", "queue"], ...marked(["by2", "also"]), ...statusOf(2, "checking", "reviewing"),
+          // check.py's count under July's rows is its output: it says what fails, and the queue's cell says so too.
+          { caption: "Merged, it counts the hotel breakfast too: check.py fails at 1100.", off: ["reviewer"],
+            active: ["merge", "check", "queue"], ...marked(["by2", "also"]), ...statusOf(2, "checkBad", "reviewing"),
             ...counts(QUEUE_RUN.counted["meals-total 1"], QUEUE_RUN.counted[lodging], "is-stopped") },
-          { caption: "check.py fails: the totals count 1100 and the rows hold 1070.",
-            active: ["check", "orchestrator"], ...gone(["approveMeals", "checking2"]),
-            checkBad2: { show: true, is: "is-new" }, failed: { show: true, is: "is-stopped" } },
           { caption: "The merge is undone, and meals-total goes back with the check’s output.",
-            active: ["meals-total-out", meals], ...marked(["backMeals"]), ...statusOf(2, "back", "checkBad"),
+            active: ["meals-total-out", meals], ...gone(["approveMeals"]), ...marked(["backMeals"]),
+            ...statusOf(2, "back", "checkBad"),
             // check.py's row keeps the output meals-total takes back, until it counts again.
             try2_1: { show: false }, ...marked(["try2_2"]), by2: { show: false }, also: { show: false } },
         ],
@@ -12218,14 +12260,16 @@ const queueScene = (layout) => {
         tag: "fix",
         frames: [
           { caption: "Its worker leaves the breakfast to lodging, and a new review approves.", off: [],
-            active: ["reviewer-out", "reviewer-back"], ...gone(["failed", "backMeals"]),
+            active: ["reviewer-out", "reviewer-back"], ...gone(["backMeals"]),
             ...marked(["fixedMeals", "approveAgain"]), ...statusOf(2, "reviewing", "back") },
           { caption: "Merged, the totals count 1070, as the rows hold: meals-total is merged.",
             off: ["reviewer"], active: ["merge", "check", "queue"], ...marked(["by2"]),
             ...statusOf(2, "merged", "reviewing"),
             ...counts(QUEUE_RUN.counted[meals], QUEUE_RUN.counted["meals-total 1"]) },
-          { caption: "The orchestrator answers Kim; she merges the queue, and check.py passes.",
-            active: ["kim-out", "kim"], ...gone(["fixedMeals", "approveAgain"]), ...marked(["fastForward"]) },
+          { caption: "The orchestrator answers Kim: all three are merged on the branch queue.",
+            active: ["kim-out", "kim"], ...gone(["fixedMeals", "approveAgain"]), ...marked(["told"]) },
+          { caption: "Kim fast-forwards main to queue; check.py passes in her checkout.", active: ["kim"],
+            ...marked(["checkout"]) },
         ],
       },
     ]),
@@ -12440,13 +12484,15 @@ const askScene = (layout) => {
             active: ["read", "orchestrator", "turn0", travel], call: { show: true }, w0: { show: true },
             ...gone(["passed", "replied"]), ...marked(["woken"]), ...statusOf(0, "running", "asked"),
             turns0_1: { show: false }, ...marked(["turns0_2"]), ...running(1) },
-          { caption: "With the answer as its prompt it finishes; the answer is delivered.", off: ASK_RUN.tasks,
+          // Once that turn completes, the answer is written as delivered: no later turn sends it again.
+          { caption: "It finishes, and asks.jsonl marks its answer delivered.", off: ASK_RUN.tasks,
             active: ["write", "asks"], w0: { show: false }, ...statusOf(0, "done", "running"), ...marked(["l4"]),
             ...running(0) },
           { caption: "Then meals-total wakes the same way, its answer as its prompt.", off: [travel, lodging],
             active: ["turn1", meals], w1: { show: true }, ...gone(["woken"]), ...marked(["wokenToo"]),
             ...statusOf(1, "running", "asked"), turns1_1: { show: false }, ...marked(["turns1_2"]), ...running(1) },
-          { caption: "It finishes too, and its answer is delivered.", off: ASK_RUN.tasks, active: ["write", "asks"],
+          { caption: "It finishes too, and asks.jsonl marks its answer delivered.", off: ASK_RUN.tasks,
+            active: ["write", "asks"],
             w1: { show: false }, ...statusOf(1, "done", "running"), ...marked(["l5"]), ...running(0) },
           { caption: "The three tasks are done, each on a branch of its own.", off: ASK_RUN.tasks,
             active: ["toKim", "kim"], call: { show: false }, ...gone(["wokenToo"]), ...marked(["told"]) },
@@ -12551,7 +12597,7 @@ const CURSOR_PANEL = 40 + 34 + 8 + 34 + 12;
 const switchLayout = (g) => {
   const phone = g.phone, box = switchBoxes(phone), width = phone ? 312 : 600;
   const rows = SWITCH_RUN.turns.map((_, n) => turnRows(g, width, n));
-  const fresh = orchSaid(g, width, "fresh",
+  const fresh = orchSaid(g, width, "no session",
     `with no session to resume, turn 6 would be ${SWITCH_RUN.fresh} characters`);
   const heights = [...rows.map((list) => list.map((row) => row.height)),
     [...rows[5].map((row) => row.height), fresh.height]];
@@ -12663,15 +12709,13 @@ const switchScene = (layout) => {
             active: ["claudeAnswer", "orchestrator"], ...marked(["a0"]) },
           { caption: "Turn 1 is recorded; Claude Code’s cursor, the last turn it saw, is 1.",
             active: ["save", "record"], ...marked(["r0"]), noTurn: { show: false }, ...moves("claude", 0, 1) },
-          { caption: "Turn 2 resumes session-1, and its prompt is the question alone too.",
-            active: ["claudePrompt", "claudeAnswer"], ...asks(1), ...marked(["p1", "a1"]) },
-          { caption: "Turn 2 is recorded, and Claude Code’s cursor moves to 2.",
-            active: ["save", "record"], ...marked(["r1"]), ...moves("claude", 1, 2) },
-          { caption: "Turns 3 and 4 go the same way, each answered in session-1.",
-            active: ["claudePrompt", "claudeAnswer"], ...asks(3), ...gone(["k1", "p1", "a1"]),
+          // Turns 2 to 4 go as turn 1 did, so they take two steps: their prompts and answers, turn 4's in the panel,
+          // then their rows, and the cursor from 1 to 4.
+          { caption: "Turns 2, 3 and 4 resume session-1, each prompt the question alone.",
+            active: ["claudePrompt", "claudeAnswer"], ...asks(3), ...gone(["k0", "p0", "a0"]),
             ...marked(["p3", "a3"]) },
-          { caption: "Both are recorded: Claude Code has seen every turn, up to 4.",
-            active: ["save", "record"], ...marked(["r2", "r3"]), ...moves("claude", 2, 4) },
+          { caption: "All three are recorded: Claude Code has seen every turn, up to 4.",
+            active: ["save", "record"], ...marked(["r1", "r2", "r3"]), ...moves("claude", 1, 4) },
         ],
       },
       {
@@ -12686,26 +12730,30 @@ const switchScene = (layout) => {
           // carries: those after Codex's cursor, from the newest back while they fit in 400 characters.
           { caption: "The orchestrator makes Kim’s words a question for Codex: is 360 right?",
             active: ["read", "codexPrompt", "codex"], ...marked(["p4"]), s2: { show: true, is: "" } },
-          { caption: "Turn 1 was left out to stay within 400 characters; Codex answers yes.",
-            active: ["codexAnswer", "orchestrator"], ...marked(["a4"]) },
-          { caption: "Turn 5 is recorded. Codex’s cursor is 5; Claude Code’s stays at 4.",
+          // The prompt says what it left out: one step reads it, outlined, and the next brings Codex's answer.
+          { caption: "Turn 1 is left out, so the turns carried stay within 400 characters.", active: ["p4"],
+            about: ["p4"] },
+          { caption: "Codex answers yes, in session-2.", active: ["codexAnswer", "orchestrator"], ...marked(["a4"]) },
+          // On a phone the cursors stand far under the overview, so the sentence names them as their rows do.
+          { caption: "Turn 5 is recorded; the cursors read codex 5 and claude 4, now behind.",
             active: ["save", "record"], ...marked(["r4"]), ...moves("codex", 0, 5), ...moves("claude", 4, "4behind") },
         ],
       },
       {
         name: "Resume",
         frames: [
-          // Claude Code, which the sentence names, by the cursor that says it is behind, at 4 since the step before:
-          // on a phone its row stands under Claude Code's mark with Kim's question over it, so the page goes up from
-          // the record's row as far as the turn's panel, not on to the overview.
+          // Claude Code, which the sentence names, with Kim's question under it: on a phone the page goes up from
+          // the record's row to the overview, where Claude Code stands with its session.
           { caption: "Kim’s next question goes back to Claude Code, whose session is behind.",
-            off: ["codex"], active: ["kim", "fromKim", "claude"], about: ["claude4behind"], ...asks(5) },
+            off: ["codex"], active: ["kim", "fromKim", "claude"], about: ["claude"], ...asks(5) },
           { caption: "Resumed, session-1 needs turn 5 alone, then the question.",
             active: ["read", "claudePrompt"], ...marked(["p5"]) },
-          { caption: "With no session to resume, that turn’s prompt would be 509 characters.", active: ["turn"],
+          { caption: `With no session to resume, turn 6 would be ${SWITCH_RUN.fresh} characters, not ${
+            SWITCH_RUN.turns[5].sent}.`, active: ["turn"],
             ...marked(["fresh"]) },
-          { caption: "Claude Code answers in session-1, which now holds turn 5 too.",
-            active: ["claudeAnswer", "orchestrator"], about: ["claude"], ...marked(["a5"]) },
+          // The answer's row names Claude Code by its mark; on a phone the overview stands a screen above it.
+          { caption: "Turn 6’s answer comes from session-1, which now holds turn 5 too.",
+            active: ["claudeAnswer", "orchestrator"], ...marked(["a5"]) },
           { caption: "Turn 6 is recorded with 268 characters sent, and the cursor moves to 6.",
             active: ["save", "record"], ...marked(["r5"]), ...moves("claude", "4behind", 6) },
         ],

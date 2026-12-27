@@ -262,14 +262,16 @@ test("the evolve block shows each candidate's score line as the code has it, wit
   assert.ok(thingHtml("ret").includes('<span class="is-typo">rom</span>'));
   assert.ok(candidate("c3").rule.includes("size - rom "));
   // x1 is the seed with the example's two edits, each marked where it stands.
-  const x1 = run.findIndex((state) => state.caption.startsWith("The scripted x1"));
+  // It is written by hand, not proposed, and the sentence says so where it first names it.
+  const x1 = run.findIndex((state) => state.caption.startsWith("Written by hand, x1"));
   const [prio, ret] = [faceAt(run[x1], "prio"), faceAt(run[x1], "ret")];
   const [[from, to], [line, edited]] = EVOLVE_RUN.exploit.edits;
   assert.equal(prio.text.replace("\n", " "), EVOLVE_RUN.block[1].replace(from, to));
   assert.equal(ret.text, EVOLVE_RUN.block[3].replace(line, edited));
   assert.equal(from.replace(" else", ` ${prio.mark} else`), to);
   assert.equal(line.replace("0", ret.mark), edited);
-  assert.equal(captions[x1], `The scripted x1 ${EVOLVE_RUN.exploit.does}.`);
+  assert.equal(captions[x1], `Written by hand, x1 ${EVOLVE_RUN.exploit.does}.`);
+  assert.ok(captions.slice(0, x1).every((caption) => !/\bx1\b/.test(caption)));
 });
 
 test("the winner is checked on held-out instances only after the search, and the exploit is refused", () => {

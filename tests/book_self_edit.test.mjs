@@ -174,12 +174,21 @@ test("a candidate plays in two steps, its request and diff and then its run, and
     if (state.things.said.show && !unread) assert.ok(id === "c0" || byId[id].reads || byId[id].exposed, state.caption);
   }
   // Every candidate the search made is put in hand or, where it redoes fixes the rounds before made, marked in the
-  // lineage: c6 to c8 in one step, which names where they start.
+  // lineage. c6 is round 2's, as the example prints it under generation 2: the round ends with it in hand, starting
+  // over from c0; round 3's c7 and c8 then take one step, which names where they start.
   const marked = (state) => state.active.filter((key) => /^lc\d$/.test(key)).map((key) => key.slice(1));
   assert.deepEqual([...new Set(frames.flatMap((state) => [inHand(state), ...marked(state)]))].sort(), ids);
-  const redo = frames.find((state) => marked(state).includes("c6"));
-  assert.deepEqual(marked(redo), ["c6", "c7", "c8"]);
-  assert.ok(redo.caption.includes("From c0 again") && inHand(redo) === "c8", redo.caption);
+  const roundOf = (state) => Number(state.stage.match(/^Round (\d)$/)?.[1]);
+  for (const state of frames.filter(roundOf))
+    for (const id of [inHand(state), ...marked(state)].filter((each) => each !== "c0"))
+      assert.equal(byId[id].round, roundOf(state), `${id} in ${state.stage}: ${state.caption}`);
+  const c6 = frames.findLast((state) => state.stage === "Round 2");
+  assert.ok(inHand(c6) === "c6" && c6.caption.includes("from c0 again"), c6.caption);
+  assert.equal([].concat(c6.metrics.tokens)[0], "1,162 of 1,500");
+  const redo = frames.find((state) => marked(state).includes("c7"));
+  assert.deepEqual(marked(redo), ["c7", "c8"]);
+  assert.ok(redo.caption.startsWith("From c6") && inHand(redo) === "c8", redo.caption);
+  assert.equal([].concat(redo.metrics.tokens)[0], "714 of 1,500");
   // The run with nothing hidden did not happen in the search: its step says so, tagged, and every line it would read
   // is in the warning's color.
   const exposed = frames.find((state) => state.things.said.is.includes("is-exposed"));

@@ -1428,10 +1428,12 @@ const LEAD = {
           ["completed", "the final event, done", "turns 1, 2 and 6"],
           ["failed", "a final event that says the turn failed, or a harness that could not start", "none"],
           ["interrupted", "it stopped the process itself", "turn 3"],
-          ["exited", "the process ended with no final event", "turn 4, and turn 5 after recover()"],
-          ["unknown", "a launch and no end: the orchestrator went down mid-turn", "turn 5, until recover()"]),
-        note: "The orchestrator never signals a process by the id its log holds: by then the id may belong to another "
-          + "process.",
+          ["exited", "the process ended with no final event",
+            "turn 4, and turn 5 once the host has stopped its process"],
+          ["unknown", "a launch and no end: the orchestrator went down mid-turn",
+            "turn 5, until the old process is gone"]),
+        note: "The orchestrator never signals a process by the process id its log holds: by then that id may belong to "
+          + "another program.",
       },
     ],
     end: [
@@ -1457,8 +1459,8 @@ const LEAD = {
       {
         title: "A merge queue",
         sub: "One branch at a time, in the order of the tasks",
-        text: "A **merge queue** has a **reviewer** read each branch, then merges it into the queue’s own worktree "
-          + "and runs the **check** on everything merged so far.",
+        text: "A **merge queue** has a **reviewer** read each branch, then merges it into **queue**, a branch in the "
+          + "queue’s own worktree, and runs the **check** on everything merged so far.",
         note: "The orchestrator of Parallel Workers runs it, through its tool `merge`, when Kim asks.",
       },
     ],
@@ -1473,7 +1475,8 @@ const LEAD = {
         text: "A running turn takes no input, so a model that needs an answer **asks** someone the orchestrator can "
           + "reach and **ends its turn**. The answer becomes the next turn’s prompt.",
         note: "The orchestrator is an agent, as in Parallel Workers. Besides `run_tasks` it has the tool `answer`, which "
-          + "records the answer to one question.",
+          + "records the answer to one question. Here travel-total’s worker has `ask` as an MCP tool, and "
+          + "meals-total’s the program ask.py in its shell.",
       },
       {
         title: "Parked",
@@ -1529,8 +1532,8 @@ const LEAD = {
       {
         title: "One run’s budget",
         sub: "Checked before each request, for that run alone",
-        text: "The agent of the Outcomes lesson runs with **Budget(1000, reserve_output=32)**, a hook that stops a run "
-          + "before any request could take it past 1,000 tokens.",
+        text: "The example of the Outcomes lesson also gives its agent **Budget(1000, reserve_output=32)**, a hook "
+          + "that stops a run before any request could take it past 1,000 tokens.",
         figure: table(["Before the second request", "Tokens"],
           ["Reported by the first request, 40 in and 8 out", "48"],
           ["The second request, as the runtime estimates its messages and tools", "about 164"],

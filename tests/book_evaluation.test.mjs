@@ -135,8 +135,10 @@ test("Shared Budget's first section and Outcomes' Run trace carry the numbers an
   const [one] = leadSections("budget");
   // The section says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
   const thousand = Number(limit).toLocaleString("en-GB");
-  // It names the lesson whose agent it is, so the page leans on no example by its number (R6).
-  assert.ok(plain(one.text).startsWith(`The agent of the Outcomes lesson runs with Budget(${limit}, reserve_output=${reserve}), `
+  // It names the lesson whose example it is, so the page leans on no example by its number (R6), and says the example
+  // also gives its agent the hook, since that page never showed it (R22).
+  assert.ok(plain(one.text).startsWith(`The example of the Outcomes lesson also gives its agent Budget(${limit}, `
+    + `reserve_output=${reserve}), `
     + `a hook that stops a run before any request could take it past ${thousand} tokens.`), one.text);
   // Its table adds what the example adds before the second request, and the sum is under the limit, so it is sent.
   const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);

@@ -5883,7 +5883,7 @@
         "A worktree each": [
           "base = add_worktree(repo, directory, task.name, head, task.after)"
         ],
-        "Held against writes": [
+        "Paths checked": [
           [
             "refused = tuple(outside(changed(work.directory, work.base), task.writes))",
             "commit = commit_all(work.directory, task.name)"
