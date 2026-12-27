@@ -686,8 +686,12 @@ in the configuration column. Status uses text as well as semantic color.
   Async Tools and MCP Loading stand their panels under the overview too, a message's role or a definition's name over
   its lines, which wrap at 34 characters, each line after the first indented, and never shrink, and so do Retries,
   Remote agents and Resolved, their long lines wrapped, and Agent Coordination, Agent Teams and Plans &
-  Verification's two flows, the Board's tasks over its report, the lead's Session over the tasks and each teammate's
-  Session, the calls over the steps, the rule over the files, a task, a call, a step or a rule a card. Evolve a
+  Verification's two flows, the Board's tasks over its report, the lead's Session over the tasks and the teammates'
+  Sessions, the calls over the steps, the rule over the files, a task, a call, a step or a rule a card. Agent Teams'
+  two teammates take turns with the one run slot, so on a phone their Sessions share one place under the tasks,
+  as tall as the taller, and the one whose rows a step last added stands there, the other hidden with its rows
+  (flow.mjs `shares`): the drafter's run, told between the Board's tasks and the slot in the overview, then stands
+  as near both as the checker's, and no step's glide passes 600px at 390. Evolve a
   Program, Skills, Saved facts, Tool search, Hooks and Model Context Protocol stand their panels
   so too, one under another as wide as the view, Tool search's three lists with no overview: a message's role,
   a fact's id or a tool's name stands over its lines, which fold at a sentence's comma or between words to the row's

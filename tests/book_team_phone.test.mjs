@@ -12,7 +12,7 @@ import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 const decode = (text) => text.replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity);
-const ROW = /data-thing="(\w+)">([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
+const ROW = /data-thing="(\w+)"(?: data-of="\w+")?>([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
 const rows = (id, layout) => Object.fromEntries([...flowMarkup(id, layout).matchAll(ROW)].map(([, key, row]) => [key, row.trim()]));
 const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
 const SAID = /<span(?: class="is-added")?>([\s\S]*?)<\/span>(?=<span|<\/span>)/g;
@@ -63,6 +63,14 @@ test("on a phone Coordination, Plan mode and Agent Teams stand their panels unde
     const box = (part) => boxes.find((each) => each.id === part).box;
     const overview = boxes.filter((each) => !panels.includes(each.id));
     const tops = panels.map((part) => box(part)[1]);
+    // Agent Teams' teammates share one place (flow.mjs `shares`), each row of theirs hidden with its Session.
+    const shared = id === "teams" ? ["detailChecker", "detailDrafter"] : [];
+    if (shared.length) {
+      assert.deepEqual(box(shared[0]), box(shared[1]));
+      const of = (key) => (/^(c\d|noChecker)/.test(key) ? shared[0] : /^(d\d|noDrafter)/.test(key) ? shared[1] : null);
+      for (const key of Object.keys(rows(id, phone)).filter(of))
+        assert.ok(html.includes(`data-thing="${key}" data-of="${of(key)}"`), key);
+    }
     assert.deepEqual(tops, [...tops].sort((a, b) => a - b), id);
     assert.ok(tops[0] > Math.max(...overview.map(({ box: [, y, , h] }) => y + h)), id);
     for (const part of panels) assert.deepEqual([box(part)[0], box(part)[2]], [4, 328], id);
@@ -94,8 +102,15 @@ test("on a phone Coordination, Plan mode and Agent Teams stand their panels unde
       // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands differs.
       const [wide, after] = [at(to), at(to, "phone")];
       const frame = ({ caption, hide, off, down, active, about, metrics, tag }) =>
-        [caption, hide, off, down, active, about, metrics, tag];
+        [caption, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics, tag];
       assert.deepEqual(frame(after), frame(wide), `${id} ${to}`);
+      // The shared place shows the drafter's Session from the step whose answer adds its rows (the 10th) until the
+      // checker's next run starts (the 13th), and the checker's at every other step; the wide layout hides neither.
+      if (shared.length) {
+        assert.deepEqual(after.hide.filter((part) => shared.includes(part)),
+          [to >= 9 && to <= 11 ? "detailChecker" : "detailDrafter"], `${id} ${to}`);
+        assert.ok(!wide.hide.some((part) => shared.includes(part)), `${id} ${to}`);
+      }
       for (const [key, thing] of Object.entries(after.things)) {
         assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${id} ${to} ${key}`);
         const [x, y] = thing.at, half = small[key].startsWith('<div class="flow-line') ? 156 : 0;

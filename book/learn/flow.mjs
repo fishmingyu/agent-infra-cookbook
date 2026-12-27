@@ -7174,11 +7174,12 @@ const TEAM_CARD = { ...BOARD_CARD, owner: 80 };
 // lead's Session and the drafter's at the right, 600 wide; a message's lines hold 34 characters at the left, under
 // its role as on a phone, so the Session ends within a 1440 by 900 screen's room, and 52 beside it at the right, a
 // folded row's 36 and 80, in the sans. A phone stands the panels under the overview in the order the run
-// first fills them, the lead's, tasks, the checker's and the drafter's, 312 wide, a role over its lines of 32, and a
-// folded row's lines of 32. A teammate's Session shows its task with the first rows of its run the figure tells, so a
-// frame that hands the slot on changes only the overview, which a phone keeps in view with the slot. The teammates
-// stand 76 apart, so the idle pill, 45 wide, goes up the lead's mail line between them clear of its call line; the
-// Board names itself under what rests in it, so nothing that comes into it or leaves it passes over the name.
+// first fills them, the lead's, tasks, then the checker's and the drafter's in one place (`shares`), 312 wide, a role
+// over its lines of 32, and a folded row's lines of 32. A teammate's Session shows its task with the first rows of
+// its run the figure tells, so a frame that hands the slot on changes only the overview, which a phone keeps in view
+// with the slot. The teammates stand 76 apart, so the idle pill, 45 wide, goes up the lead's mail line between them
+// clear of its call line; the Board names itself under what rests in it, so nothing that comes into it or leaves it
+// passes over the name.
 const TEAM_WIDE = { phone: false, chars: { lead: 52, checker: 34, drafter: 52 }, folds: { lead: 80, checker: 36,
   drafter: 80 }, box: { lead: [20, 20, 344, 44], checker: [20, 112, 134, 120], drafter: [230, 112, 134, 120],
   board: [20, 284, 344, 60] }, laneLabel: 92, resultLabel: 262 };
@@ -7222,9 +7223,10 @@ const teamsScene = (g) => {
     const lead = [4, 336, 328, panelFor("lead")];
     // The cards, and under T3's, 4 below, the line of 20 of what it publishes.
     const tasks = [4, lead[1] + lead[3] + 16, 328, 40 + 3 * TEAM_CARD.height + 2 * TEAM_CARD.gap + 24 + 12];
-    const checker = [4, tasks[1] + tasks[3] + 16, 328, panelFor("checker")];
-    const drafter = [4, checker[1] + checker[3] + 16, 328, panelFor("drafter")];
-    panels = { tasks, checker, drafter, lead };
+    // The teammates' Sessions share one place under it, as tall as the taller, so the drafter's run, between the
+    // Board's tasks and the run slot in the overview, stands as near both as the checker's does.
+    const teammate = [4, tasks[1] + tasks[3] + 16, 328, Math.max(panelFor("checker"), panelFor("drafter"))];
+    panels = { tasks, checker: teammate, drafter: teammate, lead };
   } else {
     const tasks = [400, 20, 620, 206];
     const lead = [400, tasks[1] + tasks[3] + 16, 620, panelFor("lead")];
@@ -7327,6 +7329,8 @@ const teamsScene = (g) => {
     frameMs: 2300,
     size,
     mirrors: { detailTasks: "board", detailLead: "lead", detailChecker: "checker", detailDrafter: "drafter" },
+    ...phone && { shares: { detailChecker: ["noChecker", ...rows.checker.map(({ key }) => key)],
+      detailDrafter: ["noDrafter", ...rows.drafter.map(({ key }) => key)] } },
     parts: [
       { id: "lead", label: "Lead", box: box.lead, kind: "node", as: "loop" },
       { id: "checker", label: "Checker", box: box.checker, top: true, as: "multi" },
@@ -12765,8 +12769,18 @@ function stateFor(scene, stage, to) {
         state.origins = state.origins.filter((other) => other !== key);
         if (change.at !== undefined && !thing.show) state.origins.push(key);
       }
+      // Panels a layout stands in one place (`shares`, panel to the rows it holds): the one a frame last showed rows
+      // of, and of no other, stands there, the first before any has, and the others are hidden with their rows.
+      const showing = Object.keys(scene.shares ?? {})
+        .filter((panel) => scene.shares[panel].some((key) => frame[key]?.show === true));
+      if (showing.length === 1) [state.shared] = showing;
     });
   });
+  if (scene.shares) {
+    const shown = state.shared ?? Object.keys(scene.shares)[0];
+    state.hide = [...state.hide, ...Object.keys(scene.shares).filter((panel) => panel !== shown)];
+    delete state.shared;
+  }
   return state;
 }
 
@@ -12924,7 +12938,8 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
         `<div class="flow-part${top ? " is-top" : ""}${foot ? " is-foot" : ""}${side ? " is-side" : ""}${
           frame ? " is-frame" : ""}${
           bare ? " is-bare" : ""}${kind ? ` is-${kind}` : ""}${outside ? " is-outside" : ""}${
-          familyOf({ as, family }) ? ` c-${familyOf({ as, family })}` : ""}" data-part="${part}"
+          familyOf({ as, family }) ? ` c-${familyOf({ as, family })}` : ""}" data-part="${part}"${
+          scene.shares?.[part] ? " data-shared" : ""}
           ${kind === "divider" ? 'role="separator" aria-orientation="vertical"' : ""}
           style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${body ?? partLabel(label, kind, as)}${
           // The tools a part holds from the start, one to a row under its name.
@@ -12962,8 +12977,11 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
       ${scene.gates.map(({ id: gate, n, at: [x, y], of }) =>
         `<span class="flow-gate flow-n" data-gate="${gate}"${of ? ` data-of="${of}"` : ""} style="left:${x}px;top:${y}px">${
           n}</span>`).join("")}
-      ${Object.entries(scene.things).map(([key, body]) =>
-        `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
+      ${Object.entries(scene.things).map(([key, body]) => {
+        const of = Object.keys(scene.shares ?? {}).find((panel) => scene.shares[panel].includes(key));
+        return `<div class="flow-thing" aria-hidden="true" data-thing="${key}"${of ? ` data-of="${of}"` : ""}>${
+          body}</div>`;
+      }).join("")}
     </div></div></div>
     <div class="figure-foot"><div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
       current}${tag}</div></div>
