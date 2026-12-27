@@ -7254,8 +7254,8 @@
           "kind": "flow"
         }
       ],
-      "minutes": 9,
-      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files and the lineage sit where **the sandbox hides them**, the search **runs the tests itself**, and the **lineage** holds every candidate, kept or refused, for a person to read and undo.",
+      "minutes": 10,
+      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files and the lineage sit where **the sandbox hides them**, the search **runs the tests itself**, and the **lineage** holds every candidate, kept or refused, for a person to read and undo. A 10 of 10 can be **memorized** from what the requests show, so lines **no candidate could read** are graded once, after the search.",
       "concepts": [
         {
           "title": "What the hiding refuses",
@@ -7306,7 +7306,7 @@
       },
       "doc": "docs/phase24-evolve-programs.md",
       "example": "uv run python -m examples.63_self_edit",
-      "exampleAbout": "Offline: a scripted model edits copies of read_amount over three rounds of 1,500 tokens; the two candidates that cheat are refused, and the best version is reported with its line from the seed. It needs bubblewrap or Seatbelt to hide the grader’s task file; without either it stops, unless run with `--sandbox none`.",
+      "exampleAbout": "Offline: a scripted model edits copies of read_amount over three rounds of 1,500 tokens; the two candidates that cheat are refused, and the best version is reported with its line from the seed, then graded once on 12 lines no candidate could read, beside the seed and a copy of it that memorized 6 answers. It needs bubblewrap or Seatbelt to hide the grader’s task file; without either it stops, unless run with `--sandbox none`.",
       "reading": [
         {
           "source": "Anthropic",
