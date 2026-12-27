@@ -159,21 +159,20 @@
 }
 /* The step's sentence is the figure's voice, what it says the step did: it reads as running text does, and a rule in the
    accent at its left marks it as the line to read, so it never passes for a label under the stage. */
-.flow-step-said {
-  display: flex; align-items: baseline; gap: 10px; min-width: 0; padding-left: 12px;
-  border-left: 3px solid var(--accent);
-}
-.flow-step-said .flow-said-now { flex: 1; }
+.flow-step-said { min-width: 0; padding-left: 12px; border-left: 3px solid var(--accent); }
 /* The sentence is the size of the figure's other words; the one word it marks is semibold, its focus. */
 .walkthrough .flow-step-said strong { font-weight: 600; }
-/* A stage that shows a problem, and the stage that fixes it, say so after the sentence, which always starts on the
-   row's left edge. */
+/* A stage that shows a problem, and the stage that fixes it, say so right after the sentence's last word, on its
+   line, the word and the tag kept together so the tag never starts a line alone (flow.mjs `sentenceMarkup`). A step
+   with no tag leaves no room for one: the sentence takes the foot's whole width, and every sentence is laid unseen
+   with its own tag, so the foot is as tall as the longest of them. The tag stands centered on the line's words, inside
+   the line's height, so it never makes its line taller. */
+.flow-said-end { white-space: nowrap; }
+.flow-said-end > .flow-said-word { white-space: normal; }
 .flow-step-tag {
-  flex: none; padding: 1px 8px; border-radius: var(--radius-sm); font: 600 var(--text-xs) / 1.6 var(--sans);
+  display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: var(--radius-sm);
+  font: 600 var(--text-xs) / 1.6 var(--sans); white-space: nowrap; vertical-align: middle;
 }
-.flow-step-tag { display: inline-grid; }
-.flow-step-tag > span { grid-area: 1 / 1; text-align: center; }
-.flow-step-tag > span[aria-hidden="true"], .flow-step-tag[data-tag=""] { visibility: hidden; }
 .flow-step-tag[data-tag="problem"] { background: var(--danger-pale); color: var(--danger); }
 .flow-step-tag[data-tag="fix"] { background: var(--ok-pale); color: var(--ok); }
 /* A step that shows a run that did not happen, as what a cheat would score with nothing hidden. */
@@ -238,10 +237,10 @@
 /* A name joined by hyphens stands whole on one line, and breaks at its hyphens only where it is longer than the line
    (flow.mjs `sentenceMarkup`). */
 .flow-said-word { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-/* The fading copy of the sentence or the tag (figure-motion.mjs) stands where its words stood, placed against the
+/* The fading copy of the sentence and its tag (figure-motion.mjs) stands where its words stood, placed against the
    foot itself, never in the cell its stack gives the lines it fades over, which would set it in by the foot's
    padding. */
-:is(.flow-said-now, .flow-step-tag) > .figure-ghost { grid-area: auto; }
+.flow-said-now > .figure-ghost { grid-area: auto; }
 .flow-timeline { gap: 20px; align-items: start; padding-top: 20px; container-type: inline-size; }
 .flow-transport { display: flex; flex: none; align-items: center; gap: 6px; }
 .flow-transport [data-tw="play"] { min-width: 82px; }
@@ -669,19 +668,17 @@
 .flow[data-flow="memory"] .flow-line.is-two { height: 52px; white-space: pre-line; line-height: 1.3; }
 /* After a compaction it lists two facts under the heading: three lines. */
 .flow[data-flow="memory"] .flow-line.is-three { height: 70px; white-space: pre-line; line-height: 1.3; }
-/* The size of the request a Context panel holds, at the right of the panel's header, as the example prints it
-   (flow.mjs `sizeOf`): one face a size, its number lit while the sentence names it. MCP Loading counts its requests
-   there the same way, and Retrieval the messages its last request sent. The box keeps its width, so a change of face
-   moves nothing. */
-.flow:is([data-flow="memory"], [data-flow="mcp-loading"], [data-flow="retrieval"]) .flow-head-count {
+/* A count at the right of a Context panel's header: MCP Loading counts its requests there, and Retrieval the messages
+   its last request sent, one face a count, its number lit while the sentence names it. The box keeps its width, so a
+   change of face moves nothing. */
+.flow:is([data-flow="mcp-loading"], [data-flow="retrieval"]) .flow-head-count {
   --face: inline; width: 300px; text-align: right; white-space: nowrap; color: var(--muted);
   font: 400 var(--text-xs) / 20px var(--sans);
 }
-.flow:is([data-flow="memory"], [data-flow="mcp-loading"], [data-flow="retrieval"]) .flow-head-count b {
+.flow:is([data-flow="mcp-loading"], [data-flow="retrieval"]) .flow-head-count b {
   font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;
 }
-.flow[data-flow="memory"] .flow-head-count b.is-warn { color: var(--warn); }
-.flow:is([data-flow="memory"], [data-flow="mcp-loading"], [data-flow="retrieval"])
+.flow:is([data-flow="mcp-loading"], [data-flow="retrieval"])
   .flow-thing.is-active .flow-head-count .flow-face {
   border-radius: var(--radius-sm); background: var(--accent-pale); box-shadow: 0 0 0 3px var(--accent-pale);
 }
@@ -784,6 +781,19 @@
 .flow-evolve-score {
   flex: 0 0 auto; width: 104px; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--radius-sm);
   text-align: right; font: 400 var(--text-sm) / 1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink);
+}
+/* The held-out row's two scores, the winner's and the seed's, are what the step shows: its large values, after the
+   instances they were scored on in words. On a phone the words stand beside the row's name, the scores under them. */
+.flow-evolve-note { font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted); }
+.flow-evolve-held {
+  margin-left: auto; white-space: nowrap; font: 600 var(--text-lg) / 1 var(--sans); font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.flow[data-flow="evolve"][data-layout="phone"] .flow-line.is-count .flow-evolve-note {
+  grid-row: 1; white-space: nowrap;
+}
+.flow[data-flow="evolve"][data-layout="phone"] .flow-line.is-count .flow-evolve-held {
+  grid-column: 1 / -1; grid-row: 2; justify-self: end; font-size: var(--text-body); line-height: 20px;
 }
 .flow-best { visibility: hidden; font-weight: 600; }
 .is-best .flow-best { visibility: visible; }
@@ -974,9 +984,11 @@
   flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 4px 18px; font-size: var(--text-sm);
 }
 .flow[data-flow="coordination"] .flow-line.is-said .flow-said-lines > span { line-height: 18px; white-space: pre; }
-/* A draft's path over its text, as wide as its panel's rows; what Bo is told, a message as wide as the report's rows,
-   its role beside its lines, or over them on a phone, its lines where flow.mjs broke them (`wrapText`). */
-.flow[data-flow="coordination"]:not([data-layout="phone"]) .flow-line.is-draft { width: 324px; }
+/* A draft's path over its text, as wide as its panel's rows, and so the rule between two drafts; what Bo is told, a
+   message as wide as the report's rows, its role beside its lines, or over them on a phone, its lines where flow.mjs
+   broke them (`wrapText`). */
+.flow[data-flow="coordination"]:not([data-layout="phone"])
+  :is(.flow-line.is-draft, [data-rules-for="detailDrafts"] .flow-record-rule) { width: 324px; }
 .flow[data-flow="coordination"] .flow-line.is-told { font-size: var(--text-sm); }
 .flow[data-flow="coordination"] .flow-line.is-told.is-block {
   height: auto; align-items: start; padding-block: 4px; line-height: 18px;
@@ -1045,7 +1057,6 @@
 .flow[data-flow="teams"][data-layout="phone"] .team-published > span:first-child { flex: 0 0 56px; }
 .flow[data-flow="teams"] .flow-thing.is-new .team-published { background: var(--ok-pale); }
 /* An idle notice's pill is 45 wide, so it passes between the teammates on the lead's mail line (flow.mjs). */
-.flow[data-flow="teams"] .flow-pill.is-idle { padding-inline: 6px; }
 .flow[data-flow="teams"] .flow-pill.is-refused {
   border-color: var(--danger); background: var(--danger-pale); color: var(--danger);
 }
@@ -1313,40 +1324,44 @@
    `gauge`): the last request sent, its words over a bar filled to its tokens of the 3,000 the window holds, and the
    mark at 70%, named under the bar. A request past the mark fills in the warning's tone; request 5, which compaction
    made smaller, in the tone of success, with what it would have been, dashed, beyond its fill. One face a request: a
-   change of face swaps the fill in place, and the words lit while the sentence names them. */
-.flow[data-flow="compaction"] .flow-window {
+   change of face swaps the fill in place, and the words lit while the sentence names them. Saved Facts draws its
+   longer conversation's window the same way, under its panel's header (flow.mjs `sizeOf`), with two marks: the
+   reminder's at 60%, named to its left, and compaction's at 80%, named to its right. */
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window {
   --face: block; position: relative; height: 52px; color: var(--muted); font: 400 var(--text-xs) / 20px var(--sans);
 }
-.flow[data-flow="compaction"] .flow-window-say {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window-say {
   display: inline-block; padding-inline: 4px; border-radius: var(--radius-sm);
 }
-.flow[data-flow="compaction"] .flow-window-say b {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window-say b {
   font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;
 }
-.flow[data-flow="compaction"] .is-warn .flow-window-say b { color: var(--warn); }
-.flow[data-flow="compaction"] .is-ok .flow-window-say b { color: var(--ok); }
-.flow[data-flow="compaction"] .flow-thing.is-active .flow-window-say {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .is-warn .flow-window-say b { color: var(--warn); }
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .is-ok .flow-window-say b { color: var(--ok); }
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-thing.is-active .flow-window-say {
   background: var(--accent-pale); color: var(--accent-ink);
 }
-.flow[data-flow="compaction"] .flow-window-bar {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window-bar {
   position: absolute; left: 0; right: 0; top: 23px; height: 10px; border-radius: 5px; background: var(--sunken);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
-.flow[data-flow="compaction"] .flow-window-bar > i {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window-bar > i {
   position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px 0 0 5px; background: var(--accent);
 }
-.flow[data-flow="compaction"] .is-warn .flow-window-bar > i { background: var(--warn); }
-.flow[data-flow="compaction"] .is-ok .flow-window-bar > i { background: var(--ok); }
-.flow[data-flow="compaction"] .flow-window-bar > i.is-without {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .is-warn .flow-window-bar > i { background: var(--warn); }
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .is-ok .flow-window-bar > i { background: var(--ok); }
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window-bar > i.is-without {
   border-radius: 0; background: transparent; outline: 1px dashed var(--warn); outline-offset: -1px;
 }
-.flow[data-flow="compaction"] .flow-window-mark {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window-mark {
   position: absolute; top: 18px; height: 20px; border-left: 2px solid var(--ink); transform: translateX(-1px);
 }
-.flow[data-flow="compaction"] .flow-window-mark small {
+.flow:is([data-flow="compaction"], [data-flow="memory"]) .flow-window-mark small {
   position: absolute; top: 18px; left: 0; transform: translateX(-50%); white-space: nowrap; color: var(--ink);
   font: 600 var(--text-xs) / 16px var(--sans);
 }
+.flow[data-flow="memory"] .flow-window-mark small { transform: translateX(calc(-100% - 4px)); }
+.flow[data-flow="memory"] .flow-window-mark.is-after small { transform: translateX(4px); }
 /* A word of the question in a passage, lit while the search reads them; a passage's score, laid over its row's end. */
 .flow-word { font-weight: inherit; border-radius: 2px; }
 .is-matched .flow-word { background: var(--accent-pale); box-shadow: 0 0 0 2px var(--accent-pale); }
@@ -1373,9 +1388,9 @@
 .flow[data-flow="revisions"] .flow-line.is-none > span:not(.flow-source, .flow-tag) {
   font-family: var(--sans); color: var(--muted);
 }
-/* Prompt Injection: the label in the page's result is marked from the moment it lands; the order the page planted is
-   marked while the model reads it. */
-.flow[data-flow="injection"] .flow-hit.is-label {
+/* Prompt Injection: the label in the page's result is marked as it lands, and again where the refusal lands with
+   none; the order the page planted is marked while the model reads it. */
+.flow[data-flow="injection"] .flow-thing:is(.is-new, .is-label) .flow-hit.is-label {
   border-radius: 3px; background: var(--accent-pale); color: var(--accent-ink); box-shadow: 0 0 0 1px var(--accent);
 }
 .flow[data-flow="injection"] .flow-thing.is-read .flow-hit.is-order {
@@ -1497,6 +1512,9 @@
   border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); white-space: nowrap;
   font: 400 var(--text-xs) / 1.3 var(--sans);
 }
+/* On a phone Injection's note stands in one line, under the sh -c call resting in Approval (flow.mjs
+   INJECTION_PHONE). */
+.flow[data-flow="injection"][data-layout="phone"] .flow-asked { grid-auto-flow: column; column-gap: 0.3em; }
 .flow[data-flow="injection"] .flow-thing.is-active > .flow-card {
   border-color: var(--accent); background: var(--accent-pale);
 }
@@ -1729,7 +1747,7 @@
 .flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="budget"], [data-flow="experience"],
   [data-flow="layers"])[data-layout="phone"] .flow-stage { --row-width: 292px; }
 .flow:is([data-flow="eval"], [data-flow="experience"]):not([data-layout="phone"])
-  :is(.flow-line.is-narrow, [data-rules-for="scoresPanel"], [data-rules-for="admitPanel"]) { --row-width: 312px; }
+  :is(.flow-line.is-narrow, [data-rules-for="admitPanel"]) { --row-width: 312px; }
 .flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="budget"], [data-flow="experience"])
   .flow-line.is-wire .flow-source { flex-basis: 92px; }
 /* The trials and the ledger's rows: Durable's table, and on a phone its cards; a failure's cell in the danger tone,
@@ -1745,6 +1763,28 @@
   padding: 2px 6px; font-size: var(--text-sm);
 }
 .flow[data-flow="eval"] .flow-line.is-card { grid-template-columns: 116px 1fr; }
+/* A score, in the Session's place once the trials are done: its name in ink, its value a step larger, in figures of
+   one width, and what it counts at the right; on a phone what it counts stands under the value. The score a step
+   adds is marked in the accent, not the green of a trial that passed, since 0.00 is a score too. */
+.flow[data-flow="eval"] .flow-line.is-score {
+  display: grid; grid-template-columns: 92px auto 1fr; align-items: center; gap: 12px; padding: 0 14px 0 10px;
+}
+.flow[data-flow="eval"] .flow-line.is-score > .flow-source {
+  text-align: left; font: 400 var(--text-sm) / 1.3 var(--mono); color: var(--ink);
+}
+.flow[data-flow="eval"] .flow-line.is-score > b {
+  font: 600 var(--text-lg) / 1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.flow[data-flow="eval"] .flow-thing.is-new .flow-line.is-score { background: var(--accent-pale); }
+.flow[data-flow="eval"] .flow-line.is-score > span:last-child {
+  justify-self: end; font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted);
+}
+.flow[data-flow="eval"][data-layout="phone"] .flow-line.is-score {
+  grid-template: auto auto / 92px 1fr; align-content: center; row-gap: 4px;
+}
+.flow[data-flow="eval"][data-layout="phone"] .flow-line.is-score > span:last-child {
+  grid-column: 2; justify-self: start;
+}
 .flow:is([data-flow="eval"], [data-flow="budget"]) .flow-cell.is-bad { color: var(--danger); }
 .flow:is([data-flow="eval"], [data-flow="budget"]) .flow-thing.is-stopped .flow-cell {
   background: var(--danger-pale); color: var(--danger);
@@ -1818,9 +1858,10 @@
 }
 .flow[data-flow="final-state"] .flow-line.is-wire .flow-source { flex-basis: 92px; }
 .flow[data-flow="final-state"][data-layout="phone"] .flow-line.is-wire .flow-source { flex-basis: 72px; }
-/* A check met says so in the tone of its lines: at the row's end, and on a phone, where its lines take the row's
-   width, under its name, the row two lines tall at least (flow.mjs `finalRow`). */
+/* A check met says so in the tone of its lines, and one missed in the danger's: at the row's end, and on a phone,
+   where its lines take the row's width, under its name, the row two lines tall at least (flow.mjs `finalRow`). */
 .flow[data-flow="final-state"] .flow-line.is-wire > .flow-tag { color: var(--ok); }
+.flow[data-flow="final-state"] .flow-line.is-wire:has(.is-bad) > .flow-tag { color: var(--danger); }
 .flow[data-flow="final-state"][data-layout="phone"] .flow-line.is-wire:has(> .flow-tag) {
   position: relative; min-height: 50px;
 }
@@ -1962,15 +2003,19 @@
 .flow[data-flow="branches"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-narrow,
   [data-rules-for="detailContext"] .flow-record-rule) { width: 312px; }
 /* Wide, Structured Output's parse_output panel stands under the overview, 332 wide, so its rows stand as a phone's do:
-   312 wide, the name over the lines, a tag at the top right. */
-.flow[data-flow="output"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-stacked,
+   312 wide, the name over the lines, a tag at the top right, and so does its line before its first call. Streaming's
+   panel of what the Loop holds stands there too, its rows a role over the lines. */
+.flow[data-flow="output"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-stacked, .flow-line.is-empty.is-stacked,
   [data-rules-for="detailCheck"] .flow-record-rule) { width: 312px; }
-.flow[data-flow="output"]:not([data-layout="phone"]) .flow-line.is-basic.is-stacked {
+.flow[data-flow="stream"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-stacked,
+  [data-rules-for="detailHeld"] .flow-record-rule) { width: 312px; }
+.flow:is([data-flow="output"], [data-flow="stream"]):not([data-layout="phone"]) .flow-line.is-basic.is-stacked {
   position: relative; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 6px; line-height: 18px;
 }
 .flow[data-flow="output"]:not([data-layout="phone"]) .flow-line.is-basic.is-stacked > .flow-source {
   flex: none; height: 20px; margin: 0; text-align: left;
 }
+.flow[data-flow="stream"]:not([data-layout="phone"]) .flow-line.is-basic.is-stacked > .player-chip { flex: none; }
 .flow[data-flow="output"]:not([data-layout="phone"]) .flow-line.is-basic.is-stacked .flow-tag {
   position: absolute; top: 4px; right: 6px; line-height: 20px;
 }
@@ -2051,6 +2096,11 @@
 .flow[data-flow="tools"]:not([data-layout="phone"]) .flow-tag:has(> .flow-stays) { text-align: right; }
 .flow[data-flow="tools"]:not([data-layout="phone"]) .flow-stays { display: block; }
 .flow[data-flow="tools"][data-layout="phone"] .flow-stays::before { content: " · "; color: var(--muted); }
+/* The three parts of each definition the request carries, marked in the frame that says so; the function's tag is
+   not. */
+.flow[data-flow="tools"] .flow-thing.is-sent .flow-line.is-basic > :is(.flow-source, .flow-said-lines) {
+  border-radius: var(--radius-sm); background: var(--accent-pale);
+}
 .flow[data-flow="stream"]:not([data-layout="phone"]) .flow-line.is-basic.is-stream { padding-block: 5px; }
 .flow[data-flow="stream"]:not([data-layout="phone"]) .flow-line.is-basic.is-stream.is-head { padding-block: 4px; }
 .flow[data-layout="phone"]:is([data-flow="messages"], [data-flow="system"], [data-flow="tools"], [data-flow="loop"],
@@ -2117,6 +2167,16 @@
 .flow[data-flow="harness"] [data-rules-for="turnsPanel"] { --row-width: 324px; }
 .flow[data-flow="harness"] [data-rules-for="eventsPanel"] { --row-width: 600px; }
 .flow[data-flow="harness"][data-layout="phone"] [data-rules-for] { --row-width: 312px; }
+/* The log's turns hold four columns, the process id among them: a row keeps 6 of padding at each side, and a cell 6
+   at each side of its words, so two columns' words stand 12 apart; a cell laid over a row is as wide as its words
+   (flow.mjs TURN_COLUMNS). The id a step names is outlined 3 off its digits, as Cross-Harness Conversation's cursors
+   are. */
+.flow[data-flow="harness"] .flow-line.is-cells { padding-inline: 6px; }
+.flow[data-flow="harness"] :is(.flow-line.is-cells > span, .flow-cell) { padding-inline: 6px; }
+.flow[data-flow="harness"] .flow-thing[data-thing^="pid"] .flow-cell { padding-inline: 3px; }
+.flow[data-flow="harness"] .flow-thing.is-active .flow-cell {
+  background: var(--accent-pale); box-shadow: 0 0 0 1px var(--accent); color: var(--accent-ink);
+}
 /* Parallel Workers' tasks: under each task's name the paths it may write, a line of 18 at 13px across the row, and
    under the columns' names the name of that line, writes. */
 .flow[data-flow="workers"] .flow-line.is-cells.is-writes { grid-template-rows: 30px 18px; align-content: start; }

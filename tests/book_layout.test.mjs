@@ -361,7 +361,8 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // Where each sets off includes the part it leaves, where that is as short as a node, as the Loop that hands Tools
   // its call: the sentence names it, and the page shows it as the thing sets off (R12 UI: Loop out of view as the
   // pill left it at 390).
-  assert.match(flow, /const leaves = sent\.map\(\(\[, item\]\) => sourceOf\(place\.boxes, item\.from\)\)\.filter\(Boolean\)\.map\(onScreen\);/);
+  // It reads the part where it stood, before the frame moved any (`boxes`).
+  assert.match(flow, /const stood = geometry\(scene, before\)\.boxes;\n\s+const leaves = sent\.map\(\(\[, item\]\) => sourceOf\(stood, item\.from\)\)\.filter\(Boolean\)\.map\(onScreen\);/);
   assert.match(flow, /cause: \[\.\.\.sent\.map\(\(\[key, item\]\) => box\(key, item\.from\)\), \.\.\.leaves\],/);
   assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds\);/);
   assert.match(flow, /stops: \[\[wait, start\], \.\.\.stops\.map\(\(\[at, y\]\) => \[wait \+ at, y\]\)\] \}\); \} \};/);
@@ -885,12 +886,15 @@ test("on a phone Async Tools and MCP Loading stand their panels under the overvi
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
+    const shared = [...html.matchAll(/data-part="([^"]+)" data-shared/g)].map(([, part]) => part);
+    if (id === "async") assert.deepEqual(shared, ["detailContext", "detailLater"]);
     for (let to = 0; to <= plan.end; to++) {
       // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands
-      // differs, and the servers' cards name their own columns, so the table has no row of names.
+      // differs, and the servers' cards name their own columns, so the table has no row of names. Panels a phone
+      // stands in one place (`shares`) are hidden by turns, which the wide stage, with room for both, never does.
       const [wide, after] = [at(to), at(to, "phone")];
       const frame = ({ caption, hide, off, down, active, about, metrics }) =>
-        [caption, hide, off, down, active, about, metrics];
+        [caption, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics];
       assert.deepEqual(frame(after), frame(wide));
       assert.deepEqual(Object.keys(wide.things).filter((key) => !(key in after.things)),
         id === "async" ? [] : ["head"]);
@@ -967,10 +971,15 @@ test("on a phone Retries, Remote agents and Resolved stand their panels under th
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
+    // Panels a phone stands in one place (`shares`), as Remote agents' parent's Context and its last row, are hidden
+    // by turns, which the wide stage, with room for both, never does.
+    const shared = [...html.matchAll(/data-part="([^"]+)" data-shared/g)].map(([, part]) => part);
+    if (id === "remote-agents") assert.deepEqual(shared, ["told", "toldLater"]);
     for (let to = 0; to <= plan.end; to++) {
       // The same frames as the wide layout; only where a thing stands differs.
       const [wide, after] = [at(to), at(to, "phone")];
-      const frame = ({ caption, hide, off, down, active, about, metrics }) => [caption, hide, off, down, active, about, metrics];
+      const frame = ({ caption, hide, off, down, active, about, metrics }) =>
+        [caption, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics];
       assert.deepEqual(frame(after), frame(wide));
       assert.deepEqual(Object.keys(wide.things).filter((key) => !(key in after.things)), expected);
       for (const [key, thing] of Object.entries(after.things)) {
@@ -1097,11 +1106,11 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
   assert.match(source, /if \(el\.getBoundingClientRect\(\)\.top > headerHeight\(\) \+ ARRIVED\) return;\n\s+seen\(\);/);
   assert.match(source, /if \(to !== null && to > scrollY\) stopRows = glidePage\(to, \{ on: drawing, instant: /);
   assert.match(source, /function go\(toStage, toFrame, mode, \{ follows = true \} = \{\}\) \{\n\s+seen\(\);/);
-  // Checkpoints: the refused edit moves nothing and names the checkpoint's empty list of files, and the view goes
-  // there from the file, the row's start in view (R3-C2).
-  assert.equal(flowState("checkpoints", 0, 3).caption,
-    "The text occurs twice, so it is refused: nothing is written or saved.");
-  const still = flowFocusAt("checkpoints", 2, 3, { nothing: 660 });
+  // Checkpoints: the refused edit names the checkpoint's empty list of files, and the view goes there with the file's
+  // two lines it finds, the row's start in view (R3-C2); the edit and its refusal are one frame (R22-C1).
+  assert.equal(flowState("checkpoints", 0, 2).caption,
+    "The first edit is refused, its text found twice: still nothing is saved.");
+  const still = flowFocusAt("checkpoints", 1, 2, { nothing: 660, f5: 660, f15: 660 });
   assert.deepEqual(still.span, [364, 1024]);
   assert.ok(shows(followLeft(onPhone(still), { ...PHONE, left: 0 }) ?? 0, 356, 356 + 300));
 });
@@ -1111,7 +1120,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   // request that fails along the line to the Model Client. The view stands on the Loop as the frame begins, so the
   // line is seen to leave it, and goes along the line to the Model Client. (Tracing played this on a phone until it
   // had a phone layout of its own, R16-C1.)
-  const sent = flowFocusAt("sessions", 7, 8);
+  const sent = flowFocusAt("sessions", 6, 7);
   assert.equal(flowState("sessions", 1, 0).caption, "The next request fails, a dropped connection, and the run stops.");
   // A line is seen to come from the part it leaves, the Loop (R7-C2).
   assert.deepEqual([sent.last, sent.move], [[331, 331], { lane: "request", from: 454, to: 331, source: [454, 586] }]);
@@ -1139,7 +1148,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.deepEqual(ran.last, [264, 264]);
   assert.ok(shows(followLeft(onPhone(ran), PHONE) ?? 0, 208, 320));
   assert.equal(flowState("testloop", 3, 1).caption, "They open the changed file, and the test that failed passes.");
-  const reran = flowFocusAt("testloop", 13, 14, { fixed: 660 });
+  const reran = flowFocusAt("testloop", 7, 8, { fixed: 660 });
   assert.ok(flowState("testloop", 3, 1).active.includes("fixed"));
   assert.deepEqual([reran.last, reran.head], [[364, 1024], 356]);
   assert.ok(shows(followLeft(onPhone(reran), PHONE) ?? 0, 356, 356 + 300));
@@ -1222,7 +1231,7 @@ test("on a phone the view glides to what sets off far away, and the frame waits 
   // A figure drawn wide, which a phone scrolls: the view stands at the stage's left, and in Sessions' wide stage the
   // request sets off along the line from the Loop, some 260px to the right. The view glides there over `travel`
   // rather than closing the gap in 50ms (ML4-02); Tracing played this until it had a phone layout of its own (R16-C1).
-  const reply = flowFocusAt("sessions", 7, 8);
+  const reply = flowFocusAt("sessions", 6, 7);
   assert.equal(flowState("sessions", 1, 0).caption, "The next request fails, a dropped connection, and the run stops.");
   assert.equal(reply.move.lane, "request");
   const { start } = followPath(onPhone(reply), { ...PHONE, left: 0 });
@@ -1232,7 +1241,7 @@ test("on a phone the view glides to what sets off far away, and the frame waits 
   assert.equal(glideFor(start, start - 20), 0);
   // Meanwhile the frame holds its motion: every change moves that much later, the pill's departure, the sentence and
   // the frame's end with it; a plan with nothing to wait for is the same plan.
-  const plan = flowMotionPlan("sessions", 7, 8);
+  const plan = flowMotionPlan("sessions", 6, 7);
   const held = deferPlan(plan, MOTION.travel);
   assert.equal(deferPlan(plan, 0), plan);
   assert.deepEqual([held.wait, held.end, held.metrics],

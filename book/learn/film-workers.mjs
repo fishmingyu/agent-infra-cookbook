@@ -65,7 +65,7 @@ function workersFilm() {
   f.event("runtime", `${lodging.name} waits for a slot`, "The cap is two harnesses at once.",
     { line: 1 });
 
-  f.phase("Held against writes", "After a turn, git says which paths changed. A task is done when every one of them is its own.");
+  f.phase("Paths checked", "After a turn, git says which paths changed. A task is done when every one of them is its own.");
   says(travel, 0, "Its turn completed. That says the turn finished, not which files it changed.");
   diff(travel.changed, "Every path that differs from the commit the task started from.");
   done(travel, "Both paths are the task’s to write, so the change is committed on its branch.");

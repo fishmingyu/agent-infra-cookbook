@@ -166,14 +166,20 @@ test("Edit, Test, Fix lands the tests' real failure in Context, then their pass,
   const made = exampleCalls(out);
   assert.deepEqual(made.map(([tool]) => tool),
     ["run_command", "search_files", "read_file", "edit_file", "edit_file", "run_command"]);
-  // Its calls are the example's six in their order, the search in a frame of its own with its one line, before the
-  // read (R14-C1).
+  // The search, the read and the edits replay Workspace Tools, the lesson before, and frame by frame took 35s of
+  // Play (R22-C1): one frame says the search and draws the read, as Workspace Tools does, and one says the refused
+  // edit and draws the edit that lands. The calls it draws are the example's, in their order, those two left out.
   const drawn = callsOf("testloop");
-  assert.deepEqual(drawn.map(([, tool, args]) => [tool, args]), made.map(([tool, args]) => [tool, args]));
-  assert.equal(joined("testloop", "searched"), made[1][2]);
-  const search = frames("testloop").find((state) => state.things.search.show);
-  assert.ok(search.things.searched.show && !search.things.readCall.show, search.caption);
-  assert.equal(search.caption, "It calls search_files for def total: one match, on line 4.");
+  assert.deepEqual(drawn.map(([, tool, args]) => [tool, args]),
+    made.filter((_, n) => n !== 1 && n !== 3).map(([tool, args]) => [tool, args]));
+  assert.equal(joined("testloop", "readBack"), made[2][2].replace(/\n/g, " "));
+  const reading = frames("testloop").find((state) => state.things.readBack.show);
+  assert.equal(reading.caption, "As in Workspace Tools, it finds def total and reads lines 4 and 5.");
+  assert.ok(reading.things.readCall.show && reading.active.includes("f4") && reading.active.includes("f5"));
+  const edited = frames("testloop").find((state) => state.things.edited.show);
+  assert.equal(edited.caption, "As there, it names text that occurs once: line 5 now adds every expense.");
+  assert.ok(JSON.parse(made[3][1]).old_text === "expenses[1:]" && /occurs 2 times/.test(made[3][2]));
+  assert.ok(edited.things.fixed.show && !edited.things.f5.show);
   assert.equal(read("examples/50_workspace.py").match(/^TEST_COMMAND = "([^"]+)"/m)[1], TEST_COMMAND);
   // What the first run prints is the failure the example's tests give under its command, from the test's name to the
   // count: each line of the result is a line of it, the fields the run's, exit code 1.
@@ -252,7 +258,8 @@ test("Edit, Test, Fix marks the calls each stage makes, tags only its fix, and s
   // The tools of the STEPS lines a stage marks, in order; the comment over the edits explains the refused one.
   const tools = (stage) => steps[stage].filter(([index]) => index === 0).flatMap(([, first, last]) =>
     Array.from({ length: last - first + 1 }, (_, i) => lineOf(0, first + i).match(/^\s*\("(\w+)"/)?.[1]).filter(Boolean));
-  // The calls each stage of the figure shows in Context.
+  // The calls each stage of the figure shows in Context; a stage that passes Workspace Tools' calls in a frame draws
+  // the last of them. Its code lines mark every call the example makes from the one after the last stage's up to it.
   const drawn = Object.fromEntries(flowStages("testloop").map((stage) => [stage.name, []]));
   let before = {};
   for (const state of frames("testloop")) {
@@ -262,7 +269,15 @@ test("Edit, Test, Fix marks the calls each stage makes, tags only its fix, and s
     }
     before = state.things;
   }
-  for (const stage of Object.keys(drawn)) assert.deepEqual(tools(stage), drawn[stage], stage);
+  const made = ["run_command", "search_files", "read_file", "edit_file", "edit_file", "run_command"];
+  let from = 0;
+  for (const stage of Object.keys(drawn)) {
+    const marks = tools(stage);
+    assert.deepEqual(marks, made.slice(from, from + marks.length), stage);
+    assert.deepEqual(drawn[stage], [marks.at(-1)], stage);
+    from += marks.length;
+  }
+  assert.equal(from, made.length);
   // No two stages mark the same lines; the first shows how the model takes a step, the last how it answers.
   const marked = Object.values(steps).map((ranges) => JSON.stringify(ranges));
   assert.equal(new Set(marked).size, marked.length);
@@ -446,7 +461,7 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   assert.match(read("agent/tools/files.py"),
     /`before_write\(file\)` is called with the absolute path once every check has passed/);
   const refused = frames("checkpoints")
-    .find((state) => state.caption.startsWith("The text occurs twice, so it is refused"));
+    .find((state) => state.caption.startsWith("The first edit is refused, its text found twice"));
   assert.ok(refused.things.nothing.show && !refused.things.copy.show);
   // The copy holds the file as it was: its 15 lines, line 5 as the example prints it after the restore.
   const lines = EXPORT.split("\n").slice(0, -1);

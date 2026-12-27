@@ -160,8 +160,15 @@ test("the figure's messages and journal are example 38's, request by request",
 test("each frame of the figure says what it shows in one plain sentence", () => {
   const captions = states.map((state) => state.caption);
   assert.deepEqual(captions, [
-    "You type “Read both sources”: id root, queued as a follow-up by default.",
-    "Nothing is running, so it is selected and delivered: request 1 sends it.",
+    // The first input is a follow-up, which the lead-in says waits for an answer, yet request 1 sends it: the frames
+    // say a follow-up waits only for a run in progress, and that delivered means the journal found it saved, as each
+    // input's state goes (R22-C1).
+    "You type “Read both sources”: saved as root, a follow-up by default.",
+    "A follow-up waits only while a run is in progress; none is: selected.",
+    // The example stops and reopens its journal before request 1, which is when root is found and delivered; the
+    // figure says so, since a run that goes on marks an input at the journal's next selection (R23-C1).
+    "The example stops here and reopens its journal, as after a restart.",
+    "The journal finds it saved, so it is delivered: request 1 sends it.",
     "The model calls read_a and read_b: one batch of two calls.",
     "Tools runs read_a, the first call of the batch.",
     "You steer while it runs: the app saves your message, queued.",
@@ -171,7 +178,7 @@ test("each frame of the figure says what it shows in one plain sentence", () => 
     "Only now does the journal give the Loop your steering.",
     "Request 2 sends it last, after both tool results.",
     "The model answers briefly, as you asked: Brief answer: A + B.",
-    "Saved with request 2’s answer, your steering is marked delivered.",
+    "After that answer, the journal finds your steering saved: delivered.",
     "With no steering waiting, it gives the Loop the follow-up.",
     "Request 3 sends it, after the answer it asks about.",
     "The model answers the follow-up: Summary: A + B.",
@@ -202,7 +209,8 @@ test("the requests to scale end with the input each one delivers", () => {
   // sentence of their own: after a colon they read as what "one at a time" means (R19-C1).
   assert.match([context.text].flat().join(" "),
     new RegExp(String.raw`\*\*input journal\*\*, which hands them to the Loop one at a time\. `
-      + String.raw`Each is queued, then selected for a request, then delivered\.`));
+      + String.raw`Each is queued, then selected for a request, then delivered once the journal finds it saved in the `
+      + String.raw`Session\.`));
   const [first, second, third] = rows.map(([, segments]) => segments.map(([, , tone]) => tone));
   // Each request is the one before with what happened since: the history only grows.
   assert.deepEqual(second.slice(0, first.length), first);

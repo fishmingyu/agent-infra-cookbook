@@ -59,6 +59,14 @@
   transition: transform var(--motion-fade) var(--motion-ease); }
 :is(.rq-advanced, .rq-headers)[open] summary .icon { transform: rotate(90deg); }
 .rq-advanced summary span { display: block; padding-left: 14px; color: var(--faint); margin-top: 3px; }
+/* Each toggle is as wide as its words, and drawn as words alone are (styles.css, the top bar's words): under the
+   pointer a wash 6px past its words, held down the press's, and its focus ring at that wash's outer edge. */
+:is(.rq-advanced, .rq-headers) summary { width: fit-content; border-radius: 2px; }
+:is(.rq-advanced, .rq-headers) summary:hover:not(:active) {
+  background-image: linear-gradient(var(--hover), var(--hover)); box-shadow: 0 0 0 6px var(--hover);
+}
+:is(.rq-advanced, .rq-headers) summary:active { box-shadow: 0 0 0 6px var(--press); }
+.request-page :is(.rq-advanced, .rq-headers) summary:focus-visible { outline-offset: 4px; }
 .rq-advanced[open] summary { margin-bottom: 16px; }
 .rq-code-input { font: var(--text-xs)/1.55 var(--mono) !important; white-space: pre; }
 .rq-send { padding: 16px 24px 22px; }
@@ -135,25 +143,26 @@
 .rq-empty h3 { color: var(--muted); margin: 8px 0; font-size: var(--text-sm); font-weight: 600; }
 .rq-empty p { margin: 0; font-size: var(--text-xs); line-height: 1.6; }
 .rq-output-panel pre { margin: 0; font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
-/* In Raw response the lines of the three fields the lesson's table names stand on the accent's pale band, a bar at
-   its left, and wider than the text by 8 on each side, so the text keeps its place. A field that starts right under
+/* In Raw response the lines of the three fields the lesson's table names stand on the accent's pale band, and in Raw
+   request those of its two, model and messages, a bar at its left, and wider than the text by 8 on each side, so the text keeps its place. A field that starts right under
    another starts its band 3px down, so the gap sets the two apart and no line moves. */
-#raw > .rq-named {
+:is(#raw, #request-body) > .rq-named {
   margin-inline: -8px;
   padding-left: calc(var(--hang-at) + 8px);
   padding-right: 8px;
   background: var(--accent-pale);
   box-shadow: inset 3px 0 var(--accent);
 }
-#raw > .rq-named + .rq-named.rq-starts {
+:is(#raw, #request-body) > .rq-named + .rq-named.rq-starts {
   background: linear-gradient(var(--accent), var(--accent)) 0 3px / 3px 100% no-repeat,
     linear-gradient(var(--accent-pale), var(--accent-pale)) 0 3px / 100% 100% no-repeat;
   box-shadow: none;
 }
-/* Each field's first line names it at its right, in the sans, the band's ink: the reply, why it stopped, token counts.
+/* Each field's first line names it at its right, in the sans, the band's ink: the reply, why it stopped, token counts;
+   the model to ask, the conversation so far.
    The name floats, so a first line too long to stand beside it wraps under its own start, as any raw line does, and
    no letter of the two ever lies over the other. */
-#raw > .rq-starts[data-mark]::before {
+:is(#raw, #request-body) > .rq-starts[data-mark]::before {
   content: attr(data-mark); float: right; margin-left: 12px; text-indent: 0;
   font-family: var(--sans); font-weight: 600; color: var(--accent-ink);
 }

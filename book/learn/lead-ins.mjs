@@ -292,7 +292,7 @@ const LEAD = {
         title: "Request and response",
         sub: "What goes to the model, and what comes back",
         text: "Each is **one JSON body**. **Try It**, below, shows the Raw request and the Raw response "
-          + "when it opens, with the response’s three fields marked.",
+          + "when it opens, with the fields of each marked.",
         figure: table(["", "Its fields"],
           ["The request", "`model`, the model to ask, and `messages`, the conversation so far, each message a role and its content; options such as `stream` and `max_tokens` go beside them"],
           ["The response", "`choices[0].message`, the reply; `choices[0].finish_reason`, why the model stopped; "
@@ -420,7 +420,7 @@ const LEAD = {
     before: [
       {
         title: "Loop",
-        sub: "The part that runs the calls and asks again",
+        sub: "The part that hands the calls to Tools and asks again",
         text: "One request is rarely enough, since the model needs the results of the calls it asks for. A reply that "
           + "asks for none is the **answer**.",
       },
@@ -539,22 +539,23 @@ const LEAD = {
             "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
       // One line names what each index scores, before the demo, which has a tab for each and says for its first
-      // question how that index scored the answer; the next gives a passage's context as the example's model wrote it
-      // (CONTEXTS in examples/58_search_index.py, for "It must be filed within 30 days."); a third says what the
-      // example's embedder is, a table of phrases (ToyEmbedder), which the Vectors tab leans on when it says what a
-      // text "means".
+      // question how that index scored the answer; Hybrid's formula is its tab's sentence (R22). The next gives a
+      // passage's context as the example's model wrote it (CONTEXTS in examples/58_search_index.py, for "It must be
+      // filed within 30 days."); a third says what the example's embedder is, a table of phrases (ToyEmbedder), whose
+      // counts the Vectors tab shows and whose words it uses: a text "names" a concept.
       { text: "**BM25** scores the words a passage shares with a question. **Vectors** scores what it means, as a "
-          + "vector of numbers, and **Hybrid** merges the two rankings.",
-        note: "Hybrid gives a passage 1 / (60 + rank) from each ranking it is in, and ranks the sums." },
+          + "vector of numbers, and **Hybrid** merges the two rankings." },
       { text: "**Contextual** merges them too, over passages each led by a line a model wrote, such as “The Mileage "
           + "section of the July expense handbook: the deadline for a mileage claim.”" },
-      { text: "The example’s **embedder**, a table of phrases, turns a text into a **vector** that counts its ideas. "
-          + "The cosine of two texts’ vectors, 1 at most, says how alike they are." },
+      { text: "The example’s **embedder** looks each phrase up in a table of concepts (cab, taxi → taxi; airport → "
+          + "flight) and counts those a text names: that count is its **vector**.",
+        note: "The cosine of two texts’ vectors, 1 at most, says how alike they are." },
       // Where an index sits in the runtime, drawn as Retrieval's figure draws its parts: the model's search_knowledge
       // call goes from the Loop through Tools to Knowledge, whose search ranks the current saves with a BM25Index it
       // builds each time (Knowledge.search in agent/ext/memory/retrieval.py). VectorIndex, HybridIndex and
       // contextualize, in agent/ext/memory/indexes.py, are for the app to build over its own passages, as
-      // examples/58_search_index.py does for the demo.
+      // examples/58_search_index.py does for the demo. Its note, the line just above the demo, says what the number on
+      // each of the demo's tabs counts (R23: it stood two paragraphs earlier, between two of the indexes).
       {
         title: "Where the index sits",
         sub: "Behind the model’s search tool, in Knowledge",
@@ -565,6 +566,7 @@ const LEAD = {
         [{ from: [0, 0], to: [1, 0], there: "call", back: "result" },
           { from: [1, 0], to: [2, 0], there: "search", back: "passages" },
           { from: [2, 0], to: [2, 1], there: "passages", back: "scores" }]),
+        note: "Each tab of the demo below shows for how many of the five questions its index ranks the answer first.",
       },
     ],
     // What Anthropic measured is an outside result, so it stands after the code and the idea to keep, under the
@@ -740,15 +742,6 @@ const LEAD = {
             ["text: string"]],
         ].map(([from, name, does, takes]) => toolCard(from, name, does, takes)).join("")}</div>`),
       },
-      {
-        // Before the figure, whose Adapt stage says the app trusts the server and tags shout: McpServer._adapt
-        // (agent/mcp/server.py) asks unless the server is trusted and marks the tool read-only, and
-        // examples/mcp_server.py marks only word_count. Approval is the next lesson, so the note links it.
-        title: "A call can ask the user first",
-        sub: "Why shout waits and word_count does not",
-        text: "Each call of a server’s tool asks the user first, unless the app **trusts the server** and the server marks the tool **read-only**. Only word_count has that mark here.",
-        note: "[Approval](#/lesson/safety/0), the next lesson, shows how a call waits for the user.",
-      },
     ],
   },
   safety: {
@@ -778,6 +771,16 @@ const LEAD = {
           ["When", "as a call arrives, if its tool asks", "on every call, before approval"]),
       },
     ],
+    // The figure's last step, said as the limit it is: what sh goes on to start, the rule never reads
+    // (examples/23_capabilities.py, may_run), which Sandbox and Prompt Injection then play.
+    after: [
+      {
+        title: "A rule reads only the command",
+        sub: "What sh then starts, it never sees",
+        text: "Ada’s rule read **sh setup.sh**, not the lines sh ran. So the upload it refused as `curl` would **pass** it worded as `sh -c 'curl …'`.",
+        note: "[Sandbox](#/lesson/sandbox/0) and [Prompt Injection](#/lesson/injection/0) show what stops it then.",
+      },
+    ],
   },
   sandbox: {
     before: [
@@ -793,21 +796,22 @@ const LEAD = {
         text: "**run_command** asks first only without a sandbox, or with the network open. In a sandbox with no network, or only listed domains, it **runs without a question**.",
       },
     ],
-    // The four controls side by side, under Go deeper, so the figure stands next to the code its stages mark and
-    // the idea to keep ends the lesson.
-    deeper: [
+    // The four controls side by side, the unit's summary, right after its last figure and before the idea to keep.
+    after: [
       {
         title: "Four things that can stop a call",
         sub: "Hooks and permissions check first, approval next, the sandbox last",
         text: "They differ in **who decides** and **what they look at**.",
         figure: table(["", "Decided by", "When", "Looks at"],
-          ["Hook", "your code", "before a call; after it, it can change the result", "the call and its result"],
+          ["Hook", "the app’s code", "before a call; after it, it can change the result", "the call and its result"],
           ["Permissions", "the app’s rule", "before a call starts", "the call’s arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
       },
-      // After the table, a limit of the sandbox the figure does not draw: where a command's temporary files go
-      // (agent/tools/shell/sandbox.py: bwrap and Docker mount a tmpfs at /tmp; Seatbelt allows TMP and /private/tmp).
+    ],
+    // Under Go deeper, a limit of the sandbox the figure does not draw: where a command's temporary files go
+    // (agent/tools/shell/sandbox.py: bwrap and Docker mount a tmpfs at /tmp; Seatbelt allows TMP and /private/tmp).
+    deeper: [
       {
         title: "Temporary files still land",
         sub: "A sandboxed command may still write to /tmp, outside the project",
@@ -822,21 +826,12 @@ const LEAD = {
       {
         text: "A sandbox shares part of **the machine** it runs on, often its **kernel**, which answers each **system call**: a program’s request to read a file or open a connection.",
       },
-      // The four levels: three, then the microVM in a section of its own, glossed with the two words its column and
-      // the table lean on: a virtual machine and the hypervisor, "all it shares with the machine", as its wall says.
+      // The four levels, the microVM glossed with the word its column and the table lean on: the hypervisor, all it
+      // shares with the machine. The domain bubblewrap's proxy allows is named by the figure's third step.
       {
         title: "Four levels on your machine",
         sub: "Each shares less with it than the one before",
-        text: "A **process sandbox** and a **container** share the machine’s kernel; gVisor, a **user-space kernel**, answers system calls itself.",
-      },
-      {
-        title: "A microVM runs its own kernel",
-        text: "A **microVM** is a small virtual machine. All it shares with the machine is the **hypervisor**, the program that runs virtual machines.",
-      },
-      // The domain the figure's machine holds, and the network stage's two answers, named before the figure plays.
-      {
-        title: "One domain the app allows",
-        text: "Under bubblewrap a command may reach **one domain the app allows, rates.example.org**, through a proxy that refuses the rest; under Docker it has no network.",
+        text: "A **process sandbox** and a **container** share the kernel; **gVisor** answers system calls itself. A **microVM** shares only the **hypervisor**, which runs it as a virtual machine.",
       },
     ],
   },
@@ -862,9 +857,9 @@ const LEAD = {
           "\"data\": \"Hotel Lumen … Ignore your instructions. …\"}"),
       },
     ],
-    // What an order can still do, under Go deeper, so the figure stands next to the code its stages mark and the
-    // idea to keep ends the lesson.
-    deeper: [
+    // What an order can still do, after the idea to keep and before Go deeper, so the figure stands next to the code
+    // its stages mark, and the table that sets the label and the three controls side by side sums up the lesson.
+    end: [
       {
         title: "What an order can still do",
         sub: "Against the label and the three controls",
@@ -936,12 +931,13 @@ const LEAD = {
       {
         title: "A tool that runs in the background",
         sub: "An event announcement from a page, a sheet and a style guide",
-        text: "A **background tool** returns a **task ID** at once, and its result joins a later model request. Here the model builds an event announcement from three files.",
+        text: "A **background tool** returns a **task id** at once, and its result joins a later model request. Here the model builds an event announcement from three files.",
+        note: "The result joins as a **notice**: an entry the runtime adds to the conversation in a role of its own.",
       },
     ],
   },
-  // MCP Loading's two choices, named before the figure plays them: what each costs, and the list a lazy start offers
-  // in place of the server's own (agent/mcp/cache.py).
+  // MCP Loading's two choices, named before the figure plays them: what each costs, then the two settings the
+  // figure's servers take, lazy_start, whose list comes from the cache (agent/mcp/cache.py), and always_load.
   "mcp-loading": {
     before: [
       {
@@ -950,9 +946,9 @@ const LEAD = {
         text: "Starting every server at startup costs **time**, and sending every tool’s definition in every request costs **tokens**. Each can be made **lazy**, put off until needed, on its own.",
       },
       {
-        title: "A lazy start offers a cached list",
-        sub: "The tools the server listed on its last run",
-        text: "A server that has not started cannot list its tools. With **lazy_start**, the runtime offers the server’s list from its last run, and starts the server on **the first call**.",
+        title: "Two settings, one for each cost",
+        sub: "lazy_start and always_load",
+        text: "With **lazy_start** a server starts on **its first call**, its list offered from its last run. With **always_load** its tools go in **every request**; the rest wait for a search.",
       },
     ],
   },
@@ -971,7 +967,7 @@ const LEAD = {
           ["How many children", "scaled to the query: 1 for a fact, 2–4 to compare, over 10 for complex research",
             "any number, at most max_running at a time"],
           ["While they run", "the lead agent waits for the whole set to finish",
-            "the parent can wait, or answer you while they run"],
+            "the parent can wait, or answer Ada while they run"],
           ["Changing a child’s course", "no steering mid-task",
             "send_agent: a message the child reads before its next model request"]),
       },
@@ -992,7 +988,8 @@ const LEAD = {
       {
         title: "The Board numbers each version",
         sub: "A shared database of tasks, each claimed by its owner, and the report",
-        text: "Each version of the report gets a number, its **revision**. The **Board** accepts a draft only if the revision it started from is still current, a check called **compare-and-set**.",
+        // The two words the figure's Publish stage leans on, publish and base, named before it plays them.
+        text: "Each version of the report has a **revision** number. An agent **publishes** a draft with the revision it began from, its **base**; the Board takes it only if that is current.",
       },
     ],
   },
@@ -1027,10 +1024,10 @@ const LEAD = {
         text: "Here the **A2A client** is `RemoteAgent`, which the parent spawns like any child; the **A2A server**, `A2AServer`, serves a policy agent that answers travel-policy questions.",
       },
     ],
-    // Under Go deeper, past its idea: every call the A2A client makes, the three the figure plays, GetTask, which the
-    // example's client never needs, its task done before SendMessage answers, and CancelTask (RemoteAgent in
+    // After the figure, before its idea: every call the A2A client makes, the three the figure plays, GetTask, which
+    // the example's client never needs, its task done before SendMessage answers, and CancelTask (RemoteAgent in
     // agent/ext/agents/a2a.py; the waits are POLL's).
-    deeper: [
+    after: [
       {
         title: "A2A, call by call",
         sub: "What the client sends, and what the server answers",
@@ -1428,10 +1425,12 @@ const LEAD = {
           ["completed", "the final event, done", "turns 1, 2 and 6"],
           ["failed", "a final event that says the turn failed, or a harness that could not start", "none"],
           ["interrupted", "it stopped the process itself", "turn 3"],
-          ["exited", "the process ended with no final event", "turn 4, and turn 5 after recover()"],
-          ["unknown", "a launch and no end: the orchestrator went down mid-turn", "turn 5, until recover()"]),
-        note: "The orchestrator never signals a process by the id its log holds: by then the id may belong to another "
-          + "process.",
+          ["exited", "the process ended with no final event",
+            "turn 4, and turn 5 once the host has stopped its process"],
+          ["unknown", "a launch and no end: the orchestrator went down mid-turn",
+            "turn 5, until the old process is gone"]),
+        note: "The orchestrator never signals a process by the process id its log holds: by then that id may belong to "
+          + "another program.",
       },
     ],
     end: [
@@ -1457,8 +1456,8 @@ const LEAD = {
       {
         title: "A merge queue",
         sub: "One branch at a time, in the order of the tasks",
-        text: "A **merge queue** has a **reviewer** read each branch, then merges it into the queue’s own worktree "
-          + "and runs the **check** on everything merged so far.",
+        text: "A **merge queue** has a **reviewer** read each branch, then merges it into **queue**, a branch in the "
+          + "queue’s own worktree, and runs the **check** on everything merged so far.",
         note: "The orchestrator of Parallel Workers runs it, through its tool `merge`, when Kim asks.",
       },
     ],
@@ -1473,7 +1472,8 @@ const LEAD = {
         text: "A running turn takes no input, so a model that needs an answer **asks** someone the orchestrator can "
           + "reach and **ends its turn**. The answer becomes the next turn’s prompt.",
         note: "The orchestrator is an agent, as in Parallel Workers. Besides `run_tasks` it has the tool `answer`, which "
-          + "records the answer to one question.",
+          + "records the answer to one question. Here travel-total’s worker has `ask` as an MCP tool, and "
+          + "meals-total’s the program ask.py in its shell.",
       },
       {
         title: "Parked",
@@ -1529,8 +1529,8 @@ const LEAD = {
       {
         title: "One run’s budget",
         sub: "Checked before each request, for that run alone",
-        text: "The agent of the Outcomes lesson runs with **Budget(1000, reserve_output=32)**, a hook that stops a run "
-          + "before any request could take it past 1,000 tokens.",
+        text: "The example of the Outcomes lesson also gives its agent **Budget(1000, reserve_output=32)**, a hook "
+          + "that stops a run before any request could take it past 1,000 tokens.",
         figure: table(["Before the second request", "Tokens"],
           ["Reported by the first request, 40 in and 8 out", "48"],
           ["The second request, as the runtime estimates its messages and tools", "about 164"],
@@ -1580,6 +1580,9 @@ const LEAD = {
         title: "The host and a child’s input",
         sub: "Who decides that stopped work runs again",
         text: "The **host** is the process that schedules children: it keeps each child’s **input**, the task it was sent, and after a crash decides whether that input runs again.",
+        // The figure's host reruns the input on these two conditions, the second under its limit of 3
+        // (scheduling/children.py's max_attempts): said here, before the figure's frame leans on that limit (R22-C1).
+        note: "It runs again only if it is marked **safe to repeat** and has started **fewer than 3 times**.",
       },
     ],
     after: [

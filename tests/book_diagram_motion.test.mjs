@@ -42,9 +42,13 @@ test("cause before effect: a transfer leaves once its source has changed and lan
     for (const move of plan.transfers) {
       moves++;
       const where = `${id} ${after.position} ${move.from}→${move.to}`;
-      // A transfer happens at the frame's time, after the clock; a source that changes shows it first.
+      // A transfer happens at the frame's time, after the clock; a source that changes shows it first, unless its
+      // change is one of the effects the frame's cascade lists, as the role a saved transfer leaves going quiet in
+      // Handoffs, which follow the pill's landing.
       assert.ok(move.depart >= clock, where);
-      if (plan.moments[move.from] !== undefined && after.cells[move.from].tone !== "idle") {
+      const effect = (after.cascade ?? []).flat().includes(move.from);
+      if (plan.moments[move.from] !== undefined && effect) assert.ok(plan.moments[move.from] >= move.land, where);
+      else if (plan.moments[move.from] !== undefined && after.cells[move.from].tone !== "idle") {
         assert.ok(plan.moments[move.from] + MOTION.fade <= move.depart, where);
       }
       if (plan.moments[move.to] !== undefined) assert.ok(plan.moments[move.to] >= move.land, where);
@@ -209,7 +213,10 @@ test("where the view glides as a frame begins, a pill opens and lands in what wi
   // stop a step goes to (stepsOf), the glide with the frame's last pill, or a schedule's glide to the bars it names.
   assert.match(page, /const \[opens, lands\] = ports\?\.\(index\) \?\? \[glideTo \?\? from, glideTo \?\? from\];/);
   assert.match(page, /ports = index => \[stops\[index\], stops\[index\]\];/);
-  assert.match(page, /ports = index => index === transfers\.length - 1 \? \[start, end\] : \[start, start\];/);
+  // A pill into a cell as wide as the view, as Handoffs' call row, opens and lands where the view holds as it goes,
+  // and the view goes on to the frame's effects once it has landed.
+  assert.match(page, /ports = index => index === transfers\.length - 1 && across \? \[start, end\] : \[start, start\];/);
+  assert.match(page, /share: \(\) => \{\n\s+if \(!across\) return null;/);
   assert.match(page, /if \(!shown\(from\)\) ports = index => \[from, after\.names\.includes\(planned\.transfers\[index\]\?\.to\) \? target : from\];/);
   // A cell as wide as the view leads the view only where what shows of it cannot hold a pill: two REACH wide.
   assert.match(page, /if \(shows >= 2 \* REACH\) return null;/);
@@ -404,6 +411,16 @@ test("by right angles a pill sets out from its cheapest spot, leans into the nex
       .map(pill => Math.min(pill.right, row.box.right) - Math.max(pill.left, row.box.left));
   }));
   assert.ok(hidden <= 380 - (408 - 60) + 1, `hides ${hidden}px of the row: ${through}`);
+  // A row whose first words it could hide whole, its last ones showing beside it, as a tool's name with its result
+  // (`end`, where the row ends), reads cut at its start: it crosses the row at its end instead, as Programmatic Tools'
+  // calls do down a phone's Tools panel. Without `end` the first words are a line of their own, hidden whole.
+  const start = { left: 225, top: 100, right: 275, bottom: 120 }, rest = { left: 320, top: 100, right: 380, bottom: 120 };
+  const below = { left: 200, top: 340, right: 420, bottom: 380 };
+  const across = (end) => routeAround([[[250, 40], 0]], { box: below, edge: "top", ideal: [250, 360] }, size,
+    { words: [{ box: start, toll: 400, ...end && { end } }, { box: rest, toll: 400 }],
+      bounds: { left: 200, top: 0, right: 420, bottom: 400 } });
+  assert.ok(across(380).every(([x]) => x === 250 || x >= rest.left + size.width / 2), JSON.stringify(across(380)));
+  assert.ok(across().at(-1)[0] < rest.left, JSON.stringify(across()));
   // A line costs little to cross only while the pill still meets the spot it opened at, over that line: farther on
   // it goes round it, and lands at the cheapest of its spots.
   const far = { box: { left: 250, top: 120, right: 350, bottom: 140 }, toll: 400, leaves: [[300, 40]] };
@@ -611,9 +628,14 @@ test("a placeholder has gone before its place's first row shows, and comes back 
           assert.ok(holder.delay >= gone + MOTION.fade, where);
         }
       });
-      // Whatever waits, a pill still leaves once its source has changed, and its target still changes as it lands.
+      // Whatever waits, a pill still leaves once its source has changed, or, where that change is one of the frame's
+      // effects, the source changes once it has landed, and its target still changes as it lands.
       for (const move of plan.transfers) {
-        if (plan.moments[move.from] !== undefined) assert.ok(move.depart >= plan.moments[move.from], `${id} ${from}→${to}`);
+        const effect = (after.cascade ?? []).flat().includes(move.from);
+        if (plan.moments[move.from] !== undefined) {
+          assert.ok(effect ? plan.moments[move.from] >= move.land : move.depart >= plan.moments[move.from],
+            `${id} ${from}→${to}`);
+        }
         if (plan.moments[move.to] !== undefined) assert.ok(plan.moments[move.to] >= move.land, `${id} ${from}→${to}`);
       }
     }
@@ -733,14 +755,16 @@ const TRAVELS = ["travel", "emerge", "carry"];
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
   assert.equal(flowIds.length, 56);
   let travels = 0, shifts = 0;
-  // The part a point stands in, the innermost, as the figure draws its parts.
+  // The part a point stands in, the innermost, as the figure draws its parts in `state`, where a frame may move one
+  // (Structured Output's panels).
   const parts = new Map();
-  const partAt = (id, [x, y]) => {
+  const partAt = (id, [x, y], state) => {
     const PART = /data-part="([^"]*)"[^>]*?style="left:([\d.]+)px;top:([\d.]+)px;width:([\d.]+)px;height:([\d.]+)px"/g;
     if (!parts.has(id)) {
       parts.set(id, [...flowMarkup(id).matchAll(PART)].map(([, part, ...box]) => [part, ...box.map(Number)]));
     }
-    return parts.get(id).filter(([, left, top, width, height]) => x >= left - 1 && x <= left + width + 1
+    return parts.get(id).map(([part, ...box]) => [part, ...state.boxes[part] ?? box])
+      .filter(([, left, top, width, height]) => x >= left - 1 && x <= left + width + 1
       && y >= top - 1 && y <= top + height + 1).sort((a, b) => a[3] * a[4] - b[3] * b[4])[0]?.[0];
   };
   for (const { id, from, to, plan } of flowSteps) {
@@ -751,9 +775,10 @@ test("in a flow figure what changes place travels, what appears or leaves fades 
       const moved = was.at.join() !== now.at.join();
       if (was.show && now.show && moved) {
         // A thing that only moves up or down inside the part it stands in, as a panel's rows making room (Compaction
-        // 11), glides there as what lands in that part lands; anything else that changes place travels.
-        const inside = was.at[0] === now.at[0] && partAt(id, was.at) !== undefined
-          && partAt(id, was.at) === partAt(id, now.at);
+        // 11) or going with a panel the frame moves, glides there as what lands in that part lands; anything else
+        // that changes place travels.
+        const inside = was.at[0] === now.at[0] && partAt(id, was.at, before) !== undefined
+          && partAt(id, was.at, before) === partAt(id, now.at, after);
         if (inside) shifts++;
         else travels++;
         assert.equal(item.kind, inside ? "glide" : "travel", `${where} ${key}`);
@@ -818,12 +843,12 @@ test("cause before effect in a flow figure: the source changes, the thing travel
     }
   }
   // A thing sets off with the line it rides once that line draws: Sessions' add(5, 3) comes back along the reply
-  // once the request has reached Model Client. Retrieval's and Revisions' result, which a Loop under the Model Client
-  // and over Tools holds, appears in the Loop as its line lands there, once what Memory found has reached Tools.
+  // once the request has reached Model Client. Retrieval's result, which a Loop under the Model Client and over Tools
+  // holds, appears in the Loop as its line lands there, once what Memory found has reached Tools.
   const asked = flowMotionPlan("sessions", 2, 3);
   assert.deepEqual([asked.things.asks.depart, asked.lanes.reply.depart],
     [asked.lanes.request.land, asked.lanes.request.land]);
-  for (const [id, found] of [["retrieval", "passages"], ["revisions", "hits"]]) {
+  for (const [id, found] of [["retrieval", "passages"]]) {
     const position = flowSteps.find(step => step.id === id && step.plan.things.back?.kind === "appear"
       && step.plan.lanes.result?.draw);
     assert.ok(position, id);
@@ -871,13 +896,13 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   assert.deepEqual([gate.parts.permissions, gate.metrics], [gate.things.read.land, gate.things.read.land]);
   const page = flowMotionPlan("injection", 2, 3);
   assert.deepEqual([page.things.read.kind, page.things.read.into], ["carry", [606, 14, 116, 34]]);
-  // "Nothing running" gives way as the command arrives, and the draft is marked landed, and counted, as it lands.
-  // In the sandbox the command needs no question, so nobody says yes on the way.
-  const inside = offsets("injection")[3];
-  const starts = flowMotionPlan("injection", inside + 2, inside + 3);
-  assert.equal(starts.things.idle.moment + MOTION.fade, starts.things.draft.land);
+  // "Nothing running" gives way as the reworded upload arrives, and the draft is marked landed, and counted, as it
+  // lands. In the sandbox a command needs no question, so nobody says yes on the way.
+  const past = offsets("injection")[3], draft = offsets("injection")[4];
+  const starts = flowMotionPlan("injection", past + 2, past + 3);
+  assert.equal(starts.things.idle.moment + MOTION.fade, starts.things.reworded.land);
   assert.equal(starts.things.say, undefined);
-  const lands = flowMotionPlan("injection", inside + 3, inside + 4);
+  const lands = flowMotionPlan("injection", draft, draft + 1);
   assert.deepEqual([lands.things.written.moment, lands.metrics], [lands.things.written.land, lands.things.written.land]);
   // Durable execution: Tools writes once the call has reached it, and the order appears in the order system's panel,
   // and is counted, as the write lands there.
@@ -894,11 +919,13 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const call = flowMotionPlan("workspace", 0, 1);
   assert.equal(call.things.search.moment, call.lanes.adds.land);
   // A stage that starts lets go of what the stage before left, where it stands.
-  assert.equal(flowMotionPlan("final-state", 10, 11).things.a1.kind, "leave");
+  const oslo = flowStages("final-state").findIndex((stage) => stage.name === "Oslo taxi");
+  const osloStart = flowStages("final-state").slice(0, oslo).reduce((count, stage) => count + stage.frames, 0);
+  assert.equal(flowMotionPlan("final-state", osloStart - 1, osloStart).things.a1.kind, "leave");
   // A line that turns a corner draws as a straight one does. Sessions' save runs down from the Loop, across and down
   // into Session: the call and its result, dashed while unsaved, take their saved look in Session's panel, and the
   // panel lights, as the line lands there.
-  const savePlan = flowMotionPlan("sessions", 5, 6);
+  const savePlan = flowMotionPlan("sessions", 4, 5);
   assert.ok(savePlan.lanes.save.draw);
   for (const key of ["s6", "s7"]) assert.equal(savePlan.things[key].moment, savePlan.lanes.save.land, key);
   assert.equal(savePlan.parts.detailSession, savePlan.lanes.save.land);
@@ -1099,7 +1126,7 @@ test("a word a swap or a change of look keeps stays at full ink, or glides the f
 // of its words where they stand, in the frame where one gives way to the other.
 const SWAPS = [["skills", 5, "noted", "listed"], ["hooks", 3, "sys", "sysAdded"], ["hooks", 12, "sys", "sysAdded"],
   ["memory", 24, "listed3", "listed4"], ["branches", 6, "h2b", "h2c"], ["workspace", 11, "edit", "edit2"],
-  ["testloop", 13, "edit", "edit2"]];
+  ["testloop", 7, "readCall", "edit2"]];
 
 test("a thing that leaves stays until what takes its place has faded in, and its other words go just before", () => {
   const fade = SHARED.fade;

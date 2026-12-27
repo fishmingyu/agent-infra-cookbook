@@ -480,11 +480,15 @@
 .program-totals b {
   color: var(--accent-ink); font: 600 var(--text-body) / 1.3 var(--sans); font-variant-numeric: tabular-nums;
 }
-/* On a phone the two ways stand one under the other, each its Tools over its Context, as wide as the card, so no row
-   is cut at its edge and nothing scrolls sideways; the totals stand under both. */
+/* On a phone the two ways stand one under the other, each its Context over its Tools, as wide as the card, so no row
+   is cut at its edge and nothing scrolls sideways; the totals stand under both. A call goes down from Context's last
+   row to Tools, and a result up from Tools to the row under it, through the room the rows still to come keep, so no
+   pill crosses a row that shows. */
 @media (max-width: 600px) {
   [data-lesson-diagram="program"] .diagram-scene { min-width: 0; }
   .diagram-program { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(7, auto); }
+  .program-way > .program-context { grid-row: 2; }
+  .program-way > .program-tools { grid-row: 3; }
   .program-way[data-way="r"] { grid-row: 4 / span 3; }
   .program-way[data-way="r"] h3 { padding-top: 14px; }
   .program-totals {

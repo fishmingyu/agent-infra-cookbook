@@ -300,17 +300,20 @@ test("the updates figure finds the newest save of a key or nothing, never an old
       assert.deepEqual(answered(state, key), [idOf(key, day)], `${at} ${key}`);
     }
   }
-  // Friday's model search finds nothing, and the model answers from that. The call waits at the Loop and the empty
-  // result comes back to it; the Loop then adds the two to Context, as one batch.
-  const none = first(run, (state) => state.things.none.show), empty = none - 1;
-  assert.ok(run[empty].caption.endsWith("the result is [].") && run[empty].metrics.day[0] === "Fri");
-  assert.ok(run[empty].things.back.show && !run[empty].things.call.show);
-  const called = first(run, (state) => state.things.held.show);
-  assert.ok(called < empty && !run[called].things.call.show && !run[called].active.includes("detailContext"));
-  assert.ok(run[none].things.call.is === "is-new" && run[none].active.includes("add") && !run[none].things.back.show);
-  // The one save that still counts, the one the frame before quotes, is lit in the day's finds.
-  assert.ok(run[empty - 1].caption.includes(`“${foundOn("deadline", "Fri").row.text}”`));
-  assert.ok(run[empty - 1].active.includes(idOf("deadline", "Fri")) && run[empty - 1].active.includes("detailFound"));
+  // Friday's model search finds nothing, and the model answers from that. Retrieval has played a tool's round trip,
+  // so here it is one step (R22): the call and its empty result go into Context together, as one batch. Before it,
+  // the search goes out, then the one save that still counts, the one the step quotes, stands in the day's finds,
+  // which light, the row itself unlit, so it does not read as a match (R23).
+  const none = first(run, (state) => state.things.none.show), read = none - 1, searched = none - 2;
+  assert.ok(run[none].metrics.day[0] === "Fri" && run[none].things.call.show && run[none].things.call.is === "is-new");
+  assert.ok(run[none].caption.includes("the result is []") && !run[read].things.call.show);
+  assert.ok(["hits", "result", "add"].every((lane) => run[none].active.includes(lane)));
+  assert.ok(["calls", "search"].every((lane) => run[searched].active.includes(lane)));
+  assert.equal(run[searched].caption, "The model searches Knowledge for “Python examples”.");
+  assert.ok(run[read].caption.includes(`“${foundOn("deadline", "Fri").row.text}”`) && run[read].caption.endsWith("has neither word."));
+  assert.ok(!run[read].active.includes(idOf("deadline", "Fri")) && run[read].active.includes("detailFound"));
+  assert.deepEqual(run[read].about, [idOf("deadline", "Fri")]);
+  assert.equal(run.filter((state) => state.stage === "Ask").length, 5);
   // Until Friday the row where the model's request will stand says none is sent; from Friday's first frame, that the
   // model is asked next.
   const markup = flowMarkup("revisions");
@@ -322,7 +325,7 @@ test("the updates figure finds the newest save of a key or nothing, never an old
   const said = run.map((state) => state.caption).join(" ");
   assert.ok(!/\byou\b|assistant saved/i.test(said));
   assert.ok(said.includes("the app saves") && said.includes("the user wants"));
-  assert.ok(first(run, (state) => state.things.answer.show) === none + 2);
+  assert.ok(first(run, (state) => state.things.answer.show) === none + 1);
   for (const state of run) assert.ok(state.caption.length <= 72, state.caption);
 });
 
@@ -389,7 +392,9 @@ test("the tool search figure offers the same tools throughout and calls what a s
   for (const key of ["calendar_cancel", "run_command", "travel_change"]) {
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
-  assert.equal(run.at(-1).caption, "Of 100 definitions, 4 were sent, and the model ran 2: search and cancel.");
+  assert.equal(run.at(-2).caption, "Of 100 definitions, 4 were sent, and 96 never were.");
+  assert.equal(run.at(-1).caption, "The model called 2 of them: calendar_search and calendar_cancel.");
+  assert.ok(["calendar_search", "calendar_cancel"].every((key) => run.at(-1).active.includes(key)));
   // The figure ends in the rows of its lists, so a line stands over the step's sentence.
   assert.ok(flowMarkup("discovery").includes('class="flow-foot is-ruled"'));
 });

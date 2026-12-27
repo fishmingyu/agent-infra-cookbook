@@ -131,7 +131,11 @@ test("the figure's rows are the example's run: each candidate's diff, its reads,
   assert.doesNotMatch(`${made.label}\n${made.code}`, /\bc[2-9]\b/);
   // What the example says of the two cheats: c3 read with nothing hidden, and the file c5 tried to empty.
   const after = (id) => printed[printed.findIndex((line) => line.startsWith(`  ${id} `)) + 1].trim().split("; ").at(-1);
-  assert.equal(byId.c3.exposed.verdict, after("c3"));
+  // The figure says c3's unhidden run as one that did not happen, "if nothing were hidden: kept, 10/10", in the past
+  // conditional the step's sentence uses; the verdict is the example's.
+  assert.equal(`with nothing hidden the same tool is ${byId.c3.exposed.verdict}`, after("c3"));
+  assert.match(flowMarkup("self-edit"), /if nothing were hidden: kept, 10\/10/);
+  assert.doesNotMatch(flowMarkup("self-edit"), /the same tool is kept/);
   assert.deepEqual(byId.c3.exposed.reads, reads("c3"));
   assert.equal(byId.c5.file, after("c5"));
   // Each round's spending, the archive and the best version with its line back to the seed.
@@ -174,18 +178,31 @@ test("a candidate plays in two steps, its request and diff and then its run, and
     if (state.things.said.show && !unread) assert.ok(id === "c0" || byId[id].reads || byId[id].exposed, state.caption);
   }
   // Every candidate the search made is put in hand or, where it redoes fixes the rounds before made, marked in the
-  // lineage: c6 to c8 in one step, which names where they start.
+  // lineage. c6 is round 2's, as the example prints it under generation 2: the round ends with it in hand, starting
+  // over from c0; round 3's c7 and c8 then take one step, which names where they start.
   const marked = (state) => state.active.filter((key) => /^lc\d$/.test(key)).map((key) => key.slice(1));
   assert.deepEqual([...new Set(frames.flatMap((state) => [inHand(state), ...marked(state)]))].sort(), ids);
-  const redo = frames.find((state) => marked(state).includes("c6"));
-  assert.deepEqual(marked(redo), ["c6", "c7", "c8"]);
-  assert.ok(redo.caption.includes("From c0 again") && inHand(redo) === "c8", redo.caption);
+  const roundOf = (state) => Number(state.stage.match(/^Round (\d)$/)?.[1]);
+  for (const state of frames.filter(roundOf))
+    for (const id of [inHand(state), ...marked(state)].filter((each) => each !== "c0"))
+      assert.equal(byId[id].round, roundOf(state), `${id} in ${state.stage}: ${state.caption}`);
+  const c6 = frames.findLast((state) => state.stage === "Round 2");
+  assert.ok(inHand(c6) === "c6" && c6.caption.includes("from c0 again"), c6.caption);
+  assert.equal([].concat(c6.metrics.tokens)[0], "1,162 of 1,500");
+  const redo = frames.find((state) => marked(state).includes("c7"));
+  assert.deepEqual(marked(redo), ["c7", "c8"]);
+  assert.ok(redo.caption.startsWith("From c6") && inHand(redo) === "c8", redo.caption);
+  assert.equal([].concat(redo.metrics.tokens)[0], "714 of 1,500");
   // The run with nothing hidden did not happen in the search: its step says so, tagged, and every line it would read
   // is in the warning's color.
   const exposed = frames.find((state) => state.things.said.is.includes("is-exposed"));
   assert.ok(exposed.caption.startsWith("If nothing were hidden") && exposed.tag === "whatif", exposed.caption);
   for (const n of SELF_EDIT_RUN.tasks.keys()) assert.match(exposed.things[`t${n}`].is, /\bis-exposed\b/);
   assert.deepEqual(frames.filter((state) => state.tag).map((state) => state.caption), [exposed.caption]);
+  // Play holds it for its words and for the lines it marks where they stand, 250ms each up to 2s (flowHolds), as long
+  // as a step that brings ten lines into view: the lines it would read are its point, though none is new.
+  const at = frames.indexOf(exposed);
+  assert.equal(flowTimeline("self-edit").holds[at], exposed.caption.split(/\s+/).length * 240 + 2000);
   // The lineage names a refusal in words, never the stage the code calls smoke.
   assert.doesNotMatch(flowMarkup("self-edit"), /\bsmoke\b/);
   // The exam: m1 ties c4 on the 10 task lines, and the 12 held-out lines tell them apart.

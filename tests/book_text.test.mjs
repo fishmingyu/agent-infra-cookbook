@@ -156,7 +156,7 @@ const WORDED = {
   evolve: ["A loose grader, and the hardened one"],
   isolation: ["What each level shares with the machine"],
   subagents: ["Where each history is kept"],
-  async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],
+  async: ["Inputs for the announcement", "Three ways to run the reads"],
   optimize: ["What may change, and what decides"],
   swarm: ["Subagents or a swarm"],
   retries: ["What the client sends again"],

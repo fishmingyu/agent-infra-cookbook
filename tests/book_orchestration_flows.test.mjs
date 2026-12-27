@@ -84,10 +84,34 @@ test("Harness as a Worker plays the six turns examples/76_drive_harness.py print
   const recover = code("harness").slice(code("harness").indexOf("    def recover("));
   assert.match(recover, /Once neither a process nor a process group with its recorded id exists/);
   assert.match(recover, /since the id may by now belong to another one/);
-  const stop = captions.indexOf("The host stops the old process. The orchestrator doesn’t: that process id may now be "
-    + "another program’s.");
+  // It says what the orchestrator does, nothing, and why, in words that need no verb supplied.
+  const stop = captions.indexOf("The host stops the old process. The orchestrator signals nothing: "
+    + `by now ${HARNESS_RUN.pids[4]} may be another program’s.`);
   assert.ok(stop > 0, "the host stops the old process");
   assert.equal(captions[stop + 1], "The old process is gone, so turn 5 is logged as exited.");
+  // The process id that sentence names is the one turn 5's row of the log shows, marked in that step; and turn 5
+  // logged exited is the stage's fix, tagged so, after the steps tagged as its problem.
+  const plan = flowTimeline("harness");
+  const state = (to) => {
+    const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+    return flowState("harness", stage, to - plan.offsets[stage]);
+  };
+  assert.ok(state(stop).active.includes("pid5") && state(stop).things.pid5.show);
+  assert.ok(figure.includes(`>${HARNESS_RUN.pids[4]}<`) && figure.includes(">pid<"));
+  assert.deepEqual([state(stop - 1).tag, state(stop).tag, state(stop + 1).tag], ["problem", "problem", "fix"]);
+  // Each turn is a process of its own, so each row of the log has its own process id, logged as the process starts:
+  // turn 1's in the step after its launch, before its first event, and every later turn's with its launch.
+  assert.equal(new Set(HARNESS_RUN.pids).size, HARNESS_RUN.prompts.length);
+  assert.match(code("harness"), /journal\.write\(\{"record": "started", "pid": process\.pid\}/);
+  // The id is the one the system gave the process in one run, and the note under the figure says the example does
+  // not print it: every run gets new ones.
+  const pidAt = captions.findIndex((caption) =>
+    caption.includes(`process id the system gave it, ${HARNESS_RUN.pids[0]} in this run`));
+  assert.match(lesson("harness").resources[0].note,
+    /The process ids are one run’s: .* new ones on every run, and the example does not print them\./);
+  assert.ok(lines.every((line) => !line.includes(String(HARNESS_RUN.pids[0]))));
+  assert.ok(pidAt === 1 && !state(0).things.pid1.show && state(1).things.pid1.is === "is-new"
+    && !state(1).things.sess1.show, captions[pidAt]);
   assert.ok(captions.slice(0, stop).every((caption) => !/\bhost\b/.test(caption)));
   // The figure names no call the page has not introduced, and an id it names is a process's, never bare: the only id
   // it shows is the session's. What Codex says it did is said as its own.
@@ -107,7 +131,9 @@ test("Harness as a Worker plays the six turns examples/76_drive_harness.py print
   const mode = leadSections("harness").find((section) => section.title === "Non-interactive mode");
   assert.ok(mode.note.startsWith("The orchestrator starts each turn's process and interrupts it when it must; one it "
     + "lost track of in a crash is stopped by the **host**, the program that runs the orchestrator."));
-  assert.match(ends.note, /^The orchestrator never signals a process by the id its log holds/);
+  assert.match(ends.note, /^The orchestrator never signals a process by the process id its log holds/);
+  // The table says where the figure shows each end in the figure's words, never by a call it does not introduce.
+  assert.doesNotMatch(JSON.stringify(ends.figure), /\b(send|recover)\(\)/);
   // The figure shows the scripted harness's session, never a real Codex run's thread id; a note under it says so.
   assert.ok(figure.includes(">session-1<") && !figure.includes("01a24f61"));
   assert.match(lesson("harness").resources[0].note, /real turn of the Codex CLI.*`01a24f61-528d…`.*`session-1`/);
@@ -196,6 +222,11 @@ test("Merge Queue plays examples/78_merge_queue.py: its rows, each branch's trie
   const back = lines.indexOf("meals-total: 2 turns, the second resumes session-3 with the prompt:");
   assert.deepEqual(QUEUE_RUN.back["meals-total"], lines.slice(back + 1, back + 4).map((line) => line.trim()));
   assert.ok(lines.includes(QUEUE_RUN.main));
+  // What the orchestrator tells Kim begins as the example prints it, and check.py's row in her checkout says the line
+  // the example prints after the fast-forward, in the check's words.
+  assert.ok(lines.some((line) => line.startsWith(`the agent: ${QUEUE_RUN.told} `)));
+  const [, merge] = QUEUE_RUN.main.match(/^after (git merge --ff-only queue) in her checkout, check\.py passes$/);
+  assert.equal(QUEUE_RUN.checkout, `passes in Kim’s checkout, after ${merge}`);
   // Under July's rows check.py's count, in the words of its failure, as each branch is merged: a count past what the
   // rows hold fails; the row keeps that output until the next try is merged.
   assert.ok(lines.some((line) => line.includes(`AssertionError: the totals count ${QUEUE_RUN.counted["meals-total 1"]} `
@@ -209,8 +240,20 @@ test("Merge Queue plays examples/78_merge_queue.py: its rows, each branch's trie
   const row = rowsOf("integrate").count1100;
   assert.equal(decode(row.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim(),
     `check.py the totals count 1100 and the rows hold ${QUEUE_RUN.held}`);
-  const failed = merged.find((state) => state.caption.startsWith("check.py fails"));
+  const failed = merged.find((state) => state.caption.includes("check.py fails"));
   assert.equal(failed.things.count1100.is, "is-stopped");
+  assert.ok(failed.things.checkBad2.show && failed.active.includes("check"));
+  // The two last steps: the orchestrator's answer, then check.py in Kim's checkout, each a row of its own.
+  const [told, checkout] = merged.slice(-2);
+  assert.ok(told.things.told.show && !told.things.checkout.show && told.caption.startsWith("The orchestrator answers"));
+  assert.ok(checkout.things.checkout.show && checkout.caption.startsWith("Kim fast-forwards main to queue"));
+  // A prompt that sends a branch back quotes what it was made from, and stands alone in the panel.
+  for (const prompt of ["backTravel", "backMeals"]) {
+    const shown = merged.filter((state) => state.things[prompt].show);
+    assert.ok(shown.length && shown.every((state) => Object.keys(state.things).filter((key) =>
+      ["reject", "backTravel", "backMeals", "approveMeals"].includes(key) && state.things[key].show).length === 1),
+    prompt);
+  }
   // The reviewer's prompt begins as the example prints the first one.
   const begins = lines.findIndex((line) => line.endsWith("the first begins:"));
   assert.deepEqual(QUEUE_RUN.review, lines.slice(begins + 1, begins + 3).map((line) => line.trim()));
@@ -292,6 +335,12 @@ test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each tur
     Math.max(0, ...SWITCH_RUN.turns.slice(0, n + 1).flatMap((turn, m) => (turn.harness === name ? [m + 1] : []))),
     `${name} after turn ${n + 1}`)));
   assert.deepEqual(SWITCH_RUN.cursors.at(-1), [6, 5]);
+  // The step that reads what the prompt left out marks nothing new, its point one line of the prompt in view, so Play
+  // holds it a second longer than its words (flowHolds).
+  const steps = flowStages("switch").flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
+    flowState("switch", s, frame)));
+  const cut = steps.findIndex((state) => state.caption.startsWith("Turn 1 is left out"));
+  assert.equal(flowTimeline("switch").holds[cut], steps[cut].caption.split(/\s+/).length * 240 + 1000);
 });
 
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
@@ -320,8 +369,8 @@ const PANELS = { harness: [["turnsPanel", "eventsPanel"], []], workers: [["kimPa
 // is behind as Kim's next question goes to it, its row under Claude Code's mark on a phone.
 const NAMED = { harness: { 11: ["orchestrator"], 12: ["orchestrator"], 14: ["codex"] },
   integrate: { 8: ["count360"], 10: ["count990"], 12: ["count1100"] },
-  switch: { 3: ["claude1"], 7: ["claude4"], 8: ["codex"], 9: ["codex0"], 12: ["codex5", "claude4behind"],
-    13: ["claude4behind"], 17: ["claude6"] } };
+  switch: { 3: ["claude1"], 5: ["claude4"], 6: ["codex"], 7: ["codex0"], 11: ["codex5", "claude4behind"],
+    12: ["claude"], 16: ["claude6"] } };
 
 test("on a phone each orchestration figure stands its panels under the overview, with every marked row in view", () => {
   const phone = { layout: "phone" };

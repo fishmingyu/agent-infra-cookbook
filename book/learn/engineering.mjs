@@ -425,15 +425,21 @@ export const STAGE_CHANGES = {
 // there (scenes.css).
 export const MAP_PHONE = "(max-width: 799px)";
 // How far the page scrolls on a phone, where the list of stages stands far under the map, to show the map as a stage
-// draws it: to the map's top under the `header`, which shows the sentence under the map too where both fit the
-// `screen`; or, where what the stage adds or changes (`parts`, boxes on the screen) would end past the screen's foot,
-// as far down as shows them whole, `margin` in from the room's edges. Null where they already show.
-export function mapInView({ map, parts }, { header, screen, margin = 8 }) {
+// draws it: to the map's top under the `header`; or, where what the stage adds or changes (`parts`, boxes on the
+// screen) would end past the screen's foot, as far down as shows them whole, `margin` in from the room's edges; and
+// where the stage's sentence, right under the map on a phone (`line`, its box, with a row for each part the stage
+// changes), fits the room with them, as far down as shows it too. Where it does not fit with them, as the map is
+// taller than the screen, the sentence wins: the page goes as far down as shows it whole, its rows naming the parts
+// over it (R23: on stage 2 they stood 200px under the screen's foot). Null where the parts already show.
+export function mapInView({ map, parts, line = null }, { header, screen, margin = 8 }) {
   const [top, foot] = [header + margin, screen - margin];
   const span = parts.length && [Math.min(...parts.map((box) => box.top)), Math.max(...parts.map((box) => box.bottom))];
   if (span && span[0] >= top && span[1] <= foot) return null;
   let by = map.top - header;
   if (span && span[1] - by > foot) by = Math.min(span[1] - foot, span[0] - top);
+  if (line && line.bottom - (span ? span[0] : map.top) <= foot - top) {
+    if (line.bottom - by > foot) by = line.bottom - foot;
+  } else if (line && span) by = Math.min(line.bottom - foot, line.top - top);
   return Math.abs(by) < 1 ? null : Math.round(by);
 }
 // The name each part of the home map carries.

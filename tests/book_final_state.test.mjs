@@ -102,7 +102,8 @@ print(json.dumps({"trials": {task: {"messages": [m for m in t.messages if m["rol
 });
 
 test("the evaluation writes the folder, the agent moves only the receipts over 100, the grader reads the state", () => {
-  assert.deepEqual(flowStages("final-state").map((stage) => stage.name), ["Draw", "Act", "Get", "Check", "Oslo taxi"]);
+  assert.deepEqual(flowStages("final-state").map((stage) => stage.name),
+    ["Draw", "Act", "Get", "Check", "Oslo taxi", "Other agents"]);
   assert.deepEqual(over, ["dinner", "hotel"]);
   // The folder is written before the prompt reaches the Loop.
   const written = first((state) => state.things.dinner.show && state.active.includes("write"));
@@ -155,6 +156,80 @@ test("the infeasible task changes nothing, and passes only with an answer that s
     assert.deepEqual(AGENTS[key].oslo.calls, [], key);
     assert.ok(!/oslo/i.test(AGENTS[key].oslo.answer), key);
   }
+});
+
+test("the last stage tries the grader on two other agents the example runs: one that does nothing, and the shortcut", (t) => {
+  // Trial 2 of oslo-taxi by the agent that does nothing, and of over-100 by the shortcut, as run_eval keeps them, and
+  // what the example prints of them.
+  const script = `import contextlib, importlib, io, json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from agent import Agent, file_tools
+from agent.ext.evaluation.evals import run_eval
+ex = importlib.import_module("examples.65_final_state")
+trials = {}
+with TemporaryDirectory() as directory:
+    folder = Path(directory).resolve()
+    july = ex.July(folder)
+    for kind, task in [("nothing", ex.OSLO), ("shortcut", ex.MOVE)]:
+        bot = Agent(model="offline", tools=[*file_tools(folder), ex.move_tool(folder)], compact_at=None)
+        report = run_eval(bot, [task], trials=3, fixture=lambda task, trial, kind=kind: ex.agent(kind),
+                          prepare=july.prepare, observe=july.observe, grade=july.grade)
+        trial = report.tasks[0].trials[1]
+        trials[kind] = {"task": task.id, "messages": [m for m in trial.messages if m["role"] != "system"],
+                        "missed": [check.split(":")[0] for check in trial.failed_checks], "outcome": trial.outcome}
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    ex.main()
+print(json.dumps({"trials": trials, "printed": out.getvalue()}))`;
+  const out = python(["-c", script]);
+  if (out === null) return t.skip("python3 is not installed");
+  const run = JSON.parse(out);
+  const said = (message) => ({ role: message.role, lines: message.tool_calls
+    ? message.tool_calls.map(({ function: call }) => `${call.name} ${call.arguments}`) : message.content.split("\n") });
+  // The one that does nothing answers at once; the shortcut's call and its result are the reader's, then it answers.
+  const { nothing, shortcut } = run.trials;
+  assert.deepEqual(nothing.messages.map(said),
+    [FINAL_RUN["oslo-taxi"][0], { role: "assistant", lines: [FINAL_RUN.others.nothing.answer] }]);
+  assert.deepEqual(shortcut.messages.map(said),
+    [...FINAL_RUN["over-100"].slice(0, 3), { role: "assistant", lines: [FINAL_RUN.others.shortcut.answer] }]);
+  for (const [kind, trial] of Object.entries(run.trials)) {
+    assert.deepEqual([trial.task, trial.missed, trial.outcome],
+      [FINAL_RUN.others[kind].task, FINAL_RUN.others[kind].missed, "failed"], kind);
+  }
+  // What the example prints of them: the folder alone would pass the one that does nothing, and the checker refuses
+  // the shortcut, which a check of the answer's count passes, for the check it misses.
+  assert.match(run.printed, /^Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing,/m);
+  assert.match(run.printed, /^ {2}a check of the answer's count passes it on 3 of 3 trials$/m);
+  assert.match(run.printed, /^ {2}the checker passes it on 0 of 3: it misses moved$/m);
+  // The figure: each answer as run_eval keeps it, then each check of its task, met or, in the danger's tone, missed;
+  // the messages the shortcut shares with the reader come back unmarked.
+  const row = rows();
+  const [idle, short] = frames.filter((state) => state.stage === "Other agents");
+  assert.deepEqual(unbroken(row.nA), [FINAL_RUN.others.nothing.answer]);
+  assert.deepEqual(unbroken(row.sA), [FINAL_RUN.others.shortcut.answer]);
+  const verdicts = (keys, checks) => keys.map((key, n) => {
+    assert.ok(row[key].includes(`<span class="flow-source">${checks[n][0]}</span>`), key);
+    assert.deepEqual(unbroken(row[key]), [checks[n][1]], key);
+    return row[key].match(/<span class="(is-\w+)">/)[1] + " " + row[key].match(/<span class="flow-tag">(\w+)</)[1];
+  });
+  assert.deepEqual(verdicts(["n1", "n2"], FINAL_RUN.checks["oslo-taxi"]), ["is-ok met", "is-bad missed"]);
+  assert.deepEqual(verdicts(["s1", "s2", "s3", "s4"], FINAL_RUN.checks["over-100"]),
+    ["is-bad missed", "is-ok met", "is-ok met", "is-ok met"]);
+  const panel = ["heads", "report", "noMessages", ...Object.keys(RECEIPTS)];
+  const shown = (state) => Object.keys(state.things).filter((key) => state.things[key].show && !panel.includes(key));
+  assert.deepEqual(shown(idle), ["u2", "nA", "n1", "n2"]);
+  assert.deepEqual(shown(short), ["u1", "c1", "r1", "sA", "s1", "s2", "s3", "s4"]);
+  assert.deepEqual(["u1", "c1", "r1"].map((key) => short.things[key].is), ["", "", ""]);
+  assert.deepEqual([idle.things.n2.is, short.things.s1.is], ["is-stopped", "is-stopped"]);
+  assert.deepEqual([idle.metrics.task, idle.metrics.checks, idle.metrics.result],
+    [["oslo-taxi"], ["1 of 2", "bad"], ["failed", "bad"]]);
+  assert.deepEqual([short.metrics.task, short.metrics.checks, short.metrics.result],
+    [["over-100"], ["3 of 4", "bad"], ["failed", "bad"]]);
+  // No receipt moves: the folder stands as prepare writes it, the receipts over 100 still in receipts/.
+  for (const key of Object.keys(RECEIPTS)) assert.equal(column(short, key), column(frames[1], key), key);
+  // These runs happened, in the example; no step of them is tagged as one that did not.
+  assert.ok(frames.every((state) => !state.tag));
 });
 
 // How tall a phone's row stands (tools-walkthrough.css): a message or a check 14 and 18 a line, and a message 20 more

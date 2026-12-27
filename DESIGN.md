@@ -482,7 +482,8 @@ in the configuration column. Status uses text as well as semantic color.
   the links it holds off the screen;
   opened from the menu button, it scrolls the current lesson to its middle, clear of the fade at its foot, and the
   focus goes there; the page beside it dims under the `scrim`, which a click closes, and closed, the focus goes back
-  to the button. The mark that
+  to the button. The drawer slides on `fade`, its shadow with it, as the scrim dims and clears, so the two move as
+  one. The mark that
   stands for the name on a small phone is a stop for Tab like any link, with its ring.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
@@ -509,7 +510,10 @@ in the configuration column. Status uses text as well as semantic color.
   demo page and only where motion is allowed: a figure's statuses are what happened, not what is live.
 - **Code and Run:** under a lesson's figures and above the idea to keep, one card with two tabs, the selected one
   underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
-  its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
+  its file's line numbers in `faint`, the file linked to those lines and a Copy button, which ends the head's first
+  row: the file's name, the code's and what the stage marks wrap beside it, their first row centered on it, so on a
+  phone Copy never stands alone on a row of its own, and a range of lines never breaks at its dash; about 22 lines
+  show and a
   longer snippet scrolls inside its box, stopping on a line's top and fading the edge it holds more past, so no line
   is cut through its letters. Each line carries its number, drawn so that copying the code never takes
   the numbers. A docstring of three lines or more folds under its first line, behind a pill
@@ -647,7 +651,11 @@ in the configuration column. Status uses text as well as semantic color.
   frame that sets it lights, as the planning figure's answer stands by the Model Client.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
-  every other figure plays the mechanism working as designed and has neither.
+  every other figure plays the mechanism working as designed and has neither. A tag is part of its sentence: it stands
+  a space and 4px after the sentence's last word, on that word's line and centered on its letters, the word and the
+  tag never parted by a line's end, so a tag never stands alone on a line, and it comes and goes with its sentence.
+  No step keeps room for a tag it does not carry, so a sentence takes the foot's whole width at every step, and the
+  held foot, measured with every sentence and its tag laid in its one place, keeps its height from step to step.
   Play is the figure's primary action, and moves nothing but the figure, except as a tall figure keeps a frame's
   change in view (below). A figure taller than the screen, as several are on a phone, films and Structured Output's
   figures among them, keeps its sentence and its controls at the screen's foot
@@ -851,7 +859,9 @@ in the configuration column. Status uses text as well as semantic color.
   every width. Under 800px, where the column would show the wide map smaller than a wider window does (under 0.83
   of its size), as on a phone or an upright tablet, the map is drawn in one column, 400 wide, and its key on two
   columns under it, and shown whole at the column's width, so no part of it scrolls out of view and no empty strip
-  stands beside it: the same parts, lines and tabs, Session and Context over the Loop and what it reaches under it. At
+  stands beside it: the same parts, lines and tabs, Session and Context over the Loop and what it reaches under it.
+  From 600px to 799px it stops at 1.25 of its size, 540px, so its words never stand larger than the page's headings,
+  and starts at the column's left edge, under the title, the text and the Start button. At
   460px and less it takes the window's width, out over the column's gutters, its ground square at the window's sides
   and its parts at the column's edges, so it is shown at 0.83 of its size or more: its regions' names and its tabs'
   numbers are set at 13.5, so no word on it is under 11px, and its tabs stand 29 apart, each a target as wide and as
@@ -1054,7 +1064,10 @@ answer stands in Held by the Loop, under Context's panel, until the Loop adds it
 Branches a message the model has sent stands dashed, and lit, until the Loop stores it, which lights the panel it
 lands in. Structured Output stands parse_output where Tools stands, under the Loop, in the Loop's color without a mark,
 and its panel under the overview, its rows 312 wide, the name over the lines: what the check reads and the ValueError
-it raises, in `danger`, or the value it returns; on a phone it stands last, under Held by the Loop. Its
+it raises, in `danger`, or the value it returns, and "Not called yet" until its first call; on a phone it stands
+last, under Held by the Loop. There is one panel of each: Context is as tall as the rows it holds, and as the Loop adds
+an answer it grows by them while the panels under it glide down as far, over `grow`, so no panel stands twice, none
+jumps, and Context keeps no room for answers to come. Its
 Constrained decoding figure stands before it, after the formats, 760px wide at most, the provider's way and not the
 lesson's film. Sessions
 stands Session's messages over Context's, as Message History does; Context's rows come only as Context loads them
@@ -1105,11 +1118,14 @@ run trace under **Go deeper** exposes the individual events and alternative cond
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
 evidence can be seen, and count its reading time from that point. Every flow figure keeps a step, once its motion
-ends, 240ms for each word of its sentence and 250ms for each thing the step brings into view, as the rows a panel
-gains, up to 2s (flow.mjs `flowHolds`; a scene may set its own `readMs`), and never less than its `frameMs` from its
-start; a step with more to see than that, as where a candidate cheats in Self-edit or its exam tells memorizing from
-reading, stays 2s more (`lingerMs`). A step that shows a run that did not happen says so in its
-sentence ("If nothing were hidden, …") and is tagged "What if" in the warning's colors, the lines it would read in the
+ends, 240ms for each word of its sentence and 250ms for each thing the step brings into view or marks where it stands,
+as the rows a panel gains or the lines a check marks, up to 2s (flow.mjs `flowHolds`; a scene may set its own `readMs`),
+and never less than its `frameMs` from its start. A thing that only loses its mark adds no time; a step with more to see
+than its rows, as a `data:` line of Streaming the reader checks against the sentence, may stay longer (`lingerMs`).
+Structured Output's token-by-token figure, which is not a flow figure, keeps the same reading time after each step's
+motion where its own fixed pace is shorter (`frameDuration`). A step that shows a run that did not happen says so in its
+sentence ("If nothing were hidden, …") and is tagged "What if" in the warning's colors, after its last word as a
+`Problem` tag stands, the lines it would read in the
 warning's pale, so it never reads as a cheat that worked. Every frame of a flow figure has a sentence of its
 own, so a step never shows the picture moving under the words of the step before (`tests/book_flow_captions.test.mjs`). Keep a finished comparison on screen while the
 second case runs. On a shared time axis, equal units take equal time to play. When a new item changes a count or
@@ -1156,13 +1172,18 @@ leaving it over its own words would cross another's, along the gaps and the colu
 the way is clear, never over another column's rows; where its own column leaves no clear way it may lean into the
 empty edge of the next, by no more than half its width. It crosses a row's words only where no way is clear, however
 long the way round, and then at the row's end, where it hides least of them, against whatever stands there, or over
-a short line whole, as a role's Active, never through the middle of a line whose ends would show beside it. It lands
+a short line whole, as a role's Active, never through the middle of a line whose ends would show beside it, and
+rather than a line's start, which leaves its words running on after the pill, a line's end. It lands
 just inside the row it reaches, as a straight trip does, or inside the row round a target too short to hold it, as
 Handoffs' Reply round a one-line answer, and on the row's edge only where no spot inside stands 6px off the words;
 the words in that row are those still there as it comes in, so a reply that has faded stands in nobody's way. A trip
 by the lane takes half again the `travel`, so its speed stays near a straight trip's. A straight trip also goes by a
 way clear of the words on screen where its source and its target leave one; where they leave none it goes by right
-angles round the words, by a gap between panels if it must, where that crosses none or far fewer.
+angles round the words, by a gap between panels if it must, where that crosses none or far fewer, counting a line
+whose words would run on after it as it counts them by right angles. In a one-column layout, as Programmatic Tools'
+Context on a phone, where no way between the rows is wide enough, it goes by the rows' right ends, covering a short
+line whole and hiding the end of a long one, and never up the middle of the column, with a row's role on its left and
+the rest of its words on its right.
 
 A flow figure moves the same way. A thing that changes place travels, except one that only moves up or down inside
 the part it stands in, as Compaction's Context rows making room for the summary, which glides there over `grow` as

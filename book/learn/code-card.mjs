@@ -172,15 +172,18 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
       under.length ? ` data-gaps="${under.join(" ")}"` : ""} style="--lead:${leadOf(at)}">${led}${control}${
       pills}</span>`;
   });
-  // What each stage marks, every variant laid in one cell so the caption keeps its width from stage to stage.
+  // What each stage marks, every variant laid in one cell so the caption keeps its width from stage to stage. A range
+  // of lines stands whole on its line: a word joiner after its dash keeps "468–472" from breaking there.
   const own = marked.filter(([, ranges]) => ranges.length);
   const now = own.length ? `<span class="code-now" aria-live="polite">${own.map(([stage, ranges]) =>
-    `<span data-code-now="${escape(stage)}" aria-hidden="true"><i></i>${escape(stage)} · ${linesLabel(ranges)}</span>`)
+    `<span data-code-now="${escape(stage)}" aria-hidden="true"><i></i>${escape(stage)} · ${
+      linesLabel(ranges).replaceAll("–", "–\u2060")}</span>`)
     .join("")}</span>` : "";
   return `<figure class="code-snippet" data-snippet="${index}">
     <figcaption class="code-file">
-      <a href="${escape(onGitHub(file))}#L${line}-L${line + count - 1}" rel="noopener">${escape(file)}${EXTERNAL}</a>
-      <code>${escape(name)}</code>${now}${copyButton(`Copy ${name}`)}
+      <span class="code-where"><a href="${escape(onGitHub(file))}#L${line}-L${line + count - 1}" rel="noopener">${
+        escape(file)}${EXTERNAL}</a>
+      <code>${escape(name)}</code>${now}</span>${copyButton(`Copy ${name}`)}
     </figcaption>
     <div class="code-box"><pre class="code-block" data-scroll-name="${escape(name)}, code"
       style="--base:${base}"><code>${

@@ -9,7 +9,7 @@ import test from "node:test";
 import { ANSWER, BRANCH_RUN, CACHE_READS, FLUSH_ANSWER, FLUSH_FACT, FLUSH_REMINDER, FLUSH_SIZES, FLUSH_SUMMARY,
   FLUSH_UNSENT, JULY_PARTS, JULY_REQUESTS, JULY_SUMMARY, LIMIT, RETRIEVAL_CONTEXT, RETRIEVAL_SENT, SCORES, SESSION_RUN,
   WEEK, WEEK_CONTEXT, WEEK_ROWS, WEEK_TOOLS,
-  flowMarkup, flowStages, flowState, foundOn, handbookPassages } from "../book/learn/flow.mjs";
+  flowMarkup, flowMotionPlan, flowStages, flowState, foundOn, handbookPassages } from "../book/learn/flow.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -154,21 +154,27 @@ test("Saved facts saves before compaction as examples/73_memory_flush.py does: r
     const from = flush.indexOf("part 4");
     const order = ["reminder:", "saved:", "compaction:", "listed: [1] "].map((word) => flush.indexOf(word, from));
     assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), order);
-    const run = frames("memory").filter((state) => state.stage === "Before compaction");
+    const run = frames("memory").filter((state) => ["Before compaction", "Compaction"].includes(state.stage));
     const at = (key) => run.findIndex((state) => state.things[key].show);
+    // Its stage names say which side of compaction a step is on: the reminder and the save come before it, and the
+    // stage that holds part 5 past 80%, the summary and both facts listed is named for it (R23).
+    const compacting = run.findIndex((state) => state.stage === "Compaction");
+    assert.ok(compacting > at("answer4") && compacting === at("part5") && compacting < at("summary"));
+    assert.ok(run.slice(compacting).every((state) => state.stage === "Compaction"));
     assert.ok(at("part4") < at("reminder") && at("reminder") < at("fact2") && at("fact2") < at("summary"));
     assert.ok(at("summary") <= at("listed4") && text(thing("memory", "listed4")).endsWith(`[2] ${FLUSH_FACT}`));
-    // The model's call waits at the Loop while the reminder that asked for it stands in Context, and Context holds
-    // the call only once it is saved with its result. The reminder is part of one request: the batch the call brings
-    // is kept, the reminder is not.
-    const called = run.findIndex((state) => state.things.asks.show);
+    // The model saves the fact while the reminder that asked for it stands in Context, in one step, as the first
+    // stage drew the call's round trip (R22); Context holds the call only once it is saved with its result. The
+    // reminder is part of one request: the batch the call brings is kept, the reminder is not.
+    const called = at("fact2");
     assert.ok(run[called].things.reminder.show && !run[called].things.call3.show);
-    assert.equal(run[called].caption, "The model calls the remember tool.");
+    assert.ok(["reply", "execute", "save"].every((lane) => run[called].active.includes(lane)));
+    assert.equal(run[called].caption, "The model saves the currency with remember: fact 2.");
     const kept = at("call3");
     assert.equal(run[kept].things.call3.is, "is-new");
-    assert.ok(kept > called && !run[kept].things.reminder.show && run[kept].things.result3.show
+    assert.ok(kept === called + 1 && !run[kept].things.reminder.show && run[kept].things.result3.show
       && run[kept].active.includes("session"));
-    assert.equal(run[kept].caption, "Rebuilt from the saved messages, Context has the call but no reminder.");
+    assert.equal(run[kept].caption, "The reminder is never saved: rebuilt from Session, Context has the call.");
     // Then the model answers that request, and Session stores the answer after the tool's result and before part 5,
     // as the example prints it and its roles: Context holds it from the next frame until the summary (R21-A).
     assert.equal(text(thing("memory", "answer4")), `assistant ${FLUSH_ANSWER}`);
@@ -188,11 +194,22 @@ test("Saved facts saves before compaction as examples/73_memory_flush.py does: r
     // The rows under the header are a request not sent yet once the answer joins them, and once the summary lands,
     // and the header says so, as Compaction's gauge does: 645 is the first size it gives the request the summary
     // starts, as it lists both facts (R21-A: 1,676 stood over the summary).
-    const faces = [...thing("memory", "size").matchAll(/<span class="flow-face">(.*?)<\/span>/g)]
+    const gauge = thing("memory", "size");
+    const faces = [...gauge.matchAll(/<span class="flow-face(?: is-warn)?"><span class="flow-window-say">(.*?)<\/span>/g)]
       .map(([, face]) => text(face).replace(/^request: /, ""));
     assert.deepEqual(faces, [...FLUSH_SIZES.map(([tokens, share]) =>
       `${tokens.toLocaleString("en-US")} of 2,000 tokens (${share}%)`), FLUSH_UNSENT.replace(/^request: /, "")]);
     assert.deepEqual(faces.slice(0, -1), [printed[3], printed[4], printed[5], printed[6], printed[7]]);
+    // The gauge's bar fills to each share, past the reminder's mark in the warning's tone, and its two marks are the
+    // runtime's: the reminder at 60% of the window, compaction at 80%. Its first frame names both, before any request
+    // fills it.
+    const fills = [...gauge.matchAll(/<span class="flow-face( is-warn)?">.*?<i style="width:(\d+)%">/g)]
+      .map(([, warn, share]) => [Number(share), Boolean(warn)]);
+    assert.deepEqual(fills, FLUSH_SIZES.map(([, share]) => [share, share >= 60]));
+    assert.match(read("examples/73_memory_flush.py"), /memory\.flush_reminder\(0\.6\)[\s\S]*compact_at=0\.8\)/);
+    assert.deepEqual([...gauge.matchAll(/style="left:(\d+)%"><small>(\w+) \1%</g)].map(([, share, name]) =>
+      [Number(share), name]), [[60, "remind"], [80, "compact"]]);
+    assert.ok(run[1].things.size.show && run[1].things.size.is === "face-5" && /60%.*80%/.test(run[1].caption));
     const shown = (key) => run.find((state) => state.things[key].show && state.things[key].is === "is-new").things.size.is;
     assert.deepEqual(["euros", "part4", "result3", "answer4", "part5", "summary", "listed4"].map(shown),
       ["face-0", "face-1", "face-2", "face-5", "face-3", "face-5", "face-4"]);
@@ -208,7 +225,8 @@ test("Saved facts saves before compaction as examples/73_memory_flush.py does: r
     assert.ok(!run[summed].things.call3.show && !run[summed].things.answer4.show && run[summed].things.part5.show
       && run[summed].things.listed3.show);
     assert.ok(run[summed].things.part5.at[1] < run[over].things.part5.at[1]);
-    assert.match(run[summed].caption, /the call that saved fact 2, become a summary/);
+    assert.match(run[summed].caption, /become a summary, and it says nothing of euros/);
+    assert.ok(!FLUSH_SUMMARY.join(" ").includes("euro"));
     assert.equal(at("listed4"), summed + 1);
     assert.ok(run[0].things.size.show === false && run.slice(1).every((state) => state.things.size.show));
   });
@@ -568,23 +586,30 @@ test("Sessions plays what examples/06_session.py sends and stores: a batch saved
     assert.equal(start[1], rest[1]);
     assert.ok(all[asked].things.asks.show && inside(rest, box("loop")) && rest[1] - 14 >= box("loop")[1] + 34);
     assert.ok(!all[asked + 1].things.asks.show && inside(all[asked + 1].things.asks.at, box("tools")));
-    assert.deepEqual([all[asked + 1].caption, all[asked + 2].caption],
-      ["Loop hands add(5, 3) to Tools.", "Tools runs it and returns 8 to the Loop."]);
+    // Lesson 04 drew a tool's round trip a step each way, so here it is one step (R23): the call goes into Tools, and
+    // the 8 comes back once it has landed there.
+    assert.equal(all[asked + 1].caption, "Tools runs add(5, 3) and returns 8 to the Loop.");
+    const trip = flowMotionPlan("sessions", asked, asked + 1);
+    assert.ok(trip.things.returns.depart >= trip.things.asks.land && trip.lanes.return.depart >= trip.lanes.execute.land);
     // The 8 sets off where the call stood in Tools, and rests where the call rested in the Loop.
-    assert.deepEqual([all[asked + 1].things.returns.show, all[asked + 1].things.returns.at],
+    assert.deepEqual([all[asked].things.returns.show, all[asked].things.returns.at],
       [false, all[asked + 1].things.asks.at]);
-    assert.ok(all[asked + 2].things.returns.show);
-    assert.deepEqual(all[asked + 2].things.returns.at, all[asked].things.asks.at);
+    assert.ok(all[asked + 1].things.returns.show);
+    assert.deepEqual(all[asked + 1].things.returns.at, all[asked].things.asks.at);
     assert.equal(text(thing("sessions", "asks")), "add(5, 3)");
-    assert.match(text(thing("sessions", "returns")), /^8 /);
+    assert.equal(text(thing("sessions", "returns")), "8");
+    // The resumed run's answer lands in the frame that says the model answers (R22).
+    const answered = all.findIndex((state) => state.things.answers.show);
+    assert.match(text(thing("sessions", "answers")), /^answer: 8\b/);
+    assert.ok(answered > 0 && all[answered].caption.includes("answers 8") && !all[answered].things.s8.show);
     // On a phone the Model Client stands over the Loop and Tools under it, so a pill that came down into the Loop or
     // up out of Tools would cross a name: the call and the 8 each start where they rest in the Loop, and appear there
     // as their line lands.
     const phone = flowStages("sessions").flatMap((stage, s) =>
       [...Array(stage.frames).keys()].map((frame) => flowState("sessions", s, frame, { layout: "phone" })));
-    assert.deepEqual([phone[asked - 1].things.asks.at, phone[asked + 1].things.returns.at],
+    assert.deepEqual([phone[asked - 1].things.asks.at, phone[asked].things.returns.at],
       [phone[asked].things.asks.at, phone[asked].things.asks.at]);
-    assert.deepEqual(phone[asked + 2].things.returns.at, phone[asked].things.asks.at);
+    assert.deepEqual(phone[asked + 1].things.returns.at, phone[asked].things.asks.at);
     assert.ok(all[saved - 1].things.returns.show && !all[saved].things.returns.show);
     // The error stands under the request it ends, which goes only in the frame that says it is gone (R16).
     const [failed, gone] = all.filter((state) => state.stage === "The request fails");

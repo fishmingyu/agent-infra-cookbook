@@ -663,7 +663,7 @@ test("the MCP figure lists a server's tools, adapts them for Tools, and passes a
   assert.deepEqual([all[tagged].things.shout.is, all[tagged + 1].things.shout.is], ["is-new", ""]);
   assert.deepEqual([all[tagged - 1].things.wMarked.is, all[tagged].things.wMarked.is], ["is-new", "is-new"]);
   assert.match(rowOf("wMarked"), /<span class="flow-hit is-added">readOnlyHint: true<\/span>/);
-  assert.equal(all[tagged - 1].caption, "The app trusts this server, so a tool it marks read-only runs at once.");
+  assert.equal(all[tagged - 1].caption, "The app marked the server trusted: read-only tools run without asking.");
   // word_count takes its tag in that frame, so the two tags stand side by side as shout takes its own.
   assert.equal(first("countOnce"), tagged - 1);
   assert.deepEqual([all[tagged - 1].things.countOnce.is, all[tagged].things.countOnce.is], ["is-new", ""]);
@@ -678,7 +678,9 @@ test("the MCP figure lists a server's tools, adapts them for Tools, and passes a
     ["call", "send", "answer", "back"].includes(id))), ["call", "send", "answer", "back"]);
   assert.match(figure, /data-thing="wCall"[\s\S]*?<span class="flow-hit is-added">&quot;word_count&quot;<\/span>/);
   assert.ok(all.at(-1).active.includes("result") && all.at(-1).active.includes("returned"));
-  assert.equal(all.at(-1).caption, "Loop gets 4, as it gets any tool’s result.");
+  // The text goes back through Tools to the Loop in one step, the 4 named once.
+  assert.equal(all.at(-1).caption, "MCP Client hands Tools the text 4; Loop gets it as any tool’s result.");
+  assert.equal(first("returned"), all.length - 1);
   // What a server changes later is a sentence after the figure, not a stage of its own.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });
@@ -692,23 +694,32 @@ const flowParts = (id) => Object.fromEntries([...flowMarkup(id).matchAll(
   .map(([, classes, part, ...box]) => [part, { classes: classes.trim(), box: box.map(Number) }]));
 // What the figures that play an example's rows share with the first stage's: each caption a sentence that fits, each
 // frame lighting a part of the overview, and a row that appears or takes a mark standing in a panel the frame lights,
-// or lit itself, so the reader sees where to look. A row never flies inside a panel: it stands where it stood, is out
-// of sight in one of the two frames, or goes from one panel to another, as an answer the Loop held goes into Context
-// as the Loop adds it.
+// or lit itself, so the reader sees where to look. A row never flies inside a panel: it stands where it stood in it,
+// moving only with a panel the frame moves, is out of sight in one of the two frames, or goes from one panel to
+// another, as an answer the Loop held goes into Context as the Loop adds it.
 function readable(id, overview) {
   const parts = flowParts(id), all = flowFrames(id);
   const panels = Object.entries(parts).filter(([, part]) => part.classes.includes("is-record"));
-  const panelOf = ([x, y]) => panels.find(([, { box: [left, top, width, height] }]) =>
-    x > left && x < left + width && y > top && y < top + height)?.[0];
+  // Where a panel stands in a state: Structured Output's frames move its panels (`boxes`).
+  const boxIn = (panel, state) => state.boxes[panel] ?? parts[panel].box;
+  // The panel a point stands in, of those the frame shows.
+  const panelOf = ([x, y], state) => panels.find(([id]) => {
+    const [left, top, width, height] = boxIn(id, state);
+    return !state.hide.includes(id) && x > left && x < left + width && y > top && y < top + height;
+  })?.[0];
   for (const [at, state] of all.entries()) {
     assert.ok(/^[A-Z0-9].*\.$/.test(state.caption) && state.caption.length <= 72, state.caption);
     assert.ok(state.active.some((part) => overview.includes(part)), state.caption);
     for (const [key, thing] of Object.entries(state.things)) {
       const before = at ? all[at - 1].things[key] : { show: false };
-      if (before.show && thing.show && panelOf(before.at) === panelOf(thing.at))
-        assert.deepEqual(before.at, thing.at, `${state.caption} ${key}`);
+      const was = at && panelOf(before.at, all[at - 1]);
+      if (before.show && thing.show && was && was === panelOf(thing.at, state)) {
+        const [[x0, y0], [x1, y1]] = [boxIn(was, all[at - 1]), boxIn(was, state)];
+        assert.deepEqual([before.at[0] - x0, before.at[1] - y0], [thing.at[0] - x1, thing.at[1] - y1],
+          `${state.caption} ${key}`);
+      }
       if (!thing.show || !thing.is || (before.show && before.is === thing.is)) continue;
-      const panel = panelOf(thing.at);
+      const panel = panelOf(thing.at, state);
       assert.ok(state.active.includes(key) || state.active.includes(panel), `${state.caption} ${key} in ${panel}`);
     }
   }
@@ -930,17 +941,23 @@ test("the output figure plays the runtime's check: each answer read by parse_out
   // it, and Context holds only what the next request carries (R17): a wrong answer goes up into Context with its
   // notice, together, and the next request carries both.
   assert.ok(all[0].things.schema.show && all[0].things.task.show);
-  const within = (part, [x, y]) => {
-    const [left, top, width, height] = parts[part].box;
+  // One panel of each kind, which frames move (R15 UI): an answer stands in it where its frame puts it.
+  const within = (part, [x, y], state) => {
+    const [left, top, width, height] = state.boxes[part] ?? parts[part].box;
     return x > left && x < left + width && y > top && y < top + height;
   };
+  assert.deepEqual(Object.keys(parts).filter((id) => id.startsWith("detail")).sort(),
+    ["detailCheck", "detailContext", "detailHeld"]);
+  for (const state of all) assert.deepEqual(state.hide, [], state.caption);
   for (const [answer, notice, error] of [["a1", "n1", "e1"], ["a2", "n2", "e2"], ["a3", null, "ok"]]) {
     const asked = all.findIndex((state) => state.things[answer].show);
     const raised = all.findIndex((state) => state.things[error].show);
-    const added = all.findIndex((state) => state.things[answer].show && within("detailContext", state.things[answer].at));
+    const added = all.findIndex((state) => state.things[answer].show
+      && within("detailContext", state.things[answer].at, state));
     assert.ok(asked < raised && raised < added, answer);
-    assert.ok(all.slice(asked, added).every((state) => within("detailHeld", state.things[answer].at)), answer);
-    assert.ok(all[asked].active.includes("detailHeld") && all[added].active.includes("detailContext"), answer);
+    assert.ok(all.slice(asked, added).every((state) => within("detailHeld", state.things[answer].at, state)), answer);
+    assert.ok(all[asked].active.some((id) => id.startsWith("detailHeld"))
+      && all[added].active.some((id) => id.startsWith("detailContext")), answer);
     assert.equal(all[added].things[answer].is, "is-new");
     assert.equal(all[raised].things[error].is, "is-new");
     if (notice) {
@@ -950,6 +967,28 @@ test("the output figure plays the runtime's check: each answer read by parse_out
   }
   for (const state of all) for (const key of ["a1", "a2", "a3"])
     assert.notEqual(state.things[key].is, "is-pending", `${state.caption} ${key}`);
+  // Context grows by the rows the Loop adds, and what stands under it glides down as far, parse_output too on a
+  // phone, so the panels never meet. No panel stands empty: parse_output says it has not been called until the Loop
+  // first calls it, and the Loop's panel says it holds nothing whenever no answer stands in it.
+  for (const layout of [undefined, "phone"]) {
+    const states = flowStages("output").flatMap((stage, s) =>
+      [...Array(stage.frames).keys()].map((frame) => flowState("output", s, frame, { layout })));
+    for (const [n, state] of states.entries()) {
+      const [context, held, check] = ["detailContext", "detailHeld", "detailCheck"].map((id) => state.boxes[id]);
+      assert.ok(context[1] + context[3] < held[1] && (!layout || held[1] + held[3] < check[1]), state.caption);
+      if (n) {
+        const was = states[n - 1], grew = context[3] - was.boxes.detailContext[3];
+        assert.equal(held[1] - was.boxes.detailHeld[1], grew, state.caption);
+        if (layout) assert.equal(check[1] - was.boxes.detailCheck[1], grew, state.caption);
+      }
+      const holds = ["a1", "a2", "a3"].some((key) => state.things[key].show
+        && within("detailHeld", state.things[key].at, state));
+      assert.equal(state.things.idle.show, !holds, state.caption);
+    }
+    assert.ok(states.every((state, n) => state.things.uncalled.show === n < 2));
+    assert.ok(states.filter((state, n) => n && state.boxes.detailContext[3] > states[n - 1].boxes.detailContext[3])
+      .every((state) => state.active.includes("add")));
+  }
   // The third answer passes: parse_output returns the value, and the Loop adds the answer, with no notice.
   const end = all.at(-1);
   assert.ok(end.things.ok.show && end.things.a3.show && end.things.a3.is === "is-new" && end.active.includes("ok"));
