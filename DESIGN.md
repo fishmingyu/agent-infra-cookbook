@@ -1100,10 +1100,11 @@ frames for reading. Pause freezes both motion and reading time. Reduced motion s
 run trace under **Go deeper** exposes the individual events and alternative conditions.
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
-evidence can be seen, and count its reading time from that point. A flow figure with more to read than its sentence,
-as Self-edit's code, 10 lines and overview, keeps each step, once its motion ends, 240ms for each word of its sentence,
-and a step where a candidate cheats or the exam tells memorizing from reading 2s more (flow.mjs `readMs`, `lingerMs`);
-the others keep a step its `frameMs` from its start. A step that shows a run that did not happen says so in its
+evidence can be seen, and count its reading time from that point. Every flow figure keeps a step, once its motion
+ends, 240ms for each word of its sentence and 250ms for each thing the step brings into view, as the rows a panel
+gains, up to 2s (flow.mjs `flowHolds`; a scene may set its own `readMs`), and never less than its `frameMs` from its
+start; a step with more to see than that, as where a candidate cheats in Self-edit or its exam tells memorizing from
+reading, stays 2s more (`lingerMs`). A step that shows a run that did not happen says so in its
 sentence ("If nothing were hidden, …") and is tagged "What if" in the warning's colors, the lines it would read in the
 warning's pale, so it never reads as a cheat that worked. Every frame of a flow figure has a sentence of its
 own, so a step never shows the picture moving under the words of the step before (`tests/book_flow_captions.test.mjs`). Keep a finished comparison on screen while the

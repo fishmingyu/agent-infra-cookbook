@@ -11245,9 +11245,6 @@ const selfEditScene = (g) => {
     timeline: true,
     detail: true,
     frameMs: 2600,
-    // A step stays, once its motion ends, 240ms for each word of its sentence: there is code, 10 lines and the
-    // overview to read beside it.
-    readMs: 240,
     size: [g.width, Math.max(lower[1] + lower[3], lineage[1] + lineage[3])],
     // Each panel magnifies a part of the overview: the candidate in hand changes as its diff lands in the Search,
     // what it read as what its run printed lands in the Grader.
@@ -11545,12 +11542,13 @@ const harnessLanes = ({ codex: [cx, , cw], log: [lx, , lw] }) => [
   orchDown("save", lx + lw / 2 - 12, 92, 160, "save", -1, 110),
   orchDown("read", lx + lw / 2 + 12, 160, 92, "read", 1, 110),
 ];
-// Each turn's rows in the events panel: its prompt, then what its process printed; under turn 5's, what send() says
-// when it is asked for turn 6 while turn 5's process may still run.
+// Each turn's rows in the events panel: its prompt, then what its process printed; under turn 5's, the orchestrator's
+// refusal of turn 6 while turn 5's process may still run, as send() says it, under a word the page has used, not the
+// call's name.
 const harnessEvents = (g, width) => HARNESS_RUN.events.map((events, n) =>
   [orchSaid(g, width, "prompt", HARNESS_RUN.prompts[n]),
     ...events.map(([kind, text]) => orchSaid(g, width, kind, text)),
-    ...(n === 4 ? [orchSaid(g, width, "send()", HARNESS_RUN.refused)] : [])]);
+    ...(n === 4 ? [orchSaid(g, width, "refused", HARNESS_RUN.refused.replace(/^refuses: /, ""))] : [])]);
 // A wide stage has the log's turns under the overview and the events at its right, a phone both under it, the log's
 // first; the events panel is as tall as the longest turn's rows.
 const harnessLayout = (g) => {
@@ -11608,7 +11606,7 @@ const harnessScene = (layout) => {
     subtitle: "A scripted harness prints what the Codex CLI prints, one process for each turn",
     timeline: true,
     detail: true,
-    frameMs: 2200,
+    frameMs: 2300,
     size: layout.size,
     mirrors: { eventsPanel: "orchestrator", turnsPanel: "log" },
     parts: [
@@ -11642,24 +11640,27 @@ const harnessScene = (layout) => {
         ],
       },
       {
+        // Turn 2 goes as turn 1 did, so it is one step: the session read from the log, the new process that resumes
+        // it and names it again, and its done. Its pill never shows.
         name: "Resume",
         frames: [
-          { caption: "Turn 2 reads session-1 from the log, and a new process resumes it.", off: [],
-            active: ["read", "save", "prompt", "codex"], ...launch(2) },
-          { caption: "It names session-1 again, and its done completes turn 2.", active: ["events", "save", "log"],
-            ...printed(2, 0, 2), ...marked(["sess2"]), ...ends(2) },
+          { caption: "Turn 2 reads session-1 from the log; a new process resumes it and completes.", off: [],
+            active: ["read", "save", "prompt", "events", "log"], ...launch(2), ...printed(2, 0, 2),
+            ...marked(["sess2"]), ...ends(2) },
         ],
       },
       {
-        name: "Stop",
+        // Two ends that are not completions: turn 3 is interrupted, and turn 4's process ends by itself, in a step of
+        // its own after it starts.
+        name: "Interrupted or exited",
         frames: [
           { caption: "Turn 3 starts a server that never returns, so no final event comes.", off: [],
             active: ["save", "prompt", "events", "codex"], ...launch(3), ...printed(3, 0, 1), ...marked(["sess3"]) },
           { caption: "The orchestrator interrupts it: interrupted, and session-1 is kept.", active: ["save", "log"],
             ...ends(3) },
-          // Turn 4's process starts and ends in one frame: its pill never shows.
-          { caption: "Turn 4 says it runs the suite, then exits with no final event: exited.",
-            active: ["save", "prompt", "events", "log"], ...launch(4), ...printed(4, 0, 1), ...marked(["sess4"]),
+          { caption: "Turn 4 starts; Codex says it is running the full suite.", off: [],
+            active: ["save", "prompt", "events", "codex"], ...launch(4), ...printed(4, 0, 1), ...marked(["sess4"]) },
+          { caption: "Its process ends with no final event, so turn 4 is logged as exited.", active: ["save", "log"],
             ...ends(4) },
         ],
       },
@@ -11673,14 +11674,17 @@ const harnessScene = (layout) => {
             active: ["codex"], killed: { show: true, is: "is-stopped" } },
           { caption: "Restarted, it reads the log: turn 5 has a launch and no end, unknown.", off: [],
             active: ["read", "orchestrator"], killed: { show: false }, ...marked(["unknown5"]) },
-          { caption: "Its process may still be running, so send() refuses another turn.", active: ["orchestrator"],
+          { caption: "The old process may still be running, so the orchestrator won’t start another turn.",
+            active: ["orchestrator"],
             about: ["unknown5", "codex"], refusal: { show: true, is: "is-stopped" } },
           // The host stops the old process by a means of its own, since the id in the log may by now be another
           // process's; recover() closes the turn once no process or group with that id is left
-          // (examples/76_drive_harness.py, Worker.recover).
-          { caption: "The host stops it; recover() never signals an id that may be reused.", off: ["codex"],
+          // (examples/76_drive_harness.py, Worker.recover). The sentence says process id: the only id the figure
+          // has shown is the session's.
+          { caption: "The host stops the old process. The orchestrator doesn’t: that process id may now be "
+            + "another program’s.", off: ["codex"],
             active: [], about: ["codex"], t5: { show: false }, stopped: { show: true, is: "is-stopped" } },
-          { caption: "With nothing left at that id, recover() logs turn 5 exited.",
+          { caption: "The old process is gone, so turn 5 is logged as exited.",
             active: ["save", "log"], refusal: { show: false }, unknown5: { show: false }, stopped: { show: false },
             ...marked(["end5"]) },
         ],
@@ -11691,7 +11695,8 @@ const harnessScene = (layout) => {
         frames: [
           { caption: "Turn 6 resumes session-1 and asks what was finished.", off: [],
             active: ["read", "save", "prompt", "codex"], ...launch(6) },
-          { caption: "The answer: the full suite passed before the stop. Turn 6 completed.",
+          // What Codex says it did is its own report, and the sentence says whose.
+          { caption: "Codex says the full suite passed before the stop. Turn 6 completed.",
             active: ["events", "save", "log"], ...printed(6, 0, 2), ...marked(["sess6"]), ...ends(6) },
         ],
       },
@@ -12862,13 +12867,27 @@ export const flowStages = (id) =>
   FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], down = [], tag = "", frames }) =>
     ({ name, does, gate, off, hide, down, tag, frames: frames.length }));
 
-// How long Play keeps each frame once its motion has ended, by its place on the timeline, in a figure that reads by
-// words (`readMs` for each word of a frame's sentence, and a frame's `lingerMs` more where there is much to see); null
-// in the others, whose frames stay `frameMs` from their start.
-const holdsOf = ({ readMs, stages }) => readMs ? stages.flatMap(({ frames }) => frames)
-  .map(({ caption = "", lingerMs = 0 }) => caption.split(/\s+/).length * readMs + lingerMs) : null;
+// How long Play keeps each frame once its motion has ended, by its place on the timeline: 240ms for each word of its
+// sentence (a scene's `readMs` may set another), 250ms for each thing it brings into view, as the rows a panel gains,
+// up to 2s, and a frame's `lingerMs` more where there is much to see. A frame also stays `frameMs` from its start.
+const READ_MS = 240, BROUGHT_MS = 250, BROUGHT_MOST = 2000;
+const HOLDS = new Map();
+export const flowHolds = (id) => {
+  if (!HOLDS.has(id)) {
+    const scene = FLOWS[id], readMs = scene.readMs ?? READ_MS;
+    const frames = scene.stages.flatMap((stage, s) => stage.frames.map((frame, f) => [frame, stateFor(scene, s, f)]));
+    HOLDS.set(id, frames.map(([frame, state], n) => {
+      const before = frames[n - 1]?.[1];
+      const brought = before ? Object.keys(state.things)
+        .filter((key) => state.things[key].show && !before.things[key].show).length : 0;
+      return state.caption.split(/\s+/).length * readMs + Math.min(BROUGHT_MOST, brought * BROUGHT_MS)
+        + (frame.lingerMs ?? 0);
+    }));
+  }
+  return HOLDS.get(id);
+};
 export const flowTimeline = id => ({ ...timelinePlan(flowStages(id), { frameMs: FLOWS[id].frameMs }),
-  holds: holdsOf(FLOWS[id]) });
+  holds: flowHolds(id) });
 
 // When each change moves as the figure goes from frame `from` to frame `to`, counted along its timeline: `play` for
 // Play and the next-frame button, `jump` for a seek, `settle` for reduced motion (flow-motion.mjs).
@@ -13094,9 +13113,9 @@ function mountScene(el, id, layout) {
   // Play's first move waits only for what is left of the frame's time since it was shown (`shownAt`). The frame the
   // page opens on has stood since it loaded, so Play moves at once.
   let dueAt = 0, remaining = null, shownAt = -Infinity;
-  // How long Play keeps the frame at `at` once its motion ends `end` ms in: at least `frameMs` from its start, and in
-  // a figure that reads by words its reading time after its motion (flowTimeline `holds`).
-  const holdAt = (at, end = 0) => Math.max(plan.frameMs, end + (plan.holds?.[at] ?? 0));
+  // How long Play keeps the frame at `at` once its motion ends `end` ms in: at least `frameMs` from its start, and its
+  // reading time after its motion (flowHolds).
+  const holdAt = (at, end = 0) => Math.max(plan.frameMs, end + plan.holds[at]);
   const startLeft = () => Math.max(0, holdAt(position()) - (performance.now() - shownAt));
   let current = stateFor(scene, stage, frame);
   const viewport = el.querySelector(".flow-viewport");
