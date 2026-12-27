@@ -183,17 +183,20 @@ data and traces, never for labels or decoration. Sizes are the seven steps above
 with the viewport. Headings are 600;
 weight never signals state.
 
-A figure or a film is set in two weights and, under its `--text-lg` title, two sizes. 600 names a block: a title, a
-part, a panel's label, the event being explained. Everything that is read is 400. `--text-xs` is for rows, labels and
-data, `--text-sm` for sentences and controls. A setting's name and its choices, a bar's name, a count and what an empty
+A figure or a film is set in two weights and, under its `--text-lg` title, two sizes, and a stepped figure's sentence a
+third. 600 names a block: a title, a part, a panel's label, the event being explained. Everything that is read is 400.
+`--text-xs` is for rows, labels and data, `--text-sm` for the words in a picture and controls, and the sentence at a
+stepped figure's foot, which says what the step did, `--text-body`. A setting's name and its choices, a bar's name, a count and what an empty
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
 Code in a lesson's running text, its lead-ins, resources, notes and the idea to keep, is `mono` at `--text-xs` in `ink`
 on the muted `--stage` tint, the same in all of them, so a lone character in it, as a `-`, reads as code.
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
 figure; the home map alone sets it larger. A flow figure's or lesson diagram's title is `--text-body` at 600. The
-sentence that says what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words, with the one
-word it marks at 600, its focus. A line's name is `--text-xs`,
+sentence that says what a step did is `--text-body` in `ink` at 400, the size of running text and a step over the
+figure's other words, since it is the line to read, with the one word it marks at 600, its focus, and a 3px rule in
+the accent at its left, 12 from its words, so it never passes for a label under the stage; a lesson diagram's
+sentence is the same. A line's name is `--text-xs`,
 and an active line is told by its color, not its weight. A button is 600.
 A stepped figure's head holds its title alone, and the figure stands under it. A title says the example the figure
 plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
@@ -651,7 +654,8 @@ in the configuration column. Status uses text as well as semantic color.
   while any of it shows, the two as one, the scene passing under them and fading into the sentence's ground, so
   Pause and what is happening stay in view wherever the reader scrolls; coming into view from below, the figure
   shows them first, and its title and scene open above them as the reader scrolls on. On a phone the foot it holds is
-  the sentence and the transport's one row, about 140px: the track and the stages' names under that row hang past
+  the sentence and the transport's one row, about 150px, more where the figure's longest sentence takes three lines
+  or four, as the foot keeps its height from step to step: the track and the stages' names under that row hang past
   the screen's foot and come into view with the figure's own foot. A film, which has no sentence, holds its transport.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
   page glides there over `travel`, as a view in its card does, as little as it must, and under Play or a step the

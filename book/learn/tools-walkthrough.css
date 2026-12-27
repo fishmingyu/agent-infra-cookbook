@@ -157,7 +157,12 @@
 :is(.walkthrough, .so-figure, .player).is-tall:has([data-more]:focus-visible) > :is(.figure-foot, .tw-controls)::before {
   visibility: hidden;
 }
-.flow-step-said { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+/* The step's sentence is the figure's voice, what it says the step did: it reads as running text does, and a rule in the
+   accent at its left marks it as the line to read, so it never passes for a label under the stage. */
+.flow-step-said {
+  display: flex; align-items: baseline; gap: 10px; min-width: 0; padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
 .flow-step-said .flow-said-now { flex: 1; }
 /* The sentence is the size of the figure's other words; the one word it marks is semibold, its focus. */
 .walkthrough .flow-step-said strong { font-weight: 600; }
@@ -225,7 +230,7 @@
 .flow-places [aria-selected="true"] strong { color: var(--accent-ink); }
 .flow-places button + button { border-left: 1px solid var(--line); }
 /* The overview and message detail share one clock and one active step. */
-.flow-said-now > p { margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); text-wrap: pretty; }
+.flow-said-now > p { margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.5 var(--sans); text-wrap: pretty; }
 /* Every line the figure says, laid unseen under the one it says now, so the foot keeps its height. */
 .flow-said-now { display: grid; min-width: 0; }
 .flow-said-now > p { grid-area: 1 / 1; }
