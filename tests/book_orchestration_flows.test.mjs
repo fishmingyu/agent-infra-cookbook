@@ -78,15 +78,29 @@ test("Harness as a Worker plays the six turns examples/76_drive_harness.py print
   assert.ok(example.includes("Stopping it is the host's part, by a means of its own: the driver never signals an id "
     + "read from a file."));
   const stages = flowStages("harness");
+  const figure = flowMarkup("harness");
   const captions = stages.flatMap((stage, s) => [...Array(stage.frames).keys()].map((f) => flowState("harness", s, f)
     .caption));
   const recover = code("harness").slice(code("harness").indexOf("    def recover("));
   assert.match(recover, /Once neither a process nor a process group with its recorded id exists/);
   assert.match(recover, /since the id may by now belong to another one/);
-  const stop = captions.indexOf("The host stops it; recover() never signals an id that may be reused.");
+  const stop = captions.indexOf("The host stops the old process. The orchestrator doesn’t: that process id may now be "
+    + "another program’s.");
   assert.ok(stop > 0, "the host stops the old process");
-  assert.equal(captions[stop + 1], "With nothing left at that id, recover() logs turn 5 exited.");
+  assert.equal(captions[stop + 1], "The old process is gone, so turn 5 is logged as exited.");
   assert.ok(captions.slice(0, stop).every((caption) => !/\bhost\b/.test(caption)));
+  // The figure names no call the page has not introduced, and an id it names is a process's, never bare: the only id
+  // it shows is the session's. What Codex says it did is said as its own.
+  assert.ok(captions.every((caption) => !/\b(send|recover)\(\)/.test(caption) && !/(?<!process|session) id\b/
+    .test(caption)), captions.join(" | "));
+  assert.ok(!/>send\(\)</.test(figure) && figure.includes(">refused<"));
+  assert.ok(captions.at(-1).startsWith("Codex says the full suite passed"));
+  // Turn 3 is interrupted and turn 4 exits by itself, in a stage that names both, turn 4's start and end in two steps
+  // of their own.
+  assert.deepEqual(stages.map((stage) => stage.name),
+    ["One turn", "Resume", "Interrupted or exited", "A turn with no end", "Ask what was done"]);
+  const exited = captions.indexOf("Its process ends with no final event, so turn 4 is logged as exited.");
+  assert.ok(exited > 0 && captions[exited - 1].startsWith("Turn 4 starts"));
   const ends = leadSections("harness").find((section) => section.title === "Five ways a turn ends");
   assert.match(ends.text, /the \*\*host\*\* stops the old process\./);
   // The host is defined before the figure, where non-interactive mode says who starts and stops each turn.
@@ -95,7 +109,6 @@ test("Harness as a Worker plays the six turns examples/76_drive_harness.py print
     + "lost track of in a crash is stopped by the **host**, the program that runs the orchestrator."));
   assert.match(ends.note, /^The orchestrator never signals a process by the id its log holds/);
   // The figure shows the scripted harness's session, never a real Codex run's thread id; a note under it says so.
-  const figure = flowMarkup("harness");
   assert.ok(figure.includes(">session-1<") && !figure.includes("01a24f61"));
   assert.match(lesson("harness").resources[0].note, /real turn of the Codex CLI.*`01a24f61-528d…`.*`session-1`/);
   // The lesson also lists the example whose worker is this book's own agent.

@@ -5765,7 +5765,7 @@
         "Resume": [
           "argv = harness.argv(resume)"
         ],
-        "Stop": [
+        "Interrupted or exited": [
           [
             "turn = outcome.turn(process.pid, running.stopped",
             "journal.end(turn)"
