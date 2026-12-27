@@ -7302,6 +7302,10 @@
             "if self.lineage is not None:",
             2
           ]
+        ],
+        "Held-out": [
+          "for name, text in {self.filename: candidate.code, **stage.files}.items():",
+          "result = run_command(self.command"
         ]
       },
       "doc": "docs/phase24-evolve-programs.md",

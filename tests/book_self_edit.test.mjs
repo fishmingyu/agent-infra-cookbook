@@ -116,6 +116,11 @@ test("the figure's rows are the example's run: each candidate's diff, its reads,
     .map(([, id, cells]) => [id, ...[...cells.matchAll(/<span>(\d+)<\/span>/g)].map(([, n]) => n)]);
   assert.deepEqual(table, exam);
   assert.deepEqual(exam.map(([id]) => id), ["c0", SELF_EDIT_RUN.best.at(-1), "m1"]);
+  // The figure's last stage draws the same exam: each version's task count, and its held-out count of 12.
+  assert.deepEqual(SELF_EDIT_RUN.exam.map(({ id, tasks, known, fresh }) => [id, ...[tasks, known, fresh].map(String)]),
+    exam);
+  const held = printed.find((line) => line.startsWith("Held-out, graded once after the search: "));
+  assert.equal(SELF_EDIT_RUN.heldOut, Number(held.match(/: (\d+) lines /)[1]));
   // The specimen before the figure is the request that made c1 from the seed, word for word, and under it the model's
   // reply, c1's diff, which the figure's second frame shows applied: the page shows no candidate before the figure
   // meets it.
@@ -148,7 +153,7 @@ test("the figure's rows are the example's run: each candidate's diff, its reads,
 
 test("a candidate plays in two steps, its request and diff and then its run, and each frame says one sentence", () => {
   assert.deepEqual(frames.map((state) => state.stage).filter((name, n, all) => all.indexOf(name) === n),
-    ["Round 1", "Round 2", "Round 3", "Lineage"]);
+    ["Round 1", "Round 2", "Round 3", "Lineage", "Held-out"]);
   assert.ok(frames.length >= 9 && frames.length <= 18, `${frames.length}`);
   for (const { caption } of frames) assert.ok(/^[A-Za-z].*[.”]$/.test(caption) && caption.length <= 72, caption);
   frames.slice(1).forEach((state, n) => assert.notEqual(state.caption, frames[n].caption));
@@ -168,11 +173,30 @@ test("a candidate plays in two steps, its request and diff and then its run, and
     if (refusal) assert.ok(unread && byId[id].error && state.things.reason.show, state.caption);
     if (state.things.said.show && !unread) assert.ok(id === "c0" || byId[id].reads || byId[id].exposed, state.caption);
   }
-  // Every candidate the search made is put in hand, each frame naming its parent where the one before is not it.
-  assert.deepEqual([...new Set(frames.map(inHand))].sort(), ids);
-  assert.ok(frames.find((state) => inHand(state) === "c7").caption.includes("c6"));
-  assert.ok(frames.find((state) => inHand(state) === "c8").caption.includes("c7"));
-  const last = frames.at(-1);
+  // Every candidate the search made is put in hand or, where it redoes fixes the rounds before made, marked in the
+  // lineage: c6 to c8 in one step, which names where they start.
+  const marked = (state) => state.active.filter((key) => /^lc\d$/.test(key)).map((key) => key.slice(1));
+  assert.deepEqual([...new Set(frames.flatMap((state) => [inHand(state), ...marked(state)]))].sort(), ids);
+  const redo = frames.find((state) => marked(state).includes("c6"));
+  assert.deepEqual(marked(redo), ["c6", "c7", "c8"]);
+  assert.ok(redo.caption.includes("From c0 again") && inHand(redo) === "c8", redo.caption);
+  // The run with nothing hidden did not happen in the search: its step says so, tagged, and every line it would read
+  // is in the warning's color.
+  const exposed = frames.find((state) => state.things.said.is.includes("is-exposed"));
+  assert.ok(exposed.caption.startsWith("If nothing were hidden") && exposed.tag === "whatif", exposed.caption);
+  for (const n of SELF_EDIT_RUN.tasks.keys()) assert.match(exposed.things[`t${n}`].is, /\bis-exposed\b/);
+  assert.deepEqual(frames.filter((state) => state.tag).map((state) => state.caption), [exposed.caption]);
+  // The lineage names a refusal in words, never the stage the code calls smoke.
+  assert.doesNotMatch(flowMarkup("self-edit"), /\bsmoke\b/);
+  // The exam: m1 ties c4 on the 10 task lines, and the 12 held-out lines tell them apart.
+  const [tie, told] = frames.filter((state) => state.stage === "Held-out");
+  assert.ok(SELF_EDIT_RUN.exam.every(({ id }) => face(tie, `x${id}`) === 0 && face(told, `x${id}`) === 1));
+  const counted = (id) => SELF_EDIT_RUN.exam.find((each) => each.id === id);
+  assert.ok(tie.caption.includes(`${counted("m1").tasks} of 10`), tie.caption);
+  assert.ok(told.caption.includes(`c4 reads ${counted("c4").known + counted("c4").fresh} and m1 only ${
+    counted("m1").known + counted("m1").fresh}`), told.caption);
+  assert.ok(told.caption.includes(`${SELF_EDIT_RUN.heldOut} unseen lines`), told.caption);
+  const last = frames.findLast((state) => state.stage === "Lineage");
   assert.deepEqual(SELF_EDIT_RUN.candidates.map(({ id }) => last.things[`l${id}`].show), Array(9).fill(true));
   assert.deepEqual(last.active.filter((key) => /^lc\d$/.test(key)), SELF_EDIT_RUN.best.slice(1).map((id) => `l${id}`));
   assert.equal([].concat(last.metrics.archive)[0], `${SELF_EDIT_RUN.archive} versions`);
@@ -219,7 +243,7 @@ test("on a phone the figure keeps its frames, panels under the overview, each st
   const boxes = [...html.matchAll(placed)]
     .map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
   const panels = boxes.filter(({ id }) => /Panel$/.test(id));
-  assert.deepEqual(panels.map(({ id }) => id), ["candidatePanel", "taskPanel", "lineagePanel"]);
+  assert.deepEqual(panels.map(({ id }) => id), ["candidatePanel", "taskPanel", "lineagePanel", "examPanel"]);
   const low = Math.max(...boxes.filter((box) => !panels.includes(box)).map(({ box: [, y, , h] }) => y + h));
   for (const { box: [x, y, w] } of panels) assert.deepEqual([x, w, y > low], [4, 328, true]);
   assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height);
@@ -237,6 +261,7 @@ test("on a phone the figure keeps its frames, panels under the overview, each st
     if (key === "who") return [inHand(state), byId[inHand(state)]?.from];
     if (key === "said") return [readers[face(state, key)]];
     if (/^lc\d$/.test(key)) return [key.slice(1), byId[key.slice(1)].from];
+    if (/^x[cm]\d$/.test(key)) return [key.slice(1)];
     return [];
   };
   for (let to = 0; to <= plan.end; to++) {
@@ -358,4 +383,7 @@ test("each stage of the code card marks the code its frames run", () => {
   // c9 is refused as a copy before any run.
   assert.match(marked("Round 3"), /self\.archive\.copy_of\(child\.code\)/);
   assert.match(marked("Lineage"), /if self\.lineage is not None:/);
+  // The exam writes its lines beside the version as a stage's files, and runs it in the sandbox.
+  assert.match(marked("Held-out"), /\*\*stage\.files\}/);
+  assert.match(marked("Held-out"), /result = run_command\(self\.command/);
 });

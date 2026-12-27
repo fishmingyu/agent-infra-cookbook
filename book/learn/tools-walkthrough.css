@@ -171,6 +171,8 @@
 .flow-step-tag > span[aria-hidden="true"], .flow-step-tag[data-tag=""] { visibility: hidden; }
 .flow-step-tag[data-tag="problem"] { background: var(--danger-pale); color: var(--danger); }
 .flow-step-tag[data-tag="fix"] { background: var(--ok-pale); color: var(--ok); }
+/* A step that shows a run that did not happen, as what a cheat would score with nothing hidden. */
+.flow-step-tag[data-tag="whatif"] { background: var(--warn-pale); color: var(--warn); }
 /* A record a store keeps, such as an entry of the run journal; one not yet written is a dashed outline. */
 .flow-pill.is-entry { border-color: var(--fig-store-line); }
 .flow-pill.is-missing { border-style: dashed; border-color: var(--line-strong); color: var(--muted); }
@@ -1867,14 +1869,17 @@
 .flow-self-read .flow-face.is-bad { color: var(--danger); }
 .flow-self-read .flow-face.is-none { color: var(--muted); }
 .flow[data-flow="self-edit"] .flow-self-read .flow-mark { display: block; }
-.flow-self-said { --face: block; }
+.flow-self-said, .flow-self-exam { --face: block; }
 .flow[data-flow="self-edit"] .flow-thing.is-exposed .flow-line { background: var(--warn-pale); }
-.flow[data-flow="self-edit"] :is([data-rules-for="taskPanel"], [data-rules-for="lineagePanel"]) { display: none; }
+.flow[data-flow="self-edit"] :is([data-rules-for="taskPanel"], [data-rules-for="lineagePanel"],
+  [data-rules-for="examPanel"]) { display: none; }
 .flow[data-flow="self-edit"] .flow-line.is-cells {
   display: grid; gap: 0; height: 28px; padding: 0 10px; border-bottom: 1px solid var(--line); border-radius: 0;
 }
 .flow[data-flow="self-edit"] .flow-line.is-cells.is-head { color: var(--muted); }
 .flow[data-flow="self-edit"] .flow-line.is-refused > span:last-child { color: var(--danger); }
+/* On lines it never saw, a version that memorized its answers reads no more than the seed. */
+.flow[data-flow="self-edit"] .flow-line.is-fell > span:last-child { color: var(--danger); font-weight: 600; }
 /* What a line of a message stands for, in words after it, as the rows a cut output leaves out. */
 .flow-note { margin-left: 16px; font: 400 var(--text-xs) / 18px var(--sans); font-style: normal; color: var(--muted); }
 /* A line's name stands at its left end, clear of the line by more than half a pill: above it, or below it for the
