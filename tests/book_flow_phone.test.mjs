@@ -58,10 +58,9 @@ const FIGURES = {
   discovery: { panels: ["offered", "said", "held"], columns: 33 },
   // Structured Output, Sessions and Branches stand a row's role or name over its lines, as the first stage's figures
   // do; Branches' sessions stand over its messages, so a frame that names both shows both. What Structured Output's
-  // Loop holds stands under Context, as it does wide, over what parse_output reads, in a set of the three for each
-  // part of the run (`sets`), each Context as tall as that part needs (R22).
-  output: { panels: ["detailContext", "detailHeld", "detailCheck"], columns: 33,
-    sets: [["detailContext1", "detailHeld1", "detailCheck1"], ["detailContext2", "detailHeld2", "detailCheck2"]] },
+  // Loop holds stands under Context, as it does wide, over what parse_output reads; its frames move the three, Context
+  // as tall as what it holds and the other two under it (R15 UI).
+  output: { panels: ["detailContext", "detailHeld", "detailCheck"], columns: 33 },
   sessions: { panels: ["detailSession", "detailContext"], columns: 33 },
   branches: { panels: ["detailHeads", "detailJournal", "detailContext"], columns: 33 },
   hooks: { panels: ["detailTools", "detailRequest"], columns: 33 },
@@ -76,7 +75,7 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="output"\], \[data-flow="sessions"\], \[data-flow="branches"\]\) \.flow-stage \{\n {2}--row-width: 312px;/);
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="hooks"\], \[data-flow="mcp"\]\) \.flow-stage \{ --row-width: 312px; \}/);
   const phone = { layout: "phone" };
-  for (const [id, { panels, instead = {}, columns, beside = 0, sets = [] }] of Object.entries(FIGURES)) {
+  for (const [id, { panels, instead = {}, columns, beside = 0 }] of Object.entries(FIGURES)) {
     const html = flowMarkup(id, phone);
     const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1)
       .map(Number);
@@ -87,18 +86,16 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
     // The panels, 328 wide, stand under the overview one under another, and the stage ends with the lowest.
     const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
     const box = (part) => boxes.find((each) => each.id === part).box;
-    const overview = boxes.filter((each) => !panels.includes(each.id) && !(each.id in instead)
-      && !sets.flat().includes(each.id));
-    for (const set of [panels, ...sets]) {
-      const tops = set.map((part) => box(part)[1]);
-      assert.deepEqual(tops, [...tops].sort((a, b) => a - b), id);
-      assert.ok(tops[0] > Math.max(0, ...overview.map(({ box: [, y, , h] }) => y + h)), id);
-    }
-    for (const part of [...panels, ...Object.keys(instead), ...sets.flat()]) {
+    const overview = boxes.filter((each) => !panels.includes(each.id) && !(each.id in instead));
+    const tops = panels.map((part) => box(part)[1]);
+    assert.deepEqual(tops, [...tops].sort((a, b) => a - b), id);
+    assert.ok(tops[0] > Math.max(0, ...overview.map(({ box: [, y, , h] }) => y + h)), id);
+    for (const part of [...panels, ...Object.keys(instead)]) {
       assert.deepEqual([box(part)[0], box(part)[2]], [4, 328], id);
     }
     for (const [part, of] of Object.entries(instead)) assert.equal(box(part)[1], box(of)[1], `${id} ${part}`);
-    assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
+    // Where a frame moves a part (`boxes`), it stands there; the stage ends with the lowest any frame puts one.
+    const boxesIn = (state) => boxes.map(({ id: part, box: each }) => ({ id: part, box: state.boxes[part] ?? each }));
     // A row holds what it holds on a desktop, folded: the same characters, only its spaces moved, and the dot that
     // joins two parts on one line gone where a phone stands them on lines of their own; no line past the row's
     // columns.
@@ -118,6 +115,9 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
+    const lowest = [...Array(plan.end + 1).keys()].flatMap((to) => boxesIn(at(to, "phone")))
+      .map(({ box: [, y, , h] }) => y + h);
+    assert.equal(Math.max(...lowest), height, id);
     for (let to = 0; to <= plan.end; to++) {
       // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands differs.
       const [wide, after] = [at(to), at(to, "phone")];
@@ -135,7 +135,7 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
       // over a foot of 143 and its 16px fade, and at 390x844. Wherever the reader stood, the page ends with each row
       // the step marks in that room: one that appears, takes a mark or is lit.
       const before = at(to - 1, "phone");
-      const span = flowRows(before, after, { boxes, lanes }, heights);
+      const span = flowRows(before, after, { boxes: boxesIn(after), lanes }, heights);
       const look = (state, key) =>
         JSON.stringify([state.things[key].show, state.things[key].is, state.active.includes(key)]);
       const marked = Object.keys(after.things).filter((key) => after.things[key].show

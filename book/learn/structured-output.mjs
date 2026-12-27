@@ -99,8 +99,9 @@ export const DECODING_FRAMES = [
   decode(PREFIX + "12", "append", "Append `12` to the generated text.", first, { appended: "12" }),
   decode(PREFIX + "12", "score", "Calculate the probabilities after `12`.", third),
   decode(PREFIX + "12", "filter", "`]` cannot close this object: **its probability becomes 0**.", third),
-  decode(PREFIX + "12", "sample", "Choose `5`; `0` was **allowed** too, though `120` is a wrong total.", third,
-    { selected: "5" }),
+  decode(PREFIX + "12", "sample",
+    "Choose `5`. The schema **allowed** `0` too, for a total of `120`: right type, wrong value.",
+    third, { selected: "5" }),
   decode(PREFIX + "125", "append", "Append `5`: `total` is now `125`.", third, { appended: "5" }),
   decode(PREFIX + "125", "score", "Calculate the probabilities after `125`.", last),
   decode(PREFIX + "125", "filter", "**No extra fields:** the comma that would start one is blocked.", last),
@@ -118,9 +119,19 @@ export function candidateTransition(frame, previous) {
   return { exit: DECODING_MOTION.exit, gap: DECODING_MOTION.gap, enter: DECODING_MOTION.enter };
 }
 
+// How long Play keeps a step of the decoding figure: its fixed time, or, where that is shorter, the book's reading
+// time, as flow.mjs `flowHolds` gives it, 240ms for each word of its sentence, after the motion the step plays (R23:
+// step 9's twelve words held 1.3s). A step of the tool figure keeps its `duration`.
+const READ_MS = 240;
+export function decodingMotion(phase) {
+  const { typing, exit, gap, enter, token, probabilityMove, probabilityReveal } = DECODING_MOTION;
+  return { prefix: typing, score: exit + gap + enter, filter: Math.max(probabilityMove, 220 + probabilityReveal),
+    sample: token, append: token }[phase] ?? 0;
+}
 export function frameDuration(frame) {
   if (frame.duration) return frame.duration;
-  return { score: 2000, filter: 2200, prefix: 1800, start: 1000 }[frame.phase] ?? 1300;
+  const fixed = { score: 2000, filter: 2200, prefix: 1800, start: 1000 }[frame.phase] ?? 1300;
+  return Math.max(fixed, captionText(frame.caption).split(/\s+/).length * READ_MS + decodingMotion(frame.phase));
 }
 const captionHTML = text => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>")
   .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

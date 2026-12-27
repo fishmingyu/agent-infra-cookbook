@@ -301,16 +301,19 @@ test("the updates figure finds the newest save of a key or nothing, never an old
     }
   }
   // Friday's model search finds nothing, and the model answers from that. Retrieval has played a tool's round trip,
-  // so here it is one step (R22): the call and its empty result go into Context together, as one batch, and the one
-  // save that still counts, the one the step quotes, is lit in the day's finds.
-  const none = first(run, (state) => state.things.none.show), searched = none - 1;
+  // so here it is one step (R22): the call and its empty result go into Context together, as one batch. Before it,
+  // the search goes out, then the one save that still counts, the one the step quotes, stands in the day's finds,
+  // which light, the row itself unlit, so it does not read as a match (R23).
+  const none = first(run, (state) => state.things.none.show), read = none - 1, searched = none - 2;
   assert.ok(run[none].metrics.day[0] === "Fri" && run[none].things.call.show && run[none].things.call.is === "is-new");
-  assert.ok(run[none].caption.includes("the result is []") && !run[searched].things.call.show);
+  assert.ok(run[none].caption.includes("the result is []") && !run[read].things.call.show);
   assert.ok(["hits", "result", "add"].every((lane) => run[none].active.includes(lane)));
   assert.ok(["calls", "search"].every((lane) => run[searched].active.includes(lane)));
-  assert.ok(run[searched].caption.includes(`“${foundOn("deadline", "Fri").row.text}”`));
-  assert.ok(run[searched].active.includes(idOf("deadline", "Fri")) && run[searched].active.includes("detailFound"));
-  assert.equal(run.filter((state) => state.stage === "Ask").length, 4);
+  assert.equal(run[searched].caption, "The model searches Knowledge for “Python examples”.");
+  assert.ok(run[read].caption.includes(`“${foundOn("deadline", "Fri").row.text}”`) && run[read].caption.endsWith("has neither word."));
+  assert.ok(!run[read].active.includes(idOf("deadline", "Fri")) && run[read].active.includes("detailFound"));
+  assert.deepEqual(run[read].about, [idOf("deadline", "Fri")]);
+  assert.equal(run.filter((state) => state.stage === "Ask").length, 5);
   // Until Friday the row where the model's request will stand says none is sent; from Friday's first frame, that the
   // model is asked next.
   const markup = flowMarkup("revisions");

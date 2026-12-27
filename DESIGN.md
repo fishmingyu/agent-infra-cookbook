@@ -859,7 +859,9 @@ in the configuration column. Status uses text as well as semantic color.
   every width. Under 800px, where the column would show the wide map smaller than a wider window does (under 0.83
   of its size), as on a phone or an upright tablet, the map is drawn in one column, 400 wide, and its key on two
   columns under it, and shown whole at the column's width, so no part of it scrolls out of view and no empty strip
-  stands beside it: the same parts, lines and tabs, Session and Context over the Loop and what it reaches under it. At
+  stands beside it: the same parts, lines and tabs, Session and Context over the Loop and what it reaches under it.
+  From 600px to 799px it stops at 1.25 of its size, 540px, so its words never stand larger than the page's headings,
+  and starts at the column's left edge, under the title, the text and the Start button. At
   460px and less it takes the window's width, out over the column's gutters, its ground square at the window's sides
   and its parts at the column's edges, so it is shown at 0.83 of its size or more: its regions' names and its tabs'
   numbers are set at 13.5, so no word on it is under 11px, and its tabs stand 29 apart, each a target as wide and as
@@ -1062,7 +1064,10 @@ answer stands in Held by the Loop, under Context's panel, until the Loop adds it
 Branches a message the model has sent stands dashed, and lit, until the Loop stores it, which lights the panel it
 lands in. Structured Output stands parse_output where Tools stands, under the Loop, in the Loop's color without a mark,
 and its panel under the overview, its rows 312 wide, the name over the lines: what the check reads and the ValueError
-it raises, in `danger`, or the value it returns; on a phone it stands last, under Held by the Loop. Its
+it raises, in `danger`, or the value it returns, and "Not called yet" until its first call; on a phone it stands
+last, under Held by the Loop. There is one panel of each: Context is as tall as the rows it holds, and as the Loop adds
+an answer it grows by them while the panels under it glide down as far, over `grow`, so no panel stands twice, none
+jumps, and Context keeps no room for answers to come. Its
 Constrained decoding figure stands before it, after the formats, 760px wide at most, the provider's way and not the
 lesson's film. Sessions
 stands Session's messages over Context's, as Message History does; Context's rows come only as Context loads them
@@ -1116,7 +1121,9 @@ evidence can be seen, and count its reading time from that point. Every flow fig
 ends, 240ms for each word of its sentence and 250ms for each thing the step brings into view, as the rows a panel
 gains, up to 2s (flow.mjs `flowHolds`; a scene may set its own `readMs`), and never less than its `frameMs` from its
 start; a step with more to see than that, as where a candidate cheats in Self-edit or its exam tells memorizing from
-reading, stays 2s more (`lingerMs`). A step that shows a run that did not happen says so in its
+reading, or a `data:` line of Streaming the reader checks against the sentence, stays longer (`lingerMs`). Structured
+Output's token-by-token figure, which is not a flow figure, keeps the same reading time after each step's motion
+where its own fixed pace is shorter (`frameDuration`). A step that shows a run that did not happen says so in its
 sentence ("If nothing were hidden, …") and is tagged "What if" in the warning's colors, after its last word as a
 `Problem` tag stands, the lines it would read in the
 warning's pale, so it never reads as a cheat that worked. Every frame of a flow figure has a sentence of its

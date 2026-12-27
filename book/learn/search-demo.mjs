@@ -1,7 +1,8 @@
 // Search Indexes' demo: the reader asks the July expense handbook a question, one of the five the example asks or
 // one of their own, and picks an index. Every chunk shows the score that index gives it, its rank, and what in it the
 // index matched: the question's words for BM25, the question's concepts for the vectors, both for the fused indexes,
-// and for the contextual one the context a model wrote, indexed in front of the chunk. Nothing plays; the reader
+// and for the contextual one the context a model wrote, indexed in front of the chunk. Under Vectors the question's
+// vector stands under it, and each chunk's beside its name, the counts its cosine is made of. Nothing plays; the reader
 // changes the question or the index and reads the scores. The data and the arithmetic are examples/58_search_index.py
 // and agent/ext/memory/indexes.py again, and tests/book_search_demo.test.mjs checks both against the example run for real.
 import { glidePage } from "./figure-motion.mjs";
@@ -172,26 +173,41 @@ export function search(index, question) {
   };
 }
 
-// The concepts a text means, by name, with their counts.
+// The concepts a text names, by name, with their counts: its vector, less its zeros.
 export const meaning = (text) => embed(text).flatMap((count, i) => (count ? [[Object.keys(CONCEPTS)[i], count]] : []));
+// A text's vector as the example prints it, the concepts in the table's order: "taxi 1, train 1", or "all zeros"; with
+// `phrases`, each concept followed by the phrases of the text that count as it where they are not its name, as the
+// question's vector is shown: "taxi 1 (cab), flight 1 (airport)".
+export const vectorText = (text, { phrases = false } = {}) => {
+  const items = meaning(text);
+  if (!items.length) return "all zeros";
+  return items.map(([name, n]) => {
+    const found = phrases ? counting(text, name).filter((phrase) => phrase !== name) : [];
+    return `${name} ${n}${found.length ? ` (${found.join(", ")})` : ""}`;
+  }).join(", ");
+};
+// A vector's counts, each kept on one line with its phrases, so a narrow line wraps only between them.
+const terms = (text) => text.split(/, (?![^(]*\))/).map((term) => `<span class="sd-term">${escape(term)}</span>`)
+  .join(", ");
 const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 const quoted = (items) => list(items.map((item) => `**${item}**`));
 const shared = (question, text) => [...new Set(words(question))].filter((word) => words(text).includes(word));
 const concepts = (text) => meaning(text).map(([name]) => name);
-// The concepts a text means, as a list; where one counts more than once, every one says its count:
-// "**meal** once and **code** twice", but "**taxi** and **train**".
+// A concept as a sentence names it, with its article where it takes one: "a **taxi**", "**approval**".
+const UNCOUNTED = ["training", "approval", "mileage"];
+const idea = (name) => `${UNCOUNTED.includes(name) ? "" : "a "}**${name}**`;
+const ideas = (names) => list(names.map(idea));
+// The concepts a text names, as a list; where one counts more than once, every one says its count:
+// "a **meal** once and a **code** twice", but "a **taxi** and a **train**".
 const counted = (text) => {
   const items = meaning(text), several = items.length > 1 && items.some(([, n]) => n > 1);
-  return list(items.map(([name, n]) => `**${name}**${n === 1 ? (several ? " once" : "") : n === 2 ? " twice" : ` ${n} times`}`));
+  return list(items.map(([name, n]) =>
+    `${idea(name)}${n === 1 ? (several ? " once" : "") : n === 2 ? " twice" : ` ${n} times`}`));
 };
-// The words of a text that count as one concept, each once, as the embedder matches them: "card" and "statement".
+// The phrases of a text that count as one concept, each once, as the embedder matches them: "card" and "statement".
 const counting = (text, name) => [...new Set((text.match(new RegExp(PATTERNS[Object.keys(CONCEPTS).indexOf(name)], "gi")) ?? [])
   .map((word) => word.toLowerCase()))];
-// Where two words of the question count as one concept, which: "**card** and **statement** both count as **payment**".
-const alike = (question) => list(meaning(question).map(([name]) => [name, counting(question, name)])
-  .filter(([, found]) => found.length > 1)
-  .map(([name, found]) => `${quoted(found)} ${found.length === 2 ? "both" : "all"} count as **${name}**`));
 const score = (index, value) => value.toFixed(index === "bm25" || index === "vectors" ? 2 : 4);
 
 // The sentence under the demo: where the index puts the answer to a question of the lesson, and why; for a question
@@ -202,15 +218,16 @@ export function explain(index, question) {
   const preset = QUESTIONS.find(([asked]) => asked === question.trim());
   if (!preset && !result.order.length) {
     return index === "vectors"
-      ? "No passage scores above 0: no passage **means** what the question means, of the ideas the embedder counts."
+      ? concepts(question).length ? "No passage scores above 0: none **names** a concept the question names."
+        : "No passage scores above 0: the question **names none** of the table’s concepts, so its vector is all zeros."
       : index === "bm25" ? "No passage scores above 0: no passage holds **a word** of the question."
         : "Neither ranking has a passage for it: no passage shares **a word or a meaning** with the question.";
   }
   const target = preset ? CHUNKS.findIndex((chunk) => chunk.text === preset[1]) : result.order[0];
   const chunk = CHUNKS[target], rank = result.ranks[target];
-  // A text that means none of the ideas the embedder counts has a vector of zeros, which points nowhere.
-  const means = (text) => concepts(text).length ? `means ${quoted(concepts(text))}`
-    : "holds none of the ideas the embedder counts, so its vector is all zeros";
+  // A text that names none of the table's concepts has a vector of zeros, which points nowhere.
+  const means = (text) => concepts(text).length ? `names ${ideas(concepts(text))}`
+    : "names none of the table’s concepts, so its vector is all zeros";
   if (!rank) {
     return index === "vectors"
       ? `Vectors **cannot find** the answer: the question ${means(question)}, and ${chunk.id} ${means(chunk.text)}.`
@@ -227,24 +244,21 @@ export function explain(index, question) {
       } against ${score(index, result.scores[target])}` : ""}.`;
   }
   if (index === "vectors") {
-    const why = alike(question);
-    // What the passage means beside the question: the concepts both mean, those the passage means as well, and those
-    // it means where the question means others (R22: the counts of each read as too much at once).
+    // What the passage names beside the question: the concepts both name, then those it names as well and those the
+    // question names as well (R23: "it means taxi, as the question does, and train where the question means flight"
+    // needed a second reading). The counts stand in the vectors the demo shows, under the question and by each passage.
     const mine = concepts(chunk.text), asked = concepts(question);
     const both = mine.filter((name) => asked.includes(name)), more = mine.filter((name) => !asked.includes(name));
     const lacks = asked.filter((name) => !mine.includes(name));
-    const it = why ? "the passage" : "it";
-    const what = !more.length ? `${it} means ${quoted(both)}${lacks.length ? `, not ${quoted(lacks)}` : ", as the question does"}`
-      : !lacks.length ? `${it} means ${quoted(more)} as well as ${quoted(both)}`
-        : `${it} means ${both.length ? `${quoted(both)}, as the question does, and ` : ""}${quoted(more)} where the question means ${
-          quoted(lacks)}`;
-    // The passage ranked over it, by what it means: a cosine of 1.00 is a passage that means what the question means,
+    const what = `both name ${ideas(both)}${more.length ? `; it also names ${ideas(more)}${lacks.length
+      ? `, the question ${ideas(lacks)}` : ""}` : lacks.length ? `; the question also names ${ideas(lacks)}` : ""}`;
+    // The passage ranked over it, by what it names: a cosine of 1.00 is a passage that names what the question names,
     // in the same measure, and the sentence says so.
     const first = CHUNKS[top].text, cosine = score(index, result.scores[top]), same = cosine === "1.00";
-    const over = `${same && concepts(first).length === 1 ? `**${concepts(first)[0]}** alone` : counted(first)}${
+    const over = `${same && concepts(first).length === 1 ? `${idea(concepts(first)[0])} alone` : counted(first)}${
       same ? ", as the question does" : ""}: a cosine of ${cosine}`;
-    return `${lead}: ${why ? `${why}, and ` : ""}${what}: a cosine of **${score(index, result.scores[target])}**${
-      rank > 1 ? `; ${CHUNKS[top].id} means ${over}` : ""}.`;
+    return `${lead}: ${what}: a cosine of **${score(index, result.scores[target])}**${
+      rank > 1 ? `; ${CHUNKS[top].id} names ${over}` : ""}.`;
   }
   const parts = Object.entries(result.parts[target]);
   const sum = parts.map(([, r]) => `1 / (60 + ${r})`).join(" + ");
@@ -285,7 +299,8 @@ export function searchDemoMarkup() {
     section = chunk.section;
     return `${head}<li class="sd-chunk" data-chunk="${i}">
       <span class="sd-rank" data-rank></span>
-      <div class="sd-text"><div class="sd-meta"><span class="sd-id">${escape(chunk.id)}</span><span class="sd-context"
+      <div class="sd-text"><div class="sd-meta"><span class="sd-id">${escape(chunk.id)}</span><span class="sd-vector"
+        title="The passage’s vector">${terms(vectorText(chunk.text))}</span><span class="sd-context"
         title="The context a model wrote for this passage">${tokens(chunk.context)}</span></div>
         <span class="sd-line">${tokens(chunk.text)}</span></div>
       <div class="sd-score"><span class="sd-track"><i data-bar></i></span><b data-score></b><small data-parts></small>
@@ -302,6 +317,7 @@ export function searchDemoMarkup() {
       <label for="search-demo-question">Question</label>
       <input id="search-demo-question" class="sd-input" type="text" value="${escape(first)}" autocomplete="off"
         spellcheck="false" maxlength="120" data-question>
+      <p class="sd-asked-vector" data-asked-vector></p>
       <div class="sd-presets" aria-label="The lesson’s questions">${QUESTIONS.map(([asked]) =>
         `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${escape(asked)}</button>`).join("")}</div>
     </div>
@@ -377,6 +393,10 @@ export function mountSearchDemo(root) {
       button.tabIndex = on ? 0 : -1;
     }
     for (const button of el.querySelectorAll("[data-preset]")) button.setAttribute("aria-pressed", String(button.dataset.preset === question.trim()));
+    // The Vectors tab shows the question's vector under it and each passage's by its name, so its cosines can be read.
+    el.dataset.index = index;
+    el.querySelector("[data-asked-vector]").innerHTML = `The question’s vector: <b>${terms(vectorText(question,
+      { phrases: true }))}</b>`;
     for (const row of el.querySelectorAll("[data-chunk]")) {
       const i = Number(row.dataset.chunk), rank = result.ranks[i], value = result.scores[i];
       row.classList.toggle("is-top", rank !== null && rank <= 3);

@@ -1993,9 +1993,9 @@
 .flow[data-flow="branches"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-narrow,
   [data-rules-for="detailContext"] .flow-record-rule) { width: 312px; }
 /* Wide, Structured Output's parse_output panel stands under the overview, 332 wide, so its rows stand as a phone's do:
-   312 wide, the name over the lines, a tag at the top right. Streaming's panel of what the Loop holds stands there
-   too, its rows a role over the lines. */
-.flow[data-flow="output"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-stacked,
+   312 wide, the name over the lines, a tag at the top right, and so does its line before its first call. Streaming's
+   panel of what the Loop holds stands there too, its rows a role over the lines. */
+.flow[data-flow="output"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-stacked, .flow-line.is-empty.is-stacked,
   [data-rules-for="detailCheck"] .flow-record-rule) { width: 312px; }
 .flow[data-flow="stream"]:not([data-layout="phone"]) :is(.flow-line.is-basic.is-stacked,
   [data-rules-for="detailHeld"] .flow-record-rule) { width: 312px; }

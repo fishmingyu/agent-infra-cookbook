@@ -137,11 +137,12 @@
   max-width: none;
 }
 /* From 600px to 799px the column would show it at up to 1.66 of its size, its words larger than the page's headings:
-   it stops at 1.25, 540px of its 432, in the column's middle. */
+   it stops at 1.25, 540px of its 432, at the column's left edge, where the title, the text and the Start button
+   stand. */
 @media (min-width: 461px) {
   .runtime-map.is-phone .engineering-art {
     max-width: 540px;
-    margin-inline: auto;
+    margin-inline: 0;
   }
 }
 /* At 460px and less it takes the window's width, out over the column's 22px gutters (styles.css), so it is shown at

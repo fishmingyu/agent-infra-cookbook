@@ -9,7 +9,7 @@ import test from "node:test";
 import { ANSWER, BRANCH_RUN, CACHE_READS, FLUSH_ANSWER, FLUSH_FACT, FLUSH_REMINDER, FLUSH_SIZES, FLUSH_SUMMARY,
   FLUSH_UNSENT, JULY_PARTS, JULY_REQUESTS, JULY_SUMMARY, LIMIT, RETRIEVAL_CONTEXT, RETRIEVAL_SENT, SCORES, SESSION_RUN,
   WEEK, WEEK_CONTEXT, WEEK_ROWS, WEEK_TOOLS,
-  flowMarkup, flowStages, flowState, foundOn, handbookPassages } from "../book/learn/flow.mjs";
+  flowMarkup, flowMotionPlan, flowStages, flowState, foundOn, handbookPassages } from "../book/learn/flow.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -154,8 +154,13 @@ test("Saved facts saves before compaction as examples/73_memory_flush.py does: r
     const from = flush.indexOf("part 4");
     const order = ["reminder:", "saved:", "compaction:", "listed: [1] "].map((word) => flush.indexOf(word, from));
     assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), order);
-    const run = frames("memory").filter((state) => state.stage === "Before compaction");
+    const run = frames("memory").filter((state) => ["Before compaction", "Compaction"].includes(state.stage));
     const at = (key) => run.findIndex((state) => state.things[key].show);
+    // Its stage names say which side of compaction a step is on: the reminder and the save come before it, and the
+    // stage that holds part 5 past 80%, the summary and both facts listed is named for it (R23).
+    const compacting = run.findIndex((state) => state.stage === "Compaction");
+    assert.ok(compacting > at("answer4") && compacting === at("part5") && compacting < at("summary"));
+    assert.ok(run.slice(compacting).every((state) => state.stage === "Compaction"));
     assert.ok(at("part4") < at("reminder") && at("reminder") < at("fact2") && at("fact2") < at("summary"));
     assert.ok(at("summary") <= at("listed4") && text(thing("memory", "listed4")).endsWith(`[2] ${FLUSH_FACT}`));
     // The model saves the fact while the reminder that asked for it stands in Context, in one step, as the first
@@ -581,13 +586,16 @@ test("Sessions plays what examples/06_session.py sends and stores: a batch saved
     assert.equal(start[1], rest[1]);
     assert.ok(all[asked].things.asks.show && inside(rest, box("loop")) && rest[1] - 14 >= box("loop")[1] + 34);
     assert.ok(!all[asked + 1].things.asks.show && inside(all[asked + 1].things.asks.at, box("tools")));
-    assert.deepEqual([all[asked + 1].caption, all[asked + 2].caption],
-      ["Loop hands add(5, 3) to Tools.", "Tools runs it and returns 8 to the Loop."]);
+    // Lesson 04 drew a tool's round trip a step each way, so here it is one step (R23): the call goes into Tools, and
+    // the 8 comes back once it has landed there.
+    assert.equal(all[asked + 1].caption, "Tools runs add(5, 3) and returns 8 to the Loop.");
+    const trip = flowMotionPlan("sessions", asked, asked + 1);
+    assert.ok(trip.things.returns.depart >= trip.things.asks.land && trip.lanes.return.depart >= trip.lanes.execute.land);
     // The 8 sets off where the call stood in Tools, and rests where the call rested in the Loop.
-    assert.deepEqual([all[asked + 1].things.returns.show, all[asked + 1].things.returns.at],
+    assert.deepEqual([all[asked].things.returns.show, all[asked].things.returns.at],
       [false, all[asked + 1].things.asks.at]);
-    assert.ok(all[asked + 2].things.returns.show);
-    assert.deepEqual(all[asked + 2].things.returns.at, all[asked].things.asks.at);
+    assert.ok(all[asked + 1].things.returns.show);
+    assert.deepEqual(all[asked + 1].things.returns.at, all[asked].things.asks.at);
     assert.equal(text(thing("sessions", "asks")), "add(5, 3)");
     assert.equal(text(thing("sessions", "returns")), "8");
     // The resumed run's answer lands in the frame that says the model answers (R22).
@@ -599,9 +607,9 @@ test("Sessions plays what examples/06_session.py sends and stores: a batch saved
     // as their line lands.
     const phone = flowStages("sessions").flatMap((stage, s) =>
       [...Array(stage.frames).keys()].map((frame) => flowState("sessions", s, frame, { layout: "phone" })));
-    assert.deepEqual([phone[asked - 1].things.asks.at, phone[asked + 1].things.returns.at],
+    assert.deepEqual([phone[asked - 1].things.asks.at, phone[asked].things.returns.at],
       [phone[asked].things.asks.at, phone[asked].things.asks.at]);
-    assert.deepEqual(phone[asked + 2].things.returns.at, phone[asked].things.asks.at);
+    assert.deepEqual(phone[asked + 1].things.returns.at, phone[asked].things.asks.at);
     assert.ok(all[saved - 1].things.returns.show && !all[saved].things.returns.show);
     // The error stands under the request it ends, which goes only in the frame that says it is gone (R16).
     const [failed, gone] = all.filter((state) => state.stage === "The request fails");

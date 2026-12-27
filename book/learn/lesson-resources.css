@@ -282,10 +282,20 @@
 .sd-meta { display: flex; gap: 8px; min-width: 0; align-items: baseline; }
 .sd-id { flex: none; color: var(--faint); font: 400 var(--text-xs) / 1.4 var(--mono); }
 .sd-meta .sd-context { min-width: 0; }
+/* Under Vectors the question's vector stands under it and each passage's beside its name, as the example prints them
+   ("taxi 1, train 1"), so the reader can work out a cosine; the question's line keeps its room under the other three
+   indexes, so the rows do not move as the tab changes. */
+.sd-asked-vector { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); visibility: hidden; }
+.sd-asked-vector b { color: var(--ink); font: 500 var(--text-xs) / 1.4 var(--mono); }
+.sd-vector { display: none; flex: none; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--mono); }
+.sd-term { white-space: nowrap; }
+.search-demo[data-index="vectors"] .sd-asked-vector { visibility: visible; }
+.search-demo[data-index="vectors"] .sd-vector { display: inline; }
 .sd-line-said { min-height: calc(3 * 1.5em); margin: 0; }
 /* On a phone a chunk is read top down at the card's full width: its rank beside its line's name, with the answer
    mark and the score at the row's end, then the context it is read with, only under the index that reads it (the
-   rows grow when Contextual is chosen, rather than keep that room blank under the other three), its text, and the
+   rows grow when Contextual is chosen, rather than keep that room blank under the other three), or in that place
+   under Vectors the passage's vector, under its name, then its text, and the
    bar with what the score adds up beside it. The last two columns are fixed, so every bar has one length and the
    widest sum ("BM25 12 · vec 12") stands whole beside it. */
 @media (max-width: 640px) {
@@ -297,6 +307,7 @@
   .sd-score b { grid-area: 1 / 4; }
   .sd-context { grid-area: 2 / 1 / 3 / -1; }
   .sd-context:not(.is-read) { display: none; }
+  .sd-vector { grid-area: 2 / 2 / 3 / -1; }
   .sd-line { grid-area: 3 / 1 / 4 / -1; }
   .sd-track { grid-area: 4 / 1 / 5 / 3; }
   .sd-score small { grid-area: 4 / 3 / 5 / -1; justify-self: end; white-space: nowrap; }

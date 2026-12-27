@@ -355,7 +355,9 @@ test("Retries draws the waits example 54's client takes: retry-after: 2, then a 
   // The backoff is drawn at random: the figure shows one draw, and its sentence says it is this time's.
   const said = flowStages("retries").flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) =>
     flowState("retries", s, f).caption));
-  assert.ok(said.includes("The second retry backs off 1 s, less up to a quarter: this time 0.9 s."));
+  // It follows the step that says the 503 names no wait, so the wait is the client's own, cut by a random part (R23).
+  const step = said.indexOf("So the second retry backs off 1 s, less a random part: this time 0.9 s.");
+  assert.ok(step > 0 && said[step - 1].endsWith("names no wait."), said[step - 1]);
 });
 
 test("the first stage's five figures are short, say one plain sentence a frame, and grow one overview", () => {

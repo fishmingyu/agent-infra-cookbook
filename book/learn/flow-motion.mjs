@@ -93,20 +93,22 @@ const reaches = (share, duration) => {
 // When each change from `before` to `after` moves, in ms from the start. `boxes` are the scene's parts, each
 // `{ id, box }`; `lanes` its lines, each `{ id, from, to, y | x }` or `{ id, d }`; `mirrors` names, for a detail
 // panel, the part of the overview it magnifies, so what appears in the panel appears as what lands in that part
-// lands; `start` says `after` is a stage's first frame.
+// lands; `stood` where the parts stood before, where a frame moves one (flow.mjs `boxes`), so where a thing sets off
+// from is read there; `start` says `after` is a stage's first frame.
 // `play` is a frame's own motion, from Play or the next-frame button: a thing that changes place travels, leaving
 // once its source part has changed, and what it acts on changes when it lands: the part it lands in, a thing there,
 // the metrics. A line a step starts to use draws with what travels it. A thing that only moves up or down inside the
 // part it stands in, as a panel's rows making room, is going nowhere: it glides there as what lands in that part
 // lands, or at once. `jump` settles a seek, backwards or across frames, at once: a thing that changes place glides
 // there, everything else fades, and nothing travels, since the moves between are not the last frame's. `settle`, for
-// reduced motion, moves nothing.
-export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, start = false }, mode = "play") {
-  const none = { mode, things: {}, parts: {}, lanes: {}, metrics: 0, end: 0 };
+// reduced motion, moves nothing. A row that stays in a part the frame moves glides with it.
+export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, stood = boxes, start = false },
+  mode = "play") {
+  const none = { mode, things: {}, parts: {}, moves: {}, lanes: {}, metrics: 0, end: 0 };
   if (mode === "settle") return none;
   const play = mode === "play";
-  const shifts = (from, to) => from[0] === to[0] && holders(boxes, from)[0] !== undefined
-    && holders(boxes, from)[0] === holders(boxes, to)[0];
+  const shifts = (from, to) => from[0] === to[0] && holders(stood, from)[0] !== undefined
+    && holders(stood, from)[0] === holders(boxes, to)[0];
   const things = {};
   for (const key of Object.keys(after.things)) {
     const was = before.things[key], now = after.things[key];
@@ -123,11 +125,18 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
       && !before.active.includes(key) };
     // A thing carried into a part goes as far as its edge, the innermost part it goes into: the box it stops at.
     if (kind === "carry") {
-      const into = holders(boxes, now.at).find(id => !holders(boxes, was.at).includes(id));
+      const into = holders(boxes, now.at).find(id => !holders(stood, was.at).includes(id));
       if (into !== undefined) things[key].into = boxes.find(({ id }) => id === into).box;
     }
   }
   const ids = boxes.map(({ id }) => id);
+  // A part the frame moves or resizes glides there over `grow` as the frame begins, so it makes room before anything
+  // comes: a panel grows as a panel under it glides down as far, and what comes into it lands in the room it made.
+  const moves = {};
+  for (const { id, box } of boxes) {
+    const old = stood.find(part => part.id === id)?.box ?? box;
+    if (old.join() !== box.join()) moves[id] = { from: old, to: box, moment: 0 };
+  }
   const changed = new Set(ids.filter(id => partLook(before, id) !== partLook(after, id)));
   // A line a step starts to use draws from its start to its end, with whatever travels it.
   const lit = play ? lanes.filter(lane => lane.id && lineEnds(lane)
@@ -137,7 +146,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   const landsIn = new Set(routes.flatMap(([, to]) => holders(boxes, to)));
   // A source shows its change, then what it sends leaves.
   const lead = routes.some(([from]) => {
-    const source = holders(boxes, from)[0];
+    const source = holders(stood, from)[0];
     return source !== undefined && changed.has(source) && !landsIn.has(source);
   }) ? MOTION.fade : 0;
   // Every trip of a frame takes one time, set by its longest (travelFor), so what sets off together lands together and
@@ -154,23 +163,25 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   // nothing waits on itself; things that leave one place together set off a little apart, so each is seen.
   const chain = [...lit].sort((a, b) => after.active.indexOf(a.id) - after.active.indexOf(b.id));
   const inner = point => holders(boxes, point)[0];
-  const rides = item => chain.find(lane => inner(lineEnds(lane)[0]) === inner(item.from)
+  // The part a thing sets off from, where it stood.
+  const leaves = point => holders(stood, point)[0];
+  const rides = item => chain.find(lane => inner(lineEnds(lane)[0]) === leaves(item.from)
     && inner(lineEnds(lane)[1]) === inner(item.to));
   // A detail panel is fed by what lands in the part it magnifies.
   const feeds = (lane, id) => holders(boxes, lineEnds(lane)[1]).some(at => at === id || at === mirrors[id]);
-  const lastFeeding = item => Math.max(-1, ...chain.map((lane, n) => (feeds(lane, inner(item.from)) ? n : -1)));
+  const lastFeeding = item => Math.max(-1, ...chain.map((lane, n) => (feeds(lane, leaves(item.from)) ? n : -1)));
   const steps = chain.map((lane, n) => ({ lane, at: n, riders: [] }));
   for (const [, item] of moving) {
     const lane = rides(item), at = lastFeeding(item) + 0.5;
     const step = lane ? steps[chain.indexOf(lane)]
-      : steps.find(other => !other.lane && other.at === at && inner(other.riders[0].from) === inner(item.from));
+      : steps.find(other => !other.lane && other.at === at && leaves(other.riders[0].from) === leaves(item.from));
     if (step) step.riders.push(item);
     else steps.push({ at, riders: [item] });
   }
   steps.sort((a, b) => a.at - b.at);
   const draws = {}, done = [], left = [];
   for (const { lane, riders } of steps) {
-    const source = lane ? inner(lineEnds(lane)[0]) : inner(riders[0].from);
+    const source = lane ? inner(lineEnds(lane)[0]) : leaves(riders[0].from);
     const fed = source === undefined ? [] : done.filter(({ to }) => holders(boxes, to)
       .some(at => at === source || at === mirrors[source])).map(({ land }) => land);
     const depart = Math.max(lead, ...fed);
@@ -179,7 +190,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
       done.push({ to: lineEnds(lane)[1], land: draws[lane.id].land });
     }
     for (const item of riders) {
-      const from = inner(item.from) ?? item.from.join();
+      const from = leaves(item.from) ?? item.from.join();
       item.depart = depart + left.filter(other => other === from).length * MOTION.stagger;
       item.duration = duration;
       item.land = item.depart + Math.round(item.duration * LANDS);
@@ -205,7 +216,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     const host = holders(boxes, point)[0];
     return landsAt(point) ?? (host === undefined ? undefined : landsFor(host));
   };
-  const ends = [landed];
+  const ends = [landed, ...Object.keys(moves).length ? [MOTION.grow] : []];
   for (const [key, item] of Object.entries(things)) {
     const at = after.things[key].at;
     if (TRAVELS.has(item.kind)) {
@@ -213,8 +224,9 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
       item.moment = item.land;
       ends.push(item.depart + item.duration, item.land + MOTION.fade);
     } else if (item.kind === "glide") {
-      // A row that makes room in its part moves as what lands there lands; a seek's glide starts at once.
-      item.moment = effect(at) ?? 0;
+      // A row that makes room in its part moves as what lands there lands, and one in a part the frame moves with
+      // it; a seek's glide starts at once.
+      item.moment = holders(boxes, at)[0] in moves ? 0 : effect(at) ?? 0;
       ends.push(item.moment + MOTION.grow);
     } else {
       // A thing that leaves where something lands gives way as it arrives; one that appears or changes there is what
@@ -238,7 +250,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   // A metric that counts what arrives changes as it lands.
   const metrics = landed;
   ends.push(metrics + MOTION.fade);
-  return { mode, things, parts, lanes: lines, metrics, end: Math.max(0, ...ends) };
+  return { mode, things, parts, moves, lanes: lines, metrics, end: Math.max(0, ...ends) };
 }
 
 // A plan held back `wait` ms, as while a view that scrolls inside its card glides to where what travels sets off
@@ -249,7 +261,8 @@ export function deferPlan(plan, wait) {
     .map(([key, value]) => [key, move(key, value)]));
   const timed = item => each(item, (key, value) => ["depart", "land", "moment"].includes(key) ? value + wait : value);
   return { ...plan, wait, things: each(plan.things, (_, item) => timed(item)),
-    parts: each(plan.parts, (_, at) => at + wait), lanes: each(plan.lanes, (_, item) => timed(item)),
+    parts: each(plan.parts, (_, at) => at + wait), moves: each(plan.moves ?? {}, (_, item) => timed(item)),
+    lanes: each(plan.lanes, (_, item) => timed(item)),
     metrics: plan.metrics + wait, end: plan.end + wait };
 }
 
@@ -564,6 +577,8 @@ export function mountFlowMotion(root) {
   const { reduced, animate, shown, look, words, fadeIn, fadeOut, recolor, crossfade } = runner;
   const things = new Map([...stage.querySelectorAll("[data-thing]")].map(node => [node.dataset.thing, node]));
   const packets = [...stage.querySelectorAll("[data-flow-packet]")];
+  // The lines that tie a panel a frame moves to the part of the overview it magnifies (flow.mjs `ties`).
+  const ties = [...stage.querySelectorAll("[data-ties]")];
   // Everything else on the stage that a frame may change, with what it belongs to: a part, a line or a gate.
   const owner = node => {
     const part = node.closest("[data-part]");
@@ -609,6 +624,7 @@ export function mountFlowMotion(root) {
       things: state,
       owned: owned.map(({ node }) => ({ shown: shown(node), paint: look(node, STAGE_PAINT) })),
       packets: packets.map(shown),
+      ties: ties.map(node => node.getAttribute("d")),
       caption: words(caption),
       metrics: metrics.map(words),
     };
@@ -1072,6 +1088,20 @@ export function mountFlowMotion(root) {
       } else if (was && !now) fadeOut(node, wait);
     });
     metrics.forEach((node, index) => crossfade(node, snapshot.metrics[index], plan.metrics));
+    // A part the frame moves glides from where it stood, with its rows' rules and the lines that tie it to the
+    // overview, as a row that makes room glides.
+    const moves = plan.moves ?? {};
+    const box = ([x, y, width, height]) =>
+      ({ left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+    for (const [id, { from, to, moment }] of Object.entries(moves)) {
+      for (const node of stage.querySelectorAll(`[data-part="${id}"], [data-rules-for="${id}"]`))
+        animate(node, [box(from), box(to)], MOTION.grow, { delay: moment, easing: MOTION.ease });
+    }
+    ties.forEach((node, index) => {
+      const was = snapshot.ties[index], now = node.getAttribute("d");
+      if (was !== now) animate(node, [{ d: `path("${was}")` }, { d: `path("${now}")` }], MOTION.grow,
+        { delay: moves[node.dataset.ties]?.moment ?? 0, easing: MOTION.ease });
+    });
     // The sentence says what is happening now: as the frame begins the old one fades out, then the new one in, so
     // two sentences never share the line; a step's tag goes and comes with its sentence.
     crossfade(caption, snapshot.caption, wait, { apart: true });

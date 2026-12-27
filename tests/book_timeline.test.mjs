@@ -50,12 +50,12 @@ test("equal stage spacing preserves every frame even when chapter lengths differ
     assert.equal(timelineSeek(plan, -1), 0);
     assert.equal(timelineSeek(plan, plan.stages.length * 100), plan.end);
   }
-  // Sessions' stages hold 8, 2 and 3 frames: the first's eighth frame stands at 700/8, the second's at 150, and
+  // Sessions' stages hold 7, 2 and 3 frames: the first's seventh frame stands at 600/7, the second's at 150, and
   // the last at 300.
   const plan = flowTimeline("sessions");
   assert.deepEqual(plan.offsets.map(frame => timelinePosition(plan, frame)), [0, 100, 200]);
-  assert.equal(timelinePosition(plan, 7), 700 / 8);
-  assert.deepEqual([90, 99, 100, 166, 199, 200, 300].map(value => timelineSeek(plan, value)), [7, 8, 8, 9, 10, 10, 12]);
+  assert.equal(timelinePosition(plan, 6), 600 / 7);
+  assert.deepEqual([90, 99, 100, 166, 199, 200, 300].map(value => timelineSeek(plan, value)), [6, 7, 7, 8, 9, 9, 11]);
 });
 
 test("a press on a stage's dot lands on that stage's first frame, not the end of the stage before", () => {

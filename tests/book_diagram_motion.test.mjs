@@ -733,14 +733,16 @@ const TRAVELS = ["travel", "emerge", "carry"];
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
   assert.equal(flowIds.length, 56);
   let travels = 0, shifts = 0;
-  // The part a point stands in, the innermost, as the figure draws its parts.
+  // The part a point stands in, the innermost, as the figure draws its parts in `state`, where a frame may move one
+  // (Structured Output's panels).
   const parts = new Map();
-  const partAt = (id, [x, y]) => {
+  const partAt = (id, [x, y], state) => {
     const PART = /data-part="([^"]*)"[^>]*?style="left:([\d.]+)px;top:([\d.]+)px;width:([\d.]+)px;height:([\d.]+)px"/g;
     if (!parts.has(id)) {
       parts.set(id, [...flowMarkup(id).matchAll(PART)].map(([, part, ...box]) => [part, ...box.map(Number)]));
     }
-    return parts.get(id).filter(([, left, top, width, height]) => x >= left - 1 && x <= left + width + 1
+    return parts.get(id).map(([part, ...box]) => [part, ...state.boxes[part] ?? box])
+      .filter(([, left, top, width, height]) => x >= left - 1 && x <= left + width + 1
       && y >= top - 1 && y <= top + height + 1).sort((a, b) => a[3] * a[4] - b[3] * b[4])[0]?.[0];
   };
   for (const { id, from, to, plan } of flowSteps) {
@@ -751,9 +753,10 @@ test("in a flow figure what changes place travels, what appears or leaves fades 
       const moved = was.at.join() !== now.at.join();
       if (was.show && now.show && moved) {
         // A thing that only moves up or down inside the part it stands in, as a panel's rows making room (Compaction
-        // 11), glides there as what lands in that part lands; anything else that changes place travels.
-        const inside = was.at[0] === now.at[0] && partAt(id, was.at) !== undefined
-          && partAt(id, was.at) === partAt(id, now.at);
+        // 11) or going with a panel the frame moves, glides there as what lands in that part lands; anything else
+        // that changes place travels.
+        const inside = was.at[0] === now.at[0] && partAt(id, was.at, before) !== undefined
+          && partAt(id, was.at, before) === partAt(id, now.at, after);
         if (inside) shifts++;
         else travels++;
         assert.equal(item.kind, inside ? "glide" : "travel", `${where} ${key}`);
@@ -898,7 +901,7 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   // A line that turns a corner draws as a straight one does. Sessions' save runs down from the Loop, across and down
   // into Session: the call and its result, dashed while unsaved, take their saved look in Session's panel, and the
   // panel lights, as the line lands there.
-  const savePlan = flowMotionPlan("sessions", 5, 6);
+  const savePlan = flowMotionPlan("sessions", 4, 5);
   assert.ok(savePlan.lanes.save.draw);
   for (const key of ["s6", "s7"]) assert.equal(savePlan.things[key].moment, savePlan.lanes.save.land, key);
   assert.equal(savePlan.parts.detailSession, savePlan.lanes.save.land);

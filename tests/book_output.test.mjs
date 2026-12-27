@@ -6,7 +6,7 @@ import {
   toolLayout, ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
-  FORMAT_ANSWERS, answerChecks, answerToolMarkup, candidateTransition, carryWay, frameDuration, reportProblem, requestParts,
+  FORMAT_ANSWERS, answerChecks, answerToolMarkup, candidateTransition, carryWay, decodingMotion, frameDuration, reportProblem, requestParts,
   structuredOutputMarkup, visibleTokenChoices,
 } from "../book/learn/structured-output.mjs";
 import { OUTPUT_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
@@ -75,7 +75,7 @@ test("a brace cannot replace a missing number, but becomes valid once the number
   // `12`, `0` is as allowed as `5`, and the step that chooses `5` says so.
   const fifth = DECODING_FRAMES.find(frame => frame.selected === "5");
   assert.ok(fifth.candidates.find(item => item.token === "0").filtered > 0);
-  assert.match(fifth.caption, /`0` was \*\*allowed\*\* too, though `120` is a wrong total/);
+  assert.match(fifth.caption, /The schema \*\*allowed\*\* `0` too, for a total of `120`: right type, wrong value/);
   // No round repeats another's point: one blocks a type, one a bracket, one a field (R22).
   assert.equal(DECODING_FRAMES.filter(frame => frame.phase === "score").length, 3);
 });
@@ -86,9 +86,16 @@ test("successive token sets vary their content and order, with time to read each
   assert.ok(new Set(tokens.flat()).size >= 7);
   assert.notEqual(tokens[0].indexOf("}"), tokens[1].indexOf("}"));
   assert.ok(tokens.some(tokens => tokens.includes(",")) && tokens.some(tokens => tokens.includes("]")));
-  assert.ok(DECODING_FRAMES.every(frame => frameDuration(frame) >= 1000 && frameDuration(frame) <= 2400));
+  assert.ok(DECODING_FRAMES.every(frame => frameDuration(frame) >= 1000));
   for (const frame of rounds) assert.ok(frameDuration(frame) >= 2000);
   assert.ok(frameDuration(DECODING_FRAMES[3]) >= 2000);
+  // Each step stays as long as the book's other figures keep one: 240ms a word of its sentence after its motion, as
+  // flowHolds gives it (R23: step 9's twelve words held 1.3s under Play).
+  for (const frame of DECODING_FRAMES) {
+    const words = frame.caption.replace(/[*`]/g, "").split(/\s+/).length;
+    assert.ok(frameDuration(frame) >= words * 240 + decodingMotion(frame.phase), frame.caption);
+  }
+  assert.ok(frameDuration(DECODING_FRAMES.find(frame => frame.selected === "5")) >= 4000);
 });
 
 test("candidate contents reset only from the end of one token round to the start of the next", () => {

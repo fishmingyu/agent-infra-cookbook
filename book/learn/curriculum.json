@@ -1481,6 +1481,12 @@
             "if _size(request, request.messages) < mark or _size(request, _before_latest(request.messages)) >= mark:"
           ],
           "return replace(request, messages=[*request.messages, {\"role\": \"user\", \"content\": FLUSH}])"
+        ],
+        "Compaction": [
+          [
+            "listed = _listing(self.memory",
+            "return replace(request, messages=[listed, *request.messages])"
+          ]
         ]
       },
       "doc": "docs/phase6-context-engineering.md",
@@ -1489,7 +1495,7 @@
       "moreExamples": [
         {
           "example": "uv run python -m examples.73_memory_flush",
-          "note": "The figure’s last stage: the reminder at 66% of the window, the fact saved, then the summary at 84%"
+          "note": "The figure’s last two stages: the reminder at 66% of the window, the fact saved, then the summary at 84%"
         }
       ],
       "reading": [

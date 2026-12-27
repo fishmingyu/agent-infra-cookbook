@@ -539,14 +539,12 @@ const LEAD = {
             "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
       // One line names what each index scores, before the demo, which has a tab for each and says for its first
-      // question how that index scored the answer, each tab counting the lesson's questions it ranks the answer to
-      // first; Hybrid's formula is its tab's sentence (R22). The next gives a passage's context as the example's model
-      // wrote it (CONTEXTS in examples/58_search_index.py, for "It must be filed within 30 days."); a third says what
-      // the example's embedder is, a table of phrases (ToyEmbedder), which the Vectors tab leans on when it says what
-      // a text "means".
+      // question how that index scored the answer; Hybrid's formula is its tab's sentence (R22). The next gives a
+      // passage's context as the example's model wrote it (CONTEXTS in examples/58_search_index.py, for "It must be
+      // filed within 30 days."); a third says what the example's embedder is, a table of phrases (ToyEmbedder), whose
+      // counts the Vectors tab shows and whose words it uses: a text "names" a concept.
       { text: "**BM25** scores the words a passage shares with a question. **Vectors** scores what it means, as a "
-          + "vector of numbers, and **Hybrid** merges the two rankings.",
-        note: "Each tab of the demo counts the lesson’s five questions whose answer its index ranks first." },
+          + "vector of numbers, and **Hybrid** merges the two rankings." },
       { text: "**Contextual** merges them too, over passages each led by a line a model wrote, such as “The Mileage "
           + "section of the July expense handbook: the deadline for a mileage claim.”" },
       { text: "The example’s **embedder** looks each phrase up in a table of concepts (cab, taxi → taxi; airport → "
@@ -556,7 +554,8 @@ const LEAD = {
       // call goes from the Loop through Tools to Knowledge, whose search ranks the current saves with a BM25Index it
       // builds each time (Knowledge.search in agent/ext/memory/retrieval.py). VectorIndex, HybridIndex and
       // contextualize, in agent/ext/memory/indexes.py, are for the app to build over its own passages, as
-      // examples/58_search_index.py does for the demo.
+      // examples/58_search_index.py does for the demo. Its note, the line just above the demo, says what the number on
+      // each of the demo's tabs counts (R23: it stood two paragraphs earlier, between two of the indexes).
       {
         title: "Where the index sits",
         sub: "Behind the model’s search tool, in Knowledge",
@@ -567,6 +566,7 @@ const LEAD = {
         [{ from: [0, 0], to: [1, 0], there: "call", back: "result" },
           { from: [1, 0], to: [2, 0], there: "search", back: "passages" },
           { from: [2, 0], to: [2, 1], there: "passages", back: "scores" }]),
+        note: "Each tab of the demo below shows for how many of the five questions its index ranks the answer first.",
       },
     ],
     // What Anthropic measured is an outside result, so it stands after the code and the idea to keep, under the

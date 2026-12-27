@@ -578,6 +578,14 @@ const factsScene = (g) => ({
         { caption: "The model’s answer, “Saved. Part checked.”, is saved after the result.",
           active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailLater"], call3: { is: "" },
           result3: { is: "" }, answer4: { show: true, is: "is-new" }, size: { is: "face-5" } },
+      ],
+    },
+    {
+      // Part 5 passes compaction's mark, the older turns become a summary, and the next request lists both facts
+      // (R23: these stood under "Before compaction").
+      name: "Compaction",
+      hide: ["detailFirst", "detailSecond", "guideFirst", "guideSecond"],
+      frames: [
         // The request part 5 makes is drawn whole, with its size: the size and the rows under it are one request.
         // Until the summary replaces the call that saved the second fact, the list holds the first alone: a fact saved
         // in a conversation shows as its call (agent/ext/memory/memory.py `_listing`).
@@ -3448,7 +3456,7 @@ const retriesScene = (layout) => {
             active: ["client", "post", "api"], metrics: { attempt: "2 of 3" } },
           { caption: "The API answers 503 Service Unavailable, and names no wait.", a2: { is: "" },
             r503: showing(), active: ["api", "answer", "client"] },
-          { caption: "The second retry backs off 1 s, less up to a quarter: this time 0.9 s.", r503: { is: "" },
+          { caption: "So the second retry backs off 1 s, less a random part: this time 0.9 s.", r503: { is: "" },
             w2: showing(), active: ["client"], metrics: { slept: "2.9 s" } },
         ],
       },
@@ -8049,9 +8057,12 @@ const revisionsScene = (layout) => {
           { caption: "The app asks the model which examples the user wants.", ...quiet("Fri"),
             waiting: gone, offered: showing(""), asked: showing(),
             active: ["loop", "add", "context", "detailContext", "use", "request", "model"] },
-          { caption: "The model searches “Python examples”; only “Report due Monday.” counts.",
-            ...settled("asked"), active: ["model", "reply", "loop", "calls", "tools", "search", "memory", "detailFound",
-              "deadline2"], about: ["deadline2"] },
+          // The search, then what it reads: the one save that still counts stands in the day's finds unlit, so it
+          // does not read as a match (R23).
+          { caption: "The model searches Knowledge for “Python examples”.",
+            ...settled("asked"), active: ["model", "reply", "loop", "calls", "tools", "search", "memory"] },
+          { caption: "The one save that still counts, “Report due Monday.”, has neither word.",
+            active: ["memory", "detailFound"], about: ["deadline2"] },
           { caption: "So the result is []: the call and [] go into Context as one batch.", call: showing(),
             none: showing(), active: ["memory", "hits", "tools", "result", "loop", "add", "context", "detailContext"],
             about: ["call", "none"] },
@@ -8294,9 +8305,10 @@ const compactionScene = (layout) => {
           { caption: "Session adds the summary at its end, as a marker.",
             emarker: showing(), active: ["model", "reply", "loop", "keep", "session", "detailSession"] },
           // The marker's keep counts back from the newest message Session stores before it: the meals turn.
+          // Nothing travels here: the step keeps a second more, to find the 4 kept messages under the marker.
           { caption: "The marker keeps 4: the last 4 messages, the meals turn, are still sent.", emarker: showing(""),
             active: ["session", "detailSession", "emarker", ...KEPT_TURN.map((key) => `e${key}`)],
-            about: ["emarker", ...KEPT_TURN.map((key) => `e${key}`)] },
+            about: ["emarker", ...KEPT_TURN.map((key) => `e${key}`)], lingerMs: 1000 },
           // The travel turn fades as Context leaves it out, so the reader sees which rows the next request goes
           // without, and the summary takes their place as they go; the turn after them moves up into the room they
           // leave. The gauge counts request 4 until the summary goes in, then says no number until request 5 is sent.
@@ -9499,10 +9511,9 @@ const basicLanes = (g, ids) => {
   return ids.map((id) => all[id]);
 };
 // The dashed guides from a part in the overview's right column to the panel that magnifies it, on a desktop.
-const basicGuide = (g, part, [px, py, , ph]) => {
-  const [x, y, w, h] = g[part];
-  return { d: `M${x + w} ${y}L${px} ${py}M${x + w} ${y + h}L${px} ${py + ph}`, plain: true };
-};
+// The two lines that tie a panel, [px, py, , ph], to the part of the overview it magnifies, [x, y, w, h].
+const tiedPath = ([x, y, w, h], [px, py, , ph]) => `M${x + w} ${y}L${px} ${py}M${x + w} ${y + h}L${px} ${py + ph}`;
+const basicGuide = (g, part, box) => ({ d: tiedPath(g[part], box), plain: true });
 // Panels stacked from `top`, 14 apart, each a part of its own: [id, label, `as`, slots], a slot the things that stand
 // in one place, one in another's stead, as tall as the tallest, `gap` over the next. Gives the panels' parts, where
 // each thing stands, and the bottom of the last.
@@ -9998,16 +10009,22 @@ const streamScene = (g) => {
   rows.idle = { html: EMPTY("Nothing held"), height: rows.said1.height };
   const heldPanel = ["detailHeld", "Held by the Loop", "loop", [["idle", "said1", "said2"], ["call"]]];
   // Wide, what the Loop holds stands under the overview and Model Client's panel at the right; on a phone the Loop's
-  // stands first under the overview, near the Loop, and Model Client's under it.
+  // stands first under the overview, near the Loop, and Model Client's under it, its rows 4 apart, so the last step's
+  // glide from [DONE] back up to the Loop stays under 600px (R15 UI: 614).
   const slots = [["head"], ...list.map(([key]) => [key])];
   const wirePanel = ["detailWire", "Model Client", "client", slots];
   const [held, wired] = g.phone ? (() => {
     const upper = stackPanels(g, g.panel, 328, [heldPanel], rows);
-    return [upper, stackPanels(g, g.panel, upper.bottom + 14, [wirePanel], rows, 8)];
+    return [upper, stackPanels(g, g.panel, upper.bottom + 14, [wirePanel], rows, 4)];
   })() : [stackPanels(g, g.left, 330, [heldPanel], rows), stackPanels(g, g.panel, 20, [wirePanel], rows, 4)];
   const [wire] = wired.parts, at = { ...wired.at, ...held.at };
   const parts = [...basicParts(g, ["client", "api", "loop", "context", "tools"]), wire, ...held.parts];
-  const arrive = (key, extra = []) => ({ [key]: showing(), active: ["api", "data", "client", "detailWire", ...extra] });
+  // A frame that brings a data: line keeps it on screen past its sentence's reading time, so the reader can check the
+  // line against the sentence: 750ms for a line of one row, 1500ms for a tool call's pieces, which wrap to three or
+  // four (R23: steps 5 to 8 held about 0.45s more than their sentences take to read).
+  const LONG = ["name", "args1", "args2", "finish"];
+  const arrive = (key, extra = []) => ({ [key]: showing(), active: ["api", "data", "client", "detailWire", ...extra],
+    lingerMs: LONG.includes(key) ? 1500 : 750 });
   return {
     title: "Compute 2 + 3: Text Shown at Once, a Call Held to the End",
     timeline: true,
@@ -10105,110 +10122,114 @@ const outputScene = (g) => {
   Object.assign(rows, basicThings(stacked, Object.fromEntries(["r1", "r2", "r3", "e1", "e2", "ok"].map((key) =>
     [key, { ...said[key], kind: [said[key].kind, g.phone ? "" : "is-stacked"].filter(Boolean).join(" ") }]))));
   rows.idle = { html: EMPTY("Nothing held"), height: rows.task.height };
+  // parse_output's line before its first call, as narrow as its rows wide.
+  rows.uncalled = { html: `<div class="flow-line is-empty${g.phone ? "" : " is-stacked"}">Not called yet</div>`,
+    height: rows.task.height };
   const answers = ["idle", "a1", "a2", "a3"];
   const tall = Math.max(...answers.map((key) => rows[key].height));
-  // The three panels, in a set for each part of the run (R22): Context, as tall as the rows it holds; what the Loop
-  // holds under it, an answer at a time at the panel's top, which goes up into Context as the Loop adds it; and
-  // parse_output's, under the overview wide and under the other two on a phone. The first set holds the request, the
-  // second the prose answer and its notice too, the third, the whole panels, every answer: the Loop adding an answer
-  // brings the next set, so Context keeps no room for answers to come, which stood empty between its last row and what
-  // the Loop holds (300px on a phone), but for the match's, whose frame keeps what parse_output returned. Each frame
-  // hides the other sets.
-  const SETS = [["1", 2], ["2", 4], ["", 7]].map(([n, count]) => {
-    const context = [`detailContext${n}`, "Context", "context",
-      [["schema"], ["task"], ["a1"], ["n1"], ["a2"], ["n2"], ["a3"]].slice(0, count)];
-    const top = stackPanels(g, g.panel, g.phone ? 328 : 20, [context], rows);
-    const held = stackPanels(g, g.panel, top.bottom + 14, [[`detailHeld${n}`, "Held by the Loop", "loop", [answers]]],
+  const ORDER = ["schema", "task", "a1", "n1", "a2", "n2", "a3"];
+  // The three panels as they stand when Context holds its first `count` rows (R15 UI): Context, as tall as those rows;
+  // what the Loop holds under it, an answer at a time at the panel's top, which goes up into Context as the Loop adds
+  // it; and parse_output's, under the overview wide and under the other two on a phone, one line tall until the Loop
+  // first calls it, then as many of its two rows as it has made (`made`). Each panel is one part a frame moves
+  // (`boxes`): as the Loop adds an answer Context grows by its rows, and the panels under it glide down as much, what
+  // they hold with them, so no panel ever stands twice and Context keeps no room for answers to come. parse_output
+  // keeps what its last call read and returned until the next call.
+  const layout = (count, made = 2) => {
+    const context = stackPanels(g, g.panel, g.phone ? 328 : 20,
+      [["detailContext", "Context", "context", ORDER.slice(0, count).map((key) => [key])]], rows);
+    const held = stackPanels(g, g.panel, context.bottom + 14, [["detailHeld", "Held by the Loop", "loop", [answers]]],
       rows);
     for (const key of answers) held.at[key] = [held.at[key][0], held.at[key][1] - (tall - rows[key].height) / 2];
     const checks = stackPanels(g, g.phone ? g.panel : g.left, g.phone ? held.bottom + 14 : 330,
-      [[`detailCheck${n}`, "parse_output", "", [["r1", "r2", "r3"], ["e1", "e2", "ok"]]]], rows);
+      [["detailCheck", "parse_output", "", made ? [["r1", "r2", "r3"], ["e1", "e2", "ok"]].slice(0, made)
+        : [["uncalled"]]]], rows);
     // parse_output is a function the Loop calls, so it and its panel take the Loop's color, without a mark.
-    const parts = [...top.parts, ...held.parts, ...checks.parts]
-      .map((part) => part.id.startsWith("detailCheck") ? { ...part, family: "runs" } : part);
-    const ids = { context: `detailContext${n}`, held: `detailHeld${n}`, check: `detailCheck${n}`, guide: `guide${n}` };
-    return { top, held, checks, parts, ids };
-  });
-  const [first, second, last] = SETS, top = last.top;
-  // Each thing where the set of its part puts it: an answer held, and what parse_output makes of it.
-  const at = { ...top.at, idle: first.held.at.idle, a1: first.held.at.a1, a2: second.held.at.a2, a3: last.held.at.a3,
-    r1: first.checks.at.r1, e1: first.checks.at.e1, r2: second.checks.at.r2, e2: second.checks.at.e2,
-    r3: last.checks.at.r3, ok: last.checks.at.ok };
-  const detail = SETS.flatMap((set) => set.parts);
-  const others = (set) => SETS.filter((each) => each !== set).flatMap(({ ids }) => Object.values(ids));
-  // An answer the Loop adds goes up from where it is held to its place in Context.
-  const add = (key) => ({ [key]: { at: top.at[key], show: true, is: "is-new" } });
+    const parts = [...context.parts, ...held.parts, ...checks.parts.map((part) => ({ ...part, family: "runs" }))];
+    return { context: context.at, held: held.at, checks: checks.at, parts,
+      boxes: Object.fromEntries(parts.map(({ id, box }) => [id, box])) };
+  };
+  const [asking, reading, raised] = [layout(2, 0), layout(2, 1), layout(2)];
+  const [prosed, texted, matched] = [layout(4), layout(6), layout(7)];
+  // Each thing where it first shows: a row of Context in its place there, an answer where the Loop holds it, and what
+  // parse_output makes of it in its panel as it stands then.
+  const at = { ...matched.context, idle: asking.held.idle, uncalled: asking.checks.uncalled, a1: asking.held.a1,
+    a2: prosed.held.a2, a3: texted.held.a3, r1: reading.checks.r1, e1: raised.checks.e1, r2: prosed.checks.r2,
+    e2: prosed.checks.e2, r3: texted.checks.r3, ok: texted.checks.ok };
+  // An answer the Loop adds goes up from where it is held to its place in Context; once it is there the Loop holds
+  // nothing, as its panel says once the answer has landed.
+  const add = (key, { held }) => ({ [key]: { at: matched.context[key], show: true, is: "is-new" },
+    idle: { at: held.idle, show: true }, last: ["idle"] });
+  // What parse_output last made stays in its panel, which glides down with it.
+  const keep = (keys, { checks }) => Object.fromEntries(keys.map((key) => [key, { at: checks[key], is: "" }]));
   const parser = { id: "check", label: "parse_output", box: g.tools, kind: "node", family: "runs" };
-  const parts = [...basicParts(g, ["client", "loop", "context"]), parser, ...detail];
+  const parts = [...basicParts(g, ["client", "loop", "context"]), parser, ...matched.parts];
   // The Loop hands parse_output the answer's text, and has back a value or the error that says what is wrong.
   const [hand, back] = basicLanes(g, ["execute", "return"]);
   // A model's answer comes to the Loop, which holds it until it adds it to Context.
-  const asked = ({ ids }) => ["context", "use", "loop", "request", "client", "reply", ids.held];
-  const checked = ({ ids }) => ["loop", "answer", "check", "result", ids.check];
-  const adds = ({ ids }) => ["loop", "add", "context", ids.context];
+  const asked = ["context", "use", "loop", "request", "client", "reply", "detailHeld"];
+  const checked = ["loop", "answer", "check", "result", "detailCheck"];
+  const adds = ["loop", "add", "context", "detailContext"];
   return {
     title: "France’s Population: Two Answers Sent Back, the Third One Kept",
     timeline: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
-    mirrors: Object.fromEntries(SETS.flatMap(({ ids }) => [[ids.context, "context"], [ids.check, "check"],
-      [ids.held, "loop"]])),
+    mirrors: { detailContext: "context", detailCheck: "check", detailHeld: "loop" },
     parts,
     focus: [],
     gates: [],
     lanes: [...basicLanes(g, ["request", "reply", "add", "use"]), { ...hand, id: "answer", label: "answer" },
       { ...back, id: "result", label: "result" },
-      ...g.phone ? [] : SETS.map((set) => ({ ...basicGuide(g, "context", set.top.parts[0].box), of: set.ids.guide }))],
+      // Wide, two lines tie Context's panel to Context in the overview, and follow it as it grows.
+      ...g.phone ? [] : [{ ...basicGuide(g, "context", matched.boxes.detailContext),
+        ties: [g.context, "detailContext"] }]],
     things: html(rows),
     stages: [
       {
         name: "Ask with a schema",
-        hide: others(first),
         frames: [
           { caption: "Context builds the request: the task, and the schema in strict mode.", ...placed(at),
-            schema: { at: at.schema, ...showing() }, task: { at: at.task, ...showing() },
-            idle: { at: at.idle, show: true }, active: ["context", first.ids.context] },
+            boxes: asking.boxes, schema: { at: at.schema, ...showing() }, task: { at: at.task, ...showing() },
+            idle: { at: at.idle, show: true }, uncalled: { at: at.uncalled, show: true },
+            active: ["context", "detailContext"] },
           // The scripted model ignores response_format, as a model without strict mode does.
           { caption: "Loop sends it; this model has no strict mode, so it answers in prose.", schema: { is: "" },
-            task: { is: "" }, idle: gone, a1: showing(), active: asked(first) },
+            task: { is: "" }, idle: gone, a1: showing(), active: asked },
         ],
       },
       {
         name: "Prose",
-        hide: others(first),
         frames: [
-          { caption: "Loop hands the answer to parse_output, which reads it as JSON.", a1: { is: "" }, r1: showing(),
-            active: ["loop", "answer", "check", first.ids.check] },
-          { caption: "It is not JSON, so parse_output raises a ValueError that says so.", r1: { is: "" },
-            e1: showing(), active: ["check", "result", "loop", first.ids.check] },
-          // The answer and its notice take the next set's Context; parse_output's rows go with the set they stood in.
-          { caption: "Loop adds the answer and a notice with the error, together.", hide: others(second),
-            r1: gone, e1: gone, ...add("a1"), n1: showing(), active: adds(second) },
+          { caption: "Loop hands the answer to parse_output, which reads it as JSON.", boxes: reading.boxes,
+            a1: { is: "" }, uncalled: gone, r1: showing(), active: ["loop", "answer", "check", "detailCheck"] },
+          { caption: "It is not JSON, so parse_output raises a ValueError that says so.", boxes: raised.boxes,
+            r1: { is: "" }, e1: showing(), active: ["check", "result", "loop", "detailCheck"] },
+          { caption: "Loop adds the answer and a notice with the error, together.", boxes: prosed.boxes,
+            ...add("a1", prosed), ...keep(["r1", "e1"], prosed), n1: showing(), active: adds },
         ],
       },
       {
         name: "Text for a number",
-        hide: others(second),
         frames: [
           { caption: "The model reads the notice and answers in JSON this time.", ...alike(["a1", "n1"], { is: "" }),
-            a2: showing(), active: asked(second) },
+            idle: gone, a2: showing(), active: asked },
           { caption: "This time parse_output finds the population is text, not a number.", a2: { is: "" },
-            r2: showing(), e2: showing(), active: checked(second) },
-          { caption: "Loop adds the answer and its notice, and asks once more.", hide: others(last), r2: gone,
-            e2: gone, ...add("a2"), n2: showing(), active: adds(last) },
+            r1: gone, e1: gone, r2: showing(), e2: showing(), active: checked },
+          { caption: "Loop adds the answer and its notice, and asks once more.", boxes: texted.boxes,
+            ...add("a2", texted), ...keep(["r2", "e2"], texted), n2: showing(), active: adds },
         ],
       },
       {
         name: "A match",
-        hide: others(last),
         frames: [
           { caption: "The model answers with the JSON in a code fence.", ...alike(["a2", "n2"], { is: "" }),
-            a3: showing(), active: asked(last) },
+            idle: gone, a3: showing(), active: asked },
           { caption: "Once parse_output strips the fence, the JSON matches the schema.", a3: { is: "" },
-            r3: showing(), ok: showing(), active: checked(last) },
-          { caption: "Loop adds the answer; result.output holds it, after 3 model requests.",
-            ...alike(["r3", "ok"], { is: "" }), ...add("a3"), active: [...adds(last), "ok"] },
+            r2: gone, e2: gone, r3: showing(), ok: showing(), active: checked },
+          { caption: "Loop adds the answer; result.output holds it, after 3 model requests.", boxes: matched.boxes,
+            ...add("a3", matched), ...keep(["r3", "ok"], matched), active: [...adds, "ok"] },
         ],
       },
     ],
@@ -10315,10 +10336,10 @@ const sessionScene = (g) => {
             ...alike(context.slice(0, 6), showing()), active: ["session", "load", "context", "detailContext"] },
           { caption: "Loop sends them, and the model asks for add(5, 3).", ...alike(context.slice(0, 6), { is: "" }),
             asks: { at: rest, show: true }, active: asked },
-          { caption: "Loop hands add(5, 3) to Tools.", asks: { at: ran, show: false },
-            active: ["loop", "execute", "tools"] },
-          { caption: "Tools runs it and returns 8 to the Loop.", asks: { show: false },
-            returns: { at: rest, show: true }, active: ["tools", "return", "loop"] },
+          // Lesson 04 showed a tool's round trip step by step, so here it is one step (R23): the call goes into Tools,
+          // and the 8 comes back once it has landed there.
+          { caption: "Tools runs add(5, 3) and returns 8 to the Loop.", asks: { at: ran, show: false },
+            returns: { at: rest, show: true }, active: ["loop", "execute", "tools", "return"] },
           { caption: "Loop saves the call and its result to Session, as one batch.", returns: { show: false },
             ...alike(["s6", "s7"], showing()), active: ["loop", "save", "session", "detailSession"] },
           { caption: "Context loads them from Session.", ...alike(["s6", "s7"], { is: "" }),
@@ -10332,8 +10353,9 @@ const sessionScene = (g) => {
           { caption: "The next request fails, a dropped connection, and the run stops.",
             ...alike(["c6", "c7"], { is: "" }), failed: showing(),
             active: ["context", "use", "loop", "request", "client", "detailContext"] },
+          // Nothing moves here but Context's rows going: the step keeps a second more, to count Session's seven.
           { caption: "Its request is gone, but Session still holds all seven messages.", ...alike(context, gone),
-            failed: { is: "" }, active: ["session", "detailSession", ...S.slice(0, 7)] },
+            failed: { is: "" }, active: ["session", "detailSession", ...S.slice(0, 7)], lingerMs: 1000 },
         ],
       },
       {
@@ -12947,12 +12969,16 @@ const wholeLanes = (scene) => {
 };
 const lanesOf = (scene) => scene.wires
   ? wholeLanes(scene).flatMap((lane) => cut(lane, [].concat(scene.focus).map((part) => part.box))) : wholeLanes(scene);
-// What the motion of a frame needs to know of the stage: where each part stands, and where each line runs.
-const geometry = (scene) => ({
-  boxes: [...scene.parts, ...[].concat(scene.focus ?? [])].map(({ id, box }, index) => ({ id: id || `#${index}`, box })),
+// What the motion of a frame needs to know of the stage: where each part stands, in `state` where a frame has moved it
+// (`boxes`), and where each line runs.
+const geometry = (scene, state = null) => ({
+  boxes: [...scene.parts, ...[].concat(scene.focus ?? [])].map(({ id, box }, index) =>
+    ({ id: id || `#${index}`, box: state?.boxes[id] ?? box })),
   lanes: wholeLanes(scene),
   mirrors: scene.mirrors,
 });
+// Where the parts stood before a frame and stand after it, for its motion: a part a frame moves glides there.
+const moving = (scene, before, after) => ({ ...geometry(scene, after), stood: geometry(scene, before).boxes });
 
 export const hasFlow = (id) => id in FLOWS;
 
@@ -12974,6 +13000,7 @@ const metricValue = (value) => [].concat(value);
 
 function stateFor(scene, stage, to) {
   const state = { gate: "", off: [], hide: [], down: [], active: [], about: [], caption: "", tag: "", origins: [],
+    boxes: {},
     metrics: Object.fromEntries((scene.metrics || []).map(({ id, start = "—" }) => [id, metricValue(start)])),
     things: Object.fromEntries(Object.keys(scene.things).map(key =>
       [key, { at: [0, 0], show: false, is: "", set: {} }])) };
@@ -12994,6 +13021,9 @@ function stateFor(scene, stage, to) {
       if (frame.down) state.down = frame.down;
       if (frame.active) state.active = frame.active;
       if (frame.caption) state.caption = frame.caption;
+      // A frame may move or resize a part, as a panel under one that grows (`boxes`, part to [x, y, width, height]):
+      // it stands there until a later frame moves it again.
+      if (frame.boxes) state.boxes = { ...state.boxes, ...frame.boxes };
       // What a frame names as its subject, where it moves nothing to show it, is its own (flow-motion.mjs), and so
       // are the things it changes before its trips set off (`first`) or once they have landed (`last`).
       state.about = frame.about ?? [];
@@ -13004,7 +13034,7 @@ function stateFor(scene, stage, to) {
       // at a place of its own is in `origins`, and comes out of there when it is next shown (flow-motion.mjs).
       for (const [key, change] of Object.entries(frame)) {
         if (["gate", "off", "hide", "down", "active", "about", "first", "last", "caption", "metrics", "tag",
-          "lingerMs"].includes(key)) continue;
+          "lingerMs", "boxes"].includes(key)) continue;
         const thing = Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
         if (change.at === undefined && change.show === undefined) continue;
         state.origins = state.origins.filter((other) => other !== key);
@@ -13083,8 +13113,8 @@ export function flowMotionPlan(id, from, to, mode = "play", { layout = flowLayou
   const scene = sceneOf(id, layout);
   const plan = flowTimeline(id);
   const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
-  return planFlowMotion(stateFor(scene, a.stage, a.frame), stateFor(scene, b.stage, b.frame),
-    { ...geometry(scene), start: b.frame === 0 }, mode);
+  const [before, after] = [stateFor(scene, a.stage, a.frame), stateFor(scene, b.stage, b.frame)];
+  return planFlowMotion(before, after, { ...moving(scene, before, after), start: b.frame === 0 }, mode);
 }
 
 // What the figure keeps in view as it goes from frame `from` to frame `to`, where its stage scrolls inside the card
@@ -13096,11 +13126,11 @@ export function flowFocusAt(id, from, to, widths = {}, { layout = flowLayout(id)
   const plan = flowTimeline(id);
   const b = timelineFrame(plan, to);
   const after = stateFor(scene, b.stage, b.frame);
-  if (from === null) return flowSubject(after, geometry(scene), widths);
+  if (from === null) return flowSubject(after, geometry(scene, after), widths);
   const a = timelineFrame(plan, from);
   const before = stateFor(scene, a.stage, a.frame);
-  return flowFocus(planFlowMotion(before, after, { ...geometry(scene), start: b.frame === 0 }),
-    after, geometry(scene), widths, view);
+  return flowFocus(planFlowMotion(before, after, { ...moving(scene, before, after), start: b.frame === 0 }),
+    after, geometry(scene, after), widths, view);
 }
 
 // How far down the stage what frame `to` is about reaches, as a figure taller than the screen first comes into view
@@ -13109,7 +13139,8 @@ export function flowFocusAt(id, from, to, widths = {}, { layout = flowLayout(id)
 export function flowSubjectRows(id, to, heights = {}, { layout = flowLayout(id) } = {}) {
   const scene = sceneOf(id, layout);
   const { stage, frame } = timelineFrame(flowTimeline(id), to);
-  return subjectRows(stateFor(scene, stage, frame), geometry(scene), heights);
+  const state = stateFor(scene, stage, frame);
+  return subjectRows(state, geometry(scene, state), heights);
 }
 const subjectRows = (state, { boxes }, heights) => {
   const ys = state.about.flatMap((id) => {
@@ -13161,10 +13192,17 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
   // A lane that belongs to one part says so with `of`, so a stage that does without the part can fade both.
   // A lane with `x` runs down or up instead of across, and a `plain` one has no arrowhead.
   const lanePath = ({ d, x, y, from, to }) => d || (x === undefined ? `M${from} ${y}H${to}` : `M${x} ${from}V${to}`);
+  const opening = stateFor(scene, at, 0);
+  // A part a frame moves stands where the opening frame puts it, and the lines that tie it to the overview (`ties`,
+  // [the overview's box, the part]) go to it there.
+  const boxOf = (part, box) => opening.boxes[part] ?? box;
+  const opened = scene.parts.map((part) => ({ ...part, box: boxOf(part.id, part.box) }));
   const lines = lanes.map(lane => {
-    const { id: edge, of, plain } = lane;
-    return `<path${edge ? ` data-edge="${edge}"` : ""}
-      d="${lanePath(lane)}"${plain ? "" : ` marker-end="url(#flow-head-${viewId})"`}${of ? ` data-of="${of}"` : ""}/>`;
+    const { id: edge, of, plain, ties } = lane;
+    const d = ties ? tiedPath(ties[0], boxOf(ties[1], scene.parts.find(({ id }) => id === ties[1]).box))
+      : lanePath(lane);
+    return `<path${edge ? ` data-edge="${edge}"` : ""}${ties ? ` data-ties="${ties[1]}"` : ""}
+      d="${d}"${plain ? "" : ` marker-end="url(#flow-head-${viewId})"`}${of ? ` data-of="${of}"` : ""}/>`;
   }).join("");
   const packets = scene.timeline ? lanes.filter(lane => lane.id && !lane.plain).map(lane =>
     `<div class="flow-data" data-flow-packet="${lane.id}"${lane.of ? ` data-of="${lane.of}"` : ""} aria-hidden="true">
@@ -13175,7 +13213,6 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
   // A part names the lines that leave or reach its right edge there, so a passing thing never covers a name.
   const named = ([x, y, w]) => lanes.filter((lane) => lane.label && [lane.from, lane.to].includes(x + w))
     .map(({ label, y: at }) => `<span class="flow-lane" style="top:${at - y}px">${escape(label)}</span>`).join("");
-  const opening = stateFor(scene, at, 0);
   // The line that says what is happening, read out as it changes, over every line the figure says, each with the tag
   // its step carries after its last word (`sentenceMarkup`), laid unseen in one cell so the foot is as tall as the
   // longest and keeps its height from step to step.
@@ -13199,7 +13236,7 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
       // A place's panel keeps the name its tab gives it; where it scrolls it is a stop all the same (edges.mjs).
       : ` role="tabpanel" id="flow-panel-${viewId}" data-scroll-name=""
       aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
-      ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, foot, side, frame, bare, kind, outside,
+      ${opened.map(({ id: part, label, box: [x, y, w, h], ports, top, foot, side, frame, bare, kind, outside,
         chips = [], holds = [], body, as, family }) =>
         `<div class="flow-part${top ? " is-top" : ""}${foot ? " is-foot" : ""}${side ? " is-side" : ""}${
           frame ? " is-frame" : ""}${
@@ -13214,7 +13251,7 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
           holds.map(([at, body]) => `<span class="flow-held" style="top:${at - y}px">${body}</span>`).join("")}${
           ports && !scene.wires ? named([x, y, w]) : ""}</div>`).join("")}
       ${scene.metricsAt ? metricsMarkup(scene, opening) : ""}${
-        scene.parts.filter(part => part.kind === "record").map(({ id: part, box: [x, y, w, h] }) =>
+        opened.filter(part => part.kind === "record").map(({ id: part, box: [x, y, w, h] }) =>
         `<div class="flow-record-rules" data-rules-for="${part}" aria-hidden="true"
           style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`).join("")}
       ${[].concat(scene.focus).map(({ id: part = "", label, box: [x, y, w, h], labelAt, ports, as, family }) =>
@@ -13296,6 +13333,10 @@ function mountScene(el, id, layout) {
   const plan = flowTimeline(id);
   const offsets = plan.offsets, duration = plan.end;
   const place = geometry(scene);
+  // The parts some frame moves (`boxes`), and the lines that tie them to the overview.
+  const moved = [...new Set(everyState(scene).flatMap((state) => Object.keys(state.boxes)))]
+    .map((part) => scene.parts.find(({ id }) => id === part));
+  const tied = scene.lanes.filter((lane) => lane.ties);
   const position = () => offsets[stage] + frame;
   let stage = saved[id] || 0, frame = 0, timer = 0, through = false, running = false;
   // The time left on the frame when playback paused, so Play goes on from there; null when it did not pause, and
@@ -13346,7 +13387,8 @@ function mountScene(el, id, layout) {
   // stands in one place (`shares`), each counts only its own rows, and one hidden has none. Every record's rows are
   // measured before any rule is written, so a step lays the stage out once for them all, not once for each record.
   function rule(state) {
-    const measured = records.map(({ id: part, box: [x, y, width, height] }) => {
+    const measured = records.map(({ id: part, box }) => {
+      const [x, y, width, height] = state.boxes[part] ?? box;
       const occupied = new Map(), own = scene.shares?.[part], hidden = state.hide.includes(part);
       for (const key of messageKeys) {
         const item = state.things[key];
@@ -13404,6 +13446,14 @@ function mountScene(el, id, layout) {
       if (node.dataset.part) node.classList.toggle("is-active",
         state.active.includes(node.dataset.part) || state.gate === node.dataset.part);
     });
+    // A part a frame moves stands where the frame puts it, with its rows' rules and the lines that tie it.
+    for (const { id: part, box } of moved) {
+      const [x, y, w, h] = state.boxes[part] ?? box;
+      el.querySelectorAll(`[data-part="${part}"], [data-rules-for="${part}"]`).forEach((node) =>
+        Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }));
+    }
+    for (const { ties: [from, part] } of tied) el.querySelector(`[data-ties="${part}"]`)
+      .setAttribute("d", tiedPath(from, state.boxes[part] ?? scene.parts.find(({ id }) => id === part).box));
     el.querySelectorAll("[data-edge], [data-edge-label], [data-flow-packet]").forEach((edge) => {
       const active = state.active.includes(edge.dataset.edge || edge.dataset.edgeLabel || edge.dataset.flowPacket);
       edge.classList.toggle("is-active", active);
@@ -13459,7 +13509,7 @@ function mountScene(el, id, layout) {
     const before = current;
     const next = stateFor(scene, toStage, toFrame);
     const moves = motion.reduced.matches ? "settle" : mode;
-    const own = planFlowMotion(before, next, { ...place, start: toFrame === 0 }, moves);
+    const own = planFlowMotion(before, next, { ...moving(scene, before, next), start: toFrame === 0 }, moves);
     const snapshot = motion.capture(own);
     motion.clear();
     stage = toStage;
@@ -13492,10 +13542,12 @@ function mountScene(el, id, layout) {
     const widths = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
       .map((node) => [node.dataset.thing, node.getBoundingClientRect().width / scale]));
     const from = prior();
-    const own = from && planFlowMotion(stateFor(scene, from.stage, from.frame), current, { ...place, start: frame === 0 });
+    const earlier = from && stateFor(scene, from.stage, from.frame);
+    const own = from && planFlowMotion(earlier, current, { ...moving(scene, earlier, current), start: frame === 0 });
     const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
     const shown = [(viewport.scrollLeft - origin) / scale, (viewport.scrollLeft + viewport.clientWidth - origin) / scale];
-    const focus = own ? flowFocus(own, current, place, widths, shown) : flowSubject(current, place, widths);
+    const here = geometry(scene, current);
+    const focus = own ? flowFocus(own, current, here, widths, shown) : flowSubject(current, here, widths);
     if (!focus && from) return 0;
     const at = (x) => origin + x * scale;
     // Rows that name themselves keep their names pinned at the left edge (tools-walkthrough.css), so what the frame
@@ -13553,7 +13605,7 @@ function mountScene(el, id, layout) {
     const heights = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
       .map((node) => [node.dataset.thing, node.getBoundingClientRect().height / scale]));
     const instant = motion.reduced.matches;
-    const rows = flowRows(before, current, place, heights, instant ? "settle" : mode);
+    const rows = flowRows(before, current, geometry(scene, current), heights, instant ? "settle" : mode);
     const onScreen = ([top, bottom]) => ({ top: box.top + top * scale, bottom: box.top + bottom * scale });
     // A tile over the stage that a frame names in `about`, by a name no part or thing has, as the model's answer a
     // frame quotes, stands in the room with what the frame changes.
@@ -13576,7 +13628,8 @@ function mountScene(el, id, layout) {
         .map((item) => item.land ?? item.moment ?? 0), ...Object.values(own.lanes).map((lane) => lane.land ?? 0));
       // Where each sets off from includes the part it leaves, as the Loop that hands Tools its call: the sentence
       // names it, and the page shows it as the thing sets off (flow-motion.mjs `sourceOf`).
-      const leaves = sent.map(([, item]) => sourceOf(place.boxes, item.from)).filter(Boolean).map(onScreen);
+      const stood = geometry(scene, before).boxes;
+      const leaves = sent.map(([, item]) => sourceOf(stood, item.from)).filter(Boolean).map(onScreen);
       const { start, stops, end } = pagePath({ from: scrollY,
         cause: [...sent.map(([key, item]) => box(key, item.from)), ...leaves],
         landing: sent.map(([key, item]) => box(key, item.to)), targets: [span, ends, adds, marks], land, arrive,
@@ -13611,7 +13664,7 @@ function mountScene(el, id, layout) {
     const box = drawing.getBoundingClientRect(), scale = box.height / scene.size[1];
     const heights = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
       .map((node) => [node.dataset.thing, node.getBoundingClientRect().height / scale]));
-    const rows = subjectRows(current, place, heights);
+    const rows = subjectRows(current, geometry(scene, current), heights);
     const to = rows && roomFor(el, [{ top: box.top + rows[0] * scale, bottom: box.top + rows[1] * scale }]);
     if (to !== null && to > scrollY) stopRows = glidePage(to, { on: drawing, instant: motion.reduced.matches }).stop;
   }

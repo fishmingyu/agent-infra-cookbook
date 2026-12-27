@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, conceptSpans, explain, firsts,
-  search, searchDemoMarkup }
+  search, searchDemoMarkup, vectorText }
   from "../book/learn/search-demo.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -73,15 +73,32 @@ test("the demo draws every chunk once, the four indexes and the five questions, 
 });
 
 test("on the Vectors tab a passage that scores marks apart the concepts the question does not mean", () => {
-  // "What goes under code 6420?" means code alone; the answer means code twice and meal once, by "dinners", so its
-  // cosine is 0.89, not the 1.00 of the passage that means code alone. The demo underlines "category" and "code" as
-  // the question's concept, and "dinners" apart, the meal the sentence says the passage means as well.
+  // "What goes under code 6420?" names code alone; the answer names code twice and meal once, by "dinners", so its
+  // cosine is 0.89, not the 1.00 of the passage that names code alone. The demo underlines "category" and "code" as
+  // the question's concept, and "dinners" apart, the meal the sentence says the passage names as well.
   const [question, answer] = QUESTIONS[1];
   const text = CHUNKS.find((chunk) => chunk.text === answer).text;
   const at = (which) => conceptSpans(question, text, which).map(([from, to]) => text.slice(from, to));
   assert.deepEqual(at("shared").sort(), ["category", "code"]);
   assert.deepEqual(at("other"), ["dinners"]);
-  assert.match(explain("vectors", question), /: it means \*\*meal\*\* as well as \*\*code\*\*: a cosine of \*\*0\.89\*\*/);
+  assert.match(explain("vectors", question), /: both name a \*\*code\*\*; it also names a \*\*meal\*\*: a cosine of \*\*0\.89\*\*/);
+  // The tab shows the vectors that cosine is made of, as the example prints them: the question's under it, with the
+  // phrases that count, and each passage's beside its name (R23: the tab showed only underlines and a cosine).
+  assert.equal(vectorText(question), "code 1");
+  assert.equal(vectorText(text), "meal 1, code 2");
+  assert.equal(vectorText(QUESTIONS[0][0], { phrases: true }), "taxi 1 (cab), flight 1 (airport)");
+  assert.equal(vectorText("It must be filed within 30 days."), "all zeros");
+  const markup = searchDemoMarkup();
+  // Each count stands on one line, so a narrow row wraps only between them.
+  for (const chunk of CHUNKS) assert.ok(markup.includes(`<span class="sd-vector"\n        title="The passage’s vector">${
+    vectorText(chunk.text).split(", ").map((term) => `<span class="sd-term">${term}</span>`).join(", ")}</span>`),
+    chunk.id);
+  assert.match(markup, /<p class="sd-asked-vector" data-asked-vector><\/p>/);
+  const shown = readFileSync(new URL("book/learn/lesson-resources.css", root), "utf8");
+  assert.ok(shown.includes(".sd-term { white-space: nowrap; }"));
+  assert.match(shown, /\.search-demo\[data-index="vectors"\] \.sd-vector \{ display: inline; \}/);
+  // One word for what the embedder counts: a text names a concept, on the tab as in the lead.
+  for (const [asked] of QUESTIONS) assert.ok(!/\bmeans?\b|ideas the embedder/.test(explain("vectors", asked)), asked);
   // Each tab counts the lesson's questions whose answer its index ranks first, as the table under the lesson does.
   const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
   const { footer } = course.lessons.find((item) => item.id === "indexes").resources.find((table) => table.footer);
