@@ -108,8 +108,13 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   const walkthrough = read("tools-walkthrough.css");
   for (const name of ["--foot-hung", "--foot-held"])
     assert.match(walkthrough, new RegExp(`@property ${name} \\{ syntax: "\\*"; inherits: false; \\}`));
-  // The figure is first measured as it is first laid out, before it is painted, by the observer of its size.
-  assert.match(timeline, /const sizes = new ResizeObserver\(measure\);\n\s+sizes\.observe\(el\);/);
+  // The foot measures the fitted stage and labels before the first paint. A change of width can resize both
+  // observed ancestors in that same delivery. Resume on the next frame, once, and cancel it on a page switch.
+  assert.match(timeline, new RegExp(String.raw`const sizes = new ResizeObserver\(\(\) => \{\s+` +
+    String.raw`const next = foot\.offsetWidth;\s+measure\(\);\s+if \(next === width\) return;\s+` +
+    String.raw`width = next;\s+sizes\.disconnect\(\);\s+resume = requestAnimationFrame\(watch\);`));
+  assert.match(timeline, /function watch\(\) \{\s+sizes\.observe\(el\);\s+sizes\.observe\(foot\);\s+\}\s+watch\(\);/);
+  assert.match(timeline, /sizes\.disconnect\(\);\s+cancelAnimationFrame\(resume\);/);
   for (const file of ["flow.mjs", "lesson-diagrams.mjs"])
     assert.match(read(file), /const releaseFoot = holdFoot\(el\);/, file);
   assert.match(read("player.mjs"), /player\.releaseFoot = holdFoot\(el\);/);
@@ -733,6 +738,11 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
   // loaded, as every lesson after the first is, does not wait for them: reading `document.fonts.ready` lays out the
   // whole page.
   const lead = read("lead-ins.mjs");
+  // The heading tracks the width available to the stills, without following changes in a figure's height.
+  assert.match(lead, /column\.observe\(root\.querySelector\("\.lesson-heading, \.rq-heading"\) \|\| root\);/);
+  assert.match(rule(read("styles.css"), ".lesson-heading"), /max-width: 1049px;/);
+  assert.match(rule(read("request.css"), ".request-embedded .rq-heading"), /max-width: 1049px;/);
+  assert.match(rule(read("lead-ins.css"), ".lead-in"), /max-width: 1049px;/);
   assert.match(lead, /if \(first\) afterFonts\(\(\) => \{ if \(root\.isConnected\) fit\(\); \}\);/);
   assert.match(read("text.mjs"),
     /if \(document\.fonts && document\.fonts\.status !== "loaded"\) document\.fonts\.ready\.then\(refit\);/);
@@ -791,7 +801,7 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
   // A block the browser has already drawn stays as it was drawn, so nothing on the screen is laid out anew.
   assert.match(app, /const seen = \(\{ target, skipped \}\) => \{ if \(!skipped\) drawn\.add\(target\); \};/);
   assert.match(app, /if \(!drawn\.has\(block\)\) block\.removeAttribute\("data-arriving"\);/);
-  assert.match(app, raw(String.raw`const arriving = opening && route\.id && route\.id !== previous `,
+  assert.match(app, raw(String.raw`const arriving = !route\.atCase && opening && route\.id && route\.id !== previous `,
     String.raw`\? arrive\(main\) : \(\) => \{\};`));
   assert.match(app,
     /render\(false, \{ opening: performance\.getEntriesByType\("navigation"\)\[0\]\?\.type === "navigate" \}\);/);
@@ -810,6 +820,10 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
   assert.match(edges, raw(String.raw`export function laidOut\(node, measure\) \{\n\s+`,
     String.raw`const first = new ResizeObserver\(\(\) => \{\n\s+first\.disconnect\(\);\n\s+measure\(\);`));
   assert.match(edges, /const content = new MutationObserver\(\(\) => \{ if \(seen\) mark\(\); \}\);/);
+  // Paint scroll cues on arrival. Later viewport changes can cross a breakpoint during resize delivery.
+  assert.match(edges, raw(String.raw`if \(!seen\) \{\s+seen = true;\s+mark\(\);\s+\} else \{\s+`,
+    String.raw`cancelAnimationFrame\(frame\);\s+frame = requestAnimationFrame\(mark\);`));
+  assert.match(edges, /cancelAnimationFrame\(frame\);\s+sizes\.disconnect\(\);/);
   const diagrams = read("lesson-diagrams.mjs");
   assert.match(diagrams, /const sizing = new ResizeObserver\(\(\) => fitScene\(\)\);/);
   assert.doesNotMatch(diagrams, /\n {2}fitScene\(\);\n/);

@@ -90,9 +90,13 @@ Read the [implementation](../agent/ext/agents/coordination.py) and
 
 ## What if the owner disappears?
 
-A lease expired. Did the worker stop? Expiry does not prove that its process
-died. The offline example claims tasks, lets a claim expire, recovers the task
-and publishes:
+In [Anthropic's December 2026 simulation](https://www.anthropic.com/research/multi-agent-governance),
+an exclusive claim prevented another assistant from finishing a silent
+owner's work. Expiring the claim let a replacement finish. In a real report
+assistant, the original owner could still be sending the report.
+
+Expiry alone cannot tell us what happened to the send. The offline example
+compares recovery for a read and a send.
 
 ```bash
 uv run python -m examples.27_swarm_scheduling

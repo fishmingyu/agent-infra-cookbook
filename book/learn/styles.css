@@ -373,7 +373,28 @@ kbd {
   font: 600 var(--text-display) / 1.1 var(--sans);
   letter-spacing: -0.02em;
 }
-/* The title's answer under it, at the measure of running text; the button under it stands 28 over the map. */
+.home-intro { margin-bottom: 36px; }
+.home-intro h1 { text-wrap: balance; }
+.course-start, .map-guide {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  color: var(--muted);
+}
+.course-start { font-size: var(--text-sm); }
+.map-guide { align-items: baseline; margin-bottom: 16px; gap: 6px 16px; }
+.map-guide h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 var(--text-xl) / 1.25 var(--sans);
+  letter-spacing: -0.01em;
+}
+.map-guide p { margin: 0; }
+@media (max-width: 960px) {
+  .hero { padding-top: 10px; }
+  .home-intro { margin-bottom: 28px; }
+}
 .hero-description {
   max-width: var(--measure);
   margin: 0 0 24px;
@@ -381,12 +402,7 @@ kbd {
   font-size: var(--text-body);
   line-height: 1.55;
 }
-/* Two paragraphs: what the book builds, then how to read the map. */
 .hero-description p { margin: 0; }
-.hero-description p + p { margin-top: 12px; }
-.hero > div:first-child {
-  margin-bottom: 28px;
-}
 .button {
   display: inline-flex;
   align-items: center;
@@ -484,11 +500,6 @@ kbd {
   border-top: 1px solid var(--line);
   padding-top: 14px;
   margin: 14px 0;
-}
-.stage-checkpoint small {
-  font-size: var(--text-sm);
-  line-height: 1.55;
-  color: var(--muted);
 }
 .path-group {
   display: grid;
@@ -1995,3 +2006,35 @@ li {
   overflow-wrap: break-word;
 }
 .code-hang { display: block; padding-left: var(--hang-at); white-space: pre-wrap; }
+
+/* The heading keeps a single rule below its local navigation. Jumping to a block leaves it just
+   below the top bar, with the preceding paragraph out of view. */
+.main :is(.lesson-heading, .rq-heading):has(+ .lesson-jumps) {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 6px;
+}
+.lesson-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 22px;
+  padding: 0 0 6px;
+  margin: 0 0 22px;
+  border-bottom: 1px solid var(--line);
+  max-width: 1049px;
+}
+.lesson-jumps button {
+  min-height: 34px;
+  background: transparent;
+  padding: 4px 0;
+  color: var(--accent-ink);
+  font: 400 var(--text-sm) / 1.35 var(--sans);
+}
+.lesson-jumps button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lesson-stop, .research-case { scroll-margin-block-start: -52px; }
+.lesson-stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (max-width: 600px) {
+  .lesson-jumps { column-gap: 16px; }
+  .lesson-jumps button { min-height: 38px; }
+}

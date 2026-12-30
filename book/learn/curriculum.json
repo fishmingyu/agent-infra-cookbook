@@ -6,77 +6,77 @@
       "label": "Basic Agent",
       "description": "Send a request, keep the conversation, give the model tools, and loop until it answers.",
       "milestone": "The report assistant reads expenses and uses the results to answer.",
-      "checkpoint": "Trace one proposed expense lookup through parsing, execution and the next request."
+      "checkpoint": "The model asks for July’s travel receipts. How does the app connect the lookup result to that request?"
     },
     {
       "id": "context",
       "label": "Context and Memory",
       "description": "Store the conversation outside the process, fit a long one into one request, and carry chosen facts into later conversations.",
       "milestone": "The report conversation continues after the assistant restarts, stays usable as it grows, and a new one follows the user’s reporting preferences.",
-      "checkpoint": "Name what the session holds when the assistant restarts, and separate the report’s stored history from the view the next request sends."
+      "checkpoint": "Ada reopens the report after a restart. Where can she find the original receipts? What does the next model request need?"
     },
     {
       "id": "extensions",
       "label": "Extensions",
       "description": "Change a request with a hook, load a Skill when it is relevant, and take tools from an MCP server.",
       "milestone": "The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service.",
-      "checkpoint": "List what one request offers: which tools, for which user, from which server."
+      "checkpoint": "Ada opens her report. Which instructions should load immediately? Which tool comes from the expenses server?"
     },
     {
       "id": "safety",
       "label": "Safety and Permissions",
       "description": "Constrain what a run can do with approval, permissions and a sandbox, even when a page it reads gives orders.",
       "milestone": "The assistant writes a report file only with a program its user may run, asks first wherever no sandbox bounds the command, and its sandbox keeps the write inside the project.",
-      "checkpoint": "For the command that writes the report, say whether approval asks the user, what the run’s permissions allow and what the sandbox keeps the command from reaching."
+      "checkpoint": "A setup script wants to write a draft and change Ada’s SSH settings. What do permissions, approval and the sandbox each control?"
     },
     {
       "id": "tools-at-scale",
       "label": "Tools at Scale",
       "description": "Offer the tools a search finds, start a server only for the call that needs it, let a program make many calls, and keep working while a slow tool runs.",
       "milestone": "The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time.",
-      "checkpoint": "For one report request, count the tool definitions it sends, the rows that reach the model and the reads it waits for."
+      "checkpoint": "A program totals expenses for three people. What reaches the model, and how many requests and tool calls does it take?"
     },
     {
       "id": "multi-agent",
       "label": "Multi-Agent",
       "description": "Delegate work to child agents, fan one task out over many items, hand a conversation to another agent, coordinate a team over shared results, and reach an agent in another process.",
       "milestone": "Children draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision.",
-      "checkpoint": "For one report, say which sections a child can draft from the task its parent sends, what the parent gets back, and how many children a swarm runs at once."
+      "checkpoint": "Six clerks share three slots. What happens when the hardware check fails? If two lists contain receipt 42, when can a message save work?"
     },
     {
       "id": "long-running",
       "label": "Long-Running Work",
       "description": "Verify each plan step before dependent steps run, and recover pending work and approvals after a restart. Steer a run while it works, wake an agent on a schedule or an event, and trace its work across processes.",
       "milestone": "The assistant checks source data before comparing expenses, survives a restart without repeating an effect that may already have happened or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing.",
-      "checkpoint": "For one report job, name the steps that need verified prerequisites, the rule each result is checked against, and which steps wait when a check fails."
+      "checkpoint": "The report needs two verified quarterly totals. Export A ends in August. Which work can you keep, and what must wait?"
     },
     {
       "id": "coding",
       "label": "Coding Agents",
       "description": "Read and change files by exact text, run the tests with a time limit and bounded output, and undo a broken change.",
       "milestone": "The assistant fixes a bug in its own export code, and its tests show the fix works.",
-      "checkpoint": "Name what the model sees of a file, how an edit names the text it changes, and which result tells it a fix worked."
+      "checkpoint": "Two lines skip the first expense. How can the agent fix only the export loop and prove the edit worked?"
     },
     {
       "id": "evaluation",
       "label": "Evaluation and Cost",
       "description": "Grade repeated trials by checking the state each run leaves behind. Reserve tokens from a shared budget before each model request.",
       "milestone": "The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves, and the report job draws on one token allowance.",
-      "checkpoint": "For one report task, grade what the run saved, whatever its “Saved.” answer says, and check that the task’s FAIL_TO_PASS tests fail without a fix and pass with the gold one."
+      "checkpoint": "The agent says it saved the report. What would prove it? How would you check that a benchmark catches a broken export?"
     },
     {
       "id": "orchestration",
       "label": "Orchestration",
       "description": "Run harnesses, whole agents such as the Codex CLI, as workers the app drives.",
       "milestone": "A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A merge queue brings the branches together under Kim’s check. A worker that needs her answer asks, and goes on once she has answered, and one conversation can move from one harness to another.",
-      "checkpoint": "For a task given to a coding harness, say what the orchestrator may do when the turn is completed, failed, interrupted, exited or unknown, when the turn changed a file that is not the task’s, when its branch fails the check once it is merged with the others, when its worker asked a question, and when the next question goes to another harness."
+      "checkpoint": "A worker stops midway through a change. When can you commit, resume or ask Kim? What if the merged tests fail, or another harness takes over?"
     },
     {
       "id": "self-improvement",
       "label": "Self-Improvement",
       "description": "Let the agent propose changes to its prompt, its skills, a program and one of its own tools, and keep only what a fixed grader it cannot reach says is better.",
       "milestone": "The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on.",
-      "checkpoint": "Name what may change, what decides, why the grader stays out of the agent’s reach, and what a held-out split catches."
+      "checkpoint": "Which parts of the report assistant can the agent rewrite? Who checks a change, and what can a held-out task catch?"
     }
   ],
   "lessons": [
@@ -2610,12 +2610,12 @@
       "group": "multi-agent",
       "title": "Subagents",
       "short": "Subagents",
-      "summary": "A subagent takes part of a task into a Session of its own.",
+      "summary": "A subagent works on a task for another agent in its own conversation.",
       "resources": [
         {
           "kind": "specimen",
           "title": "One question, two child conversations",
-          "text": "The parent’s model calls **spawn_agent** to start a subagent, called a **child**, and **wait_agent** to collect its answer; **max_running** caps how many children run at once.",
+          "text": "The **parent** agent delegates one license to each **subagent**, also called a child. It calls `spawn_agent` twice. Both readers can work at once if `max_running` allows it. The parent can use `wait_agent` to collect each answer.",
           "parts": [
             {
               "label": "Parent’s conversation",
@@ -2929,12 +2929,34 @@
       "group": "multi-agent",
       "title": "Agent Swarm",
       "short": "Agent Swarm",
-      "summary": "One task and a list of items start a child for each, a few at a time.",
+      "summary": "This swarm assigns one subagent to each item in a list.",
       "resources": [
         {
+          "kind": "swarm-basics",
+          "title": "Can subagents talk to each other in a swarm?",
+          "text": "In this example, **no**. A **subagent** is a worker that takes a task from a parent agent. A **swarm** organizes several agents around one goal. The parent can coordinate the whole group without the workers ever talking to each other.",
+          "items": [
+            [
+              "Delegate a task",
+              "spawn_agent",
+              "The parent asks A to total travel expenses. It can start B separately to total meals. Both can work at once."
+            ],
+            [
+              "Send a batch",
+              "run_swarm",
+              "The parent sends a list once. The runtime starts the same two subagents and returns one table. A and B work independently."
+            ],
+            [
+              "Share a finding",
+              "send_message",
+              "In [Agent Teams](#/lesson/teams/0), A can tell B “I checked receipt 42.” B reads the message before its next model request. The two can even take turns."
+            ]
+          ]
+        },
+        {
           "kind": "specimen",
-          "title": "One call, six tasks",
-          "text": "The parent calls **run_swarm** once. For each item it starts a clerk, a subagent the app defined, and gives it the call’s task with the item in place of `{item}`. The app gives each clerk **two model requests** at most: its `max_turns` is 2.",
+          "title": "One call, six expense categories",
+          "text": "The parent needs six totals for July. Each clerk can finish without seeing the other totals. The parent calls `run_swarm` **once**. The runtime replaces `{item}` with a category and starts a subagent for it. Each clerk gets up to **two model requests**.",
           "parts": [
             {
               "label": "The parent’s run_swarm call",
@@ -2956,6 +2978,12 @@
             }
           ],
           "layout": "handoff"
+        },
+        {
+          "kind": "swarm-schedule",
+          "title": "The whole run on a Gantt chart",
+          "text": "How soon can the parent answer? A **slot** lets one clerk work at a time. Change the number of slots and watch when the last clerk stops. The thin lines show the one-slot schedule.",
+          "note": "The clock starts when the parent calls `run_swarm`. These are simulated time units. The offline example uses three slots. A failed job also frees its slot."
         },
         {
           "kind": "flow"
@@ -3126,47 +3154,107 @@
         },
         {
           "kind": "comparison",
-          "title": "Subagents or a swarm",
+          "title": "Two ways to start subagents",
           "columns": [
             "",
-            "Subagents",
-            "Swarm"
+            "Individual calls",
+            "One batch"
           ],
           "rows": [
             [
-              "The parent’s model calls",
-              "**spawn_agent per child.** Then the parent waits for, checks or messages each.",
-              "**run_swarm once.** With one task and a list of items."
+              "How to start",
+              "**spawn_agent per child.** The parent writes a task for each worker.",
+              "**run_swarm once.** The runtime fills in `{item}` for each worker."
             ],
             [
-              "The tasks",
-              "**Each its own.** Written by the model.",
-              "**One task.** Each item takes the place of `{item}`."
+              "Can jobs overlap?",
+              "**Yes.** Start the second child before waiting for the first.",
+              "**Yes.** The scheduler starts as many as the limit allows."
             ],
             [
               "Past max_running",
-              "**Refused.** The spawn returns a tool error.",
-              "**Queued.** Each item starts, in order, as a slot frees."
+              "**Refused.** The parent can try again when a slot opens.",
+              "**Queued.** The next item starts when a slot opens."
             ],
             [
-              "While children run",
-              "**The parent goes on.** It can answer Ada, or message or cancel a child.",
-              "**The call waits.** Until every child stops or the timeout passes."
+              "While they work",
+              "**Parent stays free.** It can steer a running child with `send_agent`.",
+              "**Parent waits.** The call blocks until the batch finishes or times out."
             ],
             [
               "What comes back",
-              "**Each answer.** Waited for, or in the next request as a notice, an entry in its own role.",
-              "**One table.** A row per item, in order; a failure is its row."
+              "**Individual answers.** The parent can wait for a child or receive a notice.",
+              "**One table.** Each item gets a row in input order, including any error."
+            ],
+            [
+              "Worker to worker",
+              "**No built-in route.** A parent can pass a result along.",
+              "**No built-in route.** The table goes back to the parent."
             ]
           ],
           "footer": [
             "Choose",
-            "**Subagents** when the tasks differ, or a child needs a message while it works. **A swarm** when the same job runs over many items and no item needs another’s answer."
+            "Use **individual calls** for different tasks or to steer a child. Use **one batch** for the same task on many independent items."
+          ]
+        },
+        {
+          "kind": "swarm-routes",
+          "title": "Can one worker save another a check?",
+          "text": "Now two lists overlap. **Clerk A** has verified receipt 42. **Clerk B** is about to check the same receipt. Can B get A’s result in time to skip the lookup?",
+          "routes": [
+            {
+              "name": "Message Board",
+              "via": "post",
+              "harness": "SwarmChat",
+              "path": "A posts the result in a shared channel. B reads it **while both work**. The lead can assign tasks without relaying messages.",
+              "missing": "A never posts the result. B checks receipt 42 again."
+            },
+            {
+              "name": "Metaharness",
+              "via": "lead",
+              "harness": "DeepSeek Harness SuperAgent",
+              "path": "A reports to the lead. The lead **forwards the result** to B. The two workers have separate conversations.",
+              "missing": "The lead leaves out A’s result. B checks receipt 42 again."
+            },
+            {
+              "name": "Dynamic Workflows",
+              "via": "script",
+              "harness": "Letta Code",
+              "path": "The lead writes a script. A returns the IDs it checked. The script passes them to B **as input to the next step**.",
+              "missing": "The script leaves out the checked IDs. B checks receipt 42 again."
+            }
+          ],
+          "note": "This example uses the three designs from [Letta’s study](https://www.letta.com/blog/studying-swarm-architectures/). Only the Message Board implementation let workers message one another directly. In this runtime, [Agent Teams](#/lesson/teams/0) gives named teammates a mailbox.",
+          "baseline": "In this book, `run_swarm` returns a table to the parent after both clerks finish. By then they’ve checked the receipt twice."
+        },
+        {
+          "kind": "comparison",
+          "title": "What Letta measured",
+          "columns": [
+            "Task",
+            "Measure",
+            "Result"
+          ],
+          "rows": [
+            [
+              "vLLM optimization: 6 hours",
+              "**Decoding speedup.** With Claude Opus 5.5, mean gains over the baseline ranged from 12.6% to 42.3%.",
+              "**Message Board led.** It won with each model, and peers shared failed tests and profiling data."
+            ],
+            [
+              "FrontierMemory v1.2: 60 minutes to write memory",
+              "**Pass rate.** A separate agent solved new tasks using notes the swarm made from past runs.",
+              "**Dynamic Workflows led.** With Gemini 4 Neon, it reached 66.7% at $65, against Message Board’s 57.8% at $32."
+            ]
+          ],
+          "footer": [
+            "Source",
+            "Letta, [Studying Swarm Architectures](https://www.letta.com/blog/studying-swarm-architectures/), December 29, 2026. All three designs had a lead. Each run used one model. Spending varied."
           ]
         }
       ],
-      "minutes": 8,
-      "takeaway": "A swarm runs **one task per item**, at most **a fixed number at once**. The parent gets back **one table of answers**, in item order.",
+      "minutes": 11,
+      "takeaway": "A **subagent** is a worker another agent delegates to. A **swarm** organizes several agents around one goal. Our `run_swarm` starts a subagent for each item and returns one table. **Peer messaging** needs a separate channel. It can save work only if the result arrives before the next decision.",
       "concepts": [
         {
           "title": "A failure is a row",
@@ -3174,11 +3262,19 @@
         },
         {
           "title": "Time and cost",
-          "text": "Elapsed time follows **the busiest slot**. Cost is **every child’s requests** added up, however many run at once."
+          "text": "**One slot** still runs six children, each with its own context. Compare their total cost, including the parent, with one agent doing all six jobs."
+        },
+        {
+          "title": "What a message buys",
+          "text": "In [Letta’s study](https://www.letta.com/blog/studying-swarm-architectures/), a peer ruled out **an unused code path** in 37 seconds. An early warning can save a test, but every extra exchange costs tokens."
+        },
+        {
+          "title": "Choosing a route",
+          "text": "A lead decides which findings to forward. A program specifies which outputs reach the next step. A **shared channel** lets workers decide which posts to read."
         },
         {
           "title": "Another Swarm",
-          "text": "OpenAI’s **Swarm** library, now replaced by its Agents SDK, is built on **handoffs**: one agent passes the conversation to another. That is the Handoffs lesson. Here a swarm is one task over many items."
+          "text": "OpenAI’s Swarm library used **[handoffs](#/lesson/handoffs/0)**. One agent passes the conversation to another, with only one active at a time."
         }
       ],
       "source": "agent/ext/agents/swarm.py",
@@ -3524,6 +3620,12 @@
       },
       "doc": "docs/phase14-coordination.md",
       "example": "uv run python -m examples.22_coordination",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.27_swarm_scheduling",
+          "note": "After a claim expires, the Board reopens a read and leaves a send uncertain"
+        }
+      ],
       "reading": [
         {
           "source": "DeepSeek Harness",
@@ -3551,10 +3653,11 @@
       "group": "multi-agent",
       "title": "Agent Teams",
       "short": "Agent Teams",
-      "summary": "A lead and named teammates, each with a mailbox, share one task list.",
+      "summary": "Named teammates can message one another through their mailboxes.",
       "resources": [
         {
-          "kind": "flow"
+          "kind": "flow",
+          "note": "The drafter already subtracted the refund from travel. The message tells the checker to use the posted total as it stands. Subtracting the refund again would make the report too low."
         },
         {
           "kind": "comparison",

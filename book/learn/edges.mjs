@@ -94,17 +94,25 @@ export function laidOut(node, measure) {
 export function watchEdges(box, axis = "y", { fade = axis } = {}) {
   if (!box) return () => {};
   box.dataset.fade = fade;
-  let seen = false;
+  let seen = false, frame;
   const mark = () => markEdges(box, axis);
+  // First paint needs its scroll cues. On later resizes the viewport may be crossing a breakpoint.
+  // Reading styles during that delivery can trigger another layout of the parent in WebKit.
   const sizes = new ResizeObserver(() => {
-    seen = true;
-    mark();
+    if (!seen) {
+      seen = true;
+      mark();
+    } else {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(mark);
+    }
   });
   sizes.observe(box);
   const content = new MutationObserver(() => { if (seen) mark(); });
   content.observe(box, { childList: true, subtree: true, characterData: true, attributeFilter: ["hidden", "open"] });
   box.addEventListener("scroll", mark, { passive: true });
   return () => {
+    cancelAnimationFrame(frame);
     sizes.disconnect();
     content.disconnect();
     box.removeEventListener("scroll", mark);

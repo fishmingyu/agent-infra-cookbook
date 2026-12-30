@@ -261,9 +261,22 @@ export function holdFoot(el) {
     for (const [node, name, length] of [[foot, "--foot-hung", hung], [el, "--foot-held", held]])
       if (node.style.getPropertyValue(name) !== `${length}px`) node.style.setProperty(name, `${length}px`);
   };
-  const sizes = new ResizeObserver(measure);
-  sizes.observe(el);
-  sizes.observe(foot);
+  // At a new width the stage and its labels have just fitted themselves. Read their final heights before
+  // paint, then resume watching next frame, so their changes cannot resize an observed ancestor in this pass.
+  let width = -1, resume = 0;
+  const sizes = new ResizeObserver(() => {
+    const next = foot.offsetWidth;
+    measure();
+    if (next === width) return;
+    width = next;
+    sizes.disconnect();
+    resume = requestAnimationFrame(watch);
+  });
+  function watch() {
+    sizes.observe(el);
+    sizes.observe(foot);
+  }
+  watch();
   addEventListener("resize", measure);
   phone.addEventListener("change", measure);
   // The keyboard's focus on what the held foot or the header covers, as a film's row or a card on a stage, brings it
@@ -296,6 +309,7 @@ export function holdFoot(el) {
   el.addEventListener("focusout", left);
   return () => {
     sizes.disconnect();
+    cancelAnimationFrame(resume);
     cancelAnimationFrame(frame);
     el.removeEventListener("focusin", focused);
     el.removeEventListener("focusout", left);

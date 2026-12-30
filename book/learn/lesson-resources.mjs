@@ -6,6 +6,7 @@ import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
 import { sketchMarkup } from "./sketches.mjs";
+import { mountSwarmFigures, swarmBasicsMarkup, swarmRoutesMarkup, swarmScheduleMarkup } from "./swarm-figures.mjs";
 import { emphasis, plain } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
@@ -217,6 +218,12 @@ function resource(block, id, share = 0) {
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
+    case "swarm-basics":
+      return swarmBasicsMarkup(block);
+    case "swarm-routes":
+      return swarmRoutesMarkup(block);
+    case "swarm-schedule":
+      return swarmScheduleMarkup(block);
     // A section with a still picture of its own: its heading, a sentence or two, the picture and a note (sketches.mjs).
     case "sketch":
       return sketchMarkup(block);
@@ -248,6 +255,7 @@ export function mountLessonResources(root, id) {
   const flows = [...primary.querySelectorAll(".flow")].map((figure) => mountFlow(figure, figure.dataset.flow));
   let replayed = null;
   const search = mountSearchDemo(primary);
+  const swarms = mountSwarmFigures(primary);
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;
@@ -267,5 +275,5 @@ export function mountLessonResources(root, id) {
     if (open) mountPlayer(trace);
     else stopPlayer();
   });
-  return () => { diagram?.(); flows.forEach((release) => release?.()); replayed?.(); search(); };
+  return () => { diagram?.(); flows.forEach((release) => release?.()); replayed?.(); search(); swarms(); };
 }

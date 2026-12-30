@@ -1,4 +1,5 @@
 import { plain } from "./text.mjs";
+import { studyFor, studyTerms } from "./studies.mjs";
 
 // Lesson ids stay stable when the teaching order changes, preserving saved progress and links.
 // Session storage and resume now share one lesson; the earlier "context" lesson became "hooks".
@@ -90,9 +91,11 @@ export function checkpointLesson(lessons, group) {
 export function searchFields(lesson, groups, sections = [], part = "") {
   const stage = groups.find((group) => group.id === lesson.group)?.label ?? "";
   const blocks = (lesson.resources ?? []).flatMap((block) => [block, ...(block.blocks ?? [])]);
+  const study = studyFor(lesson.id);
   const headings = [...sections.flatMap((section) => [section.title, section.sub]), ...blocks.map((block) => block.title),
+    ...blocks.flatMap((block) => (block.routes ?? []).flatMap((route) => [route.name, route.harness])),
     ...(lesson.concepts ?? []).map((concept) => concept.title), lesson.takeaway, ...(lesson.takeaways ?? [])];
-  return [[lesson.title, lesson.short], [part], [lesson.summary, stage], headings]
+  return [[lesson.title, lesson.short], [part], [lesson.summary, stage], headings, study ? studyTerms(study) : []]
     .map((texts) => plain(texts.filter(Boolean).join(" ")).toLowerCase());
 }
 

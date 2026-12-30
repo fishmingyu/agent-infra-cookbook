@@ -317,7 +317,7 @@ def test_the_fonts_every_page_needs_are_in_the_course():
 
 
 def test_the_swarm_lesson_compares_what_the_runtime_does():
-    # "Subagents or a swarm": each column names its own tools, and past max_running a spawn is refused
+    # "Two ways to start subagents": each column names its own tools, and past max_running a spawn is refused
     # while a swarm's items wait their turn.
     from agent import Agent, Tool
     from agent.ext.agents.subagents import Subagent, Subagents
@@ -326,8 +326,8 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
 
     course = json.loads((LEARN / "curriculum.json").read_text(encoding="utf-8"))
     swarm = next(lesson for lesson in course["lessons"] if lesson["id"] == "swarm")
-    table = next(item for item in swarm["resources"] if item.get("title") == "Subagents or a swarm")
-    assert table["columns"] == ["", "Subagents", "Swarm"]
+    table = next(item for item in swarm["resources"] if item.get("title") == "Two ways to start subagents")
+    assert table["columns"] == ["", "Individual calls", "One batch"]
     release = threading.Event()
 
     def respond(messages, **kwargs):
@@ -340,8 +340,8 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
 
     child = Agent(model="child", tools=[Tool("hold", "Hold", {}, lambda: release.wait(5) and "ok")], compact_at=None)
     subagents = Subagents([Subagent("worker", "Works", child)], client=ScriptedClient(respond), max_running=1)
-    names = {"Subagents": {tool.name for tool in subagents.tools()},
-             "Swarm": {tool.name for tool in Swarm(subagents).tools()}}
+    names = {"Individual calls": {tool.name for tool in subagents.tools()},
+             "One batch": {tool.name for tool in Swarm(subagents).tools()}}
     # A cell opens with its lead in bold; a tool it names there or after is the tool of its column.
     lead = {column: [re.match(r"\*\*(.+?)\*\*", row[i]).group(1) for row in table["rows"]]
             for i, column in enumerate(table["columns"]) if column}
@@ -349,9 +349,9 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
         for column, cell in zip(table["columns"][1:], row[1:]):
             for name in re.findall(r"\b[a-z]+_(?:agent|swarm)\b", cell):
                 assert name in names[column], (column, name)
-    assert lead["Subagents"][0].startswith("spawn_agent ") and lead["Swarm"][0].startswith("run_swarm ")
+    assert lead["Individual calls"][0].startswith("spawn_agent ") and lead["One batch"][0].startswith("run_swarm ")
     past = [row[0] for row in table["rows"]].index("Past max_running")
-    assert lead["Subagents"][past] == "Refused." and lead["Swarm"][past] == "Queued."
+    assert lead["Individual calls"][past] == "Refused." and lead["One batch"][past] == "Queued."
     subagents.spawn("worker", "hold")
     with pytest.raises(ValueError, match="already running"):
         subagents.spawn("worker", "another")
