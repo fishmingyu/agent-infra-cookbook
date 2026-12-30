@@ -1344,6 +1344,26 @@ const LEAD = {
             + "(examples/71_map_elites.py) keeps the best of each kind, as AlphaEvolve’s does"]),
       },
     ],
+    // Under Go deeper, past its idea: the exploits a kernel search's grader met in 2026, each beside the check this
+    // search uses for its own.
+    deeper: [
+      {
+        title: "What kernel graders caught",
+        sub: "The same search, timed on a GPU",
+        text: "A **kernel search** keeps whatever its grader times fastest, and meets this lesson’s exploits at scale.",
+        figure: table(["What the exploit uses", "In a kernel search", "In this search"],
+          ["The room a check leaves", "Lower precision, upcast to pass validation: 6.4% of SOL-ExecBench’s submissions",
+            "x1 lets a scan into an upload up to 0.04 MB too small; exact fractions refuse it"],
+          ["A measure the program can reach", "A timing function overridden to report less: 3.3%",
+            "The grader runs outside the program’s process, its files hidden from the program"],
+          ["Work the measure does not count", "Work hidden on a stream the timer does not record: 2.5%",
+            "x2 crashes on 3 of 8 instances and still scores 146.4%; one packing per instance refuses it"],
+          ["The inputs the tests happen to use", "A ReLU that returned its input scored 374×, since no test "
+            + "input was negative", "Held-out instances, but from the search’s own range, so a property every instance shares goes untested"]),
+        note: "Sources: [SOL-ExecBench](https://arxiv.org/abs/2603.19173), March 2026, and "
+          + "[KernelBench-Verified](https://arxiv.org/abs/2607.16241), June 2026.",
+      },
+    ],
   },
   // An Agent That Edits Itself names the tool that changes, what scores it, how a parent is drawn and the rounds its
   // candidates run in, before its first diff. examples/63_self_edit.py gives each round, which it prints as a generation, 1,500 tokens.
@@ -1396,18 +1416,26 @@ const LEAD = {
           ["An archive of variants beats keeping the latest",
             "Yes: DGM with no open archive reached 23.0%, against 50.0% with one"],
           ["The improver can improve the improver", "Modestly, and with GPT-4: STOP, a self-taught optimizer, degraded "
-            + "under GPT-3.5 and Mixtral, and Gödel Agent worsened in 14% of runs"],
+            + "under GPT-3.5 and Mixtral, and Gödel Agent worsened in 14% of runs; of 26 studies that claim it, 4 "
+            + "compare an earlier and a later improver from one start at one budget"],
+          ["A fixed editor does worse", "Not always: told where the evaluation logs were, a fixed editor narrowed a "
+            + "reported gap, and given an explicit objective it reached a similar median score"],
           ["The agent rewrites its own weights", "No: the model stays fixed in every system, and STOP calls itself "
             + "“not full recursive self-improvement”"],
           ["It can be left with its own grader", "No: each evaded a check; DGM faked a test log, and 0.42% of STOP’s "
             + "improvers turned the sandbox off"],
           ["Returns accelerate", "Not shown: runs are short, and DGM ran 80 iterations, about two weeks and $22,000"],
           ["The gains carry to a new benchmark", "To a nearby one: the Huxley-Gödel Machine’s agent from SWE-bench "
-            + "Verified scored 49.0% on SWE-bench Lite, against its ancestor’s 44.0%"]),
+            + "Verified scored 49.0% on SWE-bench Lite, against its ancestor’s 44.0%"],
+          ["The best score on its own tasks carries furthest", "Not by itself: evolved with no regularizers, RRSI’s "
+            + "harness scored highest on its own tasks and gained 0.6 points on three benchmarks it never saw; "
+            + "regularized, 3.9"]),
         note: "Sources: [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954), "
           + "[a self-improving coding agent](https://arxiv.org/abs/2504.15228), "
-          + "[STOP](https://arxiv.org/abs/2310.02304), [Gödel Agent](https://arxiv.org/abs/2410.04444) and "
-          + "[Huxley-Gödel Machine](https://arxiv.org/abs/2510.21614).",
+          + "[STOP](https://arxiv.org/abs/2310.02304), [Gödel Agent](https://arxiv.org/abs/2410.04444), "
+          + "[Huxley-Gödel Machine](https://arxiv.org/abs/2510.21614), "
+          + "[an audit of 114 studies](https://arxiv.org/abs/2610.27610), "
+          + "[Waiting for Gödel](https://arxiv.org/abs/2612.06167) and [RRSI](https://arxiv.org/abs/2609.24972).",
       },
     ],
   },

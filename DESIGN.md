@@ -840,6 +840,9 @@ in the configuration column. Status uses text as well as semantic color.
   source and date, where the reader has the context to interpret it. A percentage bar starts at zero. Counts use
   one colored square per success with the rest of the grid showing the remaining tasks. The squares show totals.
   Values with different denominators stand as separate labeled numbers. Every graphic prints the values too.
+  A speedup's bar also starts at zero, and a 2px line in `ink` crosses it at 1×, the baseline's own speed, with
+  a key under the bars, so a bar that stops short of the line reads as slower. The same conditions measured on
+  two task sets stand under each set's name (`xs`, 600), in the same order, a `line` rule between the sets.
   In a lesson, a choice changes a three-step example beside the same chart. Selection uses the accent, while the
   resulting record names the outcome and uses its status color. Below 840px of column width the example precedes
   the published evidence. Neither result moves the next paragraph.

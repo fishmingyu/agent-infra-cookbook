@@ -1,6 +1,6 @@
 // The learning path links to questions. Measurements stay with their context in the lesson.
 // The decision has its own inputs and outcomes. It illustrates a mechanism, without simulating a paper.
-import { studies, studyFor } from "./studies.mjs";
+import { studies, studyFor, studyGroups, studyValue } from "./studies.mjs";
 import { emphasis } from "./text.mjs";
 import { mark } from "./marks.mjs";
 
@@ -9,20 +9,32 @@ const source = s => `<a href="${s.url}" rel="noopener" title="${emphasis(s.paper
 const caseLink = (s, label, arrow) => `<a href="#/case/${s.lesson}">${label}${arrow}</a>`;
 
 // A group of marks by count, without implying that the same tasks succeeded in both conditions.
-// Only percentages that have a common denominator get bars.
+// Only values that share a denominator or a unit get bars. A bar starts at zero and ends at its value over the
+// study's scale, 100 unless it names another; a speedup's bar carries a line where it would equal the baseline.
+// Conditions measured on two task sets stand under each set's name, in the same order.
 export function chart(study) {
-  const { measure, outOf, rows, facts } = study;
+  const { measure, outOf, facts, scale = 100, parity } = study;
+  const share = n => scale === 100 ? n : Math.round(n / scale * 1000) / 10;
+  const sample = ([label, n]) => {
+    const graph = outOf
+      ? `<div aria-hidden="true" class="study-dots">${Array.from({ length: outOf }, (_, i) =>
+        i < n ? '<i class="hit"></i>' : '<i></i>').join("")}</div>`
+      : `<div aria-hidden="true" class="study-bar"><i style="width:${share(n)}%"></i>${
+        parity ? `<b style="left:${share(parity[0])}%"></b>` : ""}</div>`;
+    return `<div class="study-sample"><span>${emphasis(label)}</span>${graph}
+        <strong>${studyValue(study, n)}</strong></div>`;
+  };
   const comparison = facts ? `<div class="study-facts">${facts.map(([value, label]) =>
     `<div><strong>${value}</strong><span>${emphasis(label)}</span></div>`).join("")}</div>` :
-    rows.map(([label, n]) => {
-      const graph = outOf
-        ? `<div aria-hidden="true" class="study-dots">${Array.from({ length: outOf }, (_, i) =>
-          i < n ? '<i class="hit"></i>' : '<i></i>').join("")}</div>`
-        : `<div aria-hidden="true" class="study-bar"><i style="width:${n}%"></i></div>`;
-      return `<div class="study-sample"><span>${emphasis(label)}</span>${graph}
-        <strong>${n}${outOf ? " / " + outOf : "%"}</strong></div>`;
-    }).join("");
-  return `<figure class="study-chart"><figcaption>${emphasis(measure)}</figcaption>${comparison}</figure>`;
+    studyGroups(study).map(([name, rows]) => `<div class="study-rows">${
+      name ? `<p>${emphasis(name)}</p>` : ""}${rows.map(sample).join("")}</div>`).join("");
+  const key = parity ? `<p class="study-parity"><b aria-hidden="true"></b>${emphasis(parity[1])}</p>` : "";
+  // Every row of a chart keeps one width for its values, wide enough for the longest, so its bars line up.
+  const longest = facts ? 0 : Math.max(...studyGroups(study).flatMap(([, rows]) => rows)
+    .map(([, n]) => studyValue(study, n).length));
+  const width = longest > 7 ? ` style="--study-value:${longest}ch"` : "";
+  return `<figure class="study-chart"${width}><figcaption>${emphasis(measure)}</figcaption>${comparison}${key}
+    </figure>`;
 }
 
 export function stageCases(lessons, icon) {

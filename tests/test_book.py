@@ -108,6 +108,11 @@ def test_learning_questions_link_to_an_existing_chapter_and_implementation():
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert lesson["doc"].endswith(".md") and (ROOT / lesson["doc"]).is_file(), lesson["doc"]
+        # A research guide that goes past the chapter is a document of its own, with a title and a note.
+        if "guide" in lesson:
+            guide = lesson["guide"]
+            assert guide["doc"] != lesson["doc"] and (ROOT / guide["doc"]).is_file(), guide["doc"]
+            assert guide["title"] and guide["note"], lesson["id"]
 
 
 def test_each_question_shows_code_that_this_checkout_defines():

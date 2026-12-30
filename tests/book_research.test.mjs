@@ -6,7 +6,7 @@ import { checkpointAnswers } from "../book/learn/checkpoint-answers.mjs";
 import { lessonMarkdown } from "../book/learn/code-card.mjs";
 import { checkpointLesson, searchFields, searchLessons } from "../book/learn/learning-path.mjs";
 import { chart, mountResearch, researchCase, stageCases } from "../book/learn/research.mjs";
-import { studies, studyFor } from "../book/learn/studies.mjs";
+import { studies, studyFor, studyGroups } from "../book/learn/studies.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { groups, lessons, introduction } = JSON.parse(read("book/learn/curriculum.json"));
@@ -107,4 +107,61 @@ test("every stage offers a worked answer and evidence before completion", () => 
   assert.match(app, /<details><summary>.*Compare a worked answer<\/summary>/);
   assert.match(app,
     /if \(route\.id && !route\.atCase\) \{\s+progress\.last = route\.id/);
+});
+
+test("a speedup is drawn against its baseline, and conditions measured on two task sets keep one order", () => {
+  // A bar ends at its value over the study's scale; no value passes the end of its scale or its grid.
+  for (const study of studies.filter(s => !s.facts))
+    for (const [, rows] of studyGroups(study))
+      for (const [, n] of rows) assert.ok(n >= 0 && n <= (study.outOf ?? study.scale ?? 100), study.lesson);
+  // KernelBench-Verified: the same kernels, scored twice. Each bar carries the line at 1×, PyTorch's own speed,
+  // so the verified bar stops short of it.
+  const speed = chart(studyFor("evolve"));
+  for (const [n, width] of [[1.43, 95.3], [0.88, 58.7]])
+    assert.ok(speed.includes(`width:${width}%`) && speed.includes(`>${n}×<`), String(n));
+  assert.equal((speed.match(/<b style="left:66\.7%"><\/b>/g) ?? []).length, 2);
+  assert.match(speed, /class="study-parity"><b aria-hidden="true"><\/b>1×: as fast as PyTorch<\/p>/);
+  // RRSI: the same three harnesses on the tasks they evolved on, then on benchmarks they never saw; scores, not
+  // percentages, so no value is printed with a percent sign.
+  const harness = studyFor("optimize");
+  const sets = chart(harness).split('class="study-rows">').slice(1);
+  assert.equal(sets.length, 2);
+  assert.equal(new Set(harness.groups.map(([, rows]) => rows.map(([label]) => label).join())).size, 1);
+  assert.match(sets[0], /Legal tasks it evolved on.*>89\.4<.*>92\.8<.*>90\.5</s);
+  assert.match(sets[1], /Three benchmarks it never saw.*>39\.7<.*>40\.3<.*>43\.6</s);
+  assert.doesNotMatch(chart(harness), /%</);
+  // Candidates and studies are counted one square each.
+  for (const [id, total, hits] of [["testloop", 120, [6, 119]], ["self-edit", 26, [23, 4]]]) {
+    const grids = chart(studyFor(id)).split('class="study-dots">').slice(1).map(part => part.split("</div>")[0]);
+    assert.deepEqual(grids.map(part => part.match(/<i[ >]/g).length), [total, total], id);
+    assert.deepEqual(grids.map(part => (part.match(/class="hit"/g) ?? []).length), hits, id);
+  }
+  const lessons = chart(studyFor("experience"));
+  for (const value of [43.1, 49.1, 53.7])
+    assert.ok(lessons.includes(`width:${value}%`) && lessons.includes(`>${value}%<`), String(value));
+  // The copied lesson prints each value in its unit, and names the task set a row was measured on.
+  const copied = id => lessonMarkdown(pages.find(page => page.id === id));
+  assert.match(copied("evolve"), /\n- Standard protocol · 1\.43×\n- Verified protocol · 0\.88×\n/);
+  assert.match(copied("optimize"), /\n- Three benchmarks it never saw: RRSI · 43\.6\n/);
+  assert.match(copied("testloop"), /\n- Plus where to repair · 119 \/ 120\n/);
+  // A chart whose longest value passes 7 characters widens its value column to that length, so "119 / 120" stays on
+  // one line; the charts of shorter values keep the column the stylesheet gives.
+  assert.ok(chart(studyFor("testloop")).includes('<figure class="study-chart" style="--study-value:9ch">'));
+  for (const study of studies.filter(s => s.lesson !== "testloop")) assert.doesNotMatch(chart(study), /--study-value/);
+});
+
+test("a lesson's research guide stands after its chapter, on the page and in the copy", () => {
+  // Go deeper lists the chapter, then the guide that goes past it, then the code.
+  const app = read("book/learn/app.mjs");
+  const [chapter, guide, code] = ['"The full chapter"', "lesson.guide ? moreEntry(onGitHub(lesson.guide.doc)",
+    '"The code behind this lesson"'].map(text => app.indexOf(text));
+  assert.ok(chapter > 0 && chapter < guide && guide < code);
+  const evolve = pages.find(page => page.id === "evolve");
+  assert.match(lessonMarkdown(evolve), new RegExp(String.raw`- Chapter: \S+phase24-evolve-programs\.md\n`
+    + String.raw`- Guide, When is a faster kernel real\? \S+/docs/kernel-agents\.md\n- Code: `));
+  // The case on the coding stage's checkpoint lesson asks what a failure reports, and leaves to the checkpoint
+  // which line to edit.
+  const coding = lessons.find(lesson => lesson.id === "testloop");
+  assert.equal(checkpointLesson(lessons, coding.group).id, "testloop");
+  assert.doesNotMatch(JSON.stringify(studyFor("testloop")), /line 5|expenses\[1:\]|Edit line/);
 });

@@ -464,6 +464,7 @@ function goDeeper(lesson) {
           <h3>In the repository</h3>
           <ul class="more-list">
             ${moreEntry(onGitHub(lesson.doc), chapter, "The full chapter")}
+            ${lesson.guide ? moreEntry(onGitHub(lesson.guide.doc), lesson.guide.title, escape(lesson.guide.note)) : ""}
             ${moreEntry(onGitHub(lesson.source), lesson.source, "The code behind this lesson")}
             ${moreEntry(
               onGitHub(example),

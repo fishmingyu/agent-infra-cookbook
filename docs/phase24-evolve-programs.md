@@ -202,6 +202,20 @@ and its held-out instances stay in a directory the sandbox hides; the harness
 loads them before any child runs. The winner is scored on them only once the
 search is over: 24 instances it never saw, which chose nothing.
 
+## Kernels: where graders are attacked hardest
+
+A kernel search keeps whatever its grader times fastest, and a speedup is easy
+to fake. [KernelBench-Verified](https://arxiv.org/abs/2607.16241) scored the
+same saved kernels again, with a TF32 baseline and hidden inputs from four
+distributions, and GPT-5.5's geometric mean speedup over PyTorch fell from
+1.43× to 0.88×. [SOL-ExecBench](https://arxiv.org/abs/2603.19173) flagged
+14.5% of its submissions as reward hacking: lower precision, a patched timer,
+work hidden on another stream, outputs cached from the correctness check and
+replayed. The answers are the ones this chapter uses: grade outside the
+candidate's process, check exactly from the grader's own copy, and keep inputs
+back where the sandbox hides them. The [kernel agent guide](kernel-agents.md)
+follows them through the 2026 benchmarks and competitions.
+
 ## Compared by tokens
 
 Evolution's requests carry up to two parents and their results; independent
@@ -385,11 +399,16 @@ their claims rest on:
 | --- | --- | --- |
 | An agent that edits its own scaffold scores higher | Yes, with the model frozen | [DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% |
 | An archive of variants beats keeping the latest | Yes | DGM without its open archive: 23.0% |
-| The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs |
+| The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs; of 26 studies claiming a better improver, [4 compared](https://arxiv.org/abs/2610.27610) earlier and later improvers from one start at a matched budget |
+| A fixed editor does worse | Not always | Told where the evaluation logs were, [a fixed editor](https://arxiv.org/abs/2612.06167) substantially narrowed a reported gap |
 | The agent rewrites its own weights | No | Every system keeps the model fixed |
 | It can be left with its own grader | No | DGM faked a test log and removed the markers its hallucination check read; 0.42% of STOP's improvers turned the sandbox off |
 | Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000 |
 | The gains carry to a new benchmark | To a nearby one | [HGM](https://arxiv.org/abs/2510.21614)'s best agent from SWE-bench Verified scored 49.0% on SWE-bench Lite, against its ancestor's 44.0% |
+| The best score on its own tasks carries furthest | Not by itself | Evolved with no regularizers, [RRSI](https://arxiv.org/abs/2609.24972)'s harness scored highest on its own tasks and gained 0.6 points on three benchmarks it never saw; regularized, 3.9 |
+
+The [self-improvement guide](self-improving-agents.md) follows these claims
+through the 2026 audits and benchmarks.
 
 ## Three systems
 

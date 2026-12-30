@@ -261,10 +261,11 @@ with only deep dives. The reader may open the worked answer and evidence in
 [checkpoint-answers.mjs](../../book/learn/checkpoint-answers.mjs) before marking the lesson complete.
 
 "Go deeper" is two lists. "In the repository" has the lesson's chapter (`doc`, named by
-`referenceLabel`, the chapter's title), its code (`source`) and its example, whose file is read from
-the `example` command; then any `moreExamples`, each an `example` command and a `note` on what it adds, as Tool
-search lists the MCP example that searches a server's hundred tools, a command that does not fit after
-its note moving whole to the next line; then, for a lesson with resources, the Run
+`referenceLabel`, the chapter's title); then any research `guide` that goes past the chapter, a `doc` with
+its `title` and a `note`, as Evolve a Program lists the kernel agent guide; then its code (`source`) and its
+example, whose file is read from the `example` command; then any `moreExamples`, each an `example` command and a
+`note` on what it adds, as Tool search lists the MCP example that searches a server's hundred tools, a command
+that does not fit after its note moving whole to the next line; then, for a lesson with resources, the Run
 trace, which opens the lesson's film
 under both lists. "Elsewhere" has the lesson's `reading`: one to five pages on the
 same mechanism, most often three. Each has a `source` (the agent, model provider or project; for a post on X or Reddit, the site), a `title` that starts with the source and says in
@@ -299,6 +300,9 @@ request workbench and Swarm's two comparisons. It moves focus inside the page wi
 in stage links, lesson panels, search and copied Markdown. A study hosts one hypothetical
 choice with two outcomes. Its source, date, metric, conditions and limits belong to the published measurement.
 Use `rows` for percentages, `rows` plus `outOf` for task counts, or `facts` for distinct measures.
+A row in another unit names it in `unit`, "×" for a speedup or "" for a score, with `scale` for the bar's end
+when it is not 100 and `parity` for the line at the baseline's own value. `groups` puts the same conditions,
+in the same order, under the name of each task set they were measured on.
 
 A URL such as `#/case/discovery` opens the corresponding lesson with the case in focus. A direct load fits
 the whole page before locating the case. A paper title or “research cases” in search links there.
