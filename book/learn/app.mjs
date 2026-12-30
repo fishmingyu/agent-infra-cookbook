@@ -21,13 +21,17 @@ import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup }
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
-import { askFallbacks, emphasis } from "./text.mjs";
+import { askFallbacks, emphasis, plain } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard } from "./code-card.mjs";
 import { commandWords } from "./highlight.mjs";
 import { laidOut, watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
 import { glidePage } from "./figure-motion.mjs";
 import { headerHeight } from "./timeline.mjs";
+import { checkpointAnswers } from "./checkpoint-answers.mjs";
+import { mountJumps } from "./lesson-jumps.mjs";
+import { studyFor } from "./studies.mjs";
+import { mountResearch, researchCase, stageCases } from "./research.mjs";
 
 const app = document.querySelector("#app");
 const searchDialog = document.querySelector("#search-dialog");
@@ -140,6 +144,8 @@ function persist() {
 }
 
 function readRoute() {
+  const topic = location.hash.match(/^#\/case\/([a-z-]+)$/)?.[1];
+  if (topic && studyFor(topic)) return { id: topic, atCase: true };
   const match = location.hash.match(/^#\/lesson\/([a-z-]+)(?:\/(\d))?$/);
   if (match?.[1] === "resume") {
     history.replaceState(null, "", "#/lesson/sessions/0");
@@ -332,6 +338,12 @@ mapPhone.addEventListener("change", () => {
   if (figure) showMapStage(figure, figure.dataset.stage || null, { instant: true });
 });
 
+function showCase(main) {
+  const panel = main.querySelector(".research-case");
+  panel.focus({ preventScroll: true });
+  panel.scrollIntoView({ block: "start", behavior: "instant" });
+}
+
 function home() {
   const { completed, total } = pathProgress(coursePages(), progress);
   const resume = resumeLesson(coursePages(), progress);
@@ -341,27 +353,29 @@ function home() {
   const start = !progress.introDone ? curriculum.introduction : resume || coursePages()[0];
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
-      <div>
+      <div class="home-intro">
         <h1 id="hero-title">What turns a model into an agent?</h1>
         <div class="hero-description">
-          <p>A model only writes text. It acts as an agent once a runtime sends it the conversation, runs the tools it
-            asks for, returns the results and asks again until it answers. This book builds that runtime part by
-            part.</p>
-          <p>On the map, the Loop asks the model through the Model Client and runs Tools. Session keeps the
-            conversation, and from it Context builds the model’s view: the messages each request carries. A number on a
-            part is a lesson that builds it. Pick a stage in the list by the map to see the runtime after that
-            stage.</p>
+          <p>A model can ask for a file. The runtime reads it, sends back the contents and lets the model decide
+            what to do next. Build that loop in Python, then add tools, memory and other agents.</p>
         </div>
-        <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
-          >${!progress.introDone
-            ? "Start Lesson 01: Talk to an LLM"
-            : !resume
-            ? "Review the course"
-            : completed || resume.id === progress.last
-              ? "Continue the course"
-              : "Start with the first lesson"}
-          ${icon("arrow")}</a
-        >
+        <div class="course-start">
+          <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
+            >${!progress.introDone
+              ? "Start Lesson 01: Talk to an LLM"
+              : !resume
+              ? "Review the course"
+              : completed || resume.id === progress.last
+                ? "Continue the course"
+                : "Start with the first lesson"}
+            ${icon("arrow")}</a
+          >
+          <span>${curriculum.groups.length} stages · ${total} lessons · No API key needed</span>
+        </div>
+      </div>
+      <div class="map-guide">
+        <h2>Inside the runtime</h2>
+        <p>Pick a stage to see what it adds. Open a numbered part to visit its lesson.</p>
       </div>
       ${runtimeMap()}
     </section>
@@ -391,6 +405,7 @@ function home() {
                 ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
                   ? '<span class="stage-optional">Optional stage</span>'
                   : ""}
+                ${stageCases(lessons.filter(lesson => lesson.group === group.id), icon)}
               </div>
               <div class="path-rows">
                 ${coursePages()
@@ -644,20 +659,24 @@ function lessonBody(lesson) {
       ${ideaToKeep(lesson, opensOnIdea(lesson))}
       ${lesson.resources ? lessonResourcesMarkup(lesson, "end") : ""}
       ${leadIn(lesson.id, "end")}
-      ${progress.completed.includes(lesson.id) ? stageCheckpoint(lesson) : ""}
+      ${researchCase(lesson, icon)}
+      ${stageCheckpoint(lesson)}
     </div>
   </div>`;
 }
 
-// The lesson that closes a stage's core path, once complete, asks the reader to apply the stage's idea to their own
-// design.
+// Every stage ends in a design question. Comparing an answer leaves lesson progress alone.
 function stageCheckpoint(lesson) {
   if (checkpointLesson(lessons, lesson.group) !== lesson) return "";
   const group = curriculum.groups.find((item) => item.id === lesson.group);
+  const { answer, evidence } = checkpointAnswers[group.id];
   return html`<section class="stage-checkpoint" aria-label="Stage design checkpoint">
-      <span class="label">Stage design checkpoint</span>
+      <h2>Stage design checkpoint</h2>
       <p>${escape(group.checkpoint)}</p>
-      <small>Apply the idea to the report assistant.</small>
+      <details><summary>${icon("chevron")} Compare a worked answer</summary>
+        <p>${escape(answer)}</p>
+        <p><strong>What to check</strong> ${escape(evidence)}</p>
+      </details>
     </section>`;
 }
 
@@ -750,11 +769,13 @@ function mountFigure(main) {
 // What a page holds beside its figure: its code card, and what fits its stills to their boxes. Returns a function that
 // releases it.
 function mountRest(main) {
+  mountJumps(main);
   mountCodeCard(main);
   // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
   const map = watchEdges(main.querySelector(".runtime-map > .engineering-viewport"), "x");
   const [stills, loops] = [fitStills(main), restLoops(main)];
-  return () => { stills(); loops(); map(); };
+  const cases = mountResearch(main);
+  return () => { stills(); loops(); map(); cases(); };
 }
 
 // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every lesson's
@@ -846,6 +867,7 @@ function switchTo(draw, topbar, navTop) {
       main.focus({ preventScroll: true });
       // A link from a lesson's part lands on that part, not at the top of the home page.
       if (!route.id && route.part) showPart(route.part);
+      if (route.atCase) showCase(main);
     },
   ]);
   preparing = () => { stop(); main?.remove(); };
@@ -873,12 +895,14 @@ function render(focus = true, { opening = focus } = {}) {
   release();
   if (searchDialog.open) searchDialog.close();
   const previous = route.id;
+  const fromCase = route.atCase;
   const pageTop = window.scrollY;
   const navTop = document.querySelector(".lesson-nav")?.scrollTop ?? 0;
   document.querySelectorAll("details.nav-group").forEach((stage) => stageChoices.set(stage.dataset.stage, stage.open));
   route = readRoute();
   if (route.id && route.id !== previous) stageChoices.set(coursePages().find((lesson) => lesson.id === route.id).group, true);
-  if (route.id) {
+  // A reader may browse the research without losing the lesson to continue on the home page.
+  if (route.id && !route.atCase) {
     progress.last = route.id;
     persist();
   }
@@ -922,13 +946,15 @@ function render(focus = true, { opening = focus } = {}) {
   if (route.id !== previous) main.classList.add("is-arriving");
   if (route.id === "request") requestPage(main);
   // A new lesson opens at its top, part by part; a page drawn again where the reader stands is drawn whole at once.
-  const arriving = opening && route.id && route.id !== previous ? arrive(main) : () => {};
+  const arriving = !route.atCase && opening && route.id && route.id !== previous ? arrive(main) : () => {};
   mountFigure(main);
   const mounted = mountRest(main);
-  releaseStills = () => { arriving(); mounted(); place(); nav(); };
+  // A direct case link needs the real heights above it. Wait for the lesson figures to fit first.
+  const jump = route.atCase && (focus || !previous) ? laidOut(main, () => showCase(main)) : () => {};
+  releaseStills = () => { arriving(); mounted(); place(); nav(); jump(); };
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.
-    window.scrollTo({ top: route.id && route.id === previous ? pageTop : 0, behavior: "instant" });
+    window.scrollTo({ top: !fromCase && route.id && route.id === previous ? pageTop : 0, behavior: "instant" });
     main.focus({ preventScroll: true });
     // A link from a lesson's part lands on that part, not at the top of the home page.
     if (!route.id && route.part) showPart(route.part);
@@ -1067,7 +1093,7 @@ function searchPanel() {
         aria-autocomplete="list"
         aria-expanded="true"
         aria-controls="search-results"
-        placeholder="A lesson, a concept, a moving part…"
+        placeholder="A lesson, a concept, a study…"
         aria-label="Search lessons"
         autocomplete="off"
     /></label>
@@ -1102,6 +1128,18 @@ function search(query = "") {
       searchFields(lesson, curriculum.groups, leadSections(lesson.id), MAP_PARTS[lessonPart(lesson)]));
     return searchFieldsOf.get(lesson.id);
   });
+  // Keep ordinary lesson searches at the top of the lesson. A paper or case title opens its exercise.
+  const term = query.trim().toLowerCase();
+  for (const lesson of matched) {
+    const study = studyFor(lesson.id);
+    if (!study) continue;
+    const node = searchResults.get(lesson.id);
+    const fields = searchFieldsOf.get(lesson.id);
+    const direct = term === study.source.toLowerCase() || !fields.slice(0, -1).some(text => text.includes(term));
+    node.href = direct ? `#/case/${lesson.id}` : `#/lesson/${lesson.id}/0`;
+    node.querySelector("small").textContent = direct
+      ? `${study.source} · ${study.title}` : plain(lesson.summary).replace(/\.$/, "");
+  }
   results.replaceChildren(...(matched.length ? matched.map((lesson) => searchResults.get(lesson.id)) : [searchEmpty]));
   // The first result stands chosen, as Enter opens it, at the top of the list.
   activeResult(matched.length ? 0 : -1, { scroll: false });
@@ -1142,6 +1180,14 @@ function openSearch() {
 document.addEventListener("click", (event) => {
   // A click on the scrim beside an open drawer, which is the body's own, closes the drawer.
   if (event.target === document.body && document.body.classList.contains("menu-open")) return setMenu(false);
+  // On the ordinary lesson URL this link already points to the current page.
+  if (event.target.closest("[data-lesson-start]") && !route.atCase && !event.metaKey && !event.ctrlKey
+      && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    app.querySelector("#main").focus({ preventScroll: true });
+    return;
+  }
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;

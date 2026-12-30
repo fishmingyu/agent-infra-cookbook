@@ -158,7 +158,7 @@ const WORDED = {
   subagents: ["Where each history is kept"],
   async: ["Inputs for the announcement", "Three ways to run the reads"],
   optimize: ["What may change, and what decides"],
-  swarm: ["Subagents or a swarm"],
+  swarm: ["Two ways to start subagents", "What Letta measured"],
   retries: ["What the client sends again"],
   durable: ["What each place knows after a crash", "What the next process can do"],
   caching: ["What a change costs"],

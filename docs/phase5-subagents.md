@@ -1,7 +1,14 @@
 # Subagents
 
-A parent agent starts child agents that work in background threads while it
-keeps going, then waits for them or hears from them when they stop.
+A **subagent** is a child agent that a parent asks to do a job. Several
+children can work at once in background threads. The parent can keep
+working, wait for a child or hear from it when it stops.
+
+Here the parent uses `send_agent` to give a running child new information.
+The children have no built-in way to message each other. A
+[swarm](phase19-agent-swarm.md#two-ways-to-start-subagents) uses these
+same children to run a batch of independent jobs. A
+[team](phase21-agent-teams.md) lets workers send each other messages.
 
 ## Run it
 

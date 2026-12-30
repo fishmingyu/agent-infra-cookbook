@@ -835,6 +835,17 @@ in the configuration column. Status uses text as well as semantic color.
   last word, so a title that wraps never leaves it alone at the line's end. The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
   with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
   it opens the trace under both lists, and the chevron turns.
+- **Research cases.** The opening leads from the course introduction and start button to the runtime map.
+  A stage can link to a research question. The chart appears in its lesson beside the study conditions,
+  source and date, where the reader has the context to interpret it. A percentage bar starts at zero. Counts use
+  one colored square per success with the rest of the grid showing the remaining tasks. The squares show totals.
+  Values with different denominators stand as separate labeled numbers. Every graphic prints the values too.
+  In a lesson, a choice changes a three-step example beside the same chart. Selection uses the accent, while the
+  resulting record names the outcome and uses its status color. Below 840px of column width the example precedes
+  the published evidence. Neither result moves the next paragraph.
+- **Lesson navigation.** Under the summary, a short row of text buttons jumps to sections present on this page.
+  It wraps, keeping a whole label together, and shares the heading's bottom rule. Focus follows the jump. The
+  heading of the target section clears the fixed bar. A jump leaves paused figures and active controls intact.
 - **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
   wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
   course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
@@ -973,9 +984,9 @@ a bar with `context` is the next request against its window and reads out what i
 A lesson ends on one row under Go deeper: the previous lesson at its left (all lessons on the first), the button that
 marks the lesson complete in its middle, and the next lesson at its right (the course again on the last). Once the
 lesson is complete the button reads "Completed" and the next lesson takes the accent on a pale ground, as the way
-on. A stage's last core lesson, once complete, shows the stage's design checkpoint where the idea to keep ends, so a
-reader who skips the deep dives meets every checkpoint; Tools at Scale, all deep dives, shows its own on its last
-lesson.
+on. A stage's last core lesson shows its design checkpoint before Go deeper. In a stage with only deep dives
+the last lesson holds the checkpoint. The question stays visible. Expanding the worked answer adds the design
+and the record to inspect below the question. Reading it leaves completion alone.
 
 Tools & Execution and Streaming are flow figures, as the rest of the first stage is (above): Tools & Execution plays
 example 03's run in four stages, define the tool, send the request, receive a call and return the result, and
@@ -1087,6 +1098,14 @@ the track dot. Pointer seeking maps back to actual frames; arrow keys move one a
 refit on resize. Active data paths in the diagram remain solid.
 
 ### Static lesson resources
+
+Agent Swarm opens with three small diagrams. The first shows one delegated task, the second the
+same kind of worker in a batch, and the third a message between teammates. The Gantt chart keeps one scale for every slot count. A thin line under each task marks the
+one-slot schedule, a hatched band marks waiting and a dashed line marks the table's return. Each row
+prints its interval and outcome. On a phone the interval sits under the task name. The three communication
+diagrams hold the lead and both workers in the same places. A selected route takes the accent, with a
+cross where a missing message breaks the route. A narrow column shows only the selected diagram. The
+alternatives share a grid cell so switching routes or omitting the result moves no text below the figure.
 
 Give a reader the **task and its inputs** before asking them to interpret a change. Put a new term beside a
 recognizable example on first use. Keep the material in reading order, visible without operating a player.

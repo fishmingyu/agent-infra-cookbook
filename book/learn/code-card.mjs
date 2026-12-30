@@ -6,6 +6,7 @@ import { CODE_BREAKS, commandWords, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 import { plain } from "./text.mjs";
+import { studyFor } from "./studies.mjs";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -391,6 +392,15 @@ export function lessonMarkdown(lesson) {
   for (const { file, name, line, text } of lesson.snippets ?? [])
     lines.push("", `## Code: \`${name}\` in ${file}, from line ${line}`, "", "```python", text, "```");
   if (lesson.example) lines.push("", "## Run the example", "", "```bash", lesson.example, "```");
+  const study = studyFor(lesson.id);
+  if (study) {
+    const rows = study.rows?.map(([label, n]) => [label, n + (study.outOf ? " / " + study.outOf : "%")])
+      ?? study.facts.map(([value, label]) => [label, value]);
+    lines.push("", "## Research case", "", study.title, "", study.question, "",
+      ...study.choices.map(c => `- **${c.action}** — ${c.path.join(" → ")}. ${c.why}`),
+      "", study.measure, "", ...rows.map(row => "- " + row.join(" · ")), "", study.finding, study.limit,
+      "", `[${study.paper}](${study.url}) · ${study.date}`);
+  }
   lines.push("", "## Read more", "", `- Chapter: ${onGitHub(lesson.doc)}`, `- Code: ${onGitHub(lesson.source)}`,
     ...(lesson.reading ?? []).map((item) => `- ${item.title}: ${item.href}`));
   return lines.join("\n") + "\n";

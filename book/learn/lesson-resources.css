@@ -316,3 +316,173 @@
   .sd-track i, .sd-w, .sd-rank, .sd-chunk, .sd-context { transition: none; }
 }
 
+
+/* One assignment, a list and a message. Each line of text also names what the arrows show. */
+.sb-views {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--raise);
+  outline: 1px solid transparent;
+}
+.sb-views > div { padding: 18px 20px 20px; }
+.sb-views > div + div { border-left: 1px solid var(--line); }
+.sb-views h3 { margin: 0 0 4px; font: 600 var(--text-body) / 1.3 var(--sans); }
+.sb-views code { color: var(--muted); font: 400 var(--text-xs) / 1.5 var(--mono); }
+.sb-views svg {
+  display: block;
+  width: min(100%, 274px);
+  margin: 16px auto;
+  font: 600 13px var(--sans);
+  text-anchor: middle;
+}
+.sb-views rect { fill: var(--fig-model-pale); stroke: var(--fig-model-line); }
+.sb-views .sb-result rect { fill: var(--fig-store-pale); stroke: var(--fig-store-line); }
+.sb-views path { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sb-views text { fill: var(--ink); }
+.sb-views svg > text { fill: var(--accent-ink); font-weight: 400; }
+.sb-views p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
+@container (width < 840px) {
+  .sb-views { grid-template-columns: minmax(0, 1fr); }
+  .sb-views > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .sb-views > div { padding: 14px 16px; }
+  .sb-views svg { margin-block: 10px; }
+}
+@container (540px <= width < 840px) {
+  .sb-views > div { display: grid; grid-template-columns: 42% 1fr; column-gap: 20px; }
+  .sb-views svg { grid-column: 1; grid-row: 1 / 4; align-self: center; }
+  .sb-views p { margin-top: 4px; }
+}
+
+/* Agent Swarm compares finished schedules, then routes for one finding. The tabs and both outcomes of the
+   second clerk’s check reserve their largest height, including when the words wrap on a phone. */
+.swarm-figure {
+  margin-top: 16px; border-radius: var(--radius-card); background: var(--surface);
+  box-shadow: var(--raise); overflow: clip; outline: 1px solid transparent;
+}
+.swarm-figure .code-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 0; height: auto;
+}
+.swarm-figure .code-tabs [role="tab"] {
+  display: grid; place-items: center; align-content: center; min-height: 56px; padding: 8px 4px; line-height: 1.2;
+}
+.swarm-figure .code-tabs [role="tab"] + button { border-left: 1px solid var(--line); }
+.swarm-figure .code-tabs [role="tab"]:hover { background: var(--hover); }
+.swarm-figure .code-tabs [aria-selected="true"] { background: var(--surface); color: var(--accent-ink); }
+.swarm-figure .code-tabs [role="tab"]:focus-visible::after { inset: 3px; }
+.swarm-figure .code-tabs small { color: var(--muted); font-size: var(--text-xs); margin-top: 3px; }
+.swarm-panels, .sr-result { display: grid; }
+.swarm-panels > [role="tabpanel"], .sr-result p { grid-area: 1 / 1; min-width: 0; }
+.swarm-panels > [role="tabpanel"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.swarm-panels > [aria-hidden="true"], .sr-missing { visibility: hidden; }
+.swarm-figure p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
+.sg-caption, .sr-result { padding: 14px 20px; border-top: 1px solid var(--line); background: var(--band); }
+.swarm-figure p b { font-weight: 600; }
+
+/* A Gantt chart. One grid for every row, one scale for every slot count. The vertical rule is the join. */
+.sg-plot { padding: 12px 20px; font: 400 var(--text-xs) / 1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.sg-row {
+  display: grid; align-items: center; grid-template-columns: 86px minmax(0, 1fr) 54px 44px;
+  gap: 16px; color: var(--ink); min-height: 34px;
+}
+.sg-row > :nth-child(3) { text-align: right; }
+.sg-axis, .sg-key, .sg-period, .sg-state { color: var(--muted); }
+.sg-axis > div { position: relative; height: 1.4em; }
+.sg-axis > div > span { position: absolute; transform: translateX(-50%); }
+.sg-track {
+  position: relative; height: 100%;
+  background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / 25% 100%;
+  box-shadow: inset -1px 0 var(--line);
+}
+.sg-track::after {
+  content: ""; position: absolute; left: var(--join); inset-block: 0; border-left: 1px dashed var(--accent);
+}
+.sg-track i { position: absolute; height: 16px; top: calc(50% - 11px); border-radius: 4px; }
+.sg-work { background: var(--actor-model-fill); box-shadow: inset 0 0 0 1px var(--fig-model-line); }
+.sg-failed { background: var(--danger-pale); box-shadow: inset 0 0 0 1px var(--danger); }
+.sg-reply { background: var(--actor-session-fill); box-shadow: inset 0 0 0 1px var(--fig-store-line); }
+.sg-wait { background: repeating-linear-gradient(125deg, var(--line-strong) 0 1px, var(--band) 1px 5px); }
+.sg-track i.sg-wait { height: 10px; top: calc(50% - 8px); border-radius: 2px; }
+.sg-row:has(.sg-failed) .sg-state { color: var(--danger); }
+.sg-row:has(.sg-reply) { border-top: 1px solid var(--line); }
+.sg-key, .sg-key span { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sg-key { margin-top: 10px; column-gap: 20px; }
+.sg-key i { width: 16px; height: 10px; border-radius: 3px; }
+.sg-plot i.sg-serial { top: calc(50% + 8px); height: 3px; background: var(--wire); }
+.sg-key .sg-join { width: 1px; height: 14px; border-left: 1px dashed var(--accent); }
+
+/* The top and middle nodes stand on one grid in every view. Only the message path takes the accent. */
+[data-swarm="routes"] .code-tabs [role="tab"] { padding-block: 16px; gap: 16px; }
+.sr-map {
+  display: block; position: relative; width: 254px; height: 202px;
+  color: var(--ink); font: 400 var(--text-xs) / 1.3 var(--sans);
+}
+.sr-map > svg { display: block; }
+.sr-map path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; stroke: var(--wire); }
+.sr-map text { text-anchor: middle; fill: var(--muted); }
+[aria-selected="true"] .sr-route { stroke: var(--accent); stroke-width: 2; }
+.sr-break { display: none; }
+.sr-break circle { fill: var(--warn-pale); stroke: var(--warn); }
+.sr-break path { stroke: var(--warn); }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-break { display: inline; }
+.sr-node {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  position: absolute; height: 36px; width: 94px; top: 83px;
+  background: var(--fig-model-pale); border: 1px solid var(--fig-model-line); border-radius: var(--radius);
+  font: 600 var(--text-sm) / 1.2 var(--sans);
+}
+.sr-node .part-mark { color: var(--fig-model); }
+.sr-multi { left: 85px; top: 0; width: 84px; }
+.sr-loop { left: 0; }
+.sr-loop + .sr-loop { left: 160px; }
+.sr-session, .sr-interface { left: 77px; top: 166px; width: 100px; }
+.sr-session { background: var(--fig-store-pale); border-color: var(--fig-store-line); }
+.sr-session .part-mark { color: var(--fig-store); }
+.sr-interface { background: var(--fig-you-pale); border-color: var(--fig-you-line); }
+.sr-interface .part-mark { color: var(--fig-you); }
+.sr-isolated { position: absolute; inset: 174px 0 auto; color: var(--muted); }
+[data-swarm="routes"] { display: grid; }
+[data-swarm="routes"] label {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px;
+  font-size: var(--text-sm); cursor: pointer;
+}
+[data-swarm="routes"] input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+.sr-description { padding: 4px 20px 16px; max-width: var(--measure); }
+.swarm-panels [id^="routes-panel"] { display: grid; grid-template-rows: 1fr auto; }
+.sr-description b, .sr-result b { display: block; margin-bottom: 3px; }
+.lesson-resources .sr-baseline { margin-top: 8px; }
+.sr-question { margin: 12px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.sr-result .sr-missing b { color: var(--warn); }
+.swarm-figure:has(input:checked) .sr-ready { visibility: hidden; }
+.swarm-figure:has(input:checked) [aria-hidden="false"] .sr-missing { visibility: visible; }
+@container (width < 820px) {
+  [data-swarm="routes"] .code-tabs { position: relative; padding-bottom: 234px; background: var(--surface); }
+  [data-swarm="routes"] .code-tabs [role="tab"] { position: static; padding-block: 8px; background: var(--band); }
+  [data-swarm="routes"] .code-tabs [aria-selected="true"] { background: var(--surface); }
+  [data-swarm="routes"] .code-tabs [role="tab"]:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: -4px;
+  }
+  [data-swarm="routes"] .code-tabs [role="tab"]::after { content: none; }
+  .sr-map { position: absolute; bottom: 16px; left: calc(50% - 127px); pointer-events: none; }
+  [aria-selected="false"] .sr-map { visibility: hidden; }
+}
+@container (width < 560px) {
+  .sg-plot { padding: 8px 12px 12px; }
+  .sg-row { grid-template-columns: 56px minmax(0, 1fr) 38px; gap: 0 10px; min-height: 44px; }
+  .sg-axis { min-height: 30px; }
+  .sg-row > :first-child { align-self: end; }
+  .sg-row > :nth-child(3) { grid-area: 2 / 1; align-self: start; text-align: left; }
+  .sg-row > div, .sg-state { grid-row: 1 / 3; }
+  .sg-row > div { grid-column: 2; }
+  .sg-state { grid-column: 3; }
+  .sg-axis > span:first-child { grid-row: 1 / 3; align-self: center; }
+  .sg-axis > span:nth-child(3) { display: none; }
+  .sg-axis > span:last-child { grid-area: 1 / 3 / 3 / 4; }
+  .sg-key { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+  .sg-key span { gap: 4px; }
+  .sg-key i { width: 10px; }
+  .sg-key .sg-join { margin-inline: 4px 5px; }
+  .swarm-figure .sg-caption, .sr-result, .sr-description, [data-swarm="routes"] label { padding-inline: 14px; }
+}
