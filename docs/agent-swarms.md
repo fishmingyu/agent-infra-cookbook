@@ -1,8 +1,15 @@
 # When does an agent swarm help?
 
-Revision: **2026-11-25**. A swarm combines task decomposition, bounded concurrent
-workers, communication and a way to accept or reject their work. Worker count
-alone says little about its usefulness.
+Revised **2026-12-30**. A **subagent** is a worker another agent asks to
+do a job. A **swarm** describes how a group of agents works together.
+The same workers can take part in several designs.
+
+**Can the workers talk to each other?** Check their tools. In this cookbook,
+[`run_swarm`](phase19-agent-swarm.md) starts subagents and returns their
+results to the parent in one table. It gives the workers no way to message
+each other. In a [Team](phase21-agent-teams.md), a worker can send a result
+directly to a teammate. Even a team that runs one worker at a time can do
+that.
 
 ## Predict the bottleneck
 
@@ -29,7 +36,7 @@ when to spawn a worker.
 
 ## Two things called a swarm
 
-The word names two designs that are close to opposites.
+First ask how many agents can act at once.
 
 **Decentralized handoff.** One agent is active at a time. It passes control by
 calling a transfer tool, and the next agent goes on over the same conversation
@@ -43,13 +50,14 @@ and ADK's `transfer_to_agent` follow the same idea. Nothing runs in parallel; as
 the work takes.
 
 **Parallel workers.** Several agents work at once, each in a context of its
-own, and their results are joined. Four mechanisms differ in who decides what
-runs:
+own, and their results are joined. Several mechanisms differ in who decides
+what runs.
 
 | Mechanism | Who decides what runs | How results are joined | Main failure to test | In this cookbook |
 | --- | --- | --- | --- | --- |
 | Template fan-out | One call or script: the same task for each item | One table or list, in item order | Correlated errors; cost multiplied by the items without more evidence | [Agent swarm](phase19-agent-swarm.md) |
 | Orchestrator-worker | A lead model, call by call, writing each worker's task | The lead reads each result and synthesizes | The lead becomes the bottleneck; duplicate searches; unverified summaries | [Subagents](phase5-subagents.md) |
+| Dynamic workflow | A lead writes a program that creates workers and routes their outputs | The program passes fields between stages and decides what to retry | The program overlooks an input or drops a field | [Programmatic tools](phase12-programmatic.md) shows control flow over tools. It has no worker SDK. |
 | Teams | A lead and members, over a shared task list and messages | Completing a task releases its dependents | Stale owner, dead claim, dependency released before verification | [`Team`](phase21-agent-teams.md): members message each other and share the [Board](phase14-coordination.md)'s task list; [swarm dispatch](reference/swarm-dispatch.md) runs durable workers over the same Board |
 | Learned orchestration | A trained controller chooses decomposition and allocation | The controller, from the workers' outputs | Treating more spawning as success; serial collapse; reward gaming | none: a scripted `spawn()` is not a trained policy |
 
@@ -90,6 +98,76 @@ its own, started from a task its parent writes. Copying the parent's history
 instead is an option in Claude Code and DeepSeek Harness, and the default of
 Codex's current tools. The [template fan-out in Agent swarm](phase19-agent-swarm.md)
 builds the smallest of these mechanisms on the cookbook's subagents.
+
+## How soon can one worker change another's plan?
+
+Two clerks check separate lists. Receipt 42 appears on both. Clerk A has
+already verified it. Can clerk B use A's result before starting the same
+check? With `run_swarm` alone, B checks it again. By the time the parent
+sees both results in the table, both clerks have finished.
+
+[Letta's December 29 study](https://www.letta.com/blog/studying-swarm-architectures/)
+compared three implementations. All had a lead. Here is how each design
+could carry the same finding in our example.
+
+| Design tested | How B learns about receipt 42 | What to check |
+| --- | --- | --- |
+| Message Board · SwarmChat | A posts the receipt ID and the result. B reads the shared channel while both work. | Did B read the post before starting the check? |
+| Metaharness · DeepSeek Harness SuperAgent | A reports to the lead. The lead forwards the result to B in a separate session. | Did the lead forward the ID and the evidence in time? |
+| Dynamic Workflows · Letta Code | The lead writes a program that passes A's list of verified IDs to B at the next step. | Is 42 in B's input? How long did B wait for A? |
+
+Count checks of receipt 42 and measure elapsed time separately. Waiting for
+A may save a check and still delay the report. The parent's final task is
+the same either way. It must count receipt 42 once.
+
+The cookbook's [team example](../examples/53_agent_team.py) shows addressed
+mail between workers. Its [Board](phase14-coordination.md) also tracks who
+may publish each task's result. A task claim alone tells us nothing about
+whether a worker read a message. [Example 51](../examples/51_agent_swarm.py)
+needs neither mechanism because its categories are independent.
+
+### What the two tests measured
+
+Letta kept one model across the lead and workers within a run. The three
+main models were Claude Opus 5.5, GPT-6.3 Astra and Gemini 4 Neon.
+
+- **Inference optimization.** Teams had six hours on eight B300 GPUs to
+  improve vLLM. The score was the gain in decoding speed over a fixed
+  baseline on a replay of 170 requests. With Opus, mean gains spanned
+  +12.6% to +42.3% across harnesses. That is a 29.7 percentage point
+  spread in the improvement. Message Board led with each model. In one
+  trace a peer ruled out an unused code path in 37 seconds, saving a test.
+- **FrontierMemory v1.2.** Teams had an hour to turn past runs into files.
+  A separate agent used them on new tasks. With Gemini, Message Board
+  reached 57.8% at $32 and Dynamic Workflows reached 66.7% at $65. The
+  higher pass rate came with $33 more spend. In some Astra runs the
+  generated program failed to assign all the histories.
+
+Metaharness trailed on both tasks. A program can expose the work to be
+done up front, while long-lived chats accumulate context. The study changed
+whole harnesses, including worker lifetimes and tools. Its traces suggest
+why a timely message helped. To isolate that effect, enable and disable
+peer mail in the same harness and compare verified results at equal cost.
+
+A separate comparison in the [same study](https://www.letta.com/blog/studying-swarm-architectures/)
+asks whether a swarm helps a smaller model catch up. Under Dynamic Workflows,
+the decoding gain increased from 6.8% to 11.3% for DeepSeek-V4.1-Flash
+and from 13.7% to 33.6% for Astra. The gap widened from 6.9 to 22.3 points
+on this task. Test the model and its coordination code together.
+
+### What to vary next
+
+These studies change different parts of the design. The last column turns
+each finding into a test for the report assistant.
+
+| Source | What changed | Test on the report |
+| --- | --- | --- |
+| [What Do Additional Agents Buy?](https://arxiv.org/abs/2612.28759) · Dec 17, 2026 | On Sonnet 5 and Gemini 3.8 Flash, an optimized single agent matched or beat the teams tested with comparable inference compute. | Give one agent the same steps, tools and budget. Keep the separate contexts only if they improve the result or meet a deadline. |
+| [Swarm Harnesses](https://www.letta.com/blog/swarm-harness/) · Dec 16, 2026 | Letta also tried mixed models with four workers and shared memory. This earlier test had its own setup. | Keep the team fixed and change only the checker's model. Count its cost and errors separately. |
+| [The political economy of multi-agent governance](https://www.anthropic.com/research/multi-agent-governance) · Dec 9, 2026 | In a simulation a silent owner stalled an exclusive claim. Expiring the claim let another assistant finish. | Stop a worker after a read and again after a send. [Example 27](../examples/27_swarm_scheduling.py) shows why recovery differs. |
+| [WorkflowArena](https://arxiv.org/abs/2611.12856) · Nov 2026 | On a subset of tasks the authors held executors fixed and changed who wrote the workflow. Worker performance depended on that plan. | Replay two programs with the same clerks. Verify that every receipt ID appears once and every claimed total has evidence. |
+| [DeLM](https://arxiv.org/abs/2606.10662v3) · Oct 2026 revision | Peers claim from a queue and publish findings into shared context without a central lead. | Let the next free checker claim the report. Can it find the receipt without a hand-written summary? |
+| [ScaleMAS](https://arxiv.org/abs/2610.16120) · Oct 2026 | Agents publish linked messages and retrieve a bounded set of hits per search. | Add many near-duplicate notes about last month's travel. Can B still find A's result for receipt 42? |
 
 ## Which control-plane contracts already exist?
 

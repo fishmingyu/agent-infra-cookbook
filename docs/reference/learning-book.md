@@ -92,6 +92,14 @@ from the rule and the session; its Request bar holds only what `chat()` sent, an
 starts, as Message history's does. Every row is a line the program runs. The film has no setting: one rule is set
 once and both turns run under it.
 
+Agent Swarm [opens with three diagrams](../../book/learn/swarm-figures.mjs) in `swarm-basics`.
+They compare delegation, a batch of independent tasks and a message between teammates.
+The interactive comparisons use `swarm-schedule` and `swarm-routes` resources. The schedule reads its slot
+choices and illustrative durations from [the film](../../book/learn/film-swarm.mjs).
+The routes share one control that omits the result of checking receipt 42. Search indexes their architecture
+and harness names. [The tests](../../tests/book_swarm_figures.test.mjs) check
+the intervals, routes and study references.
+
 | File | Owns |
 | --- | --- |
 | [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, the idea to keep, concept explanations, reference paths, the code each question shows (`code`), example commands and further reading |
@@ -230,7 +238,7 @@ counts, ranks or rates is not, its bold marking the best value or the verdict. A
 lesson's chapter. A lesson that names another
 links it as `[Title](#/lesson/<id>/0)`; a link counts as its words, not its address, when a sentence is measured.
 
-Ten groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`
+The curriculum groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit
@@ -248,8 +256,9 @@ guide, whose counts `tests/test_book.py` checks against it. A lesson's `path` is
 assistant, and `referenceLabel` names its implementation Phase or API reference.
 A core lesson's prerequisites are core lessons. The shared report assistant is
 a design thread; stage reflections do not execute or grade a complete project. A stage's `checkpoint` is shown on
-the lesson `checkpointLesson` in `learning-path.mjs` names, once it is complete: the stage's last core lesson, or its
-last lesson in a stage of deep dives, so the checkpoint asks only what the core lessons teach.
+the lesson named by `checkpointLesson` in `learning-path.mjs`, the last core lesson or the last lesson in a stage
+with only deep dives. The reader may open the worked answer and evidence in
+[checkpoint-answers.mjs](../../book/learn/checkpoint-answers.mjs) before marking the lesson complete.
 
 "Go deeper" is two lists. "In the repository" has the lesson's chapter (`doc`, named by
 `referenceLabel`, the chapter's title), its code (`source`) and its example, whose file is read from
@@ -283,6 +292,20 @@ must match an existing example's arguments. Only the introductory chat example
 needs a model API key; the remaining linked examples run offline.
 
 ## Interaction and storage
+
+[Lesson navigation](../../book/learn/lesson-jumps.mjs) finds the stops in the rendered lesson, including the
+request workbench and Swarm's two comparisons. It moves focus inside the page without rebuilding the lesson.
+[Research cases](../../book/learn/research.mjs) draw from [one set of studies](../../book/learn/studies.mjs)
+in stage links, lesson panels, search and copied Markdown. A study hosts one hypothetical
+choice with two outcomes. Its source, date, metric, conditions and limits belong to the published measurement.
+Use `rows` for percentages, `rows` plus `outOf` for task counts, or `facts` for distinct measures.
+
+A URL such as `#/case/discovery` opens the corresponding lesson with the case in focus. A direct load fits
+the whole page before locating the case. A paper title or “research cases” in search links there.
+The original `#/lesson/discovery/0` opens at the lesson heading. Visiting a case preserves the previous
+resume destination. Case choices never count as completion or create browser storage. When refreshing a study,
+update its [companion exercise](../research-cases.md) and [tests](../../tests/book_research.test.mjs).
+
 
 Routes use `#/lesson/<id>/<step>`. Every question is one page and ignores the step, which
 links from when a lesson had four steps still carry. `#/` opens the learning path. An unknown route falls back

@@ -39,6 +39,17 @@ phase number, which records the order the code was built in. A lesson's referenc
 panel names its chapter or API reference. Lesson ids, routes and browser progress
 stay the same when the teaching order changes.
 
+## From a result to a decision
+
+The [research cases](research-cases.md) give a second way into a lesson. Each stage with a case links to its question.
+The measurement, date and source appear with the case in the lesson. The reader chooses one action and follows
+the consequence through three steps. Switching actions keeps the initial question and the study visible. A reader
+can challenge the interpretation by asking what changed together, what each denominator counts and what a fair
+test on the report would keep fixed. A study result never grades the reader's decision.
+
+A stage checkpoint asks for a design before showing one possible answer. It ends with an observation the reader
+could check in a run. Each answer uses the examples at that stage, so amounts may differ between lessons.
+
 ## Say it still, then show it
 
 A lesson's title carries, on the same line, one short line on what the lesson
@@ -584,8 +595,12 @@ Each lesson then exposes the relevant mechanism:
   and the journal's rows; a steering message stays queued until the tool batch is recorded, lands in Context
   after both tool results and goes last in the next request, and a follow-up waits for the final answer and
   gets a request of its own. Before it, the three requests on one scale.
-- Agent swarm: a flow figure of three slots and the rows run_swarm keeps for six items: three wait,
-  a freed slot takes the next item, a failed clerk's row is a failure, and the parent gets one table.
+- Agent swarm. Start with the same two clerks. Show how the parent delegates work individually or in
+  a batch, then show what lets one clerk message the other. Read the whole schedule on one clock.
+  Switch between one, three and six slots and find the last clerk. The flow figure follows the example's
+  three slots through a failure to the parent's table. Now let the lists overlap. Trace the result of
+  checking receipt 42 through a channel, a lead and a script. Omit the result and count the checks.
+  Keep the published benchmark results separate from both report illustrations.
 - Handoffs: three requests of one conversation on one scale, counted in messages as the example counts
   them; the base prompt and the history stay, and the role's section and tools change.
 - Coordination: two workers, the board that records owners and revisions, and the shared report;

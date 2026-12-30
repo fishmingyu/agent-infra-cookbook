@@ -22,6 +22,10 @@ Chat Completions request, change its options, and inspect it with the raw JSON o
 response. A scripted model in the page answers, so it works on any static host and
 needs no API key. Every send is independent and does not execute tools.
 
+Relevant stages link to [research cases](../docs/research-cases.md). Pick a question, try two actions
+in its lesson and compare the outcomes with the evidence. Each lesson has shortcuts to its own figures and code. The stage
+questions have worked answers that open without marking a lesson complete.
+
 The figures and films are scripted. They do not call a model, execute Python or
 shell tools, or write to the runtime's memory store. Progress and theme
 preference stay in the current browser. No account is needed.

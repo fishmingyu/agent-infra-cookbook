@@ -973,6 +973,33 @@ const LEAD = {
       },
     ],
   },
+  swarm: {
+    deeper: [
+      {
+        title: "Does the model change the gain?",
+        sub: "Letta’s vLLM test · December 2026",
+        text: "The workers changed vLLM, the software that serves a model. The table shows how much **faster it "
+          + "produced tokens** on the same 170 requests after six hours of work.",
+        figure: table(["Model doing the work", "Single agent", "Dynamic Workflows", "Extra gain"],
+          ["DeepSeek-V4.1-Flash", "+6.8%", "+11.3%", "4.5 percentage points"],
+          ["GPT-6.3 Astra", "+13.7%", "+33.6%", "19.9 percentage points"]),
+        note: "In [this comparison](https://www.letta.com/blog/studying-swarm-architectures/), the gap grew from "
+          + "6.9 to 22.3 percentage points. [Swarm Harnesses](https://www.letta.com/blog/swarm-harness/) tested "
+          + "a separate choice, mixing models on one team.",
+      },
+      {
+        title: "Would one agent do?",
+        sub: "Keep the workflow fixed",
+        text: "Give **one agent** the same steps and budget. In "
+          + "[a December study](https://arxiv.org/abs/2612.28759), one context matched or beat teams on "
+          + "Sonnet 5 and Gemini 3.8 Flash.",
+        note: "Then keep the workers fixed and change who writes the plan, as "
+          + "[WorkflowArena](https://arxiv.org/abs/2611.12856) did on a subset of tasks. "
+          + "In Letta’s memory test one program left out entire histories. Check that every input reached a worker "
+          + "before judging the answers.",
+      },
+    ],
+  },
   // Two agents write one report from the same revision. Written directly, the later write erases the earlier, as the
   // Run trace's "lands" setting plays it; the Board, which the figure then plays, takes a section only by
   // compare-and-set.
@@ -992,6 +1019,16 @@ const LEAD = {
         text: "Each version of the report has a **revision** number. An agent **publishes** a draft with the revision it began from, its **base**; the Board takes it only if that is current.",
       },
     ],
+    deeper: [
+      {
+        title: "When the owner goes silent",
+        sub: "Anthropic’s coordination experiment · December 2026",
+        text: "In [a simulated inbox](https://www.anthropic.com/research/multi-agent-governance), an exclusive claim "
+          + "stalled work when its owner stopped. **Expiring the claim** let a peer take over.",
+        note: "An expired claim tells us who may work next. It cannot tell us whether the last owner already sent "
+          + "the report. In example 27 the Board reopens a read and leaves a send uncertain.",
+      },
+    ],
   },
   // What a teammate is, against the subagent the reader already knows, the one run slot the example's teammates share
   // (max_running=1), and the notice that tells the lead a run ended (agent/ext/agents/team.py), all before the figure
@@ -1007,6 +1044,23 @@ const LEAD = {
         note: "This app sets `max_running=1`: one teammate runs at a time, in **the run slot**. When a teammate’s run "
           + "ends, the lead gets an **idle notice** with its answer, and wakes. A **notice** is an entry the runtime "
           + "adds to a conversation in a role of its own.",
+      },
+    ],
+    deeper: [
+      {
+        title: "Who needs the refund note?",
+        sub: "DeLM and ScaleMAS · October 2026 versions",
+        text: "The drafter knows the checker by name. If **the next reader is unknown**, a shared queue or "
+          + "searchable record gives that reader a place to look.",
+        figure: table(["Design", "Where the note goes", "What to check"],
+          ["This team", "The checker’s mailbox", "Did the checker store it before the next request?"],
+          ["DeLM", "Shared context beside a queue that peers claim from without a lead",
+            "Can a new owner find the note before repeating the work?"],
+          ["ScaleMAS", "A searchable message linked to the earlier finding it uses",
+            "Does the note appear among the limited results a worker reads?"]),
+        note: "[DeLM](https://arxiv.org/abs/2606.10662v3) changes who assigns work. "
+          + "[ScaleMAS](https://arxiv.org/abs/2610.16120) bounds each search. "
+          + "Neither delivery nor a high search rank proves the amount.",
       },
     ],
   },
@@ -1945,7 +1999,9 @@ export function fitStills(root) {
     fit();
     if (first) afterFonts(() => { if (root.isConnected) fit(); });
   });
-  column.observe(root.querySelector("#main") || root);
+  // The heading and the stills share a column width. Fitting a figure can change the page's height during
+  // this delivery, so watch the heading, whose size is independent of every figure below it.
+  column.observe(root.querySelector(".lesson-heading, .rq-heading") || root);
   return () => column.disconnect();
 }
 

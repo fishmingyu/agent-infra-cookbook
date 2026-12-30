@@ -1,17 +1,19 @@
 # Agent swarm
 
-One task and a list of items start one child per item, a few at a time, and the
-parent gets back one table of answers in item order.
+A **subagent** is a worker the parent gives a job. A **swarm** is a way to
+organize a group of workers. Here, `run_swarm` starts one subagent per item,
+a few at a time. Each works independently. The parent gets one table of
+answers in item order.
 
 ## The question
 
 The report assistant has to total July's expenses in six categories: travel,
 meals, software, hardware, training and office. Each category is the same job on
-different receipts, and no job needs another's answer. With
-[subagents](phase5-subagents.md) the parent model would call `spawn_agent` six
-times, keep six ids, wait for each and put the answers back in order itself, and
-a spawn past `max_running` would fail until it waited. What if the parent wrote
-the task once, gave the six categories, and got one table back?
+different receipts, and no job needs another's answer. Calling
+[`spawn_agent`](phase5-subagents.md) for each category leaves the parent
+model to track six jobs, respect the limit on running children and put the
+answers back in order. What if it could write the task once and give the
+six categories in a single call?
 
 ## Run it
 
@@ -115,12 +117,13 @@ A row holds the child's answer, or `error:` and what stopped it. A failed child
 is one row; the call itself succeeds, and the parent decides what to do about
 the row.
 
-## Subagents or a swarm
+## Two ways to start subagents
 
-Both start children through the same `Subagents` and share its `max_running`.
-What differs is who runs them:
+Both tools use the same `Subagents` and share its `max_running` limit.
+Both can run several children at once. The difference is who manages the
+individual jobs.
 
-| | [Subagents](phase5-subagents.md) | Swarm |
+| | Parent manages each child with [Subagents](phase5-subagents.md) | `run_swarm` manages the batch |
 | --- | --- | --- |
 | The parent's model calls | `spawn_agent` once for each child, then `wait_agent`, `check_agent` or `send_agent` on each | `run_swarm` once, with one task and a list of items |
 | The tasks | each its own, written by the model | one task, with each item in place of `{item}` |
@@ -128,9 +131,31 @@ What differs is who runs them:
 | While children run | the parent goes on: it can answer, or message or cancel a child | the call waits until every child stops or the timeout passes |
 | What comes back | each answer, when waited for or as a notice in the next request | one table, a row per item in item order; a failure is its row |
 
-Use subagents when the tasks differ, or a child needs a message while it works.
-Use a swarm when the same job runs over many items and no item needs another's
-answer: one call takes the place of a spawn and a wait for every item.
+Choose `spawn_agent` when the tasks differ or the parent needs to send a
+child new information while it works. Choose `run_swarm` for the same job
+over many independent items. Neither tool gives one child a direct line to
+another. For that, see [Agent teams](phase21-agent-teams.md).
+
+### When a finding has to travel
+
+Now suppose two clerks have overlapping lists. Both include receipt 42.
+Clerk A has already verified it. Can clerk B find out before repeating
+that check? The final table from `run_swarm` arrives too late to save B
+the work. With separate `spawn_agent` calls, the parent could collect A's
+answer and use `send_agent` to pass it to B if B is still running. B needs
+to read it before starting the check.
+
+The book illustrates three ways to get the result to B, adapted from
+[Letta's study](https://www.letta.com/blog/studying-swarm-architectures/).
+On a **Message Board**, A posts the result and B reads it while both work.
+In a **Metaharness**, the lead relays A's report to B. In **Dynamic
+Workflows**, a program can pass the verified IDs that A returns to B at
+the next step. Only the first route lets A reach B directly while both
+work. All three are separate designs from this chapter's `run_swarm`.
+
+The [swarm guide](agent-swarms.md#what-the-two-tests-measured) compares the
+measurements and [proposes tests](agent-swarms.md#what-to-vary-next) for
+deciding whether the extra communication earns its cost.
 
 ## How it runs
 
@@ -187,11 +212,28 @@ A registry with a smaller `max_result_bytes` cuts the whole table from its middl
 
 ## Elapsed time and total cost
 
-The swarm shortens the wait, not the bill. Elapsed time follows the critical
-path: the longest chain of children that ran one after another in the same
-slot. Total cost is the sum of every child's requests, plus the parent's.
+Overlapping independent work can shorten the wait. The last occupied slot
+determines when the parent can collect the table. Total cost includes
+every child's requests, plus the parent's.
 
-Six clerks that each take time `d`:
+The lesson's Gantt chart uses the [Run trace's schedule](../book/learn/film-swarm.mjs).
+Start its clock at the call. Travel, meals, software, hardware, training and
+office take 3, 2, 5, 2, 4 and 2 illustrative units. At three slots, meals
+frees a slot at 2. Hardware takes it, fails at 4 and makes room for office.
+Travel frees a different slot at 3. Training takes it and finishes last at 7.
+
+| Slots | Last clerk | Table ready | Parent finishes | Clerk requests |
+| --- | --- | --- | --- | --- |
+| 1 | Office | 18 | 20 | 12 |
+| 3 | Training | 7 | 9 | 12 |
+| 6 | Software | 5 | 7 | 12 |
+
+The parent needs two more units to read the table and answer in every
+case. The example fixes the three-slot order and measures no durations.
+One slot still creates six separate contexts. A single agent reading all
+six categories is a different baseline.
+
+For six equal jobs of duration `d`, the time until the table is simpler.
 
 | `max_running` | Elapsed, about | Clerk requests |
 | --- | --- | --- |

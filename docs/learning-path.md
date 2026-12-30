@@ -44,6 +44,14 @@ its three cut what a request carries and how long the model waits, and no core l
 lessons end with an ungraded design checkpoint that asks how their contracts apply to the same report assistant; Tools
 at Scale shows its checkpoint after its last lesson. Orchestration has four deep dives, one of them in two parts, and shows its checkpoint after the last, Cross-Harness Conversation.
 
+## Start with a research question
+
+[Seven cases from November and December 2026](research-cases.md) connect published results to decisions
+in Tool Search, Agent Swarm, Tracing, Context Compaction, Retrieval, Evaluation and Programmatic Tools.
+Choose a question under a stage on the learning path or search for “research cases”. Compare two possible actions,
+check the evidence and follow the lesson link to see the mechanism. You can return to your previous lesson.
+At the end of each stage, **Compare a worked answer** reveals one design and a record to inspect.
+
 ## Recommended first pass
 
 Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Prompt Injection → Subagents → Agent Swarm → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes → Resolved → Optimize the Prompt → Evolve a Program.

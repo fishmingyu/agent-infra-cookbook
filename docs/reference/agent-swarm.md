@@ -4,6 +4,13 @@ For the walkthrough, start with [Agent swarm](../phase19-agent-swarm.md).
 The implementation is [swarm.py](../../agent/ext/agents/swarm.py); the durable
 Board-to-ChildJournal bridge is a separate module, [swarm dispatch](swarm-dispatch.md).
 
+The [schedule](../phase19-agent-swarm.md#elapsed-time-and-total-cost) shows
+when each subagent runs. `run_swarm` returns one table to the parent at the
+end of the call. It provides no channel between children. The
+[three communication designs](../agent-swarms.md#how-soon-can-one-worker-change-anothers-plan)
+illustrate how other systems pass findings between workers. For addressed
+messages in this cookbook, see [Agent teams](../phase21-agent-teams.md).
+
 ## Swarm
 
 `Swarm(subagents, *, max_items=24, timeout=MAX_WAIT)` runs one task over a list

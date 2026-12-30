@@ -6,9 +6,10 @@ messages the host delivers, and share one task list.
 ## The question
 
 The checker found T3 blocked and stopped. The drafter has since published T1
-and T2 and has a note for the checker: "travel total includes the refund". Who
-delivers the note, when does the checker read it, and how does it know the
-drafter wrote it?
+and T2. The drafter sends "travel total includes the refund". The drafter
+already subtracted the refund, so the checker should use the travel total as
+it stands. Who delivers the message? When does the checker read it? How does
+it know the drafter wrote it?
 
 A [subagent](phase5-subagents.md) answers once and is gone, and a
 [Board](phase14-coordination.md) worker reads its mail only if its model calls
@@ -205,6 +206,22 @@ The team adds its tools to each teammate request through
 force. An `Agent` that already has one of those tool names, `add_teammate`
 among them, is refused. The [reference](reference/agent-team.md) lists the full
 contract.
+
+## Who should read the refund note?
+
+Here the drafter knows the reader, so one addressed message reaches the
+checker. The Board's task list can tell a replacement checker that the
+travel draft is ready. It cannot show that checker a message addressed to
+someone else. Keep the calculation with the draft so any future owner can
+verify it.
+
+Two other designs change this decision. In [DeLM](https://arxiv.org/abs/2606.10662v3)
+peers claim tasks from a queue and publish discoveries in shared context.
+In [ScaleMAS](https://arxiv.org/abs/2610.16120) a worker searches linked
+messages and reads a limited number of results. Try hiding the current
+refund among last month's notes. A shared store helps only if the next
+reader can find and verify the right version. The [swarm guide](agent-swarms.md#what-to-vary-next)
+compares both designs with lead-directed teams.
 
 ## Queue or interrupt
 
