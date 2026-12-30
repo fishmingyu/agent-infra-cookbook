@@ -22,7 +22,7 @@ import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrou
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
 import { askFallbacks, emphasis } from "./text.mjs";
-import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
+import { codeCardMarkup, lessonMarkdown, mountCodeCard } from "./code-card.mjs";
 import { commandWords } from "./highlight.mjs";
 import { laidOut, watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
@@ -453,8 +453,7 @@ function goDeeper(lesson) {
             ${moreEntry(
               onGitHub(example),
               example,
-              `<code>${commandWords(escape(lesson.example))}</code>${
-                needsKey(lesson.example) ? " · needs an API key" : ""}`,
+              `<code>${commandWords(escape(lesson.example))}</code>`,
             )}
             ${(lesson.moreExamples || []).map((more) => {
               // Another example that goes further than the lesson's own: its file, what it shows, and its command.

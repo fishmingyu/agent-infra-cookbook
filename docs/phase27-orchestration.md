@@ -104,7 +104,7 @@ if turn.status == "completed":
 
 `ClaudeCode()` drives Claude Code the same way, and `Antigravity()` the
 Antigravity CLI, `agy`. Each needs its CLI installed and signed in, as `01_chat`
-needs an API key.
+without `--offline` needs an API key.
 `Cookbook(sessions)` drives [the agent this cookbook builds](#this-cookbooks-agent-as-a-worker),
 which needs only the API key, in the environment of the orchestrator or in the
 worker's `env=`. `Scripted(script, home)` needs none of it: it runs

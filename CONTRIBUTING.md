@@ -45,8 +45,8 @@ serve it with `uv run python scripts/build_book.py serve` and open `http://127.0
   [docs/design.md](docs/design.md) says what each layer owns.
 - **Checks at boundaries.** Check a value once, where it enters from the model, a file, a process or the network.
   Arguments from Python code inside those boundaries are not type-checked again.
-- **Offline.** Every test runs with a `ScriptedClient` or a local server. Every example runs offline, except
-  `01_chat` and `02_stream`.
+- **Offline.** Every test runs with a `ScriptedClient` or a local server. Every example runs offline, with
+  `--offline` or always.
 - **Contracts.** Each tool batch is recorded whole before the next request, synchronous and streaming runs agree,
   and a run's record lives on its `Run`. The list is in [docs/design.md](docs/design.md).
 - **Readable first.** People learn from this code: keep the main path short and the hardening at the boundaries. A
