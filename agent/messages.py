@@ -82,10 +82,11 @@ def model_messages(entries: list[dict]) -> list[dict]:
     return [project(entry) for entry in conversation_items(entries)]
 
 
-def truncate_middle(text: str, max_bytes: int) -> str:
+def truncate_middle(text: str, max_bytes: int, margin: str = "") -> str:
     """Keep the first and last `max_bytes` // 2 bytes of UTF-8 `text`, marking what was cut.
 
     The marker is outside the limit. A character cut in two at either edge is dropped.
+    `margin` goes before the marker and before what follows it, for text whose lines each start with it.
     """
     data = text.encode("utf-8")
     if len(data) <= max_bytes:
@@ -93,5 +94,5 @@ def truncate_middle(text: str, max_bytes: int) -> str:
     half = max_bytes // 2
     head, tail = data[:half], data[len(data) - (max_bytes - half):]
     omitted = len(data) - len(head) - len(tail)
-    return (head.decode("utf-8", errors="ignore") + f"\n[... {omitted} bytes omitted ...]\n"
+    return (head.decode("utf-8", errors="ignore") + f"\n{margin}[... {omitted} bytes omitted ...]\n{margin}"
             + tail.decode("utf-8", errors="ignore"))
