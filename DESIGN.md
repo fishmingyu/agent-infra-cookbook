@@ -593,8 +593,11 @@ in the configuration column. Status uses text as well as semantic color.
   Retrieval's Knowledge panel lists the handbook's passages, each by its file and lines, the question's words marked
   in them while the search reads them and each score beside its passage, and its Context panel the tool message
   trimmed to each passage's key, text and score, "…" for the fields later lessons read; Context Compaction's and
-  Prompt Caching's panels list a request part by part, each with its tokens, and Prompt Caching's says how the cache
-  read each part, `accent-pale` read from it and `warn-pale` the part that changed, its clock outlined in `warn`;
+  Prompt Caching's panels list a request part by part, each with its tokens, Context Compaction's on a phone each
+  part on its first line, cut at a word or a field with " …", all but the summary, which its frames read whole, so
+  its Context stands about as tall as the room and the page goes half as far between it and Session, and Prompt
+  Caching's says how the cache read each part, `accent-pale` read from it and `warn-pale` the part that changed, its
+  clock outlined in `warn`;
   Prompt Injection's Context marks the label Permissions adds in the accent from the moment it lands, and the page's
   order in `warn` while the model reads it; in Approval, Permissions and Sandbox setup.sh's lines stand on the
   accent band as sh runs them, the file a line writes outlined in `ok` where it landed in the project and in

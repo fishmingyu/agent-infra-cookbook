@@ -8161,11 +8161,23 @@ const count = (n) => n.toLocaleString("en-US");
 // A part's row: its head beside its lines, or over them on a phone, and its tokens at its right. A line longer than the
 // row goes on under its start, indented; a clock's time is marked, lit where the row is `is-changed`. Wide, a row
 // holds 60 characters beside its head and its tag, 52 beside a tag that says how the cache read it; on a phone, 34
-// under them.
+// under them. `trim` keeps a message to its first line, cut at a word or a field with " …" where it runs on, as
+// Context Compaction's phone rows are, the summary's aside (compactionScene).
 const JULY_CHARS = { wide: 60, said: 52, phone: 34 };
-const julyRow = (key, over, says = []) => {
+const firstLine = (text, width) => {
+  if (text.length <= width) return text;
+  let line = "";
+  for (const word of text.split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (next.length > width - 2) break;
+    line = next;
+  }
+  return `${line} …`;
+};
+const julyRow = (key, over, says = [], trim = false) => {
   const [head, lines, tokens] = JULY_PARTS[key];
-  const shown = lines.flatMap((text) => wrapText(text, JULY_CHARS[over ? "phone" : says.length ? "said" : "wide"]));
+  const width = JULY_CHARS[over ? "phone" : says.length ? "said" : "wide"];
+  const shown = trim ? [firstLine(lines.join(" "), width)] : lines.flatMap((text) => wrapText(text, width));
   const time = lines[0].match(/09:41:\d\d/)?.[0];
   return { html: textRow(head, shown, { over, tag: `${count(tokens)} tokens`, says,
     marks: time ? [[time, "is-clock"]] : [] }), height: messageHeight(shown.length, over) };
@@ -8191,7 +8203,7 @@ const COMPACTION_PHONE = { width: 336, over: true, guides: false,
   parts: { model: [22, 20, 132, 44], loop: [22, 110, 120, 44], context: [204, 110, 120, 44],
     session: [204, 210, 120, 56] },
   panels: { context: [12, 296, 312], session: [12, 16, 312] }, rows: { context: 168, session: 168 }, gauge: 292,
-  under: true };
+  under: true, trim: true };
 // The example's window, and its mark: compact_at=0.7 of 3,000 tokens.
 export const JULY_WINDOW = 3000;
 const JULY_MARK = 0.7 * JULY_WINDOW;
@@ -8244,7 +8256,11 @@ const compactionLanes = ({ model, loop, context, session }, panels, guides) => {
 const compactionScene = (layout) => {
   const { over, parts: overview } = layout;
   const before = [...JULY_REQUESTS.stable[3], "a2"], after = JULY_REQUESTS.compacted[0];
-  const rows = Object.fromEntries([...new Set([...before, ...after])].map((key) => [key, julyRow(key, over)]));
+  // On a phone a row keeps its first line, all but the summary's, which the frames about it read whole: whole, the
+  // rows would stand Context's panel half again as tall as the screen's room, the page swinging between its top and
+  // Session's foot, where the panel's subject is each part's tokens.
+  const rows = Object.fromEntries([...new Set([...before, ...after])].map((key) =>
+    [key, julyRow(key, over, [], Boolean(layout.trim) && key !== "summary")]));
   // Session's rows: a message's role and its tokens; the marker's what it keeps.
   const kept = Object.fromEntries(STORED.map((key) => [`e${key}`, key === "marker"
     ? textRow("compaction", ["summary, keep 4"], { kind: "is-stored" })
