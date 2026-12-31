@@ -1280,7 +1280,16 @@ test("on a phone a film's held foot carries a line for its hung track: the share
     `<button type="button" tabindex="-1" data-progress-stage="${i}" style="left:${share(i)};width:${share(1)}"></button>`);
   const line = `<div class="flow-progress" aria-hidden="true">${ticks.join("")}<i></i>${goes.join("")}</div>`;
   assert.ok(markup.includes(`<div class="figure-foot">${line}`));
-  assert.match(read("flow.mjs"), /if \(button\.hasAttribute\("data-progress-stage"\)\) \{\n {6}const to = Number\(button\.dataset\.progressStage\);\n {6}return timeline \? seek\(offsets\[to\]\) : enter\(to\);/);
+  // A stage goes only where the touch itself went down in its box: one the browser moves onto the nearest button, as a
+  // tap on the sentence under the line, goes nowhere. A keyboard's click, with no pointer, is not held back.
+  assert.match(read("flow.mjs"), /el\.addEventListener\("pointerdown", \(event\) => \{ pressed = event\.clientY; \}, \{ capture: true \}\);/);
+  assert.match(read("flow.mjs"), /if \(button\.hasAttribute\("data-progress-stage"\)\) \{\n {6}const \{ top, bottom \} = button\.getBoundingClientRect\(\);\n {6}if \(event\.detail && pressed !== null && \(pressed < top \|\| pressed > bottom\)\) return;\n {6}const to = Number\(button\.dataset\.progressStage\);\n {6}return timeline \? seek\(offsets\[to\]\) : enter\(to\);/);
+  // The track's names hang past a phone's foot, so the stage shown says its name beside the clock, on two lines at
+  // most.
+  const named = flowStages("compaction")[0].name;
+  assert.ok(markup.includes(`<span class="flow-stage-name" data-stage-name aria-hidden="true">${named}</span>`));
+  assert.match(read("flow.mjs"), /const named = el\.querySelector\("\[data-stage-name\]"\);\n {6}if \(named\) named\.textContent = stages\[stage\]\.name;/);
+  assert.match(read("tools-walkthrough.css"), /\.flow-stage-name \{ display: none; \}\n\.flow\[data-layout="phone"\] \.flow-stage-name \{\n {2}display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;/);
   const walkthrough = read("tools-walkthrough.css");
   assert.match(walkthrough, /@media \(max-width: 600px\) \{\n {2}\.flow\.is-tall > \.figure-foot > \.flow-progress \{\n {4}display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px;\n {4}background: var\(--line-strong\);/);
   // A tick stands at 3:1 or more, and a stage's button is 44px tall.
@@ -1361,6 +1370,19 @@ test("a film whose panels would wait empty stands the rows it shows later there 
   assert.deepEqual(flowComing("swarm", last, stages[last].frames - 1), {});
   // A film that does not ask for them has none.
   assert.deepEqual(flowComing("durable", 0, 0), {});
+  // Context Compaction outlines the rows request 4 adds to Context, which stand still until it compacts, and none of
+  // the rows after it, which move. On a phone its gauge stands under the request's last row and passes over the rows
+  // to come, so the row whose place it holds has no outline under it.
+  const context = (stage, frame, layout) => Object.keys(flowComing("compaction", stage, frame, { layout }))
+    .filter((key) => !key.startsWith("e"));
+  assert.deepEqual(context(0, 0, "wide"), ["c1", "t1", "a1", "u2", "c2", "t2", "a2"]);
+  assert.deepEqual(context(0, 0, "phone"), ["t1", "a1", "u2", "c2", "t2", "a2"]);
+  const [opening, next] = [0, 1].map((frame) => flowState("compaction", 0, frame, { layout: "phone" }));
+  assert.equal(opening.things.window.at[0], next.things.c1.at[0]);
+  assert.ok(Math.abs(opening.things.window.at[1] - next.things.c1.at[1]) < 10);
+  flowStages("compaction").slice(1).forEach(({ frames }, stage) => {
+    for (let frame = 0; frame < frames; frame++) assert.deepEqual(context(stage + 1, frame, "wide"), []);
+  });
   // The outline stands under the things, its words hidden and a message's role faint; it fades as its row comes in.
   const css = read("tools-walkthrough.css"), flow = read("flow.mjs");
   assert.match(css, /\.flow-coming \.flow-line \{ background: none; outline: 1px dashed var\(--line-strong\); outline-offset: -1px; \}/);

@@ -369,12 +369,13 @@ export function swarmResultsMarkup({ title, text, measure, scale, architectures,
   const share = (value, of) => `${Math.round(value / of * 1000) / 10}%`;
   const ticks = ticksFor(scale);
   // A bar is the mean the post prints and each dot one run it averages, in a strip beside the bar (`runColumns`); the
-  // mean stands over its own bar.
+  // mean stands over its own bar, `--lw` its characters, so a mean wider than its bar can end at the bar's edge.
   const and = items => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join("");
   const column = (value, runs, name, a, row) => {
     const at = runColumns(runs, scale);
     return `<div class="sx-col is-${a + 1}" style="--v:${
-    share(value, scale)};--row:${row}" role="img" aria-label="${name}: ${signed(value)} on average${
+    share(value, scale)};--row:${row};--lw:${signed(value).length}" role="img" aria-label="${name}: ${
+    signed(value)} on average${
     runs.length ? `, from runs of ${and(runs.map(signed))}` : ""}"><i class="sx-bar"></i>${runs.map((run, k) =>
     `<i class="sx-run" style="--r:${share(run, scale)};--k:${at[k]}"></i>`).join("")}<b
     aria-hidden="true">${signed(value)}</b></div>`;

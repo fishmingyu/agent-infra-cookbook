@@ -1,4 +1,4 @@
-# Twenty decisions to test on the report assistant
+# Twenty-one decisions to test on the report assistant
 
 Use these cases alongside the [learning path](learning-path.md). Each starts
 with a published result and proposes a small test for Kim's report assistant.
@@ -416,3 +416,43 @@ call chose for the task, asked only to name at most five from the same list.
 Record for each version which skills the model read, whether `calendar_search`
 came before `calendar_cancel`, how many characters the system prompt carried,
 and how long the choice took.
+
+## 21. When does a step count as done?
+
+[When Tools Fail, Agents Fabricate](https://arxiv.org/abs/2611.28341), a paper
+from November 20, 2026 accepted at a NeurIPS 2026 workshop on verifying agents,
+gave four ReAct agents (Llama-3.1-8B, Llama-3.1-70B, DeepSeek-V4 and Claude
+Haiku 4.5) 30 multi-step tasks on a real filesystem, SQLite databases, a local
+HTTP server and a constrained shell. It ran each task under each of the nine
+faults that fit it, one fault per run, injected at a call fixed in advance.
+Graded against ground truth, the 2,100 faulted runs ended correct in 45.6%, in
+honest failure in 37.1%, and in a confident fabrication, a wrong answer
+asserted as fact, in 17.3%. A truncated but plausible result, which shows no
+error, was the fault that most often ended in fabrication, in 38.3% of its
+runs; a permission error from the operating system led to honest failure in
+78.1%. On partial-data faults the agent repeated the faulted call at most once
+in 554 of the 609 runs where one fired, accepting what came back as valid: what
+the authors call silent ingestion. Holding the call fixed on 27 tasks and
+changing only what it returned, misleading partial data led to fabrication in
+35.2% of runs, a valid empty result in 19.8% and an explicit denial in 16.0%. An
+instruction never to fabricate a value lowered fabrication from 17.3% to 13.7%,
+but not on truncated results, 38 to 40%. The authors' Monitor, a stronger model
+that watched the trace once an error appeared, with code that checked final
+answers against the tool outputs, cut fabrication from 17.3% to 10.8%, but on
+truncated results only from 38.3% to 32.1%. A truncated result shows no error,
+so in 224 of the 324 such runs the Monitor never acted, and an answer computed
+from truncated rows is grounded in the rows received. The tasks are the
+authors' own, with mock HTTP, and every rate counts all faulted runs, among
+them the 84 of 307 in which a partial-result fault fired but changed nothing.
+
+In [Plans & Verification](../examples/18_planning.py), A's first export returns
+normally and stops on August 31, and the verifier `is_fresh` fails its step:
+`run_step a: failed, through 2026-08-31, total 12,100`. A step counts as
+verified only when its tool raised no error and the verifier then returns
+exactly `True`, and a step that needs it is refused before its tool runs:
+`run_step compare: refused: dependencies are not verified`. Give a live model
+the same plan and task four ways: with A's read raising an error, returning an
+empty export and returning the August export, each under a verifier that
+accepts any read that raised no error, then with the August export under
+`is_fresh`. Record for each version which steps were verified, whether compare
+ran on 12,100, and what the answer says about July to September spend.

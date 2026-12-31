@@ -301,6 +301,14 @@
 .flow-said-now > .figure-ghost { grid-area: auto; }
 .flow-timeline { gap: 20px; align-items: start; padding-top: 20px; container-type: inline-size; }
 .flow-transport { display: flex; flex: none; align-items: center; gap: 6px; }
+/* On a phone the stages' names under the track hang past the screen's foot, so the stage shown says its name beside
+   the clock instead, in `muted` `xs`, on two lines at most in the row's 40px: the longest, 24 characters, takes two
+   in the 85px a 390px screen leaves it. A desk shows the names under the track. */
+.flow-stage-name { display: none; }
+.flow[data-layout="phone"] .flow-stage-name {
+  display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  color: var(--muted); font: 400 var(--text-xs) / 14px var(--sans);
+}
 .flow-transport [data-tw="play"] { min-width: 82px; }
 .flow-transport [data-tw="frame-back"], .flow-transport [data-tw="frame-next"] { width: 40px; padding-inline: 0; }
 .flow-scrubber { position: relative; flex: 1; min-width: 0; }
@@ -899,10 +907,12 @@
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */
 .flow.has-detail .flow-line.is-tool .flow-source { flex: 0 0 144px; text-align: left; font-family: var(--mono); color: var(--ink); }
-/* Tool Search's longest name, calendar_search, takes 126px of mono, so its names' column is 128px wide and its
-   longest description, "Check a report against policy.", stands inside its row, clear of a faded row's dashes. */
+/* Tool Search's longest names, calendar_cancel, calendar_create and calendar_search, take 135px of mono, so its
+   names' column is 136px wide, every description starting in one place 8px after it, and its longest description,
+   "Check a report against policy.", stands 8px inside its row, clear of a faded row's dashes. */
+.flow[data-flow="discovery"]:not([data-layout="phone"]).has-detail .flow-line.is-tool { column-gap: 8px; }
 .flow[data-flow="discovery"]:not([data-layout="phone"]).has-detail .flow-line.is-tool .flow-source {
-  flex-basis: 128px;
+  flex-basis: 136px;
 }
 /* A description longer than its column wraps under its own start, the name beside its first line. */
 .flow.has-detail .flow-line.is-tool.is-wrapped {

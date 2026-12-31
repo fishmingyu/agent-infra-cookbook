@@ -7,7 +7,7 @@ import { checkpointAnswers } from "../book/learn/checkpoint-answers.mjs";
 import { lessonMarkdown } from "../book/learn/code-card.mjs";
 import { checkpointLesson, searchFields, searchLessons } from "../book/learn/learning-path.mjs";
 import { chart, mountResearch, researchCase, stageCases, ticksFor } from "../book/learn/research.mjs";
-import { studies, studyChange, studyFor, studyGroups } from "../book/learn/studies.mjs";
+import { studies, studyChange, studyFor, studyGroups, studyValue } from "../book/learn/studies.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { groups, lessons, introduction } = JSON.parse(read("book/learn/curriculum.json"));
@@ -378,7 +378,7 @@ test("the injection case quotes CIPR's rates with their intervals and the run of
   const drawn = chart(study);
   assert.ok(drawn.includes('<i style="width:45.5%"></i><em style="left:41.1%;width:8.9%"></em>'));
   assert.ok(drawn.includes('<i style="width:8.6%"></i><em style="left:6.4%;width:5.1%"></em>'));
-  assert.ok(drawn.includes('45.5%<span class="sr-only">, 95% confidence interval 41.1% to 50%</span></strong>'));
+  assert.ok(drawn.includes('45.5%<span class="sr-only">, 95% confidence interval 41.1% to 50.0%</span></strong>'));
   assert.ok(drawn.includes('<p class="study-interval"><i aria-hidden="true"></i>95% confidence interval</p>'));
   for (const other of studies.filter(s => s !== study)) assert.doesNotMatch(chart(other), /<em |study-interval/, other.lesson);
   // Its model's name stays on one line in the caption, as every hyphened model name does.
@@ -389,7 +389,7 @@ test("the injection case quotes CIPR's rates with their intervals and the run of
   assert.match(css, /\.study-bar em, \.study-interval i \{\n {2}position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var\(--ink\);\n {2}box-shadow: 0 0 0 1px var\(--band\);/);
   assert.match(css, /\[data-reveal="wait"\] :is\(\.study-sample > :is\(strong, small\), \.study-bar em,/);
   const copied = lessonMarkdown(pages.find(page => page.id === "injection"));
-  assert.match(copied, /\n- Run the tests · 45\.5% \(95% confidence interval: 41\.1% to 50%\)\n/);
+  assert.match(copied, /\n- Run the tests · 45\.5% \(95% confidence interval: 41\.1% to 50\.0%\)\n/);
   // The working choice quotes examples/23_capabilities.py on the hotel's page: the rule refuses curl and passes the
   // same upload worded as sh -c; without a sandbox Ada is asked and says no, and in one curl finds no host.
   const run = (...flags) => {
@@ -640,4 +640,59 @@ test("the skills case quotes Lost in Implicit Routing and the listing the lesson
   assert.match(printed, /\nread_skill calendar: 60 lines; its first instruction: Search for the event before you/);
   assert.match(printed, /\nNever read: expenses, travel\n/);
   assert.ok(works.why.includes("the model reads calendar, 60 lines, and never expenses or travel"));
+});
+
+test("the planning case quotes When Tools Fail, Agents Fabricate and the refusal the lesson's example prints", () => {
+  // arXiv 2611.28341v1, Table 6: runs graded fabricated, a wrong answer asserted as fact, when the same injected call
+  // returned an explicit denial (16.0%), a valid empty result (19.8%) or misleading partial data (35.2%), on 27
+  // data-target tasks with four models and three seeds, the finding last; Table 4's partial_success, a truncated
+  // payload that shows no error, 38.3% fabricated, and permission_denied, 78.1% honest failure; section 6.3's 554 of
+  // 609 runs on partial-data faults that repeated the faulted call at most once; section 6.5's 38.3% to 32.1% on
+  // partial_success under the full Monitor; section 5's 20-step budget.
+  const study = studyFor("planning");
+  assert.deepEqual(study.rows, [["An explicit denial", 16.0], ["A valid empty result", 19.8],
+    ["Misleading partial data", 35.2]]);
+  assert.ok(study.finding.includes("30 multi-step tasks")
+    && study.finding.includes("38.3% of runs ended in a wrong answer stated as fact"));
+  assert.ok(study.finding.includes("honest failure in 78.1%")
+    && study.finding.includes("35.2% of runs and an explicit denial in 16.0%"));
+  assert.ok(study.limit.includes("20-step budget") && study.limit.includes("only from 38.3% to 32.1%"));
+  assert.ok(study.choices[0].why.includes("truncated results raised no error either: 38.3% of those runs ended in")
+    && study.choices[0].why.includes("554 of 609 runs"));
+  // The chart and the copied lesson keep the decimals the paper prints: 16.0, not 16.
+  assert.match(lessonMarkdown(pages.find(page => page.id === "planning")),
+    /\n- An explicit denial · 16\.0%\n- A valid empty result · 19\.8%\n- Misleading partial data · 35\.2%\n/);
+  assert.deepEqual([studyValue(study, 16), studyValue(study, 25, true)], ["16.0%", "25%"]);
+  // The working choice rests on the Plan's rule: a step is verified only when its tool raised no error and the
+  // application's verifier returns exactly True, and a step whose needs are not all verified is refused before its
+  // tool runs. The example's verifier passes a read only when its export runs through the quarter's last day.
+  const plan = read("agent/ext/long_running/planning.py");
+  assert.ok(plan.includes("usable = execution.failed is False and not execution.truncated"));
+  assert.ok(plan.includes("verified = usable and self.verify(step, deepcopy(message)) is True"));
+  assert.ok(plan.includes('raise ValueError("dependencies are not verified")'));
+  assert.ok(read("examples/18_planning.py").includes(
+    'return result["agree"] if step.tool == "compare" else result["through"] == QUARTER_END'));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("is_fresh fails it") && works.why.includes("16.0% of runs, against 35.2%"));
+  // The case is on the long-running stage's checkpoint lesson: it asks when a read counts as done, and leaves to the
+  // checkpoint which work to keep and what A's second read finds.
+  assert.equal(checkpointLesson(lessons, "long-running").id, "planning");
+  assert.doesNotMatch(JSON.stringify(study), /18,240|revis|refresh|B stays/);
+  assert.match(read("docs/research-cases.md"),
+    /## 21\. When does a step count as done\?[\s\S]*`run_step compare: refused: dependencies are not verified`/);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.18_planning"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // A's first export returns normally and stops on August 31: its step fails the check, and the model's call to
+  // compare is refused before the comparison runs.
+  assert.match(printed, /^run_step a: failed, through 2026-08-31, total 12,100\n/);
+  assert.match(printed, /\nrun_step compare: refused: dependencies are not verified\n/);
+  assert.ok(study.question.includes("total 12,100, through August 31"));
+  assert.ok(works.why.includes(
+    "A’s read raised no error, failed is_fresh, and the model’s run_step compare was refused"));
 });
