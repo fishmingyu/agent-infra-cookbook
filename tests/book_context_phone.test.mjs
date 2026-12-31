@@ -113,15 +113,21 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
     assert.ok(overview.every(({ box: [x, , w] }) => x >= 0 && x + w <= width), id);
     assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
     // A row holds what it holds on a desktop, folded at 34 characters, a line it continues indented: the same
-    // characters, only its spaces moved.
+    // characters, only its spaces moved. Context Compaction's rows keep their first line, cut at a word or a field
+    // with " …" where the message runs on, all but the summary, which the frames about it read whole.
     const [desk, small] = [rows(id), rows(id, phone)];
     assert.deepEqual(Object.keys(small), Object.keys(desk), id);
     const heights = {};
     for (const [key, row] of Object.entries(small)) {
-      assert.equal(plain(row), plain(desk[key]), `${id} ${key}`);
-      for (const line of lines(row)) assert.ok(line.length <= 34, `${id} ${key}: ${line}`);
-      // A line that goes on from the one before is indented; any other starts a line of the wide row.
-      for (const line of lines(row).filter((each) => !each.startsWith("  ")))
+      const said = lines(row), cut = id === "compaction" && key !== "summary" && plain(row) !== plain(desk[key]);
+      if (cut) {
+        assert.ok(said.length === 1 && said[0].endsWith(" …"), `${id} ${key}: ${said}`);
+        assert.ok(plain(lines(desk[key]).join("")).startsWith(plain(said[0].slice(0, -2))), `${id} ${key}`);
+      } else assert.equal(plain(row), plain(desk[key]), `${id} ${key}`);
+      for (const line of said) assert.ok(line.length <= 34, `${id} ${key}: ${line}`);
+      // A line that goes on from the one before is indented; any other starts a line of the wide row, a cut one up to
+      // its " …".
+      for (const line of said.filter((each) => !each.startsWith("  ")).map((each) => cut ? each.slice(0, -2) : each))
         assert.ok(lines(desk[key]).some((wide) => wide.startsWith(line)), `${id} ${key}: ${line}`);
       heights[key] = heightOf(row);
     }

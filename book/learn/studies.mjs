@@ -653,6 +653,47 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "skills",
+    title: "Which skills should every request list?",
+    source: "Lost in Implicit Routing",
+    paper: "Lost in Implicit Routing: How LLM Agents Fail to Load Relevant Skills at Scale",
+    url: "https://arxiv.org/abs/2610.18522",
+    date: "Oct 13, 2026",
+    measure: "Runs that read no skill at all · 82 SkillsBench tasks, three models, three runs each",
+    rows: [["No others listed", 9.3], ["1,000 others listed", 51.6], ["Up to five chosen", 9.8]],
+    finding: "The authors kept 82 SkillsBench tasks and the skills each one needs, and added unrelated skills beside "
+      + "them, each listed by its name, description and location. With 1,000 added, runs that read no skill rose from "
+      + "9.3% to 51.6%, and three models read 27.4% of the skills their tasks needed, down from 73.6%. A step that "
+      + "only chose up to five skills before the run held the runs that read none to 9.8%.",
+    limit: "Three open-weight models ran the main study; on 37 of the tasks, Claude Opus 4.6’s share of needed skills "
+      + "read fell from 81.3% to 30.9%. A choice made before the run can leave out a skill needed later, and took a "
+      + "median of 19 seconds with 1,000 added. A preprint, version 1, with no venue yet.",
+    question: "The report assistant lists three skills, one line each, and reads the calendar skill before it cancels "
+      + "Thursday’s design review. Kim’s team installs 1,000 more skills. Which should its requests list?",
+    choices: [
+      {
+        action: "All 1,003: the model picks what it needs",
+        path: ["All 1,003 listed", "It starts the task", "No skill is read"],
+        result: "The calendar skill goes unread",
+        why: "The model chooses from the list while it does the task. In Lost in Implicit Routing, with each task’s "
+          + "skills listed among 1,000 others, three models read 27.4% of the skills their tasks needed. Asked only to "
+          + "choose from the same list, the same models picked 73.9% of them: the skills stayed recognizable, and were "
+          + "lost once choosing was part of the work.",
+      },
+      {
+        action: "A few, chosen for the task before the run",
+        path: ["A step chooses a few", "Only those listed", "read_skill calendar"],
+        result: "The skill is read before the cancel",
+        why: "The Catalog lists every skill it is given, one line each, so the application decides what a request "
+          + "lists: the example gives it three, and the model reads calendar, 60 lines, and never expenses or travel. "
+          + "In the study, a step that chose up to five skills from the same library before the run raised the share "
+          + "of needed skills read from 27.4% to 62.0% and held the runs that read none to 9.8%, though a choice made "
+          + "first can leave one out.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);

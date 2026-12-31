@@ -603,3 +603,41 @@ test("the MCP case quotes When Neither Side Confirms and the ask the lesson's ex
   assert.match(printed, /\nasked to approve: \['mcp__example__shout'\]\n/);
   assert.ok(works.why.includes("shout, which its server leaves unmarked, asks first, and word_count runs unasked"));
 });
+
+test("the skills case quotes Lost in Implicit Routing and the listing the lesson's example prints", () => {
+  // arXiv 2610.18522v1, Table 19: runs that read no skill on the 82 adopted SkillsBench tasks, three open-weight models
+  // three times each, with no irrelevant skills (9.3%), with 1,000 listed under implicit routing (51.6%) and with 1,000
+  // after an LLM preselected at most five (9.8%), the finding last; the abstract's loaded-skill recall, 73.6% to 27.4%,
+  // and the 73.9% an LLM selects from the same library; Table 18's 62.0% after preselection; Table 22's Claude Opus 4.6
+  // on the 37-task subset, 81.3% to 30.9%; Table 31's median of 19 seconds for LLM preselection at 1,000.
+  const study = studyFor("skills");
+  assert.deepEqual(study.rows, [["No others listed", 9.3], ["1,000 others listed", 51.6], ["Up to five chosen", 9.8]]);
+  assert.ok(study.finding.includes("82 SkillsBench tasks") && study.finding.includes("from 9.3% to 51.6%"));
+  assert.ok(study.finding.includes("27.4% of the skills their tasks needed, down from 73.6%"));
+  assert.ok(study.finding.includes("held the runs that read none to 9.8%"));
+  assert.ok(study.limit.includes("from 81.3% to 30.9%") && study.limit.includes("a median of 19 seconds"));
+  assert.ok(study.choices[0].why.includes("read 27.4%") && study.choices[0].why.includes("picked 73.9% of them"));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "skills")), /\n- Up to five chosen · 9\.8%\n/);
+  // The working choice rests on the Catalog's listing: every request lists each skill the catalog was given, one line
+  // each, and the runtime routes no skill itself, so which skills a request lists is the application's choice.
+  assert.ok(read("agent/ext/scale/skills.py").includes(
+    '"\\n".join(f"- {s.name}: {s.description}" for s in self.skills.values())'));
+  assert.ok(read("docs/reference/skills.md").includes("No script execution, automatic skill routing"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("read_skill calendar") && works.why.includes("from 27.4% to 62.0%"));
+  assert.match(read("docs/research-cases.md"),
+    /## 20\. Which skills should every request list\?[\s\S]*`read_skill calendar: 60 lines`, then `Never read/);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.17_skills"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // The example lists its three skills, one line each, and the model reads only calendar, the one its task needs.
+  assert.match(printed, /\n {2}- calendar: Manage calendar events\.\n {2}- expenses: File an expense report\.\n/);
+  assert.match(printed, /\nread_skill calendar: 60 lines; its first instruction: Search for the event before you/);
+  assert.match(printed, /\nNever read: expenses, travel\n/);
+  assert.ok(works.why.includes("the model reads calendar, 60 lines, and never expenses or travel"));
+});

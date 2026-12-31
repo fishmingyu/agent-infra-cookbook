@@ -80,15 +80,30 @@ const distance = ([x1, y1], [x2, y2]) => Math.hypot(x2 - x1, y2 - y1);
 const laneLength = lane => { const [[x1, y1], [x2, y2]] = lineEnds(lane); return Math.abs(x2 - x1) + Math.abs(y2 - y1); };
 // When a line that draws over `duration` reaches a share of its length, along the flight's easing.
 const [EX1, EY1, EX2, EY2] = MOTION.flightEase.match(/[\d.]+/g).map(Number);
-const reaches = (share, duration) => {
-  const curve = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+const curve = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+// Where along the easing's curve, from 0 to 1, the line has drawn `share` of its length.
+const reachedAt = share => {
   let [low, high] = [0, 1];
   for (let step = 0; step < 24; step++) {
     const mid = (low + high) / 2;
     if (curve(mid, EY1, EY2) < share) low = mid; else high = mid;
   }
-  return Math.round(duration * curve((low + high) / 2, EX1, EX2));
+  return (low + high) / 2;
 };
+export const reaches = (share, duration) => Math.round(duration * curve(reachedAt(share), EX1, EX2));
+// The rest of the flight's easing once a line has drawn `share` of its length, as a timing function of its own: the
+// curve's tail past that point, split off by de Casteljau and scaled to run from 0 to 1, so a line drawn from there
+// on it moves as it would have moved had it drawn from its start (enterPlan).
+export function tailEase(share) {
+  const s = reachedAt(share), mix = (a, b) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+  const [p1, p2, p3] = [[EX1, EY1], [EX2, EY2], [1, 1]];
+  const [a, b, c] = [mix([0, 0], p1), mix(p1, p2), mix(p2, p3)];
+  const [ab, bc] = [mix(a, b), mix(b, c)], at = mix(ab, bc);
+  const scaled = ([x, y]) => [(x - at[0]) / (1 - at[0]), (y - at[1]) / (1 - at[1])];
+  const [[x1, y1], [x2, y2]] = [scaled(bc), scaled(c)];
+  const clamp = x => Math.max(0, Math.min(1, x));
+  return `cubic-bezier(${[clamp(x1), y1, clamp(x2), y2].map(v => Math.round(v * 1e4) / 1e4).join(", ")})`;
+}
 
 // When each change from `before` to `after` moves, in ms from the start. `boxes` are the scene's parts, each
 // `{ id, box }`; `lanes` its lines, each `{ id, from, to, y | x }` or `{ id, d }`; `mirrors` names, for a detail
@@ -273,7 +288,10 @@ export function deferPlan(plan, wait) {
 export const UNSEEN = 400;
 export function hastenPlan(plan, until, within = UNSEEN) {
   if (until <= within) return plan;
-  const at = t => (t <= until ? t * within / until : t - until + within);
+  return retime(plan, t => (t <= until ? t * within / until : t - until + within));
+}
+// A plan with each of its times moved by `at`, a flight's or a line's duration with its ends.
+function retime(plan, at) {
   const timed = item => {
     const next = { ...item };
     for (const key of ["depart", "land", "moment"]) if (key in item) next[key] = at(item[key]);
@@ -284,6 +302,17 @@ export function hastenPlan(plan, until, within = UNSEEN) {
     .map(([key, value]) => [key, move(value)]));
   return { ...plan, things: each(plan.things, timed), parts: each(plan.parts, at), moves: each(plan.moves, timed),
     lanes: each(plan.lanes, timed), metrics: at(plan.metrics), end: at(plan.end) };
+}
+// A frame whose first line comes into the room partway along, as a phone's line from a panel above the header down to
+// the panel the page stands on, draws it from there (flow.mjs followRows): the line starts at `share` of its length
+// on the rest of its easing (tailEase), and every time after it sets off comes as much sooner as its tip took to get
+// that far, so what the reader watches draws as it would have, without the wait for the part the page does not show.
+export function enterPlan(plan, { lane: id, share }) {
+  const line = plan.lanes[id], duration = line.duration ?? MOTION.travel, cut = reaches(share, duration);
+  if (cut <= 0) return plan;
+  const next = retime(plan, t => (t <= line.depart ? t : Math.max(line.depart, t - cut)));
+  next.lanes[id] = { ...next.lanes[id], depart: line.depart, duration: duration - cut, start: share };
+  return next;
 }
 
 // The spans a follow keeps in view, each the stage's x from `from` to `to`, `at` the moment it acts and `head` the
@@ -1101,7 +1130,14 @@ export function mountFlowMotion(root) {
     packets.forEach((node, index) => {
       const was = snapshot.packets[index], now = shown(node), lane = plan.lanes[node.dataset.flowPacket];
       if (!was && now) {
-        if (lane?.draw) {
+        if (lane?.draw && lane.start) {
+          // A line drawn from where it comes into the room (enterPlan) stays undrawn until it sets off, then starts
+          // at the share the page does not show, so the part it skips never shows drawn as the page glides.
+          const duration = lane.duration ?? MOTION.travel, off = lane.depart / (lane.depart + duration);
+          animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 0, offset: off },
+            { "--flow-progress": lane.start, offset: off, easing: tailEase(lane.start) }, { "--flow-progress": 1 }],
+          lane.depart + duration, { easing: "linear" });
+        } else if (lane?.draw) {
           animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 1 }], lane.duration ?? MOTION.travel,
             { delay: lane.depart, easing: MOTION.flightEase });
         } else fadeIn(node, wait);

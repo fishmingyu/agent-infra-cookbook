@@ -1260,8 +1260,9 @@ test("on a phone the view glides to what sets off far away, and the frame waits 
   const motion = read("flow-motion.mjs");
   assert.match(motion, /const wait = plan\.wait \?\? 0;/);
   assert.match(motion, /crossfade\(caption, snapshot\.caption, wait, \{ apart: true \}\);/);
-  // The plan held back is the frame's own, or that plan with its unseen lines hastened (hastenPlan).
-  assert.match(read("flow.mjs"), /const final = deferPlan\(rows\.hasten \? hastenPlan\(own, rows\.hasten\) : own, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
+  // The plan held back is the frame's own, or that plan with its unseen lines hastened (hastenPlan) or its first
+  // line drawn from where the room shows it (enterPlan).
+  assert.match(read("flow.mjs"), /const paced = rows\.hasten \? hastenPlan\(own, rows\.hasten\) : rows\.enter \? enterPlan\(own, rows\.enter\) : own;\n {4}const final = deferPlan\(paced, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
   // The glide eases from where the view stands to where the pill sets off, on the travel easing, a little each frame,
   // and only then goes with the pill; it keeps its time on the figure, so Pause holds it.
   assert.ok(Math.abs(eased(MOTION.travelEase, 0)) < 1e-6 && Math.abs(eased(MOTION.travelEase, 1) - 1) < 1e-6);

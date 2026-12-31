@@ -177,6 +177,9 @@
   position: absolute; top: -16px; z-index: 2; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+/* Where no tally stands under the line, the sentence does: a stage's button reaches 20px over the faded edge and 4px
+   into the foot, 24px in all, so a tap on the sentence is never taken for one on the line. */
+.flow:not(:has(.flow-tally)) > .figure-foot > .flow-progress > button { top: -20px; height: 24px; }
 /* The step's sentence is the figure's voice, what it says the step did: it reads as running text does, and a rule in the
    accent at its left marks it as the line to read, so it never passes for a label under the stage. */
 .flow-step-said { min-width: 0; padding-left: 12px; border-left: 3px solid var(--accent); }
@@ -232,6 +235,8 @@
 /* A session's id, standing at the last message the session holds; and a message no session points past. */
 .flow-pill.is-pointer { border-color: var(--accent); background: var(--surface); color: var(--accent-ink); }
 .flow-thing.is-shown.is-faint { opacity: var(--faded); }
+/* A faded row is dashed in faint as a part a stage does without is, so the fade is never its only mark. */
+.flow-thing.is-shown.is-faint .flow-line { outline: 1.5px dashed var(--faint); outline-offset: -1.5px; }
 /* A row a call names before it is a record, as the items run_swarm is about to take, stands faint by its name alone:
    the state its record will say is not said yet. */
 .flow-thing.is-named .flow-face .flow-said-lines { visibility: hidden; }
@@ -894,6 +899,11 @@
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */
 .flow.has-detail .flow-line.is-tool .flow-source { flex: 0 0 144px; text-align: left; font-family: var(--mono); color: var(--ink); }
+/* Tool Search's longest name, calendar_search, takes 126px of mono, so its names' column is 128px wide and its
+   longest description, "Check a report against policy.", stands inside its row, clear of a faded row's dashes. */
+.flow[data-flow="discovery"]:not([data-layout="phone"]).has-detail .flow-line.is-tool .flow-source {
+  flex-basis: 128px;
+}
 /* A description longer than its column wraps under its own start, the name beside its first line. */
 .flow.has-detail .flow-line.is-tool.is-wrapped {
   height: auto; align-items: start; white-space: normal; line-height: 18px;

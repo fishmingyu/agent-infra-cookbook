@@ -182,7 +182,7 @@ test("a control on the soft fill changes under the pointer as plainly in dark as
     /\.flow-transport :is\(\[data-tw="frame-back"\], \[data-tw="frame-next"\]\):hover:not\(:disabled\) \{\n {2}background: var\(--stage-hover\);/);
 });
 
-test("a thing a figure fades keeps each word at 3:1 or more on its ground, in both themes", () => {
+test("a thing a figure fades keeps each word at 4:1 or more on its ground in both themes, a faded row dashed", () => {
   const faded = Number(sheet.match(/\n {2}--faded: (0\.\d+);/)[1]);
   // Every fade of a thing that holds words takes the one strength: a tool never sent, a part a stage does without, a
   // row's words once it expired or was left out, a role chip in a row still to come, and a spot a lead-in passes by.
@@ -194,6 +194,8 @@ test("a thing a figure fades keeps each word at 3:1 or more on its ground, in bo
     assert.ok(at >= 0, selector);
     assert.match(read(file).slice(at, read(file).indexOf("}", at)), /opacity: var\(--faded\);/, selector);
   }
+  // A faded row is dashed as well, so the fade is never its only mark.
+  assert.ok(read("tools-walkthrough.css").includes(".flow-thing.is-shown.is-faint .flow-line { outline: 1.5px dashed var(--faint); outline-offset: -1.5px; }"));
   const chip = read("player.css").match(/\n\.player-chip \{([^}]*)\}/)[1];
   const word = Number(chip.match(/color: color-mix\(in srgb, var\(--actor\) (\d+)%, var\(--ink\)\);/)[1]) / 100;
   const tint = Number(chip.match(/background: color-mix\(in srgb, var\(--actor\) (\d+)%, transparent\);/)[1]) / 100;
@@ -203,12 +205,12 @@ test("a thing a figure fades keeps each word at 3:1 or more on its ground, in bo
     // A faded thing stands on the card: its words in `ink`, `muted` or `faint`, and a role chip, whole, faded with it.
     for (const color of ["ink", "muted", "faint"]) {
       const ratio = contrast(over(set[color], set.surface, faded), set.surface);
-      assert.ok(ratio >= 3, `${theme}: ${color} faded is ${ratio.toFixed(2)}`);
+      assert.ok(ratio >= 4, `${theme}: ${color} faded is ${ratio.toFixed(2)}`);
     }
     for (const actor of ["you", "model", "tool", "session", "runtime", "error"]) {
       const color = set[`actor-${actor}`], ground = over(color, set.surface, tint);
       const ratio = contrast(over(over(color, set.ink, word), set.surface, faded), over(ground, set.surface, faded));
-      assert.ok(ratio >= 3, `${theme}: a faded ${actor} chip is ${ratio.toFixed(2)}`);
+      assert.ok(ratio >= 4, `${theme}: a faded ${actor} chip is ${ratio.toFixed(2)}`);
     }
   }
 });
