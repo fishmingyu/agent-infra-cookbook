@@ -611,6 +611,48 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "mcp",
+    title: "Who should ask before a server’s tool deletes?",
+    source: "When Neither Side Confirms",
+    paper: "When Neither Side Confirms: Destructive Tool Approval Across MCP Servers and Hosts",
+    url: "https://arxiv.org/abs/2611.02527",
+    date: "Nov 2, 2026",
+    measure: "Pairs of a destructive tool and one of 25 applications that run it with no approval, by host default",
+    rows: [["As the hosts ship", 60.7], ["Servers’ forms shown", 56.7], ["Ask unless marked safe", 5.4]],
+    finding: "The authors read the code of 1,000 repositories from the official MCP registry and of 41 open-source "
+      + "hosts and SDKs. An estimated 90% of destructive tools have no confirmation of their own, and 16 of the 25 "
+      + "applications have no approval step by default. Paired with those 25, destructive tools run with no approval "
+      + "in 60.7% of the pairs: 56.7% if every host showed the forms a server sends to ask the person, and 5.4% if "
+      + "hosts asked unless a tool is marked read-only or non-destructive.",
+    limit: "The shares count pairs, not users or calls, of the destructive tools a rule-based scan flagged: with those "
+      + "it missed, asking unless a tool is marked safe leaves at least 10.6% unapproved across all 41 hosts. It also "
+      + "asks in 82.6% of the applications’ pairs whose flagged tool is not destructive, against 32.5%. A preprint, "
+      + "version 1, with no venue yet.",
+    question: "The report assistant connects an expense server whose delete_receipt tool removes a receipt for good. "
+      + "Kim wants a say before each removal. Which side should ask her?",
+    choices: [
+      {
+        action: "The server: it knows which of its tools delete",
+        path: ["delete_receipt 42", "The server runs it", "Receipt 42 is gone"],
+        result: "Nobody asks Kim",
+        why: "A server asks only where its author wrote the question in. In the study, an estimated 90% of destructive "
+          + "tools had no confirmation of their own, and 130 of the 168 that asked through a form by default still ran "
+          + "when the host could not show it. Even if every host showed those forms, 56.7% of pairs would run "
+          + "unapproved.",
+      },
+      {
+        action: "The client: it asks unless a tool is marked read-only",
+        path: ["delete_receipt 42", "Not marked read-only", "Kim is asked first"],
+        result: "Kim decides before it runs",
+        why: "The MCP Client asks before every call unless a trusted server marks the tool read-only and not "
+          + "destructive: in the example, shout, which its server leaves unmarked, asks first, and word_count runs "
+          + "unasked. In the study, asking unless a tool was marked read-only or non-destructive would cut the pairs "
+          + "that run unapproved from 60.7% to 5.4%, those left being destructive tools marked safe.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);

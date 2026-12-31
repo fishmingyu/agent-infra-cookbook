@@ -563,3 +563,43 @@ test("the memory case quotes MemSecBench's repair and the forget the lesson's ex
   assert.match(printed, /\nyou: Forget fact 1\.\n/);
   assert.match(printed, /"forgotten": \{\s*"default": \[\s*1\s*\]\s*\}/);
 });
+
+test("the MCP case quotes When Neither Side Confirms and the ask the lesson's example makes first", () => {
+  // arXiv 2611.02527v1, Table 5, the 25 applications: pairs of a sampled destructive tool and a host that run it with
+  // no enforced approval, as observed (60.7%), if every host relayed elicitation (56.7%), and if every host prompted
+  // unless a tool is annotated read-only or non-destructive (5.4%), the finding last; the abstract's 1,000
+  // repositories, 41 hosts, 90% and 16 of 25 applications; section 3's 130 of the 168 tools that elicit by default and
+  // still run when the host cannot relay the question; Table 5's 32.5% and 82.6% of pairs asked whose flagged tool is
+  // not destructive, and its 10.6% or more across all 41 hosts once the tools the extractor did not flag are added.
+  const study = studyFor("mcp");
+  assert.deepEqual(study.rows, [["As the hosts ship", 60.7], ["Servers’ forms shown", 56.7],
+    ["Ask unless marked safe", 5.4]]);
+  assert.ok(study.finding.includes("1,000 repositories") && study.finding.includes("41 open-source hosts"));
+  assert.ok(study.finding.includes("An estimated 90%") && study.finding.includes("16 of the 25 applications"));
+  assert.ok(study.limit.includes("at least 10.6% unapproved across all 41 hosts"));
+  assert.ok(study.limit.includes("82.6% of the applications’ pairs") && study.limit.includes("against 32.5%"));
+  assert.ok(study.choices[0].why.includes("130 of the 168") && study.choices[0].why.includes("56.7% of pairs"));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "mcp")), /\n- Ask unless marked safe · 5\.4%\n/);
+  // The working choice rests on the MCP Client's rule: a tool's annotations decide only for a trusted server, and only
+  // a tool marked read-only and not destructive runs without asking.
+  const server = read("agent/mcp/server.py");
+  assert.ok(server.includes(
+    'read_only = hints.get("readOnlyHint") is True and hints.get("destructiveHint") is not True'));
+  assert.ok(server.includes("not (self.trusted and read_only)"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("Not marked read-only") && works.why.includes("from 60.7% to 5.4%"));
+  assert.match(read("docs/research-cases.md"),
+    /## 19\. Who should ask before a server's tool deletes\?[\s\S]*`asked to approve: \['mcp__example__shout'\]`/);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.11_mcp"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // The example's server marks word_count read-only and leaves shout unmarked, so only shout asks first.
+  assert.match(printed, /\ntool: mcp__example__word_count\ntool: mcp__example__shout {2}\(asks first\)\n/);
+  assert.match(printed, /\nasked to approve: \['mcp__example__shout'\]\n/);
+  assert.ok(works.why.includes("shout, which its server leaves unmarked, asks first, and word_count runs unasked"));
+});
