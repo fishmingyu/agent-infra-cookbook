@@ -1706,6 +1706,8 @@ const steeringScene = (layout) => {
   return {
     title: "Two Inputs Typed While the Expense Sources Are Read",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2200,
     size: [layout.width, lowest],
@@ -4709,6 +4711,8 @@ const optimizeScene = (layout) => {
   return {
     title: "A Rule Kept, a Memorized Answer Rejected",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: [phone ? 336 : 1040, Math.max(...[heldBox, reflectBox, lineageBox].map(([, top, , tall]) => top + tall))],
@@ -4911,6 +4915,8 @@ const experienceScene = (layout) => {
   return {
     title: "Two Drafted Skills: One Admitted, One Refused",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: [phone ? 336 : 1040, Math.max(draftsBox[1] + draftsBox[3], admitBox[1] + admitBox[3])],
@@ -8000,6 +8006,8 @@ const revisionsScene = (layout) => {
   return {
     title: "What a Search Finds, Day by Day",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size,
@@ -8726,6 +8734,8 @@ const guardScene = (lesson, layout, { title, stages }) => {
   return {
     title,
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     wires: true,
     frameMs: 1900,
     size: [g.width, Math.max(...parts.map(({ box: [, y, , h] }) => y + h))],
@@ -9401,6 +9411,8 @@ const isolationScene = (g) => {
   return {
     title: "What One Page’s Order Reaches at Four Levels",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: g.size,
@@ -9628,6 +9640,8 @@ const historyScene = (g) => {
   return {
     title: "Ada’s Name, Sent With the History and Without It",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
@@ -9716,6 +9730,8 @@ const systemScene = (g) => {
   return {
     title: "Two Questions, One System Prompt in Front of Each",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
@@ -9816,6 +9832,8 @@ const toolsScene = (g) => {
   return {
     title: "add(2, 3): A Definition Offered, a Call Written, a Function Run",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
@@ -9945,6 +9963,8 @@ const loopScene = (g) => {
   return {
     title: "(2 + 3) + (4 + 5): Two Batches of Calls, Then the Answer",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
@@ -9970,8 +9990,10 @@ const loopScene = (g) => {
           // holds, as on a phone the page stays on that panel, a screen under Tools.
           { caption: "Both calls run, and their results come back to the Loop: 5 and 9.", a1: { is: "" },
             r1: showing(), r2: showing(), active: ["loop", "execute", "tools", "return", "stepRun", "detailHeld"] },
+          // The Loop's panel says it holds nothing again once the batch has gone up (`last`), until the next call is
+          // held.
           { caption: "Loop adds the reply and both results to Context, as one batch.", ...add(["a1", "r1", "r2"]),
-            active: ["loop", "add", "context", "stepAdd", "detailContext"] },
+            idle: { show: true }, last: ["idle"], active: ["loop", "add", "context", "stepAdd", "detailContext"] },
         ],
       },
       {
@@ -9982,12 +10004,12 @@ const loopScene = (g) => {
           { caption: "Request 2 is request 1 plus that batch, and Loop builds it again.",
             ...alike(["a1", "r1", "r2"], { is: "" }),
             active: ["again", "stepBuild", "context", "use", "loop", "detailContext"], about: ["detailLoop"] },
-          { caption: "The model reads 5 and 9, and asks for add(5, 9).", a2: showing(),
+          { caption: "The model reads 5 and 9, and asks for add(5, 9).", idle: gone, a2: showing(),
             active: ["loop", "request", "client", "reply", "stepAsk", "stepCheck", "next3", "detailHeld"] },
           { caption: "The call runs, and its result comes back to the Loop: 14.", a2: { is: "" }, r3: showing(),
             active: ["loop", "execute", "tools", "return", "stepRun", "detailHeld"] },
-          { caption: "Loop adds the reply and its result to Context.", ...add(["a2", "r3"]),
-            active: ["loop", "add", "context", "stepAdd", "detailContext"] },
+          { caption: "Loop adds the reply and its result to Context.", ...add(["a2", "r3"]), idle: { show: true },
+            last: ["idle"], active: ["loop", "add", "context", "stepAdd", "detailContext"] },
         ],
       },
       {
@@ -9996,10 +10018,10 @@ const loopScene = (g) => {
           { caption: "Request 3 carries both batches, and Loop asks once more.", ...alike(["a2", "r3"], { is: "" }),
             active: ["again", "stepBuild", "stepAsk", "context", "use", "loop", "request", "client", "detailContext"],
             about: ["detailLoop"] },
-          { caption: "No tool calls, so the reply is the answer: (2 + 3) + (4 + 5) = 14.", a3: showing(),
+          { caption: "No tool calls, so the reply is the answer: (2 + 3) + (4 + 5) = 14.", idle: gone, a3: showing(),
             active: ["client", "reply", "loop", "stepCheck", "done", "detailHeld"] },
           { caption: "Loop adds the answer to Context and stops, after three requests.", ...add(["a3"]),
-            active: ["loop", "add", "context", "stepStop", "detailContext"] },
+            idle: { show: true }, last: ["idle"], active: ["loop", "add", "context", "stepStop", "detailContext"] },
         ],
       },
     ],
@@ -10374,6 +10396,8 @@ const sessionScene = (g) => {
   return {
     title: "Add 3 to the Previous Result: A Request Fails, the Run Resumes",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
@@ -10497,6 +10521,8 @@ const branchScene = (g) => {
   return {
     title: "A Toast, Forked at the First Draft and Rewound to It",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2300,
     size: basicSize(g, parts),
@@ -12174,6 +12200,8 @@ const workersScene = (layout) => {
     title: "Three Tasks, Two Harnesses at a Time",
     subtitle: "run_tasks gives each task a worktree, and commits a turn only when every path is the task’s",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2200,
     size: layout.size,
@@ -12456,6 +12484,8 @@ const queueScene = (layout) => {
     title: "Three Branches Through One Merge Queue",
     subtitle: "Each branch is reviewed, merged and checked with everything merged before it",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2200,
     size: layout.size,
@@ -12695,6 +12725,8 @@ const askScene = (layout) => {
     title: "Two Workers Ask, Park and Wake",
     subtitle: "One harness at a time: a task that asked holds no slot until its answer wakes it",
     timeline: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     detail: true,
     frameMs: 2200,
     size: layout.size,
@@ -13265,14 +13297,16 @@ export const flowTally = (id, stage, frame, { layout = flowLayout(id) } = {}) =>
 // panel's rows, or the rows it names, as a film whose other rows move as rows come and go): at each place in the film,
 // in its order, each such row not shown there that a later frame shows, with where that frame stands it. A row stands
 // there as an outline until it lands, a message by its role alone (tools-walkthrough.css `.flow-coming`); a row of a
-// panel that shares its place with another (`shares`) only while its panel stands. Where a row shown there stands in
-// the place one would come, as a summary that comes where the turns it replaces stand, it has none until that place is
-// free, nor where a thing that passes over a panel's rows stands (`covers`, each by its height), as Context
-// Compaction's gauge does on a phone. A row is as tall as its markup says, else 32.
+// panel that shares its place with another (`shares`) only while its panel stands, and one that lands in the frame
+// its panel first stands in, which had nowhere to wait before it, from that frame's start until it lands (`arriving`,
+// at each place the rows that do so). Where a row shown there stands in the place one would come, as a summary that
+// comes where the turns it replaces stand, it has none until that place is free, nor where a thing that passes over a
+// panel's rows stands (`covers`, each by its height), as Context Compaction's gauge does on a phone. A row is as tall
+// as its markup says, else 32.
 const PANEL_ROW = /^\s*<div class="flow-line[ "]/;
 const markedHeight = (html) => Number(html.match(/^\s*<div class="flow-line[^"]*" style="height:(\d+)px"/)?.[1] ?? 32);
 const comingRows = (scene) => {
-  if (!scene.coming) return [];
+  if (!scene.coming) return { ahead: [], arriving: [] };
   const all = everyState(scene), shares = Object.entries(scene.shares ?? {});
   const panelOf = (key) => shares.find(([, keys]) => keys.includes(key))?.[0];
   const named = scene.coming === true ? null : new Set(scene.coming);
@@ -13286,16 +13320,36 @@ const comingRows = (scene) => {
   const meets = (state, key, at) => keys.some((other) => other !== key && !state.hide.includes(panelOf(other))
     && stands(state, other, heights[other], key, at))
     || covers.some(([other, height]) => stands(state, other, height, key, at));
-  return all.map((state, index) => Object.fromEntries(keys.flatMap((key) => {
-    if (state.things[key].show || state.hide.includes(panelOf(key))) return [];
-    const later = all.slice(index + 1).find((next) => next.things[key].show);
-    return later && !meets(state, key, later.things[key].at) ? [[key, later.things[key].at]] : [];
-  })));
+  // Of the rows to come that land in one place, as a turn and the one that later takes its place, only the first to
+  // land stands there; the next stands there once the place is free again.
+  const ahead = all.map((state, index) => {
+    const waiting = keys.flatMap((key) => {
+      if (state.things[key].show || state.hide.includes(panelOf(key))) return [];
+      const when = all.findIndex((next, n) => n > index && next.things[key].show);
+      return when > 0 && !meets(state, key, all[when].things[key].at) ? [[key, all[when].things[key].at, when]] : [];
+    });
+    const placed = [];
+    for (const [key, at] of [...waiting].sort((a, b) => a[2] - b[2]))
+      if (!placed.some(([other, [x, y]]) => Math.abs(x - at[0]) < 1 && Math.abs(y - at[1]) < (heights[other]
+        + heights[key]) / 2)) placed.push([key, at]);
+    return Object.fromEntries(waiting.filter(([key]) => placed.some(([first]) => first === key)).map(([key, at]) =>
+      [key, at]));
+  });
+  const arriving = all.map((state, index) => Object.fromEntries(index ? keys.flatMap((key) => {
+    const before = all[index - 1], panel = panelOf(key), at = state.things[key].at;
+    const first = panel && before.hide.includes(panel) && !state.hide.includes(panel);
+    return first && state.things[key].show && !before.things[key].show && !meets(state, key, at) ? [[key, at]] : [];
+  }) : []));
+  return { ahead, arriving };
 };
-export const flowComing = (id, stage, frame, { layout = flowLayout(id) } = {}) => {
-  const scene = sceneOf(id, layout);
-  return comingRows(scene)[flowStages(id).slice(0, stage).reduce((sum, { frames }) => sum + frames, 0) + frame] ?? {};
-};
+const frameIndex = (id, stage, frame) => flowStages(id).slice(0, stage).reduce((sum, { frames }) => sum + frames, 0)
+  + frame;
+export const flowComing = (id, stage, frame, { layout = flowLayout(id) } = {}) =>
+  comingRows(sceneOf(id, layout)).ahead[frameIndex(id, stage, frame)] ?? {};
+/** The rows that land in the frame their panel first stands in, each with where it lands: they stand as outlines from
+ *  that frame's start until they land (`comingRows`). */
+export const flowArriving = (id, stage, frame, { layout = flowLayout(id) } = {}) =>
+  comingRows(sceneOf(id, layout)).arriving[frameIndex(id, stage, frame)] ?? {};
 const TAGS = { problem: "Problem", fix: "Fix", whatif: "What if" };
 
 export const flowStages = (id) =>
@@ -13588,8 +13642,8 @@ function mountScene(el, id, layout) {
   const messageKeys = [...messageNodes.keys()];
   const motion = mountFlowMotion(el);
   // The rows the film shows later stand faint where they land, under the things (`comingRows`).
-  const coming = comingRows(scene);
-  const ghosts = new Map([...new Set(coming.flatMap((ahead) => Object.keys(ahead)))].map((key) => {
+  const { ahead: coming, arriving } = comingRows(scene);
+  const ghosts = new Map([...new Set([...coming, ...arriving].flatMap((rows) => Object.keys(rows)))].map((key) => {
     const node = document.createElement("div");
     node.className = "flow-coming";
     node.setAttribute("aria-hidden", "true");
@@ -13788,7 +13842,7 @@ function mountScene(el, id, layout) {
   // sets off waits for it (follow). It returns when that motion ends.
   function go(toStage, toFrame, mode, { follows = true } = {}) {
     seen();
-    const before = current, was = coming[position()] ?? {};
+    const before = current, was = coming[position()] ?? {}, from = position();
     const next = stateFor(scene, toStage, toFrame);
     const moves = motion.reduced.matches ? "settle" : mode;
     const own = planFlowMotion(before, next, { ...moving(scene, before, next), start: toFrame === 0 }, moves);
@@ -13807,8 +13861,14 @@ function mountScene(el, id, layout) {
     const paced = rows.hasten ? hastenPlan(own, rows.hasten) : rows.enter ? enterPlan(own, rows.enter) : own;
     const final = deferPlan(paced, wait);
     const end = motion.enter(final, snapshot);
-    // A row that lands takes over from where it stood faint: that fades out as the row comes in.
-    if (moves !== "settle") for (const [key, node] of ghosts) if (was[key] && next.things[key].show) {
+    // A row that lands takes over from where it stood faint: that fades out as the row comes in. One that lands in the
+    // frame its panel first stands in, a step on from the frame before, stands faint there from the frame's start.
+    const landing = position() === from + 1 ? arriving[position()] ?? {} : {};
+    if (moves !== "settle") for (const [key, node] of ghosts) if ((was[key] || landing[key]) && next.things[key].show) {
+      if (landing[key]) {
+        node.style.setProperty("--x", `${landing[key][0]}px`);
+        node.style.setProperty("--y", `${landing[key][1]}px`);
+      }
       const item = final.things[key] ?? {};
       motion.animate(node, [{ opacity: 1 }, { opacity: 0 }], MOTION.fade, { delay: item.moment ?? item.land ?? 0 });
     }

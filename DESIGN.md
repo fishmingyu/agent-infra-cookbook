@@ -644,10 +644,16 @@ in the configuration column. Status uses text as well as semantic color.
   message's role chip faded, under whatever passes over it, until the frame that shows it, where it fades
   as the row comes in: Agent Swarm's call, table and answer in Context and its six items, Subagents' Context and
   each reader's Session, Prompt injection's Context, and Compaction's Session, the marker among its rows, and the rows
-  its Context gains before it compacts, which stand still until then. A row whose place another row still holds has no
+  its Context gains before it compacts, which stand still until then, as do the rows of every film whose panels would
+  otherwise stand empty where a frame settles, from Messages' Context to the tasks of Workers, in either layout. A part
+  that holds none again says so again, as Loop's own panel does each time its batch has gone up to Context. Of the
+  rows that land in one place, as Messages' first turn and the one that later takes its place, only the first to land
+  is outlined, the next once the place is free. A row whose place another row still holds has no
   outline until the place is free, nor one where a thing passes over the rows, as Compaction's gauge does on a phone,
   under the request's last row; and a film whose rows move as others come and go names the rows it outlines, as
-  Compaction leaves out the rows after it compacts. Agent Swarm's six items stand faint by their names alone as the
+  Compaction leaves out the rows after it compacts. A panel that takes another's place, as Prompt injection's
+  Context, continued does on a phone, outlines the rows that land in the frame it first stands in from that frame's
+  start, since they had nowhere to wait before it. Agent Swarm's six items stand faint by their names alone as the
   call lands, the items `run_swarm` is about to take, and become its records as the clerks take their slots.
   A panel that magnifies what crosses a wire, as Retries' and Remote agents' do, gives each message a row: who sent
   it in `muted` at its left, then its lines as they arrived in Lab Mono, spaces kept, a status in `ok`, `warn` or
@@ -1206,8 +1212,9 @@ stand over the chips, and the fork stands halfway between the Parent and the cle
 leaves no room to travel, beside the Parent's fork and on the join, a chip opens where it stands, whole, and stays a
 short flight's time, the line beside it saying where it came from. A diagram starts 400 ms after the one before it
 lets go, and the clock rests 1.2 seconds at the end. The parent and the clerks are the model's blue, and the table is the runtime's gray, since the runtime
-returns it; violet is Message Board's, below. At rest, with reduced motion and in print each chip stands on its line clear of the boxes and 4px off the
-arrowheads: the task and the message halfway, the list on the fork with its two tasks on the branches, and the table
+returns it; violet is Message Board's, below. At rest, with reduced motion and in print each chip stands on its line
+clear of the boxes and 4px off the arrowheads, even where a row of three draws the diagrams at their smallest, 279 of
+304 wide: the task and the message halfway, the list on the fork with its two tasks on the branches, and the table
 on the join. The diagrams keep one frame, 304 by 92, at their own width: three columns while each has nearly that
 width, and each beside its words below it. Below three columns a diagram on one line stands on its own height, cut to
 the line and its lights, so it leaves no empty band over and under it.

@@ -9,8 +9,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { eased, LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
-import { ENTRY_SHARE, flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally, flowTimeline, hasFlow,
-  SEEN_SHARE, tallyName, VALUE_SHOWN } from "../book/learn/flow.mjs";
+import { ENTRY_SHARE, flowArriving, flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally,
+  flowTimeline, hasFlow, SEEN_SHARE, tallyName, VALUE_SHOWN } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { carryStop, enterPlan, flowRows, giveWay, hastenPlan, nameOut, passOver, reaches, tailEase, UNSEEN, wayShare }
   from "../book/learn/flow-motion.mjs";
@@ -1299,6 +1299,47 @@ test("on a phone a film's held foot carries a line for its hung track: the share
   assert.match(read("flow.mjs"), /if \(progress\) progress\.style\.width = `\$\{input\.value \/ input\.max \* 100\}%`;/);
 });
 
+test("no film's panel stands empty where a frame settles, and no two of its outlines share a place", () => {
+  // A panel is a part some row of its film stands in at some frame. Wherever a frame settles and the panel is in the
+  // picture, it holds a thing: a row, the faint line that says it holds none yet, or the outline of a row it holds
+  // later (`coming`). Loop's own panel says it holds nothing each time its batch has gone up to Context. Of the rows
+  // that land in one place, as Messages' first turn and the one that takes its place, only the first is outlined.
+  const part = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
+  const row = /data-thing="([^"]+)">\s*<div class="flow-line/g;
+  const inside = ([x, y], [left, top, width, height]) => x > left && x < left + width && y > top && y < top + height;
+  const empty = [];
+  for (const id of new Set(flowIds)) for (const layout of ["wide", "phone"]) {
+    const html = flowMarkup(id, { layout });
+    const rows = [...html.matchAll(row)].map(([, key]) => key);
+    const frames = flowStages(id).flatMap(({ frames: count }, stage) =>
+      Array.from({ length: count }, (_, frame) => [stage, frame]));
+    const states = frames.map(([stage, frame]) => flowState(id, stage, frame, { layout }));
+    for (const [, name, ...box] of html.matchAll(part)) {
+      const at = box.map(Number);
+      const holder = (state) => rows.some((key) => state.things[key].show && inside(state.things[key].at, at));
+      if (!states.some(holder)) continue;
+      states.forEach((state, n) => {
+        if (state.hide.includes(name)) return;
+        const holds = Object.values(state.things).some((thing) => thing.show && inside(thing.at, at))
+          || Object.values(flowComing(id, ...frames[n], { layout })).some((place) => inside(place, at));
+        if (!holds) empty.push(`${id} ${layout} ${name} at frame ${n + 1}`);
+      });
+    }
+    frames.forEach((frame, n) => {
+      const places = Object.entries(flowComing(id, ...frame, { layout }));
+      places.forEach(([key, [x, y]], i) => places.slice(i + 1).forEach(([other, [ox, oy]]) => {
+        if (Math.abs(x - ox) < 1 && Math.abs(y - oy) < 12) empty.push(`${id} ${layout} ${key}, ${other} at ${n + 1}`);
+      }));
+    });
+  }
+  assert.deepEqual(empty, []);
+  // Loop's "Nothing held" comes back once the batch it held has landed in Context, never over the batch.
+  for (const layout of ["wide", "phone"]) {
+    const back = flowMotionPlan("loop", 3, 4, "play", { layout });
+    assert.equal(back.things.idle.moment, Math.max(...["a1", "r1", "r2"].map((key) => back.things[key].moment)));
+  }
+});
+
 test("a frame whose lines first draw where the page does not show them plays them within 400 ms, in order", () => {
   // On a phone Agent Swarm's second frame draws the request, the reply and the call into Context high over the panels
   // the page stands on; its rows land as the last line does, 2 s on, and the reader watched an empty panel for it.
@@ -1383,12 +1424,26 @@ test("a film whose panels would wait empty stands the rows it shows later there 
   flowStages("compaction").slice(1).forEach(({ frames }, stage) => {
     for (let frame = 0; frame < frames; frame++) assert.deepEqual(context(stage + 1, frame, "wide"), []);
   });
+  // On a phone Prompt injection's "Context, continued" takes Context's place at frame 17, as its call and exit land:
+  // having had nowhere to wait before, they stand as outlines from that frame's start until they land. On a desk the
+  // panel has a place of its own, so they waited there and need none.
+  assert.equal(flowStages("injection").slice(0, 3).reduce((sum, { frames }) => sum + frames, 0) + 5, 16);
+  const arriving = flowArriving("injection", 3, 5, { layout: "phone" });
+  assert.deepEqual(Object.keys(arriving), ["shCall", "shExit"]);
+  const landed = flowState("injection", 3, 5, { layout: "phone" });
+  for (const [key, at] of Object.entries(arriving)) assert.deepEqual(landed.things[key].at, at, key);
+  assert.deepEqual(flowArriving("injection", 3, 5, { layout: "wide" }), {});
+  assert.deepEqual(Object.keys(flowComing("injection", 3, 4, { layout: "wide" })).slice(0, 2), ["shCall", "shExit"]);
   // The outline stands under the things, its words hidden and a message's role faint; it fades as its row comes in.
   const css = read("tools-walkthrough.css"), flow = read("flow.mjs");
   assert.match(css, /\.flow-coming \.flow-line \{ background: none; outline: 1px dashed var\(--line-strong\); outline-offset: -1px; \}/);
-  // Every part of the row hides but its role chips, so a row of two results, each its own chip, shows both.
-  assert.match(css, /\.flow-coming \.flow-line > \* \{ visibility: hidden; \}/);
+  // Every part of the row hides but its role chips, so a row of two results, each its own chip, shows both; so does
+  // what a row draws of itself, as Isolation's line that marks the levels this runtime lacks.
+  assert.ok(css.includes(".flow-coming .flow-line > *, .flow-coming .flow-line::before, .flow-coming .flow-line::after "
+    + "{ visibility: hidden; }"));
   assert.match(css, /\.flow-coming \.player-chip \{ visibility: visible; opacity: var\(--faded\); \}/);
   assert.match(flow, /if \(ghosts\.size\) el\.querySelector\("\[data-thing\]"\)\.before\(\.\.\.ghosts\.values\(\)\);/);
   assert.match(flow, /motion\.animate\(node, \[\{ opacity: 1 \}, \{ opacity: 0 \}\], MOTION\.fade, \{ delay: item\.moment \?\? item\.land \?\? 0 \}\);/);
+  // Only a step on from the frame before stands a row landing in its panel's first frame faint from the frame's start.
+  assert.match(flow, /const landing = position\(\) === from \+ 1 \? arriving\[position\(\)\] \?\? \{\} : \{\};\n {4}if \(moves !== "settle"\) for \(const \[key, node\] of ghosts\) if \(\(was\[key\] \|\| landing\[key\]\) && next\.things\[key\]\.show\) \{/);
 });
