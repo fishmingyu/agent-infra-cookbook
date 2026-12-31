@@ -8,11 +8,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
-import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
-import { flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally, flowTimeline, hasFlow, SEEN_SHARE,
-  tallyName, VALUE_SHOWN } from "../book/learn/flow.mjs";
+import { eased, LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
+import { ENTRY_SHARE, flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally, flowTimeline, hasFlow,
+  SEEN_SHARE, tallyName, VALUE_SHOWN } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { carryStop, flowRows, giveWay, hastenPlan, nameOut, passOver, UNSEEN, wayShare } from "../book/learn/flow-motion.mjs";
+import { carryStop, enterPlan, flowRows, giveWay, hastenPlan, nameOut, passOver, reaches, tailEase, UNSEEN, wayShare }
+  from "../book/learn/flow-motion.mjs";
 import {
   crossing, flight, flightPoint, MOTION, motionPlan, planTransfer, rehearsals, restsAt, routeAround, spotAt,
   wayBetween,
@@ -1306,11 +1307,42 @@ test("a frame whose lines first draw where the page does not show them plays the
   assert.equal(quick.end, plan.end - until + UNSEEN);
   // A frame that already plays within that time is left as it is.
   assert.equal(hastenPlan(plan, 300), plan);
-  assert.match(read("flow.mjs"), /const final = deferPlan\(rows\.hasten \? hastenPlan\(own, rows\.hasten\) : own, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
+  assert.match(read("flow.mjs"), /const paced = rows\.hasten \? hastenPlan\(own, rows\.hasten\) : rows\.enter \? enterPlan\(own, rows\.enter\) : own;\n {4}const final = deferPlan\(paced, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
   // A line counts as watched only where the room shows a quarter of it or more, so one whose end alone crosses into
   // the room does not hold the frame at its own pace.
   assert.equal(SEEN_SHARE, 0.25);
   assert.match(read("flow.mjs"), /return shown\(Math\.min\(\.\.\.ys\), Math\.max\(\.\.\.ys\)\) >= SEEN_SHARE;/);
+});
+
+test("a first line the page shows only from partway along draws from there, as it would have drawn", () => {
+  // On a phone Prompt Injection's frame 17 draws Loop's line down to Context from a panel above the header: the page
+  // shows it from 44% along, and for the 573 ms its tip took to get there the screen stood still.
+  const plan = flowMotionPlan("injection", 15, 16, "play", { layout: "phone" });
+  const { add } = plan.lanes;
+  assert.deepEqual([add.depart, add.duration, add.land, plan.things.shCall.moment], [200, 1232, 1223, 1223]);
+  const share = 0.44, cut = reaches(share, add.duration), entered = enterPlan(plan, { lane: "add", share });
+  assert.equal(cut, 573);
+  // The line sets off when it did, from that share, in what was left of its time; each time after it sets off comes
+  // as much sooner, and each before it stays.
+  assert.deepEqual(entered.lanes.add, { ...add, duration: add.duration - cut, land: add.land - cut, start: share });
+  assert.equal(entered.things.shCall.moment, plan.things.shCall.moment - cut);
+  assert.equal(entered.parts.context, plan.parts.context - cut);
+  assert.equal(entered.end, plan.end - cut);
+  assert.equal(entered.parts.loop, plan.parts.loop);
+  // On the rest of its easing it moves as it would have: at each moment after the cut it has drawn what it had then.
+  for (const from of [0.1, 0.44, 0.8]) {
+    const skipped = reaches(from, 1000), rest = tailEase(from);
+    for (const at of [skipped + 50, (skipped + 1000) / 2, 950]) {
+      const was = eased(SHARED.flightEase, at / 1000);
+      const now = from + (1 - from) * eased(rest, (at - skipped) / (1000 - skipped));
+      assert.ok(Math.abs(was - now) < 0.01, `from ${from} at ${at}: ${was} against ${now}`);
+    }
+  }
+  // A tenth or more of the line has to draw out of view for its draw to skip it.
+  assert.equal(ENTRY_SHARE, 0.1);
+  assert.match(read("flow.mjs"), /return share >= ENTRY_SHARE && still\(depart, depart \+ reaches\(share, duration\)\)\n {6}\? \{ enter: \{ lane: first\.id, share \} \} : \{\};/);
+  // It stays undrawn until it sets off, so the part it skips never shows drawn while the page glides.
+  assert.match(read("flow-motion.mjs"), /animate\(node, \[\{ "--flow-progress": 0 \}, \{ "--flow-progress": 0, offset: off \},\n {12}\{ "--flow-progress": lane\.start, offset: off, easing: tailEase\(lane\.start\) \}, \{ "--flow-progress": 1 \}\],/);
 });
 
 test("a film whose panels would wait empty stands the rows it shows later there as outlines, a message by its role", () => {

@@ -5,8 +5,8 @@ import {
 } from "./timeline.mjs";
 import { markEdges } from "./edges.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
-import { deferPlan, flowFocus, flowOpening, flowRows, flowSubject, followLeft, followPath, hastenPlan, lineEnds,
-  mountFlowMotion, pagePath, planFlowMotion, sourceOf, TRAVELS } from "./flow-motion.mjs";
+import { deferPlan, enterPlan, flowFocus, flowOpening, flowRows, flowSubject, followLeft, followPath, hastenPlan,
+  lineEnds, mountFlowMotion, pagePath, planFlowMotion, reaches, sourceOf, TRAVELS } from "./flow-motion.mjs";
 import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
@@ -13234,6 +13234,8 @@ const progressMarkup = (plan) => `<div class="flow-progress" aria-hidden="true">
     partOf(index, plan.stages.length)};width:${partOf(1, plan.stages.length)}"></button>`).join("")}</div>`;
 // The least share of a line a frame draws that the room must show for the reader to watch it travel (unseenLead).
 export const SEEN_SHARE = 0.25;
+// The least share of a watched first line, drawn before it comes into the room, that its draw skips (unseenLead).
+export const ENTRY_SHARE = 0.1;
 // The least share of a tile's value line the room must show for the tile to say its value itself (mountFlow).
 export const VALUE_SHOWN = 0.9;
 // The tally a frame's foot says, as text: "" for a figure that has none.
@@ -13777,7 +13779,8 @@ function mountScene(el, id, layout) {
     const rows = follows ? followRows(before, mode, own) : { wait: 0 };
     const wait = Math.max(along, rows.wait);
     rows.pan?.(wait);
-    const final = deferPlan(rows.hasten ? hastenPlan(own, rows.hasten) : own, wait);
+    const paced = rows.hasten ? hastenPlan(own, rows.hasten) : rows.enter ? enterPlan(own, rows.enter) : own;
+    const final = deferPlan(paced, wait);
     const end = motion.enter(final, snapshot);
     // A row that lands takes over from where it stood faint: that fades out as the row comes in.
     if (moves !== "settle") for (const [key, node] of ghosts) if (was[key] && next.things[key].show) {
@@ -13916,40 +13919,61 @@ function mountScene(el, id, layout) {
     }
     // The lines the frame draws first, where the page will not show them as it stands after the glide, as a phone's
     // request and reply drawn high over the panel its row lands in, play within UNSEEN (flow-motion.mjs `hastenPlan`),
-    // up to when the last of them lands, where nothing the room shows changes before then.
-    const hasten = own && mode === "play" && !instant ? unseenLead(own, to ?? scrollY, box, scale, heights) : 0;
-    if (to === null) return { wait: 0, hasten };
+    // up to when the last of them lands, where nothing the room shows changes before then; a first line the room
+    // shows only from partway along draws from there (`enterPlan`).
+    const lead = own && mode === "play" && !instant ? unseenLead(own, to ?? scrollY, box, scale, heights) : {};
+    if (to === null) return { wait: 0, ...lead };
     const glide = glidePage(to, { on: drawing, instant });
     stopRows = glide.stop;
-    return { wait: mode === "play" ? glide.wait : 0, hasten };
+    return { wait: mode === "play" ? glide.wait : 0, ...lead };
   }
+  // How the frame's lines play where the page shows them only in part: `{ hasten }` up to when the last lands, where
+  // the room shows none of them, `{ enter }` for a first line shown only from partway along, or nothing.
   function unseenLead(own, dest, box, scale, heights) {
     const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
     const high = el.classList.contains("is-tall") ? innerHeight - held - FOOT_FADE : innerHeight, low = headerHeight();
+    // Where a height on the stage stands on the screen once the page stands at `dest`.
+    const onScreen = (y) => box.top + y * scale - (dest - scrollY);
     // How much of a span the room shows once the page stands at `dest`, 0 to 1: a span with no height, as a line
     // drawn across, is shown whole or not at all.
     const shown = (top, bottom) => {
-      const [from, to] = [top, bottom].map((y) => box.top + y * scale - (dest - scrollY));
+      const [from, to] = [top, bottom].map(onScreen);
       if (to - from < 1) return from > low && from < high ? 1 : 0;
       return Math.max(0, Math.min(to, high) - Math.max(from, low)) / (to - from);
     };
     const seen = (top, bottom) => shown(top, bottom) > 0;
     const { lanes, boxes } = geometry(scene, current);
     const drawn = lanes.filter((lane) => own.lanes[lane.id]?.draw && lineEnds(lane));
+    if (!drawn.length) return {};
+    // Whether the room shows nothing change between two moments: no thing lands or turns, and no part changes.
+    const still = (after, until) => {
+      const early = (at) => at > after && at < until;
+      const thingSeen = Object.entries(own.things).some(([key, item]) => {
+        const [y, half] = [current.things[key].at[1], (heights[key] ?? 0) / 2];
+        return early(item.moment ?? item.land ?? 0) && seen(y - half, y + half);
+      });
+      return !thingSeen && !boxes.some(({ id, box: [, y, , h] }) => early(own.parts[id] ?? 0) && seen(y, y + h));
+    };
     // A line counts as watched where the room shows a quarter of it or more: one whose end alone crosses into the room
     // shows a sliver that tells nothing, so the frame does not hold the reader for it.
-    if (!drawn.length || drawn.some((lane) => {
+    if (!drawn.some((lane) => {
       const ys = lineEnds(lane).map(([, y]) => y);
       return shown(Math.min(...ys), Math.max(...ys)) >= SEEN_SHARE;
-    })) return 0;
-    const until = Math.max(...drawn.map((lane) => own.lanes[lane.id].land));
-    const early = (at) => at > 0 && at < until;
-    const thingSeen = Object.entries(own.things).some(([key, item]) => {
-      const [y, half] = [current.things[key].at[1], (heights[key] ?? 0) / 2];
-      return early(item.moment ?? item.land ?? 0) && seen(y - half, y + half);
-    });
-    const partSeen = boxes.some(({ id, box: [, y, , h] }) => early(own.parts[id] ?? 0) && seen(y, y + h));
-    return thingSeen || partSeen ? 0 : until;
+    })) {
+      const until = Math.max(...drawn.map((lane) => own.lanes[lane.id].land));
+      return still(0, until) ? { hasten: until } : {};
+    }
+    // A watched first line drawn up or down the stage that comes into the room partway along, as one from a panel
+    // above the header to the panel the page stands on, starts where it comes in, where its tip changes nothing the
+    // room shows on the way: a tenth of it or more would otherwise keep the screen still for nothing.
+    const first = drawn.reduce((a, b) => (own.lanes[b.id].depart < own.lanes[a.id].depart ? b : a));
+    if (first.x === undefined) return {};
+    const [start, end] = [first.from, first.to].map(onScreen);
+    const share = start < low && end > low ? (low - start) / (end - start)
+      : start > high && end < high ? (start - high) / (start - end) : 0;
+    const { depart, duration = MOTION.travel } = own.lanes[first.id];
+    return share >= ENTRY_SHARE && still(depart, depart + reaches(share, duration))
+      ? { enter: { lane: first.id, share } } : {};
   }
 
   // A figure taller than the screen, as the coding figures are on a phone, first comes into view where the page comes

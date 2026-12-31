@@ -602,9 +602,11 @@ in the configuration column. Status uses text as well as semantic color.
   struck through where the sandbox stopped it, the rule's decisions in `ok` or `danger` with the program it read
   marked in the same tone, and the reason in a failed command's stderr outlined in `danger`;
   what a step counts, as requests or servers running, is a metric over the stage, never a clock. A part a stage
-  does without is dashed and faded. A faded thing, a word in it or its role chip, stands at 75% (`--faded`), so each
-  word keeps 3:1 or more against its ground in either theme: set aside, never unreadable. Where size is the subject, messages are a bar drawn to scale in the role
-  colors, with a name on a segment that has room for one and under it otherwise.
+  does without is dashed and faded. A faded thing, a word in it or its role chip, stands at 85% (`--faded`), so each
+  word keeps 4:1 or more against its ground in either theme: set aside, never unreadable. A faded row is dashed in
+  `faint` as well, as a part a stage does without is, so the fade is never its only mark: a turn left out of a
+  request, a passage never sent, a tool not offered, a task not yet started. Where size is the subject, messages
+  are a bar drawn to scale in the role colors, with a name on a segment that has room for one and under it otherwise.
   Where a lesson is about the steps of one pass, as The Agent Loop is, the panel of the part that runs them stands
   the steps down a column, evenly apart, with a line back up to the first named "again"; a check is a step whose way
   out is a line with its word on it, "no", and "yes" goes on down. Each step lights as the part takes it, and what it
@@ -692,7 +694,8 @@ in the configuration column. Status uses text as well as semantic color.
   the track meanwhile, taking no room: the share played in the `accent` over `line-strong`, with a 2px by 7px tick in
   `muted` where each stage after the first starts, 3:1 or more in either theme, so where the reader stands in the
   figure always shows. A tap on the line goes to the start of the stage under it: each stage's share is a button 44px
-  tall, reaching from the faded edge over the stage into the foot, for the pointer alone, since the track's own stage
+  tall, reaching from the faded edge over the stage into the foot, or 24px, 4px into the foot, where no tally
+  stands between the line and the sentence, for the pointer alone, since the track's own stage
   buttons stay the ones a keyboard and a screen reader use, and going there says the stage's name as theirs does.
   A film, which has no sentence, holds its transport.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
@@ -718,7 +721,11 @@ in the configuration column. Status uses text as well as semantic color.
   the panel its row lands in, play within 400ms, every time up to the last of them landing closed up in proportion
   and each after it as much sooner, so the change lands about a second after the step and never after seconds of an
   unchanged screen; where a quarter of any of them shows, or something the room shows changes before the last lands, the frame
-  plays at its own pace. A pill that lands in a cell the frame leaves as it was is
+  plays at its own pace. A first line drawn up or down the stage that the room shows only from partway along, a tenth
+  of it or more out of view, as Prompt Injection's line from Loop down to Context on a phone, stays undrawn until it
+  sets off, then draws from where it comes into the room on the rest of its easing, and each time after it comes as
+  much sooner as its tip took to get there: the part the reader sees draws as it would have, without the still screen
+  before it, where nothing the room shows changes in that time. A pill that lands in a cell the frame leaves as it was is
   no effect, so the cell may go under the foot; a frame whose sentence names the cells it is about (`names`) ends on
   them; a pill that goes by a lane is seen along it, so the lane counts with the cells. A figure lays out its places
   so that what a frame changes and the place it names fit that room together at 360x780, about 540px: where they
