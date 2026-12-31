@@ -70,25 +70,28 @@ export function playState(button, state) {
 }
 
 /** Every figure's transport: back, Play and next, then the clock, the frame shown and the last. `step` names what
- *  the circles step by, a frame or an event; `counter: false` leaves the clock out, as a place's controls do. */
-export function transportMarkup({ end = 0, step = "frame", counter = true } = {}) {
+ *  the circles step by, a frame or an event; `counter: false` leaves the clock out, as a place's controls do; `stage`,
+ *  where it is given, is the name of the stage shown, beside the clock, which a phone shows, its track out of view. */
+export function transportMarkup({ end = 0, step = "frame", counter = true, stage = null } = {}) {
   return `<div class="flow-transport">
       <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous ${step}"
         title="Previous ${step}">${stepIcon(false)}</button>
       ${playButton()}
       <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next ${step}"
         title="Next ${step}">${stepIcon(true)}</button>${counter ? `
-      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, end)}</output>` : ""}
+      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, end)}</output>` : ""}${
+      stage === null ? "" : `<span class="flow-stage-name" data-stage-name aria-hidden="true">${stage}</span>`}
     </div>`;
 }
 
 /** The transport beside the track. Each stage of the plan is marked on the track, its number and name under it;
  *  `marks: false` leaves the track plain, as a film's is, whose events are not stages. */
 export function timelineMarkup(plan, currentStage = 0, { marks = true, step = "frame",
-  label = "Playback position", end = plan.end ?? 0, max = plan.stages.length * 100, classes = "", after = "" } = {}) {
+  label = "Playback position", end = plan.end ?? 0, max = plan.stages.length * 100, classes = "", after = "",
+  named = false } = {}) {
   const stages = marks ? plan.stages : [];
   return `<footer class="tw-controls flow-timeline${marks ? "" : " is-plain"}${classes ? ` ${classes}` : ""}">
-    ${transportMarkup({ end, step })}
+    ${transportMarkup({ end, step, stage: named ? plan.stages[currentStage]?.name ?? "" : null })}
     <div class="flow-scrubber">
       ${marks ? `<svg class="flow-timeline-guides" aria-hidden="true">${stages.map((_, index) =>
         `<path data-time-guide="${index}"/>`).join("")}</svg>` : ""}

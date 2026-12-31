@@ -643,9 +643,11 @@ in the configuration column. Status uses text as well as semantic color.
   instead stands each such row where it will land as an outline, dashed in `line-strong`, its words unsaid and a
   message's role chip faded, under whatever passes over it, until the frame that shows it, where it fades
   as the row comes in: Agent Swarm's call, table and answer in Context and its six items, Subagents' Context and
-  each reader's Session, Prompt injection's Context, and Compaction's Session, the marker among its rows. A row whose place another row still holds has no
-  outline until the place is free, and a film whose rows move as others come and go names the rows it outlines, as
-  Compaction leaves the next request's rows out. Agent Swarm's six items stand faint by their names alone as the
+  each reader's Session, Prompt injection's Context, and Compaction's Session, the marker among its rows, and the rows
+  its Context gains before it compacts, which stand still until then. A row whose place another row still holds has no
+  outline until the place is free, nor one where a thing passes over the rows, as Compaction's gauge does on a phone,
+  under the request's last row; and a film whose rows move as others come and go names the rows it outlines, as
+  Compaction leaves out the rows after it compacts. Agent Swarm's six items stand faint by their names alone as the
   call lands, the items `run_swarm` is about to take, and become its records as the clerks take their slots.
   A panel that magnifies what crosses a wire, as Retries' and Remote agents' do, gives each message a row: who sent
   it in `muted` at its left, then its lines as they arrived in Lab Mono, spaces kept, a status in `ok`, `warn` or
@@ -700,6 +702,9 @@ in the configuration column. Status uses text as well as semantic color.
   tall, reaching from the faded edge over the stage into the foot, or 24px, 4px into the foot, where no tally
   stands between the line and the sentence, for the pointer alone, since the track's own stage
   buttons stay the ones a keyboard and a screen reader use, and going there says the stage's name as theirs does.
+  A tap counts only where the touch itself went down in the button's box, so one the browser moves onto the nearest
+  button, as a tap on the sentence's first line, goes nowhere. Since the stages' names under the track hang past the
+  screen's foot, the stage shown says its name beside the clock, in `muted` `xs`, on two lines at most.
   A film, which has no sentence, holds its transport.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
   page glides there over `travel`, as a view in its card does, as little as it must, never stopping with a tile or a
@@ -1251,8 +1256,11 @@ each architecture a bar in it. The panels share one scale, 0 to 60% by 20, with 
 and lines behind the bars. A bar is the mean the post prints and stands at most 44px wide in its third of the panel.
 Its three runs, read off the post's chart, stand as dots in a strip just right of it, at their values, so a reader
 sees how far one run strays from the mean. The mean is printed in `mono` 6px over its own bar's top, never over a
-run, so no run's dot stands under it as if it were its value, and the architecture's name stands under the bar. A bar is a tint of its architecture's color, the one its route map's square shows, 40% of it in the page,
-so the same bar is found in each panel without reading its name. Its edge, its 2px top at the mean and
+run, so no run's dot stands under it as if it were its value: centered on the bar, or, where it is wider than the
+bar, as at 1280 and narrower, ending at the bar's right edge, so the strip's dots keep 4.5px from it. The
+architecture's name stands under the bar. A bar is a tint of its architecture's color, the one its route map's
+square shows, 40% of it in the page, so the same bar is found in each panel without reading its name. Its edge,
+its 2px top at the mean and
 its runs take a deeper shade of that color. On the light page the shade is 72% of the series color in `ink`, 3.6:1
 or more. On the dark page it is the series color itself, 8:1. Each run is a 7px dot on a 1.5px ring of the page,
 in a strip right of the bar: its first column 8px past the bar's edge and each next 9px along, a dot taking the first column where no other stands within 9px of it on the shortest plot, 140px, up to three, so no dot covers another and two runs of one value both show. A key under the measure names the bar, the mean of three runs, and the dot, one run, in `muted`,

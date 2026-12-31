@@ -705,17 +705,19 @@ test("Letta's results stand as its post prints them: a panel for each model with
   const section = markup.slice(markup.indexOf('<section class="swarm-results">'));
   // Each bar is its mean over the one scale, in one order across the panels, and it names itself and its runs to a
   // screen reader.
-  const bars = [...section.matchAll(/class="sx-col is-(\d)" style="--v:([\d.]+)%;--row:(\d+)" role="img"\s+aria-label="([^"]+)">([\s\S]*?)<\/div>/g)];
+  // `--lw` is the mean's characters, by which a mean wider than its bar ends at the bar's edge.
+  const bars = [...section.matchAll(/class="sx-col is-(\d)" style="--v:([\d.]+)%;--row:(\d+);--lw:(\d+)" role="img"\s+aria-label="([^"]+)">([\s\S]*?)<\/div>/g)];
   assert.equal(bars.length, 9);
   const share = value => Math.round(value / block.scale * 1000) / 10;
   const columns = [];
-  bars.forEach(([, series, height, row, label, inside], i) => {
+  bars.forEach(([, series, height, row, characters, label, inside], i) => {
     const [model, a] = [block.models[Math.floor(i / 3)], i % 3];
     const [value, runs] = [model[2][a], model[3][a]];
     assert.equal(Number(series), a + 1);
     assert.equal(Number(height), share(value));
     assert.equal(Number(row), i);
     const signed = n => `+${n.toFixed(1)}%`;
+    assert.equal(Number(characters), signed(value).length);
     assert.equal(label, `${block.architectures[a]}: ${signed(value)} on average, from runs of ${signed(runs[0])}, ${
       signed(runs[1])} and ${signed(runs[2])}`);
     const dots = [...inside.matchAll(/<i class="sx-run" style="--r:([\d.]+)%;--k:(\d+)"><\/i>/g)]
@@ -735,7 +737,9 @@ test("Letta's results stand as its post prints them: a panel for each model with
   // The mean stands over its own bar, never over a run, and the runs in a strip beside the bar, so a run's dot never
   // stands under the mean as if it were its value.
   const barsCss = read("book/learn/lesson-resources.css");
-  assert.match(barsCss, /\.sx-col b \{\n {2}position: absolute; bottom: calc\(var\(--v\) \+ 6px\); left: calc\(var\(--bl\) \+ var\(--bw\) \/ 2\);/);
+  // A mean wider than its bar, as at 1280, ends at the bar's right edge, clear of the strip's first column.
+  assert.match(barsCss, new RegExp(String.raw`\.sx-col b \{\n {2}position: absolute; bottom: calc\(var\(--v\) \+ 6px\);\n`
+    + String.raw` {2}left: min\(var\(--bl\) \+ var\(--bw\) \/ 2, var\(--bl\) \+ var\(--bw\) - var\(--lw\) \* 0\.5ch\);`));
   assert.match(barsCss, /\.sx-run \{\n {2}position: absolute; bottom: var\(--r\); left: calc\(var\(--bl\) \+ var\(--bw\) \+ 8px \+ var\(--k\) \* 9px\);/);
   // The scale holds the highest run, on four lines a panel.
   assert.ok(Math.max(...block.models.flatMap(([, , , runs]) => runs.flat())) <= block.scale);

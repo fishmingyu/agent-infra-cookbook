@@ -8293,9 +8293,11 @@ const compactionScene = (layout) => {
     title: "A Conversation Outgrows Its Window",
     subtitle: "examples/55_prompt_cache.py, the conversation that compacts",
     timeline: true,
-    // Session's rows stand as outlines where they land until they do (`comingRows`), the marker among them; the next
-    // request's rows move as Context leaves turns out, so they have none.
-    coming: Object.keys(kept),
+    // Session's rows stand as outlines where they land until they do (`comingRows`), the marker among them, and so do
+    // the rows request 4 adds to Context, which stand still until compaction, the gauge passing over them on a phone;
+    // the rows after it move as Context leaves turns out, so they have none.
+    coming: [...Object.keys(kept), ...before.filter((key) => !JULY_REQUESTS.stable[0].includes(key))],
+    covers: { window: GAUGE },
     detail: true,
     frameMs: 2300,
     size,
@@ -13265,7 +13267,8 @@ export const flowTally = (id, stage, frame, { layout = flowLayout(id) } = {}) =>
 // there as an outline until it lands, a message by its role alone (tools-walkthrough.css `.flow-coming`); a row of a
 // panel that shares its place with another (`shares`) only while its panel stands. Where a row shown there stands in
 // the place one would come, as a summary that comes where the turns it replaces stand, it has none until that place is
-// free. A row is as tall as its markup says, else 32.
+// free, nor where a thing that passes over a panel's rows stands (`covers`, each by its height), as Context
+// Compaction's gauge does on a phone. A row is as tall as its markup says, else 32.
 const PANEL_ROW = /^\s*<div class="flow-line[ "]/;
 const markedHeight = (html) => Number(html.match(/^\s*<div class="flow-line[^"]*" style="height:(\d+)px"/)?.[1] ?? 32);
 const comingRows = (scene) => {
@@ -13276,9 +13279,13 @@ const comingRows = (scene) => {
   const keys = Object.keys(scene.things)
     .filter((key) => PANEL_ROW.test(scene.things[key]) && (!named || named.has(key)));
   const heights = Object.fromEntries(keys.map((key) => [key, markedHeight(scene.things[key])]));
-  const meets = (state, key, [x, y]) => keys.some((other) => other !== key && state.things[other].show
-    && !state.hide.includes(panelOf(other)) && Math.abs(state.things[other].at[0] - x) < 1
-    && Math.abs(state.things[other].at[1] - y) < (heights[other] + heights[key]) / 2);
+  const covers = Object.entries(scene.covers ?? {});
+  const stands = (state, other, height, key, [x, y]) => state.things[other].show
+    && Math.abs(state.things[other].at[0] - x) < 1
+    && Math.abs(state.things[other].at[1] - y) < (height + heights[key]) / 2;
+  const meets = (state, key, at) => keys.some((other) => other !== key && !state.hide.includes(panelOf(other))
+    && stands(state, other, heights[other], key, at))
+    || covers.some(([other, height]) => stands(state, other, height, key, at));
   return all.map((state, index) => Object.fromEntries(keys.flatMap((key) => {
     if (state.things[key].show || state.hide.includes(panelOf(key))) return [];
     const later = all.slice(index + 1).find((next) => next.things[key].show);
@@ -13513,7 +13520,7 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
     <div class="figure-foot">${scene.timeline ? progressMarkup(plan) : ""}<div class="flow-foot${
       scene.footRule ? " is-ruled" : ""}">${tallyMarkup(scene)}<div
       class="flow-step-said">${current}</div></div>
-    ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${
+    ${scene.timeline ? timelineMarkup(plan, at, { named: true }) : `<footer class="tw-controls flow-place-controls">${
       placeControls(plan.stages[at].frames)}</footer>`}</div>
   </section>`;
   return scene.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading"><h2>${escape(scene.title)}</h2><p>${
@@ -13757,6 +13764,8 @@ function mountScene(el, id, layout) {
       input.setAttribute("aria-valuetext",
         positionText(stages[stage].name, plain(state.caption), position(), duration));
       timecode(el, position(), duration);
+      const named = el.querySelector("[data-stage-name]");
+      if (named) named.textContent = stages[stage].name;
     } else {
       el.querySelector('[data-tw="frame-back"]').disabled = frame === 0;
       el.querySelector('[data-tw="frame-next"]').disabled = frame === stages[stage].frames - 1;
@@ -14057,6 +14066,10 @@ function mountScene(el, id, layout) {
     shownAt = performance.now();
     paintPlay();
   }
+  // Where the last pointer went down. A touch near a button is moved onto it by the browser, as one on the sentence
+  // under the progress line, so a stage of that line goes only where the touch itself went down in its box.
+  let pressed = null;
+  el.addEventListener("pointerdown", (event) => { pressed = event.clientY; }, { capture: true });
   el.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button || !el.contains(button)) return;
@@ -14088,6 +14101,8 @@ function mountScene(el, id, layout) {
       return;
     }
     if (button.hasAttribute("data-progress-stage")) {
+      const { top, bottom } = button.getBoundingClientRect();
+      if (event.detail && pressed !== null && (pressed < top || pressed > bottom)) return;
       const to = Number(button.dataset.progressStage);
       return timeline ? seek(offsets[to]) : enter(to);
     }
