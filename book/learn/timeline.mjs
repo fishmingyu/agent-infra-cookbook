@@ -343,7 +343,8 @@ export function rowsFocus({ span: [top, bottom], end = null, adds = null, marks 
 // names. Returns where the page goes (rowsFocus), or null where it stays: the figure is not tall, stands off the
 // screen, or already shows them. A foot the keyboard's focus has raised holds its whole height. `from` is where the
 // page stands when it goes, as a frame's moves that follow one another are shown in turn: the boxes, measured where the
-// page stands now, are taken as they will stand there.
+// page stands now, are taken as they will stand there. Where it would stop with a tile or a part's name half under the
+// header, it stops short of it, or past it, where what the frame changes still fits the room (clearOfHeader).
 const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
 export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds = []) {
   if (!el.classList.contains("is-tall") || !boxes.length) return null;
@@ -359,8 +360,30 @@ export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds =
   const by = rowsFocus({ span: there(boxes), end: some(ends), adds: some(adds), marks: some(marks) },
     { above: headerHeight(), below });
   if (by === null) return null;
-  const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
+  const most = document.documentElement.scrollHeight - innerHeight;
+  // What the stop keeps in the room is what rowsFocus aimed at: the span where it fits, else the first of its end, what
+  // it adds and its marks that fits, else the span's top alone.
+  const room = below - headerHeight() - 24, aimed = [there(boxes), some(ends), some(adds), some(marks)]
+    .find((target) => target && target[1] - target[0] <= room) ?? [there(boxes)[0], there(boxes)[0]];
+  const to = clearOfHeader(el, Math.max(0, Math.min(most, from + by)), {
+    span: [aimed[0] + from, aimed[1] + from], above: headerHeight(), below, most });
   return Math.abs(to - from) < 1 ? null : to;
+}
+// The names a page's stop never leaves cut in two by the header: a figure's tiles and its parts' names (flow.mjs).
+const NAMED = ":scope > .flow-metrics > .flow-metric, .flow-part :is(.flow-name, .flow-label, .flow-store-label)";
+// Where the page would stop with such a name half under the header, it stops short, so the name stands whole under
+// the header, where what the stop keeps in the room (`span`, in the page's own coordinates) still fits there; else it
+// goes on past it, so the name is gone under the header, where the span fits that way; else it stops where it went.
+function clearOfHeader(el, to, { span: [top, bottom], above, below, most }) {
+  const fits = (at) => at >= 0 && at <= most && top - at >= above && bottom - at <= below;
+  for (const node of el.querySelectorAll(NAMED)) {
+    const box = node.getBoundingClientRect(), [from, till] = [box.top + scrollY - to, box.bottom + scrollY - to];
+    if (!(from < above - 1 && till > above + 1)) continue;
+    const short = Math.round(to - (above - from)), past = Math.round(to + (till - above));
+    if (fits(short)) return short;
+    if (fits(past)) return past;
+  }
+  return to;
 }
 // The fade over a held foot's top (tools-walkthrough.css).
 export const FOOT_FADE = 16;

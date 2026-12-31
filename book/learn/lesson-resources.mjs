@@ -6,7 +6,8 @@ import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
 import { sketchMarkup } from "./sketches.mjs";
-import { mountSwarmFigures, swarmBasicsMarkup, swarmRoutesMarkup, swarmScheduleMarkup } from "./swarm-figures.mjs";
+import { mountSwarmFigures, swarmBasicsMarkup, swarmResultsMarkup, swarmRoutesMarkup, swarmScheduleMarkup }
+  from "./swarm-figures.mjs";
 import { emphasis, plain } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
@@ -224,6 +225,9 @@ function resource(block, id, share = 0) {
       return swarmRoutesMarkup(block);
     case "swarm-schedule":
       return swarmScheduleMarkup(block);
+    // A study's results drawn as charts, with the values its source prints: Letta's runs in Agent Swarm.
+    case "swarm-results":
+      return swarmResultsMarkup(block);
     // A section with a still picture of its own: its heading, a sentence or two, the picture and a note (sketches.mjs).
     case "sketch":
       return sketchMarkup(block);

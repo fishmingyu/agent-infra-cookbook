@@ -3251,6 +3251,60 @@
             "Source",
             "Letta, [Studying Swarm Architectures](https://www.letta.com/blog/studying-swarm-architectures/), December 29, 2026. All three designs had a lead. Each run used one model. Spending varied."
           ]
+        },
+        {
+          "kind": "swarm-results",
+          "title": "Same model, different swarm",
+          "text": "On the vLLM task, each bar is the mean decoding speedup Letta reports for one architecture with one model, and each dot one of the three runs it averages, all on one scale.",
+          "measure": "Mean decoding speedup over the vLLM baseline",
+          "scale": 60,
+          "architectures": [
+            "Message Board",
+            "Metaharness",
+            "Dynamic Workflows"
+          ],
+          "models": [
+            [
+              "Claude Opus 5.5",
+              "max effort",
+              [42.3, 12.6, 32.8],
+              [[41.8, 44.5, 40.7], [13.6, 15.1, 9.0], [33.2, 29.1, 36.1]]
+            ],
+            [
+              "GPT-6.3 Astra",
+              "max effort",
+              [41.7, 19.9, 35.0],
+              [[49.8, 43.3, 31.9], [20.0, 19.5, 20.3], [33.5, 17.7, 53.6]]
+            ],
+            [
+              "Gemini 4 Neon",
+              "xhigh effort",
+              [21.4, 4.8, 20.4],
+              [[24.0, 12.8, 27.3], [7.0, 7.5, 0.0], [27.3, 25.5, 8.3]]
+            ]
+          ],
+          "finding": "**Message Board had the highest mean with every model**, and Metaharness, whose workers only report to the lead, the lowest. Only with Claude Opus 5.5 did every Message Board run beat every other run: with GPT-6.3 Astra, Dynamic Workflows ran from +17.7% to +53.6%, past Message Board’s best.",
+          "gap": {
+            "title": "A swarm helped the stronger model more",
+            "text": "In a separate comparison in the same post, one agent of each model ran the task alone, and a Dynamic Workflows swarm of the same model ran it too.",
+            "scale": 40,
+            "from": "One agent",
+            "to": "Dynamic Workflows swarm",
+            "rows": [
+              [
+                "GPT-6.3 Astra",
+                13.7,
+                33.6
+              ],
+              [
+                "DeepSeek-V4.1-Flash",
+                6.8,
+                11.3
+              ]
+            ],
+            "finding": "The gap between the two models grew from **6.9 to 22.3 points**: the swarm amplified the stronger model instead of letting the smaller one catch up."
+          },
+          "source": "Letta, [Studying Swarm Architectures](https://www.letta.com/blog/studying-swarm-architectures/), December 29, 2026. Means as the post prints them; each run read off its chart, where every bar’s three runs average to its printed mean within 0.1 points."
         }
       ],
       "minutes": 11,

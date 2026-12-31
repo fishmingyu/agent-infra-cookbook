@@ -113,7 +113,7 @@ const plan = flowTimeline("isolation");
 const frames = flowStages("isolation").flatMap((stage, s) => Array.from({ length: stage.frames },
   (_, f) => ({ stage: stage.name, at: plan.offsets[s] + f, ...flowState("isolation", s, f) })));
 const end = frames.at(-1);
-const frameOf = (words) => frames.find((frame) => frame.caption.includes(words));
+const frameOf = (words) => frames.find((frame) => plain(frame.caption).includes(words));
 const cellKey = (level, what) => `${level.id}${what[0].toUpperCase()}${what.slice(1)}`;
 const here = ISOLATION_LEVELS.filter((level) => level.sandbox);
 const elsewhere = ISOLATION_LEVELS.filter((level) => !level.sandbox);
@@ -286,7 +286,7 @@ test("what a way out needs at each level is what the table says it shares, and r
   const out = frameOf(`post them to ${ALLOWED}`);
   assert.equal(frames.indexOf(out), frames.length - 2);
   assert.ok(out.active.includes("allowedRow"));
-  assert.equal(end.caption, "The app can hide ~/.aws with deny_read; then cat finds no such file.");
+  assert.equal(end.caption, "The app can hide `~/.aws` with `deny_read`; then `cat` finds no such file.");
   assert.ok(!end.things.processFiles.show && end.things.processHidden.show && end.things.processHidden.is === "is-new");
   assert.deepEqual(end.things.processHidden.at, end.things.processFiles.at);
   assert.ok(["keyRow", "processHidden"].every((key) => end.active.includes(key)) && end.things.keyRow.show);

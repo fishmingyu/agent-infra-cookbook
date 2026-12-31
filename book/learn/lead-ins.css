@@ -332,7 +332,7 @@
 .sf-spot > .sf-part { padding-inline: 8px; white-space: normal; text-align: center; }
 /* The part a picture is about has its class's full color and a deeper ground, as a part in use has in a flow
    figure, and a few words under it for what it does there. A part the picture does without is faded. */
-.sf-map > .sf-spot.is-idle { opacity: 0.4; }
+.sf-map > .sf-spot.is-idle { opacity: var(--faded); }
 .sf-spot.is-on > .sf-part.c-runs { border-color: var(--fig-model); background: var(--fig-model-active); }
 .sf-spot.is-on > .sf-part.c-data { border-color: var(--fig-store); background: var(--fig-store-active); }
 .sf-spot.is-on > .sf-part.c-reach { border-color: var(--fig-tool); background: var(--fig-tool-active); }
@@ -362,7 +362,9 @@
 /* A moving picture off the screen holds where it is, and goes on from there when it is back; so does one its reader
    has paused with its control. A rule that sets the `animation` shorthand sets the play state too, back to running,
    so the hold outranks every one of them (R7-01). */
-.lead-figure:is([data-motion="paused"], [data-motion="held"]) * { animation-play-state: paused !important; }
+:is(.lead-figure, .swarm-figure, .sb-views):is([data-motion="paused"], [data-motion="held"]) * {
+  animation-play-state: paused !important;
+}
 /* The control that pauses a moving picture and plays it on: a circle in its card's top right corner, its icon the
    transport's. It stands only where the picture moves by itself. */
 .lead-figure:has(> .lead-motion) { position: relative; }

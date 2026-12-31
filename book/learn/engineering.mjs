@@ -1,5 +1,6 @@
 // Authored engineering figures: coordinates express topology, not a shared card layout.
 import { ICONS } from "./elements.mjs";
+import { MOTION, flight } from "./figure-motion.mjs";
 import { lessonNumber, numberedLessons } from "./learning-path.mjs";
 import { MARKS, mark } from "./marks.mjs";
 
@@ -111,6 +112,8 @@ const style = `
   .is-faint .e-step-text{fill:var(--fig-faint,#5e6a78)}
   .e-label{fill:var(--fig-muted,#485461);font-size:${SIZE.label}px}
   .e-divider{stroke:var(--fig-faint-line,#e0e5eb);stroke-width:1}
+  .e-lap{pointer-events:none}.e-lit{fill:none;stroke:var(--fig-accent,#00669e);stroke-width:2;opacity:0}
+  .e-lap-message{fill:var(--fig-accent,#00669e);stroke:var(--fig-bg,#ffffff);stroke-width:2.5;opacity:0}
 `;
 
 function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
@@ -182,7 +185,7 @@ function wire(points, label = "", options = {}) {
     start = false,
   } = options;
   const state = blocked ? "is-blocked" : active ? "is-active" : faint ? "is-faint" : "";
-  record("wires", { active, policy, blocked, reply, points });
+  record("wires", { active, policy, blocked, reply, points, label });
   const suffix = blocked ? "-BLOCKED" : active ? "-ACTIVE" : faint ? "-FAINT" : "";
   const markers =
     (arrow ? ` marker-end="url(#ARROW${suffix})"` : "") + (start ? ` marker-start="url(#ARROW${suffix})"` : "");
@@ -669,6 +672,7 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the lessons about each",
     width: 824,
+    lap: true,
     // The ground reaches this far past the parts' width on each side, and the figure starts at the ground's top:
     // what stands nearest each of the ground's four edges is 40 from it (at the top, the tabs on the interface).
     pad: 20,
@@ -860,6 +864,7 @@ function phoneArchitecture({ part, down, has }) {
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the lessons about each",
     width: 400,
+    lap: true,
     pad: 16,
     top: 23,
     height: 1098,
@@ -952,6 +957,58 @@ export function engineeringSpec(model) {
   }
 }
 
+// One turn of the agent loop, which the home map plays when it comes on the screen and again on each map a stage
+// draws (app.mjs, drawOnce): a request leaves the Loop for the Model Client and its response comes back, then a tool
+// call leaves for Tools and its result comes back. The message is seen whole for LANDS of each leg, fading in as it
+// leaves and out as it lands, and takes `travelFor` the leg's length at the flight's even pace; the part it reaches
+// lights its outline while it holds the message. The turn is over in under five seconds, so it needs no control to
+// stop it (WCAG 2.2.2), and the map stands as it did before once it is. A map without both of the loop's calls has no
+// lap. Returns its markup and its keyframes, in milliseconds as `turn` gives them.
+export const LAP = [
+  ["request", "client", 360], ["response", "loop", 240], ["execute", "tools", 360], ["result", "loop", 0],
+];
+export function lapPlan(layout) {
+  const legs = LAP.map(([label, part, hold]) => ({
+    label, part, hold,
+    points: layout.wires.find((w) => w.active && w.label === label)?.points,
+    box: layout.boxes.find((b) => b.id === part),
+  }));
+  if (legs.some((leg) => !leg.points || !leg.box)) return null;
+  let at = 0;
+  const steps = [], lights = [];
+  for (const leg of legs) {
+    const way = flight(leg.points, at);
+    steps.push(...way.steps);
+    at = way.end;
+    lights.push({ part: leg.part, box: leg.box, on: way.lands, off: at + leg.hold + MOTION.fade });
+    at += leg.hold;
+  }
+  const turn = Math.round(Math.max(at, ...lights.map((light) => light.off)));
+  return { turn, steps, lights };
+}
+function lapMarkup(plan, prefix) {
+  if (!plan) return { rings: "", message: "", keyframes: "" };
+  const pct = (t) => `${Math.round((t / plan.turn) * 100000) / 1000}%`;
+  const moves = plan.steps.map(({ t, x, y, opacity }) =>
+    `${pct(t)}{transform:translate(${Math.round(x * 10) / 10}px,${Math.round(y * 10) / 10}px);opacity:${opacity}}`);
+  const keyframes = [`@keyframes ${prefix}-lap{${moves.join("")}100%{opacity:0}}`, ...plan.lights.map((light, i) => {
+    const rise = Math.min(light.on + MOTION.fade, light.off - MOTION.fade);
+    return `@keyframes ${prefix}-lit-${i}{0%,${pct(light.on)}{opacity:0}${pct(rise)},${
+      pct(light.off - MOTION.fade)}{opacity:1}${pct(light.off)},100%{opacity:0}}`;
+  })].join("");
+  // Each part names its keyframes, which the page's stylesheet plays once the map is on the screen (scenes.css).
+  const ring = ({ box: { x, y, w, h } }, i) => `<rect class="e-lit" style="--lap-name:${prefix}-lit-${i}" x="${x - 3}"
+    y="${y - 3}" width="${w + 6}" height="${h + 6}" rx="${Math.min(8, h / 3) + 3}"/>`;
+  // The rings stand behind the lines and the parts, so a part's tabs and the lines that meet it stay whole over its
+  // ring; the message passes over everything.
+  return {
+    rings: `<g class="e-lap" aria-hidden="true" style="--lap:${plan.turn}ms">${plan.lights.map(ring).join("")}</g>`,
+    message: `<g class="e-lap" aria-hidden="true" style="--lap:${plan.turn}ms"><circle class="e-lap-message"
+      style="--lap-name:${prefix}-lap" r="6.5"/></g>`,
+    keyframes,
+  };
+}
+
 // The figure and its key. The figure's stylesheet styles the key's icons too, and the change marks under the home
 // map's stage line, so each looks as the map draws it.
 function drawEngineering(model) {
@@ -973,11 +1030,13 @@ function drawEngineering(model) {
           : `#${prefix} ${selector.trim()}${also ? `,${also} ${selector.trim()}` : ""}`))
         .join(",") + "{",
   );
-  const scoped = scope(style, ":is(.map-key, .map-line-change)") + scope(spec.style || "", "");
+  const lap = lapMarkup(spec.lap ? lapPlan(spec.layout) : null, prefix);
+  const scoped = scope(style, ":is(.map-key, .map-line-change)") + scope(spec.style || "", "") + lap.keyframes;
   const paths = spec.wires.map((w) => (typeof w === "string" ? w : w.path)).join("");
   const labels = spec.wires.map((w) => (typeof w === "string" ? "" : w.label)).join("");
-  const body = `${spec.groups.join("")}${spec.behind ? spec.extra : ""}${paths}${spec.nodes.join("")}${labels}
-    ${spec.behind ? "" : spec.extra || ""}${spec.front || ""}`;
+  const body = `${spec.groups.join("")}${lap.rings}${spec.behind ? spec.extra : ""}${paths}${
+    spec.nodes.join("")}${labels}
+    ${spec.behind ? "" : spec.extra || ""}${spec.front || ""}${lap.message}`;
   const marker = (suffix, cls) => `<marker id="${prefix}-arrow${suffix}" viewBox="0 0 10 10" markerWidth="8"
       markerHeight="8" refX="9.5" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
       <path class="e-head ${cls}" d="M0 1L10 5L0 9Z"/></marker>`;

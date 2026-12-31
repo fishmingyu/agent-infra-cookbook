@@ -100,7 +100,7 @@ test("a draft leaves staging/ only when admit_skill moves it, and a refusal move
   assert.ok(!frames.some((state) => state.things.nh.show && state.things.nh2.show));
   // The refusal is said where the refused draft stands, and nothing travels.
   const refused = frames.filter((state) => state.stage === "Refuse").at(-1);
-  assert.equal(refused.caption, "So Admission refuses it before anyone is asked; it stays in staging/.");
+  assert.equal(refused.caption, "So Admission refuses it before anyone is asked; it stays in `staging/`.");
   assert.deepEqual(refused.active, ["admission"]);
   assert.ok(!frames.some((state) => /goes back|returns? to staging/.test(state.caption)));
 });

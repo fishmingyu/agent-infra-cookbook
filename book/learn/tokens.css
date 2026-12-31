@@ -78,6 +78,8 @@
   --series-1: #84beed;
   --series-2: #d9af75;
   --series-3: #9bc58d;
+  --series-4: #b9adec;
+  --series-5: #a9b9ca;
   --series-ink: #12171b;
   --held: #007068; /* tokens reserved but not yet spent, in the budget lab */
   /*
@@ -134,6 +136,9 @@
   /* Motion: the tokens of figure-motion.mjs, for what a figure's stylesheet moves itself. A thing fades in or out in
      place, a measure grows and a seek settles over `grow`, and a transfer travels. */
   --motion-fade: 200ms;
+  /* A thing a figure fades, as a tool never sent, a part a stage does without or a row still to come: at 75% each
+     word in it keeps 3:1 or more against its ground in either theme, so it reads as set aside and stays legible. */
+  --faded: 0.75;
   --motion-grow: 480ms;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-travel: 560ms;
@@ -176,6 +181,8 @@
   --series-1: #76b2e1;
   --series-2: #cda367;
   --series-3: #8eb980;
+  --series-4: #ada0e0;
+  --series-5: #9dadbe;
   --held: #34c3b6;
   --actor-you: #6ac188;
   --actor-you-fill: #78b98d;

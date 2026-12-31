@@ -353,7 +353,7 @@ test("a worker that starts again runs the reader only once the host recovers its
   // than max_attempts times, 3 by default, the attempts it holds; a lost input that is not would become uncertain
   // instead. The host decides in the first, its pill in the Host, and the input is queued in the second.
   const start = states.findIndex((state) => state.stage === "Start again");
-  assert.equal(states[start].caption, "The host checks the input: it is marked safe to repeat (replay_safe 1).");
+  assert.equal(states[start].caption, "The host checks the input: it is marked safe to repeat (`replay_safe` 1).");
   assert.equal(states[start + 1].caption, "It started once, under the host’s limit of 3, so it goes back to queued.");
   assert.deepEqual([states[start].about, states[start + 1].about], [["requeue", "safe"], ["inRequeued", "tried1"]]);
   assert.ok(states[start].active.includes("safe") && states[start + 1].active.includes("tried1"));

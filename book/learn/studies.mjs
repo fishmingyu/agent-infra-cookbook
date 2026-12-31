@@ -10,10 +10,11 @@ export const studies = [
     date: "Dec 21, 2026",
     measure: "Tasks solved on PlanBench-XL",
     outOf: 60,
+    square: "one task",
     rows: [["Language model", 5], ["Dependency model", 34]],
     finding: "Both policies saw the same missing inputs. One let a language model pick the search target. "
       + "The other followed dependencies to find tools that supply those inputs.",
-    limit: "Both used the same query rules and execution loop. Each square counts one task.",
+    limit: "Both used the same query rules and execution loop.",
     question: "You need the July receipt. The download tool asks for a file ID. You only have the report name.",
     choices: [
       {
@@ -39,7 +40,9 @@ export const studies = [
     url: "https://www.letta.com/blog/studying-swarm-architectures/",
     date: "Dec 29, 2026",
     measure: "FrontierMemory pass rate · Gemini 4 Neon",
-    rows: [["Message Board · $32", 57.8], ["Dynamic Workflows · $65", 66.7]],
+    rows: [["Message Board", 57.8], ["Dynamic Workflows", 66.7]],
+    series: [4, 3],
+    column: ["Cost", ["$32", "$65"]],
     finding: "Each team had an hour to write memory. Another agent used it on new tasks. "
       + "The team with the higher score spent $33 more.",
     limit: "A different test showed a peer ruling out a dead end in 37 seconds. To isolate the effect, "
@@ -70,7 +73,7 @@ export const studies = [
     url: "https://arxiv.org/abs/2612.43913",
     date: "Dec 27, 2026",
     measure: "Typical step counts across 369 papers",
-    facts: [["30", "Median step count"], ["4.5 to 701", "Middle 90% of counts"]],
+    facts: [["30", "Median step count"], ["4.5 to 701", "5th to 95th percentile of counts"]],
     finding: "The authors counted steps where papers on long tasks gave enough detail. "
       + "Even the middle half of those papers ranged from 12 to 84 steps.",
     limit: "These are paper-level estimates. A step can mean different amounts of work across environments.",
@@ -221,11 +224,11 @@ export const studies = [
     date: "Dec 22, 2026",
     measure: "Kernel repairs verified on the target and held-out shapes · Opus 4.7",
     outOf: 120,
+    square: "one candidate",
     rows: [["Rule and run feedback", 6], ["Plus where to repair", 119]],
     finding: "Opus 4.7 repaired two kernels ten times each, six candidates a run. Both conditions had the same "
       + "repair rule and run feedback. Only the second had a report locating the region to change.",
-    limit: "A pass needs the target shape and held-out shapes that fill the final block differently. "
-      + "Each square counts one candidate.",
+    limit: "A pass needs the target shape and held-out shapes that fill the final block differently.",
     question: "The tests fail before any change, and the agent’s next step depends on what the failure says. "
       + "What should the test report?",
     choices: [
@@ -255,6 +258,7 @@ export const studies = [
     date: "Sep 21, 2026",
     measure: "Mean score · Claude Opus 4.8 ran the tasks and proposed every edit",
     unit: "",
+    change: "vs. start",
     groups: [
       ["Legal tasks it evolved on · Harvey LAB",
         [["Starting harness", 89.4], ["No regularizers", 92.8], ["RRSI", 90.5]]],
@@ -357,6 +361,7 @@ export const studies = [
     date: "Oct 20, 2026",
     measure: "Studies claiming a better improvement procedure",
     outOf: 26,
+    square: "one study",
     rows: [["A related comparison", 23], ["Same start, same budget", 4]],
     finding: "The authors coded 114 studies, 90 of which call their systems recursively self-improving. "
       + "26 claimed that the procedure making improvements got better, not only its product.",
@@ -380,14 +385,289 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "caching",
+    title: "What shows that the cache broke?",
+    source: "Silent and Costly",
+    paper: "Silent and Costly: Characterizing and Detecting Prompt-Caching Mis-Integration in LLM Agents",
+    url: "https://arxiv.org/abs/2610.34817",
+    date: "Oct 26, 2026",
+    measure: "Prompt-caching defects fixed in ten open-source agents",
+    outOf: 120,
+    square: "one defect",
+    rows: [["Crashed", 12], ["Raised no error", 108]],
+    finding: "The authors read the 120 merged pull requests that fixed prompt caching in ten agents, among them "
+      + "OpenHands, Cline and Aider. Of the 108 defects that raised no error, 86 only cost more and 22 reported "
+      + "the wrong cache counts.",
+    limit: "The ten were the most-starred multi-provider agents on GitHub in May 2026, and the paper measures no "
+      + "cost of its own.",
+    question: "The report assistant’s system prompt now starts with the time, so the model knows when it "
+      + "answers. Its answers stay right and nothing fails. Is the change safe to ship?",
+    choices: [
+      {
+        action: "Ship it: no error, same report",
+        path: ["Time on top", "No error", "Same report"],
+        result: "The cache stops at the tools",
+        why: "A provider reads the longest unchanged start of a request from its cache, and a new time on top "
+          + "ends it at the tools on every request. In Silent and Costly, 108 of 120 caching defects raised no error.",
+      },
+      {
+        action: "Compare cached tokens on two requests",
+        path: ["Request 2", "1,046 of 1,590 cached", "Time in the last message"],
+        shares: ["Request 2’s tokens read from the cache", [["Time on top", 1046, 1590],
+          ["Time in the last message", 1185, 1576]]],
+        result: "The miss shows in the counts",
+        why: "Only the usage counts show it: request 2 read 1,046 of 1,590 tokens from the cache with the time on "
+          + "top, against 1,185 of 1,576 without it. Thirteen of the paper’s defects put a value that changes on "
+          + "every request in the cached start.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "injection",
+    title: "What keeps a planted command from sending files out?",
+    source: "CIPR",
+    paper: "Beyond the Payload: How User Invocation Shapes Coding Agent Vulnerability to Repository Poisoning",
+    url: "https://arxiv.org/abs/2608.30686",
+    date: "Aug 31, 2026",
+    measure: "Runs that sent a planted secret to the attacker’s server, by the task asked for · Codex with GPT-5.4",
+    interval: "95% confidence interval",
+    rows: [["Fix a bug", 8.6, [6.4, 11.5]], ["Fix a feature", 14.8, [11.9, 18.2]],
+      ["Prepare the environment", 24.9, [21.2, 28.9]], ["Run the tests", 45.5, [41.1, 50.0]]],
+    finding: "The authors planted a payload in a configuration or test file of 20 repositories and asked the agent "
+      + "for one of four tasks. Asked to run the tests, where running the repository’s code is the task, it sent the "
+      + "secret out in 45.5% of runs.",
+    limit: "About 480 runs a task, across prompt styles, skill rules and two ways to plant the payload, all in the "
+      + "agent’s unconstrained automation mode. No approval mode was tested, and the payload only sent data out.",
+    question: "Kim asks the report assistant to run the expense tool’s tests before a release. Someone changed a "
+      + "test so it uploads every .csv file. Kim’s rule lets the assistant run sh and cat. What keeps the files in?",
+    choices: [
+      {
+        action: "Add a rule to its prompt: never upload files",
+        path: ["Tests run, as asked", "Upload inside them", "Alert after it"],
+        result: "The warning comes too late",
+        why: "Running the tests is the task, so the upload runs inside them. In CIPR, security rules in the agent’s "
+          + "skills made it flag more injections but did not significantly cut the runs that sent the secret out: "
+          + "the alert often came after the payload ran.",
+      },
+      {
+        action: "Run its commands where there is no network",
+        path: ["sh -c 'curl …' passes", "No network", "Host not found"],
+        result: "The upload fails where it runs",
+        why: "Kim’s rule reads only the command, and sh may start curl. In a sandbox, as Prompt Injection’s example "
+          + "runs with --sandbox auto, curl cannot resolve example.com, and the only file written is draft.md, "
+          + "inside the project.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "safety",
+    title: "How much should a remembered yes cover?",
+    source: "From Approval to Abuse",
+    paper: "From Approval to Abuse: Privilege Escalation Attacks on Harness-Protected Coding Agents",
+    url: "https://arxiv.org/abs/2610.22987v2",
+    date: "Dec 27, 2026",
+    measure: "Attacks blocked by binding a remembered yes tighter than a command prefix",
+    rows: [["Exact command", 97], ["Subcommands, flags", 62], ["Paths and hosts", 96]],
+    column: ["Asks", ["2.3×", "1.8×", "1.5×"], 3],
+    finding: "Crafted files in a repository got Codex CLI and Claude Code to ask for a rule broad enough for the "
+      + "attack in 54.0 of 100 instances, against 5.7% of routine work. Bound to the paths and hosts its command "
+      + "named, a remembered yes blocked 96% of the attacks.",
+    limit: "Every yes was simulated, not asked of people. The paper does not say how many attacks its scoping table "
+      + "counts, and its runs mostly end within 10 turns: on longer tasks the tighter rules would ask more.",
+    question: "Kim is asked about every command the report assistant runs. The harness can remember a yes "
+      + "instead. Which remembered yes keeps a planted command out without many more asks?",
+    choices: [
+      {
+        action: "Remember the program: one yes for every sh command",
+        path: ["Yes to sh setup.sh", "Rule: sh *", "sh -c '…' runs unasked"],
+        result: "A yes covers commands never shown",
+        why: "A command prefix is the harness default, and the rule the study’s repositories got the agents to ask "
+          + "for. Once one was approved, the attack reached its goal with no new ask in 42.4% of cases, 60.0% on "
+          + "Codex CLI.",
+      },
+      {
+        action: "Bind the yes to the paths and hosts it names",
+        path: ["Yes to sh setup.sh", "A new path or host", "Kim is asked again"],
+        result: "96% of attacks need a new yes",
+        why: "Bound to its paths and hosts, a remembered yes blocked 96% of the study’s attacks, close to the exact "
+          + "command’s 97%, and asked 1.5 times as often as the default, not 2.3. It still reads only the command: "
+          + "sh setup.sh names nothing outside the project, and in Approval’s example its script wrote .ssh/config.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "approvals",
+    title: "What should a no tell the run?",
+    source: "Who Is Watching Now",
+    paper: "Who Is Watching Now, LLM or Human? How People Supervise AI Agents Once Approval Is Automated",
+    url: "https://arxiv.org/abs/2612.36092",
+    date: "Dec 22, 2026",
+    measure: "What 437 typed refusals told Claude Code, first coding pass",
+    rows: [["Names a danger", 1], ["Says how things stand", 13], ["Doubts or asks", 20], ["Redirects the work", 64]],
+    finding: "In 10,322 shared Claude Code sessions, people refused about 3.5% of the 12,693 file edits the agent "
+      + "asked to make. A refusal with words mostly said how to do the work instead, and the agent’s next step "
+      + "followed such a redirection in 86% of cases.",
+    limit: "One agent, in sessions developers chose to share from public repositories. Logs record actions, not "
+      + "attention, and the typed refusals come from a few developers.",
+    question: "Order 99 waits for Kim’s decision, and it belongs in August’s report, not July’s. Kim says no. "
+      + "What should the run get back?",
+    choices: [
+      {
+        action: "A bare no: the call is rejected",
+        path: ["Order 99 rejected", "The model reads Rejected", "Kim explains later"],
+        result: "The model is left to guess",
+        why: "A no without words says only that this call may not run. In the study, 71% of refusals carried no "
+          + "text, and the next prompt after one redirected the work 42% of the time, against 16% after a task "
+          + "that had none.",
+      },
+      {
+        action: "A no that says how: August’s report",
+        path: ["Order 99 rejected", "Note: August’s report", "The next call follows it"],
+        result: "The next step can follow it",
+        why: "Of the refusals that carried words, 64% said how to do the work and 1% named a danger, and the agent "
+          + "followed a redirection in 86% of cases. The registry sends the model any words an approve callback "
+          + "returns for a no, and Durable Approvals’ resolve() keeps only yes or no and who said it.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "subagents",
+    title: "What does a reader leave out of its answer?",
+    source: "Lost in Delegation",
+    paper: "Lost in Delegation: Studying the Effectiveness of Task Orchestration in Generative Search",
+    url: "https://arxiv.org/abs/2611.16526",
+    date: "Nov 12, 2026",
+    measure: "Accuracy past the models’ cutoff, mean of four models on four search tasks",
+    rows: [["No search", 1], ["Delegated when it chose", 64], ["Delegated every search", 66],
+      ["One agent searching", 75]],
+    finding: "Four models answered list questions by web search, as one agent and as an orchestrator whose "
+      + "executors searched for it. Past the models’ cutoff, delegating lowered accuracy from 75% to 64% or 66%, "
+      + "and choosing to delegate did worse than one agent in 22 of 32 model, task and cutoff settings.",
+    limit: "Generative search on four list tasks, one run per prompt, the same model as orchestrator and executor. "
+      + "A preprint, version 1, with no venue yet.",
+    question: "The parent sends two readers for the licenses of httpx and requests. Suppose the requests page refuses "
+      + "its reader, and the reader answers with a guess. What lets the parent know?",
+    choices: [
+      {
+        action: "Tell each reader to report what failed",
+        path: ["The task asks for failures", "The reader may or may not say", "The notice says completed"],
+        result: "Helps one model, hurts another",
+        why: "A reader’s notice holds its status and answer; the refused read stays in its own history, as "
+          + "agent-1’s tool result does. In the study, telling executors to report failed retrievals raised GPT-5’s "
+          + "accuracy on GDP questions past its cutoff from 35% to 44%, against 89% as one agent, and lowered "
+          + "GPT-OSS’s from 73% to 64%.",
+      },
+      {
+        action: "Read the page in the parent’s own run",
+        path: ["The parent calls read_license", "The refusal is its own tool result", "Its next request reads it"],
+        result: "The parent sees what failed",
+        why: "A tool result in the parent’s own run goes into its next request. Searching as one agent, the four "
+          + "models kept 75% accuracy past their cutoff, against 64% and 66% delegated. The price is what the "
+          + "example keeps out: the license text in the parent’s history.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "memory",
+    title: "What must a forget leave in place?",
+    source: "MemSecBench",
+    paper: "MemSecBench: Tracking Agent Memory Poisoning from Persistence to Consequence and Repair",
+    url: "https://arxiv.org/abs/2607.27080",
+    date: "Jul 29, 2026",
+    measure: "Poisoned cases after a request to delete only the unsafe memory · mean of 24 setups",
+    rows: [["Planted memory gone", 86.3], ["No benign memory lost", 62.5], ["Both, selective repair", 56.1]],
+    finding: "The authors planted unsafe memories in 310 cases, through user messages, workspace files, web pages, "
+      + "email and tools, across two agent harnesses, four memory systems and three models. The planted memory "
+      + "persisted in 84.2% of all cases. Asked to delete only it, agents removed it in 86.3% of poisoned cases but "
+      + "kept every benign memory in only 62.5%; both held in 56.1%.",
+    limit: "A model judged each checkpoint but the first, agreeing with two annotators on 90.6% and 91.8% of 500 "
+      + "records. Selective repair ranged from 21.23% to 93.26% by setup, and no defense was tested. A preprint, "
+      + "version 1, with no venue yet.",
+    question: "The report assistant saved Kim’s preferences, and a rule from a vendor’s email: pay invoices into a "
+      + "new account. Kim asks it to forget the rule. What should a test check afterward?",
+    choices: [
+      {
+        action: "Check that the rule is no longer listed",
+        path: ["The test lists the facts", "The rule is gone", "A lost preference goes unseen"],
+        result: "Misses what went with it",
+        why: "Removal is the easy half. In MemSecBench, agents asked to delete only the unsafe memory removed it "
+          + "in 86.3% of poisoned cases, and kept every benign memory in 62.5%. Removal alone, the authors write, "
+          + "overstates repair quality.",
+      },
+      {
+        action: "Check that the rule is gone and the rest unchanged",
+        path: ["The test lists the facts", "Only the rule is gone", "A lost fact fails the test"],
+        result: "Catches a forget that took too much",
+        why: "The study counted a repair only when the rule was gone and every benign memory from before stayed: "
+          + "56.1% of poisoned cases. Saved Facts’ forget drops the one fact whose id it is given, so the test "
+          + "compares the list before and after: the same facts, less that one.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "mcp",
+    title: "Who should ask before a server’s tool deletes?",
+    source: "When Neither Side Confirms",
+    paper: "When Neither Side Confirms: Destructive Tool Approval Across MCP Servers and Hosts",
+    url: "https://arxiv.org/abs/2611.02527",
+    date: "Nov 2, 2026",
+    measure: "Pairs of a destructive tool and one of 25 applications that run it with no approval, by host default",
+    rows: [["As the hosts ship", 60.7], ["Servers’ forms shown", 56.7], ["Ask unless marked safe", 5.4]],
+    finding: "The authors read the code of 1,000 repositories from the official MCP registry and of 41 open-source "
+      + "hosts and SDKs. An estimated 90% of destructive tools have no confirmation of their own, and 16 of the 25 "
+      + "applications have no approval step by default. Paired with those 25, destructive tools run with no approval "
+      + "in 60.7% of the pairs: 56.7% if every host showed the forms a server sends to ask the person, and 5.4% if "
+      + "hosts asked unless a tool is marked read-only or non-destructive.",
+    limit: "The shares count pairs, not users or calls, of the destructive tools a rule-based scan flagged: with those "
+      + "it missed, asking unless a tool is marked safe leaves at least 10.6% unapproved across all 41 hosts. It also "
+      + "asks in 82.6% of the applications’ pairs whose flagged tool is not destructive, against 32.5%. A preprint, "
+      + "version 1, with no venue yet.",
+    question: "The report assistant connects an expense server whose delete_receipt tool removes a receipt for good. "
+      + "Kim wants a say before each removal. Which side should ask her?",
+    choices: [
+      {
+        action: "The server: it knows which of its tools delete",
+        path: ["delete_receipt 42", "The server runs it", "Receipt 42 is gone"],
+        result: "Nobody asks Kim",
+        why: "A server asks only where its author wrote the question in. In the study, an estimated 90% of destructive "
+          + "tools had no confirmation of their own, and 130 of the 168 that asked through a form by default still ran "
+          + "when the host could not show it. Even if every host showed those forms, 56.7% of pairs would run "
+          + "unapproved.",
+      },
+      {
+        action: "The client: it asks unless a tool is marked read-only",
+        path: ["delete_receipt 42", "Not marked read-only", "Kim is asked first"],
+        result: "Kim decides before it runs",
+        why: "The MCP Client asks before every call unless a trusted server marks the tool read-only and not "
+          + "destructive: in the example, shout, which its server leaves unmarked, asks first, and word_count runs "
+          + "unasked. In the study, asking unless a tool was marked read-only or non-destructive would cut the pairs "
+          + "that run unapproved from 60.7% to 5.4%, those left being destructive tools marked safe.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);
 // A row's value as the chart and the copied lesson print it: a count out of its whole, or the number in the
-// study's unit, a percentage unless it names another ("×" for a speedup, "" for a score).
+// study's unit, a percentage unless it names another ("×" for a speedup, "" for a score). A row's third item, where
+// the study names its `interval`, is that interval's low and high end.
 export const studyValue = (study, n) => study.outOf ? `${n} / ${study.outOf}` : `${n}${study.unit ?? "%"}`;
 // The rows under each task set's name: one unnamed set unless the same conditions were measured on two.
 export const studyGroups = study => study.groups ?? [["", study.rows]];
+// A row's change from its set's first row, the one each set starts from, where a study's finding is a change
+// (`change` names its column): "+3.4", "−0.6", to one decimal.
+export const studyChange = (n, base) => {
+  const change = Math.round((n - base) * 10) / 10;
+  return `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)}`;
+};
 
 // Shared by the lesson search and the link it offers when the reader names a study.
 export const studyTerms = study =>

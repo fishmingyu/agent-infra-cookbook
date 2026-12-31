@@ -1235,12 +1235,14 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         '5,899 tokens', '2,981 tokens', '10 proposals', '19 proposals']
     assert [group['label'] for group in figure['groups']] == [
         'By proposals, 10 each: 93.3% against 92.6%', 'By tokens, 6,000 each: 93.3% against 92.8%']
-    # Its film lists this run's children, and its figure, specimen and tables quote this run's numbers.
+    # Its film lists this run's children, and its figure, specimen and tables quote this run's numbers. Its sentences
+    # are read as the page shows them, a name from the code without its marks.
     book = book_data(
         'import { CHILDREN, REQUESTS } from "./book/learn/film-evolve.mjs"; '
         'import { EVOLVE_RUN, flowStages, flowState } from "./book/learn/flow.mjs"; '
+        'import { plain } from "./book/learn/text.mjs"; '
         'const captions = flowStages("evolve").flatMap((stage, s) => [...Array(stage.frames).keys()]'
-        '.map((frame) => flowState("evolve", s, frame).caption)); '
+        '.map((frame) => plain(flowState("evolve", s, frame).caption))); '
         'console.log(JSON.stringify({ children: CHILDREN, requests: REQUESTS.evolution, run: EVOLVE_RUN, captions }))')
     if book is None:
         return

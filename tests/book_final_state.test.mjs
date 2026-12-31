@@ -11,6 +11,7 @@ import { FINAL_RUN, flowMarkup, flowStages, flowState, flowTimeline } from "../b
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -347,7 +348,7 @@ test("on a phone the figure keeps its frames, its panels under the overview, and
 
 test("every frame says one sentence of 72 characters at most, and the figure stands on the page", () => {
   assert.ok(frames.length >= 9 && frames.length <= 18, `${frames.length}`);
-  for (const { caption } of frames) assert.ok(/^[A-Za-z].*[.”]$/.test(caption) && caption.length <= 72, caption);
+  for (const { caption } of frames) assert.ok(/^[A-Za-z`].*[.”]$/.test(caption) && plain(caption).length <= 72, caption);
   // No frame says what the one before it said.
   frames.slice(1).forEach((state, n) => assert.notEqual(state.caption, frames[n].caption));
   assert.deepEqual(lesson.resources.map((block) => block.kind), ["flow", "comparison"]);

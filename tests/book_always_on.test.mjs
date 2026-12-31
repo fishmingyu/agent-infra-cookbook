@@ -244,16 +244,16 @@ test("the lesson stands after Steering on the course, on the App, with a film, f
   assert.ok(figure.includes("Events in AlwaysOn"));
   const captions = states.map((state) => state.caption);
   assert.deepEqual(captions, [
-    "At 08:00 AlwaysOn sleeps; its first tick is due at 09:00.",
-    "At 09:00 the tick is due: AlwaysOn makes a schedule event.",
+    "At 08:00 `AlwaysOn` sleeps; its first tick is due at 09:00.",
+    "At 09:00 the tick is due: `AlwaysOn` makes a schedule event.",
     "Turn 1 stores the app’s standing task, then the tick as a wake notice.",
     "The agent reads them and starts a child agent, reader, on the receipts.",
     "Turn 1 answers: A reader is on the overnight receipts.",
-    "Nothing waits, so AlwaysOn sleeps until something wakes it.",
+    "Nothing waits, so `AlwaysOn` sleeps until something wakes it.",
     "At 09:20 the reader finishes; its answer waits in the inbox.",
-    "Its event comes by put(), with no text: the news is in the inbox.",
+    "Its event comes by `put()`, with no text: the news is in the inbox.",
     "Turn 2 stores the inbox’s answer; the event itself adds nothing.",
-    "The agent calls file_receipt for the three receipts the answer lists.",
+    "The agent calls `file_receipt` for the three receipts the answer lists.",
     "At 09:30 a receipt arrives by webhook while turn 2 files.",
     "It waits: turn 2 goes on and records its three results.",
     "Turn 2 answers, and only then does the receipt get a turn.",

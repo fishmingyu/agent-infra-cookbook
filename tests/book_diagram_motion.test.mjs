@@ -9,9 +9,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
-import { flowMarkup, flowMotionPlan, flowStages, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
+import { flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally, flowTimeline, hasFlow, SEEN_SHARE,
+  tallyName, VALUE_SHOWN } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { carryStop, flowRows, giveWay, nameOut, passOver, wayShare } from "../book/learn/flow-motion.mjs";
+import { carryStop, flowRows, giveWay, hastenPlan, nameOut, passOver, UNSEEN, wayShare } from "../book/learn/flow-motion.mjs";
 import {
   crossing, flight, flightPoint, MOTION, motionPlan, planTransfer, rehearsals, restsAt, routeAround, spotAt,
   wayBetween,
@@ -752,6 +753,38 @@ const flowAt = (id, position) => {
 };
 const TRAVELS = ["travel", "emerge", "carry"];
 
+// A film's sentence marks a name from the code as lesson text does, and the page sets it in `mono` on a chip. A sentence
+// opens with a capital or with such a name, so none reads as if its first letter were lost; a product that spells its
+// name in lowercase keeps its spelling.
+test("a film's sentence opens with a capital or a name from the code, marks every such name, and the page sets it in mono", () => {
+  for (const id of flowIds) {
+    flowStages(id).forEach((stage, s) => {
+      for (let frame = 0; frame < stage.frames; frame++) {
+        const { caption } = flowState(id, s, frame);
+        assert.ok(/^[A-Z0-9“`]/.test(caption) || /^(gVisor|bubblewrap)\b/.test(caption), `${id}: ${caption}`);
+        assert.equal((caption.match(/`/g) ?? []).length % 2, 0, `${id}: ${caption}`);
+        // Outside its marks a sentence holds no name or expression from the code: no call, snake_case or MCP name,
+        // file or path, comparison or arithmetic between names.
+        const bare = caption.replace(/`[^`]*`/g, "");
+        assert.doesNotMatch(bare, /\w+\(\)|\b\w+_\w+\b|\b\w+\.(?:py|md|json|csv|txt|sh|db|toml|yaml)\b|[<>]=?|==|\b[a-z]+ [-+*\/=] [a-z]+\b/,
+          `${id}: ${caption}`);
+        // Nor a name in camelCase or in capitals, as `statusUpdate`, `ValueError`, `WORKING` or a task's `T3`: only a
+        // product or a word spelled so, and an abbreviation or a unit, stand bare.
+        for (const [word] of bare.matchAll(/\b(?:[a-z]+[A-Z]|[A-Z][a-z]+[A-Z])\w*/g))
+          assert.ok(["gVisor", "microVM"].includes(word), `${id}: ${word} in ${caption}`);
+        for (const [word] of bare.matchAll(/\b[A-Z][A-Z0-9]+\b/g))
+          assert.ok(["API", "AWS", "EUR", "HTTP", "JSON", "MB", "MCP", "OK", "Q3"].includes(word),
+            `${id}: ${word} in ${caption}`);
+      }
+    });
+  }
+  assert.ok(flowMarkup("swarm").includes("Tools runs <code>run_swarm</code>, which starts a clerk"));
+  assert.ok(flowMarkup("swarm").includes("Hardware fails: unreadable scans spend its <code>max_turns</code>"));
+  assert.ok(flowMarkup("injection").includes("<code>sh</code> starts <code>curl</code> inside the sandbox"));
+  assert.match(read("tools-walkthrough.css"),
+    /\.flow-said-now code \{\n {2}padding: 1px 4px;[^}]*font: 400 var\(--text-xs\) \/ 1 var\(--mono\);/);
+});
+
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
   assert.equal(flowIds.length, 56);
   let travels = 0, shifts = 0;
@@ -1204,4 +1237,104 @@ test("with reduced motion a flow figure shows each frame settled", () => {
   // The figure asks for the settled plan whenever the reader has asked for reduced motion, and plays nothing.
   assert.match(read("flow.mjs"), /motion\.reduced\.matches \? "settle" : mode/);
   assert.match(read("flow-motion.mjs"), /if \(reduced\.matches \|\| plan\.mode === "settle"\) return 0;/);
+});
+
+test("a tall film's held foot says the numbers that change again, by short names, the step's change marked", () => {
+  // Agent Swarm's clerks stop while their tile stands far over the screen on a phone: the foot keeps the count.
+  const swarm = flowStages("swarm").flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) => flowTally("swarm", s, f)));
+  assert.equal(swarm[0], "Parent 0 · Stopped clerks 0");
+  assert.deepEqual([...new Set(swarm)], ["Parent 0 · Stopped clerks 0", "Parent 1 · Stopped clerks 0",
+    "Parent 1 · Stopped clerks 2", "Parent 1 · Stopped clerks 4", "Parent 1 · Stopped clerks 6",
+    "Parent 1 · Stopped clerks 12", "Parent 2 · Stopped clerks 12"]);
+  const markup = flowMarkup("swarm");
+  assert.ok(markup.includes('<div class="flow-tally" aria-hidden="true"><p data-flow-tally></p><p><span data-tally="parent">Parent <b>0</b></span>'));
+  // A number that never changes is not said again, and a figure that places its numbers on its stage says none.
+  assert.equal(flowTally("discovery", 0, 0), "Sent 0 of 100 · Offered —");
+  assert.equal(flowTally("plan-steps", 0, 0, { layout: "phone" }), "");
+  assert.equal(flowTally("loop", 0, 0), "");
+  // Every name the tally gives is short.
+  const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+  for (const id of new Set(course.lessons.flatMap(l => [l.id, ...(l.resources ?? []).flatMap(b => b.kind === "flow" && b.figure ? [b.figure] : [])]).filter(hasFlow)))
+    for (const [, label] of flowMarkup(id).matchAll(/data-metric="[^"]+" data-tone="[^"]*"><span>([^<]+)<\/span>/g))
+      assert.ok(tallyName(label.replaceAll("&rsquo;", "’")).length <= 14, `${id}: ${label}`);
+  // It is drawn only where the foot is held, and its line shows only while the tiles are off the room (flow.mjs).
+  const walkthrough = read("tools-walkthrough.css");
+  assert.match(walkthrough, /\.flow-tally \{ display: none; \}\n\.flow\.is-tall \.flow-tally \{\n {2}display: grid;/);
+  assert.ok(walkthrough.includes(".flow.is-tally-shown .flow-tally > p[data-flow-tally] { visibility: visible; }"));
+  // A tile says its value itself while 90% of its value line shows in the room; the tally says it only once it does
+  // not.
+  assert.equal(VALUE_SHOWN, 0.9);
+  assert.match(read("flow.mjs"), /const \{ top, bottom \} = \(tile\.querySelector\("\.flow-metric-values"\) \?\? tile\)\.getBoundingClientRect\(\);\n {8}return Math\.max\(0, Math\.min\(bottom, high\) - Math\.max\(top, low\)\) < VALUE_SHOWN \* \(bottom - top\);/);
+  assert.ok(walkthrough.includes(".flow-tally b.is-changed { color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }"));
+});
+
+test("on a phone a film's held foot carries a line for its hung track: the share played, parted where stages start", () => {
+  const markup = flowMarkup("compaction");
+  const stages = flowStages("compaction").length;
+  const ticks = Array.from({ length: stages - 1 }, (_, i) => `<b style="left:${Math.round((i + 1) / stages * 1000) / 10}%"></b>`);
+  // Each stage's share of the line is a button to its start, for the pointer alone, out of the tab order: the track's
+  // own stage buttons stay the ones a keyboard and a screen reader use.
+  const share = part => `${Math.round(part / stages * 1000) / 10}%`;
+  const goes = Array.from({ length: stages }, (_, i) =>
+    `<button type="button" tabindex="-1" data-progress-stage="${i}" style="left:${share(i)};width:${share(1)}"></button>`);
+  const line = `<div class="flow-progress" aria-hidden="true">${ticks.join("")}<i></i>${goes.join("")}</div>`;
+  assert.ok(markup.includes(`<div class="figure-foot">${line}`));
+  assert.match(read("flow.mjs"), /if \(button\.hasAttribute\("data-progress-stage"\)\) \{\n {6}const to = Number\(button\.dataset\.progressStage\);\n {6}return timeline \? seek\(offsets\[to\]\) : enter\(to\);/);
+  const walkthrough = read("tools-walkthrough.css");
+  assert.match(walkthrough, /@media \(max-width: 600px\) \{\n {2}\.flow\.is-tall > \.figure-foot > \.flow-progress \{\n {4}display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px;\n {4}background: var\(--line-strong\);/);
+  // A tick stands at 3:1 or more, and a stage's button is 44px tall.
+  assert.match(walkthrough, /\.flow-progress > b \{\n {2}position: absolute; top: -2px; z-index: 1; width: 2px; height: 7px; margin-left: -1px; background: var\(--muted\);/);
+  assert.match(walkthrough, /\.flow-progress > button \{\n {2}position: absolute; top: -16px; z-index: 2; height: 44px;/);
+  assert.ok(walkthrough.includes(".flow-progress > i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }"));
+  assert.match(read("flow.mjs"), /if \(progress\) progress\.style\.width = `\$\{input\.value \/ input\.max \* 100\}%`;/);
+});
+
+test("a frame whose lines first draw where the page does not show them plays them within 400 ms, in order", () => {
+  // On a phone Agent Swarm's second frame draws the request, the reply and the call into Context high over the panels
+  // the page stands on; its rows land as the last line does, 2 s on, and the reader watched an empty panel for it.
+  const plan = flowMotionPlan("swarm", 0, 1, "play", { layout: "phone" });
+  const until = plan.lanes.add2.land;
+  assert.deepEqual([plan.lanes.request.land, plan.lanes.reply.land, until, plan.things.q2.moment], [674, 1348, 2022, 2022]);
+  const quick = hastenPlan(plan, until);
+  assert.equal(UNSEEN, 400);
+  assert.equal(quick.things.q2.moment, 400);
+  assert.equal(quick.lanes.add2.land, 400);
+  // Up to `until` every time closes up in proportion, so the lines keep their order, and each after it comes as much sooner.
+  const scale = UNSEEN / until;
+  assert.ok(Math.abs(quick.lanes.reply.land - 1348 * scale) < 1e-9 && quick.lanes.reply.depart < quick.lanes.add2.depart);
+  assert.ok(Math.abs(quick.lanes.request.duration - 812 * scale) < 1e-9);
+  assert.equal(quick.end, plan.end - until + UNSEEN);
+  // A frame that already plays within that time is left as it is.
+  assert.equal(hastenPlan(plan, 300), plan);
+  assert.match(read("flow.mjs"), /const final = deferPlan\(rows\.hasten \? hastenPlan\(own, rows\.hasten\) : own, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
+  // A line counts as watched only where the room shows a quarter of it or more, so one whose end alone crosses into
+  // the room does not hold the frame at its own pace.
+  assert.equal(SEEN_SHARE, 0.25);
+  assert.match(read("flow.mjs"), /return shown\(Math\.min\(\.\.\.ys\), Math\.max\(\.\.\.ys\)\) >= SEEN_SHARE;/);
+});
+
+test("a film whose panels would wait empty stands the rows it shows later there as outlines, a message by its role", () => {
+  // Agent Swarm opens on Ada's ask: Context holds it alone, and the items' panel holds nothing yet. The call, the
+  // table and the answer stand as outlines where they land, and so do the six items, until the frame that shows each.
+  const rest = flowComing("swarm", 0, 0);
+  assert.deepEqual(Object.keys(rest), ["q2", "q3", "q4", "r1", "r2", "r3", "r4", "r5", "r6"]);
+  const call = flowState("swarm", 0, 1);
+  for (const [key, at] of Object.entries(rest).filter(([key]) => key !== "q3" && key !== "q4"))
+    assert.deepEqual([call.things[key].show, call.things[key].at], [true, at], key);
+  // As the call lands, the six it names stand faint by their names alone, and Context's last two rows wait as outlines
+  // until the table and the answer land; the answer's outline is the last to go.
+  assert.deepEqual(Object.keys(flowComing("swarm", 0, 1)), ["q3", "q4"]);
+  for (let n = 1; n <= 6; n++) assert.match(call.things[`r${n}`].is, /\bis-faint is-named\b/);
+  const stages = flowStages("swarm"), last = stages.length - 1;
+  assert.deepEqual(flowComing("swarm", last, stages[last].frames - 1), {});
+  // A film that does not ask for them has none.
+  assert.deepEqual(flowComing("durable", 0, 0), {});
+  // The outline stands under the things, its words hidden and a message's role faint; it fades as its row comes in.
+  const css = read("tools-walkthrough.css"), flow = read("flow.mjs");
+  assert.match(css, /\.flow-coming \.flow-line \{ background: none; outline: 1px dashed var\(--line-strong\); outline-offset: -1px; \}/);
+  // Every part of the row hides but its role chips, so a row of two results, each its own chip, shows both.
+  assert.match(css, /\.flow-coming \.flow-line > \* \{ visibility: hidden; \}/);
+  assert.match(css, /\.flow-coming \.player-chip \{ visibility: visible; opacity: var\(--faded\); \}/);
+  assert.match(flow, /if \(ghosts\.size\) el\.querySelector\("\[data-thing\]"\)\.before\(\.\.\.ghosts\.values\(\)\);/);
+  assert.match(flow, /motion\.animate\(node, \[\{ opacity: 1 \}, \{ opacity: 0 \}\], MOTION\.fade, \{ delay: item\.moment \?\? item\.land \?\? 0 \}\);/);
 });

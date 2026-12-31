@@ -24,6 +24,43 @@ export const LANDS = 0.83;
 // `travel`, so even a short hop is followed by the eye, and a long trip more, up to 2.2 times, at about one pace.
 export const travelFor = distance =>
   Math.round(Math.min(MOTION.travel * 2.2, Math.max(MOTION.travel * 1.45, 480 + distance * 1.3)));
+// The time at which the flight's easing, cubic-bezier(0.42, 0, 0.58, 1), has covered `progress` of the way, found by
+// halving, and exact at either end.
+function flightAt(progress) {
+  if (progress <= 0 || progress >= 1) return progress <= 0 ? 0 : 1;
+  const curve = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 30; i++) {
+    const mid = (low + high) / 2;
+    if (curve(mid, 0, 1) < progress) low = mid;
+    else high = mid;
+  }
+  return curve((low + high) / 2, 0.42, 0.58);
+}
+// A message's way along `points` in its figure's own units, leaving at `at` milliseconds: it takes `travelFor` the
+// way's length, at the flight's even pace along every bend, and is seen whole for LANDS of it, fading in as it leaves
+// and out as it lands. Returns a step every 8 of the way, and at least eight, so even a short way fades over steps of
+// its own, `{ t, x, y, opacity }`, with when it lands, `lands`, and when it is there, `end`. Its keyframes play
+// `linear`, since its steps hold the easing (engineering.mjs, swarm-figures.mjs).
+export function flight(points, at = 0) {
+  const lengths = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+  const length = lengths.reduce((sum, n) => sum + n, 0);
+  const duration = travelFor(length);
+  const marks = Math.max(8, Math.ceil(length / 8));
+  const steps = [];
+  for (let m = 0; m <= marks; m++) {
+    let left = (m / marks) * length, i = 0;
+    while (i < lengths.length - 1 && left > lengths[i]) left -= lengths[i++];
+    const [[ax, ay], [bx, by]] = [points[i], points[i + 1]];
+    const share = lengths[i] ? left / lengths[i] : 0;
+    const way = m / marks;
+    const shown = way < 1 - LANDS ? way / (1 - LANDS) : way > LANDS ? (1 - way) / (1 - LANDS) : 1;
+    steps.push({ t: at + flightAt(way) * duration, x: ax + (bx - ax) * share, y: ay + (by - ay) * share,
+      opacity: Math.round(Math.min(1, shown) * 1000) / 1000 });
+  }
+  const end = at + duration;
+  return { steps, duration, lands: end - duration * (1 - LANDS), end };
+}
 // While it is on its way a message stands over everything it passes, on its own ground and a soft shadow, so its words
 // never mix with the words it passes over (flow-motion.mjs, lesson-diagram-motion.mjs).
 const RESTING = { zIndex: 6, filter: "drop-shadow(0 0 0 rgb(0 0 0 / 0))" };
@@ -32,6 +69,28 @@ export const FLYING = [{ ...RESTING, offset: 0 }, { ...LIFTED, offset: 0.12 }, {
   { ...RESTING, offset: 1 }];
 // What a change of look animates: colors, and for a figure's lines and stores their strokes and fills.
 export const PAINT = ["color", "backgroundColor", "borderColor"];
+
+// A chart drawn once on the screen: it waits undrawn (`data-reveal="wait"`) until `share` of it is seen, or it fills
+// `share` of the screen, as a figure taller than the screen does before half of it can be on it, then draws (`"draw"`),
+// as its stylesheet says, and is watched no more. With reduced motion it is never marked and stands whole, as it does
+// before a script runs. Returns a function that stops watching.
+export const seenEnough = ({ isIntersecting, intersectionRatio, intersectionRect, rootBounds }, share = 0.5) =>
+  isIntersecting
+  && (intersectionRatio >= share || intersectionRect.height >= (rootBounds?.height ?? innerHeight) * share);
+export function drawOnce(figures, share = 0.5) {
+  if (!figures.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const seen = new IntersectionObserver(entries => {
+    for (const entry of entries) if (seenEnough(entry, share)) {
+      entry.target.dataset.reveal = "draw";
+      seen.unobserve(entry.target);
+    }
+  }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
+  for (const figure of figures) {
+    figure.dataset.reveal = "wait";
+    seen.observe(figure);
+  }
+  return () => seen.disconnect();
+}
 
 // The runner of one figure: every effect it starts, so a seek can clear them, Pause can hold them and the reader's
 // reduced-motion setting can drop them. `root` is the element whose effects, and CSS transitions, it pauses.

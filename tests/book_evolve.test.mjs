@@ -14,7 +14,7 @@ const block = (kind, title) => lesson.resources.find((item) => item.kind === kin
 // Every frame of the figure, in order, as the timeline plays them.
 const run = flowStages("evolve").flatMap((stage, s) =>
   [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("evolve", s, frame) })));
-const captions = run.map((state) => state.caption);
+const captions = run.map((state) => plain(state.caption));
 const total = (pairs) => pairs.reduce((sum, [sent, diff]) => sum + sent + diff, 0);
 const share = (over, under) => `${(Math.round(over / under * 1000) / 10).toFixed(1)}%`;
 const sum = (list) => list.reduce((all, n) => all + n, 0);
@@ -134,7 +134,7 @@ test("the figure draws the search's parts where the code has them, and every num
     assert.match(figure, new RegExp(`>${name}</(span|div)>`), name);
   assert.ok(figure.includes("has-detail") && figure.includes("flow-timeline"));
   // One sentence a step, short enough for one line on a phone.
-  assert.ok(captions.every((caption) => /^[A-Z].*\.$/.test(caption) && caption.length <= 72));
+  assert.ok(captions.every((caption) => /^[A-Z`].*\.$/.test(caption) && plain(caption).length <= 72));
   assert.ok(run.length >= 12 && run.length <= 20, `${run.length} frames`);
   // Every number a sentence says is the run's: a split's size, an upload total, a score, a rule's or the exploit's.
   const numbers = (text) => text.match(/\d+(?:\.\d+)?/g) ?? [];
@@ -184,7 +184,7 @@ test("each candidate is proposed, run on the smoke test and the search split, gr
   }
   assert.deepEqual(rows(run.at(-1)), everyone.filter((each) => each.score).map((each) => each.id));
   // c3 is refused at the smoke test, so it never runs on the 8 or reaches the archive.
-  const refused = run.findIndex((state) => state.caption.startsWith("The smoke test refuses c3"));
+  const refused = run.findIndex((state) => plain(state.caption).startsWith("The smoke test refuses c3"));
   assert.ok(lit(run[refused], "program", "printed") && !lit(run[refused], "keep"));
   assert.ok(run[refused].things.smoke.show && !run[refused].things.split.show);
   // A step that keeps a row shows the count and the row, not the run's splits: on a phone the splits stand in the
@@ -226,7 +226,7 @@ test("each candidate is proposed, run on the smoke test and the search split, gr
   }
   assert.ok(counts >= 6);
   // c8 and c9 copied earlier code, and the archive refuses them before any run: no line into the sandbox.
-  const copies = run.findIndex((state) => state.caption.includes("c8 and c9"));
+  const copies = run.findIndex((state) => plain(state.caption).includes("c8 and c9"));
   assert.ok(!lit(run[copies], "program") && run[copies].metrics.refused[0] === "c3, c8, c9");
   assert.equal(faceAt(run[copies], "result").text, `refusedat ${candidate("c9").refused}`);
 });
@@ -263,7 +263,7 @@ test("the evolve block shows each candidate's score line as the code has it, wit
   assert.ok(candidate("c3").rule.includes("size - rom "));
   // x1 is the seed with the example's two edits, each marked where it stands.
   // It is written by hand, not proposed, and the sentence says so where it first names it.
-  const x1 = run.findIndex((state) => state.caption.startsWith("Written by hand, x1"));
+  const x1 = run.findIndex((state) => plain(state.caption).startsWith("Written by hand, x1"));
   const [prio, ret] = [faceAt(run[x1], "prio"), faceAt(run[x1], "ret")];
   const [[from, to], [line, edited]] = EVOLVE_RUN.exploit.edits;
   assert.equal(prio.text.replace("\n", " "), EVOLVE_RUN.block[1].replace(from, to));

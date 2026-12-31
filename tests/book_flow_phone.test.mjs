@@ -254,7 +254,7 @@ test("on a phone Hooks opens on its three methods, so building request 1 takes t
   // nothing moved the page to them. It opens on the hook and its methods, the request still empty, and the next step
   // builds the request: the follow takes the page to its two rows (the panels' test above, from any place).
   const first = flowState("hooks", 0, 0, { layout: "phone" }), built = flowState("hooks", 0, 1, { layout: "phone" });
-  assert.equal(first.caption, "The hook has three methods: before_request, before_tool, after_tool.");
+  assert.equal(first.caption, "The hook has three methods: `before_request`, `before_tool`, `after_tool`.");
   assert.deepEqual(first.active, ["hooks", "passRequest", "passCall", "passResult"]);
   assert.deepEqual(["noRequest", "sys", "task"].map((key) => first.things[key].show), [true, false, false]);
   assert.equal(built.caption, "Loop builds request 1: the system prompt, then the user’s task.");
@@ -319,7 +319,7 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
       }
     }
   }
-  assert.equal(at(4).caption, "The refusal comes back as the result; report_export.py stays as it was.");
+  assert.equal(at(4).caption, "The refusal comes back as the result; `report_export.py` stays as it was.");
   assert.equal(at(7).caption, "The run ends, and Ada approves the plan the model wrote.");
   // The first frame names context["mode"], the rule's first row, and the files' panel stands between it and the
   // overview: the frame is about the rule's panel, so as the figure comes to rest under the header, its stage 120 to
@@ -355,9 +355,9 @@ test("on a phone the coding figures and Plans & Verification's steps open with f
   const phone = { layout: "phone" };
   const named = { workspace: ["f1", "f2", "f3", "f4", "f5"], testloop: ["task"], commands: ["tests"],
     checkpoints: ["label"], "plan-steps": ["compare"] };
-  const opening = { workspace: "The file report_export.py has 15 lines; the model has seen none of them.",
-    testloop: "The first request carries the task: fix report_export.py, run the tests.",
-    commands: "The model asks run_command to run the report’s tests.",
+  const opening = { workspace: "The file `report_export.py` has 15 lines; the model has seen none of them.",
+    testloop: "The first request carries the task: fix `report_export.py`, run the tests.",
+    commands: "The model asks `run_command` to run the report’s tests.",
     checkpoints: "Ada’s message arrives; the app opens checkpoint 1, with it as the label.",
     "plan-steps": "The app’s plan: three steps, all pending; compare needs steps a and b." };
   // How tall each stands (tools-walkthrough.css): a line of the file 18, a message or a field 30 for its role or name
