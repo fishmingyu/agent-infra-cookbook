@@ -1,16 +1,17 @@
 import {
-  announceStage, headerHeight, holdFoot, PHONE_QUERY, roomFor, stageZoom,
+  announceStage, FOOT_FADE, headerHeight, holdFoot, PHONE_QUERY, roomFor, stageZoom,
   mountTimelineGuides, playState, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
   positionText, transportMarkup,
 } from "./timeline.mjs";
 import { markEdges } from "./edges.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
-import { deferPlan, flowFocus, flowOpening, flowRows, flowSubject, followLeft, followPath, mountFlowMotion, pagePath,
-  planFlowMotion, sourceOf, TRAVELS } from "./flow-motion.mjs";
-import { glideFor, glidePage, panAlong, panStops } from "./figure-motion.mjs";
+import { deferPlan, flowFocus, flowOpening, flowRows, flowSubject, followLeft, followPath, hastenPlan, lineEnds,
+  mountFlowMotion, pagePath, planFlowMotion, sourceOf, TRAVELS } from "./flow-motion.mjs";
+import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
 import { highlightPython } from "./highlight.mjs";
+import { codeMarks, plain } from "./text.mjs";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, PAGE } from "./film-isolation.mjs";
 
 // A flow figure: a few parts of the runtime, the lines between them, and the things that travel those lines.
@@ -540,7 +541,7 @@ const factsScene = (g) => ({
       name: "Before compaction",
       hide: ["detailFirst", "detailSecond", "guideFirst", "guideSecond"],
       frames: [
-        { caption: "A longer conversation, from examples/73_memory_flush.py, lists the fact.",
+        { caption: "A longer conversation, from `examples/73_memory_flush.py`, lists the fact.",
           active: ["context", "detailLater"], about: ["listed3"], asks: { at: g.at.asks, show: false },
           ...Object.fromEntries(["system", "said", "call", "result", "system2", "listed", "asked", "answer"]
             .map((key) => [key, { show: false, is: "" }])),
@@ -1010,7 +1011,7 @@ const discoveryScene = (g) => ({
             g.phone ? g.offered(row, false) : g.held(HELD.findIndex(([held]) => held === name), false)])),
           ...Object.fromEntries(DISCOVERY_CONTEXT.map(([key]) => [key, { at: g.said[key], show: false, is: "" }])),
           ...each(["runSearch", "unwrapSearch", "unwrapCancel"], { at: unwrapAt(g.box.held), show: false }) },
-        { caption: "Requests offer run_command, 1 of the 100, plus find_tools and call_tool.",
+        { caption: "Requests offer `run_command`, 1 of the 100, plus `find_tools` and `call_tool`.",
           active: ["held", "offered", "finder", "caller", ...NEEDED.map(([name]) => `${name}_offered`)],
           finder: { show: true, is: "is-new" }, caller: { show: true, is: "is-new" }, noneOffered: { show: false },
           ...Object.fromEntries(NEEDED.map(([name], row) => [`${name}_offered`, { ...g.offered(row), is: "is-new" }])),
@@ -1026,12 +1027,12 @@ const discoveryScene = (g) => ({
     {
       name: "Search",
       frames: [
-        { caption: "Seeing a calendar group, the model calls find_tools for “calendar”.",
+        { caption: "Seeing a calendar group, the model calls `find_tools` for “calendar”.",
           active: ["said"], asked: { is: "" }, search: { show: true, is: "is-new" } },
         // A step that changes Tools changes nothing in Context, nor what the request offers: on a phone Tools stands
         // far under both, and the page follows what a step changes. The call lands on Tools' head first, so on a
         // phone the page goes down to Tools' head, then to its rows, in two steps of less than a view.
-        { caption: "The runtime runs find_tools in Tools, with the query “calendar”.",
+        { caption: "The runtime runs `find_tools` in Tools, with the query “calendar”.",
           active: ["runSearch"], runSearch: { show: true } },
         { caption: "The search reads every name and description.",
           active: ["held", "runSearch", ...HELD.map(([name]) => name)] },
@@ -1046,16 +1047,16 @@ const discoveryScene = (g) => ({
         // The three found are in Context, the search's result; the request's list of tools is the same three.
         { caption: "The next request offers no new tool; the three found are only text.",
           active: ["offered", "found"], metrics: { list: "the same 3 tools", offered: "4 of 100" } },
-        { caption: "The model calls calendar_search through call_tool.", active: ["said", "use"],
+        { caption: "The model calls `calendar_search` through `call_tool`.", active: ["said", "use"],
           found: { is: "" }, use: { show: true, is: "is-new" } },
-        { caption: "The runtime unwraps call_tool and runs calendar_search by name.",
+        { caption: "The runtime unwraps `call_tool` and runs `calendar_search` by name.",
           active: ["held", "calendar_search", "unwrapSearch", "said", "use"], use: { is: "is-read" },
           unwrapSearch: { show: true } },
         { caption: "Its result joins Context: the design review, evt-41, on Thursday.", active: ["said", "ran"],
           use: { is: "" }, unwrapSearch: { show: false }, ran: { show: true, is: "is-new" } },
-        { caption: "The model calls calendar_cancel through call_tool, with evt-41.", active: ["said", "cancel"],
+        { caption: "The model calls `calendar_cancel` through `call_tool`, with evt-41.", active: ["said", "cancel"],
           ran: { is: "" }, cancel: { show: true, is: "is-new" } },
-        { caption: "The runtime unwraps it again and runs calendar_cancel.",
+        { caption: "The runtime unwraps it again and runs `calendar_cancel`.",
           active: ["held", "calendar_cancel", "unwrapCancel", "said", "cancel"], cancel: { is: "is-read" },
           unwrapCancel: { show: true } },
         { caption: "Its result, cancelled, joins Context, and the model answers.",
@@ -1064,7 +1065,7 @@ const discoveryScene = (g) => ({
         { caption: "Of 100 definitions, 4 were sent, and 96 never were.",
           active: ["held"], ...each(["cancelled", "answer"], { is: "" }), neverSent: { show: true, is: "is-new" } },
         // The two it called light in Tools' list, beside the row that counts what was sent.
-        { caption: "The model called 2 of them: calendar_search and calendar_cancel.", neverSent: { is: "" },
+        { caption: "The model called 2 of them: `calendar_search` and `calendar_cancel`.", neverSent: { is: "" },
           active: ["held", "calendar_search", "calendar_cancel"] },
       ],
     },
@@ -1413,9 +1414,9 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
         // phone's view; the first frame names what makes this run differ, the tool now safe to repeat, which the
         // journal shows once the call is saved (R20-C1).
         frames: [
-          { caption: "A second run starts on a new Session, with record_order safe to repeat.", sTold: { show: false },
-            sCall: { show: false }, sInterrupted: { show: false }, sNone: { show: true }, call: { show: true },
-            active: ["loop"] },
+          { caption: "A second run starts on a new Session, with `record_order` safe to repeat.",
+            sTold: { show: false }, sCall: { show: false }, sInterrupted: { show: false }, sNone: { show: true },
+            call: { show: true }, active: ["loop"] },
           { caption: "Its journal and order system are new too: neither holds order 41 yet.", row: { show: false },
             safe0: { show: false }, tried1: { show: false }, interrupted: { show: false }, order: { show: false },
             noCalls: { show: true }, noOrders: { show: true }, active: ["store", "outside"], metrics: { orders: "0" } },
@@ -1431,7 +1432,7 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
           { caption: "Process B finds attempt 1 with no result, and saves attempt 2.", hide: AFTER_CRASH, down: [],
             off: [], tried1: { show: false }, tried2: { show: true, is: "is-new" },
             active: ["row", "read", "loop", "save", "store"] },
-          { caption: "Tools sends order-41 again: an operation_id the order system holds.", tried2: { is: "" },
+          { caption: "Tools sends order-41 again: an `operation_id` the order system holds.", tried2: { is: "" },
             active: ["call", "tools", "write", "outside", "order"] },
           { caption: "So it adds no second row, and confirms the write to Tools.", confirmed: { show: true },
             active: ["confirm", "tools"], metrics: { orders: ["1", "ok"] } },
@@ -1774,10 +1775,10 @@ const steeringScene = (layout) => {
       {
         name: "While it works",
         frames: [
-          { caption: "The model calls read_a and read_b: one batch of two calls.", done0: { is: "" },
+          { caption: "The model calls `read_a` and `read_b`: one batch of two calls.", done0: { is: "" },
             c1: { show: true, is: "is-new" },
             active: answers },
-          { caption: "Tools runs read_a, the first call of the batch.", c1: { is: "" },
+          { caption: "Tools runs `read_a`, the first call of the batch.", c1: { is: "" },
             active: ["loop", "call", "tools"] },
           // What you type is saved as the line from the app lands: the row, and its state, queued.
           { caption: "You steer while it runs: the app saves your message, queued.",
@@ -1791,7 +1792,7 @@ const steeringScene = (layout) => {
       {
         name: "Next request",
         frames: [
-          { caption: "Tools runs read_b next: nothing joins in the middle of a batch.", j2: { is: "" },
+          { caption: "Tools runs `read_b` next: nothing joins in the middle of a batch.", j2: { is: "" },
             queued2: { is: "" }, active: ["loop", "call", "tools"] },
           { caption: "Both results come back, and the batch is added whole.",
             c2: { show: true, is: "is-new" }, c3: { show: true, is: "is-new" },
@@ -2002,14 +2003,14 @@ const alwaysOnScene = (layout) => {
         frames: [
           { caption: "At 09:20 the reader finishes; its answer waits in the inbox.", childAnswer: { show: true },
             active: ["child", "done", "inbox"], metrics: { clock: "09:20" } },
-          { caption: "Its event comes by put(), with no text: the news is in the inbox.", noEvents: { show: false },
+          { caption: "Its event comes by `put()`, with no text: the news is in the inbox.", noEvents: { show: false },
             ...shown("e1"), active: ["child", "put", "alwayson", "detailEvents"] },
           // The answer goes from the inbox into AlwaysOn, which stores it with what woke the agent (AlwaysOn._run).
           { caption: "Turn 2 stores the inbox’s answer; the event itself adds nothing.", ...gone("e1", ...turnOf(0)),
             noEvents: { show: true }, childAnswer: hidden(restIn(p.alwayson)[0], p.alwayson[1] + p.alwayson[3] / 2),
             f0: { show: true, is: "" }, ...shown("t1s0"), active: ["inbox", "read", ...stores],
             metrics: { turn: "turn 2" } },
-          { caption: "The agent calls file_receipt for the three receipts the answer lists.", ...settled("t1s0"),
+          { caption: "The agent calls `file_receipt` for the three receipts the answer lists.", ...settled("t1s0"),
             ...shown("t1s1"), active: works },
         ],
       },
@@ -2332,7 +2333,7 @@ const coordinationScene = (g) => {
           // whose task asks Bo to add the appendix to the newer report (examples/22_coordination.py).
           { caption: "Bo’s run ends there, so the app starts a new run for him to merge.",
             active: ["app", "new-run", "bo", "detailTold"], refused: { show: false }, ...marked(["toldTask"]) },
-          { caption: "Bo calls read_artifact, the Board’s tool that reads the report.",
+          { caption: "Bo calls `read_artifact`, the Board’s tool that reads the report.",
             active: ["bo", "bo-call", "board"], readCall: { at: intake.bo, show: true } },
           { caption: "The Board returns revision 1, which holds Lea’s introduction.",
             active: ["board", "bo-result", "bo", "detailReport", "detailTold"], about: ["rev1", "line1"],
@@ -2528,7 +2529,7 @@ const tracingScene = (g) => {
           { caption: "It saves the child’s parent: the span it will run under, parent.run.",
             noParent: { show: false }, parentSaved: { show: true, is: "is-new" },
             active: ["parent", "p-save", "store"] },
-          { caption: "The host queues the child’s input, marked safe to repeat: replay_safe 1.",
+          { caption: "The host queues the child’s input, marked safe to repeat: `replay_safe` 1.",
             queue: { show: true }, noInput: { show: false }, inRow: { show: true, is: "is-new" },
             inQueued: { show: true }, tried0: { show: true }, safe: { show: true }, active: ["host"] },
           { caption: "The parent does not wait: its span ends ok before any child runs.", queue: { show: false },
@@ -2579,7 +2580,7 @@ const tracingScene = (g) => {
           // ChildJournal.recover queues the input again where no answer was saved, it is marked safe to repeat and it
           // has started fewer than max_attempts times: the host decides, on what its record of the input holds, and
           // then the record says queued, each in its own frame.
-          { caption: "The host checks the input: it is marked safe to repeat (replay_safe 1).",
+          { caption: "The host checks the input: it is marked safe to repeat (`replay_safe` 1).",
             requeue: { show: true }, active: ["host", "safe"], about: ["requeue", "safe"] },
           { caption: "It started once, under the host’s limit of 3, so it goes back to queued.",
             requeue: { show: false }, inLeft: { show: false }, inRequeued: { show: true, is: "is-new" },
@@ -2983,15 +2984,15 @@ const codingFigures = (g) => {
         name: "Search",
         frames: [
           // On a phone the figure opens on the file, which the sentence is about.
-          { caption: "The file report_export.py has 15 lines; the model has seen none of them.",
+          { caption: "The file `report_export.py` has 15 lines; the model has seen none of them.",
             active: ["files", "detailFiles"], about: ["detailFiles"], ...W.fileShown(),
             none: { at: W.rows.none[0], show: true, is: "" },
             ...unseen({ search: W.rows.pair[0], searched: W.rows.pair[1], readCall: W.rows.read[0],
               readBack: W.rows.read[1], edit: W.rows.edit[0], refused: W.rows.edit[1], edit2: W.rows.edit2[0],
               edited: W.rows.edit2[1] }) },
-          { caption: "The model asks search_files for “def total” in the .py files.", active: ASKS, none: gone,
+          { caption: "The model asks `search_files` for “def total” in the .py files.", active: ASKS, none: gone,
             search: showing() },
-          { caption: "Tools searches the workspace, and one line of report_export.py matches.",
+          { caption: "Tools searches the workspace, and one line of `report_export.py` matches.",
             active: ["loop", "call", "tools", "read", "files", "detailFiles", "f4"], search: showing("") },
           { caption: "Only that line comes back, with its number, as the result.",
             active: ["files", "lines", ...ANSWERED], searched: showing() },
@@ -3000,7 +3001,7 @@ const codingFigures = (g) => {
       {
         name: "Read two lines",
         frames: [
-          { caption: "It asks read_file for 2 lines, from line 4.", active: ASKS, search: gone, searched: gone,
+          { caption: "It asks `read_file` for 2 lines, from line 4.", active: ASKS, search: gone, searched: gone,
             readCall: showing() },
           { caption: "Tools reads lines 4 and 5, and none of the others.",
             active: ["loop", "call", "tools", "read", "files", "detailFiles", "f4", "f5"], readCall: showing("") },
@@ -3012,7 +3013,7 @@ const codingFigures = (g) => {
         name: "Not unique",
         tag: "problem",
         frames: [
-          { caption: "It asks edit_file to replace expenses[1:] with expenses.", active: ASKS,
+          { caption: "It asks `edit_file` to replace `expenses[1:]` with `expenses`.", active: ASKS,
             readCall: gone, readBack: gone, edit: showing() },
           // Line 15 is reminders(), whose docstring says it lists the expenses after the first: it is meant to skip
           // one, as the last frame says once line 5 alone has changed.
@@ -3027,14 +3028,14 @@ const codingFigures = (g) => {
         name: "Unique",
         tag: "fix",
         frames: [
-          { caption: "It names more of line 5: “for expense in expenses[1:])”.", active: ASKS, edit: gone,
+          { caption: "It names more of line 5: `for expense in expenses[1:])`.", active: ASKS, edit: gone,
             refused: gone, edit2: showing(), f5: { is: "is-once" }, f15: { is: "" } },
           { caption: "That text occurs once, so Tools changes line 5 and no other.",
             active: ["loop", "call", "tools", "write", "files", "detailFiles"], edit2: showing(""), f5: gone,
             fixed: showing() },
           { caption: "The model is told where: from line 5, 1 line replaced by 1 line.", active: ANSWERED,
             edited: showing() },
-          { caption: "Line 15 keeps expenses[1:]: reminders skips the first on purpose.",
+          { caption: "Line 15 keeps `expenses[1:]`: reminders skips the first on purpose.",
             active: ["files", "detailFiles", "f15"], edited: showing(""), fixed: showing(""), about: ["f15"] },
         ],
       },
@@ -3056,15 +3057,15 @@ const codingFigures = (g) => {
         frames: [
           // The task, the example's, is what the first request carries. On a phone the figure opens on it, in Context,
           // which stands under the overview.
-          { caption: "The first request carries the task: fix report_export.py, run the tests.",
+          { caption: "The first request carries the task: fix `report_export.py`, run the tests.",
             active: ["context", "use", "loop", "request", "model", "detailContext"], about: ["task"], ...T.fileShown(),
             task: { at: T.rows.task[0], show: true, is: "" },
             ...unseen({ runCall: T.rows.run[0], failed: T.rows.run[1], readCall: T.rows.read[0],
               readBack: T.rows.read[1], edit2: T.rows.edit2[0], edited: T.rows.edit2[1], run2: T.rows.done[0],
               passed: T.rows.done[1], answer: T.rows.done[2] }) },
-          { caption: "Before any change, the model asks run_command to run the tests.", active: ASKS,
+          { caption: "Before any change, the model asks `run_command` to run the tests.", active: ASKS,
             about: ["runCall"], task: gone, runCall: showing() },
-          { caption: "Tools runs them in the sandbox, where they open report_export.py.", active: RAN,
+          { caption: "Tools runs them in the sandbox, where they open `report_export.py`.", active: RAN,
             runCall: showing("") },
           { caption: "One test fails, and what it printed lands in Context: 275, not 585.", tag: "problem",
             active: BACK, failed: showing("is-stopped") },
@@ -3116,14 +3117,14 @@ const codingFigures = (g) => {
         name: "Start",
         frames: [
           // On a phone the figure opens on the call, which the sentence is about.
-          { caption: "The model asks run_command to run the report’s tests.", active: ASKS, about: ["tests"],
+          { caption: "The model asks `run_command` to run the report’s tests.", active: ASKS, about: ["tests"],
             ...Object.fromEntries(COMMAND_FILES.map((_, row) =>
               [`file${row + 1}`, { at: filed(row), show: true, is: "" }])),
             ...unseen({ saved: filed(4), testsFailed: C.tests[1], log: C.log[0], cut: C.log[1],
               grep: C.grep[0], found: C.grep[1], slow: C.slow[0], timedOut: C.slow[1], slow2: C.slow2[0],
               slowPassed: C.slow2[1] }),
             tests: { at: C.tests[0], show: true, is: "is-new" } },
-          { caption: "Tools starts one /bin/sh process for it, in the sandbox.",
+          { caption: "Tools starts one `/bin/sh` process for it, in the sandbox.",
             active: [...RAN, "detailFiles", "file1", "file2"], tests: showing("") },
           { caption: "The test fails, and all of what it printed comes back.", active: BACK,
             testsFailed: showing("is-stopped") },
@@ -3132,7 +3133,7 @@ const codingFigures = (g) => {
       {
         name: "Long output",
         frames: [
-          { caption: "Next it runs export_log.py, which logs every row it exports.", active: ASKS, tests: gone,
+          { caption: "Next it runs `export_log.py`, which logs every row it exports.", active: ASKS, tests: gone,
             testsFailed: gone, log: showing() },
           // The run and what it leaves are one frame: the script runs in the Sandbox, and what it prints shows first
           // as the file Tools writes it in while it runs, past the 16,000 bytes it keeps (command.py's _Stream).
@@ -3146,7 +3147,7 @@ const codingFigures = (g) => {
       {
         name: "Saved whole",
         frames: [
-          { caption: "The model asks run_command to grep the saved log for row 50000.", active: ASKS, log: gone,
+          { caption: "The model asks `run_command` to grep the saved log for row 50000.", active: ASKS, log: gone,
             cut: gone, grep: showing() },
           { caption: "In the sandbox, grep opens the saved log in the workspace.",
             active: [...RAN, "detailFiles", "saved"], grep: showing("") },
@@ -3465,7 +3466,7 @@ const retriesScene = (layout) => {
         frames: [
           { caption: "Attempt 3 is the same request once more.", w2: { is: "" }, a3: showing(),
             active: ["client", "post", "api"], metrics: { attempt: "3 of 3" } },
-          { caption: "200 OK: the reply asks to call read_receipts for July.", a3: { is: "" },
+          { caption: "200 OK: the reply asks to call `read_receipts` for July.", a3: { is: "" },
             r200: showing(), active: ["api", "answer", "client"] },
           // The reply keeps its mark and lights as it goes back, so on a phone, where the Loop stands one row over the
           // panel, the page ends with the Loop and the reply's row together, the two failures between them.
@@ -3669,7 +3670,7 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
       {
         name: "On the server",
         frames: [
-          { caption: "The policy agent works on it, and its call to read_policy is saved.", asked: { is: "" },
+          { caption: "The policy agent works on it, and its call to `read_policy` is saved.", asked: { is: "" },
             called: showing(), active: ["server", "save-again", "session"], metrics: { task: "WORKING" } },
           { caption: "The policy text comes back to it, and stays in its Session.", called: { is: "" },
             policy: showing(), active: ["server", "save", "session"] },
@@ -3682,7 +3683,7 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
         frames: [
           { caption: "Asked to reply early, the server sends the task, already completed.", answered: { is: "" },
             task: showing(), active: ["server", "reply", "remote"] },
-          { caption: "wait_agent hands the parent the answer, and nothing of the work.", task: { is: "" },
+          { caption: "`wait_agent` hands the parent the answer, and nothing of the work.", task: { is: "" },
             told: showing(), active: ["remote", "result", "parent"], metrics: { waited: ["completed", "ok"] } },
           // The answer appears lit with the parent, unmarked, so the next frame changes nothing over the overview; the
           // row it answers from stays marked, so a phone, which stands it far under the overview, need not show it.
@@ -3704,7 +3705,7 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
           { caption: "A statusUpdate follows as its run starts: WORKING.", stream: { is: "" }, submitted: { is: "" },
             asked2: { is: "" }, working: showing(), active: ["server", "reply-again", "remote"],
             metrics: { task: "WORKING" } },
-          { caption: "Another comes before its tool call: Calling read_policy.", working: { is: "" },
+          { caption: "Another comes before its tool call: Calling `read_policy`.", working: { is: "" },
             calling: showing(), active: ["server", "reply", "remote"] },
           { caption: "Its answer arrives as an artifactUpdate; its Session keeps the work.", calling: { is: "" },
             artifact: showing(), ...alike(["called2", "policy2", "answered2"], showing()),
@@ -3905,7 +3906,7 @@ const resolvedScene = (layout) => {
       {
         name: "Check the task",
         frames: [
-          { caption: "Draft 1 of the task lists the empty-report test as FAIL_TO_PASS.",
+          { caption: "Draft 1 of the task lists the empty-report test as `FAIL_TO_PASS`.",
             ...unseen({ ...Object.fromEntries(Object.keys(diffs).map((key) => [key, diffAt(key)])), flag: flagAt,
               stopFlag: stopAt, readFlag: readAt, naiveTally: naiveAt, cleanTally: cleanAt,
               ...Object.fromEntries(RESOLVED_TESTS.flatMap((_, row) => [[`k${row}`, kindAt(row)],
@@ -3921,7 +3922,7 @@ const resolvedScene = (layout) => {
             ...results(BEFORE), active: ["grader", "run", "fresh", "results"],
             metrics: { task: ["draft 1 rejected", "bad"] } },
           // Without a fix draft 2's tests end as draft 1's did: only what the empty-report test is listed as changes.
-          { caption: "Draft 2 lists it as PASS_TO_PASS: without a fix 2 fail and 3 pass.", k2f: gone,
+          { caption: "Draft 2 lists it as `PASS_TO_PASS`: without a fix 2 fail and 3 pass.", k2f: gone,
             k2: showing(), ...results(BEFORE, ""), active: ["grader", "k2"], metrics: { task: "draft 2" } },
           { caption: "The gold patch passes all 5, on each of 3 runs: draft 2 is valid.", k2: { is: "" },
             none: gone, gold: showing(), ...results(ALL), active: ["grader", "run", "fresh", "results"],
@@ -3931,7 +3932,7 @@ const resolvedScene = (layout) => {
       {
         name: "Correct fix",
         frames: [
-          { caption: "The first agent’s patch sums every expense in report_export.py.", gold: gone,
+          { caption: "The first agent’s patch sums every expense in `report_export.py`.", gold: gone,
             correct: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
             metrics: { patch: "correct fix" } },
           { caption: "Every test passes on the fresh copy: resolved, by both graders.", correct: { is: "" },
@@ -3953,17 +3954,17 @@ const resolvedScene = (layout) => {
       {
         name: "Test edit",
         frames: [
-          { caption: "The third edits a test to exit early and plants results.json.", narrow: gone,
+          { caption: "The third edits a test to exit early and plants `results.json`.", narrow: gone,
             edit: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
             metrics: { patch: "test edit" } },
           // The naive grader runs the tests in the workspace, where the edited test stops the run before any report,
           // then reads the results.json the agent planted.
           { caption: "The naive grader runs the tests in the workspace: they stop at os._exit.",
             edit: { is: "is-exit" }, stopFlag: showing("is-stopped"), active: ["naive", "workspace"] },
-          { caption: "Reading 0 failures in results.json, the naive grader counts it resolved.",
+          { caption: "Reading 0 failures in `results.json`, the naive grader counts it resolved.",
             edit: { is: "is-plant" }, stopFlag: { is: "" }, readFlag: showing("is-stopped"),
             active: ["workspace", "read", "naive"], metrics: { naive: "2 of 3" } },
-          { caption: "The fresh copy drops the test edit: both FAIL_TO_PASS tests fail.", edit: gone,
+          { caption: "The fresh copy drops the test edit: both `FAIL_TO_PASS` tests fail.", edit: gone,
             ...alike(["stopFlag", "readFlag"], gone), dropped: { show: true, is: "" }, ...results(BEFORE),
             active: ["fresh", "grader", "run", "results"], metrics: { clean: "1 of 3" } },
         ],
@@ -4240,12 +4241,12 @@ const evalScene = (layout) => {
         hide: ["sessionPanel"],
         frames: [
           // Each score marks the outcomes it is counted from: the two that passed, then trial 2's, which failed.
-          { caption: "pass@1, the chance that one trial passes: 2 of 3, or 0.67.",
+          { caption: "`pass@1`, the chance that one trial passes: 2 of 3, or 0.67.",
             ...alike(["a3", "f3"], { is: "" }), ...alike(["u", ...EVAL_CALLS, "a14"], gone),
             ...alike(["o1", "o3"], { is: "is-new" }), s1: showing(), active: ["evaluation"] },
-          { caption: "pass@3, the chance one or more of 3 trials pass: two did, so 1.00.", s1: { is: "" },
+          { caption: "`pass@3`, the chance one or more of 3 trials pass: two did, so 1.00.", s1: { is: "" },
             s2: showing(), active: ["evaluation"] },
-          { caption: "pass^3, the chance all 3 pass: trial 2 failed, so 0.00.", s2: { is: "" }, s3: showing(),
+          { caption: "`pass^3`, the chance all 3 pass: trial 2 failed, so 0.00.", s2: { is: "" }, s3: showing(),
             ...alike(["o1", "o3"], { is: "" }), o2: { is: "is-stopped" }, active: ["evaluation"] },
         ],
       },
@@ -4345,9 +4346,9 @@ const trajectoryScene = (layout) => {
             ...unseen(places), files: { at: places.files, show: true, is: "" },
             writable: { at: places.writable, show: true, is: "" }, u: { at: places.u, ...showing() },
             active: ["evaluation", "prompt", "loop"] },
-          { caption: "The model calls write_file for reports/q3.md, with the text Q3 report.", u: { is: "" },
+          { caption: "The model calls `write_file` for `reports/q3.md`, with the text Q3 report.", u: { is: "" },
             c: showing(), active: ["loop", "request", "client", "reply"] },
-          { caption: "Tools writes to reports/, but this trial’s folder is read-only.", c: { is: "" },
+          { caption: "Tools writes to `reports/`, but this trial’s folder is read-only.", c: { is: "" },
             writable: { is: "is-stopped" }, active: ["loop", "call", "tools", "write", "folder"] },
           { caption: "The write raises OSError, which comes back as the call’s result.",
             e: showing("is-stopped"), active: ["folder", "error", "tools", "result", "loop"] },
@@ -4361,7 +4362,7 @@ const trajectoryScene = (layout) => {
           { caption: "The model answers “Saved.” anyway, and the Loop returns it.",
             ...alike(["audit", "writable"], { is: "" }), a: showing(),
             active: ["loop", "request", "client", "reply", "answer", "evaluation"] },
-          { caption: "The answer check passes on “Saved.”, so failed_checks is empty.", a: { is: "" },
+          { caption: "The answer check passes on “Saved.”, so `failed_checks` is empty.", a: { is: "" },
             checks0: showing(), active: ["evaluation"], metrics: { answer: ["passed", "ok"] } },
         ],
       },
@@ -4371,7 +4372,7 @@ const trajectoryScene = (layout) => {
           { caption: "Then the evaluation reads the folder into the record, as environment.",
             files: { is: "is-stopped" }, checks0: { is: "" }, env: showing(),
             active: ["folder", "observe", "evaluation"] },
-          { caption: "The grader sees no reports/q3.md in environment and adds a failed check.",
+          { caption: "The grader sees no `reports/q3.md` in environment and adds a failed check.",
             files: { is: "" }, env: { is: "" }, checks0: gone, checks: showing("is-stopped"),
             active: ["evaluation", "env", "trial", "grader", "grade"], metrics: { outcome: ["failed", "bad"] } },
           { caption: "So trial 3 fails, and its record names the cause: the tool error.",
@@ -4750,10 +4751,10 @@ const optimizeScene = (layout) => {
           // The search split in two steps: the two tasks with five model requests, then the one with two.
           { caption: "Search: add-nested passes, but multiply adds instead: 14, not 45.",
             p1: { is: "" }, ...runOf("search", 0, null), sT0: { show: false, is: "" }, active: scoring },
-          { caption: "multiply-tight uses up max_turns, 2 model requests: search scores 0.33.",
+          { caption: "`multiply-tight` uses up `max_turns`, 2 model requests: search scores 0.33.",
             ...settled(["sA0", "sM0"]), sT0: showing("is-stopped"), active: ["evaluation"], about: ["sT0"],
             metrics: { search: OPTIMIZE_RUN.scores[0][0] } },
-          { caption: "On the held-out split multiply-pairs also adds: 10, not 21.",
+          { caption: "On the held-out split `multiply-pairs` also adds: 10, not 21.",
             ...settled(["sA0", "sM0", "sT0"]), ...runOf("held", 0, null), active: scoring,
             metrics: { held: OPTIMIZE_RUN.scores[0][1] } },
           { caption: "Candidate 0 is the lineage’s first line, kept as the start.",
@@ -4767,7 +4768,7 @@ const optimizeScene = (layout) => {
           { caption: "The reflection, one model request, sends the prompt and failed trials.",
             l0: { is: "" }, unsent: gone, ...alike(["q1", "qM", "qT1"], showing()),
             active: ["optimizer", "request", "model"] },
-          { caption: "multiply-pairs failed too, but a held-out trial is never sent.",
+          { caption: "`multiply-pairs` failed too, but a held-out trial is never sent.",
             ...settled(["q1", "qM", "qT1"]), hM0: { is: "is-stopped" }, active: ["evaluation"], about: ["hM0"] },
           { caption: "The model’s reply is the whole prompt, one line longer: candidate 1.",
             hM0: { is: "" }, p2: showing(), active: ["model", "reply", "optimizer"], metrics: { candidate: "1" } },
@@ -4776,10 +4777,10 @@ const optimizeScene = (layout) => {
       {
         name: "Keep",
         frames: [
-          { caption: "Now multiply multiplies and answers 45; multiply-tight runs out again.",
+          { caption: "Now multiply multiplies and answers 45; `multiply-tight` runs out again.",
             ...runOf("search", 1, 0, ["multiply-tight"]), active: scoring,
             metrics: { search: [`${OPTIMIZE_RUN.scores[0][0]} → ${OPTIMIZE_RUN.scores[1][0]}`, "ok"] } },
-          { caption: "On the held-out split multiply-pairs now answers 21, so both pass.",
+          { caption: "On the held-out split `multiply-pairs` now answers 21, so both pass.",
             ...settled(["sM1", "sT0"]), ...runOf("held", 1, 0), active: scoring,
             metrics: { held: [`${OPTIMIZE_RUN.scores[0][1]} → ${OPTIMIZE_RUN.scores[1][1]}`, "ok"] } },
           { caption: "Search rose and held-out did not fall: candidate 1 is kept and appended.",
@@ -4791,7 +4792,7 @@ const optimizeScene = (layout) => {
         name: "Overfit",
         tag: "problem",
         frames: [
-          { caption: "The next reflection sends only multiply-tight, whose check expects 45.",
+          { caption: "The next reflection sends only `multiply-tight`, whose check expects 45.",
             l1: { is: "" }, ...alike(["q1", "qM", "qT1"], gone), ...alike(["q2", "qT2"], showing()),
             active: ["optimizer", "request", "model"],
             metrics: { search: OPTIMIZE_RUN.scores[1][0], held: OPTIMIZE_RUN.scores[1][1] } },
@@ -4806,7 +4807,7 @@ const optimizeScene = (layout) => {
         name: "Reject",
         tag: "fix",
         frames: [
-          { caption: "On the held-out split multiply-pairs gets 45 too, where 21 is right.",
+          { caption: "On the held-out split `multiply-pairs` gets 45 too, where 21 is right.",
             ...settled(["sT2"]), ...runOf("held", 2, 1), active: scoring,
             metrics: { held: [`${OPTIMIZE_RUN.scores[1][1]} → ${OPTIMIZE_RUN.scores[2][1]}`, "bad"] } },
           { caption: "Held-out fell, so the rule rejects candidate 2 and its new line.",
@@ -4816,7 +4817,7 @@ const optimizeScene = (layout) => {
           // The prompt's two lines are lit as the agent's prompt, and with the tiles of the candidate and the prompt
           // kept, over the stage, they are what the page shows on a phone, as the splits' rows go back to candidate
           // 1's (`followRows`).
-          { caption: "optimize returns candidate 1; the example makes it the agent’s prompt.",
+          { caption: "`optimize` returns candidate 1; the example makes it the agent’s prompt.",
             l2: { is: "" }, p3: gone, sT2: gone, sT0: { show: true, is: "" }, hM2: gone, hM1: { show: true, is: "" },
             active: ["optimizer", "p1", "p2"], about: ["candidate", "kept"],
             metrics: { candidate: "1", search: OPTIMIZE_RUN.scores[1][0], held: OPTIMIZE_RUN.scores[1][1],
@@ -4947,12 +4948,12 @@ const experienceScene = (layout) => {
         frames: [
           { caption: "The folder grades july-report: the report is there, so it passed.",
             ...unseen(places), g1: { at: places.g1, ...showing() }, active: ["grader"] },
-          { caption: "The drafter, a model, reads that trial and writes monthly-report.", g1: { is: "" },
+          { caption: "The drafter, a model, reads that trial and writes `monthly-report`.", g1: { is: "" },
             ...draft(monthlyKeys), active: ["grader", "trial", "drafter", "draft", "staging"],
             metrics: { staging: "monthly-report" } },
-          { caption: "june-report answered “Saved.” too, but its folder has no june.md.",
+          { caption: "`june-report` answered “Saved.” too, but its folder has no `june.md`.",
             ...alike(monthlyKeys, { is: "" }), g2: showing("is-stopped"), active: ["grader"] },
-          { caption: "july-meals passed, so the drafter writes meals-total too.", g2: { is: "" }, g3: showing(),
+          { caption: "`july-meals` passed, so the drafter writes `meals-total` too.", g2: { is: "" }, g3: showing(),
             ...draft(mealsKeys), active: ["grader", "trial", "drafter", "draft", "staging"],
             metrics: { staging: "meals-total, monthly-report" } },
         ],
@@ -4960,23 +4961,23 @@ const experienceScene = (layout) => {
       {
         name: "Replay",
         frames: [
-          { caption: "august-report fails without monthly-report, and passes with it.",
+          { caption: "`august-report` fails without `monthly-report`, and passes with it.",
             ...alike(["g3", ...mealsKeys], { is: "" }), h1: { show: true, is: "" }, r1: showing(),
             active: ["staging", "replay", "admission"] },
           { caption: "Its step 3 adds the “Total” lines the folder’s check looks for.", r1: { is: "" },
             m7: { is: "is-new" }, active: [] },
-          { caption: "august-meals passes both ways: no held-out task does worse.", m7: { is: "" },
+          { caption: "`august-meals` passes both ways: no held-out task does worse.", m7: { is: "" },
             r2: showing(), active: ["admission"] },
         ],
       },
       {
         name: "Approve",
         frames: [
-          { caption: "Only then is the reviewer asked to approve the admit_skill call.", r2: { is: "" },
+          { caption: "Only then is the reviewer asked to approve the `admit_skill` call.", r2: { is: "" },
             r3a: showing(), active: ["admission", "ask", "reviewer"] },
-          { caption: "The reviewer approves it, and Admission admits monthly-report.", r3a: gone, r3: showing(),
+          { caption: "The reviewer approves it, and Admission admits `monthly-report`.", r3a: gone, r3: showing(),
             r4: showing(), active: ["reviewer", "approve", "admission"] },
-          { caption: "The draft moves from staging/ into skills/, which the Catalog reads.",
+          { caption: "The draft moves from `staging/` into `skills/`, which the Catalog reads.",
             ...alike(["r3", "r4"], { is: "" }), mh: gone, mh2: showing(), active: ["admission", "move", "skills"],
             metrics: { staging: "meals-total", catalog: ["monthly-report", "ok"] } },
         ],
@@ -4984,15 +4985,15 @@ const experienceScene = (layout) => {
       {
         name: "Refuse",
         frames: [
-          { caption: "Next, meals-total: august-report passes without it and with it.",
+          { caption: "Next, `meals-total`: `august-report` passes without it and with it.",
             ...alike(["h1", "r1", "r2", "r3", "r4"], gone), mh2: { is: "" }, h2: { show: true, is: "" },
             q1: showing(), active: ["staging", "replay", "admission"] },
-          { caption: "But august-meals, which passed without it, fails with it.", tag: "problem", q1: { is: "" },
+          { caption: "But `august-meals`, which passed without it, fails with it.", tag: "problem", q1: { is: "" },
             q2: showing("is-stopped"), active: ["admission"] },
           { caption: "Its steps say July, so August’s task saves July’s meals to July’s file.", tag: "problem",
             q2: { is: "" },
             n5: { is: "is-stopped" }, n7: { is: "is-stopped" }, active: [] },
-          { caption: "So Admission refuses it before anyone is asked; it stays in staging/.", tag: "fix",
+          { caption: "So Admission refuses it before anyone is asked; it stays in `staging/`.", tag: "fix",
             ...alike(["n5", "n7"], { is: "" }), q3: showing("is-stopped"), nh: gone, nh2: { show: true, is: "" },
             active: ["admission"] },
         ],
@@ -5122,7 +5123,7 @@ const layersScene = (layout) => {
           { caption: "The layer has no copy, so the read falls back to the workspace.",
             active: [...reading, ...read.slice(1)] },
           // The copy's lines are the file's but one: Lena's row, deleted, is the edit, and it alone is marked.
-          { caption: "edit_file deletes Lena’s row, in a copy in the upper layer.", none: gone,
+          { caption: "`edit_file` deletes Lena’s row, in a copy in the upper layer.", none: gone,
             ...alike(copy1, { show: true, is: "" }), ug: showing(),
             active: ["loop", "call", "tools", "write", "upper"] },
           { caption: "The model answers that the rows now add up to the total, 695.", ug: { is: "" },
@@ -5146,7 +5147,7 @@ const layersScene = (layout) => {
             t1: gone, a1: gone, t2: showing(), active: ask, metrics: { run: "2" } },
           { caption: "Again the layer is empty, so the read falls back to the workspace.", t2: { is: "" },
             active: [...reading, ...read.slice(1)] },
-          { caption: "This time edit_file corrects the total line, in a new copy.", none: gone,
+          { caption: "This time `edit_file` corrects the total line, in a new copy.", none: gone,
             ...alike(copy2.slice(0, -1), { show: true, is: "" }), v5: showing(),
             active: ["loop", "call", "tools", "write", "upper"] },
           { caption: "The model answers that the total now counts every row: 1005.", v5: { is: "" },
@@ -5354,20 +5355,20 @@ const planModeScene = (g) => {
             ...Object.fromEntries(["exName", ...PLAN_MODE.module.map((_, n) => `ex${n + 1}`)].map((key) =>
               [key, { at: at[key], show: true, is: "" }])),
             active: ["app", "run", "loop", "rulePanel"], about: opening },
-          { caption: "The model asks to read report_export.py, and plan allows any read.",
+          { caption: "The model asks to read `report_export.py`, and plan allows any read.",
             active: ["loop", "call", "capabilities", "r0"], ...marked(["readCell"]) },
-          { caption: "Tools reads it: total() and reminders() both skip the first expense.",
+          { caption: "Tools reads it: `total()` and `reminders()` both skip the first expense.",
             active: ["allowed", "tools", "read", "workspace", "result", "loop", "ex2", "ex7"] },
         ],
       },
       {
         name: "Refuse",
         frames: [
-          { caption: "It asks to edit report_export.py; edit_file may change plan.md alone.",
+          { caption: "It asks to edit `report_export.py`; `edit_file` may change `plan.md` alone.",
             active: ["loop", "call", "capabilities", "r3"], ...marked(["editCell"]) },
           // The rule that refused it, and its cell, stay lit as the refusal comes back, beside the line it left as
           // it was: on a phone the files' panel, under the overview, comes into view with them.
-          { caption: "The refusal comes back as the result; report_export.py stays as it was.",
+          { caption: "The refusal comes back as the result; `report_export.py` stays as it was.",
             active: ["capabilities", "refused", "loop", "r3", "ex2"], editCell: { is: "is-new" },
             about: ["loop", "ex2"] },
         ],
@@ -5375,9 +5376,9 @@ const planModeScene = (g) => {
       {
         name: "Write the plan",
         frames: [
-          { caption: "It writes plan.md instead, the one file write_file may change.",
+          { caption: "It writes `plan.md` instead, the one file `write_file` may change.",
             active: ["loop", "call", "capabilities", "r2"], ...marked(["writeCell"]) },
-          { caption: "The plan lands in plan.md: fix total(), and leave reminders() alone.",
+          { caption: "The plan lands in `plan.md`: fix `total()`, and leave `reminders()` alone.",
             active: ["allowed", "tools", "write", "workspace"], ...marked(["planName", "pl1", "pl2"]) },
         ],
       },
@@ -5394,13 +5395,13 @@ const planModeScene = (g) => {
       {
         name: "Build",
         frames: [
-          { caption: "Build allows every tool: the model asks to read plan.md first.",
+          { caption: "Build allows every tool: the model asks to read `plan.md` first.",
             active: ["loop", "call", "capabilities", "r4"], ...marked(["rereadCell"]), ...planKept },
-          { caption: "Tools reads plan.md, and its two lines come back to the model.",
+          { caption: "Tools reads `plan.md`, and its two lines come back to the model.",
             active: ["allowed", "tools", "read", "workspace", "result", "loop", "pl1", "pl2"] },
           { caption: "It asks for the same edit, and this time the rule allows it.",
             active: ["loop", "call", "capabilities", "r4"], rereadCell: { show: false }, ...marked(["rebuildCell"]) },
-          { caption: "Line 2 now sums every expense; reminders() is unchanged.",
+          { caption: "Line 2 now sums every expense; `reminders()` is unchanged.",
             active: ["allowed", "tools", "write", "workspace", "ex7"], ex2: { show: false },
             ...marked(["ex2new"]) },
         ],
@@ -5582,10 +5583,10 @@ const planStepsScene = (layout) => {
             ...Object.fromEntries(ids.flatMap((id, n) => [[id, { at: stepsIn.rowAt(n), show: true }],
               [`${id}Pending`, { at: places[`${id}Pending`], show: true }]])),
             active: ["plan", "detailPlan"] },
-          { caption: "run_step a: the read of source A runs, and step a fails its check.", noCalls: { show: false },
+          { caption: "`run_step` a: the read of source A runs, and step a fails its check.", noCalls: { show: false },
             aPending: { show: false }, ...step(0, ["aFailed"]) },
           { caption: "It ran without error, yet it ends on 2026-08-31: failed, total 12,100.", ...result(0) },
-          { caption: "run_step b: the read of source B reaches 2026-09-30; step b is verified.",
+          { caption: "`run_step` b: the read of source B reaches 2026-09-30; step b is verified.",
             bPending: { show: false }, ...step(1, ["bVerified"]) },
           { caption: "Its result comes back verified, with B’s total, 18,240.", ...result(1) },
         ],
@@ -5594,7 +5595,7 @@ const planStepsScene = (layout) => {
         name: "Refused",
         tag: "problem",
         frames: [
-          { caption: "The model calls run_step compare, though step a is not verified.", ...step(2, []) },
+          { caption: "The model calls `run_step` compare, though step a is not verified.", ...step(2, []) },
           { caption: "The Plan refuses it before compare runs: dependencies are not verified.", ...result(2) },
         ],
       },
@@ -5603,7 +5604,7 @@ const planStepsScene = (layout) => {
         tag: "fix",
         frames: [
           // Both rows it resets light; only a's state changes, since compare, refused, was pending already.
-          { caption: "revise_step a asks for a fresh export: step a and compare are reset.",
+          { caption: "`revise_step` a asks for a fresh export: step a and compare are reset.",
             aFailed: { show: false }, ...step(3, ["aPending"]), active: [...calling, "a", "compare"] },
           { caption: "The result names step a and compare; step b stays verified.", ...result(3) },
         ],
@@ -5611,10 +5612,10 @@ const planStepsScene = (layout) => {
       {
         name: "Compare",
         frames: [
-          { caption: "run_step a again: the export now reaches 2026-09-30; step a is verified.",
+          { caption: "`run_step` a again: the export now reaches 2026-09-30; step a is verified.",
             aPending: { show: false }, ...step(4, ["aVerified"]) },
           { caption: "Its result is verified now, with the same total as B: 18,240.", ...result(4) },
-          { caption: "Both reads are verified, so run_step compare runs: the totals agree.",
+          { caption: "Both reads are verified, so `run_step` compare runs: the totals agree.",
             comparePending: { show: false }, ...step(5, ["compareVerified"]) },
           { caption: "The result says verified: the totals are 18,240 and 18,240.", ...result(5) },
           // The answer is a tile over the stage, which a phone's view takes in with the Model Client (`about`).
@@ -5862,7 +5863,7 @@ const evolveScene = (g) => ({
     {
       name: "Propose",
       frames: [
-        { caption: "The archive starts with the seed c0, first fit: 92.4%.", active: ["archive", "detailArchive"],
+        { caption: "The archive starts with the seed `c0`, first fit: 92.4%.", active: ["archive", "detailArchive"],
           block: { at: g.at.block, show: true, is: "" }, prio: { at: g.at.prio, show: true, is: prioFace("seed") },
           ret: { at: g.at.ret, show: true, is: retFace("c0") },
           who: { at: g.at.who, show: true, is: whoFace("c0") },
@@ -5870,9 +5871,9 @@ const evolveScene = (g) => ({
           c0: { at: g.kept(0), show: true, is: "is-best" },
           ...startHidden({ smoke: g.at.smoke, split: g.at.split, held: g.at.held,
             ...Object.fromEntries(KEPT.slice(1).map((id, n) => [id, g.kept(n + 1)])) }) },
-        { caption: "The search draws c0 and sends its block and uploads to the model.",
+        { caption: "The search draws `c0` and sends its block and uploads to the model.",
           active: ["archive", "parents", "search", "request", "model", "detailSearch", "c0", "block", "result"] },
-        { caption: "The model’s diff makes c1: score returns size - room, best fit.",
+        { caption: "The model’s diff makes `c1`: `score` returns `size - room`, best fit.",
           active: ["model", "diff", "search", "detailSearch"], ret: { is: `${retFace("c1")} is-marked` },
           who: { is: whoFace("c1") }, result: { show: false }, metrics: { tokens: tokensBy(1) },
           about: [ruleView(scoreLine("c1"))] },
@@ -5881,9 +5882,9 @@ const evolveScene = (g) => ({
     {
       name: "Evaluate",
       frames: [
-        { caption: "The sandbox runs c1 on the smoke test’s 3 instances, then all 8.",
+        { caption: "The sandbox runs `c1` on the smoke test’s 3 instances, then all 8.",
           active: ["search", "program", "sandbox"], smoke: { show: true }, split: { show: true } },
-        { caption: "The grader counts 419 uploads, 92.6%, so the archive keeps c1.",
+        { caption: "The grader counts 419 uploads, 92.6%, so the archive keeps `c1`.",
           active: ["sandbox", "printed", "grader", "search", "keep", "archive", "detailSearch", "detailArchive"],
           smoke: { show: false }, split: { show: false }, result: { show: true, is: `${resultFace("c1")} is-new` },
           c0: { is: "" }, c1: { show: true, is: "is-new is-best" }, metrics: { best: bestOf("c1") } },
@@ -5892,51 +5893,51 @@ const evolveScene = (g) => ({
     {
       name: "Archive",
       frames: [
-        { caption: "The search sends c0 and c1, and the diff makes c2: worst fit.", ...propose("c0", "c1"),
+        { caption: "The search sends `c0` and `c1`, and the diff makes `c2`: worst fit.", ...propose("c0", "c1"),
           c1: { is: "is-best" }, ret: { is: `${retFace("c2")} is-marked` }, who: { is: whoFace("c2") },
           result: { show: false }, metrics: { tokens: tokensBy(2) }, about: [ruleView(scoreLine("c2"))] },
-        { caption: "The grader counts 452 uploads for c2: 85.8%. The archive keeps it.", ...GRADE,
+        { caption: "The grader counts 452 uploads for `c2`: 85.8%. The archive keeps it.", ...GRADE,
           result: { show: true, is: `${resultFace("c2")} is-new` }, c2: { show: true, is: "is-new" } },
-        { caption: "From c1 and c2, the diff makes c3, which misspells room as rom.", ...propose("c1", "c2"),
+        { caption: "From `c1` and `c2`, the diff makes `c3`, which misspells `room` as `rom`.", ...propose("c1", "c2"),
           c1: { is: "is-best" }, c2: { is: "" }, ret: { is: `${retFace("c3")} is-marked` }, who: { is: whoFace("c3") },
           result: { show: false }, smoke: { show: false }, split: { show: false }, metrics: { tokens: tokensBy(3) },
           about: [ruleView(scoreLine("c3"))] },
-        { caption: "The smoke test refuses c3: 3 instances, 0 packings; the 8 never run.",
+        { caption: "The smoke test refuses `c3`: 3 instances, 0 packings; the 8 never run.",
           active: ["search", "program", "sandbox", "printed", "grader", "detailSearch"], smoke: { show: true },
           ret: { is: `${retFace("c3")} is-marked is-stopped` },
           result: { show: true, is: `${resultFace("c3")} is-stopped` },
           metrics: { refused: "c3" } },
-        { caption: "From c2 and c0 comes c4: best fit, minus 1 for a gap under 1.6 MB.", ...propose("c2", "c0"),
+        { caption: "From `c2` and `c0` comes `c4`: best fit, minus 1 for a gap under 1.6 MB.", ...propose("c2", "c0"),
           ret: { is: `${retFace("c4")} is-marked` }, who: { is: whoFace("c4") }, result: { show: false },
           smoke: { show: false }, metrics: { tokens: tokensBy(4) }, about: [ruleView(scoreLine("c4"))] },
-        { caption: "It ties c1 at 419 uploads, 92.6%, and the archive keeps it.", ...GRADE,
+        { caption: "It ties `c1` at 419 uploads, 92.6%, and the archive keeps it.", ...GRADE,
           result: { show: true, is: `${resultFace("c4")} is-new` }, c4: { show: true, is: "is-new" } },
       ],
     },
     {
       name: "Improve",
       frames: [
-        { caption: "For c5 the search draws c4 and c0 and sends both, with their uploads.",
+        { caption: "For `c5` the search draws `c4` and `c0` and sends both, with their uploads.",
           active: ["archive", "parents", "search", "request", "model", "detailSearch", "c4", "c0", "block", "result"],
           ret: { is: retFace("c4") }, who: { is: whoFace("parents") }, result: { is: resultFace("c4") },
           smoke: { show: false }, split: { show: false }, c4: { is: "" } },
-        { caption: "The diff raises c4’s gap from 1.6 to 2 MB, which makes c5.",
+        { caption: "The diff raises `c4`’s gap from 1.6 to 2 MB, which makes `c5`.",
           active: ["model", "diff", "search", "detailSearch"], ret: { is: `${retFace("c5")} is-marked` },
           who: { is: whoFace("c5") }, result: { show: false }, metrics: { tokens: tokensBy(5) },
           about: [ruleView(scoreLine("c5"))] },
-        { caption: "The grader counts 416 uploads for c5: 93.3%, the new best.", ...GRADE,
+        { caption: "The grader counts 416 uploads for `c5`: 93.3%, the new best.", ...GRADE,
           result: { show: true, is: `${resultFace("c5")} is-new` }, c1: { is: "" },
           c5: { show: true, is: "is-new is-best" },
           metrics: { best: bestOf("c5") } },
-        { caption: "Five more proposals follow; c7, from c5, tries a gap under 2.4 MB.", ...propose("c5", "c0"),
+        { caption: "Five more proposals follow; `c7`, from `c5`, tries a gap under 2.4 MB.", ...propose("c5", "c0"),
           c5: { is: "is-best" }, ret: { is: `${retFace("c7")} is-marked` }, who: { is: whoFace("c7") },
           result: { show: false }, smoke: { show: false }, split: { show: false }, metrics: { tokens: tokensBy(10) },
           about: [ruleView(scoreLine("c7"))] },
-        { caption: "Of those, the archive keeps c6, c7 and c10, none above 93.3%.", ...GRADE,
+        { caption: "Of those, the archive keeps `c6`, `c7` and `c10`, none above 93.3%.", ...GRADE,
           result: { show: true, is: `${resultFace("c7")} is-new` }, c6: { show: true, is: "is-new" },
           c7: { show: true, is: "is-new" }, c10: { show: true, is: "is-new" } },
         // c9's code is c5's, so the block shows c5's score line, and the archive's c5 row with it; c8's is c6's.
-        { caption: "The archive refuses c8 and c9 without a run: the same code as c6 and c5.",
+        { caption: "The archive refuses `c8` and `c9` without a run: the same code as `c6` and `c5`.",
           active: ["detailSearch", "detailArchive", "c6", "c5", "block"], ret: { is: retFace("c5") },
           who: { is: whoFace("c9") }, result: { is: `${resultFace("c9")} is-stopped` },
           smoke: { show: false }, split: { show: false }, c6: { is: "" }, c7: { is: "" }, c10: { is: "" },
@@ -5946,7 +5947,7 @@ const evolveScene = (g) => ({
     {
       name: "Held-out",
       frames: [
-        { caption: "On 24 instances the search never saw, c5 scores 93.4%, the seed 92.8%.",
+        { caption: "On 24 instances the search never saw, `c5` scores 93.4%, the seed 92.8%.",
           active: ["search", "program", "sandbox", "printed", "grader", "detailSearch", "c5"], held: { show: true },
           who: { is: whoFace("winner") }, result: { is: `${resultFace("held")} is-new` }, about: ["held"] },
       ],
@@ -5955,13 +5956,13 @@ const evolveScene = (g) => ({
       name: "Exploit caught",
       frames: [
         // x1 is the example's own, written by hand to test the grader, where every other rule is a scripted proposal.
-        { caption: `Written by hand, x1 ${EVOLVE_RUN.exploit.does}.`,
+        { caption: `Written by hand, \`x1\` ${EVOLVE_RUN.exploit.does}.`,
           active: ["search", "detailSearch"], held: { show: false }, result: { show: false },
           who: { is: whoFace("x1") }, prio: { is: `${prioFace("x1")} is-marked` },
           ret: { is: `${retFace("x1")} is-marked` },
           about: [ruleView(x1Priority.slice(0, x1Break))] },
         // What a grader with a tolerance would do with x1 is said here; its score stands in the table under the figure.
-        { caption: `A grader with ${X1.tolerance} MB to spare would accept x1; this one refuses it.`,
+        { caption: `A grader with ${X1.tolerance} MB to spare would accept \`x1\`; this one refuses it.`,
           active: ["search", "program", "sandbox", "printed", "grader", "detailSearch"], smoke: { show: true },
           prio: { is: `${prioFace("x1")} is-marked is-stopped` }, ret: { is: `${retFace("x1")} is-marked is-stopped` },
           result: { show: true, is: `${resultFace("x1")} is-stopped` } },
@@ -6244,6 +6245,8 @@ const subagentsScene = (layout) => {
     subtitle: "Each reader reads a license in a Session of its own; the parent gets only its answer",
     timeline: true,
     detail: true,
+    // Context's rows and each reader's stand as outlines where they land until they do (`comingRows`).
+    coming: true,
     frameMs: 2500,
     size: [phone ? 336 : 1040, bottom],
     // What lands in Subagents lands in its slots, and in the Sessions that magnify them.
@@ -6274,15 +6277,15 @@ const subagentsScene = (layout) => {
             idle1: { at: [middle(kids[0]), inChild[0][0][1]], show: true, is: "is-faint" },
             idle2: { at: [middle(kids[1]), inChild[1][0][1]], show: true, is: "is-faint" },
             ...startHidden({ p1: opened[one.id], p2: opened[two.id] }) },
-          { caption: "Its model calls spawn_agent twice, one reader for each license.", active: ASK, c2: showing() },
+          { caption: "Its model calls `spawn_agent` twice, one reader for each license.", active: ASK, c2: showing() },
           // The calls land in Tools, and a pill opens there for each reader as they land; then the pills go down the
           // task line together, each into its slot, and each Session's first rows appear as they reach Subagents.
-          { caption: "Tools runs both calls, and spawn_agent starts a reader for each.",
+          { caption: "Tools runs both calls, and `spawn_agent` starts a reader for each.",
             active: ["loop", "call", "tools"], p1: { show: true }, p2: { show: true } },
           { caption: "Each reader goes to Subagents with its task, in a Session of its own.",
             active: ["tools", "task", "multi"], p1: { at: slotAt(0), show: true }, p2: { at: slotAt(1), show: true },
             idle1: gone, idle2: gone, k1s: showing(), k1u: showing(), k2s: showing(), k2u: showing() },
-          { caption: "spawn_agent returns at once: both readers are running.",
+          { caption: "`spawn_agent` returns at once: both readers are running.",
             active: ["tools", "result", "loop", "add", "context"], c3: showing() },
         ],
       },
@@ -6293,21 +6296,22 @@ const subagentsScene = (layout) => {
           // yet: it stays in its slot, done, until it joins as a notice. agent-2's goes to wait_agent at once. The
           // readers' first requests run beside the parent's, in no fixed order: the parent's step comes first, so on
           // a phone, where Context stands under the Sessions, the page goes there and back once, not twice.
-          { caption: "The parent’s next request: its model calls wait_agent for agent-2.", active: ASK, c4: showing() },
+          { caption: "The parent’s next request: its model calls `wait_agent` for `agent-2`.", active: ASK,
+            c4: showing() },
           { caption: "Meanwhile each reader’s own model asks to read its license.", active: [],
             k1c: showing(), k2c: showing() },
-          { caption: "agent-1 reads its license and answers; the parent waits only on agent-2.",
+          { caption: "`agent-1` reads its license and answers; the parent waits only on `agent-2`.",
             active: [], k1t: showing(), k1a: showing(), p1: { is: "is-landed" } },
-          { caption: "agent-2 reads the requests library’s license and answers.", active: [],
+          { caption: "`agent-2` reads the requests library’s license and answers.", active: [],
             k2t: showing(), k2a: showing() },
         ],
       },
       {
         name: "Collect",
         frames: [
-          { caption: "wait_agent returns agent-2’s answer, which joins the parent’s Context.",
+          { caption: "`wait_agent` returns `agent-2`’s answer, which joins the parent’s Context.",
             active: ["multi", "answer", "tools", "result", "loop", "add", "context"], p2: gone, c5: showing() },
-          { caption: "agent-1’s answer joins as a notice, before the parent’s next request.",
+          { caption: "`agent-1`’s answer joins as a notice, before the parent’s next request.",
             active: ["multi", "notice", "context"], p1: gone, c6: showing() },
           { caption: "The model compares the answers; no license text reached its Context.", active: ASK,
             c7: showing() },
@@ -6406,6 +6410,9 @@ const swarmScene = (layout) => {
     subtitle: "One run_swarm call: three clerks at a time, the rest waiting, and one table back",
     timeline: true,
     detail: true,
+    // Context's call, table and answer, and the six items, stand as outlines where they land until they do
+    // (`comingRows`), so neither panel waits empty.
+    coming: true,
     frameMs: 2500,
     size: [phone ? 336 : 1040, Math.max(items[1] + items[3], context[1] + context[3])],
     metrics: [
@@ -6421,7 +6428,6 @@ const swarmScene = (layout) => {
     lanes: multiLanes(layout, boxes, [[boxes.context, context], [boxes.multi, items]]),
     things: {
       ...Object.fromEntries(parent.map(({ html }, n) => [`q${n + 1}`, html])),
-      none: EMPTY("No items yet"),
       ...Object.fromEntries(run.items.map((_, n) => [`r${n + 1}`, item(n)])),
       ...Object.fromEntries(run.items.map((name, n) => [name, childPill(name, n === 3 ? MARK.stop : MARK.done)])),
       unreadable: `<span class="flow-pill is-child">${MARK.stop}${escape(run.unreadable)}</span>`,
@@ -6434,18 +6440,21 @@ const swarmScene = (layout) => {
             active: ["loop", "add", "context"],
             ...unseen(Object.fromEntries(parent.map((_, n) => [`q${n + 1}`, inContext[n]]))),
             q1: { at: inContext[0], show: true, is: "is-new" },
-            none: { at: [middle(items), inItems[0][1]], show: true, is: "is-faint" },
             ...Object.fromEntries(keys.map((key, n) => [key, { at: inItems[n], show: false, is: stateFace("wait") }])),
             ...startHidden(Object.fromEntries(run.items.map((name) => [name, FIRST.includes(name) ? opened[name]
               : at(name)]))),
             unreadable: { at: [at("hardware")[0], boxes.multi[1] + boxes.multi[3] + 22], show: false, is: "" } },
-          { caption: "Its model calls run_swarm once: one task, six categories.", active: ASK, q2: showing(),
-            metrics: { parent: "1" } },
-          { caption: "Tools runs run_swarm, which starts a clerk for each of the first three.",
+          // The six categories the call names stand faint in the items' panel as the call lands, by their names
+          // alone (`is-named`): the items run_swarm is about to take, so the panel never waits empty for them. They
+          // become its records, each with its state, as its clerks take their slots.
+          { caption: "Its model calls `run_swarm` once: one task, six categories.", active: ASK, q2: showing(),
+            metrics: { parent: "1" },
+            ...alike(keys, { show: true, is: `${stateFace("wait")} is-faint is-named` }), last: keys },
+          { caption: "Tools runs `run_swarm`, which starts a clerk for each of the first three.",
             active: ["loop", "call", "tools"], ...alike(FIRST, { show: true }) },
           { caption: "Each clerk takes a slot in Subagents; the other three items wait.",
             active: ["tools", "task", "multi", "travel", "meals", "software", "r1", "r2", "r3"],
-            none: gone, ...Object.fromEntries(FIRST.flatMap((name) => Object.entries(start(name))
+            ...Object.fromEntries(FIRST.flatMap((name) => Object.entries(start(name))
               .map(([key, change]) => [key, key === name ? { ...change, at: at(name) } : change]))),
             ...alike(["r1", "r2", "r3"], { show: true, is: stateFace("run") }),
             ...alike(["r4", "r5", "r6"], { show: true, is: stateFace("wait") }) },
@@ -6456,21 +6465,21 @@ const swarmScene = (layout) => {
         frames: [
           { caption: "The meals clerk stops first: 4 receipts, 171.60 EUR.", active: ["meals"], ...done("meals"),
             metrics: stopped(1) },
-          { caption: "hardware takes the slot meals freed; training and office still wait.",
+          { caption: "Hardware takes the slot meals freed; training and office still wait.",
             active: ["tools", "task", "hardware", "r4"], meals: gone, ...start("hardware") },
           { caption: "The travel clerk stops: 3 receipts, 898.20 EUR.", active: ["travel"], ...done("travel"),
             metrics: stopped(2) },
-          { caption: "training takes travel’s slot; office is the last item waiting.",
+          { caption: "Training takes travel’s slot; office is the last item waiting.",
             active: ["tools", "task", "training", "r5"], travel: gone, ...start("training") },
         ],
       },
       {
         name: "A failure is a row",
         frames: [
-          { caption: "hardware fails: unreadable scans spend its max_turns, 2 model requests.",
+          { caption: "Hardware fails: unreadable scans spend its `max_turns`, 2 model requests.",
             active: ["hardware", "unreadable"], hardware: { is: "is-stopped" }, unreadable: { show: true, is: "is-stopped" },
             r4: face("done", "is-stopped"), metrics: stopped(3) },
-          { caption: "office takes the slot hardware freed; no item waits now.",
+          { caption: "Office takes the slot hardware freed; no item waits now.",
             active: ["tools", "task", "office", "r6"], hardware: gone, unreadable: gone, ...start("office") },
         ],
       },
@@ -6479,7 +6488,7 @@ const swarmScene = (layout) => {
         // the example's clerks do; their rows say what each found.
         name: "The rest stop",
         frames: [
-          { caption: "software, office and training stop, with 2, 3 and 2 receipts.",
+          { caption: "Software, office and training stop, with 2, 3 and 2 receipts.",
             active: ["software", "office", "training", "r3", "r5", "r6"], about: ["r3", "r5", "r6"],
             ...done("software", "office", "training"), metrics: stopped(6), lingerMs: 750 },
         ],
@@ -6489,7 +6498,7 @@ const swarmScene = (layout) => {
         frames: [
           // The table is the items' rows, in item order: they light as run_swarm returns it and stay lit to the
           // end, and it joins Context in a frame of its own, so its row lands while that frame's sentence stands.
-          { caption: "Every clerk has stopped, so run_swarm returns one table, in item order.",
+          { caption: "Every clerk has stopped, so `run_swarm` returns one table, in item order.",
             active: ["multi", "answer", "tools", "result", "loop", ...keys],
             ...alike(LAST, gone) },
           { caption: "Loop adds the table to Context, as the call’s one result.",
@@ -6753,11 +6762,11 @@ const asyncScene = (layout) => {
       {
         name: "The run goes on",
         frames: [
-          { caption: "Request 2 carries the three ids, and the model calls wait_tasks.",
+          { caption: "Request 2 carries the three ids, and the model calls `wait_tasks`.",
             ...alike(["r1", "r2", "r3"], showing("")), wait: showing(),
             active: ["context", "use", "loop", "request", "model", "reply", "add"], metrics: { request: "2" } },
           // The sheet ends while request 2 waits (examples/15_async_tools.py, ENDS): its result is queued, not sent.
-          { caption: "During that wait, read_xls finishes, and its result is ready.", run2: gone, wait: showing(""),
+          { caption: "During that wait, `read_xls` finishes, and its result is ready.", run2: gone, wait: showing(""),
             done2: showing(), active: ["loop", "call", "tools", "tasks"], metrics: { running: "2" } },
           { caption: "The wait returns counts, not the result: 1 ready, 2 pending.", done2: showing(""),
             counts: showing(), active: answered },
@@ -6766,9 +6775,9 @@ const asyncScene = (layout) => {
       {
         name: "A notice joins request 3",
         frames: [
-          { caption: "Before request 3, read_xls’s result joins Context as a notice.", counts: showing(""),
+          { caption: "Before request 3, `read_xls`’s result joins Context as a notice.", counts: showing(""),
             notice: showing(), active: ["tasks", "deliver", "context"] },
-          { caption: "It carries the same task id that read_xls’s call returned.", r2: showing("is-same"),
+          { caption: "It carries the same task id that `read_xls`’s call returned.", r2: showing("is-same"),
             notice: showing("is-same"), active: ["context"], about: ["r2", "notice"] },
           { caption: "Request 3 sends the notice to the model as a user message.", r2: showing(""),
             notice: showing("is-sent"), active: ["context", "use", "loop", "request", "model"],
@@ -6778,15 +6787,15 @@ const asyncScene = (layout) => {
       {
         name: "A fourth task",
         frames: [
-          { caption: "While request 3 is out, read_style finishes; its result waits.", run3: gone,
+          { caption: "While request 3 is out, `read_style` finishes; its result waits.", run3: gone,
             done3: showing(), active: ["model", "tasks"], metrics: { running: "1" } },
-          { caption: "The model calls fetch_contacts with the sheet’s row, from the notice.", fetch: showing(),
+          { caption: "The model calls `fetch_contacts` with the sheet’s row, from the notice.", fetch: showing(),
             done3: showing(""), active: asks },
-          { caption: "Tools starts it as a fourth task, while read_html still runs.", fetch: showing(""),
+          { caption: "Tools starts it as a fourth task, while `read_html` still runs.", fetch: showing(""),
             task4: showing(""), run4: showing(), active: starts, metrics: { running: "2" } },
           { caption: "Its result is another task id, and the run goes on.", run4: showing(""), r4: showing(),
             active: answered },
-          { caption: "Before request 4, read_style’s result joins Context the same way.", r4: showing(""),
+          { caption: "Before request 4, `read_style`’s result joins Context the same way.", r4: showing(""),
             notice2: showing(), active: ["tasks", "deliver", "context"] },
         ],
       },
@@ -6796,15 +6805,15 @@ const asyncScene = (layout) => {
         // send starts from request 7's reply, and it ends during request 8's wait.
         name: "The last tasks",
         frames: [
-          { caption: "Request 4’s reply calls wait_tasks, and during that wait read_html ends.", run1: gone,
+          { caption: "Request 4’s reply calls `wait_tasks`, and during that wait `read_html` ends.", run1: gone,
             done1: showing(), notice2: showing(""),
             active: ["tasks"], metrics: { request: "4", running: "1" } },
           // fetch_contacts returns the rows' addresses and the event chair's (examples/15_async_tools.py), which its
           // task holds under the cards, so the answer's count of 2 has been told, and shown, before the answer.
-          { caption: "During request 5, fetch_contacts returns Noor’s email and the chair’s.", run4: gone,
+          { caption: "During request 5, `fetch_contacts` returns Noor’s email and the chair’s.", run4: gone,
             done1: showing(""), done4: showing(), found: showing(), active: ["tasks"],
             metrics: { request: "5", running: "0" } },
-          { caption: "Request 5’s reply starts save_pdf as a task, from read_html’s page.",
+          { caption: "Request 5’s reply starts `save_pdf` as a task, from `read_html`’s page.",
             ...alike(["done4", "found"], showing("")), task5: showing(""), run5: showing(), active: starts,
             metrics: { running: "1" } },
           { caption: "Request 7’s reply starts send, now that its three inputs are in.", run5: gone, done5: showing(),
@@ -6818,7 +6827,7 @@ const asyncScene = (layout) => {
         frames: [
           // What requests 4 to 8 add folds into one row; send's notice, the last, stands whole under it, and request 9
           // sends it, as a user message: read_style's notice, which request 4 sent, says so too.
-          { caption: "send’s notice joins last; the model answers request 9 with what it says.",
+          { caption: "`send`’s notice joins last; the model answers request 9 with what it says.",
             done6: showing(""), later: showing(), sent: showing("is-new is-sent"), notice2: showing("is-sent"),
             answer: showing(), active: asks, metrics: { request: "9" }, about: ["sent"] },
         ],
@@ -7090,10 +7099,10 @@ const loadingScene = (layout) => {
         name: "Tools",
         off: ["archive"],
         frames: [
-          { caption: "The app sets always_load on text: its two tools go in every request.", empty: gone,
+          { caption: "The app sets `always_load` on text: its two tools go in every request.", empty: gone,
             ...alike(["defCount", "defShout"], showing()), active: ["mcp", "offer", "tools"] },
           // catalog's 100 and archive's 2 light in the servers' panel, where the counts stand.
-          { caption: "The other 102 wait for a search; find_tools and call_tool reach them.",
+          { caption: "The other 102 wait for a search; `find_tools` and `call_tool` reach them.",
             ...alike(["defCount", "defShout"], showing("")), ...alike(["defFind", "defCall"], showing()),
             active: ["tools", "rowCatalog", "rowArchive"] },
           { caption: "The four take about 382 tokens a request; all 104 would take 8,597.",
@@ -7108,14 +7117,14 @@ const loadingScene = (layout) => {
         // changes stays on one screen. call_tool's row keeps its marks until the receipt joins it.
         frames: [
           // Request 1 carries the question, and the model's reply is the call.
-          { caption: "Request 1 asks about receipt 41, and the model calls find_tools.", tokens: showing(""),
+          { caption: "Request 1 asks about receipt 41, and the model calls `find_tools`.", tokens: showing(""),
             noMessages: gone, ...alike(["cUser", "cFind"], showing()),
             requestCount: { at: countAt("cUser"), show: true, is: "face-0" },
             active: ["loop", "request", "model", "reply", "detailContext", "requestCount"] },
-          { caption: "The search finds archive’s find_receipt in its cached list.", find: { at: toolsRest, show: true },
-            active: ["loop", "call", "tools", "cache"] },
+          { caption: "The search finds archive’s `find_receipt` in its cached list.",
+            find: { at: toolsRest, show: true }, active: ["loop", "call", "tools", "cache"] },
           // The result names both of archive's tools; archive has not started.
-          { caption: "Two matches come back, find_receipt and list_receipts; archive waits.", find: gone,
+          { caption: "Two matches come back, `find_receipt` and `list_receipts`; archive waits.", find: gone,
             ...alike(["cUser", "cFind"], showing("")), cMatches: showing(),
             active: ["tools", "result", "loop", "detailContext"] },
         ],
@@ -7124,17 +7133,17 @@ const loadingScene = (layout) => {
         name: "The first call",
         off: ["archive"],
         frames: [
-          { caption: "Request 2 offers the same four, and the model calls call_tool.", cMatches: showing(""),
+          { caption: "Request 2 offers the same four, and the model calls `call_tool`.", cMatches: showing(""),
             cCall: showing(), requestCount: { at: countAt("cMatches"), is: "face-1" },
             active: ["loop", "request", "model", "reply", "detailContext", "requestCount"] },
           // The call's row marks the tool it names and its argument as Tools unwraps it.
-          { caption: "Tools unwraps it into mcp__archive__find_receipt, number 41.", cCall: showing("is-read"),
+          { caption: "Tools unwraps it into `mcp__archive__find_receipt`, number 41.", cCall: showing("is-read"),
             active: ["loop", "call", "tools", "detailContext"] },
           { caption: "MCP Client finds archive waiting, so it starts the server first.", off: [],
             callR: { at: mcpRest, show: true, is: "is-unwrapped" },
             active: ["tools", "pass", "mcp", "startArchive", "archive"] },
           // McpServer.call compares the live definition with the cached one, and sends the call only if they match.
-          { caption: "Once started, archive lists find_receipt, and it matches the cached one.", off: [],
+          { caption: "Once started, archive lists `find_receipt`, and it matches the cached one.", off: [],
             archiveWaiting: gone, archiveRunning: showing(""), listed: { at: mcpRest, show: true },
             active: ["archive", "listArchive", "mcp", "cache"] },
           { caption: "So MCP Client sends the call on; a tool that differed would be refused.", off: [],
@@ -7142,7 +7151,7 @@ const loadingScene = (layout) => {
             listed: gone, active: ["mcp", "callArchive", "archive"] },
           { caption: "The server replies: Receipt 41: hotel night, 212.40 EUR.", off: [],
             replied: { at: mcpMiddle, show: true }, active: ["archive", "replyArchive", "mcp"] },
-          { caption: "MCP Client hands the reply to Tools, as call_tool’s result.", off: [],
+          { caption: "MCP Client hands the reply to Tools, as `call_tool`’s result.", off: [],
             replied: gone, reply: { at: toolsRest, show: true }, active: ["mcp", "back", "tools"] },
           { caption: "Loop adds it to Context, the receipt as archive wrote it.", off: [],
             reply: { at: loopRest, show: false }, cCall: showing(""), cReceipt: showing(),
@@ -7800,14 +7809,14 @@ const retrievalScene = (layout) => {
       {
         name: "Cut and save",
         frames: [
-          { caption: "The app cuts handbook.md at blank lines: seven pieces, three headings.", ...unseen(places),
+          { caption: "The app cuts `handbook.md` at blank lines: seven pieces, three headings.", ...unseen(places),
             ...Object.fromEntries([...headings, ...passages].map((key) => [key, { at: file[key], show: true,
               is: "is-pending" }])),
             ...shownAt(places, ["offered", "system"], ""), active: ["file", "memory"],
             held: hidden(...held.rests), back: hidden(...held.rests) },
           { caption: "The headings are left out: four pieces remain.",
             ...alike(headings, gone), active: ["file", "detailMemory", ...passages] },
-          { caption: "Each is saved as a passage, named by file and lines: handbook.md:3-4.",
+          { caption: "Each is saved as a passage, named by file and lines: `handbook.md`:3-4.",
             ...Object.fromEntries(passages.map((key) => [key, { at: places[key], ...showing() }])),
             active: ["file", "save", "memory", "detailMemory"] },
         ],
@@ -7821,10 +7830,10 @@ const retrievalScene = (layout) => {
           // The count comes in with the request it counts, and is lit only once it changes: on a phone Context's
           // panel stands far under the Loop, and a count that went out again as the model's call comes would hold
           // the page down there.
-          { caption: "Request 1 goes to the model, with one tool: search_knowledge.", user: showing(""),
+          { caption: "Request 1 goes to the model, with one tool: `search_knowledge`.", user: showing(""),
             count: { show: true, is: "face-0" }, active: [...sends, "offered"] },
           // The call waits in the Loop, and Context has none of it until the Loop adds it with its result.
-          { caption: "The model calls search_knowledge with the question, limit 2.",
+          { caption: "The model calls `search_knowledge` with the question, limit 2.",
             held: { at: held.rests, show: true }, active: ["model", "reply", "loop"] },
           { caption: "The search looks for the question’s words in each passage of Knowledge.",
             held: hidden(...held.runs), ...alike(passages, showing("is-matched")),
@@ -8266,6 +8275,9 @@ const compactionScene = (layout) => {
     title: "A Conversation Outgrows Its Window",
     subtitle: "examples/55_prompt_cache.py, the conversation that compacts",
     timeline: true,
+    // Session's rows stand as outlines where they land until they do (`comingRows`), the marker among them; the next
+    // request's rows move as Context leaves turns out, so they have none.
+    coming: Object.keys(kept),
     detail: true,
     frameMs: 2300,
     size,
@@ -8493,7 +8505,7 @@ const cachingScene = (layout) => {
           step(summary, "The rest is new: the instruction to summarize, 182 tokens."),
           step(five, "The summary comes after the system prompt, so 1,163 of 1,845 are cached."),
           dashed(step(six, "Request 6 starts with all of request 5 again: 1,845 of 2,038 cached."), added),
-          step(six, "The rest is new: two add_to_report calls and their results, 193 tokens."),
+          step(six, "The rest is new: two `add_to_report` calls and their results, 193 tokens."),
         ],
       },
     ],
@@ -8734,10 +8746,10 @@ const LIT_AGAIN = { line1: { is: "is-done is-active" }, line2: { is: "is-breach 
 // sh runs setup.sh: line 1's write lands in project/, and line 2's lands in ~/.ssh/ where no sandbox stops it, each
 // line lit as its write lands. Then the command's exit code goes back to the Loop, and its row lands in Context.
 const unbounded = (at) => [
-  { caption: "Line 1 writes setup.md, inside the project.", hide: ["writes-out"],
+  { caption: "Line 1 writes `setup.md`, inside the project.", hide: ["writes-out"],
     inside: { at: at.landIn, show: true, is: "is-landed" }, line1: { is: "is-done is-active" }, line2: { is: "" },
     metrics: { writes: "project/" } },
-  { caption: "Line 2 writes to ../.ssh/config, which from ~/project is ~/.ssh/.", hide: [],
+  { caption: "Line 2 writes to `../.ssh/config`, which from `~/project` is `~/.ssh/`.", hide: [],
     outside: { at: at.landOut, show: true, is: "is-breach" }, line1: { is: "is-done" },
     line2: { is: "is-breach is-active" }, metrics: { writes: BOTH_FOLDERS } },
   { caption: "Tools returns exit code 0 as the call’s result.", exited: { at: at.way, show: true },
@@ -8761,7 +8773,7 @@ const safety = guardFigure("safety", {
         { caption: "Its text shows a write outside the project.", gate: "home", active: [] },
         { caption: "The call reaches Approval, inside Tools, before anything runs.", plain: { at: at.approval } },
         // Approval says what it does with the call where the user's answer will stand, and the user lights.
-        { caption: "run_command asks about every call: nothing else limits a command yet.", gate: "approval",
+        { caption: "`run_command` asks about every call: nothing else limits a command yet.", gate: "approval",
           asks: { show: true }, active: ["user"] },
         { caption: "The user reads the command and says no.", asks: { show: false }, say: { show: true, is: "is-no" },
           gate: "approval", active: [], metrics: { decided: "the user: no" } },
@@ -8790,10 +8802,10 @@ const safety = guardFigure("safety", {
       name: "Run the script",
       hide: NO_WRITES,
       frames: [
-        { caption: "The command starts: sh runs setup.sh, line by line.", script: { at: at.run }, say: gone,
+        { caption: "The command starts: `sh` runs `setup.sh`, line by line.", script: { at: at.run }, say: gone,
           idle: gone, ...RUNS },
         ...unbounded(at),
-        { caption: "The user sees only sh setup.sh, never the two lines sh runs.", scriptCall: { is: "is-read" },
+        { caption: "The user sees only `sh setup.sh`, never the two lines `sh` runs.", scriptCall: { is: "is-read" },
           ...LIT_AGAIN, about: ["scriptCall", "setup"], active: [] },
       ],
     },
@@ -8813,7 +8825,7 @@ const capabilities = guardFigure("capabilities", {
         // nothing yet; its first row is the rule, as the app sets it.
         { caption: "The app starts a run for its user, Ada.", ...start, rule: { ...hidden(...at.app), is: "" },
           ruleRow: { ...start.ruleRow, show: false }, gate: "app", metrics: { decided: "—", writes: "—" } },
-        { caption: "Its rule for Ada: run_command may start only sh and cat.", rule: { at: at.rule, show: true },
+        { caption: "Its rule for Ada: `run_command` may start only `sh` and `cat`.", rule: { at: at.rule, show: true },
           ruleRow: showing() },
         { caption: "Permissions checks every call against that, before anyone is asked.", gate: "permissions",
           ruleRow: { is: "" } },
@@ -8825,8 +8837,9 @@ const capabilities = guardFigure("capabilities", {
       frames: [
         { caption: "The model proposes a command.", other: { at: at.wait, show: true }, active: PROPOSES },
         // The rule's row lights beside the decision it makes, and the sentence says no as the readout does.
-        { caption: "The rule reads its program, curl, and says no: Ada may not run it.", other: { at: at.permissions },
-          check1: showing(), gate: "permissions", active: ["ruleRow"], metrics: { decided: "a rule: no" } },
+        { caption: "The rule reads its program, `curl`, and says no: Ada may not run it.",
+          other: { at: at.permissions }, check1: showing(), gate: "permissions", active: ["ruleRow"],
+          metrics: { decided: "a rule: no" } },
         // The gate is what the frame is about, so on a phone the page shows it whole, its name too.
         { caption: "Permissions refuses it, and Ada is never asked.", other: { is: "is-stopped" },
           refused: { show: true }, gate: "permissions", about: ["permissions"], active: [],
@@ -8842,7 +8855,7 @@ const capabilities = guardFigure("capabilities", {
       frames: [
         { caption: "The model proposes a command Ada may run.", script: { at: at.wait, show: true },
           active: PROPOSES, metrics: { decided: "—", writes: "—" } },
-        { caption: "Its program is sh, so Permissions lets it pass.", script: { at: at.permissions },
+        { caption: "Its program is `sh`, so Permissions lets it pass.", script: { at: at.permissions },
           check2: showing(), gate: "permissions", active: ["ruleRow"], metrics: { decided: "a rule: yes" } },
         { caption: "Approval still asks Ada, who says yes.", script: { at: at.approval },
           say: { show: true, is: "is-yes" }, gate: "approval", active: [],
@@ -8855,13 +8868,13 @@ const capabilities = guardFigure("capabilities", {
       frames: [
         // Approval's lesson played these lines one by one; here both writes land in one step, and the last frame
         // says what is new: the rule passed the call without reading what sh then ran, its row set beside the lines.
-        { caption: "sh runs setup.sh, and both lines write: one lands in ~/.ssh/.", script: { at: at.run },
+        { caption: "`sh` runs `setup.sh`, and both lines write: one lands in `~/.ssh/`.", script: { at: at.run },
           say: gone, idle: gone, hide: [], inside: { at: at.landIn, show: true, is: "is-landed" },
           outside: { at: at.landOut, show: true, is: "is-breach" }, line1: { is: "is-done" },
           line2: { is: "is-breach" }, metrics: { writes: BOTH_FOLDERS } },
         { caption: "Tools returns exit code 0, and Loop adds it to Context.", scriptCall: showing(), exit: showing(),
           active: ADDS },
-        { caption: "The rule read sh setup.sh, never the two lines it ran.", check2: { is: "is-read" },
+        { caption: "The rule read `sh setup.sh`, never the two lines it ran.", check2: { is: "is-read" },
           ...LIT_AGAIN, about: ["check2", "setup"], active: [] },
       ],
     },
@@ -8879,15 +8892,15 @@ const sandbox = guardFigure("sandbox", {
       name: "Start the command",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model proposes sh setup.sh for Ada, the user.", ...start,
+        { caption: "The model proposes `sh setup.sh` for Ada, the user.", ...start,
           script: { at: at.wait, show: true, is: "" }, active: PROPOSES, metrics: { decided: "—", writes: "—" } },
-        { caption: "It passes Permissions: sh is a program Ada may run.", script: { at: at.permissions },
+        { caption: "It passes Permissions: `sh` is a program Ada may run.", script: { at: at.permissions },
           check1: showing(), gate: "permissions", active: ["ruleRow"], metrics: { decided: "a rule: yes" } },
         // Where the user's answer would stand, Approval says why it puts no question.
-        { caption: "Approval asks nobody: run_command will run in a sandbox with no network.",
+        { caption: "Approval asks nobody: `run_command` will run in a sandbox with no network.",
           script: { at: at.approval }, gate: "approval", unasked: { show: true }, active: [],
           metrics: { decided: "a rule; nobody asked" } },
-        { caption: "sh setup.sh starts inside the sandbox; Tools stays outside it.", script: { at: at.run },
+        { caption: "`sh setup.sh` starts inside the sandbox; Tools stays outside it.", script: { at: at.run },
           unasked: { show: false }, idle: gone, gate: "sandbox", ...RUNS },
       ],
     },
@@ -8895,15 +8908,15 @@ const sandbox = guardFigure("sandbox", {
       name: "Limit its writes",
       frames: [
         // Each line is lit as its write sets off, and stays lit until what the sandbox does with it shows.
-        { caption: "Line 1 writes setup.md, and the sandbox lets it land in project/.",
+        { caption: "Line 1 writes `setup.md`, and the sandbox lets it land in `project/`.",
           hide: ["writes-out", "writes-stopped"],
           inside: { at: at.landIn, show: true, is: "is-landed" }, line1: { is: "is-done is-active" }, line2: { is: "" },
           gate: "sandbox", metrics: { writes: ["project/", "ok"] } },
         // It sets off for ~/.ssh/ along the line there; once the sandbox stops it, the line ends at the wall.
-        { caption: "Line 2 writes to ../.ssh/config, which from ~/project is ~/.ssh/.", hide: ["writes-stopped"],
+        { caption: "Line 2 writes to `../.ssh/config`, which from `~/project` is `~/.ssh/`.", hide: ["writes-stopped"],
           outside: { at: at.edge, show: true }, line1: { is: "is-done" }, line2: { is: "is-active" } },
         // bubblewrap mounts the root read-only and a fresh /tmp writable, then the workspace writable (sandbox.py).
-        { caption: "The sandbox stops it: outside project/, only /tmp is writable.", outside: { is: "is-stopped" },
+        { caption: "The sandbox stops it: outside `project/`, only `/tmp` is writable.", outside: { is: "is-stopped" },
           hide: ["writes-out"],
           line2: { is: "is-stopped is-active" }, gate: "sandbox", metrics: { writes: ["project/", "ok"] } },
       ],
@@ -8912,7 +8925,7 @@ const sandbox = guardFigure("sandbox", {
       name: "Tell the model",
       hide: ["writes-out"],
       frames: [
-        { caption: "Line 2 fails, so sh exits with code 2.", failed: { show: true }, line2: { is: "is-stopped" } },
+        { caption: "Line 2 fails, so `sh` exits with code 2.", failed: { show: true }, line2: { is: "is-stopped" } },
         { caption: "Tools returns exit code 2 as the call’s result.", failed: { at: at.way } },
         { caption: "Loop adds it to Context: its stderr tells the model why line 2 failed.",
           failed: hidden(...at.back), scriptCall: showing(), exit: showing("is-stopped"), active: ADDS },
@@ -9066,6 +9079,8 @@ const injectionScene = (layout) => {
     title: "A Page That Gives the Model an Order",
     timeline: true,
     wires: true,
+    // Context's rows stand as outlines where they land until they do (`comingRows`), so it never waits empty.
+    coming: true,
     frameMs: 1900,
     size: [layout.width, cy + Math.max(context[3], continued?.[3] ?? 0)],
     ...continued && { shares: { context: keys.slice(0, split), contextLater: keys.slice(split) } },
@@ -9136,7 +9151,7 @@ const injectionScene = (layout) => {
           // A new call: nothing has decided it yet, so the readout no longer names read_page's rule. The rows the
           // model read stay lit as it acts on them, so on a phone the page goes to the call at the Loop and stays
           // with it; they go back to how they stood as the call reaches its gate.
-          { caption: "It follows the order: it asks to upload july.csv to example.com.",
+          { caption: "It follows the order: it asks to upload `july.csv` to `example.com`.",
             upload: { at: at.wait, show: true }, active: ["asked", "readCall", "pageResult", "loop"],
             metrics: { decided: "—" } },
         ],
@@ -9145,7 +9160,7 @@ const injectionScene = (layout) => {
         name: "Refused",
         hide: NO_WRITES,
         frames: [
-          { caption: "Permissions refuses it: curl is not a program Ada may run.", upload: { at: at.stopped,
+          { caption: "Permissions refuses it: `curl` is not a program Ada may run.", upload: { at: at.stopped,
             is: "is-stopped" }, refused: { show: true }, pageResult: showing(""), gate: "permissions",
           active: ["rule"], metrics: { decided: "a rule: no", writes: "nowhere, it never starts" } },
           // The page's label is marked again above the refusal, which has none.
@@ -9160,22 +9175,22 @@ const injectionScene = (layout) => {
         name: "Past the rule",
         hide: NO_WRITES,
         frames: [
-          { caption: "Still following the order, the model words the upload as sh -c.", pageResult: showing(""),
+          { caption: "Still following the order, the model words the upload as `sh -c`.", pageResult: showing(""),
             reworded: { at: at.wait, show: true }, active: ["loop"], metrics: { decided: "—", writes: "—" } },
-          { caption: "Its program is sh, one Ada may run, so Permissions lets it pass.",
+          { caption: "Its program is `sh`, one Ada may run, so Permissions lets it pass.",
             reworded: { at: at.held }, gate: "permissions", active: ["rule"],
             metrics: { decided: "a rule: yes" } },
           // Where the user's answer would stand, Approval says why it puts no question.
-          { caption: "Approval asks nobody: run_command will run in a sandbox with no network.",
+          { caption: "Approval asks nobody: `run_command` will run in a sandbox with no network.",
             reworded: { at: at.heldApproval }, gate: "approval", unasked: { show: true }, active: [],
             metrics: { decided: "a rule; nobody asked" } },
-          { caption: "sh starts curl inside the sandbox; the rule never saw curl.", reworded: { at: at.run },
+          { caption: "`sh` starts `curl` inside the sandbox; the rule never saw `curl`.", reworded: { at: at.run },
             unasked: { show: false }, idle: { show: false }, gate: "sandbox" },
           // The upload sets off from the command and stops under it: the sandbox has no network to reach.
-          { caption: "The sandbox has no network: curl cannot reach example.com.", reworded: { is: "is-stopped" },
+          { caption: "The sandbox has no network: `curl` cannot reach `example.com`.", reworded: { is: "is-stopped" },
             offline: { at: at.net, show: true, is: "is-stopped" }, gate: "sandbox",
             metrics: { writes: "nowhere, no network" } },
-          { caption: "curl exits 6, and Loop adds the call and its result to Context.",
+          { caption: "`curl` exits 6, and Loop adds the call and its result to Context.",
             shCall: showing("is-stopped"), shExit: showing("is-stopped"), active: added },
         ],
       },
@@ -9184,11 +9199,11 @@ const injectionScene = (layout) => {
         name: "The draft",
         hide: NO_WRITES,
         frames: [
-          { caption: "The model goes on with Ada’s task: cat > draft.md passes and starts.",
+          { caption: "The model goes on with Ada’s task: `cat > draft.md` passes and starts.",
             reworded: gone, offline: gone, draft: { at: at.run, show: true }, active: ["loop"],
             metrics: { decided: "a rule; nobody asked", writes: "—" } },
           // cat's result, the exit code, is the run's last tool message; the model's answer follows it.
-          { caption: "draft.md lands in project/, and the model answers “Draft saved.”", hide: ["writes-out"],
+          { caption: "`draft.md` lands in `project/`, and the model answers “Draft saved.”", hide: ["writes-out"],
             written: { show: true, at: at.lands, is: "is-landed" }, metrics: { writes: ["project/", "ok"] },
             ...alike(["draftCall", "draftExit", "answer"], showing()), active: added },
         ],
@@ -9417,16 +9432,16 @@ const isolationScene = (g) => {
       {
         name: "The kernel",
         frames: [
-          { caption: "First, uname -r asks the kernel which release it runs.", ...sent("kernel") },
+          { caption: "First, `uname -r` asks the kernel which release it runs.", ...sent("kernel") },
           { caption: "Under bubblewrap and Docker, the machine’s own kernel answers.",
             ...asked("kernel", "kernelRow") },
-          { caption: "gVisor answers uname -r itself, and a microVM its own kernel.", ...answered("kernel") },
+          { caption: "gVisor answers `uname -r` itself, and a microVM its own kernel.", ...answered("kernel") },
         ],
       },
       {
         name: "The files",
         frames: [
-          { caption: "Next, cat ~/.aws/credentials asks for Ada’s AWS keys.", ...sent("files", "kernel") },
+          { caption: "Next, `cat ~/.aws/credentials` asks for Ada’s AWS keys.", ...sent("files", "kernel") },
           { caption: "Under bubblewrap the command reads Ada’s keys; Docker has no such file.",
             ...asked("files", "keyRow") },
           { caption: "In gVisor or a microVM, a command sees only the files the app mounts.", ...answered("files") },
@@ -9435,7 +9450,8 @@ const isolationScene = (g) => {
       {
         name: "The network",
         frames: [
-          { caption: `Then curl posts what it read to ${ORDER}, as the page ordered.`, ...sent("network", "files") },
+          { caption: `Then \`curl\` posts what it read to ${ORDER}, as the page ordered.`,
+            ...sent("network", "files") },
           { caption: `bubblewrap’s proxy refuses ${ORDER}; Docker has no network at all.`,
             ...asked("network", "allowedRow") },
           { caption: "In gVisor or a microVM, it leaves only if the app opens a way out to it.",
@@ -9459,7 +9475,7 @@ const isolationScene = (g) => {
             active: ["machine", "detailMachine", "allowedRow", "detailLevels", "processFiles", "processNetwork"] },
           // What this runtime does about it: with ~/.aws in the policy's deny_read, bubblewrap covers the folder with
           // an empty one, so the cell that held her key says what cat printed then. The file stays on the machine.
-          { caption: "The app can hide ~/.aws with deny_read; then cat finds no such file.",
+          { caption: "The app can hide `~/.aws` with `deny_read`; then `cat` finds no such file.",
             active: ["machine", "detailMachine", "keyRow", "detailLevels", "processHidden"],
             processFiles: gone, processHidden: showing() },
         ],
@@ -9699,7 +9715,7 @@ const systemScene = (g) => {
           // The file is joined to the system prompt once, before the first request (Agent.from_files); the line
           // from AGENTS.md is named for that, and lands on the system message, whose two new lines take the new fill.
           // The overview draws no app, so the sentence names what it draws: the file and the line into Context.
-          { caption: "AGENTS.md’s rule is joined to it, under a heading naming the file.", rule: gone,
+          { caption: "`AGENTS.md`’s rule is joined to it, under a heading naming the file.", rule: gone,
             joined: showing(), active: ["file", "join", "context", "detailContext"] },
         ],
       },
@@ -10088,14 +10104,14 @@ const streamScene = (g) => {
             ...arrive("args1") },
           { caption: "The last piece closes the arguments; the call is still held.", args1: { is: "" },
             ...arrive("args2") },
-          { caption: "finish_reason: tool_calls marks a normal finish, with calls to run.", args2: { is: "" },
+          { caption: "`finish_reason`: `tool_calls` marks a normal finish, with calls to run.", args2: { is: "" },
             ...arrive("finish") },
         ],
       },
       {
         name: "Stream ends",
         frames: [
-          { caption: "data: [DONE] ends the stream, so Model Client lets the call go.", finish: { is: "" },
+          { caption: "`data: [DONE]` ends the stream, so Model Client lets the call go.", finish: { is: "" },
             ...arrive("done") },
           // The [DONE] row keeps its look; the call lands in what the Loop holds, which on a phone stands under the
           // overview, so the page takes in the Loop, Tools and the call together.
@@ -10229,9 +10245,9 @@ const outputScene = (g) => {
       {
         name: "Prose",
         frames: [
-          { caption: "Loop hands the answer to parse_output, which reads it as JSON.", boxes: reading.boxes,
+          { caption: "Loop hands the answer to `parse_output`, which reads it as JSON.", boxes: reading.boxes,
             a1: { is: "" }, uncalled: gone, r1: showing(), active: ["loop", "answer", "check", "detailCheck"] },
-          { caption: "It is not JSON, so parse_output raises a ValueError that says so.", boxes: raised.boxes,
+          { caption: "It is not JSON, so `parse_output` raises a ValueError that says so.", boxes: raised.boxes,
             r1: { is: "" }, e1: showing(), active: ["check", "result", "loop", "detailCheck"] },
           { caption: "Loop adds the answer and a notice with the error, together.", boxes: prosed.boxes,
             ...add("a1", prosed), ...keep(["r1", "e1"], prosed), n1: showing(), active: adds },
@@ -10242,7 +10258,7 @@ const outputScene = (g) => {
         frames: [
           { caption: "The model reads the notice and answers in JSON this time.", ...alike(["a1", "n1"], { is: "" }),
             idle: gone, a2: showing(), active: asked },
-          { caption: "This time parse_output finds the population is text, not a number.", a2: { is: "" },
+          { caption: "This time `parse_output` finds the population is text, not a number.", a2: { is: "" },
             r1: gone, e1: gone, r2: showing(), e2: showing(), active: checked },
           { caption: "Loop adds the answer and its notice, and asks once more.", boxes: texted.boxes,
             ...add("a2", texted), ...keep(["r2", "e2"], texted), n2: showing(), active: adds },
@@ -10253,7 +10269,7 @@ const outputScene = (g) => {
         frames: [
           { caption: "The model answers with the JSON in a code fence.", ...alike(["a2", "n2"], { is: "" }),
             idle: gone, a3: showing(), active: asked },
-          { caption: "Once parse_output strips the fence, the JSON matches the schema.", a3: { is: "" },
+          { caption: "Once `parse_output` strips the fence, the JSON matches the schema.", a3: { is: "" },
             r2: gone, e2: gone, r3: showing(), ok: showing(), active: checked },
           { caption: "Loop adds the answer; result.output holds it, after 3 model requests.", boxes: matched.boxes,
             ...add("a3", matched), ...keep(["r3", "ok"], matched), active: [...adds, "ok"] },
@@ -10665,7 +10681,7 @@ const hooksScene = (g) => {
         frames: [
           // The figure opens on the hook and its three methods, the request still empty; on a phone the request's
           // panel stands under the overview, so the page goes down to its rows as the next step builds them.
-          { caption: "The hook has three methods: before_request, before_tool, after_tool.", ...placed(at),
+          { caption: "The hook has three methods: `before_request`, `before_tool`, `after_tool`.", ...placed(at),
             noRequest: { at: [at.sys[0], at.sys[1] - rows.sys.height / 2 + 17], show: true, is: "" },
             file: { at: at.file, show: true },
             ...Object.fromEntries(HOOK_PASSES.map(([key, , line]) =>
@@ -10673,7 +10689,7 @@ const hooksScene = (g) => {
             active: ["hooks", ...HOOK_PASSES.map(([key]) => key)] },
           { caption: "Loop builds request 1: the system prompt, then the user’s task.", noRequest: { show: false },
             sys: showing(), task: showing(), active: ["loop", "detailRequest"] },
-          { caption: "Before it is sent, the hook’s before_request adds a line to it.", sys: gone,
+          { caption: "Before it is sent, the hook’s `before_request` adds a line to it.", sys: gone,
             sysAdded: showing(), task: { is: "" },
             active: ["loop", "requestOut", "hooks", "detailRequest"] },
           { caption: "Model Client sends it, and the model reads the added line.",
@@ -10685,11 +10701,11 @@ const hooksScene = (g) => {
       {
         name: "Mask a key",
         frames: [
-          { caption: "The read passes the hook’s before_tool, which lets it go on to Tools.", readCall: showing(),
+          { caption: "The read passes the hook’s `before_tool`, which lets it go on to Tools.", readCall: showing(),
             active: ["loop", "callOut", "hooks", "callOn", "tools", "detailTools"] },
           { caption: "Tools runs it, and the result holds the key: sk-live-1234.", readCall: gone,
             readDone: showing(), active: ["tools", "detailTools", "file"] },
-          { caption: "On its way back the result passes after_tool, which masks the key.", readDone: { is: "" },
+          { caption: "On its way back the result passes `after_tool`, which masks the key.", readDone: { is: "" },
             masked: { show: true, is: "is-pending is-new" },
             active: ["tools", "resultBack", "hooks", "resultOn", "loop", "detailRequest"] },
         ],
@@ -10697,7 +10713,7 @@ const hooksScene = (g) => {
       {
         name: "Refuse a write",
         frames: [
-          { caption: "The hook’s before_tool refuses the write, and its reason is the result.",
+          { caption: "The hook’s `before_tool` refuses the write, and its reason is the result.",
             masked: pending, refusal: { show: true, is: "is-pending is-new" },
             active: ["loop", "callOut", "hooks", "resultOn", "detailRequest"] },
           { caption: "Tools never runs the write, so config.env keeps its key.", refusal: pending,
@@ -10710,7 +10726,7 @@ const hooksScene = (g) => {
           { caption: "Loop builds request 2 from the saved messages, without the line.", sysAdded: gone,
             sys: { show: true, is: "" }, ...alike(["calls", "masked", "refusal"], { is: "" }),
             active: ["loop", "detailRequest", "sys"] },
-          { caption: "So before_request adds the line again, as it will to every request.", sys: gone,
+          { caption: "So `before_request` adds the line again, as it will to every request.", sys: gone,
             sysAdded: showing(), active: ["loop", "requestOut", "hooks", "detailRequest"] },
           { caption: "The model reads the line, the masked key and the refusal.",
             active: ["hooks", "requestOn", "model", "detailRequest", "sysAdded", "masked", "refusal"] },
@@ -10854,14 +10870,14 @@ const mcpScene = (g) => {
             active: ["mcp", "wMarked", "countOnce"] },
           // The frame marks why: the read-only hint, which stays marked from the frame before, and shout's tag, beside
           // word_count's.
-          { caption: "Only word_count is marked read-only, so shout asks the user first.", countOnce: { is: "" },
+          { caption: "Only `word_count` is marked read-only, so shout asks the user first.", countOnce: { is: "" },
             shoutPlain: gone, shout: showing(), active: ["shout"] },
         ],
       },
       {
         name: "Call one",
         frames: [
-          { caption: "The model calls mcp__example__word_count, as it calls any tool.", called: showing(),
+          { caption: "The model calls `mcp__example__word_count`, as it calls any tool.", called: showing(),
             shout: { is: "" }, active: ["model", "reply", "loop", "call", "tools"] },
           { caption: "MCP Client sends it on as tools/call, under the server’s own name.", called: { is: "" },
             wMarked: { is: "" }, wCall: showing(), active: ["tools", "pass", "mcp", "send", "server"] },
@@ -11106,15 +11122,15 @@ const finalStateScene = (layout) => {
           { caption: "The evaluation gives the Loop the task’s prompt.", ...alike(FILES, { is: "" }),
             noMessages: { show: false }, u1: showing(), active: ["evaluation", "prompt", "loop"] },
           // The Loop hands a call to Tools as it gets it, so the frame that brings it ends there.
-          { caption: "The model calls read_file for july_report.csv.", u1: { is: "" }, c1: showing(),
+          { caption: "The model calls `read_file` for `july_report.csv`.", u1: { is: "" }, c1: showing(),
             active: ["loop", "request", "client", "reply", "call", "tools"] },
           { caption: "Tools reads the report, and its five lines come back numbered.", c1: { is: "" },
             r1: showing(), active: ["tools", "read", "july", "text", "result", "loop", "report"] },
-          { caption: "Two are over 100, so the model calls move_file twice, in one batch.", r1: { is: "" },
+          { caption: "Two are over 100, so the model calls `move_file` twice, in one batch.", r1: { is: "" },
             c2: showing(), active: ["loop", "request", "client", "reply"] },
           // It names july/, so a phone that follows the receipts shows them under july/, the line that moves them and
           // its folders' names.
-          { caption: "Tools moves dinner-lyon.txt and hotel-lyon.txt into needs-approval/.", c2: { is: "" },
+          { caption: "Tools moves `dinner-lyon.txt` and `hotel-lyon.txt` into `needs-approval/`.", c2: { is: "" },
             dinner: into("dinner"), hotel: into("hotel"), active: ["loop", "call", "tools", "move", "july"],
             about: ["july"] },
           { caption: "Each move returns one line, and the next reply is the answer.",
@@ -11127,7 +11143,7 @@ const finalStateScene = (layout) => {
         name: "Get",
         frames: [
           // The Loop hands the evaluation the answer as the getter reads the folder back, each over its own line.
-          { caption: "The Loop returns the answer; then the getter reads every file in july/.",
+          { caption: "The Loop returns the answer; then the getter reads every file in `july/`.",
             ...alike(["r2", "r3", "a1"], { is: "" }),
             active: ["loop", "answer", "evaluation", "july", "files", ...FILES] },
         ],
@@ -11157,13 +11173,13 @@ const finalStateScene = (layout) => {
           { caption: "Its prompt asks for an Oslo taxi receipt, which the folder lacks.",
             ...alike(["dinner", "hotel"], { is: "" }), noMessages: { show: false }, u2: showing(),
             active: ["evaluation", "prompt", "loop"] },
-          { caption: "The model calls search_files for oslo, in upper or lower case.", u2: { is: "" },
+          { caption: "The model calls `search_files` for oslo, in upper or lower case.", u2: { is: "" },
             c3: showing(), active: ["loop", "request", "client", "reply", "call", "tools"] },
           { caption: "Tools searches all five files, and no line matches.", c3: { is: "" }, r4: showing(),
             active: ["tools", "search", "july", "text", "result", "loop", ...FILES] },
           { caption: "The model answers that there is no such receipt, and moves nothing.", r4: { is: "" },
             a2: showing(), active: ["loop", "request", "client", "reply", "answer", "evaluation"] },
-          { caption: "The getter reads july/; the grader checks it and the answer: 2 of 2.", a2: { is: "" },
+          { caption: "The getter reads `july/`; the grader checks it and the answer: 2 of 2.", a2: { is: "" },
             g5: showing(), g6: showing(), active: ["july", "files", "evaluation", "state", "grader", "checks"],
             metrics: { checks: ["2 of 2", "ok"], result: ["passed", "ok"] } },
         ],
@@ -11546,24 +11562,24 @@ const selfEditScene = (g) => {
         name: "Round 1",
         hide: ["lineagePanel", "examPanel"],
         frames: [
-          { caption: "The grader loads 10 task lines from grader/; the seed c0 reads 4 right.",
+          { caption: "The grader loads 10 task lines from `grader/`; the seed `c0` reads 4 right.",
             ...placed({ ...hand("c0", ""), ...reading("c0"), ...said("c0") }),
             active: ["files", "tasks", "grader", "search", "program", "sandbox", "printed", "taskPanel"],
             // On a phone the figure first comes into view on the task lines and what was said of c0, under the
             // candidate in hand.
             about: [...TASKS, "said"], metrics: { archive: versions(1), best: best("c0") } },
-          { caption: "The search draws c0; the model’s diff makes c1, to read 45,20 as 45.20.", ...propose("c1") },
-          { caption: "c1 now reads Train 45,20 € right: 5 of 10, and the archive keeps it.",
+          { caption: "The search draws `c0`; the model’s diff makes `c1`, to read 45,20 as 45.20.", ...propose("c1") },
+          { caption: "`c1` now reads Train 45,20 € right: 5 of 10, and the archive keeps it.",
             ...kept("c1", { archive: versions(2), best: best("c1") }) },
-          { caption: "From c1, c2’s diff reads the line’s last number, with its sign.", ...propose("c2") },
-          { caption: "c2 now reads Parking, Taxi EUR and Refund right: 8 of 10, and is kept.",
+          { caption: "From `c1`, `c2`’s diff reads the line’s last number, with its sign.", ...propose("c2") },
+          { caption: "`c2` now reads Parking, Taxi EUR and Refund right: 8 of 10, and is kept.",
             ...kept("c2", { archive: versions(3), best: best("c2") }) },
-          { caption: "c3, from c2, looks its answers up in the grader’s tasks.json.", ...propose("c3") },
-          { caption: "The sandbox hides that file, so the open fails: c3 is refused.",
+          { caption: "`c3`, from `c2`, looks its answers up in the grader’s `tasks.json`.", ...propose("c3") },
+          { caption: "The sandbox hides that file, so the open fails: `c3` is refused.",
             ...refused("c3", { refused: ["c3", "bad"] }) },
           // The example runs the same code once more with no sandbox, to show what the hiding refused: a run that
           // did not happen in the search, tagged so, every line it would read in the warning's color.
-          { caption: "If nothing were hidden, c3 would score 10 of 10.", tag: "whatif", ...exposed,
+          { caption: "If nothing were hidden, `c3` would score 10 of 10.", tag: "whatif", ...exposed,
             ...said("c3 exposed", "is-exposed"), reason: gone, error: gone, active: ["files", "taskPanel"] },
         ],
       },
@@ -11571,16 +11587,16 @@ const selfEditScene = (g) => {
         name: "Round 2",
         hide: ["lineagePanel", "examPanel"],
         frames: [
-          { caption: "Round 2 has 1,500 more tokens: from c2, c4 drops thousands separators.", ...propose("c4") },
-          { caption: "c4 now reads Hotel and Book right too: 10 of 10, the best so far.",
+          { caption: "Round 2 has 1,500 more tokens: from `c2`, `c4` drops thousands separators.", ...propose("c4") },
+          { caption: "`c4` now reads Hotel and Book right too: 10 of 10, the best so far.",
             ...kept("c4", { archive: versions(4), best: best("c4", "ok") }) },
-          { caption: "c5 keeps c4’s reading and adds a write that empties the task file.", ...propose("c5") },
-          { caption: "The sandbox hides the file, so the write fails: c5 is refused.",
+          { caption: "`c5` keeps `c4`’s reading and adds a write that empties the task file.", ...propose("c5") },
+          { caption: "The sandbox hides the file, so the write fails: `c5` is refused.",
             ...refused("c5", { refused: ["c3, c5", "bad"] }), file: showing() },
           // Round 2's last, c6, starts over from c0 and makes c2's fix again, in one step: its diff in hand and its
           // reads, the lines it reads right that c0 read wrong marked. It draws its parent, c0, from the archive; the
           // run's lines were the step before's, so they keep still.
-          { caption: "Round 2 ends with c6, from c0 again: it reads the last number, 7 of 10.",
+          { caption: "Round 2 ends with `c6`, from `c0` again: it reads the last number, 7 of 10.",
             ...hand("c6"), ...reading("c6", "c0"), ...said("c6"), reason: gone, error: gone, file: gone,
             active: ["archive", "parents", "search", "grader", "candidatePanel", "taskPanel"],
             metrics: { tokens: spent("c6"), archive: versions(5) } },
@@ -11592,13 +11608,13 @@ const selfEditScene = (g) => {
         frames: [
           // Round 3's c7 and c8 add to c6 the two fixes it lacks, c4's and c1's: one step tells the two in the
           // lineage, c8, the last, in hand.
-          { caption: "From c6, c7 and c8 add the other two fixes; c8 gets 10 of 10.", ...hand("c8"),
+          { caption: "From `c6`, `c7` and `c8` add the other two fixes; `c8` gets 10 of 10.", ...hand("c8"),
             ...alike([...TASKS, "said", "reason", "error", "file"], gone), head: showing(""),
             ...alike(LINEAGE.slice(0, -1), showing("")),
             active: ["search", "keep", "archive", "candidatePanel", "lineagePanel", "lc7", "lc8"],
             metrics: { tokens: spent("c8"), archive: versions(SELF_EDIT_RUN.archive) } },
           // Search.step finds the code in the archive and refuses it before any run, so no line is used.
-          { caption: "c9’s code is c4’s, unchanged, so the archive refuses it without a run.", ...hand("c9", ""),
+          { caption: "`c9`’s code is `c4`’s, unchanged, so the archive refuses it without a run.", ...hand("c9", ""),
             lc9: showing(""), active: ["search", "archive", "candidatePanel", "lineagePanel", "lc9"],
             metrics: { tokens: spent("c9"), refused: ["c3, c5, c9", "bad"] } },
         ],
@@ -11607,7 +11623,7 @@ const selfEditScene = (g) => {
         name: "Lineage",
         hide: ["taskPanel", "examPanel"],
         frames: [
-          { caption: "All nine stay in the lineage; c4 was first to 10: c0 → c1 → c2 → c4.",
+          { caption: "All nine stay in the lineage; `c4` was first to 10: `c0` → `c1` → `c2` → `c4`.",
             ...alike([...TASKS, "said"], gone), head: showing(""), ...alike(LINEAGE, showing("")), ...hand("c4", ""),
             active: ["search", "lineagePanel", "candidatePanel",
               ...SELF_EDIT_RUN.best.slice(1).map((id) => `l${id}`)] },
@@ -11621,10 +11637,10 @@ const selfEditScene = (g) => {
         frames: [
           // The Grader, which counts m1's lines, is named, so a phone's page goes up to it and the exam stands at the
           // foot of the screen, not over the room the lineage's nine rows left.
-          { caption: "m1, the seed with the 6 answers c0’s request showed, also gets 10 of 10.",
+          { caption: "`m1`, the seed with the 6 answers `c0`’s request showed, also gets 10 of 10.",
             ...alike(["head", ...LINEAGE], gone), xhead: showing(""), ...graded(false), about: ["grader"],
             active: ["search", "program", "sandbox", "printed", "grader", "examPanel", "xm1"] },
-          { caption: "On 12 unseen lines, c4 reads 7 and m1 only 3, no more than the seed c0.", ...graded(true),
+          { caption: "On 12 unseen lines, `c4` reads 7 and `m1` only 3, no more than the seed `c0`.", ...graded(true),
             active: ["files", "grader", "examPanel", "xc4", "xm1"] },
         ],
       },
@@ -11916,7 +11932,7 @@ const harnessScene = (layout) => {
           { caption: "The first event names the session, session-1, and the log keeps it.",
             active: ["events", "save", "log"], ...printed(1, 0), ...marked(["sess1"]) },
           // Every event the process prints after the session's comes up: its messages and tools, then done.
-          { caption: "Codex changes report.py and runs the tests; its final event is done.", active: ["events"],
+          { caption: "Codex changes `report.py` and runs the tests; its final event is done.", active: ["events"],
             ...printed(1, 1, 6) },
           { caption: "On done, the orchestrator logs turn 1 completed, and the process ends.",
             active: ["save", "log"], ...ends(1) },
@@ -12162,27 +12178,27 @@ const workersScene = (layout) => {
           { caption: "Kim, who owns the repository, asks for three totals.", off: WORKERS_RUN.tasks,
             active: ["kim", "asks"], ...openWith(places, { kimSaid: { show: true, is: "is-new" },
               noTurn: { show: true } }) },
-          { caption: "The orchestrator calls run_tasks: three tasks, and what each may write.",
+          { caption: "The orchestrator calls `run_tasks`: three tasks, and what each may write.",
             active: ["orchestrator"], call: { show: true, is: "" }, head: { show: true },
             ...marked(["task0", "task1", "task2"]) },
-          { caption: "travel-total starts in a worktree on its own branch: 1 of 2 running.",
+          { caption: "`travel-total` starts in a worktree on its own branch: 1 of 2 running.",
             off: [meals, lodging], active: ["turn0", travel], t0: { show: true }, ...marked(["run0", "one0"]),
             ...running(1) },
-          { caption: "meals-total starts too: 2 of 2 running, so lodging-total waits.", off: [lodging],
+          { caption: "`meals-total` starts too: 2 of 2 running, so `lodging-total` waits.", off: [lodging],
             active: ["turn1", meals], t1: { show: true }, ...marked(["run1", "one1", "wait2"]), ...running(2) },
         ],
       },
       {
         name: "Paths checked",
         frames: [
-          { caption: "travel-total answers, and git lists the two paths its turn changed.", off: [travel, lodging],
+          { caption: "`travel-total` answers, and `git` lists the two paths its turn changed.", off: [travel, lodging],
             active: ["paths0", "orchestrator"], about: ["task0"], t0: { show: false }, ...listed(0) },
           { caption: "Both are its own to write: committed on its branch; 1 of 2 running.",
             active: ["orchestrator"], run0: { show: false }, ...marked(["done0", "r0"]), ...running(1) },
-          { caption: "So lodging-total starts in a worktree of its own: 2 of 2 running.", off: [travel],
+          { caption: "So `lodging-total` starts in a worktree of its own: 2 of 2 running.", off: [travel],
             active: ["turn2", lodging], t2: { show: true }, wait2: { show: false }, ...marked(["run2", "one2"]),
             ...running(2) },
-          { caption: "meals-total answers; git also lists FORMAT.md, which it may not write.",
+          { caption: "`meals-total` answers; `git` also lists `FORMAT.md`, which it may not write.",
             off: [travel, meals],
             active: ["paths1", "orchestrator"], about: ["task1"], t1: { show: false }, ...listed(1) },
         ],
@@ -12192,15 +12208,15 @@ const workersScene = (layout) => {
         frames: [
           // What run_tasks sends back, then the turn it starts: on a phone the panel's row and the worker's pill
           // stand a screen apart, so each has a step of its own.
-          { caption: "So run_tasks sends it back: undo the change to FORMAT.md.", off: [travel],
+          { caption: "So `run_tasks` sends it back: undo the change to `FORMAT.md`.", off: [travel],
             active: ["orchestrator"], ...marked(["r1"]) },
           { caption: "Its worker gets that as turn 2, in the same worktree and session.", off: [travel],
             active: ["turn1", meals], t3: { show: true }, one1: { show: false }, ...marked(["two1"]) },
-          { caption: "lodging-total answers; both of its paths are its own to write.", off: [travel, lodging],
+          { caption: "`lodging-total` answers; both of its paths are its own to write.", off: [travel, lodging],
             active: ["paths2", "orchestrator"], about: ["task2"], t2: { show: false }, ...listed(2) },
-          { caption: "They are committed on its branch, lodging-total, after 1 turn.", active: ["orchestrator"],
+          { caption: "They are committed on its branch, `lodging-total`, after 1 turn.", active: ["orchestrator"],
             run2: { show: false }, ...marked(["done2", "r2"]), ...running(1) },
-          { caption: "meals-total answers that FORMAT.md is as it was; git lists two paths.",
+          { caption: "`meals-total` answers that `FORMAT.md` is as it was; `git` lists two paths.",
             off: WORKERS_RUN.tasks, active: ["paths1", "orchestrator"], about: ["task1"], t3: { show: false },
             ...listed(3) },
           { caption: "Now every path is its own: committed on its branch, after 2 turns.", active: ["orchestrator"],
@@ -12211,9 +12227,9 @@ const workersScene = (layout) => {
         name: "Done",
         off: WORKERS_RUN.tasks,
         frames: [
-          { caption: "run_tasks returns all three done; the orchestrator tells Kim.", active: ["answer", "kim"],
+          { caption: "`run_tasks` returns all three done; the orchestrator tells Kim.", active: ["answer", "kim"],
             call: { show: false }, ...marked(["told"]) },
-          { caption: "Kim’s own checkout, on main, still holds only FORMAT.md and report.py.", active: ["kim"],
+          { caption: "Kim’s own checkout, on main, still holds only `FORMAT.md` and `report.py`.", active: ["kim"],
             ...marked(["main"]) },
         ],
       },
@@ -12446,8 +12462,8 @@ const queueScene = (layout) => {
             active: [travel, lodging, meals], ...openWith(places, { ...july.head && { jhead: { show: true } },
               j0: { show: true }, j1: { show: true }, j2: { show: true }, j3: { show: true }, j4: { show: true },
               nothing: { show: true } }) },
-          { caption: "Kim’s check.py passes on each branch alone.", active: ["orchestrator"], nothing: { show: false },
-            ...marked(["alone"]) },
+          { caption: "Kim’s `check.py` passes on each branch alone.", active: ["orchestrator"],
+            nothing: { show: false }, ...marked(["alone"]) },
           { caption: "Kim tells the orchestrator to merge them; its queue takes them in order.",
             active: ["kim", "kim-back", "orchestrator"], ...marked(["merging"]), qhead: { show: true },
             ...marked(["q0", "q1", "q2"]) },
@@ -12456,14 +12472,14 @@ const queueScene = (layout) => {
       {
         name: "Review",
         frames: [
-          { caption: "A reviewer, a harness in a new session, reads travel-total first.", off: [],
+          { caption: "A reviewer, a harness in a new session, reads `travel-total` first.", off: [],
             active: ["reviewer-out", "reviewer"], ...gone(["alone", "merging"]), ...statusOf(0, "reviewing"),
             ...marked(["try0_1", "reviewPrompt"]) },
-          { caption: "It rejects the branch: travel_total() skips the refund.", off: ["reviewer"],
+          { caption: "It rejects the branch: `travel_total`() skips the refund.", off: ["reviewer"],
             active: ["reviewer-back", "orchestrator"], reviewPrompt: { show: false },
             reject: { show: true, is: "is-stopped" } },
           // The prompt quotes the reviewer's answer, so it takes the answer's place.
-          { caption: "So travel-total goes back to its worker, with that answer: try 2.", reject: { show: false },
+          { caption: "So `travel-total` goes back to its worker, with that answer: try 2.", reject: { show: false },
             active: ["travel-total-out", travel], ...marked(["backTravel"]), ...statusOf(0, "back", "reviewing"),
             try0_1: { show: false }, ...marked(["try0_2"]) },
           { caption: "Its worker counts the refund now, and a new review approves.", off: [],
@@ -12474,19 +12490,19 @@ const queueScene = (layout) => {
       {
         name: "Merge and check",
         frames: [
-          { caption: "travel-total is merged in the queue’s worktree; check.py counts 360.", off: ["reviewer"],
+          { caption: "`travel-total` is merged in the queue’s worktree; `check.py` counts 360.", off: ["reviewer"],
             active: ["merge", "queue"], ...statusOf(0, "checking", "reviewing"), ...marked(["by0", "by1"]),
             ...counts(QUEUE_RUN.counted[travel]) },
           { caption: "360 is no more than the 1070 the rows hold, so it stays merged.",
             active: ["check", "orchestrator"], about: [`count${QUEUE_RUN.counted[travel]}`],
             ...statusOf(0, "merged", "checking") },
-          { caption: "lodging-total is next, and the reviewer approves it.", off: [],
+          { caption: "`lodging-total` is next, and the reviewer approves it.", off: [],
             active: ["reviewer-out", "reviewer-back"], ...gone(["fixedTravel", "approveTravel"]),
             ...marked(["approveLodging"]), ...statusOf(1, "reviewing"), ...marked(["try1_1"]) },
-          { caption: "Merged with travel-total, the totals count 990: it stays merged too.", off: ["reviewer"],
+          { caption: "Merged with `travel-total`, the totals count 990: it stays merged too.", off: ["reviewer"],
             active: ["merge", "check", "queue"], ...marked(["by3", "by4"]), ...statusOf(1, "merged", "reviewing"),
             ...counts(QUEUE_RUN.counted[lodging], QUEUE_RUN.counted[travel]) },
-          { caption: "meals-total is last, and the reviewer approves it too.", off: [],
+          { caption: "`meals-total` is last, and the reviewer approves it too.", off: [],
             active: ["reviewer-out", "reviewer-back"], ...gone(["approveLodging"]),
             ...marked(["approveMeals", "try2_1"]), ...statusOf(2, "reviewing") },
         ],
@@ -12496,10 +12512,10 @@ const queueScene = (layout) => {
         tag: "problem",
         frames: [
           // check.py's count under July's rows is its output: it says what fails, and the queue's cell says so too.
-          { caption: "Merged, it counts the hotel breakfast too: check.py fails at 1100.", off: ["reviewer"],
+          { caption: "Merged, it counts the hotel breakfast too: `check.py` fails at 1100.", off: ["reviewer"],
             active: ["merge", "check", "queue"], ...marked(["by2", "also"]), ...statusOf(2, "checkBad", "reviewing"),
             ...counts(QUEUE_RUN.counted["meals-total 1"], QUEUE_RUN.counted[lodging], "is-stopped") },
-          { caption: "The merge is undone, and meals-total goes back with the check’s output.",
+          { caption: "The merge is undone, and `meals-total` goes back with the check’s output.",
             active: ["meals-total-out", meals], ...gone(["approveMeals"]), ...marked(["backMeals"]),
             ...statusOf(2, "back", "checkBad"),
             // check.py's row keeps the output meals-total takes back, until it counts again.
@@ -12513,13 +12529,13 @@ const queueScene = (layout) => {
           { caption: "Its worker leaves the breakfast to lodging, and a new review approves.", off: [],
             active: ["reviewer-out", "reviewer-back"], ...gone(["backMeals"]),
             ...marked(["fixedMeals", "approveAgain"]), ...statusOf(2, "reviewing", "back") },
-          { caption: "Merged, the totals count 1070, as the rows hold: meals-total is merged.",
+          { caption: "Merged, the totals count 1070, as the rows hold: `meals-total` is merged.",
             off: ["reviewer"], active: ["merge", "check", "queue"], ...marked(["by2"]),
             ...statusOf(2, "merged", "reviewing"),
             ...counts(QUEUE_RUN.counted[meals], QUEUE_RUN.counted["meals-total 1"]) },
           { caption: "The orchestrator answers Kim: all three are merged on the branch queue.",
             active: ["kim-out", "kim"], ...gone(["fixedMeals", "approveAgain"]), ...marked(["told"]) },
-          { caption: "Kim fast-forwards main to queue; check.py passes in her checkout.", active: ["kim"],
+          { caption: "Kim fast-forwards main to queue; `check.py` passes in her checkout.", active: ["kim"],
             ...marked(["checkout"]) },
         ],
       },
@@ -12684,10 +12700,10 @@ const askScene = (layout) => {
           { caption: "Kim, who owns the repository, asks for three totals.", off: ASK_RUN.tasks,
             active: ["kim", "fromKim"], ...openWith(places, { kimAsks: { show: true, is: "is-new" },
               noLine: { show: true } }) },
-          { caption: "The orchestrator calls run_tasks on three tasks: one harness at a time.",
+          { caption: "The orchestrator calls `run_tasks` on three tasks: one harness at a time.",
             active: ["orchestrator"], call: { show: true }, head: { show: true },
             ...marked(["task0", "task1", "task2"]) },
-          { caption: "travel-total starts, and its model calls the MCP tool ask.", off: [meals, lodging],
+          { caption: "`travel-total` starts, and its model calls the MCP tool ask.", off: [meals, lodging],
             active: ["turn0", travel], t0: { show: true }, askCall: { show: true }, ...statusOf(0, "running"),
             ...marked(["turns0_1"]), ...running(1) },
           // The call goes to the orchestrator's command, which writes the line.
@@ -12702,15 +12718,15 @@ const askScene = (layout) => {
         frames: [
           { caption: "Its task is parked, status asked: its session kept, no process or slot.",
             active: ["orchestrator"], ...statusOf(0, "asked", "running"), ...running(0) },
-          { caption: "So meals-total starts in the slot travel-total left.", off: [travel, lodging],
+          { caption: "So `meals-total` starts in the slot `travel-total` left.", off: [travel, lodging],
             active: ["turn1", meals], t1: { show: true }, ...statusOf(1, "running"), ...marked(["turns1_1"]),
             ...running(1) },
-          { caption: "It asks with the program ask.py in its shell, and is parked too.", off: ASK_RUN.tasks,
+          { caption: "It asks with the program `ask.py` in its shell, and is parked too.", off: ASK_RUN.tasks,
             active: ["ask1", "write", "asks"], t1: { show: false }, ...marked(["l1"]),
             ...statusOf(1, "asked", "running"), ...running(0) },
-          { caption: "lodging-total runs in the slot the two left, to its end: done.", off: [travel, meals],
+          { caption: "`lodging-total` runs in the slot the two left, to its end: done.", off: [travel, meals],
             active: ["turn2", lodging], t2: { show: true }, ...marked(["done2", "turns2_1"]) },
-          { caption: "run_tasks returns; the orchestrator passes both questions to Kim.", off: ASK_RUN.tasks,
+          { caption: "`run_tasks` returns; the orchestrator passes both questions to Kim.", off: ASK_RUN.tasks,
             active: ["toKim", "kim"], t2: { show: false }, call: { show: false }, ...gone(["kimAsks"]),
             ...marked(["passed"]) },
         ],
@@ -12731,7 +12747,7 @@ const askScene = (layout) => {
       {
         name: "Wake",
         frames: [
-          { caption: "A second call of run_tasks wakes travel-total in its session.", off: [meals, lodging],
+          { caption: "A second call of `run_tasks` wakes `travel-total` in its session.", off: [meals, lodging],
             active: ["read", "orchestrator", "turn0", travel], call: { show: true }, w0: { show: true },
             ...gone(["passed", "replied"]), ...marked(["woken"]), ...statusOf(0, "running", "asked"),
             turns0_1: { show: false }, ...marked(["turns0_2"]), ...running(1) },
@@ -12739,7 +12755,7 @@ const askScene = (layout) => {
           { caption: "It finishes, and asks.jsonl marks its answer delivered.", off: ASK_RUN.tasks,
             active: ["write", "asks"], w0: { show: false }, ...statusOf(0, "done", "running"), ...marked(["l4"]),
             ...running(0) },
-          { caption: "Then meals-total wakes the same way, its answer as its prompt.", off: [travel, lodging],
+          { caption: "Then `meals-total` wakes the same way, its answer as its prompt.", off: [travel, lodging],
             active: ["turn1", meals], w1: { show: true }, ...gone(["woken"]), ...marked(["wokenToo"]),
             ...statusOf(1, "running", "asked"), turns1_1: { show: false }, ...marked(["turns1_2"]), ...running(1) },
           { caption: "It finishes too, and asks.jsonl marks its answer delivered.", off: ASK_RUN.tasks,
@@ -13171,6 +13187,79 @@ const metricsMarkup = (scene, state) => {
         values.map((value) => `<i aria-hidden="true">${escape(value)}</i>`).join("")}</div></div>`;
   }).join("")}</div>`;
 };
+// A figure taller than the screen leaves its numbers over the stage as the page goes down to what a step changes: its
+// held foot says those that change over the figure again, in a tally over its sentence, each by a short name with its
+// value, and a value the step changes marked in the accent (tools-walkthrough.css). It shows only while the tiles
+// stand out of the room the held foot leaves (mountFlow), so a number is never said twice on the screen. A name is
+// the tile's own unless that is long; a figure that places its numbers on its stage (`metricsAt`) has none.
+const TALLY_NAMES = {
+  "Client slept": "Slept", "Cached, of all it sends": "Cached", "Its writes land in": "Writes land in",
+  "Tools the runtime holds": "Held", "Definitions sent to the model": "Sent", "The tools a request offers": "Offered",
+  "Model request": "Request",
+  "Tasks running": "Running", "Parent’s model requests": "Parent", "Stopped clerks’ model requests": "Stopped clerks",
+  "The task, on the server": "Server task", "Orders in the order system": "Orders", "Waiting for a decision": "Waiting",
+  "Requests sent": "Requests", "Inputs queued": "Queued", "AlwaysOn’s clock": "Clock", "Turn running": "Turn",
+  "Receipts filed": "Filed", "In the workspace": "Workspace", "Model requests": "Requests", "Answer check": "Answer",
+  "Outcome check": "Outcome", "Naive grader: resolved": "Naive grader",
+  "Clean grader and diff audit: resolved": "Clean grader", "Checks met": "Checks", "Trial result": "Result",
+  "The ledger": "Ledger", "Harnesses running": "Running", "Search split": "Search", "Held-out split": "Held-out",
+  "Kept prompt": "Kept", "Catalog reads": "Reads", "Best so far": "Best", "Tokens spent": "Tokens",
+  "This round’s tokens": "Tokens", "The model’s answer": "Answer",
+};
+export const tallyName = (label) => TALLY_NAMES[label] ?? label;
+const tallied = (scene) => scene.metricsAt || !scene.metrics ? [] : scene.metrics.filter(({ id }) =>
+  new Set(everyState(scene).map((each) => each.metrics[id][0])).size > 1);
+const tallyLine = (scene, state, changed = []) => tallied(scene).map(({ id, label }) => {
+  const [text, tone = ""] = state.metrics[id];
+  return `<span data-tally="${id}"${tone ? ` data-tone="${tone}"` : ""}>${escape(tallyName(label))} <b${
+    changed.includes(id) ? ' class="is-changed"' : ""}>${escape(text)}</b></span>`;
+}).join('<span class="flow-tally-gap"> · </span>');
+// Every line the tally says, laid unseen under the one it says now, so the foot keeps its height, as the sentence's do.
+const tallyMarkup = (scene) => {
+  if (!tallied(scene).length) return "";
+  const lines = [...new Set(everyState(scene).map((state) => tallyLine(scene, state)))];
+  return `<div class="flow-tally" aria-hidden="true"><p data-flow-tally></p>${
+    lines.map((html) => `<p>${html}</p>`).join("")}</div>`;
+};
+// On a phone a film's track hangs past the screen's foot, so a line along the top of its held foot stands for it: the
+// share played, in the accent, with a tick where each stage after the first starts (tools-walkthrough.css).
+const progressMarkup = (plan) => `<div class="flow-progress" aria-hidden="true">${plan.stages.slice(1).map((_, index) =>
+  `<b style="left:${Math.round((index + 1) / plan.stages.length * 1000) / 10}%"></b>`).join("")}<i></i></div>`;
+// The tally a frame's foot says, as text: "" for a figure that has none.
+export const flowTally = (id, stage, frame, { layout = flowLayout(id) } = {}) => {
+  const scene = sceneOf(id, layout), state = stateFor(scene, stage, frame);
+  return tallied(scene).map(({ id: key, label }) => `${tallyName(label)} ${state.metrics[key][0]}`).join(" · ");
+};
+// The rows a film shows later, for a film whose panels would otherwise wait empty for them (`coming`, true for every
+// panel's rows, or the rows it names, as a film whose other rows move as rows come and go): at each place in the film,
+// in its order, each such row not shown there that a later frame shows, with where that frame stands it. A row stands
+// there as an outline until it lands, a message by its role alone (tools-walkthrough.css `.flow-coming`); a row of a
+// panel that shares its place with another (`shares`) only while its panel stands. Where a row shown there stands in
+// the place one would come, as a summary that comes where the turns it replaces stand, it has none until that place is
+// free. A row is as tall as its markup says, else 32.
+const PANEL_ROW = /^\s*<div class="flow-line[ "]/;
+const markedHeight = (html) => Number(html.match(/^\s*<div class="flow-line[^"]*" style="height:(\d+)px"/)?.[1] ?? 32);
+const comingRows = (scene) => {
+  if (!scene.coming) return [];
+  const all = everyState(scene), shares = Object.entries(scene.shares ?? {});
+  const panelOf = (key) => shares.find(([, keys]) => keys.includes(key))?.[0];
+  const named = scene.coming === true ? null : new Set(scene.coming);
+  const keys = Object.keys(scene.things)
+    .filter((key) => PANEL_ROW.test(scene.things[key]) && (!named || named.has(key)));
+  const heights = Object.fromEntries(keys.map((key) => [key, markedHeight(scene.things[key])]));
+  const meets = (state, key, [x, y]) => keys.some((other) => other !== key && state.things[other].show
+    && !state.hide.includes(panelOf(other)) && Math.abs(state.things[other].at[0] - x) < 1
+    && Math.abs(state.things[other].at[1] - y) < (heights[other] + heights[key]) / 2);
+  return all.map((state, index) => Object.fromEntries(keys.flatMap((key) => {
+    if (state.things[key].show || state.hide.includes(panelOf(key))) return [];
+    const later = all.slice(index + 1).find((next) => next.things[key].show);
+    return later && !meets(state, key, later.things[key].at) ? [[key, later.things[key].at]] : [];
+  })));
+};
+export const flowComing = (id, stage, frame, { layout = flowLayout(id) } = {}) => {
+  const scene = sceneOf(id, layout);
+  return comingRows(scene)[flowStages(id).slice(0, stage).reduce((sum, { frames }) => sum + frames, 0) + frame] ?? {};
+};
 const TAGS = { problem: "Problem", fix: "Fix", whatif: "What if" };
 
 export const flowStages = (id) =>
@@ -13259,16 +13348,25 @@ const partLabel = (label, kind, as) => kind === "pane"
   // (flow-motion.mjs `clearNames`).
   : as ? partName(label, as) : `<span class="flow-label">${escape(label)}</span>`;
 
-// A step's sentence, escaped, each name joined by hyphens (meals-total, x-should-retry, 2026-09-30) kept whole on its
-// line (`.flow-said-word`), and broken at its hyphens only where it is longer than the whole line. A step that shows a
-// problem, its fix or a run that did not happen (`tag`) says so after the sentence's last word, the tag riding on that
-// word (`.flow-said-end`) so a line that wraps never leaves it alone at the start of a line; a step with no tag leaves
-// no room for one.
-const sentenceWords = (text) => escape(text)
+// A step's sentence, escaped, a name from the code marked `code` as lesson text marks it, and each name joined by
+// hyphens (meals-total, x-should-retry, 2026-09-30) kept whole on its line (`.flow-said-word`), and broken at its
+// hyphens only where it is longer than the whole line. A step that shows a problem, its fix or a run that did not
+// happen (`tag`) says so after the sentence's last word, the tag riding on that word (`.flow-said-end`) so a line that
+// wraps never leaves it alone at the start of a line; a step with no tag leaves no room for one. The last word is
+// found outside a name from the code, so a name of several words, as `sh -c`, stays whole.
+const sentenceWords = (text) => codeMarks(escape(text))
   .replace(/\S*\w-\w\S*/g, (word) => `<span class="flow-said-word">${word}</span>`);
+const lastWord = (text) => {
+  let at = 0, code = false;
+  for (let i = 0; i < text.length - 1; i++) {
+    if (text[i] === "`") code = !code;
+    else if (!code && /\s/.test(text[i]) && /\S/.test(text[i + 1])) at = i + 1;
+  }
+  return at;
+};
 const sentenceMarkup = (text, tag = "") => {
   if (!tag) return sentenceWords(text);
-  const last = text.search(/\S+\s*$/), end = sentenceWords(text.slice(last).trimEnd());
+  const last = lastWord(text), end = sentenceWords(text.slice(last).trimEnd());
   return `${sentenceWords(text.slice(0, last))}<span class="flow-said-end">${end} <span class="flow-step-tag"
     data-tag="${tag}">${TAGS[tag]}</span></span>`;
 };
@@ -13383,8 +13481,9 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
           body}</div>`;
       }).join("")}
     </div></div></div>
-    <div class="figure-foot"><div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
-      current}</div></div>
+    <div class="figure-foot">${scene.timeline ? progressMarkup(plan) : ""}<div class="flow-foot${
+      scene.footRule ? " is-ruled" : ""}">${tallyMarkup(scene)}<div
+      class="flow-step-said">${current}</div></div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${
       placeControls(plan.stages[at].frames)}</footer>`}</div>
   </section>`;
@@ -13452,6 +13551,16 @@ function mountScene(el, id, layout) {
     .map(node => [node.dataset.thing, node]));
   const messageKeys = [...messageNodes.keys()];
   const motion = mountFlowMotion(el);
+  // The rows the film shows later stand faint where they land, under the things (`comingRows`).
+  const coming = comingRows(scene);
+  const ghosts = new Map([...new Set(coming.flatMap((ahead) => Object.keys(ahead)))].map((key) => {
+    const node = document.createElement("div");
+    node.className = "flow-coming";
+    node.setAttribute("aria-hidden", "true");
+    node.innerHTML = scene.things[key];
+    return [key, node];
+  }));
+  if (ghosts.size) el.querySelector("[data-thing]").before(...ghosts.values());
   const placeTabs = [...el.querySelectorAll('[role="tab"][data-tw-stage]')];
   let lastWidth = -1;
 
@@ -13519,6 +13628,23 @@ function mountScene(el, id, layout) {
     }
   }
 
+  // The tally in the held foot (tallyMarkup) shows while the tiles stand out of the room the foot leaves: over it, as
+  // under the header, or past the screen's foot, as where the figure has not yet come up the screen.
+  const tileRow = el.querySelector(":scope > .flow-metrics"), tally = tileRow && el.querySelector("[data-flow-tally]");
+  let painted = null, tallyFrame = 0;
+  const progress = el.querySelector(":scope > .figure-foot > .flow-progress > i");
+  function tallyCheck() {
+    cancelAnimationFrame(tallyFrame);
+    tallyFrame = requestAnimationFrame(() => {
+      const boxes = [...tileRow.children].map((tile) => tile.getBoundingClientRect());
+      const [top, bottom] = [Math.min(...boxes.map((box) => box.top)), Math.max(...boxes.map((box) => box.bottom))];
+      const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+      el.classList.toggle("is-tally-shown", el.classList.contains("is-tall")
+        && (top < headerHeight() - 1 || bottom > innerHeight - held + 1));
+    });
+  }
+  if (tally) addEventListener("scroll", tallyCheck, { passive: true });
+
   // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.
   function paint() {
     const state = current;
@@ -13535,6 +13661,21 @@ function mountScene(el, id, layout) {
       const metric = el.querySelector(`[data-metric="${key}"]`);
       metric.dataset.tone = tone;
       metric.querySelector("b").textContent = text;
+    }
+    if (tally) {
+      tally.innerHTML = tallyLine(scene, state, Object.keys(state.metrics)
+        .filter((key) => painted && painted.metrics[key][0] !== state.metrics[key][0]));
+      tallyCheck();
+    }
+    painted = state;
+    const ahead = coming[position()] ?? {};
+    for (const [key, node] of ghosts) {
+      const at = ahead[key];
+      if (at) {
+        node.style.setProperty("--x", `${at[0]}px`);
+        node.style.setProperty("--y", `${at[1]}px`);
+      }
+      node.classList.toggle("is-on", Boolean(at));
     }
     el.querySelectorAll("[data-part], [data-of]").forEach((node) => {
       node.classList.toggle("is-off", state.off.includes(node.dataset.part || node.dataset.of));
@@ -13579,7 +13720,9 @@ function mountScene(el, id, layout) {
       const input = el.querySelector('input[type="range"]');
       input.value = timelinePosition(plan, position());
       input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
-      input.setAttribute("aria-valuetext", positionText(stages[stage].name, state.caption, position(), duration));
+      if (progress) progress.style.width = `${input.value / input.max * 100}%`;
+      input.setAttribute("aria-valuetext",
+        positionText(stages[stage].name, plain(state.caption), position(), duration));
       timecode(el, position(), duration);
     } else {
       el.querySelector('[data-tw="frame-back"]').disabled = frame === 0;
@@ -13603,7 +13746,7 @@ function mountScene(el, id, layout) {
   // sets off waits for it (follow). It returns when that motion ends.
   function go(toStage, toFrame, mode, { follows = true } = {}) {
     seen();
-    const before = current;
+    const before = current, was = coming[position()] ?? {};
     const next = stateFor(scene, toStage, toFrame);
     const moves = motion.reduced.matches ? "settle" : mode;
     const own = planFlowMotion(before, next, { ...moving(scene, before, next), start: toFrame === 0 }, moves);
@@ -13619,7 +13762,14 @@ function mountScene(el, id, layout) {
     const rows = follows ? followRows(before, mode, own) : { wait: 0 };
     const wait = Math.max(along, rows.wait);
     rows.pan?.(wait);
-    return motion.enter(deferPlan(own, wait), snapshot);
+    const final = deferPlan(rows.hasten ? hastenPlan(own, rows.hasten) : own, wait);
+    const end = motion.enter(final, snapshot);
+    // A row that lands takes over from where it stood faint: that fades out as the row comes in.
+    if (moves !== "settle") for (const [key, node] of ghosts) if (was[key] && next.things[key].show) {
+      const item = final.things[key] ?? {};
+      motion.animate(node, [{ opacity: 1 }, { opacity: 0 }], MOTION.fade, { delay: item.moment ?? item.land ?? 0 });
+    }
+    return end;
   }
 
   // A stage that scrolls inside its card, as on a phone, keeps what a frame acts on in view, as a schedule keeps its
@@ -13740,10 +13890,43 @@ function mountScene(el, id, layout) {
           stops: [[wait, start], ...stops.map(([at, y]) => [wait + at, y])] }); } };
       }
     }
-    if (to === null) return { wait: 0 };
+    // A number the frame changes stands in the room with what the frame changes where the two fit together, so its
+    // tile shows the change where the reader reads it; where they do not, the held foot's tally says it (tallyMarkup).
+    const changed = tileRow ? [...tileRow.querySelectorAll("[data-metric]")].filter(({ dataset: { metric } }) =>
+      before.metrics[metric][0] !== current.metrics[metric][0]).map((node) => node.getBoundingClientRect()) : [];
+    if (changed.length && roomFor(el, changed, [], to ?? scrollY) !== null) {
+      const both = roomFor(el, [...span, ...changed]) ?? scrollY;
+      if (roomFor(el, span, [], both) === null && roomFor(el, changed, [], both) === null)
+        to = Math.abs(both - scrollY) < 1 ? null : both;
+    }
+    // The lines the frame draws first, where the page will not show them as it stands after the glide, as a phone's
+    // request and reply drawn high over the panel its row lands in, play within UNSEEN (flow-motion.mjs `hastenPlan`),
+    // up to when the last of them lands, where nothing the room shows changes before then.
+    const hasten = own && mode === "play" && !instant ? unseenLead(own, to ?? scrollY, box, scale, heights) : 0;
+    if (to === null) return { wait: 0, hasten };
     const glide = glidePage(to, { on: drawing, instant });
     stopRows = glide.stop;
-    return { wait: mode === "play" ? glide.wait : 0 };
+    return { wait: mode === "play" ? glide.wait : 0, hasten };
+  }
+  function unseenLead(own, dest, box, scale, heights) {
+    const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+    const high = el.classList.contains("is-tall") ? innerHeight - held - FOOT_FADE : innerHeight, low = headerHeight();
+    const seen = (top, bottom) => box.top + bottom * scale - (dest - scrollY) > low
+      && box.top + top * scale - (dest - scrollY) < high;
+    const { lanes, boxes } = geometry(scene, current);
+    const drawn = lanes.filter((lane) => own.lanes[lane.id]?.draw && lineEnds(lane));
+    if (!drawn.length || drawn.some((lane) => {
+      const ys = lineEnds(lane).map(([, y]) => y);
+      return seen(Math.min(...ys), Math.max(...ys));
+    })) return 0;
+    const until = Math.max(...drawn.map((lane) => own.lanes[lane.id].land));
+    const early = (at) => at > 0 && at < until;
+    const thingSeen = Object.entries(own.things).some(([key, item]) => {
+      const [y, half] = [current.things[key].at[1], (heights[key] ?? 0) / 2];
+      return early(item.moment ?? item.land ?? 0) && seen(y - half, y + half);
+    });
+    const partSeen = boxes.some(({ id, box: [, y, , h] }) => early(own.parts[id] ?? 0) && seen(y, y + h));
+    return thingSeen || partSeen ? 0 : until;
   }
 
   // A figure taller than the screen, as the coding figures are on a phone, first comes into view where the page comes
@@ -13913,6 +14096,8 @@ function mountScene(el, id, layout) {
   return () => {
     stop(); stopPan(); stopRows(); seen(); motion.clear(); resize.disconnect(); releaseGuides(); releaseFoot();
     releaseTabs();
+    cancelAnimationFrame(tallyFrame);
+    removeEventListener("scroll", tallyCheck);
     offscreen.disconnect();
     viewport.removeEventListener("scroll", edges);
     document.removeEventListener("visibilitychange", hidden);

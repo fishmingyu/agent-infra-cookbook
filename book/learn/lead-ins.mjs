@@ -2033,18 +2033,21 @@ export function fitStills(root) {
   return () => column.disconnect();
 }
 
-// A picture that keeps moving (a request's round trip, a stream) plays only while it is on the screen, holding where
-// it is while it is off it, and after LOOP_CYCLES of its cycles on the screen it rests as it stands without motion
-// (`data-motion="still"`, lead-ins.css). Its control pauses it where it stands (`data-motion="held"`, kept off the
-// screen and back) and plays it on, or plays a picture at rest again from its start, as choosing what a picture
-// shows does (R6-10). Returns a function that stops watching.
-const LOOPS = ".sf-trip, .sf-stream";
+// A picture that keeps moving (a request's round trip, a stream, a swarm's message on its route) plays only while it
+// is on the screen, holding where it is while it is off it, and after LOOP_CYCLES of its cycles on the screen it rests
+// as it stands without motion (`data-motion="still"`, lead-ins.css), or after its own `data-cycles`, as a picture
+// whose one cycle already plays three diagrams in turn does. Its control pauses it where it stands
+// (`data-motion="held"`, kept off the screen and back) and plays it on, or plays a picture at rest again from its
+// start, as choosing what a picture shows does (R6-10): a `change` inside it, from a checkbox or a tab. Returns a
+// function that stops watching.
+const LOOPS = ".sf-trip, .sf-stream, .sr-pill, .sb-pill";
+const LOOP_FIGURES = ".lead-figure, .swarm-figure, .sb-views";
 export const LOOP_CYCLES = 3;
 // How long a picture plays: its cycles, and the latest of its pieces to set off.
 export const loopPlay = (timings, cycles = LOOP_CYCLES) =>
   Math.max(0, ...timings.map(({ duration, delay }) => cycles * duration + Math.max(0, delay)));
 export function restLoops(root) {
-  const figures = [...new Set([...root.querySelectorAll(LOOPS)].map((node) => node.closest(".lead-figure")))]
+  const figures = [...new Set([...root.querySelectorAll(LOOPS)].map((node) => node.closest(LOOP_FIGURES)))]
     .filter(Boolean);
   if (!figures.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   const left = new Map(), started = new Map(), timers = new Map();
@@ -2073,7 +2076,7 @@ export function restLoops(root) {
   };
   const run = (figure) => {
     if (figure.dataset.motion === "still" || figure.dataset.motion === "held") return;
-    if (!left.has(figure)) left.set(figure, loopPlay(timings(figure)));
+    if (!left.has(figure)) left.set(figure, loopPlay(timings(figure), Number(figure.dataset.cycles) || LOOP_CYCLES));
     figure.dataset.motion = "run";
     started.set(figure, performance.now());
     timers.set(figure, setTimeout(() => rest(figure), left.get(figure)));
@@ -2082,15 +2085,18 @@ export function restLoops(root) {
   const seen = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) (isIntersecting ? run : hold)(target);
   });
+  // Every part plays again from its start, together: those whose motion the change kept as well as those it changed,
+  // so a route's ring never runs ahead of the result it marks.
   const restart = (figure) => {
     clearTimeout(timers.get(figure));
     left.delete(figure);
     delete figure.dataset.motion;
+    for (const animation of figure.getAnimations({ subtree: true })) animation.currentTime = 0;
     requestAnimationFrame(() => run(figure));
   };
   const again = (event) => restart(event.currentTarget);
   const toggle = (event) => {
-    const figure = event.target.closest("[data-lead-motion]")?.closest(".lead-figure");
+    const figure = event.target.closest("[data-lead-motion]")?.closest(LOOP_FIGURES);
     if (!figure) return;
     if (figure.dataset.motion === "run") hold(figure, "held");
     else if (figure.dataset.motion === "still") restart(figure);

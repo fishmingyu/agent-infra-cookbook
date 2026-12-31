@@ -78,6 +78,8 @@
   --series-1: #84beed;
   --series-2: #d9af75;
   --series-3: #9bc58d;
+  --series-4: #b9adec;
+  --series-5: #a9b9ca;
   --series-ink: #12171b;
   --held: #007068; /* tokens reserved but not yet spent, in the budget lab */
   /*
@@ -176,6 +178,8 @@
   --series-1: #76b2e1;
   --series-2: #cda367;
   --series-3: #8eb980;
+  --series-4: #ada0e0;
+  --series-5: #9dadbe;
   --held: #34c3b6;
   --actor-you: #6ac188;
   --actor-you-fill: #78b98d;

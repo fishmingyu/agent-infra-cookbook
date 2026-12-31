@@ -26,7 +26,7 @@ import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-
 import { commandWords } from "./highlight.mjs";
 import { laidOut, watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
-import { glidePage } from "./figure-motion.mjs";
+import { drawOnce, glidePage } from "./figure-motion.mjs";
 import { headerHeight } from "./timeline.mjs";
 import { checkpointAnswers } from "./checkpoint-answers.mjs";
 import { mountJumps } from "./lesson-jumps.mjs";
@@ -775,9 +775,11 @@ function mountRest(main) {
   mountCodeCard(main);
   // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
   const map = watchEdges(main.querySelector(".runtime-map > .engineering-viewport"), "x");
+  // The map plays one turn of its loop when half of it is first on the screen (engineering.mjs, lapPlan).
+  const lap = drawOnce([...main.querySelectorAll(".runtime-map > .engineering-viewport")]);
   const [stills, loops] = [fitStills(main), restLoops(main)];
   const cases = mountResearch(main);
-  return () => { stills(); loops(); map(); cases(); };
+  return () => { stills(); loops(); map(); lap(); cases(); };
 }
 
 // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every lesson's

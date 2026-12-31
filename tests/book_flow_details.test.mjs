@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { SKILLS_HEADING, WEEK, WEEK_ROWS, bm25, flowMarkup, flowStages, flowState, foundOn, handbookPassages, hasFlow }
   from "../book/learn/flow.mjs";
+import { plain as plainText } from "../book/learn/text.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
 const frames = (id) => flowStages(id).flatMap((stage, s) =>
@@ -55,7 +56,7 @@ test("figures with an overview and detail name the runtime's parts as the home m
     assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(said), id);
     // Every step says what is happening, in one sentence.
     const captions = frames(id).map((state) => state.caption);
-    assert.ok(captions.every((caption) => /^[A-Z].*\.$/.test(caption) && caption.length <= 72), id);
+    assert.ok(captions.every((caption) => /^[A-Z].*\.$/.test(caption) && plainText(caption).length <= 72), id);
   }
 });
 
@@ -393,7 +394,7 @@ test("the tool search figure offers the same tools throughout and calls what a s
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
   assert.equal(run.at(-2).caption, "Of 100 definitions, 4 were sent, and 96 never were.");
-  assert.equal(run.at(-1).caption, "The model called 2 of them: calendar_search and calendar_cancel.");
+  assert.equal(run.at(-1).caption, "The model called 2 of them: `calendar_search` and `calendar_cancel`.");
   assert.ok(["calendar_search", "calendar_cancel"].every((key) => run.at(-1).active.includes(key)));
   // The figure ends in the rows of its lists, so a line stands over the step's sentence.
   assert.ok(flowMarkup("discovery").includes('class="flow-foot is-ruled"'));

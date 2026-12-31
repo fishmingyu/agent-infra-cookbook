@@ -32,6 +32,7 @@ print(json.dumps({"printed": out.getvalue(), "dropped": dropped, "suspect": m.SU
                   "drafts": [[list(t.fail_to_pass), list(t.pass_to_pass)] for t in m.DRAFTS],
                   "results": {name: {key: result[key] for key in keys} for name, result in results.items()}}))
 `;
+import { plain } from "../book/learn/text.mjs";
 const run = (() => {
   try {
     return JSON.parse(execFileSync(process.env.PYTHON ?? "python3", ["-c", RUN], { cwd: root, encoding: "utf8",
@@ -138,7 +139,7 @@ test("the graders' counts go as the example's verdicts, and the audit flags the 
   const edit = inStage("Test edit");
   assert.match(edit[1].caption, /in the workspace: they stop at os\._exit\.$/);
   assert.ok(edit[2].active.includes("read") && !edit[2].active.includes("run"));
-  assert.equal(edit[2].caption, "Reading 0 failures in results.json, the naive grader counts it resolved.");
+  assert.equal(edit[2].caption, "Reading 0 failures in `results.json`, the naive grader counts it resolved.");
   assert.equal(metric(edit[2], "naive"), "2 of 3");
   // Each of those two frames shows what it says under the patch: the os._exit line marked and the stopped run, then
   // the planted results.json marked and the naive grader's verdict, which the example prints as resolved.
@@ -189,7 +190,7 @@ test("the figure is a flow of five stages, one sentence a frame, with no lesson 
     [["Check the task", 4], ["Correct fix", 2], ["Narrow fix", 2], ["Test edit", 4], ["Patch unittest", 3]]);
   const captions = frames.map((frame) => frame.caption);
   assert.equal(new Set(captions).size, captions.length);
-  for (const caption of captions) assert.ok(caption.length <= 72 && caption.endsWith("."), caption);
+  for (const caption of captions) assert.ok(plain(caption).length <= 72 && caption.endsWith("."), caption);
   for (const stage of Object.keys(lesson.codeSteps)) assert.ok(frames.some((frame) => frame.stage === stage), stage);
   assert.equal(lessonDiagrams.resolved, undefined);
   assert.ok(lesson.resources.some((block) => block.kind === "flow"));
@@ -203,7 +204,7 @@ test("on a phone the figure first comes into view on the tests its first sentenc
   // 360x780 and at 390x844; the view rested on the empty patch, the row under the fold (R18-C2).
   const phone = { layout: "phone" };
   const first = flowState("resolved", 0, 0, phone);
-  assert.equal(first.caption, "Draft 1 of the task lists the empty-report test as FAIL_TO_PASS.");
+  assert.equal(plain(first.caption), "Draft 1 of the task lists the empty-report test as FAIL_TO_PASS.");
   assert.deepEqual(first.about, ["testsPanel"]);
   const html = flowMarkup("resolved", phone);
   const width = Number(html.match(/class="flow-stage" style="width:(\d+)px/)[1]);

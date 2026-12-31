@@ -132,13 +132,13 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
   for (const [key, number, { tool }] of [["notice", 3, notices[0]], ["notice2", 4, notices[1]]]) {
     const frame = frames[first(key)];
     assert.equal(frame.metrics.request[0], String(number - 1), key);
-    assert.match(frame.caption, new RegExp(`^Before request ${number}, ${tool}’s result`));
+    assert.match(plain(frame.caption), new RegExp(`^Before request ${number}, ${tool}’s result`));
     assert.ok(printed[number].includes(tool), key);
   }
   assert.equal(frames[first("notice") + 2].metrics.request[0], "3");
   const same = frames.find((frame) => frame.things.r2.is === "is-same");
   assert.equal(same.things.notice.is, "is-same");
-  assert.match(same.caption, /same task id/);
+  assert.match(plain(same.caption), /same task id/);
   // A task finishes during the request examples/15_async_tools.py's ENDS gives it, and the readout counts the tasks
   // whose card says running.
   const ends = Object.fromEntries([...read("examples/15_async_tools.py").match(/^ENDS = \{([^}]+)\}/m)[1]
@@ -160,9 +160,9 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
   assert.ok(first("done1") < first("done4") && first("done4") < first("task5") && first("task5") < first("task6"));
   assert.equal(first("done5"), first("task6"));
   // A request does not wait or start anything: its reply calls wait_tasks, or the tool that starts a task.
-  assert.match(frames[first("done1")].caption, /^Request 4’s reply calls wait_tasks, and during that wait read_html ends/);
-  assert.match(frames[first("task5")].caption, /^Request 5’s reply starts save_pdf as a task/);
-  assert.match(frames[first("task6")].caption, /^Request 7’s reply starts send, now that its three inputs are in/);
+  assert.match(plain(frames[first("done1")].caption), /^Request 4’s reply calls wait_tasks, and during that wait read_html ends/);
+  assert.match(plain(frames[first("task5")].caption), /^Request 5’s reply starts save_pdf as a task/);
+  assert.match(plain(frames[first("task6")].caption), /^Request 7’s reply starts send, now that its three inputs are in/);
   assert.match(run.out, /^request 4 with read_style: wait_tasks -> /m);
   assert.match(run.out, /^request 8 with no results: wait_tasks -> /m);
   // The stage named for the answer holds only the answer; the tasks that end and start before it have their own.
@@ -174,14 +174,14 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
   assert.equal(JSON.parse(last.content.slice(NOTIFICATION.length)).tool, "send");
   assert.equal(rejoined(rowLines(flowMarkup("async"), "sent")), ASYNC_SENT[2]);
   assert.ok(first("sent") === first("later") && first("sent") === first("done6") + 1);
-  assert.match(frames[first("later")].caption, /^send’s notice joins last; the model answers request 9/);
+  assert.match(plain(frames[first("later")].caption), /^send’s notice joins last; the model answers request 9/);
   // Each notice says, once a request has sent it, that it went to the model as a user message
   // (agent/messages.py); the first says so as request 3 sends it.
   for (const key of ["notice", "notice2", "sent"])
     assert.match(flowMarkup("async"), new RegExp(`data-thing="${key}"[^>]*>(?:(?!data-thing=)[\\s\\S])*?`
       + `<span class="flow-tag is-sent">sent as user</span>`), key);
   const told = frames.findIndex((frame) => frame.things.notice.is.includes("is-sent"));
-  assert.match(frames[told].caption, /^Request 3 sends the notice to the model as a user message/);
+  assert.match(plain(frames[told].caption), /^Request 3 sends the notice to the model as a user message/);
   assert.equal(frames[told].metrics.request[0], "3");
   assert.match(read("agent/messages.py"),
     /\{'role': 'user', 'content': entry\['content'\]\} if entry\['role'\] == 'notice'/);
@@ -203,7 +203,7 @@ print(json.dumps({"out": out.getvalue(), "messages": run["result"].messages}))`)
   assert.deepEqual(found, [...sheet.map((row) => row.email), "chair@example.test"]);
   // The step names both: the sheet's one row is Noor, and the lookup adds the event chair.
   assert.deepEqual([sheet.length, sheet[0].name, found.length], [1, "Noor", 2]);
-  assert.equal(finished.caption, "During request 5, fetch_contacts returns Noor’s email and the chair’s.");
+  assert.equal(plain(finished.caption), "During request 5, fetch_contacts returns Noor’s email and the chair’s.");
   // The frame shows what it found: the content fetch_contacts' task holds, the same its notice later carries, in a row
   // under the cards that appears, marked, as its card says completed, on either layout.
   const content = JSON.parse(later.find((message) => message.role === "notice"
@@ -335,7 +335,7 @@ print(json.dumps({"offered": [[search.name, search.description]] + [[d["name"], 
   assert.deepEqual(MCP_LOADING.servers, LOADING.servers.map((name) => [name,
     started.includes(name) ? "at startup" : "first call", String(count[name]),
     loaded.includes(name) ? "every request" : "by search"]));
-  assert.match(frames.find((frame) => frame.caption.startsWith("The other")).caption,
+  assert.match(frames.find((frame) => plain(frame.caption).startsWith("The other")).caption,
     new RegExp(`^The other ${count.catalog + count.archive} wait`));
   // The servers light as the second run starts them: text and catalog together, archive at the first call. Before
   // each request archive waits as the example's did, and its status says so.
@@ -354,14 +354,14 @@ print(json.dumps({"offered": [[search.name, search.description]] + [[d["name"], 
   // archive's find_receipt with the number 41. The server's reply ends the run's last call.
   const example = read("examples/74_mcp_loading.py");
   assert.ok(example.includes("('call_tool', {'name': 'mcp__archive__find_receipt', 'arguments': {'number': 41}})"));
-  assert.ok(frames.some((frame) => frame.caption.startsWith(`Two matches come back, ${archived.join(" and ")};`)));
+  assert.ok(frames.some((frame) => plain(frame.caption).startsWith(`Two matches come back, ${archived.join(" and ")};`)));
   assert.match(flowMarkup("mcp-loading"),
     /<span class="flow-called">call_tool<\/span><span\s+class="flow-unwrapped">find_receipt<\/span>/);
-  assert.ok(frames.some((frame) => frame.caption === "Tools unwraps it into mcp__archive__find_receipt, number 41."));
+  assert.ok(frames.some((frame) => plain(frame.caption) === "Tools unwraps it into mcp__archive__find_receipt, number 41."));
   assert.ok(frames.some((frame) => frame.caption === `The server replies: ${said("Backend reply:")}.`));
   assert.equal(MCP_LOADING.reply, said("Backend reply:"));
   // The reply stands whole as it reaches MCP Client, as the server sends it; then it goes on to Tools as a pill.
-  const replied = frames.findIndex((frame) => frame.caption.startsWith("The server replies"));
+  const replied = frames.findIndex((frame) => plain(frame.caption).startsWith("The server replies"));
   assert.ok(frames[replied].things.replied.show && !frames[replied].things.reply.show);
   assert.ok(frames[replied + 1].things.reply.show && !frames[replied + 1].things.replied.show);
   assert.equal(thingText("mcp-loading", "replied"), MCP_LOADING.reply);
@@ -522,7 +522,7 @@ print(json.dumps(log))`));
   const adapt = flowStages("mcp").findIndex((stage) => stage.name === "Adapt them");
   assert.deepEqual([1, 2].map((frame) => flowState("mcp", adapt, frame).caption),
     ["The app marked the server trusted: read-only tools run without asking.",
-      "Only word_count is marked read-only, so shout asks the user first."]);
+      "Only `word_count` is marked read-only, so shout asks the user first."]);
   assert.ok(!leadIn("mcp", "before").includes("asks the user first"));
   const [more] = lesson("mcp").concepts;
   // The example's server lists a resource and a prompt as well, and its model reads the resource first: the second
@@ -562,12 +562,12 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
   // of the hundred, so the count beside it reads right. The figure counts a definition
   // as sent with the request that carries it: run_command's with the first, the three found with the next, in the
   // search's result.
-  assert.equal(state.caption, `Requests offer ${offered[0]}, 1 of the ${total}, plus ${offered[1]} and ${offered[2]}.`);
+  assert.equal(plain(state.caption), `Requests offer ${offered[0]}, 1 of the ${total}, plus ${offered[1]} and ${offered[2]}.`);
   assert.equal(flowState("discovery", 0, 0).metrics.offered[0], `0 of ${total}`);
   assert.equal(state.metrics.offered[0], `1 of ${total}`);
   assert.equal(flowState("discovery", 1, 3).metrics.offered[0], `1 of ${total}`);
   const next = flowState("discovery", 2, 0);
-  assert.ok(next.caption.startsWith("The next request") && next.metrics.offered[0] === `${1 + found.length} of ${total}`);
+  assert.ok(plain(next.caption).startsWith("The next request") && next.metrics.offered[0] === `${1 + found.length} of ${total}`);
   // The two controls are described in the runtime's own words: each row is the start of the description, cut after
   // a sentence or a clause and marked so.
   const controls = JSON.parse(pythonCode("import json; from agent.ext.scale.skills import CALL_TOOL, Catalog; " +
@@ -625,8 +625,8 @@ print(json.dumps({"prompt": run["requests"][0]["messages"][0]["content"], "messa
     .map((key) => key.slice("call_tool ".length));
   assert.deepEqual(ran, ["calendar_search", "calendar_cancel"]);
   const counted = flowState("discovery", stages.length - 1, stages.at(-1).frames - 2);
-  assert.equal(counted.caption, `Of ${total} definitions, ${total - never} were sent, and ${never} never were.`);
-  assert.equal(last.caption, `The model called ${ran.length} of them: ${ran.join(" and ")}.`);
+  assert.equal(plain(counted.caption), `Of ${total} definitions, ${total - never} were sent, and ${never} never were.`);
+  assert.equal(plain(last.caption), `The model called ${ran.length} of them: ${ran.join(" and ")}.`);
   assert.equal(last.metrics.offered[0], `${total - never} of ${total}`);
   // By the last step the metric stands out of view, so the row it ends on gives both counts, the example's among them.
   assert.ok(last.things.neverSent.show);
@@ -898,7 +898,7 @@ test("Approval says what it does with run_command's call where the user's answer
     assert.equal(frames.length, 1, id);
     // It says the command will run in the sandbox, which it enters only at the next step.
     assert.ok(frames[0].gate === "approval"
-      && frames[0].caption === "Approval asks nobody: run_command will run in a sandbox with no network.", id);
+      && frames[0].caption === "Approval asks nobody: `run_command` will run in a sandbox with no network.", id);
     assert.ok(framesOf(id).every((state) => !state.things.say?.show), id);
   }
 });
@@ -1022,7 +1022,7 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   // first two lines, and the frame that adds the row names Tools' item too, where the program runs next.
   assert.ok(example.includes("[('run_program', {'code': code})]"));
   assert.deepEqual([figure["r-ask"].title, figure["r-ask"].opening], ["tool_calls: run_program(code=", programCode.split("\n").slice(0, 2)]);
-  const asked = lessonDiagrams.program.stages[1].frames.find((frame) => frame.caption.startsWith("Request 1:"));
+  const asked = lessonDiagrams.program.stages[1].frames.find((frame) => plain(frame.caption).startsWith("Request 1:"));
   assert.deepEqual(asked.names, ["r-run", "r-ask"]);
   const row = lessonDiagramMarkup("program").match(/data-cell="r-ask"[\s\S]*?<\/div>/)[0];
   assert.match(row, /<span class="program-opening"><span>.*total.*<\/span><span>.*for.*members.*…\)<\/span><\/span>/);

@@ -16,6 +16,7 @@ import {
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
@@ -166,7 +167,7 @@ test("Parallel Workers plays examples/77_isolate_workers.py: three tasks, two ha
     assert.ok(rows.head.includes('<span class="flow-writes">writes</span>'));
   }
   const called = flowState("workers", 0, 1);
-  assert.match(called.caption, /run_tasks: three tasks, and what each may write\.$/);
+  assert.match(plain(called.caption), /run_tasks: three tasks, and what each may write\.$/);
   assert.ok(["task0", "task1", "task2"].every((key) => called.things[key].show));
   // Each turn's answer is the scripted worker's; the paths a task's last turn changed are what it commits.
   for (const { answer } of WORKERS_RUN.turns) assert.ok(example.includes(`says("${answer}")`), answer);
@@ -240,13 +241,13 @@ test("Merge Queue plays examples/78_merge_queue.py: its rows, each branch's trie
   const row = rowsOf("integrate").count1100;
   assert.equal(decode(row.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim(),
     `check.py the totals count 1100 and the rows hold ${QUEUE_RUN.held}`);
-  const failed = merged.find((state) => state.caption.includes("check.py fails"));
+  const failed = merged.find((state) => plain(state.caption).includes("check.py fails"));
   assert.equal(failed.things.count1100.is, "is-stopped");
   assert.ok(failed.things.checkBad2.show && failed.active.includes("check"));
   // The two last steps: the orchestrator's answer, then check.py in Kim's checkout, each a row of its own.
   const [told, checkout] = merged.slice(-2);
-  assert.ok(told.things.told.show && !told.things.checkout.show && told.caption.startsWith("The orchestrator answers"));
-  assert.ok(checkout.things.checkout.show && checkout.caption.startsWith("Kim fast-forwards main to queue"));
+  assert.ok(told.things.told.show && !told.things.checkout.show && plain(told.caption).startsWith("The orchestrator answers"));
+  assert.ok(checkout.things.checkout.show && plain(checkout.caption).startsWith("Kim fast-forwards main to queue"));
   // A prompt that sends a branch back quotes what it was made from, and stands alone in the panel.
   for (const prompt of ["backTravel", "backMeals"]) {
     const shown = merged.filter((state) => state.things[prompt].show);
@@ -288,12 +289,12 @@ test("Ask and Wake plays examples/79_call_orchestrator.py: the lines of asks.jso
   const steps = flowStages("ask").flatMap((stage, s) => [...Array(stage.frames).keys()]
     .map((f) => flowState("ask", s, f)));
   const asking = steps.findIndex((state) => state.things.askCall.show);
-  assert.match(steps[asking].caption, /calls the MCP tool ask\.$/);
+  assert.match(plain(steps[asking].caption), /calls the MCP tool ask\.$/);
   assert.ok(steps[asking].things.t0.show && !steps[asking + 1].things.askCall.show);
   assert.ok(steps[asking + 1].active.includes("ask0") && steps[asking + 1].things.l0.show);
   const answering = steps.findIndex((state) => state.things.answer0.show);
   assert.ok(steps[answering].things.answer1.show && !steps[answering].things.l2.show, "the calls, then their lines");
-  assert.match(steps[answering].caption, /calls answer once for each question\.$/);
+  assert.match(plain(steps[answering].caption), /calls answer once for each question\.$/);
   const written = steps[answering + 1];
   assert.ok(!written.things.answer0.show && written.active.includes("write") && written.things.l3.show);
   assert.deepEqual(written.things.answer0.at, written.things.answer1.at);
@@ -339,7 +340,7 @@ test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each tur
   // holds it a second longer than its words (flowHolds).
   const steps = flowStages("switch").flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
     flowState("switch", s, frame)));
-  const cut = steps.findIndex((state) => state.caption.startsWith("Turn 1 is left out"));
+  const cut = steps.findIndex((state) => plain(state.caption).startsWith("Turn 1 is left out"));
   assert.equal(flowTimeline("switch").holds[cut], steps[cut].caption.split(/\s+/).length * 240 + 1000);
 });
 

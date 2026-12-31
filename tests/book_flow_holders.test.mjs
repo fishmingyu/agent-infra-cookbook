@@ -6,6 +6,7 @@ import test from "node:test";
 import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
 import { leadIn } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { plain as plainText } from "../book/learn/text.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = (id) => course.lessons.find((item) => item.id === id);
@@ -31,7 +32,7 @@ test("the figures of state holders say each step in one sentence, and mark a pro
       && figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
     assert.ok(!figure.includes("flow-changed") && !figure.includes("What changed"), id);
     // Every step says what is happening, in one short sentence, and no line of the figure is code to run.
-    for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
+    for (const { caption } of frames(id)) assert.ok(/^[A-Z`].*[.”]$/.test(caption) && plainText(caption).length <= 72, `${id}: ${caption}`);
     // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
     assert.ok(!/player-setting|\.py|journal\.|\(\)/.test(figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "")), id);
     // The sentence is read out as it changes.
@@ -64,7 +65,7 @@ test("the coding figures say each step in a short sentence, and name no runtime 
     const figure = flowMarkup(id);
     // No numbers over the stage: the panels show the messages and the files themselves.
     assert.ok(!figure.includes('class="flow-metrics"'), id);
-    for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
+    for (const { caption } of frames(id)) assert.ok(/^[A-Z`].*[.”]$/.test(caption) && plainText(caption).length <= 72, `${id}: ${caption}`);
     // The files are the workspace's own; no path into the runtime, no setting to choose.
     const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
     assert.ok(!/player-setting|agent\//.test(drawn), id);
@@ -95,7 +96,7 @@ test("a worker and the one that replaces it share a place, so one of them is dra
       // In Tracing the place stands empty while the host recovers the input, which no worker runs (R10-E2): as it
       // decides, and as the child journal holds the input queued again.
       const host = id === "tracing" && ["The host checks the input", "It started once"]
-        .some((start) => state.caption.startsWith(start));
+        .some((start) => plainText(state.caption).startsWith(start));
       assert.equal(drawn.length, host ? 0 : 1, `${id} frame ${n}: ${drawn.join(", ")}`);
     });
   }
@@ -361,12 +362,12 @@ test("Durable approvals plays Durable execution's steps again, with a decision b
       "The call is not safe to repeat, so the result saved is Interrupted.",
       "The call now has its result, and the two go into the Session together.",
       "The model reads that result and answers: inspect the backend."],
-    "Safe to repeat": ["A second run starts on a new Session, with record_order safe to repeat.",
+    "Safe to repeat": ["A second run starts on a new Session, with `record_order` safe to repeat.",
       "Its journal and order system are new too: neither holds order 41 yet.",
       "The call is saved as safe to repeat, and attempt 1 writes order-41.",
       "Process A stops again before its result is saved.",
       "Process B finds attempt 1 with no result, and saves attempt 2.",
-      "Tools sends order-41 again: an operation_id the order system holds.",
+      "Tools sends order-41 again: an `operation_id` the order system holds.",
       "So it adds no second row, and confirms the write to Tools.",
       "The result is saved in the journal: recorded true.",
       "Again the call and its result go into the Session together.",

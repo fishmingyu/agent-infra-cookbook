@@ -8,6 +8,7 @@ import { REPORTED, SIZE, SUMMARY } from "../book/learn/film-caching.mjs";
 import { events } from "../book/learn/films.mjs";
 import { CACHE_READS, JULY_PARTS, JULY_REQUESTS, flowMarkup, flowStages, flowState, julyTokens }
   from "../book/learn/flow.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = curriculum.lessons.find((item) => item.id === "caching");
@@ -44,7 +45,7 @@ test("a request is read from the cache as one run of parts from its start, and t
       + `<i class="is-cached"> · cached</i>`));
   // Every caption is a sentence of at most 72 characters, and the numbers it gives are its frame's.
   for (const state of run) {
-    assert.ok(/^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72, state.caption);
+    assert.ok(/^[A-Z].*\.$/.test(state.caption) && plain(state.caption).length <= 72, state.caption);
     const [cached, sent] = state.metrics.cached[0].split(" of ");
     for (const number of state.caption.match(/\d,\d{3}/g) ?? [])
       assert.ok([cached, sent].includes(number), state.caption);

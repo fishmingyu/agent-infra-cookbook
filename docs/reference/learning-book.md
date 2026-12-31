@@ -97,8 +97,27 @@ They compare delegation, a batch of independent tasks and a message between team
 The interactive comparisons use `swarm-schedule` and `swarm-routes` resources. The schedule reads its slot
 choices and illustrative durations from [the film](../../book/learn/film-swarm.mjs).
 The routes share one control that omits the result of checking receipt 42. Search indexes their architecture
-and harness names. [The tests](../../tests/book_swarm_figures.test.mjs) check
-the intervals, routes and study references.
+and harness names. The schedule replays on one clock at `UNIT_MS` (600 ms) a unit: `scheduleAt(plot, t, live)` draws
+each bar as far as `t`, fills in each row's run, shows each outcome as its bar ends and the table's line once the table
+is ready, draws a failing clerk as working until it stops, and moves the cursor, the slider and the readout; the
+slider seeks. `scheduleEvents(plan)` writes the line for each time something changes, which `scheduleAt` shows under
+the chart, and marks the failures, the table and the answer, where `clockStep` holds the clock `HOLD_MS` (700 ms). A
+frame moves the clock at most `STEP_MS` (100 ms), and the replay stops while the tab is away.
+In the selected route map the result rides its route (`.sr-pill`). The three small diagrams play on one clock that
+`basicsPlan()` lays out in reading order: each chip (`.sb-pill`) takes the way `flight` gives it
+([figure-motion.mjs](../../book/learn/figure-motion.mjs), the home map's lap uses it too), and each box it reaches
+lights while it holds it (`.sb-lit`); `basicsKeyframes(plan)` writes their keyframes into the figure. Both are moving
+pictures that [`restLoops`](../../book/learn/lead-ins.mjs) plays on the screen and rests after three cycles, or after
+the figure's own `data-cycles`, as the small diagrams' two, each with its pause control.
+[The tests](../../tests/book_swarm_figures.test.mjs) check the intervals, the replay, the small diagrams' clock and
+where each chip stands at rest, the routes the result rides, where it stops when left out, and the study references.
+A `swarm-results` block draws a study's results from what its source prints and draws. `models` holds one entry per
+model: a name, a setting, a mean for each entry of `architectures` and, optionally, the runs each mean is taken over,
+all on one `scale`. `gap` holds rows, each a model alone and in a swarm, on its own `scale`. Letta's runs are read off
+its chart, and every bar's three runs average to the mean the post prints within 0.1 points. A bar is labeled to a
+screen reader with its mean and its runs. Its charts draw once on the screen through `drawOnce` in
+[figure-motion.mjs](../../book/learn/figure-motion.mjs), as the research cases' charts do; the tests check every
+value against Letta's post.
 
 | File | Owns |
 | --- | --- |
@@ -301,8 +320,18 @@ in stage links, lesson panels, search and copied Markdown. A study hosts one hyp
 choice with two outcomes. Its source, date, metric, conditions and limits belong to the published measurement.
 Use `rows` for percentages, `rows` plus `outOf` for task counts, or `facts` for distinct measures.
 A row in another unit names it in `unit`, "×" for a speedup or "" for a score, with `scale` for the bar's end
-when it is not 100 and `parity` for the line at the baseline's own value. `groups` puts the same conditions,
-in the same order, under the name of each task set they were measured on.
+when it is not 100 and `parity` for the line at the baseline's own value. A count names what one square is in
+`square` ("one defect"), for the key under its grid. A study that prints an interval for each row names it in
+`interval` ("95% confidence interval") and gives each row its low and high end as a third item. A study whose finding is a change names its column in
+`change`, and each row after its set's first prints its change from it (`studyChange`); one that gives each row a
+value beside its own, such as a cost, names that column and lists the values in `column`, `["Cost", ["$32", "$65"]]`.
+A study whose rows are the architectures a lesson's figures color gives each row its series in `series`, `[4, 3]`,
+so the chart draws it as that lesson's figures do. A choice whose result is a
+share draws it under its path from `shares`, a caption and each row's part and whole. `groups` puts the same conditions,
+in the same order, under the name of each task set they were measured on. Bars stand on the scale's ticks
+(`ticksFor`), printed in the study's unit under the last set. `mountResearch` marks each chart to wait
+(`data-reveal="wait"`) and draws it once (`"draw"`) when half of it is on the screen, from each row's `--row` and
+each square's `--i`; with reduced motion it marks nothing and the chart stands whole.
 
 A URL such as `#/case/discovery` opens the corresponding lesson with the case in focus. A direct load fits
 the whole page before locating the case. A paper title or “research cases” in search links there.
@@ -393,6 +422,15 @@ Session and Context over the Loop, Tools, the Model Client and the MCP Client un
 lower edge and the systems outside under it. `app.mjs` draws it again, at once, when the window crosses that width,
 and the same test checks the phone map at every stage as it checks the wide one.
 The map stands on the page with no frame, heading or buttons of its own.
+Both maps play one turn of the agent loop. A spec with `lap` gets one from `lapPlan(layout)`, which follows the
+four lines `LAP` names by their labels: request, response, execute and result. Each leg takes `travelFor` its
+length at the flight's pace, sampled every 8 units, so the message eases along every bend. The message is seen
+whole for `LANDS` of each leg, and the part that holds it lights a ring. The keyframes go into the map's own
+stylesheet, and each element names its keyframes in `--lap-name`. `scenes.css` plays them only once
+`app.mjs` has marked the map's viewport `data-reveal="draw"` through `drawOnce`, so the turn starts when half
+the map is first on the screen, and again on each map a stage draws. The wide map's turn takes 4.8 seconds and
+the phone's 4.4, both under five, so the map needs no control to stop it. With reduced motion, before a script
+runs and in print, the map stands still.
 
 The home map is authored in fixed coordinates on the `width` its spec names. A part is
 a component of one of five kinds (`process`, `external`, `store`, `gate`, `data`);

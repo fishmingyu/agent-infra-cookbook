@@ -13,6 +13,7 @@ import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -46,7 +47,7 @@ test("every figure plays its stages in about 10 to 18 frames, each said in one s
     const run = frames(id);
     assert.ok(flowStages(id).length >= 3 && flowStages(id).length <= 5, id);
     assert.ok(run.length >= 9 && run.length <= 18, `${id}: ${run.length}`);
-    for (const { caption } of run) assert.ok(/^[A-Za-z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
+    for (const { caption } of run) assert.ok(/^[A-Za-z`].*[.”]$/.test(caption) && plain(caption).length <= 72, `${id}: ${caption}`);
     // The figure stands where the page shows it: in the lesson's resources, or in a film's place.
     const markup = lesson(id).resources ? lessonResourcesMarkup(lesson(id)) : "";
     assert.ok(!lesson(id).resources || markup.includes(`data-flow="${id}"`), id);
@@ -103,7 +104,7 @@ print(json.dumps([{"answer": t.answer, "failed": t.failed_checks, "outcome": t.o
   const third = run.filter((state) => state.stage === "Trial 3");
   assert.equal(third.length, 2);
   assert.deepEqual(session(third[0]), ["u", "c1", "r5", "r9", "c2", "r14"]);
-  assert.ok(third[1].things.a14.show && third[1].things.o3.show && third[1].caption.endsWith("trial 3 passed."));
+  assert.ok(third[1].things.a14.show && third[1].things.o3.show && plain(third[1].caption).endsWith("trial 3 passed."));
   // Once scored, the scores stand in the Session's place, as tall, each value large, over the outcomes they count.
   const end = run.at(-1);
   assert.ok(!end.things.a15.show && end.things.s3.show && end.hide.includes("sessionPanel"));
@@ -180,7 +181,7 @@ print(json.dumps({"messages": trial.messages, "audit": trial.audit, "environment
   assert.ok(!observed.active.includes("grader"), observed.caption);
   const graded = run.find((state) => state.things.checks.show);
   assert.deepEqual(graded.active.filter((key) => ["trial", "grade"].includes(key)), ["trial", "grade"]);
-  assert.match(graded.caption, /^The grader sees no reports\/q3\.md in environment/);
+  assert.match(plain(graded.caption), /^The grader sees no reports\/q3\.md in environment/);
 });
 
 test("Shared budget's figure draws the example's ledger as one bar, and its rows as the ledger keeps them", (t) => {
@@ -218,7 +219,7 @@ test("Shared budget's figure draws the example's ledger as one bar, and its rows
   // The host's report has a frame of its own, about the Host, which a phone shows a screen over the row (R20); the
   // ledger settles the row in the next.
   const told = run.findIndex((state) => state.about.includes("host"));
-  assert.match(run[told].caption, /^The host reports the stream’s cost from the provider’s records: 40\.$/);
+  assert.match(plain(run[told].caption), /^The host reports the stream’s cost from the provider’s records: 40\.$/);
   assert.ok(run[told].active.includes("hUsage") && run[told].things.s4u.show && run[told].things.x2.show);
   assert.ok(run[told + 1].things.s4s.show && run[told + 1].things.n4.show && !run[told + 1].things.x2.show);
   const shown = run.map((state) => Object.keys(BUDGET_RUN.bars).filter((key) => state.things[key].show));
@@ -314,11 +315,11 @@ test("Workspace layers' figure steps a bad edit discarded and a good one committ
     [`user ${asked[0]}`, `assistant ${answered[0]}`, `user ${asked[1]}`, `assistant ${answered[1]}`]);
   for (const [n, key] of [[0, "a1"], [1, "a2"]]) {
     const shown = run.findIndex((state) => state.things[key].show);
-    assert.ok(run[shown].caption.startsWith("The model answers that"), key);
+    assert.ok(plain(run[shown].caption).startsWith("The model answers that"), key);
     assert.ok(run[shown].things[`t${n + 1}`].show && !run[shown].things[`t${2 - n}`].show, key);
   }
   // The first edit deletes Lena's row: the copy shows it where it stood, struck through, and it alone is marked.
-  const edited = run.find((state) => state.caption.startsWith("edit_file deletes"));
+  const edited = run.find((state) => plain(state.caption).startsWith("edit_file deletes"));
   assert.equal(words(row.ug), "- Lena,travel,310");
   assert.ok(row.ug.includes('class="flow-code is-del is-struck"'));
   assert.deepEqual(Object.entries(edited.things).filter(([, thing]) => thing.show && thing.is).map(([key]) => key),

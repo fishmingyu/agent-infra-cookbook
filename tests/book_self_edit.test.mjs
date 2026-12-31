@@ -14,6 +14,7 @@ import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { researchCase } from "../book/learn/research.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -160,11 +161,11 @@ test("a candidate plays in two steps, its request and diff and then its run, and
   assert.deepEqual(frames.map((state) => state.stage).filter((name, n, all) => all.indexOf(name) === n),
     ["Round 1", "Round 2", "Round 3", "Lineage", "Held-out"]);
   assert.ok(frames.length >= 9 && frames.length <= 18, `${frames.length}`);
-  for (const { caption } of frames) assert.ok(/^[A-Za-z].*[.”]$/.test(caption) && caption.length <= 72, caption);
-  frames.slice(1).forEach((state, n) => assert.notEqual(state.caption, frames[n].caption));
+  for (const { caption } of frames) assert.ok(/^[A-Za-z`].*[.”]$/.test(caption) && plain(caption).length <= 72, caption);
+  frames.slice(1).forEach((state, n) => assert.notEqual(plain(state.caption), frames[n].caption));
   // The report's two sentences, as the review asked: c5's refusal on its own, and c2's reading in plain words.
-  assert.ok(frames.some((state) => state.caption === "The sandbox hides the file, so the write fails: c5 is refused."));
-  assert.ok(frames.some((state) => state.caption.includes("the line’s last number, with its sign")));
+  assert.ok(frames.some((state) => state.caption === "The sandbox hides the file, so the write fails: `c5` is refused."));
+  assert.ok(frames.some((state) => plain(state.caption).includes("the line’s last number, with its sign")));
   // No step uses a line the step before it used, so each step's lines draw.
   const lanes = (state) => state.active.filter((key) => ["request", "diff", "program", "printed", "keep", "parents",
     "tasks"].includes(key));
@@ -188,16 +189,16 @@ test("a candidate plays in two steps, its request and diff and then its run, and
     for (const id of [inHand(state), ...marked(state)].filter((each) => each !== "c0"))
       assert.equal(byId[id].round, roundOf(state), `${id} in ${state.stage}: ${state.caption}`);
   const c6 = frames.findLast((state) => state.stage === "Round 2");
-  assert.ok(inHand(c6) === "c6" && c6.caption.includes("from c0 again"), c6.caption);
+  assert.ok(inHand(c6) === "c6" && plain(c6.caption).includes("from c0 again"), c6.caption);
   assert.equal([].concat(c6.metrics.tokens)[0], "1,162 of 1,500");
   const redo = frames.find((state) => marked(state).includes("c7"));
   assert.deepEqual(marked(redo), ["c7", "c8"]);
-  assert.ok(redo.caption.startsWith("From c6") && inHand(redo) === "c8", redo.caption);
+  assert.ok(plain(redo.caption).startsWith("From c6") && inHand(redo) === "c8", redo.caption);
   assert.equal([].concat(redo.metrics.tokens)[0], "714 of 1,500");
   // The run with nothing hidden did not happen in the search: its step says so, tagged, and every line it would read
   // is in the warning's color.
   const exposed = frames.find((state) => state.things.said.is.includes("is-exposed"));
-  assert.ok(exposed.caption.startsWith("If nothing were hidden") && exposed.tag === "whatif", exposed.caption);
+  assert.ok(plain(exposed.caption).startsWith("If nothing were hidden") && exposed.tag === "whatif", exposed.caption);
   for (const n of SELF_EDIT_RUN.tasks.keys()) assert.match(exposed.things[`t${n}`].is, /\bis-exposed\b/);
   assert.deepEqual(frames.filter((state) => state.tag).map((state) => state.caption), [exposed.caption]);
   // Play holds it for its words and for the lines it marks where they stand, 250ms each up to 2s (flowHolds), as long
@@ -210,10 +211,10 @@ test("a candidate plays in two steps, its request and diff and then its run, and
   const [tie, told] = frames.filter((state) => state.stage === "Held-out");
   assert.ok(SELF_EDIT_RUN.exam.every(({ id }) => face(tie, `x${id}`) === 0 && face(told, `x${id}`) === 1));
   const counted = (id) => SELF_EDIT_RUN.exam.find((each) => each.id === id);
-  assert.ok(tie.caption.includes(`${counted("m1").tasks} of 10`), tie.caption);
-  assert.ok(told.caption.includes(`c4 reads ${counted("c4").known + counted("c4").fresh} and m1 only ${
+  assert.ok(plain(tie.caption).includes(`${counted("m1").tasks} of 10`), tie.caption);
+  assert.ok(plain(told.caption).includes(`c4 reads ${counted("c4").known + counted("c4").fresh} and m1 only ${
     counted("m1").known + counted("m1").fresh}`), told.caption);
-  assert.ok(told.caption.includes(`${SELF_EDIT_RUN.heldOut} unseen lines`), told.caption);
+  assert.ok(plain(told.caption).includes(`${SELF_EDIT_RUN.heldOut} unseen lines`), told.caption);
   const last = frames.findLast((state) => state.stage === "Lineage");
   assert.deepEqual(SELF_EDIT_RUN.candidates.map(({ id }) => last.things[`l${id}`].show), Array(9).fill(true));
   assert.deepEqual(last.active.filter((key) => /^lc\d$/.test(key)), SELF_EDIT_RUN.best.slice(1).map((id) => `l${id}`));

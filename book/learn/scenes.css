@@ -355,6 +355,15 @@
   opacity: 0;
   transition: opacity 0.16s ease;
 }
+/* One turn of the agent loop (engineering.mjs, lapPlan), played once when half the map is on the screen and again on
+   each map a stage draws, after its new parts have begun to fade in. Each of its parts names its keyframes; until the
+   map is drawn on the screen none plays, so with reduced motion, or before a script runs, the map stands still. */
+.runtime-map > .engineering-viewport[data-reveal="draw"] :is(.e-lap-message, .e-lit) {
+  animation: var(--lap-name) var(--lap) linear 400ms both;
+}
+@media print {
+  .runtime-map .e-lap { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .runtime-map .e-enter { animation: none; }
   .runtime-map .e-leave, .map-stages::after, .map-stages button, .map-stages .map-stage-n,

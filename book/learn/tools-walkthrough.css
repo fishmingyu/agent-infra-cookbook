@@ -157,6 +157,19 @@
 :is(.walkthrough, .so-figure, .player).is-tall:has([data-more]:focus-visible) > :is(.figure-foot, .tw-controls)::before {
   visibility: hidden;
 }
+/* On a phone a film's track hangs past the screen's foot (`--foot-hung`), so a 3px line along the top of its held foot
+   stands for it, taking no room: the share of the film played in the accent over `line`, and where each stage after
+   the first starts a 2px gap of the foot's ground, as the track's own marks part its stages. */
+.flow-progress { display: none; }
+@media (max-width: 600px) {
+  .flow.is-tall > .figure-foot > .flow-progress {
+    display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; background: var(--line);
+  }
+}
+.flow-progress > i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
+.flow-progress > b {
+  position: absolute; top: 0; bottom: 0; z-index: 1; width: 2px; margin-left: -1px; background: var(--surface);
+}
 /* The step's sentence is the figure's voice, what it says the step did: it reads as running text does, and a rule in the
    accent at its left marks it as the line to read, so it never passes for a label under the stage. */
 .flow-step-said { min-width: 0; padding-left: 12px; border-left: 3px solid var(--accent); }
@@ -212,6 +225,9 @@
 /* A session's id, standing at the last message the session holds; and a message no session points past. */
 .flow-pill.is-pointer { border-color: var(--accent); background: var(--surface); color: var(--accent-ink); }
 .flow-thing.is-shown.is-faint { opacity: 0.4; }
+/* A row a call names before it is a record, as the items run_swarm is about to take, stands faint by its name alone:
+   the state its record will say is not said yet. */
+.flow-thing.is-named .flow-face .flow-said-lines { visibility: hidden; }
 /* A place's number: on its gate in the figure and on its tab, so the two read as one. */
 .flow-n {
   display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line-strong);
@@ -237,6 +253,30 @@
 /* A name joined by hyphens stands whole on one line, and breaks at its hyphens only where it is longer than the line
    (flow.mjs `sentenceMarkup`). */
 .flow-said-word { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+/* A name from the code in a sentence is set as lesson text sets it: `mono` `xs` in `ink` on a chip of the stage. */
+.flow-said-now code {
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--stage); color: var(--ink);
+  font: 400 var(--text-xs) / 1 var(--mono); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+/* A tall figure's tally (flow.mjs `tallyMarkup`) says its numbers again over the sentence, in line with its words,
+   while the page has left their tiles: a name in `muted` and its value in `mono` `ink`, a value the step changed in
+   the accent's ink on a ring of the accent, as the step's own marks are. Every line it says is laid unseen in one
+   cell, so the foot keeps its height, and it is drawn only where the foot is held. */
+.flow-tally { display: none; }
+.flow.is-tall .flow-tally {
+  display: grid; padding-left: 15px; color: var(--muted); font: 400 var(--text-xs) / 1.6 var(--sans);
+}
+.flow-tally > p { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+.flow.is-tally-shown .flow-tally > p[data-flow-tally] { visibility: visible; }
+.flow-tally [data-tally] { white-space: nowrap; }
+.flow-tally b {
+  padding: 0 3px; border-radius: 4px; color: var(--ink); font: 400 var(--text-xs) / 1.6 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.flow-tally [data-tone="ok"] b { color: var(--ok); }
+.flow-tally [data-tone="warn"] b { color: var(--warn); }
+.flow-tally [data-tone="bad"] b { color: var(--danger); }
+.flow-tally b.is-changed { color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
 /* The fading copy of the sentence and its tag (figure-motion.mjs) stands where its words stood, placed against the
    foot itself, never in the cell its stack gives the lines it fades over, which would set it in by the foot's
    padding. */
@@ -248,6 +288,10 @@
 .flow-scrubber { position: relative; flex: 1; min-width: 0; }
 .flow-track { position: relative; margin: 0 8px; }
 .flow-scrubber input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+/* On a touch screen the slider's box is 44px tall, so a finger that lands near the track still takes the thumb. */
+@media (pointer: coarse) {
+  .flow-scrubber input { height: 44px; }
+}
 .flow-marker-rail { position: absolute; inset: 0 8px; z-index: 2; pointer-events: none; }
 .flow-time-mark {
   position: absolute; left: var(--at); top: 10px; display: grid; place-items: center; width: 12px; height: 12px;
@@ -380,6 +424,16 @@
   transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
 }
 .flow-thing.is-shown { opacity: 1; }
+/* A row a film shows later stands faint where it will land, by its role alone, so a panel never waits empty for it
+   (flow.mjs `comingRows`): its outline dashed, its role faint, its words not yet said. It fades as the row comes in. */
+.flow-coming {
+  position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
+  transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
+}
+.flow-coming.is-on { opacity: 1; }
+.flow-coming .flow-line { background: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; }
+.flow-coming .flow-line > * { visibility: hidden; }
+.flow-coming .player-chip { visibility: visible; opacity: 0.5; }
 /* A row of a panel that shares its place with another (flow.mjs `shares`) is hidden with its panel. */
 .flow-thing.is-gone, .flow-thing.is-shown.is-gone { opacity: 0; }
 .flow-card {

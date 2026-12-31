@@ -6,7 +6,7 @@ import { CODE_BREAKS, commandWords, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 import { plain } from "./text.mjs";
-import { studyFor, studyGroups, studyValue } from "./studies.mjs";
+import { studyChange, studyFor, studyGroups, studyValue } from "./studies.mjs";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -401,9 +401,14 @@ export function lessonMarkdown(lesson) {
   if (lesson.example) lines.push("", "## Run the example", "", "```bash", lesson.example, "```");
   const study = studyFor(lesson.id);
   if (study) {
-    // Each value in its unit, as the chart prints it; a row measured on a named task set says which.
+    // Each value in its unit, as the chart prints it, with its change or its column where the chart prints one; a row
+    // measured on a named task set says which.
+    let index = 0;
     const rows = study.facts?.map(([value, label]) => [label, value]) ?? studyGroups(study).flatMap(([name, set]) =>
-      set.map(([label, n]) => [name ? `${name}: ${label}` : label, studyValue(study, n)]));
+      set.map(([label, n, range], i) => [name ? `${name}: ${label}` : label,
+        studyValue(study, n) + (study.change && i ? ` (${studyChange(n, set[0][1])} ${study.change})` : "")
+          + (study.column ? ` (${study.column[0]}: ${study.column[1][index++]})` : "")
+          + (range ? ` (${study.interval}: ${studyValue(study, range[0])} to ${studyValue(study, range[1])})` : "")]));
     lines.push("", "## Research case", "", study.title, "", study.question, "",
       ...study.choices.map(c => `- **${c.action}** — ${c.path.join(" → ")}. ${c.why}`),
       "", study.measure, "", ...rows.map(row => "- " + row.join(" · ")), "", study.finding, study.limit,

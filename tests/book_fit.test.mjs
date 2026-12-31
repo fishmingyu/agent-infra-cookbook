@@ -90,7 +90,8 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.match(rule(read("structured-output.css"), ".so-figure"), /overflow: clip;/);
   const foot = /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer>/;
   assert.match(lessonDiagramMarkup("handoffs"), new RegExp(`${foot.source}<\\/div>\\s*<\\/section>`));
-  assert.match(flowMarkup("durable"), /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
+  // A film's foot opens with the line that stands for its track on a phone, which takes no room (flow.mjs).
+  assert.match(flowMarkup("durable"), /<div class="figure-foot"><div class="flow-progress" aria-hidden="true">(?:<b style="left:[\d.]+%"><\/b>)*<i><\/i><\/div><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
   // The controls keep their band and their own rules' weight inside the foot (`:where` adds none).
   assert.match(read("stage.css"), /:is\(\.walkthrough, :where\(:is\(\.walkthrough, \.so-figure\) > \.figure-foot\), \.player, \.so-figure\) > \.tw-controls \{ background: var\(--band\); \}/);
   // On a phone the held foot is the sentence and the transport's one row: the track and the stages' names under it
@@ -706,7 +707,7 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
   // The `animation` shorthand sets the play state back to running, so a hold weaker than the rule that sets it
   // paused nothing: the MCP Client's streams, a picture since cut, kept cycling under Pause (R7-01). The hold
   // outranks every such rule, whatever its selector.
-  assert.match(css, /\.lead-figure:is\(\[data-motion="paused"\], \[data-motion="held"\]\) \* \{ animation-play-state: paused !important; \}/);
+  assert.match(css, /:is\(\.lead-figure, \.swarm-figure, \.sb-views\):is\(\[data-motion="paused"\], \[data-motion="held"\]\) \* \{\n {2}animation-play-state: paused !important;\n\}/);
   const shorthands = [...css.matchAll(/([^{}]+)\{[^{}]*\banimation:\s*(?!none)[^;}]+/g)].map((m) => m[1].trim());
   assert.ok(shorthands.length, "the stylesheet moves its pictures with the shorthand");
   assert.doesNotMatch(css.replace(/animation-play-state: paused !important;/, ""), /animation-play-state/);

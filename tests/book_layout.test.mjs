@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { eased, GLIDE_FROM, glideFor, MOTION, panAlong } from "../book/learn/figure-motion.mjs";
-import { flowFocusAt, flowMarkup, flowMotionPlan, flowState, flowTimeline } from "../book/learn/flow.mjs";
+import { flowComing, flowFocusAt, flowMarkup, flowMotionPlan, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { deferPlan, flowOpening, flowRows, followLeft, followPath, pagePath, sourceOf } from "../book/learn/flow-motion.mjs";
 import { moreOf } from "../book/learn/edges.mjs";
 import { films } from "../book/learn/films.mjs";
@@ -797,10 +797,13 @@ test("on a phone Subagents and Agent Swarm stand their panels under the overview
         const [x, y] = thing.at;
         if (thing.show) assert.ok(x >= 0 && x <= width && y <= height, `${id} ${to} ${key}`);
       }
-      // No panel stands empty: each holds a row, or the line that says it holds none yet.
+      // No panel stands empty: each holds a row, the outline of a row it holds later (flowComing), or the line that
+      // says it holds none yet.
+      const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+      const outlined = Object.values(flowComing(id, stage, to - plan.offsets[stage], { layout: "phone" }));
       for (const [x, y, w, h] of panels)
-        assert.ok(Object.values(after.things).some(({ show, at: [tx, ty] }) => show && tx > x && tx < x + w && ty > y && ty < y + h),
-          `${id} ${to}: an empty panel at ${y}`);
+        assert.ok([...Object.values(after.things).filter(({ show }) => show).map(({ at }) => at), ...outlined]
+          .some(([tx, ty]) => tx > x && tx < x + w && ty > y && ty < y + h), `${id} ${to}: an empty panel at ${y}`);
       if (to === 0) continue;
       // What a step changes stands in the room the held foot leaves (rowsFocus): at 360x780, under the 56px header and
       // over a foot of 143 and its 16px fade, and at 390x844. Wherever the reader stood, the page ends with each thing
@@ -1132,7 +1135,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   // opens the changed file, whose line 5 lights in the panel, and the view ends there as Commands' does: on a phone
   // the run lit only the overview, above the view, and nothing in view changed (R19-C1).
   const opened = Object.fromEntries(["file1", "file2", "file3", "file4", "saved"].map((key) => [key, 660]));
-  for (const [to, caption] of [[1, "Tools starts one /bin/sh process for it, in the sandbox."],
+  for (const [to, caption] of [[1, "Tools starts one `/bin/sh` process for it, in the sandbox."],
     [7, "In the sandbox, grep opens the saved log in the workspace."],
     [10, "At 1 second the test and everything it started are killed."], [13, "The test passes after its 2 seconds."]]) {
     const { offsets } = flowTimeline("commands");
@@ -1143,7 +1146,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
     assert.ok(shows(followLeft(onPhone(focus), PHONE) ?? 0, 356, 356 + 300), caption);
   }
   assert.equal(flowState("testloop", 0, 2).caption,
-    "Tools runs them in the sandbox, where they open report_export.py.");
+    "Tools runs them in the sandbox, where they open `report_export.py`.");
   const ran = flowFocusAt("testloop", 1, 2);
   assert.deepEqual(ran.last, [264, 264]);
   assert.ok(shows(followLeft(onPhone(ran), PHONE) ?? 0, 208, 320));
@@ -1156,7 +1159,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   // and the view stayed on the request at 390 and 360: the rows are what the frame does, so the view goes there
   // (R8-04, safety and tools). The step before lands the search's call on Tools' head, so the view goes there first.
   assert.equal(flowState("discovery", 1, 1).caption,
-    "The runtime runs find_tools in Tools, with the query “calendar”.");
+    "The runtime runs `find_tools` in Tools, with the query “calendar”.");
   assert.equal(flowState("discovery", 1, 2).caption, "The search reads every name and description.");
   assert.deepEqual(flowFocusAt("discovery", 5, 6).span, [260, 260]);
   // Tool Search: as the runtime unwraps call_tool, the tool's row in Tools lights, with the pill that names it, while
@@ -1257,7 +1260,8 @@ test("on a phone the view glides to what sets off far away, and the frame waits 
   const motion = read("flow-motion.mjs");
   assert.match(motion, /const wait = plan\.wait \?\? 0;/);
   assert.match(motion, /crossfade\(caption, snapshot\.caption, wait, \{ apart: true \}\);/);
-  assert.match(read("flow.mjs"), /return motion\.enter\(deferPlan\(own, wait\), snapshot\);/);
+  // The plan held back is the frame's own, or that plan with its unseen lines hastened (hastenPlan).
+  assert.match(read("flow.mjs"), /const final = deferPlan\(rows\.hasten \? hastenPlan\(own, rows\.hasten\) : own, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
   // The glide eases from where the view stands to where the pill sets off, on the travel easing, a little each frame,
   // and only then goes with the pill; it keeps its time on the figure, so Pause holds it.
   assert.ok(Math.abs(eased(MOTION.travelEase, 0)) < 1e-6 && Math.abs(eased(MOTION.travelEase, 1) - 1) < 1e-6);

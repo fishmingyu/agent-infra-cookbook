@@ -266,6 +266,26 @@ export function deferPlan(plan, wait) {
     metrics: plan.metrics + wait, end: plan.end + wait };
 }
 
+// A frame whose motion first plays where the page does not show it, as the request and reply a phone's film draws high
+// over the panel its row lands in while the page stands on that panel, plays that part within `within` ms: every time
+// up to `until` closes up in proportion, and each after it comes as much sooner, so what the reader watches for lands
+// soon after the page arrives, in the order the frame plays it (flow.mjs followRows).
+export const UNSEEN = 400;
+export function hastenPlan(plan, until, within = UNSEEN) {
+  if (until <= within) return plan;
+  const at = t => (t <= until ? t * within / until : t - until + within);
+  const timed = item => {
+    const next = { ...item };
+    for (const key of ["depart", "land", "moment"]) if (key in item) next[key] = at(item[key]);
+    if ("depart" in item && "duration" in item) next.duration = at(item.depart + item.duration) - next.depart;
+    return next;
+  };
+  const each = (group, move) => Object.fromEntries(Object.entries(group ?? {})
+    .map(([key, value]) => [key, move(value)]));
+  return { ...plan, things: each(plan.things, timed), parts: each(plan.parts, at), moves: each(plan.moves, timed),
+    lanes: each(plan.lanes, timed), metrics: at(plan.metrics), end: at(plan.end) };
+}
+
 // The spans a follow keeps in view, each the stage's x from `from` to `to`, `at` the moment it acts and `head` the
 // left edge of the part it starts in, where that part names itself.
 const extent = items => [Math.min(...items.map(item => item.from)), Math.max(...items.map(item => item.to))];
@@ -1110,6 +1130,7 @@ export function mountFlowMotion(root) {
 
   return {
     capture, enter, reduced,
+    animate: runner.animate,
     clear: runner.clear,
     pause: runner.pause,
     resume: runner.resume,

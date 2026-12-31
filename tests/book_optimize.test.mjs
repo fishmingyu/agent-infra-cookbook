@@ -10,6 +10,7 @@ import test from "node:test";
 import { OPTIMIZE_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { events } from "../book/learn/films.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
@@ -170,7 +171,7 @@ test("the figure's scores, reasons, prompt and last frame are what examples/60_o
   // figure's last frame says.
   const [, best] = out.match(/^prompt now: candidate (\d+)$/m);
   assert.equal(metric(frames.at(-1), "kept"), `candidate ${best} ok`);
-  assert.equal(frames.at(-1).caption, `optimize returns candidate ${best}; the example makes it the agent’s prompt.`);
+  assert.equal(plain(frames.at(-1).caption), `optimize returns candidate ${best}; the example makes it the agent’s prompt.`);
 });
 
 test("each split's rows are its trials, and each request's rows what the reflection sends", (t) => {
@@ -231,7 +232,7 @@ print(json.dumps({"sent": sent, "prompts": prompts, "trials": trials}))`;
   assert.match(read("agent/errors.py"), /f"agent did not finish within \{max_turns\} model turns"/);
   const tight = JSON.parse(read("evals/products-search.json")).tasks.find((task) => task.id === "multiply-tight");
   const first = frames.find((state) => state.things.sT0.show && state.things.sT0.is === "is-stopped");
-  assert.equal(first.caption,
+  assert.equal(plain(first.caption),
     `multiply-tight uses up max_turns, ${tight.max_turns} model requests: search scores 0.33.`);
   assert.equal(lines("q1"), JSON.stringify(prompts[0]));
   assert.equal(lines("q2"), JSON.stringify(prompts[1]).replace("\\n", "\\n "));

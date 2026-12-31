@@ -293,7 +293,7 @@ test("the provider's way follows the formats, then the runtime's check as the pa
   // The figure says what the paragraph left out: parse_output strips the fence around the third answer.
   const captions = flowStages("output").flatMap((stage, n) =>
     [...Array(stage.frames).keys()].map((frame) => flowState("output", n, frame).caption));
-  assert.ok(captions.includes("Once parse_output strips the fence, the JSON matches the schema."));
+  assert.ok(captions.includes("Once `parse_output` strips the fence, the JSON matches the schema."));
   assert.equal(leadIn("output", "end"), `<div class="lead-in is-end">${answerToolMarkup()}</div>`);
   const tooled = end.slice(end.indexOf('id="so-tool-title"'));
   assert.ok(end.indexOf('id="so-tool-title"') > 0);
