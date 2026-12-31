@@ -633,7 +633,9 @@ test("each small diagram draws its lights behind its lines, its chips under its 
     }
     // A chip is as wide as its word in `mono` and its margins; at rest it stands clear of every box and every other
     // chip, and its edge 4px off every arrowhead, each as it is drawn, half its stroke past its outline (1.25 for the
-    // chip, 1.6 for a line), so the head reads as the line's end and not as part of the chip.
+    // chip, 1.6 for a line), so the head reads as the line's end and not as part of the chip: 4px on the screen even
+    // where a row of three draws the diagrams at their smallest, 279 of 304 wide, when the row is 960 wide.
+    const off = 4 * 304 / 279;
     const rests = chips.map(chip => {
       assert.equal(chip.w, chipWidth(chip.label));
       assert.equal(chip.left, -chip.w / 2);
@@ -642,7 +644,7 @@ test("each small diagram draws its lights behind its lines, its chips under its 
     for (const rest of rests) {
       for (const box of Object.values(boxes)) assert.ok(!overlap(rest, box, 2), `${rest.label} and a box`);
       for (const head of heads)
-        assert.ok(!overlap(inked(rest, 0.625), inked(head, 0.8), 4), `${rest.label} and an arrowhead`);
+        assert.ok(!overlap(inked(rest, 0.625), inked(head, 0.8), off), `${rest.label} and an arrowhead`);
       for (const other of rests) if (other !== rest) assert.ok(!overlap(rest, other, 2), `${rest.label} and ${other.label}`);
     }
   }

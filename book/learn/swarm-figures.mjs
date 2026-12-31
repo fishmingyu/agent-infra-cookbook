@@ -31,9 +31,10 @@ const VIEWS = {
 };
 // At rest each chip stands on its line where it shows what the diagram does: the task and the message halfway, the
 // list on the fork with its two tasks on the branches' corners, a little short of them so their edges stand 4px off the
-// arrowheads' strokes, and the table on the join, as far off the Table's.
+// arrowheads' strokes even where a row of three draws the diagrams at their smallest, 279 of 304 wide, and the table
+// on the join, as far off the Table's and within 16 of its box.
 const REST = { "spawn_agent travel": [152, MID], "run_swarm list": [FORK, MID], "run_swarm travel": [FORK - 10, UP],
-  "run_swarm meals": [FORK - 10, DOWN], "run_swarm table": [206, MID], "send_message #42": [152, MID] };
+  "run_swarm meals": [FORK - 10, DOWN], "run_swarm table": [205.6, MID], "send_message #42": [152, MID] };
 
 // A chip is seen only where its word stands clear of the boxes, so no box ever cuts it: it opens beside the box it
 // leaves and lands beside the box it reaches, CLEAR off their edges, and fades as it lands while that box lights. Where

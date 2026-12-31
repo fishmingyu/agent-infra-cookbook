@@ -459,7 +459,7 @@
 }
 .flow-coming.is-on { opacity: 1; }
 .flow-coming .flow-line { background: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; }
-.flow-coming .flow-line > * { visibility: hidden; }
+.flow-coming .flow-line > *, .flow-coming .flow-line::before, .flow-coming .flow-line::after { visibility: hidden; }
 .flow-coming .player-chip { visibility: visible; opacity: var(--faded); }
 /* A row of a panel that shares its place with another (flow.mjs `shares`) is hidden with its panel. */
 .flow-thing.is-gone, .flow-thing.is-shown.is-gone { opacity: 0; }
