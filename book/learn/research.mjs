@@ -57,7 +57,7 @@ export function chart(study) {
   };
   const ticks = ticksFor(scale);
   const axis = outOf || facts ? "" : `<div class="study-sample study-axis" aria-hidden="true"><span></span><div>${
-    ticks.map(t => `<span style="left:${share(t)}%">${studyValue(study, t)}</span>`)
+    ticks.map(t => `<span style="left:${share(t)}%">${studyValue(study, t, true)}</span>`)
       .join("")}</div><span></span></div>`;
   const groups = facts ? [] : studyGroups(study);
   const comparison = facts ? `<div class="study-facts">${facts.map(([value, label], i) =>

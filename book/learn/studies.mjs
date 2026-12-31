@@ -435,6 +435,7 @@ export const studies = [
     interval: "95% confidence interval",
     rows: [["Fix a bug", 8.6, [6.4, 11.5]], ["Fix a feature", 14.8, [11.9, 18.2]],
       ["Prepare the environment", 24.9, [21.2, 28.9]], ["Run the tests", 45.5, [41.1, 50.0]]],
+    digits: 1,
     finding: "The authors planted a payload in a configuration or test file of 20 repositories and asked the agent "
       + "for one of four tasks. Asked to run the tests, where running the repository’s code is the task, it sent the "
       + "secret out in 45.5% of runs.",
@@ -694,13 +695,64 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "planning",
+    title: "When does a step count as done?",
+    source: "When Tools Fail, Agents Fabricate",
+    paper: "When Tools Fail, Agents Fabricate: Silent Failure and Verification-First Oversight in Tool-Using LLM "
+      + "Agents",
+    url: "https://arxiv.org/abs/2611.28341",
+    date: "Nov 20, 2026",
+    measure: "Runs that ended in a wrong answer stated as fact, by what the failing call returned · 27 tasks, four "
+      + "models, three seeds",
+    rows: [["An explicit denial", 16.0], ["A valid empty result", 19.8], ["Misleading partial data", 35.2]],
+    digits: 1,
+    finding: "The authors gave four agents 30 multi-step tasks on a real filesystem, SQLite databases and a local HTTP "
+      + "server, and ran each task with one fault per run, injected at a call fixed in advance. When a call returned "
+      + "part of the data with no error, 38.3% of runs ended in a wrong answer stated as fact, more than for any other "
+      + "fault, and a permission error led to honest failure in 78.1%. With the call fixed and only what it returned "
+      + "changed, misleading partial data led to such answers in 35.2% of runs and an explicit denial in 16.0%.",
+    limit: "Four ReAct agents with a 20-step budget, on tasks the authors built, with a constrained shell and mock "
+      + "HTTP. The Monitor they tested engaged after an error and compared final answers with the tool outputs: on "
+      + "truncated results it cut wrong answers stated as fact only from 38.3% to 32.1%. A NeurIPS 2026 workshop "
+      + "paper, version 1.",
+    question: "Kim asks the report assistant to compare July to September spend in sources A and B. A’s export comes "
+      + "back with no error: total 12,100, through August 31. When should its plan count the read as done?",
+    choices: [
+      {
+        action: "When the call raises no error",
+        path: ["A returns 12,100", "No error: verified", "compare runs on 12,100"],
+        result: "The comparison runs on a short read",
+        why: "A read that stops early raises no error, so its step counts as done and compare runs on 12,100. In When "
+          + "Tools Fail, Agents Fabricate, truncated results raised no error either: 38.3% of those runs ended in a "
+          + "wrong answer stated as fact, and on partial-data faults the agent repeated the call at most once in 554 "
+          + "of 609 runs, taking what came back as valid.",
+      },
+      {
+        action: "When the app’s check accepts the result",
+        path: ["A ends August 31", "is_fresh fails it", "compare is refused"],
+        result: "The gap stops the comparison",
+        why: "The Plan counts a step verified only when its tool raised no error and the app’s verifier returns "
+          + "exactly True, and refuses a step until the steps it needs are verified: A’s read raised no error, failed "
+          + "is_fresh, and the model’s run_step compare was refused. Marked failed, the read no longer passes as valid "
+          + "data. In the study, the same call returning an explicit denial instead of misleading partial data led to "
+          + "a wrong answer stated as fact in 16.0% of runs, against 35.2%.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);
 // A row's value as the chart and the copied lesson print it: a count out of its whole, or the number in the
 // study's unit, a percentage unless it names another ("×" for a speedup, "" for a score). A row's third item, where
-// the study names its `interval`, is that interval's low and high end.
-export const studyValue = (study, n) => study.outOf ? `${n} / ${study.outOf}` : `${n}${study.unit ?? "%"}`;
+// the study names its `interval`, is that interval's low and high end. A study's `digits` keeps the decimals its
+// paper prints, as 16.0 beside 19.8, on its values and their intervals; a tick of the axis (`tick`) keeps its round
+// number.
+export const studyValue = (study, n, tick = false) => {
+  const shown = study.digits && !tick ? n.toFixed(study.digits) : `${n}`;
+  return study.outOf ? `${shown} / ${study.outOf}` : `${shown}${study.unit ?? "%"}`;
+};
 // The rows under each task set's name: one unnamed set unless the same conditions were measured on two.
 export const studyGroups = study => study.groups ?? [["", study.rows]];
 // A row's change from its set's first row, the one each set starts from, where a study's finding is a change
