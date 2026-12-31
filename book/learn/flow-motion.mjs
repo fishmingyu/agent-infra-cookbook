@@ -391,14 +391,22 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
 // being its middle); each part whose look changes, its gate's included; each line a step starts to use; and the parts
 // the frame names (`about`): `span`, from its top to its bottom; `end`, where the things it changes stand after it,
 // with the parts it names, its effect, or null; `marks`, where those of them it marks stand (a class, as a new row's,
-// or lit or named), or null; and `adds`, where those it marks stand with those it brings into view unmarked, as a
+// or lit or named), or null; `adds`, where those it marks stand with those it brings into view unmarked, as a
 // worker's pill for its turn, and the parts it names, as Final State's july/ over the files Tools moves in it, or
-// null. Null where nothing changes. A thing put out of sight where it starts counts from there as it comes out
-// (planFlowMotion's `emerge`) where `mode` is `play`, so where it sets off is kept with where it lands.
+// null; and `brings`, each thing it brings, its top and bottom: one it shows that was not shown or stood elsewhere,
+// that takes a look (an `is-` class) or the step's light it did not have, or that it names, and not one that only
+// changes face or loses its light, as a gauge does once its request is sent, or null; and `shown`, each thing it
+// changes that shows once it has, those it brings among them, or null. Null where nothing changes. A thing put out
+// of sight where it starts counts from there as it comes out (planFlowMotion's `emerge`) where `mode` is `play`, so
+// where it sets off is kept with where it lands.
+const looksOf = (is) => is.split(/\s+/).filter((look) => look.startsWith("is-"));
 export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "play") {
-  const ys = [], ends = [], marks = [], adds = [];
+  const ys = [], ends = [], marks = [], adds = [], brings = [], shown = [];
   const thing = ([, y], height = 0, into = ys) => into.push(y - height / 2, y + height / 2);
   const marked = (key) => after.things[key].is || after.active.includes(key) || (after.about ?? []).includes(key);
+  const brought = (key, was, now) => !was.show || !same(was.at, now.at)
+    || looksOf(now.is).some((look) => !looksOf(was.is).includes(look))
+    || (after.active.includes(key) && !before.active.includes(key)) || (after.about ?? []).includes(key);
   for (const key of Object.keys(after.things)) {
     const was = before.things[key], now = after.things[key];
     if (was.show === now.show && same(was.at, now.at) && thingLook(before, key) === thingLook(after, key)) continue;
@@ -406,6 +414,11 @@ export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "
     if (was.show || emerges) thing(was.at, heights[key]);
     if (now.show) [ys, ends, ...(marked(key) ? [marks, adds] : was.show ? [] : [adds])]
       .forEach(into => thing(now.at, heights[key], into));
+    if (now.show) {
+      const half = (heights[key] ?? 0) / 2, box = [now.at[1] - half, now.at[1] + half];
+      shown.push(box);
+      if (brought(key, was, now)) brings.push(box);
+    }
   }
   for (const { id, box: [, y, , height] } of boxes) {
     const named = (after.about ?? []).includes(id);
@@ -418,7 +431,8 @@ export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "
   }
   const extent = list => [Math.min(...list), Math.max(...list)];
   const some = list => (list.length ? extent(list) : null);
-  return ys.length ? { span: extent(ys), end: some(ends), marks: some(marks), adds: some(adds) } : null;
+  return ys.length ? { span: extent(ys), end: some(ends), marks: some(marks), adds: some(adds),
+    brings: brings.length ? brings : null, shown: shown.length ? shown : null } : null;
 }
 
 // Where the page goes for a frame of a figure taller than the screen whose things travel, come out of sight or are

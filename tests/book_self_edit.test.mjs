@@ -327,7 +327,9 @@ test("on a phone the figure keeps its frames, panels under the overview, each st
       for (const top of [-800, -400, 0, 150, 300]) {
         const screen = ([a, b]) => [top + a * scale, top + b * scale];
         const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below }) || 0;
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+          brings: span.brings && span.brings.map(screen),
+          shown: span.shown && span.shown.map(screen) }, { above: 56, below }) || 0;
         const seen = (key) => {
           const [, y] = after.things[key].at;
           const [edge, end] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((value) => value - by);

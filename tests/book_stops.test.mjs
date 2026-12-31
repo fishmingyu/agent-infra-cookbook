@@ -1,0 +1,273 @@
+// Where the page stops for a step of a figure taller than the screen: what the frame brings stands in the room the
+// held foot leaves, and neither a thing it brings nor a name is left cut in two by the header or by the foot's fade.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { flowRows } from "../book/learn/flow-motion.mjs";
+import { FOOT_FADE, PLACE_GAP, rowsAim, rowsFocus } from "../book/learn/timeline.mjs";
+
+const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+
+// A phone at 390x844: under the 56px header, over a foot of 143 and its fade. 12px in from each: 68 to 673.
+const room = { above: 56, below: 844 - 143 - FOOT_FADE };
+
+// A film's parts and lines as its markup places them, and the step that ends on the frame with this sentence.
+const PART = new RegExp(String.raw`data-part="([^"]+)"[^>]*?left:([\d.]+)px;top:([\d.]+)px;` +
+  String.raw`width:([\d.]+)px;height:([\d.]+)px`, "g");
+const parts = (html) => ({
+  boxes: [...html.matchAll(PART)].map(([, id, ...box]) => ({ id, box: box.map(Number) })),
+  lanes: [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, id, d]) => ({ id, d })),
+});
+const stepTo = (id, layout, sentence) => {
+  const frames = flowStages(id).flatMap(({ frames: count }, stage) =>
+    Array.from({ length: count }, (_, frame) => flowState(id, stage, frame, { layout })));
+  const to = frames.findIndex((state) => state.caption.startsWith(sentence));
+  assert.ok(to > 0, `${id}: ${sentence}`);
+  return [frames[to - 1], frames[to]];
+};
+// Each thing's top and bottom on the stage, by the height the page draws it at.
+const boxOf = (state, heights) => (key) => {
+  const [, y] = state.things[key].at;
+  return [y - heights[key] / 2, y + heights[key] / 2];
+};
+// Whether the header or the fade cuts a box in two, as the page counts it: more than a pixel on each side.
+const cutBy = (edge) => ([from, till]) => from < edge - 1 && till > edge + 1;
+
+test("a stop keeps what a frame brings in the room: with what it marks, else alone, else its lowest places", () => {
+  // Compaction's twelfth step lands a message in Context and in Session while the gauge over them only loses its
+  // light. The gauge and the message in Context are marked and stood in the room already, so the page stayed, and
+  // Session's new row ended under the foot. What the frame brings now stands in the room with what it marks.
+  assert.equal(rowsFocus({ span: [-200, 900], marks: [300, 500] }, room), null);
+  assert.equal(rowsFocus({ span: [-200, 900], marks: [300, 500], brings: [[480, 500], [660, 690]] }, room), 690 - 673);
+  // Where the two do not fit together, what it brings stands there alone, before what it marks alone.
+  assert.equal(rowsFocus({ span: [-300, 900], marks: [-300, 500], brings: [[480, 500], [660, 690]] }, room), 690 - 673);
+  assert.equal(rowsFocus({ span: [-300, 900], marks: [300, 500], brings: [[-300, -280], [860, 900]] }, room), null);
+  // The targets before them keep their order: the span, the effect, what the frame adds.
+  assert.equal(rowsFocus({ span: [-200, 760], end: [700, 760], brings: [[-200, -180], [700, 760]] }, room), 760 - 673);
+  // With none of them fitting, the lowest of the places it brings things to that fit together stand in the room, as
+  // the three rows a call adds to Context, 6px apart, under the file it wrote a screen above them.
+  const far = { span: [-100, 740], brings: [[-100, -70], [500, 700], [706, 740]] };
+  assert.deepEqual(rowsAim(far, room), { by: 740 - 673, aim: [500, 740] });
+  // Things within PLACE_GAP of one another stand in one place, and those farther apart in two.
+  assert.equal(PLACE_GAP, 72);
+  assert.deepEqual(rowsAim({ span: [0, 700], brings: [[0, 30], [102, 132], [650, 700]] }, room).aim, [650, 700]);
+  assert.deepEqual(rowsAim({ span: [0, 701], brings: [[0, 30], [103, 133], [651, 701]] }, room).aim, [103, 701]);
+  // One place taller than the room is shown from its start, as before: Prompt Caching's request of nine parts.
+  assert.deepEqual(rowsAim({ span: [100, 900], brings: [[100, 400], [406, 900]] }, room),
+    { by: 100 - 68, aim: [100, 100] });
+  assert.equal(rowsFocus({ span: [300, 1200] }, room), 300 - 68);
+  // Without anything brought or named, the page stops where it always did.
+  const old = ({ span: [top, bottom], end = null, adds = null, marks = null }, { above, below, margin = 12 }) => {
+    const [low, high] = [above + margin, below - margin];
+    const into = ([from, to]) => (from >= low && to <= high ? null
+      : from < low ? Math.round(from - low) : Math.round(to - high));
+    if (bottom - top <= high - low) return into([top, bottom]);
+    for (const target of [end, adds, marks]) if (target && target[1] - target[0] <= high - low) return into(target);
+    return top >= low && top <= low + 1 ? null : Math.round(top - low);
+  };
+  let seed = 7;
+  const next = (most) => (seed = (seed * 1103515245 + 12345) % 2147483648) % most;
+  for (let n = 0; n < 4000; n++) {
+    const top = next(2400) - 1200, span = [top, top + 20 + next(1500)];
+    const inside = () => {
+      const from = span[0] + next(span[1] - span[0]);
+      return [from, from + next(span[1] - from + 1)];
+    };
+    const [end, adds, marks] = [0, 0, 0].map(() => (next(3) ? inside() : null));
+    const targets = { span, end, adds, marks };
+    const here = { above: [56, 64][next(2)], below: 500 + next(300) };
+    assert.equal(rowsFocus(targets, here), old(targets, here), JSON.stringify([targets, here]));
+  }
+});
+
+test("a stop leaves nothing the frame brings cut in two by the header or the fade, and goes no farther for it", () => {
+  // Workers' fourth step marks three cells that fit the room where the page stands, and brings a pill for the
+  // worker's turn a screen above them, which the header cut 12px into. The page stops that much short, so the pill
+  // stands whole under the header.
+  const cells = { span: [-700, 900], marks: [600, 660], brings: [[-700, -650], [44, 71], [600, 660]] };
+  assert.deepEqual(rowsAim(cells, room), { by: 44 - 56, aim: [600, 660] });
+  // Where stopping short would put what it marks under the fade, it goes on until the pill is gone.
+  const low = { span: [-700, 900], marks: [600, 680], brings: [[-700, -650], [44, 71], [600, 680]] };
+  assert.deepEqual(rowsAim(low, room), { by: 71 - 56, aim: [600, 680] });
+  // A thing the fade cuts stands whole over it.
+  const faded = { span: [-900, 900], marks: [80, 300], brings: [[-900, -880], [640, 700]] };
+  assert.deepEqual(rowsAim(faded, room), { by: 700 - 685, aim: [80, 300] });
+  // The stops it weighs come from what is cut, so it never trades a row under the fade for a stop a screen away:
+  // Evals' seventh step at 360x780 keeps the prompt where it stands, and the trial's row stays under the fade.
+  const trial = { span: [-100, 676], end: [134, 676], adds: [134, 676], marks: [134, 191],
+    brings: [[134, 191], [575, 676]] };
+  assert.deepEqual(rowsAim(trial, { above: 56, below: 578 }), { by: null, aim: [134, 191] });
+  // Where the page moves, a name the header would cut stands whole under it where the aim still fits the room...
+  assert.equal(rowsFocus({ span: [500, 760] }, room), 760 - 673);
+  assert.equal(rowsFocus({ span: [500, 760] }, { ...room, names: [[130, 152]] }), 130 - 56);
+  // ...or is gone above it;
+  assert.equal(rowsFocus({ span: [95, 700] }, room), 700 - 673);
+  assert.equal(rowsFocus({ span: [95, 700] }, { ...room, names: [[69, 92]] }), 92 - 56);
+  // two names one over the other are cleared together, where a pass that cleared the first it met left the other cut.
+  assert.equal(rowsFocus({ span: [500, 759] }, { ...room, names: [[140, 156], [129, 150]] }), 129 - 56);
+  assert.equal(rowsFocus({ span: [95, 700] }, { ...room, names: [[69, 92], [80, 96]] }), 96 - 56);
+  // A page that stays where the reader left it stays for a name too.
+  assert.equal(rowsFocus({ span: [200, 600] }, { ...room, names: [[40, 70]] }), null);
+  // Whatever else the frame changes and still shows is kept clear of the header too, though not of the fade, which
+  // only softens what goes on under it: Compaction's gauge dims as Ada's message lands 400px under it, and the page
+  // stops 11px short of where the message's rows took it, so the gauge's label stands whole.
+  const dims = { span: [75, 660], marks: [75, 465], brings: [[430, 465], [620, 660]] };
+  const desk = { above: 64, below: 651 };
+  assert.deepEqual(rowsAim(dims, desk), { by: 660 - 639, aim: [430, 660] });
+  assert.deepEqual(rowsAim({ ...dims, shown: [[75, 127], [430, 465], [620, 660]] }, desk),
+    { by: 75 - 64, aim: [430, 660] });
+  const under = { span: [-900, 900], marks: [80, 300], brings: [[80, 300]], shown: [[80, 300], [640, 700]] };
+  assert.deepEqual(rowsAim(under, room), { by: null, aim: [80, 300] });
+  // A page that would stay moves for a changed thing the header cuts, by as little as shows it.
+  const stays = { span: [40, 900], end: [200, 600], brings: [[200, 600]] };
+  assert.equal(rowsFocus(stays, room), null);
+  assert.equal(rowsFocus({ ...stays, shown: [[40, 80], [200, 600], [860, 900]] }, room), 40 - 56);
+  // A name and a thing the frame brings are weighed in one search: Prompt Injection's last step on a phone showed the
+  // three rows it adds to Context, then went 3px on to hide a part's name and cut the file's pill by as much. It
+  // stops 11px short, with the name, the pill and the rows all whole.
+  const rows = { span: [-200, 829], brings: [[256, 281], [638, 829]] }, here = { above: 56, below: 642 };
+  assert.deepEqual(rowsAim(rows, here), { by: 829 - 630, aim: [638, 829] });
+  assert.deepEqual(rowsAim(rows, { ...here, names: [[244, 260]] }), { by: 244 - 56, aim: [638, 829] });
+  // The page goes no farther than it can: past neither end.
+  assert.equal(rowsFocus({ span: [500, 760] }, { ...room, reach: [-100, 50] }), 50);
+  assert.equal(rowsFocus({ span: [500, 760] }, { ...room, reach: [0, 0] }), null);
+  assert.equal(rowsFocus({ span: [500, 760] }, { ...room, names: [[130, 152]], reach: [80, 400] }), 152 - 56);
+
+  // Whatever a frame brings and names: the aim stays in the room, the stop cuts no more than going straight to the
+  // aim would, and it is no farther from there than three of the things it could cut are tall.
+  let seed = 11;
+  const next = (most) => (seed = (seed * 1103515245 + 12345) % 2147483648) % most;
+  for (let n = 0; n < 6000; n++) {
+    const here = { above: [56, 64][next(2)], below: 480 + next(300) }, [low, high] = [here.above + 12, here.below - 12];
+    const box = (tall) => { const from = next(1800) - 600; return [from, from + 8 + next(tall)]; };
+    const brings = Array.from({ length: 1 + next(7) }, () => box(170));
+    const names = Array.from({ length: next(4) }, () => box(20));
+    const extent = (list) => [Math.min(...list.map(([a]) => a)), Math.max(...list.map(([, b]) => b))];
+    const marks = next(2) ? extent(brings.slice(0, 1 + next(brings.length))) : null;
+    const span = extent([...brings, ...(next(2) ? [box(400)] : [])]);
+    // What it changes and still shows: what it brings, and now and then a thing or two that only dim.
+    const shown = next(2) ? [...brings, ...Array.from({ length: next(3) }, () => box(120))] : undefined;
+    const targets = { span: extent([span, ...(shown ?? [])]), end: extent(shown ?? brings), adds: extent(brings), marks,
+      brings, shown };
+    const { by, aim } = rowsAim(targets, { ...here, names });
+    // Straight to the aim: into the room as little as it takes, or, with nothing fitting, its top to the room's top.
+    const straight = aim[1] === aim[0] ? (aim[0] >= low && aim[0] <= low + 1 ? 0 : Math.round(aim[0] - low))
+      : aim[0] < low ? Math.round(aim[0] - low) : aim[1] > high ? Math.round(aim[1] - high) : 0;
+    const cuts = (move) => [...(shown ?? brings), ...names].filter(([a, b]) => cutBy(here.above)([a - move, b - move]))
+      .length + brings.filter(([a, b]) => cutBy(here.below)([a - move, b - move])).length;
+    const note = JSON.stringify([targets, here, names, by, aim]);
+    if (aim[1] > aim[0]) {
+      assert.ok(aim[0] - (by ?? 0) >= here.above - 1 && aim[1] - (by ?? 0) <= here.below + 1, note);
+      assert.ok(aim[1] - aim[0] <= high - low, note);
+    }
+    if (by === null && straight !== 0) assert.fail(note);
+    if (by !== null) assert.ok(cuts(by) <= cuts(straight), note);
+    const tallest = Math.max(...[...(shown ?? brings), ...names].map(([a, b]) => b - a));
+    assert.ok(Math.abs((by ?? 0) - straight) <= 3 * tallest + 3, note);
+  }
+});
+
+test("what a frame brings is what it shows anew or marks anew, not what only dims or turns its face", () => {
+  // Compaction on a desk: the message lands in Context and in Session; the summary only loses its new mark and the
+  // gauge its light.
+  const desk = stepTo("compaction", "wide", "Ada asks to add both totals");
+  const drawn = { summary: 98, u3: 32, eu3: 32, window: 52 };
+  const landed = flowRows(...desk, parts(flowMarkup("compaction")), drawn, "settle");
+  assert.deepEqual(landed.brings, [boxOf(desk[1], drawn)("u3"), boxOf(desk[1], drawn)("eu3")]);
+  assert.deepEqual(landed.brings, [[476, 508], [682, 714]]);
+  assert.deepEqual(landed.marks, [60, 508]);
+  // What it changes and still shows holds those too: all four.
+  assert.deepEqual(landed.shown, ["summary", "u3", "eu3", "window"].map(boxOf(desk[1], drawn)));
+  // Self-edit on a phone: the ten task rows turn to candidate c6's face, and only the three it now passes, with what
+  // it said, take a mark.
+  const round = stepTo("self-edit", "phone", "Round 2 ends with `c6`");
+  const turned = Object.keys(round[1].things).filter((key) => /^t\d$/.test(key)
+    && round[0].things[key].is !== round[1].things[key].is);
+  assert.equal(turned.length, 10);
+  const tall = Object.fromEntries(Object.keys(round[1].things).map((key) => [key, 24]));
+  const brought = flowRows(...round, parts(flowMarkup("self-edit", { layout: "phone" })), tall, "settle").brings;
+  assert.deepEqual(brought, ["t6", "t7", "t8", "said"].map(boxOf(round[1], tall)));
+  // Harness as a Worker on a phone: the row the sentence names is brought as it loses its new mark.
+  const restart = stepTo("harness", "phone", "The old process may still be running");
+  assert.ok(restart[1].about.includes("unknown5") && restart[1].things.unknown5.is === "");
+  const each = Object.fromEntries(Object.keys(restart[1].things).map((key) => [key, 26]));
+  const named = flowRows(...restart, parts(flowMarkup("harness", { layout: "phone" })), each, "settle").brings;
+  assert.deepEqual(named, ["unknown5", "refusal"].map(boxOf(restart[1], each)));
+  // The page passes them on, each a box of its own, with the tiles the frame names.
+  const flow = read("flow.mjs");
+  assert.match(flow, /const brings = \[\.\.\.\(rows\?\.brings \?\? \[\]\)\.map\(onScreen\), \.\.\.tiles\];/);
+  assert.match(flow, /const shown = \[\.\.\.\(rows\?\.shown \?\? \[\]\)\.map\(onScreen\), \.\.\.tiles\];/);
+  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds, brings, shown\);/);
+  assert.match(flow, /rows: \(at\) => roomFor\(el, span, ends, at, marks, adds, brings, shown\) \?\? at \}\);/);
+  // It reads the names off the figure and how far it can go, and rowsAim weighs them with what the frame brings.
+  const timeline = read("timeline.mjs");
+  assert.match(timeline, /const names = \[\.\.\.el\.querySelectorAll\(NAMED\)\]\.map\(\(node\) => there\(\[node\.getBoundingClientRect\(\)\]\)\);/);
+  assert.match(timeline, /\{ above: headerHeight\(\), below, names, reach: \[-from, most - from\] \}\);\n\s+return by === null \? null : from \+ by;/);
+});
+
+test("at 1280x800 and at 390x844 the three steps a review found cut end with their change whole in the room", () => {
+  // Each room is the page's own: its header, the foot the figure holds there and the fade over it, and the stage's
+  // scale, with each thing as tall as the page draws it. `tops` are where the stage's top may stand on the screen as
+  // the step starts: wherever the reader stood.
+  const tops = Array.from({ length: 61 }, (_, n) => 100 - n * 20);
+  const stop = (rows, scale, here, top) => {
+    const on = (box) => box && [top + box[0] * scale, top + box[1] * scale];
+    const by = rowsFocus({ span: on(rows.span), end: on(rows.end), adds: on(rows.adds), marks: on(rows.marks),
+      brings: rows.brings?.map(on), shown: rows.shown?.map(on) }, here) ?? 0;
+    return (box) => on(box).map((edge) => edge - by);
+  };
+  const whole = ([from, till], here) => from >= here.above - 1 && till <= here.below + 1;
+  const without = ({ brings, shown, ...rows }) => rows;
+
+  // Context Compaction on a desk, 1280x800: the header is 64, the foot holds 133 and the stage draws at 0.8964.
+  // Session's new row ended 9px under the foot.
+  const desk = { above: 64, below: 800 - 133 - FOOT_FADE };
+  const compaction = stepTo("compaction", "wide", "Ada asks to add both totals");
+  const drawn = { summary: 98, u3: 32, eu3: 32, window: 52 };
+  const landed = flowRows(...compaction, parts(flowMarkup("compaction")), drawn, "settle");
+  let left = 0;
+  for (const top of tops) {
+    const at = stop(landed, 0.8964, desk, top);
+    for (const key of ["u3", "eu3"])
+      assert.ok(whole(at(boxOf(compaction[1], drawn)(key)), desk), `compaction ${key} from ${top}`);
+    // The gauge over them only dims, and the header never cuts it: its label stands whole or is gone.
+    assert.ok(!cutBy(desk.above)(at(boxOf(compaction[1], drawn)("window"))), `compaction gauge from ${top}`);
+    left += whole(stop(without(landed), 0.8964, desk, top)(boxOf(compaction[1], drawn)("eu3")), desk) ? 0 : 1;
+  }
+  assert.ok(left > 0, "the step no longer needs what it brings to keep Session's row in the room");
+
+  // Prompt Injection on a phone, 390x844: the header is 56, the foot holds 186 and the stage draws at 0.9107. The
+  // call, its exit and the answer landed under the foot, a screen under the file the call wrote.
+  const phone = { above: 56, below: 844 - 186 - FOOT_FADE };
+  const injection = stepTo("injection", "phone", "`draft.md` lands in `project/`");
+  const sized = { written: 27, draftCall: 66, draftExit: 84, answer: 48 };
+  const wrote = flowRows(...injection, parts(flowMarkup("injection", { layout: "phone" })), sized, "settle");
+  assert.equal(wrote.brings.length, 4);
+  left = 0;
+  for (const top of tops) {
+    const at = stop(wrote, 0.9107, phone, top);
+    for (const key of ["draftCall", "draftExit", "answer"])
+      assert.ok(whole(at(boxOf(injection[1], sized)(key)), phone), `injection ${key} from ${top}`);
+    assert.ok(!cutBy(phone.above)(at(boxOf(injection[1], sized)("written"))), `injection written from ${top}`);
+    left += whole(stop(without(wrote), 0.9107, phone, top)(boxOf(injection[1], sized)("answer")), phone) ? 0 : 1;
+  }
+  assert.ok(left > 0, "the step no longer needs its places to keep the answer in the room");
+
+  // Workers on a phone, 390x844: the foot holds 164 and the stage draws at 0.9345. The header cut the pill for the
+  // worker's turn 12px into.
+  const narrow = { above: 56, below: 844 - 164 - FOOT_FADE };
+  const workers = stepTo("workers", "phone", "`meals-total` starts too");
+  const cells = { run0: 26, one0: 26, run1: 26, one1: 26, wait2: 26, t1: 27 };
+  const started = flowRows(...workers, parts(flowMarkup("workers", { layout: "phone" })), cells, "settle");
+  left = 0;
+  for (const top of tops) {
+    const at = stop(started, 0.9345, narrow, top);
+    for (const key of ["run1", "one1", "wait2"])
+      assert.ok(whole(at(boxOf(workers[1], cells)(key)), narrow), `workers ${key} from ${top}`);
+    assert.ok(!cutBy(narrow.above)(at(boxOf(workers[1], cells)("t1"))), `workers t1 from ${top}`);
+    left += cutBy(narrow.above)(stop(without(started), 0.9345, narrow, top)(boxOf(workers[1], cells)("t1"))) ? 1 : 0;
+  }
+  assert.ok(left > 0, "the step no longer needs what it brings to keep the pill whole");
+});

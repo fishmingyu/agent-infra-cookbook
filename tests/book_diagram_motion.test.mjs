@@ -1307,7 +1307,20 @@ test("no film's panel stands empty where a frame settles, and no two of its outl
   const part = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
   const row = /data-thing="([^"]+)">\s*<div class="flow-line/g;
   const inside = ([x, y], [left, top, width, height]) => x > left && x < left + width && y > top && y < top + height;
-  const empty = [];
+  const empty = [], under = [];
+  // Each row with the panel it shares a place in, if any, and its style; and the outlines of `places` that stand
+  // more than 1px into a row `state` shows in a panel in view, or into one another, each `tall` as `lines` says.
+  const line = /data-thing="([^"]+)"(?: data-of="([^"]+)")?>\s*<div class="flow-line[^"]*"(?: style="([^"]*)")?/g;
+  const overlaps = (lines, state, places) => {
+    const tall = Object.fromEntries(lines.map((each) => [each.key, each.tall]));
+    const into = ([x, y], a, [ox, oy], b) => Math.abs(x - ox) < 1 ? (tall[a] + tall[b]) / 2 - Math.abs(y - oy) : 0;
+    return places.flatMap(([key, at], i) => [
+      ...lines.filter(({ key: other, panel }) => other !== key && state.things[other].show
+        && !state.hide.includes(panel) && into(at, key, state.things[other].at, other) > 1)
+        .map(({ key: other }) => `${key} under ${other}`),
+      ...places.slice(i + 1).filter(([other, place]) => into(at, key, place, other) > 1)
+        .map(([other]) => `${key} over ${other}`)]);
+  };
   for (const id of new Set(flowIds)) for (const layout of ["wide", "phone"]) {
     const html = flowMarkup(id, { layout });
     const rows = [...html.matchAll(row)].map(([, key]) => key);
@@ -1331,8 +1344,42 @@ test("no film's panel stands empty where a frame settles, and no two of its outl
         if (Math.abs(x - ox) < 1 && Math.abs(y - oy) < 12) empty.push(`${id} ${layout} ${key}, ${other} at ${n + 1}`);
       }));
     });
+    // An outline stands under no row its frame shows and no other outline, each as tall as its markup says wherever
+    // its style says it: Integrate's check, 45px tall, stood under the reviewer's prompt, 78px tall, whose height
+    // follows its width in its style and was read as a line's. A row of a panel out of view (`data-of`) holds no place.
+    const lines = [...html.matchAll(line)].map(([, key, panel, style = ""]) =>
+      ({ key, panel, tall: Number(style.match(/(?:^|;)height:(\d+)px/)?.[1] ?? 32) }));
+    frames.forEach((frame, n) => {
+      const places = Object.entries(flowComing(id, ...frame, { layout }));
+      under.push(...overlaps(lines, states[n], places).map((found) => `${id} ${layout} ${found} at ${n + 1}`));
+    });
   }
   assert.deepEqual(empty, []);
+  assert.deepEqual(under, []);
+  // Most rows take their height from their words, so the page measures each and places the outlines again by what
+  // it found (`heights`). On a phone Optimize's prompt is 122px tall and a failed task 158px: by a line's 32px the
+  // second failed task's outline stood under both, from the frame that shows them until its own.
+  const drawn = { unsent: 32, q1: 68, qM: 122, qT1: 158, q2: 122, qT2: 158 };
+  const reflect = flowState("optimize", 1, 0, { layout: "phone" }).things;
+  assert.deepEqual([reflect.qM.show, reflect.qT1.show, reflect.qT2.show], [true, true, false]);
+  assert.ok(Object.keys(flowComing("optimize", 1, 0, { layout: "phone" })).includes("qT2"));
+  assert.ok(!Object.keys(flowComing("optimize", 1, 0, { layout: "phone", heights: drawn })).includes("qT2"));
+  // Whatever heights the page finds, no outline stands under a shown row or another outline by them.
+  for (const id of new Set(flowIds)) for (const layout of ["wide", "phone"]) {
+    const lines = [...flowMarkup(id, { layout }).matchAll(line)].map(([, key, panel], i) =>
+      ({ key, panel, tall: [30, 158, 68, 122, 45, 179, 86][i % 7] }));
+    const heights = Object.fromEntries(lines.map(({ key, tall }) => [key, tall]));
+    flowStages(id).forEach(({ frames: count }, stage) => {
+      for (let frame = 0; frame < count; frame++) {
+        const places = Object.entries(flowComing(id, stage, frame, { layout, heights }));
+        assert.deepEqual(overlaps(lines, flowState(id, stage, frame, { layout }), places), [],
+          `${id} ${layout}, stage ${stage}, frame ${frame}`);
+      }
+    });
+  }
+  // The film measures its rows as its stage is first laid out, before a rule or an outline is written, and again
+  // once the book's fonts have loaded.
+  assert.match(read("flow.mjs"), /const heights = rowHeights\(\);\n {4}rule\(current\);\n {4}outline\(heights\);\n {4}afterFonts\(\(\) => \{ if \(el\.isConnected\) outline\(rowHeights\(\)\); \}\);/);
   // Loop's "Nothing held" comes back once the batch it held has landed in Context, never over the batch.
   for (const layout of ["wide", "phone"]) {
     const back = flowMotionPlan("loop", 3, 4, "play", { layout });
@@ -1442,7 +1489,7 @@ test("a film whose panels would wait empty stands the rows it shows later there 
   assert.ok(css.includes(".flow-coming .flow-line > *, .flow-coming .flow-line::before, .flow-coming .flow-line::after "
     + "{ visibility: hidden; }"));
   assert.match(css, /\.flow-coming \.player-chip \{ visibility: visible; opacity: var\(--faded\); \}/);
-  assert.match(flow, /if \(ghosts\.size\) el\.querySelector\("\[data-thing\]"\)\.before\(\.\.\.ghosts\.values\(\)\);/);
+  assert.match(flow, /node\.innerHTML = scene\.things\[key\];\n {6}el\.querySelector\("\[data-thing\]"\)\.before\(node\);/);
   assert.match(flow, /motion\.animate\(node, \[\{ opacity: 1 \}, \{ opacity: 0 \}\], MOTION\.fade, \{ delay: item\.moment \?\? item\.land \?\? 0 \}\);/);
   // Only a step on from the frame before stands a row landing in its panel's first frame faint from the frame's start.
   assert.match(flow, /const landing = position\(\) === from \+ 1 \? arriving\[position\(\)\] \?\? \{\} : \{\};\n {4}if \(moves !== "settle"\) for \(const \[key, node\] of ghosts\) if \(\(was\[key\] \|\| landing\[key\]\) && next\.things\[key\]\.show\) \{/);

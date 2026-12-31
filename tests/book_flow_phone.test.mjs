@@ -145,7 +145,9 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
           const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+            brings: span.brings && span.brings.map(screen),
+            shown: span.shown && span.shown.map(screen) }, { above: 56, below });
           for (const key of marked) {
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
@@ -229,7 +231,9 @@ test("on a phone Isolation Levels stands its panels under the overview, and the 
       for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
         const screen = ([a, b]) => [top + a * scale, top + b * scale];
         const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+          brings: span.brings && span.brings.map(screen),
+          shown: span.shown && span.shown.map(screen) }, { above: 56, below });
         for (const key of marked) {
           const [, y] = after.things[key].at;
           const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
@@ -311,7 +315,9 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
       for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
         const screen = ([a, b]) => [top + a * scale, top + b * scale];
         const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+          brings: span.brings && span.brings.map(screen),
+          shown: span.shown && span.shown.map(screen) }, { above: 56, below });
         for (const [key, y, tall] of extents) {
           const [low, high] = screen([y - tall / 2, y + tall / 2]).map((edge) => edge - (by ?? 0));
           assert.ok(low >= 56 - 1 && high <= below + 1, `${to} ${key} from ${top}: ${low}–${high}`);

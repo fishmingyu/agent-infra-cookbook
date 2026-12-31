@@ -357,18 +357,18 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // What it ends on, the best first: what the frame changes, its effect, what it marks with what it brings into view
   // unmarked and the parts it names, as an overview's new pill over the row its turn adds to a panel, and what it
   // marks alone.
-  assert.match(flow, /landing: sent\.map\(\(\[key, item\]\) => box\(key, item\.to\)\), targets: \[span, ends, adds, marks\], land, arrive,\n\s+effect \},/);
+  assert.match(flow, /landing: sent\.map\(\(\[key, item\]\) => box\(key, item\.to\)\), targets: \[span, ends, adds, brings, marks\], land,\n\s+arrive, effect \},/);
   // Where each sets off includes the part it leaves, where that is as short as a node, as the Loop that hands Tools
   // its call: the sentence names it, and the page shows it as the thing sets off (R12 UI: Loop out of view as the
   // pill left it at 390).
   // It reads the part where it stood, before the frame moved any (`boxes`).
   assert.match(flow, /const stood = geometry\(scene, before\)\.boxes;\n\s+const leaves = sent\.map\(\(\[, item\]\) => sourceOf\(stood, item\.from\)\)\.filter\(Boolean\)\.map\(onScreen\);/);
   assert.match(flow, /cause: \[\.\.\.sent\.map\(\(\[key, item\]\) => box\(key, item\.from\)\), \.\.\.leaves\],/);
-  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds\);/);
+  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds, brings, shown\);/);
   assert.match(flow, /stops: \[\[wait, start\], \.\.\.stops\.map\(\(\[at, y\]\) => \[wait \+ at, y\]\)\] \}\); \} \};/);
   assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
-  assert.match(flow, /if \(!opening\) return;\n\s+rule\(current\);\n\s+follow\("open"\);/);
+  assert.match(flow, /if \(!opening\) return;\n[^\n]+\n\s+const heights = rowHeights\(\);\n\s+rule\(current\);\n\s+outline\(heights\);\n[^\n]+\n\s+follow\("open"\);/);
   assert.match(flow, /seek\(timelineSeek\(plan, Number\(event\.target\.value\)\), \{ follows: false \}\);/);
   assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const from = prior\(\);\n\s+if \(from\) followRows\(stateFor\(scene, from\.stage, from\.frame\), "jump"\);/);
 });
@@ -550,7 +550,9 @@ test("on a phone Branches stands its sessions over its messages, so what a frame
     for (const top of [-600, -400, -200, 0, 150]) {
       const screen = ([a, b]) => [top + a * scale, top + b * scale];
       const by = rowsFocus({ span: screen(rows.span), end: rows.end && screen(rows.end),
-        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks) }, { above: 56, below }) ?? 0;
+        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks),
+        brings: rows.brings && rows.brings.map(screen),
+        shown: rows.shown && rows.shown.map(screen) }, { above: 56, below }) ?? 0;
       for (const key of ["c1", "c2", "c3"]) {
         const [low, high] = screen([at(sends).things[key].at[1] - 24, at(sends).things[key].at[1] + 24]);
         assert.ok(low - by >= 56 && high - by <= below, `${key} from ${top}`);
@@ -1064,7 +1066,9 @@ test("on a phone Retries stands the Loop beside the Model Client, so the reply's
     for (const top of [-600, -400, -200, 0, 150, 300]) {
       const screen = ([a, b]) => [top + a * scale, top + b * scale];
       const by = rowsFocus({ span: screen(rows.span), end: rows.end && screen(rows.end),
-        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks) }, { above: 56, below }) ?? 0;
+        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks),
+        brings: rows.brings && rows.brings.map(screen),
+        shown: rows.shown && rows.shown.map(screen) }, { above: 56, below }) ?? 0;
       for (const [key, span] of Object.entries(seen)) {
         const [low, high] = screen(span).map((y) => y - by);
         assert.ok(low >= 56 && high <= below, `${key} from ${top} at ${scale}: ${low}–${high}`);

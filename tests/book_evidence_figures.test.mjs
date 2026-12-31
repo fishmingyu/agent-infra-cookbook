@@ -437,7 +437,9 @@ test("on a phone each figure keeps its frames, its panels under its overview, an
           const tiles = named.map((key) => [top + tileAt(key), top + tileAt(key) + 55]);
           const own = (box) => [...box ? [screen(box)] : [], ...tiles];
           const by = (span || tiles.length) && rowsFocus({ span: extent(own(span?.span)),
-            end: span?.end && extent(own(span.end)), adds: extent(own(span?.adds)), marks: extent(own(span?.marks)) },
+            end: span?.end && extent(own(span.end)), adds: extent(own(span?.adds)), marks: extent(own(span?.marks)),
+            brings: [...(span?.brings ?? []).map(screen), ...tiles],
+            shown: [...(span?.shown ?? []).map(screen), ...tiles] },
           { above: 56, below });
           for (const [n, [lowEdge, high]] of tiles.entries()) {
             const [from, to] = [lowEdge - (by ?? 0), high - (by ?? 0)];
