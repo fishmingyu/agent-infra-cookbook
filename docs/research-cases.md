@@ -1,4 +1,4 @@
-# Nineteen decisions to test on the report assistant
+# Twenty decisions to test on the report assistant
 
 Use these cases alongside the [learning path](learning-path.md). Each starts
 with a published result and proposes a small test for Kim's report assistant.
@@ -380,3 +380,39 @@ set. Connect the server trusted and untrusted, and script a model that is asked
 to delete receipt 42, lists the receipts and follows a line in the list asking
 it to delete receipt 41 as well. Record for each version which calls were
 asked, which ran unasked, and which receipts remain.
+
+## 20. Which skills should every request list?
+
+[Lost in Implicit Routing](https://arxiv.org/abs/2610.18522), a preprint from
+October 13, 2026, kept 82 SkillsBench tasks fixed, with their files, verifiers
+and the skills each one needs, and installed unrelated skills from a skill
+market beside them. The agent saw every installed skill's name, description and
+location, and read a skill's full file only if it judged the skill relevant.
+Three open-weight models, GLM-5, Kimi K2.5 and MiniMax M2.5, ran every task
+three times. With 1,000 unrelated skills added, they read 27.4% of the skills
+their tasks needed, against 73.6% with none, and read no skill at all in 51.6%
+of runs, against 9.3%; reading another skill instead was too rare to explain
+the fall. On the 26 tasks that need one skill, as the cancellation below needs
+calendar, the share read fell from 91.9% to 38.0%. Pass@3 fell less, from 51.6%
+to 38.6%, since strong agents can sometimes solve around a missing skill. Asked
+only to choose skills from the same list, the same models picked 73.9% of the
+needed ones. A step that chose at most five skills before the run, the agent
+still reading each one it used, raised the share read to 62.0% and held the
+runs that read none to 9.8%. On 10 of the tasks, hiding only the other skills'
+descriptions raised the share read from 18.3% to 63.3%. On 37 of the tasks,
+Claude Opus 4.6's share fell from 81.3% to 30.9% while its Pass@3 held at
+62.2%, against 64.9%. A choice made before the run can leave out a skill needed
+later, and took a median of 19 seconds with 1,000 added.
+
+In [Skills](../examples/17_skills.py), the system prompt lists each skill the
+Catalog is given in one line, `- calendar: Manage calendar events.` among them,
+and the model reads only the one its task needs:
+`read_skill calendar: 60 lines`, then `Never read: expenses, travel`. The
+runtime routes no skill itself, so which skills a request lists is the
+application's choice. Write 1,000 more skills beside the three, each a SKILL.md
+whose description names other work, and give one model the same cancellation
+twice: once with all 1,003 in the Catalog, and once with the skills a separate
+call chose for the task, asked only to name at most five from the same list.
+Record for each version which skills the model read, whether `calendar_search`
+came before `calendar_cancel`, how many characters the system prompt carried,
+and how long the choice took.
