@@ -741,6 +741,53 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "durable",
+    title: "When may a restart repeat a write?",
+    source: "Where Does Exactly-Once Live?",
+    paper: "Where Does Exactly-Once Live? Model, Harness, and Tool-Contract Effects on Duplicate Side Effects in LLM "
+      + "Agents",
+    url: "https://arxiv.org/abs/2609.29095",
+    date: "Sep 24, 2026",
+    measure: "Faulted episodes that ended with the task done and each write taking effect exactly once · four models",
+    rows: [["The model decides", 72], ["Retried automatically", 50], ["Keys and a guard", 99]],
+    finding: "The authors built six simulated services whose writes can time out or fail after taking effect, land "
+      + "late or arrive twice, and graded 25,930 episodes of nine models against a ledger of committed effects. On "
+      + "four models, retrying timeouts and server errors below the model, as common client defaults do, cut the "
+      + "faulted episodes that ended with the task done and each write taking effect exactly once from 72% to 50%. "
+      + "With a key on every write and a guard that attached them, 99% did.",
+    limit: "The six services are simulated, and every fault fired at their boundary while the agent ran; no process "
+      + "stopped. The 99% needs a key on every write, in runs added after the study was preregistered: as the services "
+      + "were built, two of the eleven writes that must not repeat took one. A preprint, version 1, with no venue yet.",
+    question: "Kim asks the report assistant to record order 41. Its process stops after record_order reaches the "
+      + "order system and before the result is saved, and that system does not yet keep orders by operation ID. When "
+      + "should the next process send the call again by itself?",
+    choices: [
+      {
+        action: "Whenever an attempt has no saved result",
+        path: ["Attempt, no result", "Sent again by itself", "Order 41 twice"],
+        result: "Order 41 is recorded twice",
+        why: "Sending the call again before anyone knows whether the first landed turns a lost result into a second "
+          + "order. In the study, retrying timeouts and server errors below the model, as common client defaults do, "
+          + "cut the faulted episodes that ended with the task done and each write taking effect exactly once from 72% "
+          + "to 50%, and raised the duplicate rate to 50%: every lost acknowledgment became a duplicate before the "
+          + "model saw anything.",
+      },
+      {
+        action: "Only once the order system keeps orders by ID",
+        path: ["Attempt, no result", "Not marked safe", "Interrupted: unknown"],
+        result: "One order, and the model is told",
+        why: "DurableSession sends an interrupted call again only if the app marked its tool safe to repeat when the "
+          + "call was saved and still does; any other call gets Interrupted: the external effect is unknown. The "
+          + "example’s unsafe recovery stops there, with effects=1; attempts=1. Once the order system keeps each order "
+          + "under its operation ID, as the example’s does, record_order can be marked safe, and the saved call goes "
+          + "again with the same ID: effects=1; attempts=2. In the study, with a key on every write and a guard that "
+          + "attached them, 99% of faulted episodes ended with the task done and each write taking effect exactly "
+          + "once.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);

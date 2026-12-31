@@ -1,4 +1,4 @@
-# Twenty-one decisions to test on the report assistant
+# Twenty-two decisions to test on the report assistant
 
 Use these cases alongside the [learning path](learning-path.md). Each starts
 with a published result and proposes a small test for Kim's report assistant.
@@ -456,3 +456,49 @@ empty export and returning the August export, each under a verifier that
 accepts any read that raised no error, then with the August export under
 `is_fresh`. Record for each version which steps were verified, whether compare
 ran on 12,100, and what the answer says about July to September spend.
+
+## 22. When may a restart repeat a write?
+
+[Where Does Exactly-Once Live?](https://arxiv.org/abs/2609.29095) is a preprint
+from September 24, 2026. It built Limbo: six simulated services whose writes
+follow production conventions, a few accepting an idempotency key and some
+with a read-back that lags or is missing. It injected twelve fault modes at
+the services' boundary, among them a timeout after the write took effect, a
+late commit, where a timed-out request lands after the agent has moved on, and
+redelivery, where the transport delivers a request twice. It graded 25,930
+episodes of nine models, in a minimal scaffold and in GitHub Copilot CLI,
+Hermes and Codex CLI, against a ledger of committed effects. Frontier models
+told to act exactly once almost never repeated a write whose acknowledgment
+was lost (0.5%), because they verified before retrying; with the request still
+in flight or delivered twice, the same models duplicated in 56% and 74% of
+episodes. On four models, retrying timeouts, server errors and rate limits up
+to three times below the model, as common client defaults do, lowered
+exactly-once success, the task done with no effect committed more often than
+required, from 72% to 50%, and raised the duplicate rate to 50%. With keys on
+two of the eleven writes that must not repeat, as the services were built,
+even an oracle that saw requests in flight reached only 87%. Offered a key on
+every write, agents attached one in 98% of faulted episodes, and with a guard
+that attached keys itself, exactly-once success reached 99%. Of 432
+late-commit retries that reused the original key, none duplicated; the
+duplicates came from retries whose first attempt carried no key, and from 2 in
+which the agent made a new one, for example by appending -retry1. In 90% of
+the episodes that produced a duplicate, the agent reported the task as
+completed. The runs with a key on every write were added after the study was
+preregistered, and no process stopped in any episode: every fault fired at a
+service while the agent ran.
+
+In [Durable Execution](../examples/16_durable.py), a worker exits with
+`os._exit(17)` right after `record_order` writes order 41 and before its result
+is saved, and a new process opens the same journal. With `record_order` not
+named in `replay_safe`, the call is not sent again, and the model is told that
+the effect is unknown:
+`unsafe recovery: Interrupted; inspect the backend. effects=1; attempts=1`.
+Named, the saved call goes again with its operation ID, which the toy order
+system keeps once: `safe recovery: Recorded order #41. effects=1; attempts=2`.
+`DurableSession` repeats an attempt that has no result only for a tool named
+when its call was saved and still named now. Give the order system a second
+table that keeps every insert, with no ID, and stop the worker at the same
+point three ways: with `record_order` not named, named and writing to that
+table, and named and writing under its operation ID. Record for each version
+how many orders the system holds, the attempts the journal counts, and what
+the answer tells Kim.

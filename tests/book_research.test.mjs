@@ -696,3 +696,49 @@ test("the planning case quotes When Tools Fail, Agents Fabricate and the refusal
   assert.ok(works.why.includes(
     "A’s read raised no error, failed is_fresh, and the model’s run_step compare was refused"));
 });
+
+test("the durable case quotes Where Does Exactly-Once Live? and the recoveries the lesson's example prints", () => {
+  // arXiv 2609.29095v1, the introduction and section 6.5: exactly-once success over faulted episodes on four models
+  // (E2), 72% for vanilla agents in the native contract and 50% with transparent client-side retries (sdk-retry),
+  // which raised the duplicate rate to 50%; the introduction and section 6.2: 99% with keys on every write and the
+  // guard attaching them (E2k), the finding last; the abstract's 25,930 episodes of nine models on six services; the
+  // discussion's two of the eleven non-idempotent write paths that accept a key; the limitations' note that E2k was
+  // added after the preregistration.
+  const study = studyFor("durable");
+  assert.deepEqual(study.rows, [["The model decides", 72], ["Retried automatically", 50], ["Keys and a guard", 99]]);
+  assert.ok(study.finding.includes("25,930 episodes of nine models") && study.finding.includes("from 72% to 50%"));
+  assert.ok(study.finding.includes("a guard that attached them, 99% did"));
+  assert.ok(study.limit.includes("no process stopped") && study.limit.includes("two of the eleven writes"));
+  assert.ok(study.choices[0].why.includes("from 72% to 50%, and raised the duplicate rate to 50%"));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "durable")),
+    /\n- The model decides · 72%\n- Retried automatically · 50%\n- Keys and a guard · 99%\n/);
+  // The working choice rests on the journal's rule: an attempt with no saved result runs again only for a tool named
+  // safe to repeat when its call was saved and still named now, and any other call gets Interrupted. The call that
+  // runs again is the saved one, its operation ID included, and the example's order system keeps one order per ID.
+  const durable = read("agent/ext/long_running/durable.py");
+  assert.ok(durable.includes("elif attempts and not (safe and journaled == name and name in self.replay_safe):"));
+  assert.ok(durable.includes(
+    'reason = "Interrupted", "an earlier attempt has no saved result; the external effect is unknown; inspect it"'));
+  const example = read("examples/16_durable.py");
+  assert.ok(example.includes("backend.execute('INSERT OR IGNORE INTO effects VALUES (?)', (operation_id,))"));
+  assert.ok(example.includes("replay_safe=['record_order'] if policy == 'safe' else []"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("Not marked safe") && works.why.includes("a guard that attached them, 99% of"));
+  assert.match(read("docs/research-cases.md"),
+    /## 22\. When may a restart repeat a write\?[\s\S]*\n`unsafe recovery: Interrupted; inspect the backend\./);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.16_durable"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // A worker stops right after its write lands. Not marked safe, the call is not sent again and the model is told the
+  // effect is unknown; marked safe, the saved call goes again and the order system still holds one order.
+  assert.match(printed, /^unsafe recovery: Interrupted; inspect the backend\. effects=1; attempts=1\n/);
+  assert.match(printed, /\nsafe recovery: Recorded order #41\. effects=1; attempts=2\n/);
+  assert.ok(study.question.includes("does not yet keep orders by operation ID"));
+  assert.ok(works.why.includes("stops there, with effects=1; attempts=1")
+    && works.why.includes("with the same ID: effects=1; attempts=2"));
+});

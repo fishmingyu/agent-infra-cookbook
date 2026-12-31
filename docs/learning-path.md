@@ -46,11 +46,11 @@ at Scale shows its checkpoint after its last lesson. Orchestration has four deep
 
 ## Start with a research question
 
-[Twenty-one cases from June to December 2026](research-cases.md) connect published results to decisions
+[Twenty-two cases from June to December 2026](research-cases.md) connect published results to decisions
 in Tool Search, Agent Swarm, Tracing, Context Compaction, Retrieval, Evaluation, Programmatic Tools,
 “Edit, Test, Fix”, Optimize the Prompt, Skills From Experience, Evolve a Program, An Agent That Edits Itself,
 Prompt Caching, Prompt Injection, Approval, Durable Approvals, Subagents, Saved Facts, Model Context Protocol,
-Skills and Plans & Verification.
+Skills, Plans & Verification and Durable Execution.
 Choose a question under a stage on the learning path or search for “research cases”. Compare two possible actions,
 check the evidence and follow the lesson link to see the mechanism. You can return to your previous lesson.
 At the end of each stage, **Compare a worked answer** reveals one design and a record to inspect.
