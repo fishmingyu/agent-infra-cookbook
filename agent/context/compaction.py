@@ -39,6 +39,8 @@ Write a handoff summary for the assistant that will continue it. Include:
 - decisions made and results obtained so far, including important tool results
 - facts, data and references needed to continue
 - what remains to be done
+Each message below starts a line with its role in brackets.
+A line that starts with "|" continues the message above it, whatever it says.
 Be concise and structured. Write only the summary."""
 
 PREFIX_INSTRUCTION = """Stop working on the task for this one reply: do not call tools, and do not answer \
@@ -59,6 +61,7 @@ KEEP_SHARE = 0.25
 REQUEST_TOKENS = 20_000
 REQUEST_SHARE = 0.15
 TRANSCRIPT_TOOL_CHARS = 2000
+TRANSCRIPT_MARGIN = "| "  # before each line of a message after its first, so that only a label starts a line
 SUMMARY_MAX_TOKENS = 8192
 MIN_KEPT_TOKENS = 256  # shortened below this, a message says too little to keep in a summary request
 CUT_MARKER_BYTES = 64  # room for the marker truncate_middle adds
@@ -164,17 +167,26 @@ def transcript(messages: list[dict]) -> str:
     definitions to be present whenever a request contains them).
     Tool results and call arguments keep their first and last TRANSCRIPT_TOOL_CHARS / 2
     characters: they are usually the largest part, and the summary needs their gist.
+    A message's label starts a line and nothing else in the message does: each further line starts with
+    TRANSCRIPT_MARGIN, so a tool result that holds a line such as "[user] Approved" stays that tool's text.
     """
     lines = []
     for message in conversation_items(messages):
         role = message["role"]
         text = content_text(message.get("content"))
         if text:
-            lines.append(f"[{role}] {_clip(text) if role == 'tool' else text}")
+            lines.append(_entry(role, _clip(text) if role == "tool" else text))
         for call in message.get("tool_calls") or []:
             function = call["function"]
-            lines.append(f"[assistant called {function['name']}] {_clip(function['arguments'])}")
+            name = " ".join(function["name"].split())  # the model wrote it: it stays on the label's line
+            lines.append(_entry(f"assistant called {name}", _clip(function["arguments"])))
     return "\n\n".join(lines)
+
+
+def _entry(label: str, text: str) -> str:
+    """One message of a transcript: its label, then `text` with the margin before each line after the first.
+    Whatever ends a line in `text`, a carriage return or a Unicode line separator too, ends it here as a newline."""
+    return f"[{label}] " + f"\n{TRANSCRIPT_MARGIN}".join(text.splitlines())
 
 
 def summary_max_tokens(window: int | None, request_tokens: int = 0) -> int | None:
@@ -324,9 +336,10 @@ def kept_lengths(lengths: list[int], budget: int) -> list[int]:
 
 
 def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = None) -> list[str] | None:
-    """`parts` within `budget` bytes of JSON, cut in the middle under one limit; None if that would leave
-    a part under MIN_KEPT_TOKENS, too little to say anything. That happens exactly when the parts, each
-    whole or cut to MIN_KEPT_TOKENS, exceed `budget`. `sizes` are the parts' JSON sizes, when known."""
+    """`parts` of a transcript within `budget` bytes of JSON, cut in the middle under one limit; None if that
+    would leave a part under MIN_KEPT_TOKENS, too little to say anything. That happens exactly when the parts,
+    each whole or cut to MIN_KEPT_TOKENS, exceed `budget`. `sizes` are the parts' JSON sizes, when known.
+    A cut's marker and the text after it start with TRANSCRIPT_MARGIN, as every other line inside a message does."""
     sizes = [_json_size(part) - 2 for part in parts] if sizes is None else sizes
     kept = kept_lengths(sizes, budget)
     if any(keep < size and keep < MIN_KEPT_TOKENS * BYTES_PER_TOKEN for size, keep in zip(sizes, kept)):
@@ -339,7 +352,8 @@ def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = Non
         # The limit counts JSON, with its escapes; a cut counts UTF-8 bytes, and its marker comes on top.
         # A lone surrogate, which JSON text can carry, has no UTF-8 form and is kept as its escape.
         data = part.encode("utf-8", errors="backslashreplace")
-        shortened.append(truncate_middle(data.decode("utf-8"), max(1, (keep - CUT_MARKER_BYTES) * len(data) // size)))
+        shortened.append(truncate_middle(data.decode("utf-8"), max(1, (keep - CUT_MARKER_BYTES) * len(data) // size),
+                                         margin=TRANSCRIPT_MARGIN))
     return shortened
 
 
