@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
-import { flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally, flowTimeline, hasFlow, tallyName } from "../book/learn/flow.mjs";
+import { flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally, flowTimeline, hasFlow, SEEN_SHARE,
+  tallyName, VALUE_SHOWN } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { carryStop, flowRows, giveWay, hastenPlan, nameOut, passOver, UNSEEN, wayShare } from "../book/learn/flow-motion.mjs";
 import {
@@ -767,6 +768,13 @@ test("a film's sentence opens with a capital or a name from the code, marks ever
         const bare = caption.replace(/`[^`]*`/g, "");
         assert.doesNotMatch(bare, /\w+\(\)|\b\w+_\w+\b|\b\w+\.(?:py|md|json|csv|txt|sh|db|toml|yaml)\b|[<>]=?|==|\b[a-z]+ [-+*\/=] [a-z]+\b/,
           `${id}: ${caption}`);
+        // Nor a name in camelCase or in capitals, as `statusUpdate`, `ValueError`, `WORKING` or a task's `T3`: only a
+        // product or a word spelled so, and an abbreviation or a unit, stand bare.
+        for (const [word] of bare.matchAll(/\b(?:[a-z]+[A-Z]|[A-Z][a-z]+[A-Z])\w*/g))
+          assert.ok(["gVisor", "microVM"].includes(word), `${id}: ${word} in ${caption}`);
+        for (const [word] of bare.matchAll(/\b[A-Z][A-Z0-9]+\b/g))
+          assert.ok(["API", "AWS", "EUR", "HTTP", "JSON", "MB", "MCP", "OK", "Q3"].includes(word),
+            `${id}: ${word} in ${caption}`);
       }
     });
   }
@@ -1253,6 +1261,10 @@ test("a tall film's held foot says the numbers that change again, by short names
   const walkthrough = read("tools-walkthrough.css");
   assert.match(walkthrough, /\.flow-tally \{ display: none; \}\n\.flow\.is-tall \.flow-tally \{\n {2}display: grid;/);
   assert.ok(walkthrough.includes(".flow.is-tally-shown .flow-tally > p[data-flow-tally] { visibility: visible; }"));
+  // A tile says its value itself while 90% of its value line shows in the room; the tally says it only once it does
+  // not.
+  assert.equal(VALUE_SHOWN, 0.9);
+  assert.match(read("flow.mjs"), /const \{ top, bottom \} = \(tile\.querySelector\("\.flow-metric-values"\) \?\? tile\)\.getBoundingClientRect\(\);\n {8}return Math\.max\(0, Math\.min\(bottom, high\) - Math\.max\(top, low\)\) < VALUE_SHOWN \* \(bottom - top\);/);
   assert.ok(walkthrough.includes(".flow-tally b.is-changed { color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }"));
 });
 
@@ -1260,9 +1272,19 @@ test("on a phone a film's held foot carries a line for its hung track: the share
   const markup = flowMarkup("compaction");
   const stages = flowStages("compaction").length;
   const ticks = Array.from({ length: stages - 1 }, (_, i) => `<b style="left:${Math.round((i + 1) / stages * 1000) / 10}%"></b>`);
-  assert.ok(markup.includes(`<div class="figure-foot"><div class="flow-progress" aria-hidden="true">${ticks.join("")}<i></i></div>`));
+  // Each stage's share of the line is a button to its start, for the pointer alone, out of the tab order: the track's
+  // own stage buttons stay the ones a keyboard and a screen reader use.
+  const share = part => `${Math.round(part / stages * 1000) / 10}%`;
+  const goes = Array.from({ length: stages }, (_, i) =>
+    `<button type="button" tabindex="-1" data-progress-stage="${i}" style="left:${share(i)};width:${share(1)}"></button>`);
+  const line = `<div class="flow-progress" aria-hidden="true">${ticks.join("")}<i></i>${goes.join("")}</div>`;
+  assert.ok(markup.includes(`<div class="figure-foot">${line}`));
+  assert.match(read("flow.mjs"), /if \(button\.hasAttribute\("data-progress-stage"\)\) \{\n {6}const to = Number\(button\.dataset\.progressStage\);\n {6}return timeline \? seek\(offsets\[to\]\) : enter\(to\);/);
   const walkthrough = read("tools-walkthrough.css");
-  assert.match(walkthrough, /@media \(max-width: 600px\) \{\n {2}\.flow\.is-tall > \.figure-foot > \.flow-progress \{\n {4}display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px;/);
+  assert.match(walkthrough, /@media \(max-width: 600px\) \{\n {2}\.flow\.is-tall > \.figure-foot > \.flow-progress \{\n {4}display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px;\n {4}background: var\(--line-strong\);/);
+  // A tick stands at 3:1 or more, and a stage's button is 44px tall.
+  assert.match(walkthrough, /\.flow-progress > b \{\n {2}position: absolute; top: -2px; z-index: 1; width: 2px; height: 7px; margin-left: -1px; background: var\(--muted\);/);
+  assert.match(walkthrough, /\.flow-progress > button \{\n {2}position: absolute; top: -16px; z-index: 2; height: 44px;/);
   assert.ok(walkthrough.includes(".flow-progress > i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }"));
   assert.match(read("flow.mjs"), /if \(progress\) progress\.style\.width = `\$\{input\.value \/ input\.max \* 100\}%`;/);
 });
@@ -1285,6 +1307,10 @@ test("a frame whose lines first draw where the page does not show them plays the
   // A frame that already plays within that time is left as it is.
   assert.equal(hastenPlan(plan, 300), plan);
   assert.match(read("flow.mjs"), /const final = deferPlan\(rows\.hasten \? hastenPlan\(own, rows\.hasten\) : own, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
+  // A line counts as watched only where the room shows a quarter of it or more, so one whose end alone crosses into
+  // the room does not hold the frame at its own pace.
+  assert.equal(SEEN_SHARE, 0.25);
+  assert.match(read("flow.mjs"), /return shown\(Math\.min\(\.\.\.ys\), Math\.max\(\.\.\.ys\)\) >= SEEN_SHARE;/);
 });
 
 test("a film whose panels would wait empty stands the rows it shows later there as outlines, a message by its role", () => {
@@ -1308,7 +1334,7 @@ test("a film whose panels would wait empty stands the rows it shows later there 
   assert.match(css, /\.flow-coming \.flow-line \{ background: none; outline: 1px dashed var\(--line-strong\); outline-offset: -1px; \}/);
   // Every part of the row hides but its role chips, so a row of two results, each its own chip, shows both.
   assert.match(css, /\.flow-coming \.flow-line > \* \{ visibility: hidden; \}/);
-  assert.match(css, /\.flow-coming \.player-chip \{ visibility: visible; opacity: 0\.5; \}/);
+  assert.match(css, /\.flow-coming \.player-chip \{ visibility: visible; opacity: var\(--faded\); \}/);
   assert.match(flow, /if \(ghosts\.size\) el\.querySelector\("\[data-thing\]"\)\.before\(\.\.\.ghosts\.values\(\)\);/);
   assert.match(flow, /motion\.animate\(node, \[\{ opacity: 1 \}, \{ opacity: 0 \}\], MOTION\.fade, \{ delay: item\.moment \?\? item\.land \?\? 0 \}\);/);
 });

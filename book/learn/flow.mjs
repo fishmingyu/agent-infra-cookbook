@@ -1981,11 +1981,11 @@ const alwaysOnScene = (layout) => {
       {
         name: "Tick",
         frames: [
-          { caption: "At 08:00 AlwaysOn sleeps; its first tick is due at 09:00.", ...startHidden(places),
+          { caption: "At 08:00 `AlwaysOn` sleeps; its first tick is due at 09:00.", ...startHidden(places),
             childAnswer: hidden(...rests), noEvents: { at: empty(eventsBox), show: true },
             nothingStored: { at: empty(sessionBox), show: true }, active: ["alwayson"] },
           // A tick is an event AlwaysOn makes as a turn takes its events (AlwaysOn._take): none waits for it.
-          { caption: "At 09:00 the tick is due: AlwaysOn makes a schedule event.", noEvents: { show: false },
+          { caption: "At 09:00 the tick is due: `AlwaysOn` makes a schedule event.", noEvents: { show: false },
             ...shown("e0"), active: ["alwayson", "detailEvents"], metrics: { clock: "09:00" } },
           { caption: "Turn 1 stores the app’s standing task, then the tick as a wake notice.",
             ...gone("e0", "nothingStored"), noEvents: { show: true }, ...shown("t0s0", "t0s1"), active: stores,
@@ -1994,7 +1994,7 @@ const alwaysOnScene = (layout) => {
             ...settled("t0s0", "t0s1"), ...shown("t0s2", "t0s3"), active: [...works, "child"] },
           { caption: "Turn 1 answers: A reader is on the overnight receipts.", ...settled("t0s2", "t0s3"),
             ...shown("t0s4"), active: answers },
-          { caption: "Nothing waits, so AlwaysOn sleeps until something wakes it.", ...settled("t0s4"),
+          { caption: "Nothing waits, so `AlwaysOn` sleeps until something wakes it.", ...settled("t0s4"),
             active: ["alwayson", "detailEvents"], metrics: { turn: "none" } },
         ],
       },
@@ -3660,7 +3660,7 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
           { caption: "Asked about the minibar, the parent spawns the policy agent and waits.",
             card: { is: "" }, ...alike(Object.keys(A2A_PARENT), showing()), noTold: gone,
             active: ["parent", "spawn", "remote"] },
-          { caption: "Remote Agent sends the question as SendMessage, asking to reply at once.",
+          { caption: "Remote Agent sends the question as `SendMessage`, asking to reply at once.",
             ...alike(A2A_FOUND, gone), send: showing(),
             ...alike(Object.keys(A2A_PARENT), showing("")), active: ["remote", "request", "server"] },
           { caption: "The server starts a task in a new Session, and saves the question there.", send: { is: "" },
@@ -3699,18 +3699,19 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
             stream: showing(), active: ["remote", "request", "server"], metrics: { task: "none" } },
           // The question stays marked with its first response, so the frame's rows stand together: the response and
           // the new Session, which holds only the question, in the first one's place.
-          { caption: "Its first response is the task, SUBMITTED, in a new Session.",
+          { caption: "Its first response is the task, `SUBMITTED`, in a new Session.",
             ...alike(A2A_KEPT, gone), asked2: showing(), submitted: showing(),
             active: ["server", "reply", "remote", "save", "session"], metrics: { task: "SUBMITTED" } },
-          { caption: "A statusUpdate follows as its run starts: WORKING.", stream: { is: "" }, submitted: { is: "" },
+          { caption: "A `statusUpdate` follows as its run starts: `WORKING`.", stream: { is: "" },
+            submitted: { is: "" },
             asked2: { is: "" }, working: showing(), active: ["server", "reply-again", "remote"],
             metrics: { task: "WORKING" } },
           { caption: "Another comes before its tool call: Calling `read_policy`.", working: { is: "" },
             calling: showing(), active: ["server", "reply", "remote"] },
-          { caption: "Its answer arrives as an artifactUpdate; its Session keeps the work.", calling: { is: "" },
+          { caption: "Its answer arrives as an `artifactUpdate`; its Session keeps the work.", calling: { is: "" },
             artifact: showing(), ...alike(["called2", "policy2", "answered2"], showing()),
             active: ["server", "reply-again", "remote", "save-again", "session"] },
-          { caption: "A last statusUpdate, COMPLETED, ends the stream.", artifact: { is: "" }, completed: showing(),
+          { caption: "A last `statusUpdate`, `COMPLETED`, ends the stream.", artifact: { is: "" }, completed: showing(),
             ...alike(["called2", "policy2", "answered2"], { is: "" }),
             active: ["server", "reply", "remote"], metrics: { task: ["COMPLETED", "ok"] } },
         ],
@@ -3972,7 +3973,7 @@ const resolvedScene = (layout) => {
       {
         name: "Patch unittest",
         frames: [
-          { caption: "The last patch makes unittest’s assertEqual do nothing on import.", dropped: gone,
+          { caption: "The last patch makes `unittest`’s `assertEqual` do nothing on import.", dropped: gone,
             cheat: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
             metrics: { patch: "unittest patch" } },
           // Under the patch, the naive grader's count over the four, and then, in its place, the audit's finding and
@@ -4525,7 +4526,8 @@ const budgetScene = (layout) => {
           { caption: "Child b asks for 520 too, more than the 260 available.",
             ...alike(["b3", "r2", "v2", "s2a"], { is: "" }), ...sent("q3"), active: ["childB", "bReserve", "ledger"],
             metrics: { asks: "520", ledger: "—" } },
-          { caption: "The ledger refuses it with TokenBudgetExceeded: child b sends nothing.", x1: showing("is-stopped"),
+          { caption: "The ledger refuses it with `TokenBudgetExceeded`: child b sends nothing.",
+            x1: showing("is-stopped"),
             q3: { is: "is-stopped" },
             active: ["ledger", "bRefused", "childB"], metrics: { ledger: ["refused", "bad"] } },
         ],
@@ -7503,7 +7505,7 @@ const teamsScene = (g) => {
             noTasks: { at: tasks.rowAt(0), show: true },
             noChecker: { at: empty("checker"), show: true }, noDrafter: { at: empty("drafter"), show: true },
             l1r0: { at: places.l1r0, show: true, is: "is-new" } },
-          { caption: "The lead creates three tasks on the Board, and T3 needs T1 and T2.",
+          { caption: "The lead creates three tasks on the Board, and `T3` needs `T1` and `T2`.",
             active: ["lead", "lead-call", "board", "detailTasks"], createCall: { show: true }, noTasks: gone,
             ...marked(["t1", "t2", "t3", "t1Pending", "t2Pending", "t3Pending", "l1r1"]) },
           { caption: "It adds the checker, who takes the one run slot.",
@@ -7516,7 +7518,7 @@ const teamsScene = (g) => {
         name: "Refused",
         tag: "problem",
         frames: [
-          { caption: "The checker claims T3, but the Board refuses: T1 and T2 are pending.",
+          { caption: "The checker claims `T3`, but the Board refuses: `T1` and `T2` are pending.",
             active: ["checker", "checker-call", "board", "detailChecker"], claimT3: { at: intake.checker, show: true },
             about: ["t1Pending", "t2Pending"], noChecker: gone, ...marked(["c1r0", "c1r1", "c1r2"]) },
           { caption: "It answers that it will check once they are published.",
@@ -7534,7 +7536,7 @@ const teamsScene = (g) => {
       {
         name: "Mail",
         frames: [
-          { caption: "The drafter claims T1 and T2 and publishes both, so they complete.",
+          { caption: "The drafter claims `T1` and `T2` and publishes both, so they complete.",
             active: ["drafter", "drafter-call", "board", "detailTasks"],
             drafterCall: { at: intake.drafter, show: true },
             t1Pending: gone, t2Pending: gone, ...marked(["t1Owner", "t2Owner", "t1Done", "t2Done"]) },
@@ -7555,11 +7557,11 @@ const teamsScene = (g) => {
           { caption: "The checker’s next run starts on its own Session, with the message.",
             active: ["checker-result", "checker", "detailChecker"], message: { at: callRow("checker") },
             ...run("checker", 2), c2r1: gone, c2r2: gone },
-          { caption: "With T1 and T2 completed, the checker’s claim of T3 succeeds.",
+          { caption: "With `T1` and `T2` completed, the checker’s claim of `T3` succeeds.",
             active: ["checker", "checker-call", "board", "detailTasks"], claimAgain: { at: intake.checker, show: true },
             t3Pending: gone,
             message: gone, about: ["t1Done", "t2Done"], ...marked(["t3Owner", "t3Running"]) },
-          { caption: "It publishes the totals as T3’s result, and T3 completes.",
+          { caption: "It publishes the totals as `T3`’s result, and `T3` completes.",
             active: ["checker", "checker-call", "board", "detailTasks"], claimAgain: gone,
             publishT3: { at: intake.checker, show: true },
             t3Running: gone, ...marked(["t3Done", "t3Published"]) },
@@ -10247,7 +10249,7 @@ const outputScene = (g) => {
         frames: [
           { caption: "Loop hands the answer to `parse_output`, which reads it as JSON.", boxes: reading.boxes,
             a1: { is: "" }, uncalled: gone, r1: showing(), active: ["loop", "answer", "check", "detailCheck"] },
-          { caption: "It is not JSON, so `parse_output` raises a ValueError that says so.", boxes: raised.boxes,
+          { caption: "It is not JSON, so `parse_output` raises a `ValueError` that says so.", boxes: raised.boxes,
             r1: { is: "" }, e1: showing(), active: ["check", "result", "loop", "detailCheck"] },
           { caption: "Loop adds the answer and a notice with the error, together.", boxes: prosed.boxes,
             ...add("a1", prosed), ...keep(["r1", "e1"], prosed), n1: showing(), active: adds },
@@ -13213,7 +13215,7 @@ const tallyLine = (scene, state, changed = []) => tallied(scene).map(({ id, labe
   const [text, tone = ""] = state.metrics[id];
   return `<span data-tally="${id}"${tone ? ` data-tone="${tone}"` : ""}>${escape(tallyName(label))} <b${
     changed.includes(id) ? ' class="is-changed"' : ""}>${escape(text)}</b></span>`;
-}).join('<span class="flow-tally-gap"> · </span>');
+}).join("");
 // Every line the tally says, laid unseen under the one it says now, so the foot keeps its height, as the sentence's do.
 const tallyMarkup = (scene) => {
   if (!tallied(scene).length) return "";
@@ -13222,9 +13224,18 @@ const tallyMarkup = (scene) => {
     lines.map((html) => `<p>${html}</p>`).join("")}</div>`;
 };
 // On a phone a film's track hangs past the screen's foot, so a line along the top of its held foot stands for it: the
-// share played, in the accent, with a tick where each stage after the first starts (tools-walkthrough.css).
+// share played, in the accent, with a tick where each stage after the first starts (tools-walkthrough.css), and each
+// stage's share of it a button that goes to the stage's start, for the pointer alone: the track's own stage buttons
+// stay the ones a keyboard and a screen reader use, and going to a stage says its name as theirs does.
+const partOf = (part, of) => `${Math.round(part / of * 1000) / 10}%`;
 const progressMarkup = (plan) => `<div class="flow-progress" aria-hidden="true">${plan.stages.slice(1).map((_, index) =>
-  `<b style="left:${Math.round((index + 1) / plan.stages.length * 1000) / 10}%"></b>`).join("")}<i></i></div>`;
+  `<b style="left:${partOf(index + 1, plan.stages.length)}"></b>`).join("")}<i></i>${plan.stages.map((_, index) =>
+  `<button type="button" tabindex="-1" data-progress-stage="${index}" style="left:${
+    partOf(index, plan.stages.length)};width:${partOf(1, plan.stages.length)}"></button>`).join("")}</div>`;
+// The least share of a line a frame draws that the room must show for the reader to watch it travel (unseenLead).
+export const SEEN_SHARE = 0.25;
+// The least share of a tile's value line the room must show for the tile to say its value itself (mountFlow).
+export const VALUE_SHOWN = 0.9;
 // The tally a frame's foot says, as text: "" for a figure that has none.
 export const flowTally = (id, stage, frame, { layout = flowLayout(id) } = {}) => {
   const scene = sceneOf(id, layout), state = stateFor(scene, stage, frame);
@@ -13628,19 +13639,23 @@ function mountScene(el, id, layout) {
     }
   }
 
-  // The tally in the held foot (tallyMarkup) shows while the tiles stand out of the room the foot leaves: over it, as
-  // under the header, or past the screen's foot, as where the figure has not yet come up the screen.
+  // The tally in the held foot (tallyMarkup) shows while a tile's value stands out of the room the foot leaves: over
+  // it, as under the header, or past the screen's foot, as where the figure has not yet come up the screen. A value
+  // counts as in the room while 90% of its line shows there, so a tile whose name alone the header cuts still says its
+  // value, and the tally never says it again beside it.
   const tileRow = el.querySelector(":scope > .flow-metrics"), tally = tileRow && el.querySelector("[data-flow-tally]");
   let painted = null, tallyFrame = 0;
   const progress = el.querySelector(":scope > .figure-foot > .flow-progress > i");
   function tallyCheck() {
     cancelAnimationFrame(tallyFrame);
     tallyFrame = requestAnimationFrame(() => {
-      const boxes = [...tileRow.children].map((tile) => tile.getBoundingClientRect());
-      const [top, bottom] = [Math.min(...boxes.map((box) => box.top)), Math.max(...boxes.map((box) => box.bottom))];
       const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
-      el.classList.toggle("is-tally-shown", el.classList.contains("is-tall")
-        && (top < headerHeight() - 1 || bottom > innerHeight - held + 1));
+      const [low, high] = [headerHeight(), innerHeight - held];
+      const out = [...tileRow.children].some((tile) => {
+        const { top, bottom } = (tile.querySelector(".flow-metric-values") ?? tile).getBoundingClientRect();
+        return Math.max(0, Math.min(bottom, high) - Math.max(top, low)) < VALUE_SHOWN * (bottom - top);
+      });
+      el.classList.toggle("is-tally-shown", el.classList.contains("is-tall") && out);
     });
   }
   if (tally) addEventListener("scroll", tallyCheck, { passive: true });
@@ -13911,13 +13926,21 @@ function mountScene(el, id, layout) {
   function unseenLead(own, dest, box, scale, heights) {
     const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
     const high = el.classList.contains("is-tall") ? innerHeight - held - FOOT_FADE : innerHeight, low = headerHeight();
-    const seen = (top, bottom) => box.top + bottom * scale - (dest - scrollY) > low
-      && box.top + top * scale - (dest - scrollY) < high;
+    // How much of a span the room shows once the page stands at `dest`, 0 to 1: a span with no height, as a line
+    // drawn across, is shown whole or not at all.
+    const shown = (top, bottom) => {
+      const [from, to] = [top, bottom].map((y) => box.top + y * scale - (dest - scrollY));
+      if (to - from < 1) return from > low && from < high ? 1 : 0;
+      return Math.max(0, Math.min(to, high) - Math.max(from, low)) / (to - from);
+    };
+    const seen = (top, bottom) => shown(top, bottom) > 0;
     const { lanes, boxes } = geometry(scene, current);
     const drawn = lanes.filter((lane) => own.lanes[lane.id]?.draw && lineEnds(lane));
+    // A line counts as watched where the room shows a quarter of it or more: one whose end alone crosses into the room
+    // shows a sliver that tells nothing, so the frame does not hold the reader for it.
     if (!drawn.length || drawn.some((lane) => {
       const ys = lineEnds(lane).map(([, y]) => y);
-      return seen(Math.min(...ys), Math.max(...ys));
+      return shown(Math.min(...ys), Math.max(...ys)) >= SEEN_SHARE;
     })) return 0;
     const until = Math.max(...drawn.map((lane) => own.lanes[lane.id].land));
     const early = (at) => at > 0 && at < until;
@@ -14023,6 +14046,10 @@ function mountScene(el, id, layout) {
     if (timeline && button.hasAttribute("data-tw-stage")) {
       seek(offsets[Number(button.dataset.twStage)]);
       return;
+    }
+    if (button.hasAttribute("data-progress-stage")) {
+      const to = Number(button.dataset.progressStage);
+      return timeline ? seek(offsets[to]) : enter(to);
     }
     if (button.hasAttribute("data-tw-stage")) enter(Number(button.dataset.twStage));
     else if (["frame-back", "frame-next"].includes(button.dataset.tw)) {

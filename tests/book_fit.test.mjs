@@ -91,7 +91,7 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   const foot = /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer>/;
   assert.match(lessonDiagramMarkup("handoffs"), new RegExp(`${foot.source}<\\/div>\\s*<\\/section>`));
   // A film's foot opens with the line that stands for its track on a phone, which takes no room (flow.mjs).
-  assert.match(flowMarkup("durable"), /<div class="figure-foot"><div class="flow-progress" aria-hidden="true">(?:<b style="left:[\d.]+%"><\/b>)*<i><\/i><\/div><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
+  assert.match(flowMarkup("durable"), /<div class="figure-foot"><div class="flow-progress" aria-hidden="true">(?:<b style="left:[\d.]+%"><\/b>)*<i><\/i>(?:<button [^>]+><\/button>)*<\/div><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
   // The controls keep their band and their own rules' weight inside the foot (`:where` adds none).
   assert.match(read("stage.css"), /:is\(\.walkthrough, :where\(:is\(\.walkthrough, \.so-figure\) > \.figure-foot\), \.player, \.so-figure\) > \.tw-controls \{ background: var\(--band\); \}/);
   // On a phone the held foot is the sentence and the transport's one row: the track and the stages' names under it
@@ -182,6 +182,11 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   // A figure that holds no foot comes into view all the same.
   assert.match(timeline, /if \(!foot\) return focusShows\(el\);/);
   assert.match(timeline, /const to = roomFor\(el, \[box\]\);/);
+  // A page's stop never leaves a tile or a part's name half under the header: it stops short of the name, or past it,
+  // where what it aims at still fits the room, else where it went.
+  assert.match(timeline, /const NAMED = ":scope > \.flow-metrics > \.flow-metric, \.flow-part :is\(\.flow-name, \.flow-label, \.flow-store-label\)";/);
+  assert.match(timeline, /if \(fits\(short\)\) return short;\n {4}if \(fits\(past\)\) return past;/);
+  assert.match(timeline, /const to = clearOfHeader\(el, Math\.max\(0, Math\.min\(most, from \+ by\)\), \{/);
   assert.match(timeline, /const held = raised \? raised\.offsetHeight : parseFloat/);
   // A stop taller than that room, as Saved Facts' stage at 360, lets the foot go while it has the focus, so its ring
   // stands whole on the screen; the foot holds again as the focus moves on (R8 context nit).

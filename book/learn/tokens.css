@@ -136,6 +136,9 @@
   /* Motion: the tokens of figure-motion.mjs, for what a figure's stylesheet moves itself. A thing fades in or out in
      place, a measure grows and a seek settles over `grow`, and a transfer travels. */
   --motion-fade: 200ms;
+  /* A thing a figure fades, as a tool never sent, a part a stage does without or a row still to come: at 75% each
+     word in it keeps 3:1 or more against its ground in either theme, so it reads as set aside and stays legible. */
+  --faded: 0.75;
   --motion-grow: 480ms;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-travel: 560ms;

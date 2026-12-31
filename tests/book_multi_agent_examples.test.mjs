@@ -181,7 +181,7 @@ test("the Agent Teams figure plays examples/53_agent_team.py in its order, one r
     const [, travel, meals, sum] = printed.match(/^published totals: Travel (\d+) \+ meals (\d+) = (\d+)$/m);
     const all = teamFrames();
     // T3 publishes the totals, and the checker's answer, which the Session shows, gives their sum.
-    assert.ok(all.some(({ caption }) => caption === "It publishes the totals as T3’s result, and T3 completes."));
+    assert.ok(all.some(({ caption }) => caption === "It publishes the totals as `T3`’s result, and `T3` completes."));
     assert.equal(Number(travel) + Number(meals), Number(sum));
     // What it publishes stands under T3, its name and its content as the example prints them, marked as it comes.
     const [name, content] = TEAM_PUBLISHED;
@@ -255,8 +255,8 @@ test("the Agent Teams figure plays examples/53_agent_team.py in its order, one r
     const team = readFileSync(new URL("agent/ext/agents/team.py", root), "utf8");
     for (const status of ["waiting", "idle", "stopped"]) assert.match(team, new RegExp(`status = "${status}"`));
     assert.ok(["checkerStopped", "drafterStopped"].every((key) => all.at(-1).things[key].show));
-    // One sentence a frame, at most 72 characters, and the frames are the same on a phone.
-    for (const { caption } of all) assert.ok(caption.length <= 72 && !/[.!?] [A-Z]/.test(caption), caption);
+    // One sentence a frame, at most 72 characters of the words a reader sees, and the frames are the same on a phone.
+    for (const { caption } of all) assert.ok(plain(caption).length <= 72 && !/[.!?] [A-Z]/.test(caption), caption);
     assert.deepEqual(teamFrames("phone").map(({ caption }) => caption), all.map(({ caption }) => caption));
   });
 const said = html => [...html.matchAll(/<span class="flow-said-lines[^"]*">((?:<span>[^<]*<\/span>)*)<\/span>/g)]

@@ -77,7 +77,7 @@
 .flow-part.is-side { justify-items: start; padding-left: 16px; }
 /* A part a stage does without, and the lines to it. What changes on the stage moves with flow-motion.mjs, which fades
    it at the moment it changes. */
-.flow-part.is-off { border-style: dashed; opacity: 0.45; }
+.flow-part.is-off { border-style: dashed; opacity: var(--faded); }
 .flow-lines path.is-off { opacity: 0.3; }
 .flow-gate.is-off { opacity: 0.35; }
 /* A part that holds others, such as a process: an outline with its name in the corner. A stage that draws it
@@ -158,17 +158,24 @@
   visibility: hidden;
 }
 /* On a phone a film's track hangs past the screen's foot (`--foot-hung`), so a 3px line along the top of its held foot
-   stands for it, taking no room: the share of the film played in the accent over `line`, and where each stage after
-   the first starts a 2px gap of the foot's ground, as the track's own marks part its stages. */
+   stands for it, taking no room: the share of the film played in the accent over `line-strong`, and where each stage
+   after the first starts a 2px by 7px tick in `muted`, 3:1 or more in either theme, as the track's own marks part its
+   stages. A tap goes to the stage under it: each stage's share is a button 44px tall, from the faded edge over the
+   stage into the foot (flow.mjs `progressMarkup`). */
 .flow-progress { display: none; }
 @media (max-width: 600px) {
   .flow.is-tall > .figure-foot > .flow-progress {
-    display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px; background: var(--line);
+    display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px;
+    background: var(--line-strong);
   }
 }
 .flow-progress > i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
 .flow-progress > b {
-  position: absolute; top: 0; bottom: 0; z-index: 1; width: 2px; margin-left: -1px; background: var(--surface);
+  position: absolute; top: -2px; z-index: 1; width: 2px; height: 7px; margin-left: -1px; background: var(--muted);
+}
+.flow-progress > button {
+  position: absolute; top: -16px; z-index: 2; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 /* The step's sentence is the figure's voice, what it says the step did: it reads as running text does, and a rule in the
    accent at its left marks it as the line to read, so it never passes for a label under the stage. */
@@ -224,7 +231,7 @@
 .is-landed .flow-line .flow-mark { color: var(--ok); }
 /* A session's id, standing at the last message the session holds; and a message no session points past. */
 .flow-pill.is-pointer { border-color: var(--accent); background: var(--surface); color: var(--accent-ink); }
-.flow-thing.is-shown.is-faint { opacity: 0.4; }
+.flow-thing.is-shown.is-faint { opacity: var(--faded); }
 /* A row a call names before it is a record, as the items run_swarm is about to take, stands faint by its name alone:
    the state its record will say is not said yet. */
 .flow-thing.is-named .flow-face .flow-said-lines { visibility: hidden; }
@@ -260,13 +267,19 @@
 }
 /* A tall figure's tally (flow.mjs `tallyMarkup`) says its numbers again over the sentence, in line with its words,
    while the page has left their tiles: a name in `muted` and its value in `mono` `ink`, a value the step changed in
-   the accent's ink on a ring of the accent, as the step's own marks are. Every line it says is laid unseen in one
-   cell, so the foot keeps its height, and it is drawn only where the foot is held. */
+   the accent's ink on a ring of the accent, as the step's own marks are. Its pairs stand 14px apart and wrap whole, so
+   no mark between them ends a line, and on a phone it stands 6px under the progress line, so a ring never touches it.
+   Every line it says is laid unseen in one cell, so the foot keeps its height, and it is drawn only where the foot is
+   held. */
 .flow-tally { display: none; }
 .flow.is-tall .flow-tally {
   display: grid; padding-left: 15px; color: var(--muted); font: 400 var(--text-xs) / 1.6 var(--sans);
 }
-.flow-tally > p { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+.flow-tally > p {
+  display: flex; flex-wrap: wrap; align-content: start; column-gap: 14px; grid-area: 1 / 1; margin: 0;
+  visibility: hidden;
+}
+@media (max-width: 600px) { .flow.is-tall .flow-tally { padding-top: 6px; } }
 .flow.is-tally-shown .flow-tally > p[data-flow-tally] { visibility: visible; }
 .flow-tally [data-tally] { white-space: nowrap; }
 .flow-tally b {
@@ -425,7 +438,8 @@
 }
 .flow-thing.is-shown { opacity: 1; }
 /* A row a film shows later stands faint where it will land, by its role alone, so a panel never waits empty for it
-   (flow.mjs `comingRows`): its outline dashed, its role faint, its words not yet said. It fades as the row comes in. */
+   (flow.mjs `comingRows`): its outline dashed, its role `--faded`, its words not yet said. It fades as the row comes
+   in. */
 .flow-coming {
   position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
   transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
@@ -433,7 +447,7 @@
 .flow-coming.is-on { opacity: 1; }
 .flow-coming .flow-line { background: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; }
 .flow-coming .flow-line > * { visibility: hidden; }
-.flow-coming .player-chip { visibility: visible; opacity: 0.5; }
+.flow-coming .player-chip { visibility: visible; opacity: var(--faded); }
 /* A row of a panel that shares its place with another (flow.mjs `shares`) is hidden with its panel. */
 .flow-thing.is-gone, .flow-thing.is-shown.is-gone { opacity: 0; }
 .flow-card {
@@ -692,7 +706,7 @@
 .flow-tag > .when-live { display: inline; }
 .is-replaced .flow-tag > .when-live, .is-expired .flow-tag > .when-live { display: none; }
 .flow-thing.is-shown.is-replaced .flow-line > span:not(.flow-tag),
-.flow-thing.is-shown.is-expired .flow-line > span:not(.flow-tag) { opacity: 0.45; }
+.flow-thing.is-shown.is-expired .flow-line > span:not(.flow-tag) { opacity: var(--faded); }
 .is-expired .flow-tag { color: var(--danger); }
 /* A row that names what it is and, in smaller type, which of its kind. */
 .flow-rowname { display: grid; gap: 2px; }
@@ -2030,7 +2044,7 @@
 .flow-line.is-basic .flow-tag { line-height: 20px; }
 .flow-thing.is-new .flow-line.is-basic.has-added { background: transparent; }
 .flow-thing.is-new .flow-line.is-basic .is-added { background: var(--ok-pale); }
-.flow-line.is-basic.is-left > :not(.flow-tag) { opacity: 0.45; }
+.flow-line.is-basic.is-left > :not(.flow-tag) { opacity: var(--faded); }
 .flow-line.is-basic.is-left .flow-tag { color: var(--danger); }
 .flow-thing.is-new .flow-line.is-basic.is-left { background: var(--danger-pale); }
 /* Branches' messages that a rewind leaves on no session's line are still stored, nothing lost: gray, not the danger

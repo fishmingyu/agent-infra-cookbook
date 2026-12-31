@@ -30,10 +30,10 @@ const VIEWS = {
     lines: `M67 ${MID}H237${HEAD}` },
 };
 // At rest each chip stands on its line where it shows what the diagram does: the task and the message halfway, the
-// list on the fork with its two tasks on the branches' corners, a little short of them so they clear the arrows, and
-// the table on the join.
-const REST = { "spawn_agent travel": [152, MID], "run_swarm list": [FORK, MID], "run_swarm travel": [FORK - 5, UP],
-  "run_swarm meals": [FORK - 5, DOWN], "run_swarm table": [209, MID], "send_message #42": [152, MID] };
+// list on the fork with its two tasks on the branches' corners, a little short of them so their edges stand 4px off the
+// arrowheads' strokes, and the table on the join, as far off the Table's.
+const REST = { "spawn_agent travel": [152, MID], "run_swarm list": [FORK, MID], "run_swarm travel": [FORK - 10, UP],
+  "run_swarm meals": [FORK - 10, DOWN], "run_swarm table": [206, MID], "send_message #42": [152, MID] };
 
 // A chip is seen only where its word stands clear of the boxes, so no box ever cuts it: it opens beside the box it
 // leaves and lands beside the box it reaches, CLEAR off their edges, and fades as it lands while that box lights. Where
@@ -350,17 +350,35 @@ export function swarmRoutesMarkup({ title, text, baseline, routes, note }) {
 // a bar after another, its value showing as it lands; each model's line runs from alone to the swarm, and the swarm's
 // mark and the points added show as it arrives. Each bar and each line names its values for a screen reader.
 const signed = value => `+${value.toFixed(1)}%`;
+// The column of each run's dot in the strip beside its bar: the first in which it stands at least RUN_APART px from
+// every dot already there on the shortest plot, RUN_ROOM px tall (lesson-resources.css), so no dot covers another and
+// runs of one value both show; runs far apart share the first column.
+export const RUN_ROOM = 140, RUN_APART = 9;
+export function runColumns(runs, scale) {
+  const columns = [];
+  runs.forEach((run, i) => {
+    const near = column => runs.slice(0, i)
+      .some((other, j) => columns[j] === column && Math.abs(other - run) / scale * RUN_ROOM < RUN_APART);
+    let column = 0;
+    while (near(column)) column++;
+    columns.push(column);
+  });
+  return columns;
+}
 export function swarmResultsMarkup({ title, text, measure, scale, architectures, models, finding, gap, source }) {
   const share = (value, of) => `${Math.round(value / of * 1000) / 10}%`;
   const ticks = ticksFor(scale);
-  // A bar is the mean the post prints and each dot one run it averages, in a strip beside the bar in the order the post
-  // draws them; the mean stands over its own bar.
+  // A bar is the mean the post prints and each dot one run it averages, in a strip beside the bar (`runColumns`); the
+  // mean stands over its own bar.
   const and = items => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join("");
-  const column = (value, runs, name, a, row) => `<div class="sx-col is-${a + 1}" style="--v:${
+  const column = (value, runs, name, a, row) => {
+    const at = runColumns(runs, scale);
+    return `<div class="sx-col is-${a + 1}" style="--v:${
     share(value, scale)};--row:${row}" role="img" aria-label="${name}: ${signed(value)} on average${
     runs.length ? `, from runs of ${and(runs.map(signed))}` : ""}"><i class="sx-bar"></i>${runs.map((run, k) =>
-    `<i class="sx-run" style="--r:${share(run, scale)};--k:${k - (runs.length - 1) / 2}"></i>`).join("")}<b
+    `<i class="sx-run" style="--r:${share(run, scale)};--k:${at[k]}"></i>`).join("")}<b
     aria-hidden="true">${signed(value)}</b></div>`;
+  };
   const panels = models.map(([model, setting, values, runs = []], m) => `<div class="sx-panel" role="group"
       aria-label="${model}, ${setting}"><p class="sx-model"><b>${model}</b> ${setting}</p>
       <div class="sx-plot" style="--sx-step:${share(ticks[1], scale)}">${ticks.map(tick =>

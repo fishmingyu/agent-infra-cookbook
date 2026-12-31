@@ -602,7 +602,8 @@ in the configuration column. Status uses text as well as semantic color.
   struck through where the sandbox stopped it, the rule's decisions in `ok` or `danger` with the program it read
   marked in the same tone, and the reason in a failed command's stderr outlined in `danger`;
   what a step counts, as requests or servers running, is a metric over the stage, never a clock. A part a stage
-  does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
+  does without is dashed and faded. A faded thing, a word in it or its role chip, stands at 75% (`--faded`), so each
+  word keeps 3:1 or more against its ground in either theme: set aside, never unreadable. Where size is the subject, messages are a bar drawn to scale in the role
   colors, with a name on a segment that has room for one and under it otherwise.
   Where a lesson is about the steps of one pass, as The Agent Loop is, the panel of the part that runs them stands
   the steps down a column, evenly apart, with a line back up to the first named "again"; a check is a step whose way
@@ -635,7 +636,7 @@ in the configuration column. Status uses text as well as semantic color.
   row its report makes in `ink`, or in `danger` where the child failed. A part that holds none yet says so in a
   faint line, so no panel stands empty; a film whose panels would wait empty for rows it shows later (`coming`)
   instead stands each such row where it will land as an outline, dashed in `line-strong`, its words unsaid and a
-  message's role chip at half strength, under whatever passes over it, until the frame that shows it, where it fades
+  message's role chip faded, under whatever passes over it, until the frame that shows it, where it fades
   as the row comes in: Agent Swarm's call, table and answer in Context and its six items, Subagents' Context and
   each reader's Session, Prompt injection's Context, and Compaction's Session, the marker among its rows. A row whose place another row still holds has no
   outline until the place is free, and a film whose rows move as others come and go names the rows it outlines, as
@@ -665,10 +666,12 @@ in the configuration column. Status uses text as well as semantic color.
   frame that sets it lights, as the planning figure's answer stands by the Model Client. A figure taller than the
   screen says its metrics that change again in its held foot, over the sentence and in line with its words, while the
   page has left their boxes, under the header or past the screen's foot: a tally of short names in `muted`, each with
-  its value in `mono` `ink` (`Parent 1 · Stopped clerks 6`), the value a step changed in `accent-ink` on a 1px ring
+  its value in `mono` `ink`, the pairs 14px apart and wrapping whole, with no mark between them to end a line
+  (`Parent 1   Stopped clerks 6`), on a phone 6px under the progress line, the value a step changed in `accent-ink` on a 1px ring
   of the `accent`, so a count a step changes out of view is still read as it changes. A name is at most 14
   characters, the box's own where that is short. The tally is laid with every line it says in one place, so the foot
-  keeps its height, and shows only while the boxes are off the room, so no number is said twice on the screen; a
+  keeps its height, and shows only while a box's value is off the room, less than 90% of its line showing there, so
+  no number is said twice on the screen, even where the header cuts a box's name alone; a
   step that changes a metric keeps its box in the room with what the step changes where the two fit together.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
@@ -686,11 +689,16 @@ in the configuration column. Status uses text as well as semantic color.
   the sentence and the transport's one row, about 150px, more where the figure's longest sentence takes three lines
   or four, as the foot keeps its height from step to step: the track and the stages' names under that row hang past
   the screen's foot and come into view with the figure's own foot. A 3px line along the held foot's top stands for
-  the track meanwhile, taking no room: the share played in the `accent` over `line`, parted by a 2px gap of the foot's
-  ground where each stage after the first starts, so where the reader stands in the figure always shows.
+  the track meanwhile, taking no room: the share played in the `accent` over `line-strong`, with a 2px by 7px tick in
+  `muted` where each stage after the first starts, 3:1 or more in either theme, so where the reader stands in the
+  figure always shows. A tap on the line goes to the start of the stage under it: each stage's share is a button 44px
+  tall, reaching from the faded edge over the stage into the foot, for the pointer alone, since the track's own stage
+  buttons stay the ones a keyboard and a screen reader use, and going there says the stage's name as theirs does.
   A film, which has no sentence, holds its transport.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
-  page glides there over `travel`, as a view in its card does, as little as it must, and under Play or a step the
+  page glides there over `travel`, as a view in its card does, as little as it must, never stopping with a tile or a
+  part's name half under the header: it stops short of the name, so the name stands whole, or goes on until it is
+  gone, whichever keeps what it aims at in the room, and under Play or a step the
   frame's motion waits for it; where the change is taller than the room, its effect stands in it (where its last pill
   lands, what appears as it lands, what its cascade changes last), else what it marks with what it brings into
   view and the parts its sentence names, as an Orchestration overview's pill for a worker's turn over the row that
@@ -705,10 +713,11 @@ in the configuration column. Status uses text as well as semantic color.
   the pill has arrived, on to the rows, arriving as the frame's last change lands there, or a `travel` after the
   pill arrives where that came first, and a
   cascade plays its groups in turn, the page going to each. Lines a frame draws before its change lands, where
-  the page will not show one of them once it stands on the change, as a phone's request and reply drawn high over
+  the page will not show a quarter of any of them once it stands on the change, a line whose end alone crosses into
+  the room counting as unseen, as a phone's request and reply drawn high over
   the panel its row lands in, play within 400ms, every time up to the last of them landing closed up in proportion
   and each after it as much sooner, so the change lands about a second after the step and never after seconds of an
-  unchanged screen; where any of them shows, or something the room shows changes before the last lands, the frame
+  unchanged screen; where a quarter of any of them shows, or something the room shows changes before the last lands, the frame
   plays at its own pace. A pill that lands in a cell the frame leaves as it was is
   no effect, so the cell may go under the foot; a frame whose sentence names the cells it is about (`names`) ends on
   them; a pill that goes by a lane is seen along it, so the lane counts with the cells. A figure lays out its places
@@ -1182,7 +1191,7 @@ stand over the chips, and the fork stands halfway between the Parent and the cle
 leaves no room to travel, beside the Parent's fork and on the join, a chip opens where it stands, whole, and stays a
 short flight's time, the line beside it saying where it came from. A diagram starts 400 ms after the one before it
 lets go, and the clock rests 1.2 seconds at the end. The parent and the clerks are the model's blue, and the table is the runtime's gray, since the runtime
-returns it; violet is Message Board's, below. At rest, with reduced motion and in print each chip stands on its line clear of the boxes and the
+returns it; violet is Message Board's, below. At rest, with reduced motion and in print each chip stands on its line clear of the boxes and 4px off the
 arrowheads: the task and the message halfway, the list on the fork with its two tasks on the branches, and the table
 on the join. The diagrams keep one frame, 304 by 92, at their own width: three columns while each has nearly that
 width, and each beside its words below it. Below three columns a diagram on one line stands on its own height, cut to
@@ -1236,7 +1245,7 @@ run, so no run's dot stands under it as if it were its value, and the architectu
 so the same bar is found in each panel without reading its name. Its edge, its 2px top at the mean and
 its runs take a deeper shade of that color. On the light page the shade is 72% of the series color in `ink`, 3.6:1
 or more. On the dark page it is the series color itself, 8:1. Each run is a 7px dot on a 1.5px ring of the page,
-12px past the bar's edge and 4px along from the next, so two runs of one value both show. A key under the measure names the bar, the mean of three runs, and the dot, one run, in `muted`,
+in a strip right of the bar: its first column 8px past the bar's edge and each next 9px along, a dot taking the first column where no other stands within 9px of it on the shortest plot, 140px, up to three, so no dot covers another and two runs of one value both show. A key under the measure names the bar, the mean of three runs, and the dot, one run, in `muted`,
 since it names a bar and a run, not an architecture. The
 finding says what the means show and how far the runs bear them out. Under the panels each model stands alone and
 in a swarm on one axis. One agent is a hollow mark. The swarm, a Dynamic Workflows swarm, takes that architecture's

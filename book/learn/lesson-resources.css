@@ -784,11 +784,12 @@
 /* A bar is at most 44px wide, its runs in a strip just right of it, the two centered in their third of the panel
    (`--bw` and `--bl`, its width and left edge): a tint of its architecture's color (`--arch`, by the route maps),
    edged in a deeper shade of it, with a 2px top at the mean, and the mean printed 6px over its own top, so it is
-   never read as a run's value. Each run is a dot of that shade on a ring of the page, 12px past the bar's edge and 4px
-   along from the next, so runs of one value both show. */
+   never read as a run's value. Each run is a dot of that shade on a ring of the page in a strip right of the bar, its
+   first column 8px past the bar's edge and each next one 9px along, a dot taking the first where no other stands
+   within 9px of it on the shortest plot (swarm-figures.mjs, runColumns), so no dot covers another. */
 .sx-col {
   position: relative; height: 100%; --sx-edge: color-mix(in oklab, var(--sx-fill) 72%, var(--ink));
-  --bw: min(44px, 100% - 24px); --bl: calc(50% - (var(--bw) + 18px) / 2);
+  --bw: min(44px, 100% - 30px); --bl: calc(50% - (var(--bw) + 31px) / 2);
 }
 .sx-col { --sx-fill: var(--arch); }
 .sx-bar {
@@ -797,7 +798,7 @@
   box-shadow: inset 0 2px var(--sx-edge), inset 1px 0 var(--sx-edge), inset -1px 0 var(--sx-edge);
 }
 .sx-run {
-  position: absolute; bottom: var(--r); left: calc(var(--bl) + var(--bw) + 12px + var(--k) * 4px); width: 7px;
+  position: absolute; bottom: var(--r); left: calc(var(--bl) + var(--bw) + 8px + var(--k) * 9px); width: 7px;
   height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: var(--sx-edge);
   box-shadow: 0 0 0 1.5px var(--paper);
 }

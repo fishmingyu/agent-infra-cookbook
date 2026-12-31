@@ -332,7 +332,7 @@
 .sf-spot > .sf-part { padding-inline: 8px; white-space: normal; text-align: center; }
 /* The part a picture is about has its class's full color and a deeper ground, as a part in use has in a flow
    figure, and a few words under it for what it does there. A part the picture does without is faded. */
-.sf-map > .sf-spot.is-idle { opacity: 0.4; }
+.sf-map > .sf-spot.is-idle { opacity: var(--faded); }
 .sf-spot.is-on > .sf-part.c-runs { border-color: var(--fig-model); background: var(--fig-model-active); }
 .sf-spot.is-on > .sf-part.c-data { border-color: var(--fig-store); background: var(--fig-store-active); }
 .sf-spot.is-on > .sf-part.c-reach { border-color: var(--fig-tool); background: var(--fig-tool-active); }

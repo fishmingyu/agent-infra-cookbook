@@ -538,6 +538,8 @@ function basicsViews() {
 }
 const overlap = (a, b, margin = 0) => a.x < b.x + b.w + margin && b.x < a.x + a.w + margin
   && a.y < b.y + b.h + margin && b.y < a.y + a.h + margin;
+// A box as far as its ink reaches, `half` its stroke past its outline on each side.
+const inked = (box, half) => ({ x: box.x - half, y: box.y - half, w: box.w + 2 * half, h: box.h + 2 * half });
 // Where a chip stands at `t`, between the steps it is given, and after the last where that leaves it.
 function chipAt({ steps }, t) {
   const next = steps.findIndex(step => step.t >= t);
@@ -578,7 +580,8 @@ test("the small diagrams play on one clock in reading order, no box cuts a chip'
   // Every chip leaves and arrives hidden, under a box or as it gives way at the fork or the join.
   for (const chip of plan.chips) assert.deepEqual([chip.steps[0].opacity, chip.steps.at(-1).opacity], [0, 0], chip.label);
   // A box lights as what it was sent fades beside it: a chip that travels lands CLEAR off the box's edge, one that
-  // stands is beside it. The box stays lit, the chip gone, while it holds what it was sent.
+  // stands is beside it, at most 16px off, which leaves the table's chip 4px off the arrowhead before the Table. The
+  // box stays lit, the chip gone, while it holds what it was sent.
   const drawn = basicsViews();
   for (const light of plan.lights) {
     const view = drawn[views.indexOf(light.view)], box = view.boxes[light.box];
@@ -586,7 +589,7 @@ test("the small diagrams play on one clock in reading order, no box cuts a chip'
       : light.view === "run_swarm" ? item.label === (light.box === "a" ? "travel" : "meals") : true));
     const landing = chip.steps.find(step => step.t > light.on && step.opacity === 0);
     const gap = apart(pillAt(chip.label, [landing.x, landing.y]), box), where = `${light.view} ${light.box} ${gap}`;
-    assert.ok(light.box === "table" ? gap > CLEAR && gap <= 2 * CLEAR + 1 : Math.abs(gap - CLEAR) <= 0.5, where);
+    assert.ok(light.box === "table" ? gap > CLEAR && gap <= 2 * CLEAR + 4 : Math.abs(gap - CLEAR) <= 0.5, where);
     assert.ok(chipAt(chip, light.on).opacity > 0, where);
     assert.equal(chipAt(chip, light.off - MOTION.fade).opacity, 0, where);
   }
@@ -628,8 +631,9 @@ test("each small diagram draws its lights behind its lines, its chips under its 
       const box = Object.values(boxes).find(item => item.x - 3 === light.x && item.y - 3 === light.y);
       assert.ok(box, `light ${light.i}`);
     }
-    // A chip is as wide as its word in `mono` and its margins; at rest it stands clear of every box, every arrowhead
-    // and every other chip.
+    // A chip is as wide as its word in `mono` and its margins; at rest it stands clear of every box and every other
+    // chip, and its edge 4px off every arrowhead, each as it is drawn, half its stroke past its outline (1.25 for the
+    // chip, 1.6 for a line), so the head reads as the line's end and not as part of the chip.
     const rests = chips.map(chip => {
       assert.equal(chip.w, chipWidth(chip.label));
       assert.equal(chip.left, -chip.w / 2);
@@ -637,7 +641,8 @@ test("each small diagram draws its lights behind its lines, its chips under its 
     });
     for (const rest of rests) {
       for (const box of Object.values(boxes)) assert.ok(!overlap(rest, box, 2), `${rest.label} and a box`);
-      for (const head of heads) assert.ok(!overlap(rest, head, 1), `${rest.label} and an arrowhead`);
+      for (const head of heads)
+        assert.ok(!overlap(inked(rest, 0.625), inked(head, 0.8), 4), `${rest.label} and an arrowhead`);
       for (const other of rests) if (other !== rest) assert.ok(!overlap(rest, other, 2), `${rest.label} and ${other.label}`);
     }
   }
@@ -703,6 +708,7 @@ test("Letta's results stand as its post prints them: a panel for each model with
   const bars = [...section.matchAll(/class="sx-col is-(\d)" style="--v:([\d.]+)%;--row:(\d+)" role="img"\s+aria-label="([^"]+)">([\s\S]*?)<\/div>/g)];
   assert.equal(bars.length, 9);
   const share = value => Math.round(value / block.scale * 1000) / 10;
+  const columns = [];
   bars.forEach(([, series, height, row, label, inside], i) => {
     const [model, a] = [block.models[Math.floor(i / 3)], i % 3];
     const [value, runs] = [model[2][a], model[3][a]];
@@ -712,14 +718,25 @@ test("Letta's results stand as its post prints them: a panel for each model with
     const signed = n => `+${n.toFixed(1)}%`;
     assert.equal(label, `${block.architectures[a]}: ${signed(value)} on average, from runs of ${signed(runs[0])}, ${
       signed(runs[1])} and ${signed(runs[2])}`);
-    assert.deepEqual([...inside.matchAll(/<i class="sx-run" style="--r:([\d.]+)%;--k:(-?\d+)"><\/i>/g)]
-      .map(([, at, k]) => [Number(at), Number(k)]), runs.map((run, k) => [share(run), k - 1]));
+    const dots = [...inside.matchAll(/<i class="sx-run" style="--r:([\d.]+)%;--k:(\d+)"><\/i>/g)]
+      .map(([, at, k]) => [Number(at), Number(k)]);
+    assert.deepEqual(dots.map(([at]) => at), runs.map(share));
+    // A run takes the first column of the strip where it stands 9px from every dot already there, on the plot at its
+    // shortest, 140px: no dot covers another, and runs far apart keep to the first column.
+    const near = (j, column) => runs.slice(0, j)
+      .some((other, i) => dots[i][1] === column && Math.abs(other - runs[j]) / block.scale * 140 < 9);
+    dots.forEach(([, k], j) => assert.ok(!near(j, k) && [...Array(k).keys()].every(c => near(j, c)), `${label}: ${j}`));
+    columns.push(dots.map(([, k]) => k));
   });
+  assert.deepEqual(columns[4], [0, 1, 2], "GPT-6.3 Astra's Metaharness, three runs within a point");
+  assert.deepEqual(columns[7], [0, 1, 0], "Gemini 4 Neon's Metaharness, two runs half a point apart");
+  assert.ok(columns.every(own => Math.max(...own) <= 2));
+  assert.match(read("book/learn/lesson-resources.css"), /@container \(width < 560px\) \{\n {2}\.sx-plot \{ height: 140px; \}/);
   // The mean stands over its own bar, never over a run, and the runs in a strip beside the bar, so a run's dot never
   // stands under the mean as if it were its value.
   const barsCss = read("book/learn/lesson-resources.css");
   assert.match(barsCss, /\.sx-col b \{\n {2}position: absolute; bottom: calc\(var\(--v\) \+ 6px\); left: calc\(var\(--bl\) \+ var\(--bw\) \/ 2\);/);
-  assert.match(barsCss, /\.sx-run \{\n {2}position: absolute; bottom: var\(--r\); left: calc\(var\(--bl\) \+ var\(--bw\) \+ 12px \+ var\(--k\) \* 4px\);/);
+  assert.match(barsCss, /\.sx-run \{\n {2}position: absolute; bottom: var\(--r\); left: calc\(var\(--bl\) \+ var\(--bw\) \+ 8px \+ var\(--k\) \* 9px\);/);
   // The scale holds the highest run, on four lines a panel.
   assert.ok(Math.max(...block.models.flatMap(([, , , runs]) => runs.flat())) <= block.scale);
   assert.deepEqual([...section.matchAll(/class="sx-tick" style="bottom:([\d.]+)%" aria-hidden="true">(\d+)%</g)]
