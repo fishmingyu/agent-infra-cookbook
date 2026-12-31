@@ -46,8 +46,9 @@ at Scale shows its checkpoint after its last lesson. Orchestration has four deep
 
 ## Start with a research question
 
-[Seven cases from November and December 2026](research-cases.md) connect published results to decisions
-in Tool Search, Agent Swarm, Tracing, Context Compaction, Retrieval, Evaluation and Programmatic Tools.
+[Twelve cases from June to December 2026](research-cases.md) connect published results to decisions
+in Tool Search, Agent Swarm, Tracing, Context Compaction, Retrieval, Evaluation, Programmatic Tools,
+“Edit, Test, Fix”, Optimize the Prompt, Skills From Experience, Evolve a Program and An Agent That Edits Itself.
 Choose a question under a stage on the learning path or search for “research cases”. Compare two possible actions,
 check the evidence and follow the lesson link to see the mechanism. You can return to your previous lesson.
 At the end of each stage, **Compare a worked answer** reveals one design and a record to inspect.
@@ -149,5 +150,6 @@ further. Each has its docs and offline examples, and no lesson; read them after 
 | Native decisions | `decisions/`: `decisions`, `decision_journal` | [Decision models](phase17-decisions.md), [decisions](reference/decisions.md), [decision results](reference/decision-results.md) | Structured Output, Shared Budget |
 | Request evidence | `recovery/`: `requests` | [Request evidence](reference/request-evidence.md), [request pipeline](reference/request-pipeline.md) | Tracing |
 
-For current research and the next runtime contracts, read the [Pi / DSH gap audit](frontier-harnesses.md) and the
-[swarm guide](agent-swarms.md).
+For current research and the next runtime contracts, read the [Pi / DSH gap audit](frontier-harnesses.md), the
+[swarm guide](agent-swarms.md), the [kernel agent guide](kernel-agents.md) and the
+[self-improvement guide](self-improving-agents.md).

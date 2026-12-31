@@ -212,9 +212,182 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "testloop",
+    title: "What should a failure tell the agent?",
+    source: "ARTISAN",
+    paper: "ARTISAN: Unlocking LLM Kernel Optimization on Hardware Agents Have Yet to Master",
+    url: "https://arxiv.org/abs/2612.36066",
+    date: "Dec 22, 2026",
+    measure: "Kernel repairs verified on the target and held-out shapes · Opus 4.7",
+    outOf: 120,
+    rows: [["Rule and run feedback", 6], ["Plus where to repair", 119]],
+    finding: "Opus 4.7 repaired two kernels ten times each, six candidates a run. Both conditions had the same "
+      + "repair rule and run feedback. Only the second had a report locating the region to change.",
+    limit: "A pass needs the target shape and held-out shapes that fill the final block differently. "
+      + "Each square counts one candidate.",
+    question: "The tests fail before any change, and the agent’s next step depends on what the failure says. "
+      + "What should the test report?",
+    choices: [
+      {
+        action: "Only that it failed: exit 1",
+        path: ["Exit 1", "Search every file", "Guess a line"],
+        result: "Nothing says where to look",
+        why: "An exit code says that something broke, not where. In ARTISAN, run feedback without a location got "
+          + "6 of 120 candidates verified.",
+      },
+      {
+        action: "The line that came out wrong",
+        path: ["Got 275, not 585", "The total is wrong", "Read total()"],
+        result: "The failure points at total()",
+        why: "Name the output that is wrong, and the agent reads the code that makes it. A report that located the "
+          + "region raised ARTISAN’s verified candidates to 119 of 120.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "optimize",
+    title: "What can held-out tasks miss?",
+    source: "RRSI",
+    paper: "RRSI: Regularized Recursive Self-Improvement of Agent Harnesses",
+    url: "https://arxiv.org/abs/2609.24972",
+    date: "Sep 21, 2026",
+    measure: "Mean score · Claude Opus 4.8 ran the tasks and proposed every edit",
+    unit: "",
+    groups: [
+      ["Legal tasks it evolved on · Harvey LAB",
+        [["Starting harness", 89.4], ["No regularizers", 92.8], ["RRSI", 90.5]]],
+      ["Three benchmarks it never saw", [["Starting harness", 39.7], ["No regularizers", 40.3], ["RRSI", 43.6]]],
+    ],
+    finding: "Edits to the harness were kept by score. Without regularizers its own tasks rose most, but the "
+      + "unseen benchmarks gained 0.6 points. RRSI’s critic refused edits naming tasks, values or answers.",
+    limit: "One model also judged the edits. The ablation removed regularizers in groups, so no single "
+      + "critic’s effect is measured.",
+    question: "Candidate 3 adds “For (2 + 3) * (4 + 5), answer 45.” Both products in the search split ask exactly "
+      + "that. Search rises from 0.67 to 1.00. Held-out stays at 1.00, since the line never applies there. Keep it?",
+    choices: [
+      {
+        action: "Keep it: search rose, held-out held",
+        path: ["Search 1.00", "Held-out 1.00", "Kept"],
+        result: "An answer joins the prompt",
+        why: "The line helps only the expression it names, so no held-out task can fall. The rule cannot see it.",
+      },
+      {
+        action: "Refuse a line with a task’s numbers",
+        path: ["Read the line", "A task’s numbers", "Refused"],
+        result: "Only general rules stay",
+        why: "Read each rewrite before scoring it. RRSI’s critic read every diff and refused task names, values "
+          + "and answers.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "experience",
+    title: "What makes a run worth a lesson?",
+    source: "Verified Experience",
+    paper: "Verified Experience and Shared Skills for Safe, Speedy, Self-Evolving Coding Agents",
+    url: "https://arxiv.org/abs/2612.07455",
+    date: "Dec 4, 2026",
+    measure: "Passes on 216 task–store pairs · 24 model calls each · Claude Sonnet 4.5",
+    rows: [["No memory", 43.1], ["A summary of each run", 49.1], ["Approved lessons", 53.7]],
+    finding: "A lesson was drafted only when a check failed, the agent edited the code and the same check "
+      + "passed. Ordinary retrieval left each lesson out until it was approved.",
+    limit: "The authors built both task suites. Against a summary of each run, the gain was 4.6 points and "
+      + "could be chance.",
+    question: "june-report answered “Saved.”, but reports/june.md is not in the folder. What decides whether "
+      + "a skill is drafted from the run?",
+    choices: [
+      {
+        action: "The answer: it says Saved.",
+        path: ["“Saved.”", "Skill drafted", "No june.md"],
+        result: "A skill from a run that failed",
+        why: "The model’s word is not evidence. The draft would teach the next run to stop where this one did.",
+      },
+      {
+        action: "The folder: is june.md there?",
+        path: ["Check the folder", "No june.md", "Nothing drafted"],
+        result: "Only a confirmed run teaches",
+        why: "Draft from what a check confirms. Keep the draft out of the Catalog until replays pass and a "
+          + "person approves it.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "evolve",
+    title: "Does the winner’s lead survive new inputs?",
+    source: "KernelBench-Verified",
+    paper: "KernelBench-Verified: Do LLM-Generated Kernels Actually Beat PyTorch?",
+    url: "https://arxiv.org/abs/2607.16241",
+    date: "Jun 26, 2026",
+    measure: "Geometric mean speedup over PyTorch · GPT-5.5",
+    unit: "×",
+    scale: 1.5,
+    parity: [1, "1×: as fast as PyTorch"],
+    rows: [["Standard protocol", 1.43], ["Verified protocol", 0.88]],
+    finding: "The same saved kernels were scored again. PyTorch could now use TF32, as the kernels could, and "
+      + "hidden tests drew inputs from four distributions. A ReLU that returned its input had scored 374×.",
+    limit: "Seven models wrote kernels in one turn, timed on an H200. The hidden tests change values, not shapes.",
+    question: "The search kept c5: 93.3% on the grader’s 8 instances, 0.9 points over the seed. What should "
+      + "you report?",
+    choices: [
+      {
+        action: "93.3%, the score that chose it",
+        path: ["8 instances", "Best of 10", "93.3%"],
+        result: "The lead is measured where it was picked",
+        why: "The search kept whichever candidate scored best on these 8, so part of its lead can be luck on them.",
+      },
+      {
+        action: "c5 and the seed on new instances",
+        path: ["24 new instances", "Both graded", "+0.6 points"],
+        result: "A smaller lead that held",
+        why: "Grade the seed on the same instances, so only the rule differs. c5 leads 93.4% to 92.8%.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "self-edit",
+    title: "Did the editor get better at editing?",
+    source: "Auditing the Product, Not the Recursion",
+    paper: "Auditing the Product, Not the Recursion: The Evaluation Evidence Behind Recursive Self-Improvement Claims",
+    url: "https://arxiv.org/abs/2610.27610",
+    date: "Oct 20, 2026",
+    measure: "Studies claiming a better improvement procedure",
+    outOf: 26,
+    rows: [["A related comparison", 23], ["Same start, same budget", 4]],
+    finding: "The authors coded 114 studies, 90 of which call their systems recursively self-improving. "
+      + "26 claimed that the procedure making improvements got better, not only its product.",
+    limit: "The audit reads what papers report, not whether the systems work. Only 22% of the 90 examined two "
+      + "or more runs of the full loop.",
+    question: "In DGM, the agent that is edited proposes the next edit. Say round 3’s agent proposed c8, "
+      + "at 10 of 10. How would you show it edits better than round 1’s?",
+    choices: [
+      {
+        action: "Compare each round’s best",
+        path: ["Round 1: 8/10", "Round 3: 10/10", "Can’t tell"],
+        result: "A better tool, not a better editor",
+        why: "Round 3 started from better versions. Its higher score can come from its parents, not its edits.",
+      },
+      {
+        action: "Both editors from c0, equal tokens",
+        path: ["Same start: c0", "1,500 tokens each", "Compare gains"],
+        result: "Only the editor differs",
+        why: "Give the early and the late editor the same tool and budget, then compare what each one adds.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);
+// A row's value as the chart and the copied lesson print it: a count out of its whole, or the number in the
+// study's unit, a percentage unless it names another ("×" for a speedup, "" for a score).
+export const studyValue = (study, n) => study.outOf ? `${n} / ${study.outOf}` : `${n}${study.unit ?? "%"}`;
+// The rows under each task set's name: one unnamed set unless the same conditions were measured on two.
+export const studyGroups = study => study.groups ?? [["", study.rows]];
 
 // Shared by the lesson search and the link it offers when the reader names a study.
 export const studyTerms = study =>

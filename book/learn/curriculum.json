@@ -6462,6 +6462,11 @@
         ]
       },
       "doc": "docs/phase23-prompts-and-skills.md",
+      "guide": {
+        "doc": "docs/self-improving-agents.md",
+        "title": "Did the agent improve at improving?",
+        "note": "Self-improvement claims and the evidence for them"
+      },
       "example": "uv run python -m examples.60_optimize_prompt",
       "exampleAbout": "Offline: the agent rewrites its system prompt from failed trials, and a held-out split keeps out a rewrite that only passes the tasks it was tuned on.",
       "reading": [
@@ -6559,6 +6564,11 @@
         ]
       },
       "doc": "docs/phase23-prompts-and-skills.md",
+      "guide": {
+        "doc": "docs/self-improving-agents.md",
+        "title": "Did the agent improve at improving?",
+        "note": "Self-improvement claims and the evidence for them"
+      },
       "example": "uv run python -m examples.61_skills_from_experience",
       "exampleAbout": "Offline: a skill is drafted only from a run the folder shows was done, and admitted only when no held-out task does worse with it and a person approves.",
       "reading": [
@@ -7280,6 +7290,11 @@
         ]
       },
       "doc": "docs/phase24-evolve-programs.md",
+      "guide": {
+        "doc": "docs/kernel-agents.md",
+        "title": "When is a faster kernel real?",
+        "note": "Kernel agents and what their graders caught"
+      },
       "example": "uv run python -m examples.62_evolve_program",
       "exampleAbout": "Offline: a scripted model evolves the packing rule from first fit, beside independent sampling on the same tokens. The winner is scored on held-out instances, and x1 and x2 try both graders. It needs bubblewrap or Seatbelt to hide the grader’s files; without either it stops, unless run with `--sandbox none`.",
       "reading": [
@@ -7410,6 +7425,11 @@
         ]
       },
       "doc": "docs/phase24-evolve-programs.md",
+      "guide": {
+        "doc": "docs/self-improving-agents.md",
+        "title": "Did the agent improve at improving?",
+        "note": "Self-improvement claims and the evidence for them"
+      },
       "example": "uv run python -m examples.63_self_edit",
       "exampleAbout": "Offline: a scripted model edits copies of read_amount over three rounds of 1,500 tokens; the two candidates that cheat are refused, and the best version is reported with its line from the seed, then graded once on 12 lines no candidate could read, beside the seed and a copy of it that memorized 6 answers. It needs bubblewrap or Seatbelt to hide the grader’s task file; without either it stops, unless run with `--sandbox none`.",
       "reading": [

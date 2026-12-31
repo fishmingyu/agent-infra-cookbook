@@ -12,6 +12,7 @@ import { flowMarkup, flowStages, flowState, flowSubjectRows, flowTimeline, SELF_
   SELF_SAID_CHARS, selfDiffLines, selfSaidLines } from "../book/learn/flow.mjs";
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
+import { researchCase } from "../book/learn/research.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -371,7 +372,7 @@ test("each round spends its own allowance, and the page says what a candidate is
   const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts,
     leadSections("self-edit").map(({ note, ...section }) => section), flowMarkup("self-edit"),
     frames.map((state) => state.caption), events("self-edit").events.map((e) => [e.label, e.note]),
-    events("self-edit").phases.map((phase) => [phase.title, phase.takeaway])]);
+    events("self-edit").phases.map((phase) => [phase.title, phase.takeaway]), researchCase(lesson, () => "")]);
   assert.doesNotMatch(seen, /\b[Cc]hild(ren)?\b|\b[Gg]eneration/);
   // The claims of recursive self-improvement stand under Go deeper, after its idea, the term defined first; two
   // of them do not hold.
@@ -381,7 +382,10 @@ test("each round spends its own allowance, and the page says what a candidate is
   assert.ok(leadIn("self-edit", "deeper").includes("Recursive self-improvement"));
   const table = [...claims.figure.matchAll(/<tr><th>([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)]
     .map(([, claim, says]) => [claim, says]);
-  assert.equal(table.length, 7);
+  // Nine claims, the 2026 audits among the evidence: a fixed editor told what the improver was told, and a harness
+  // scored on benchmarks it never saw.
+  assert.equal(table.length, 9);
+  assert.ok(table.some(([claim, says]) => claim === "A fixed editor does worse" && says.startsWith("Not always:")));
   assert.deepEqual(table.filter(([, says]) => says.startsWith("No:")).map(([claim]) => claim),
     ["The agent rewrites its own weights", "It can be left with its own grader"]);
 });

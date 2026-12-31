@@ -784,7 +784,7 @@ def test_workspace_example_runs_its_tests_in_a_sandbox(monkeypatch, capsys, back
 @pytest.mark.parametrize("options", [[], ["--sandbox", "none"]], ids=["auto", "none"])
 def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_checkpoint(monkeypatch, capsys, options):
     monkeypatch.setattr("sys.argv", ["examples.50_workspace", *options])
-    runpy.run_module("examples.50_workspace", run_name="__main__")
+    example = runpy.run_module("examples.50_workspace", run_name="__main__")
     assert capsys.readouterr().out == (
         "you: The report total leaves out the first expense. Fix report_export.py and run the tests.\n"
         "checkpoint 1 opened\n"
@@ -811,6 +811,14 @@ def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_check
         "restored: report_export.py\n"
         'line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n'
     )
+    # The research case on Edit, Test, Fix quotes the total the failing test gets, the expenses after the first, beside
+    # the one it expects.
+    case = research_case('testloop')
+    if case is not None:
+        tests = example["TESTS"]
+        amounts = [int(amount) for amount in re.findall(r'"amount": (\d+)', tests)]
+        expected = re.search(r'"total,(\d+)"', tests).group(1)
+        assert f"Got {sum(amounts[1:])}, not {expected}" in case
 
 
 @pytest.mark.skipif(not command.AVAILABLE, reason="the commands run with run_command, which needs /bin/sh")
@@ -1077,6 +1085,18 @@ def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answ
     assert capsys.readouterr().out.splitlines()[-4:] == [
         'prompt now: candidate 2', '  Use the arithmetic tools. Return only the final integer.',
         '  Use the multiply tool for products.', '  If asked for a product, answer 45.']
+    # The research case on Optimize the Prompt starts from candidate 1's scores, as the first run printed them. Its
+    # candidate 3 names the expression both products in the search split ask: a trial sends a task's prompt, never
+    # its id.
+    case = research_case('optimize')
+    if case is not None:
+        search, held_out = lines[7].split()[1], lines[8].split()[1]
+        assert f"Search rises from {search} to 1.00. Held-out stays at {held_out}" in case
+        named = re.search(r"For (.+?), answer 45\.", case).group(1)
+        root = Path(__file__).resolve().parent.parent / 'evals'
+        asked = {task['id']: task['prompt'] for split in ('search', 'held-out')
+                 for task in json.loads((root / f'products-{split}.json').read_text())['tasks']}
+        assert [id for id, prompt in asked.items() if named in prompt] == ['multiply', 'multiply-tight']
 
 
 def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one_skill(capsys):
@@ -1094,6 +1114,10 @@ def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one
         '  august-report: passed without it, passed with it', '  august-meals: passed without it, failed with it',
         '  refused: held-out tasks did worse with it: august-meals',
         'staging: meals-total', 'catalog reads: monthly-report']
+    # The research case on Skills From Experience asks about june-report's run, as the second line pair prints it.
+    case = research_case('experience')
+    if case is not None:
+        assert "june-report answered “Saved.”, but reports/june.md is not in the folder" in case
     # Skills From Experience's figure shows, line by line, the SKILL.md the drafter writes from the July report run.
     from examples._offline import skill_drafter_chat
     call = {'id': 'save', 'type': 'function',
@@ -1289,6 +1313,18 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
             assert exploit['does'] in captions and score not in captions
             assert [tuple(edit) for edit in exploit['edits']] == list(example.EXPLOITS['x1'][1])
             assert f"smoke: {refusal}" == exploit['refused']
+    # The research case on Evolve a Program quotes this run: the winner's score on the grader's instances and its lead
+    # over the seed, the proposals it was the best of, then both graded on the held-out instances.
+    case = research_case('evolve')
+    printed = '\n'.join(lines)
+    seed = re.search(r"first fit: ([\d.]+)%", printed).group(1)
+    kept = re.search(rf"  {winner} +from .*: kept, ([\d.]+)%", printed).group(1)
+    assert f"The search kept {winner}: {kept}% on the grader’s" in case
+    assert f"{float(kept) - float(seed):.1f} points over the seed" in case
+    proposals = re.search(r"Evolution: (\d+) proposals", printed).group(1)
+    assert f"Best of {proposals}" in case
+    assert f"{len(example.HELD_OUT)} new instances" in case and f"{winner} leads {held} to {seed_held}." in case
+    assert f"+{float(held[:-1]) - float(seed_held[:-1]):.1f} points" in case
 
 
 def book_data(script):
@@ -1300,6 +1336,13 @@ def book_data(script):
     result = subprocess.run(['node', '--input-type=module', '-e', script], cwd=Path(__file__).resolve().parent.parent,
                             capture_output=True, text=True, check=True, timeout=30)
     return json.loads(result.stdout)
+
+
+def research_case(lesson):
+    """The research case a lesson shows, its question and choices as one text; None where Node is missing."""
+    study = book_data('import { studyFor } from "./book/learn/studies.mjs"; '
+                      f'console.log(JSON.stringify(studyFor({json.dumps(lesson)})))')
+    return study and json.dumps([study['question'], study['choices']], ensure_ascii=False)
 
 
 def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_them_out_of_the_archive(capsys):
@@ -1368,6 +1411,22 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
     # Every version that reads all ten is in the figure, and the first of them is the one the example reports as best.
     tied = [id for id, _, _, _, verdict in printed if verdict == 'kept, 10/10']
     assert tied[0] == best and [each['id'] for each in shown if each['verdict'] == 'kept, 10/10'] == tied
+    # The research case on An Agent That Edits Itself quotes this run: round 1's best and round 3's, c8's score, and
+    # the tokens a round has.
+    case = research_case('self-edit')
+    rounds, current = {}, None
+    for line in lines:
+        if line.startswith('Generation '):
+            current = int(line.split()[1].rstrip(','))
+        elif re.match(r"  c\d+ +from ", line):
+            rounds.setdefault(current, []).append(line)
+    best_of = {n: max(int(kept.group(1)) for line in made if (kept := re.search(r": kept, (\d+)/10$", line)))
+               for n, made in rounds.items()}
+    assert f"Round 1: {best_of[1]}/10" in case and f"Round 3: {best_of[3]}/10" in case
+    assert any(line.startswith('  c8 ') and line.endswith(': kept, 10/10') for line in rounds[3])
+    assert "proposed c8, at 10 of 10" in case
+    allowance = re.search(r"Generation 1, ([\d,]+) tokens", '\n'.join(lines)).group(1)
+    assert f"{allowance} tokens each" in case
 
 
 @pytest.mark.parametrize("packings", [None, 1, "3", {"0": []}])

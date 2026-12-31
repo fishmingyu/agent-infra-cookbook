@@ -51,13 +51,36 @@
 .study-sample {
   display: grid;
   align-items: center;
-  grid-template-columns: 150px minmax(0, 1fr) 54px;
+  grid-template-columns: 150px minmax(0, 1fr) var(--study-value, 54px);
   gap: 12px;
   min-height: 32px;
 }
 .study-sample strong { text-align: right; }
-.study-bar { background: var(--sunken); border-radius: var(--radius-sm); height: 14px; }
+/* A task set's conditions stand under its name, the last of them in the accent, as a chart's last row is. */
+.study-rows { display: grid; gap: 12px; }
+.study-chart .study-rows > p { margin: 0; color: var(--ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
+.study-rows + .study-rows { padding-top: 12px; border-top: 1px solid var(--line); }
+.study-bar { position: relative; background: var(--sunken); border-radius: var(--radius-sm); height: 14px; }
 .study-bar i { display: block; height: 100%; border-radius: inherit; background: var(--actor-model-fill); }
+/* Where a speedup equals the baseline's own speed: a bar that stops short of the line is slower. */
+.study-bar b, .study-parity b {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.study-chart .study-parity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.3 var(--sans);
+}
+.study-parity b { position: static; height: 14px; margin: 0; }
 .study-sample:last-child i.hit, .study-sample:last-child .study-bar i { background: var(--accent); }
 .study-dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
 .study-dots i { height: 8px; border-radius: 2px; background: var(--line); }
