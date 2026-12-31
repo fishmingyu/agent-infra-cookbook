@@ -173,7 +173,9 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
           const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+            brings: span.brings && span.brings.map(screen),
+            shown: span.shown && span.shown.map(screen) }, { above: 56, below });
           for (const key of kept) {
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
@@ -248,12 +250,38 @@ test("on a phone Compaction shows the travel turn fade as Context leaves it out 
     for (const top of [-800, -600, -400, -200, 0, 150]) {
       const screen = ([a, b]) => [top + a * scale, top + b * scale];
       const by = rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-        adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below }) ?? 0;
+        adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+        brings: span.brings && span.brings.map(screen),
+        shown: span.shown && span.shown.map(screen) }, { above: 56, below }) ?? 0;
       for (const [key, a, b] of seen) {
         const [low, high] = screen([a, b]).map((edge) => edge - by);
         assert.ok(low >= 56 && high <= below, `${key} from ${top} at ${scale}: ${low}–${high}`);
       }
     }
+  }
+});
+
+test("Compaction's gauge and its label stand inside Context's panel in every frame, clear of its border", () => {
+  // On a phone the panel was as tall as the request the film opens with. The request after compaction is the taller
+  // one there, since its summary is read whole, so from the frame Ada asks for the report the gauge under its rows
+  // ended 8px past the panel's edge and the border crossed its label. The panel is as tall as the taller request.
+  for (const layout of ["wide", "phone"]) {
+    const html = flowMarkup("compaction", { layout });
+    const [, top, , tall] = html.match(new RegExp(String.raw`data-part="detailContext"[^>]*?style="left:(\d+)px;` +
+      String.raw`top:(\d+)px;width:(\d+)px;height:(\d+)px"`)).slice(1).map(Number);
+    const plan = flowTimeline("compaction");
+    let shown = 0;
+    for (let to = 0; to <= plan.end; to++) {
+      const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+      const state = flowState("compaction", stage, to - plan.offsets[stage], { layout });
+      assert.ok(!state.boxes?.detailContext, `${layout} ${to}`);
+      if (!state.things.window.show) continue;
+      shown++;
+      // The gauge's box is 52 tall, its label the last line of it, centred where the gauge stands.
+      const [, y] = state.things.window.at;
+      assert.ok(y - 26 >= top && top + tall - (y + 26) >= 8, `${layout} ${to}: ${top + tall - (y + 26)}`);
+    }
+    assert.equal(shown, plan.end + 1, layout);
   }
 });
 
@@ -288,7 +316,9 @@ test("on a phone a sentence names only parts the page shows as its frame ends, i
         const span = flowRows(before, after, { boxes, lanes }, heights);
         const screen = ([a, b]) => [top + a * scale, top + b * scale];
         const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+          brings: span.brings && span.brings.map(screen),
+          shown: span.shown && span.shown.map(screen) }, { above: 56, below });
         top -= by ?? 0;
         const caption = after.caption.toLowerCase();
         const words = new Set(named.map(({ name }) => name).filter((name) => name.length >= 4

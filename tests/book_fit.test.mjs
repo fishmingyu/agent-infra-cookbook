@@ -183,10 +183,12 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.match(timeline, /if \(!foot\) return focusShows\(el\);/);
   assert.match(timeline, /const to = roomFor\(el, \[box\]\);/);
   // A page's stop never leaves a tile or a part's name half under the header: it stops short of the name, or past it,
-  // where what it aims at still fits the room, else where it went.
+  // where what it aims at still fits the room, else where it went. The names are weighed with what the frame brings,
+  // in one search (rowsAim; tests/book_stops.test.mjs).
   assert.match(timeline, /const NAMED = ":scope > \.flow-metrics > \.flow-metric, \.flow-part :is\(\.flow-name, \.flow-label, \.flow-store-label\)";/);
-  assert.match(timeline, /if \(fits\(short\)\) return short;\n {4}if \(fits\(past\)\) return past;/);
-  assert.match(timeline, /const to = clearOfHeader\(el, Math\.max\(0, Math\.min\(most, from \+ by\)\), \{/);
+  assert.match(timeline, /const names = \[\.\.\.el\.querySelectorAll\(NAMED\)\]\.map\(\(node\) => there\(\[node\.getBoundingClientRect\(\)\]\)\);/);
+  assert.match(timeline, /const under = \(move\) => \[\.\.\.whole, \.\.\.names\]\.filter\(cut\(above, move\)\);\n\s+const over = \(move\) => each\.filter\(cut\(below, move\)\);/);
+  assert.doesNotMatch(timeline, /clearOfHeader/);
   assert.match(timeline, /const held = raised \? raised\.offsetHeight : parseFloat/);
   // A stop taller than that room, as Saved Facts' stage at 360, lets the foot go while it has the focus, so its ring
   // stands whole on the screen; the foot holds again as the focus moves on (R8 context nit).

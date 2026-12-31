@@ -11,7 +11,7 @@ import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
 import { highlightPython } from "./highlight.mjs";
-import { codeMarks, plain } from "./text.mjs";
+import { afterFonts, codeMarks, plain } from "./text.mjs";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, PAGE } from "./film-isolation.mjs";
 
 // A flow figure: a few parts of the runtime, the lines between them, and the things that travel those lines.
@@ -8273,10 +8273,13 @@ const compactionScene = (layout) => {
   const kept = Object.fromEntries(STORED.map((key) => [`e${key}`, key === "marker"
     ? textRow("compaction", ["summary, keep 4"], { kind: "is-stored" })
     : textRow(JULY_PARTS[key][0], [`${count(JULY_PARTS[key][2])} tokens`], { kind: "is-stored" })]));
-  // The gauge stands under the panel's header and the rows under it, or on a phone under the rows.
+  // The gauge stands under the panel's header and the rows under it, or on a phone under the rows. The panel is as
+  // tall as the taller of its two requests, the one before compaction and the one after: on a phone the summary,
+  // read whole, stands the later one 18px taller, and the gauge under its last row would cross the panel's edge.
   const [cx, cy, cw] = layout.panels.context, room = GAUGE + 8;
   const top = layout.under ? cy : cy + room;
-  const context = [cx, cy, cw, panelHeight(before.map((key) => rows[key].height)) + room];
+  const context = [cx, cy, cw,
+    Math.max(...[before, after].map((keys) => panelHeight(keys.map((key) => rows[key].height)))) + room];
   const [sx, sy, sw] = layout.panels.session;
   const session = [sx, over ? context[1] + context[3] + sy : sy, sw, panelHeight(STORED.map(() => 32))];
   const panels = { context, session };
@@ -13302,22 +13305,25 @@ export const flowTally = (id, stage, frame, { layout = flowLayout(id) } = {}) =>
 // at each place the rows that do so). Where a row shown there stands in the place one would come, as a summary that
 // comes where the turns it replaces stand, it has none until that place is free, nor where a thing that passes over a
 // panel's rows stands (`covers`, each by its height), as Context Compaction's gauge does on a phone. A row is as tall
-// as its markup says, else 32.
+// as the page draws it (`drawn`, each row's height by its key, which a mounted film measures: most rows take their
+// height from their words, and one of several lines is far taller than a line), else as its markup says, else 32.
 const PANEL_ROW = /^\s*<div class="flow-line[ "]/;
-const markedHeight = (html) => Number(html.match(/^\s*<div class="flow-line[^"]*" style="height:(\d+)px"/)?.[1] ?? 32);
-const comingRows = (scene) => {
+const markedHeight = (html) =>
+  Number(html.match(/^\s*<div class="flow-line[^"]*" style="(?:[^"]*;)?\s*height:(\d+)px/)?.[1] ?? 32);
+const comingRows = (scene, drawn = {}) => {
   if (!scene.coming) return { ahead: [], arriving: [] };
   const all = everyState(scene), shares = Object.entries(scene.shares ?? {});
   const panelOf = (key) => shares.find(([, keys]) => keys.includes(key))?.[0];
   const named = scene.coming === true ? null : new Set(scene.coming);
-  const keys = Object.keys(scene.things)
-    .filter((key) => PANEL_ROW.test(scene.things[key]) && (!named || named.has(key)));
-  const heights = Object.fromEntries(keys.map((key) => [key, markedHeight(scene.things[key])]));
+  // Every panel's rows hold their places against an outline, those the film names no outline for among them.
+  const rows = Object.keys(scene.things).filter((key) => PANEL_ROW.test(scene.things[key]));
+  const keys = rows.filter((key) => !named || named.has(key));
+  const heights = Object.fromEntries(rows.map((key) => [key, drawn[key] || markedHeight(scene.things[key])]));
   const covers = Object.entries(scene.covers ?? {});
   const stands = (state, other, height, key, [x, y]) => state.things[other].show
     && Math.abs(state.things[other].at[0] - x) < 1
     && Math.abs(state.things[other].at[1] - y) < (height + heights[key]) / 2;
-  const meets = (state, key, at) => keys.some((other) => other !== key && !state.hide.includes(panelOf(other))
+  const meets = (state, key, at) => rows.some((other) => other !== key && !state.hide.includes(panelOf(other))
     && stands(state, other, heights[other], key, at))
     || covers.some(([other, height]) => stands(state, other, height, key, at));
   // Of the rows to come that land in one place, as a turn and the one that later takes its place, only the first to
@@ -13344,12 +13350,15 @@ const comingRows = (scene) => {
 };
 const frameIndex = (id, stage, frame) => flowStages(id).slice(0, stage).reduce((sum, { frames }) => sum + frames, 0)
   + frame;
-export const flowComing = (id, stage, frame, { layout = flowLayout(id) } = {}) =>
-  comingRows(sceneOf(id, layout)).ahead[frameIndex(id, stage, frame)] ?? {};
+/** The rows that stand as outlines at a frame, each with where it lands (`comingRows`). `heights` gives the height
+ *  the page draws a row at, by the row's key, as a mounted film measures it; a row it leaves out is as tall as its
+ *  markup says. */
+export const flowComing = (id, stage, frame, { layout = flowLayout(id), heights = {} } = {}) =>
+  comingRows(sceneOf(id, layout), heights).ahead[frameIndex(id, stage, frame)] ?? {};
 /** The rows that land in the frame their panel first stands in, each with where it lands: they stand as outlines from
- *  that frame's start until they land (`comingRows`). */
-export const flowArriving = (id, stage, frame, { layout = flowLayout(id) } = {}) =>
-  comingRows(sceneOf(id, layout)).arriving[frameIndex(id, stage, frame)] ?? {};
+ *  that frame's start until they land (`comingRows`). `heights` is as `flowComing` takes it. */
+export const flowArriving = (id, stage, frame, { layout = flowLayout(id), heights = {} } = {}) =>
+  comingRows(sceneOf(id, layout), heights).arriving[frameIndex(id, stage, frame)] ?? {};
 const TAGS = { problem: "Problem", fix: "Fix", whatif: "What if" };
 
 export const flowStages = (id) =>
@@ -13641,16 +13650,44 @@ function mountScene(el, id, layout) {
     .map(node => [node.dataset.thing, node]));
   const messageKeys = [...messageNodes.keys()];
   const motion = mountFlowMotion(el);
-  // The rows the film shows later stand faint where they land, under the things (`comingRows`).
-  const { ahead: coming, arriving } = comingRows(scene);
-  const ghosts = new Map([...new Set([...coming, ...arriving].flatMap((rows) => Object.keys(rows)))].map((key) => {
-    const node = document.createElement("div");
-    node.className = "flow-coming";
-    node.setAttribute("aria-hidden", "true");
-    node.innerHTML = scene.things[key];
-    return [key, node];
-  }));
-  if (ghosts.size) el.querySelector("[data-thing]").before(...ghosts.values());
+  // The rows the film shows later stand faint where they land, under the things (`comingRows`): first by the heights
+  // their markup says, then, once the stage is laid out (`resize`) and again when the book's fonts have loaded, by
+  // the heights the page draws them at (`outline`), so none stands under a row of several lines that holds its place.
+  let { ahead: coming, arriving } = comingRows(scene);
+  const ghosts = new Map();
+  const ghostNodes = () => {
+    for (const key of new Set([...coming, ...arriving].flatMap((rows) => Object.keys(rows)))) {
+      if (ghosts.has(key)) continue;
+      const node = document.createElement("div");
+      node.className = "flow-coming";
+      node.setAttribute("aria-hidden", "true");
+      node.innerHTML = scene.things[key];
+      el.querySelector("[data-thing]").before(node);
+      ghosts.set(key, node);
+    }
+  };
+  ghostNodes();
+  // Each row's height as the page draws it, read in one pass; 0 for one the page has not laid out.
+  const rowHeights = () => Object.fromEntries(scene.coming ? messageKeys.map((key) =>
+    [key, messageNodes.get(key).querySelector(".flow-line").offsetHeight]) : []);
+  // Where each outline stands in the frame on view, or that it does not.
+  function outlines() {
+    const ahead = coming[position()] ?? {};
+    for (const [key, node] of ghosts) {
+      const at = ahead[key];
+      if (at) {
+        node.style.setProperty("--x", `${at[0]}px`);
+        node.style.setProperty("--y", `${at[1]}px`);
+      }
+      node.classList.toggle("is-on", Boolean(at));
+    }
+  }
+  function outline(heights) {
+    if (!scene.coming) return;
+    ({ ahead: coming, arriving } = comingRows(scene, heights));
+    ghostNodes();
+    outlines();
+  }
   const placeTabs = [...el.querySelectorAll('[role="tab"][data-tw-stage]')];
   let lastWidth = -1;
 
@@ -13762,15 +13799,7 @@ function mountScene(el, id, layout) {
       tallyCheck();
     }
     painted = state;
-    const ahead = coming[position()] ?? {};
-    for (const [key, node] of ghosts) {
-      const at = ahead[key];
-      if (at) {
-        node.style.setProperty("--x", `${at[0]}px`);
-        node.style.setProperty("--y", `${at[1]}px`);
-      }
-      node.classList.toggle("is-on", Boolean(at));
-    }
+    outlines();
     el.querySelectorAll("[data-part], [data-of]").forEach((node) => {
       node.classList.toggle("is-off", state.off.includes(node.dataset.part || node.dataset.of));
       node.classList.toggle("is-gone", state.hide.includes(node.dataset.part || node.dataset.of));
@@ -13967,9 +13996,11 @@ function mountScene(el, id, layout) {
     const ends = rows?.end ? [onScreen(rows.end), ...tiles] : [];
     const marks = [...rows?.marks ? [onScreen(rows.marks)] : [], ...tiles];
     const adds = [...rows?.adds ? [onScreen(rows.adds)] : [], ...tiles];
+    const brings = [...(rows?.brings ?? []).map(onScreen), ...tiles];
+    const shown = [...(rows?.shown ?? []).map(onScreen), ...tiles];
     const sent = own && mode === "play" && !instant ? Object.entries(own.things)
       .filter(([, item]) => TRAVELS.has(item.kind)) : [];
-    let to = roomFor(el, span, ends, scrollY, marks, adds);
+    let to = roomFor(el, span, ends, scrollY, marks, adds, brings, shown);
     if (sent.length) {
       const box = (key, [, y]) => onScreen([y - heights[key] / 2, y + heights[key] / 2]);
       const land = Math.max(...sent.map(([, item]) => item.land));
@@ -13982,9 +14013,9 @@ function mountScene(el, id, layout) {
       const leaves = sent.map(([, item]) => sourceOf(stood, item.from)).filter(Boolean).map(onScreen);
       const { start, stops, end } = pagePath({ from: scrollY,
         cause: [...sent.map(([key, item]) => box(key, item.from)), ...leaves],
-        landing: sent.map(([key, item]) => box(key, item.to)), targets: [span, ends, adds, marks], land, arrive,
-        effect }, { room: (boxes, at) => roomFor(el, boxes, [], at),
-        rows: (at) => roomFor(el, span, ends, at, marks, adds) ?? at });
+        landing: sent.map(([key, item]) => box(key, item.to)), targets: [span, ends, adds, brings, marks], land,
+        arrive, effect }, { room: (boxes, at) => roomFor(el, boxes, [], at),
+        rows: (at) => roomFor(el, span, ends, at, marks, adds, brings, shown) ?? at });
       if (start === null || [start, ...stops.map(([, at]) => at)].every((at) => !glideFor(at, end)))
         to = Math.abs(end - scrollY) < 1 ? null : end;
       else {
@@ -14220,7 +14251,11 @@ function mountScene(el, id, layout) {
     lastWidth = viewport.clientWidth;
     fit();
     if (!opening) return;
+    // The rows are read before a rule or an outline is written, so the stage is still laid out once.
+    const heights = rowHeights();
     rule(current);
+    outline(heights);
+    afterFonts(() => { if (el.isConnected) outline(rowHeights()); });
     follow("open");
     if (current.about.length && el.getBoundingClientRect().top > headerHeight() + ARRIVED)
       addEventListener("scroll", rest, { passive: true });

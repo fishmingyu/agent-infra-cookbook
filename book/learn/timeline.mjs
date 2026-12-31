@@ -327,29 +327,81 @@ export function holdFoot(el) {
 // taller than the room, the frame's effect (`end`: where its pills land, what its cascade changes last) stands in it,
 // with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; where that is taller too,
 // what the frame marks with what it brings into view unmarked and the parts it names (`adds`), as an Orchestration
-// overview's pill for a worker's turn over the row the turn adds to a panel; then what it marks alone (`marks`: the
-// rows it adds, marks or lights), as a phone's stage that stacks its panels under the overview keeps the rows its
-// sentence names; with none of them fitting, the span's top stands at the room's top, so what a frame starts with
-// shows.
-export function rowsFocus({ span: [top, bottom], end = null, adds = null, marks = null },
-  { above, below, margin = 12 }) {
-  const [low, high] = [above + margin, below - margin];
+// overview's pill for a worker's turn over the row the turn adds to a panel; then what it marks (`marks`: the rows it
+// adds, marks or lights) with what it brings (`brings`, each thing's top and bottom: what it shows that was not
+// shown or stood elsewhere, marks as it was not, or names); then what it brings alone, as a message that lands in
+// Context and in Session while a gauge far over them only loses its light; then what it marks alone, as a phone's
+// stage that stacks its panels under the overview keeps the rows its sentence names. With none of them fitting, the
+// lowest of the places it brings things to that fit together stand in the room, where it brings them to more than
+// one (`places`), as the rows a call adds to Context under the file it wrote far above them; and else the span's top
+// stands at the room's top, so what a frame starts with shows. `rowsAim` also says what the stop keeps in the room,
+// `aim`.
+// The page never stops with a thing the frame changes (`shown`, each one that shows once it has, or what it brings
+// where that is not given) cut in two by the header, nor with one it brings cut by the foot's fade, nor, where it
+// moves, with a name (`names`, each one's top and bottom: a tile, a part's name) cut by the header. One the header
+// cuts stands whole under it or is gone above it, and one the fade cuts stands whole over it, so the page goes no
+// farther than what it cuts is tall, and never out of `reach`, the least and the most it can move. Of those stops
+// that still keep the aim in the room, it takes the one that cuts the fewest, then shows the most of them whole,
+// then is nearest, as a pill for a worker's turn 12px under the header stands whole once the page stops that much
+// short, and a gauge that only dims keeps its label clear of the header. With none better it stops where it went.
+export const PLACE_GAP = 72;
+const extentOf = (list) => [Math.min(...list.map(([top]) => top)), Math.max(...list.map(([, bottom]) => bottom))];
+// The places a frame brings things to, top to bottom: those within `PLACE_GAP` of one another stand in one place, as
+// a panel's rows do, and a part's pill and a panel's rows far under it in two.
+const places = (boxes) => [...boxes].sort((a, b) => a[0] - b[0]).reduce((runs, [top, bottom]) => {
+  const last = runs[runs.length - 1];
+  if (last && top - last[1] <= PLACE_GAP) last[1] = Math.max(last[1], bottom);
+  else runs.push([top, bottom]);
+  return runs;
+}, []);
+export function rowsAim({ span: [top, bottom], end = null, adds = null, marks = null, brings = null, shown = null },
+  { above, below, margin = 12, names = [], reach = [-Infinity, Infinity] }) {
+  const [low, high] = [above + margin, below - margin], each = brings ?? [], whole = shown ?? each;
+  const fits = (target) => target && target[1] - target[0] <= high - low;
   const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
-  if (bottom - top <= high - low) return into([top, bottom]);
-  for (const target of [end, adds, marks]) if (target && target[1] - target[0] <= high - low) return into(target);
-  return top >= low && top <= low + 1 ? null : Math.round(top - low);
+  const brought = each.length ? extentOf(each) : null;
+  let aim = [[top, bottom], end, adds, marks && brought && extentOf([marks, brought]), brought, marks].find(fits);
+  if (!aim) {
+    const runs = places(each), last = runs.length - 1;
+    for (let from = last; runs.length > 1 && from >= 0 && fits([runs[from][0], runs[last][1]]); from--)
+      aim = [runs[from][0], runs[last][1]];
+  }
+  const by = aim ? into(aim) : top >= low && top <= low + 1 ? null : Math.round(top - low);
+  aim ??= [top, top];
+  const cut = (edge, move) => ([from, till]) => from - move < edge - 1 && till - move > edge + 1;
+  const under = (move) => [...whole, ...names].filter(cut(above, move));
+  const over = (move) => each.filter(cut(below, move));
+  const start = Math.max(reach[0], Math.min(reach[1], by ?? 0));
+  if (by === null && !under(0).some((box) => whole.includes(box)) && !over(0).length) return { by, aim };
+  const holds = (move) => move >= reach[0] && move <= reach[1]
+    && aim[0] - move >= above - 1 && aim[1] - move <= below + 1;
+  const clears = (move) => [...under(move).flatMap(([from, till]) => [from - above, till - above]),
+    ...over(move).map(([, till]) => till - below)].map(Math.round).filter(holds);
+  // A stop that clears one thing may cut the next, so the search goes on from it, three times at most.
+  let stops = [start];
+  for (let round = 0; round < 3; round++) stops = [...new Set([...stops, ...stops.flatMap(clears)])];
+  const score = (move) => [under(move).length + over(move).length,
+    -[...whole, ...names].filter(([from, till]) => from - move >= above - 1 && till - move <= below + 1).length,
+    Math.abs(move - start)];
+  const better = (a, b) => { const [x, y] = [score(a), score(b)], at = x.findIndex((value, n) => value !== y[n]);
+    return at >= 0 && x[at] < y[at]; };
+  const best = stops.reduce((best, move) => (better(move, best) ? move : best), start);
+  return { by: best || null, aim };
 }
+export const rowsFocus = (targets, room) => rowsAim(targets, room).by;
 
 // A figure taller than the screen that holds its foot (`is-tall`) keeps what a frame changes in the room the foot
 // leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
-// the frame changes, `ends` those of its effect, `marks` those it marks and `adds` those it marks, brings into view or
-// names. Returns where the page goes (rowsFocus), or null where it stays: the figure is not tall, stands off the
-// screen, or already shows them. A foot the keyboard's focus has raised holds its whole height. `from` is where the
+// the frame changes, `ends` those of its effect, `marks` those it marks, `adds` those it marks, brings into view or
+// names, `brings` each thing it brings and `shown` each it changes. Returns where the page goes (rowsAim), or null
+// where it stays: the figure is not tall, stands off the screen, or already shows them. A foot the keyboard's focus
+// has raised holds its whole height. `from` is where the
 // page stands when it goes, as a frame's moves that follow one another are shown in turn: the boxes, measured where the
-// page stands now, are taken as they will stand there. Where it would stop with a tile or a part's name half under the
-// header, it stops short of it, or past it, where what the frame changes still fits the room (clearOfHeader).
+// page stands now, are taken as they will stand there. A tile or a part's name (`NAMED`) is one of the names the stop
+// never leaves half under the header (rowsAim).
 const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
-export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds = []) {
+export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds = [], brings = [],
+  shown = null) {
   if (!el.classList.contains("is-tall") || !boxes.length) return null;
   const figure = el.getBoundingClientRect();
   if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
@@ -360,34 +412,15 @@ export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds =
   // A foot let go (`is-foot-free`, holdFoot) leaves the whole screen under the header.
   const below = el.classList.contains("is-foot-free") ? innerHeight : innerHeight - held - FOOT_FADE;
   const some = list => (list.length ? there(list) : null);
-  const by = rowsFocus({ span: there(boxes), end: some(ends), adds: some(adds), marks: some(marks) },
-    { above: headerHeight(), below });
-  if (by === null) return null;
+  const names = [...el.querySelectorAll(NAMED)].map((node) => there([node.getBoundingClientRect()]));
   const most = document.documentElement.scrollHeight - innerHeight;
-  // What the stop keeps in the room is what rowsFocus aimed at: the span where it fits, else the first of its end, what
-  // it adds and its marks that fits, else the span's top alone.
-  const room = below - headerHeight() - 24, aimed = [there(boxes), some(ends), some(adds), some(marks)]
-    .find((target) => target && target[1] - target[0] <= room) ?? [there(boxes)[0], there(boxes)[0]];
-  const to = clearOfHeader(el, Math.max(0, Math.min(most, from + by)), {
-    span: [aimed[0] + from, aimed[1] + from], above: headerHeight(), below, most });
-  return Math.abs(to - from) < 1 ? null : to;
+  const { by } = rowsAim({ span: there(boxes), end: some(ends), adds: some(adds), marks: some(marks),
+    brings: brings.map((box) => there([box])), shown: shown?.map((box) => there([box])) },
+  { above: headerHeight(), below, names, reach: [-from, most - from] });
+  return by === null ? null : from + by;
 }
 // The names a page's stop never leaves cut in two by the header: a figure's tiles and its parts' names (flow.mjs).
 const NAMED = ":scope > .flow-metrics > .flow-metric, .flow-part :is(.flow-name, .flow-label, .flow-store-label)";
-// Where the page would stop with such a name half under the header, it stops short, so the name stands whole under
-// the header, where what the stop keeps in the room (`span`, in the page's own coordinates) still fits there; else it
-// goes on past it, so the name is gone under the header, where the span fits that way; else it stops where it went.
-function clearOfHeader(el, to, { span: [top, bottom], above, below, most }) {
-  const fits = (at) => at >= 0 && at <= most && top - at >= above && bottom - at <= below;
-  for (const node of el.querySelectorAll(NAMED)) {
-    const box = node.getBoundingClientRect(), [from, till] = [box.top + scrollY - to, box.bottom + scrollY - to];
-    if (!(from < above - 1 && till > above + 1)) continue;
-    const short = Math.round(to - (above - from)), past = Math.round(to + (till - above));
-    if (fits(short)) return short;
-    if (fits(past)) return past;
-  }
-  return to;
-}
 // The fade over a held foot's top (tools-walkthrough.css).
 export const FOOT_FADE = 16;
 
