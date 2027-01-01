@@ -105,6 +105,9 @@ together; `tests/test_readme.py` compares them.
 A change to how the book looks follows `DESIGN.md`, which holds its colors, type
 and the rules that keep text from moving a reader's place.
 
+Teaching text, in the book, a phase doc or a README, follows the `writing-guide`
+skill: one idea a lesson, each idea in one place, few new words.
+
 ## Working on the book
 
 A session that changes the book keeps it served for as long as it works, so the
