@@ -327,12 +327,25 @@
     border-top: 1px solid var(--line);
   }
 }
+/* A chart with a column of its own stacks its bars sooner than the rest, under 440px, where the column would leave
+   them 126px or less. Side by side and under 480px, its axis names every other of its four steps, so each name stands
+   at least 8px clear of the next; the lines keep all four. */
+@container (440px <= width < 480px) {
+  .study-chart.has-column .study-axis > div > span:nth-child(even):nth-last-child(even) { display: none; }
+}
+@container (width < 440px) {
+  .study-chart.has-column .study-sample { grid-template-columns: 1fr auto var(--study-column); gap: 5px; }
+  .study-chart.has-column .study-sample > div { grid-area: 2 / 1 / 3 / 4; }
+  .study-chart.has-column .study-bar::before { inset: 0; }
+  .study-chart.has-column .study-axis { margin-top: 0; }
+  .study-chart.has-column .study-axis > span { display: none; }
+  .study-chart.has-column .study-axis > div > span:first-child { transform: none; }
+  .study-chart.has-column .study-axis > div > span:last-child { transform: translateX(-100%); }
+}
 @container (width < 385px) {
   .study-sample { grid-template-columns: 1fr auto; gap: 5px; }
   .study-sample > div { grid-area: 2 / 1 / 3 / 3; }
   .study-sample strong { grid-column: 2; }
-  .study-chart.has-column .study-sample { grid-template-columns: 1fr auto var(--study-column); }
-  .study-chart.has-column .study-sample > div { grid-area: 2 / 1 / 3 / 4; }
   /* A bar stands under its label: the scale's lines stay on the bar, and the axis keeps its ticks. */
   .study-bar::before { inset: 0; }
   .study-axis { margin-top: 0; }

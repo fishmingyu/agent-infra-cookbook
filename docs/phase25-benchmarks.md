@@ -135,7 +135,14 @@ a command did it. Bytecode caches and links are no part of a patch. Then
 4. runs the grader's runner, `python3 -I -B`, read-only and offline in the
    sandbox, which reports each test by id as one JSON line;
 5. names every FAIL_TO_PASS and PASS_TO_PASS test that did not pass. A run that
-   ends before its report reports no test, so every test counts as not run.
+   ends before its report reports no test, so every test counts as not run. A
+   skipped test did not pass either, nor did one marked as expected to fail.
+
+A patch can skip a hidden test without touching its file, by raising
+`unittest.SkipTest` in the code that the test calls. Then nothing fails, and
+nothing was tested.
+[Research case 27](research-cases.md#27-what-counts-as-a-pass) has a benchmark
+whose parser counted both kinds as passes.
 
 SWE-bench drops less. Its evaluation script checks out again only the test
 files its test patch touches, then runs the tests it names, so a change the

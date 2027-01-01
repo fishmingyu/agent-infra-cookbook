@@ -926,8 +926,10 @@ in the configuration column. Status uses text as well as semantic color.
   two task sets stand under each set's name (`xs`, 600), in the same order, a `line` rule between the sets.
   Bars stand on their scale's axis: under the last set its ticks, four steps where a round step makes them (0 to
   100 by 25, 0× to 1.5× by 0.5×), in the study's unit in `mono` `xs` `muted`, and from each a 1px `line` rises
-  through the rows behind the bars, the line at zero in `line-strong`. On a narrow column, where a bar stands under
-  its label, the lines stay on the bar. The last condition, the one the finding is about, takes the accent, and in
+  through the rows behind the bars, the line at zero in `line-strong`. Each tick's name stands at least 8 clear of
+  the next: beside a column of its own, in a chart under 480 wide, the axis names every other of its four steps and
+  the lines keep them all. On a narrow chart, under 385 wide or under 440 with such a column, a bar stands under its
+  label and the lines stay on the bar. The last condition, the one the finding is about, takes the accent, and in
   the dark theme a brighter blue halfway to `accent-ink`, so it is the brightest mark; the others take the accent's
   hue in a lighter weight that still stands 3:1 on the panel (WCAG 1.4.11), with room to spare in both themes: the
   accent 72% into the surface in the light theme and 72% into the panel in the dark one. A chart draws once, when most of it is on the screen, or once

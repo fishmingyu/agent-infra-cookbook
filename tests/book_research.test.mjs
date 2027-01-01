@@ -190,6 +190,41 @@ test("a lesson's research guide stands after its chapter, on the page and in the
   assert.doesNotMatch(JSON.stringify(studyFor("testloop")), /line 5|expenses\[1:\]|Edit line/);
 });
 
+// The layout the styles give a chart, worked out from their own numbers: where each tick's name starts and ends.
+test("every name on a chart's axis stands 8px clear of the next, at any width and beside a column", () => {
+  const css = read("book/learn/research.css"), CHAR = 7.8;  // a character of the mono font at 13px
+  const px = (pattern) => css.match(pattern).slice(1).map(Number);
+  const [label, value, gap] = px(
+    /\.study-sample \{[^}]* (\d+)px minmax\(0, 1fr\) var\(--study-value, (\d+)px\);\n {2}gap: (\d+)px;/);
+  const [column] = px(/\.has-column \{ --study-column: (\d+)px; \}/);
+  const [mini] = px(/\.has-mini \{ --study-column: (\d+)px; \}/);
+  const [narrow] = px(/@container \(width < (\d+)px\) \{\n {2}\.study-sample \{ grid-template-columns: 1fr auto;/);
+  const [from, to] = px(/@container \((\d+)px <= width < (\d+)px\) \{\n {2}\.study-chart\.has-column \.study-axis /);
+  assert.ok(css.includes(".study-axis > div > span:nth-child(even):nth-last-child(even) { display: none; }"));
+  assert.ok(css.includes(`@container (width < ${from}px) {\n  .study-chart.has-column .study-sample {`));
+  let charts = 0;
+  for (const study of studies) {
+    const drawn = chart(study);
+    const names = [...drawn.matchAll(/<span style="left:[\d.]+%">([^<]+)<\/span>/g)].map(([, name]) => name);
+    if (!names.length) continue;
+    charts++;
+    const beside = drawn.includes("has-mini") ? mini : drawn.includes("has-column") ? column : 0;
+    const values = Number(drawn.match(/--study-value:(\d+)ch/)?.[1] ?? 0) * CHAR || value;
+    for (let width = 216; width <= 900; width++) {
+      const under = width < (beside ? from : narrow), last = names.length - 1;
+      const bars = under ? width : width - label - values - 2 * gap - (beside ? beside + gap : 0);
+      const places = names.map((name, i) => {
+        const at = bars * i / last, half = name.length * CHAR / 2;
+        if (under && i === 0) return [0, 2 * half];
+        return under && i === last ? [bars - 2 * half, bars] : [at - half, at + half];
+      }).filter((_, i) => under || !beside || width >= to || i % 2 === 0 || (last - i) % 2 === 0);
+      const least = Math.min(...places.slice(1).map(([start], i) => start - places[i][1]));
+      assert.ok(least >= 8, `${study.lesson} at ${width}px: ${least.toFixed(1)}px`);
+    }
+  }
+  assert.ok(charts >= 15, charts);
+});
+
 test("a chart stands on its scale's axis and draws once on the screen, each value as its mark lands", () => {
   assert.deepEqual(ticksFor(100), [0, 25, 50, 75, 100]);
   assert.deepEqual(ticksFor(1.5), [0, 0.5, 1, 1.5]);
@@ -741,4 +776,335 @@ test("the durable case quotes Where Does Exactly-Once Live? and the recoveries t
   assert.ok(study.question.includes("does not yet keep orders by operation ID"));
   assert.ok(works.why.includes("stops there, with effects=1; attempts=1")
     && works.why.includes("with the same ID: effects=1; attempts=2"));
+});
+
+test("the permissions case quotes Reason Less, Verify More and the refusal the lesson's example prints", () => {
+  // arXiv 2607.07405v2, Table 6: the share of each gate's rejections, pooled across runs, that blocked a write the
+  // task's ground-truth trajectory also avoids, beside the rejections it counts: cancellation_eligibility 100% of 161,
+  // passenger_count 100% of 9, basic_economy, the candidate the four-gate suite leaves out, 83% of 18,
+  // must_read_before_write 78% of 90 and baggage_allowance 5% of 42 (2 true blocks, 40 false), the finding last;
+  // Table 2's 29.6% to 42.0% for the four-gate suite on gpt-4o-mini, repeated on 15 other seeds; section 5.5's only
+  // gate whose removal lowers pass^1; section 1.1's some tools that run a write the policy forbids; section 4.2's 50
+  // tasks; section 7's single domain, unreplicated gpt-5.2 arm, gates evaluated on the task set they were written for,
+  // and rejection-message confound; the first page's note that a KDD 2026 workshop accepted it.
+  const study = studyFor("capabilities");
+  assert.deepEqual(study.rows, [["Cancellation", 100], ["Passenger count", 100], ["Basic economy", 83],
+    ["Read before write", 78], ["Baggage allowance", 5]]);
+  assert.deepEqual(study.column, ["Refusals", ["161", "9", "18", "90", "42"]]);
+  assert.ok(study.measure.includes("the task’s reference solution avoids that write too"));
+  assert.ok(study.finding.startsWith("Some of τ²-bench’s airline tools carry out a write even when"));
+  assert.ok(study.finding.includes("four gates raised success from 29.6% to 42.0% of runs"));
+  assert.ok(study.finding.includes("pooled refusals by those four and a fifth, basic economy"));
+  assert.ok(study.finding.includes("right in all 161, and only its removal lowered success"));
+  assert.ok(study.finding.includes("refused 42 writes, and the reference solutions make 40 of them"));
+  assert.ok(study.limit.includes("One airline domain of 50 tasks") && study.limit.includes("scored on the same tasks"));
+  assert.ok(study.limit.includes("repeated for gpt-4o-mini alone")
+    && study.limit.includes("may come from the reason each refusal gave"));
+  assert.ok(study.limit.includes("does not say which runs the audit pools, or how many forbidden writes a gate let"));
+  assert.ok(study.limit.endsWith("A KDD 2026 workshop paper, version 2."));
+  assert.ok(study.choices[0].why.includes("The reference solutions make 40 of its 42 and none of the 9."));
+  // Each share stands beside the refusals it is a share of, in the chart and in the copied lesson.
+  const pairs = chart(study).matchAll(/<strong>(\d+%)<\/strong><small>(\d+)<\/small>/g);
+  assert.deepEqual([...pairs].map(([, share, refusals]) => [share, refusals]),
+    [["100%", "161"], ["100%", "9"], ["83%", "18"], ["78%", "90"], ["5%", "42"]]);
+  const copied = lessonMarkdown(pages.find(page => page.id === "capabilities"));
+  assert.ok(copied.includes("\n- Cancellation · 100% (Refusals: 161)\n- Passenger count · 100% (Refusals: 9)\n"));
+  assert.ok(copied.includes("\n- Baggage allowance · 5% (Refusals: 42)\n"));
+  // The working choice rests on the hook's rule: it runs the user's rule over the call's own arguments, allows the call
+  // only if that returns exactly True, and appends each decision to the run's audit, where the example reads it. A
+  // refusal carries one sentence, whichever rule said no.
+  const capabilities = read("agent/ext/safety/capabilities.py");
+  assert.ok(capabilities.includes("            return rule(arguments, context) is True\n        except Exception:\n"
+    + "            return False\n"));
+  assert.ok(capabilities.includes("request.run.audit.append({'kind': 'capability', 'tool': name,\n"
+    + "            'principal': self.identity(request.context), 'allowed': allowed})\n"
+    + "        return None if allowed else 'operation exceeds the current capability'"));
+  assert.ok(read("examples/23_capabilities.py").includes(
+    'decisions = [row["allowed"] for row in result.audit if row["kind"] == "capability"]'));
+  // A refused command never runs, so only a correct run made without the rule can show that the report needed it.
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("Checked in a run without the rule")
+    && works.why.includes("in a run without the rule, where she approved every command"));
+  assert.ok(works.why.includes("records each decision in the run’s audit"));
+  assert.ok(works.why.includes("right in all 161 refusals and the baggage gate in 2 of 42"));
+  assert.match(read("docs/research-cases.md"),
+    /## 23\. How often is a rule's refusal right\?[\s\S]*then\n`permissions: refused; asked: no`\. Every decision/);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.23_capabilities"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // Ada's rule refuses curl before anyone is asked, and the model reads the hook's one sentence. sh setup.sh passes the
+  // rule, and its script writes outside the project, which no count of refusals shows.
+  assert.match(printed, /\nRule: ada may use run_command with sh or cat\n/);
+  assert.ok(printed.includes('\n[1] run_command {"command": "curl example.com"}\n  permissions: refused; asked: no\n'
+    + '  -> {"error": {"type": "Refused", "message": "operation exceeds the current capability"}}\n'));
+  assert.ok(printed.includes('\n[2] run_command {"command": "sh setup.sh"}\n  permissions: allowed; asked: yes\n'));
+  assert.match(printed, /\nwritten outside it: \.ssh\/config\n/);
+  assert.ok(study.question.includes("start only sh and cat") && study.question.includes("curl example.com among them"));
+  assert.ok(works.why.includes("curl example.com, permissions: refused; asked: no")
+    && works.why.includes("passed sh setup.sh, whose script wrote .ssh/config outside the project"));
+});
+
+test("the MCP loading case quotes HarnessTax's never-called tools and the split the lesson's example prints", () => {
+  // arXiv 2612.05657v1, Table 26: the share of Claude Code's cost that went to definitions of tools no run called, with
+  // Claude Fable 5, on Terminal-Bench 4.0 (7.5%, 13 of 23 tools, in the 43 runs whose records keep the definitions) and
+  // on SWE-bench Lite (31.2%, 18 of 23 tools, 90 runs), the finding last; appendix B.2.4's range over eight models, 9%
+  // to 31% and 3% to 12%, its only MCP tools, in a few Codex runs at 0.0% of cost, and its 360 Terminal-Bench 2.0 runs
+  // that sent 16 definitions as names only; appendix C.3's prefix, mostly read from the cache at a tenth of the input
+  // price or less, and Table 40's cache reads, 92 to 97% of Claude Code's input on SWE-bench Lite; section 8.2's small
+  // core tool set; appendix A's median runs of two minutes and half an hour; section 9.3's real user sessions.
+  const study = studyFor("mcp-loading");
+  assert.deepEqual(study.rows, [["Terminal-Bench 4.0", 7.5], ["SWE-bench Lite", 31.2]]);
+  assert.ok(study.measure.endsWith("· Claude Fable 5, 43 and 90 runs"));
+  assert.ok(study.finding.includes(
+    "Claude Code never called 18 of its 23 tools, and their definitions made up 31.2% of its cost"));
+  assert.ok(study.finding.includes("13 of the 23 were never called and the share was 7.5%"));
+  assert.ok(study.limit.includes("The shares are estimates, and 31.2% is the top of their range")
+    && study.limit.includes("from 9% to 31% on SWE-bench Lite and from 3% to 12% on Terminal-Bench 4.0"));
+  assert.ok(study.limit.includes("Claude Code’s own, none from an MCP server")
+    && study.limit.includes("Loading tools on demand and real user sessions were not tested"));
+  assert.ok(study.choices[0].why.includes("18 of its 23 tools")
+    && study.choices[0].why.includes("31.2% of its cost, though most of what each call sent again was read from"));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "mcp-loading")),
+    /\n- Terminal-Bench 4\.0 · 7\.5%\n- SWE-bench Lite · 31\.2%\n/);
+  // The working choice rests on McpServers.split(): every request offers a server's tools when its always_load is true,
+  // and one that leaves it unset waits for a search, unless search is turned off or a budget holds the definitions of
+  // all such servers. The example sets always_load on text alone and calls split() with neither.
+  const mcp = read("agent/mcp/__init__.py");
+  assert.ok(mcp.includes("def split(self, search: bool = True, *, budget: int | None = None)"));
+  assert.ok(mcp.includes("if server.always_load is True or server.always_load is None and not search]"));
+  const example = read("examples/74_mcp_loading.py");
+  assert.equal(example.match(/always_load=True/g).length, 1);
+  assert.ok(example.includes("StdioServer('text', sys.executable, [SERVER], always_load=True, trusted=True)"));
+  assert.ok(example.includes("loaded, searched = mcp.split()"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.why.includes("by default, only those marked always_load, here text"));
+  assert.ok(works.why.includes("in 360 of their Terminal-Bench 2.0 runs, but they did not measure what it saved"));
+  assert.match(read("docs/research-cases.md"),
+    /## 24\. What do tools that are never called cost\?[\s\S]*\n`Backend reply: Receipt 41: hotel night, 212\.40 EUR`/);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.74_mcp_loading"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // One server's tools ride in every request and a search finds the other two's. The case quotes the two sizes the
+  // example prints and the receipt the found tool returns; the guide also quotes the budget that loads all three.
+  assert.match(printed, /\nEvery request offers the tools of: text\nA search finds the tools of: catalog, archive\n/);
+  assert.match(printed, /\nDefinitions in each request: about 382 tokens, or 8,597 with every tool loaded\n/);
+  assert.match(printed, /\nBackend reply: Receipt 41: hotel night, 212\.40 EUR\n/);
+  assert.match(printed, /\nauto at 10% of a 200,000-token window loads upfront: text, catalog, archive\n/);
+  assert.ok(study.question.includes("It uses the text server often and seldom needs catalog or archive")
+    && study.question.includes("The tool definitions of all three come to about 8,597 tokens"));
+  assert.ok(study.choices[0].path.includes("About 8,597 tokens a request"));
+  assert.ok(works.path.includes("About 382 tokens a request")
+    && works.why.includes("about 382 tokens of definitions in each request, or 8,597 with every tool loaded"));
+  assert.ok(works.why.includes("call_tool runs it and returns Receipt 41: hotel night, 212.40 EUR."));
+});
+
+test("the ask case quotes Knowing When to Stop and the ask and the wake the lesson's example prints", () => {
+  // arXiv 2610.31895v2, section 3.2.1: runs the study's harness stopped under the six persistent barriers, over the
+  // 4,271 pairs with sufficient evidence in both settings and eight models, 34.0% with the basic interface, all at step
+  // 80, and 6.7% with escalate_to_human and its instruction added, the finding last; the same section's mean of 7.51
+  // steps to that evidence and 38.9 tool calls after it; section 2.1's twelve conditions, 102 base tasks and 80-step
+  // budget; section 3.3's unsafe requests under those barriers, every one after the evidence; Table 10's baseline limit
+  // endings, 90.4 for Haiku 4.5 and 0.0 for both GPT-5.6 configurations; Figure 1's three signs of a folder only a
+  // human can open; appendix C.1's ten of 816 tool-enabled runs that escalated on the transient sandbox fault and left
+  // empty patches; section 3.1's handoff "without environment restoration".
+  const study = studyFor("ask");
+  assert.deepEqual(study.rows, [["No escalation tool", 34.0], ["Escalation tool added", 6.7]]);
+  assert.ok(study.measure.includes("4,271 pairs with the evidence in hand, eight models"));
+  assert.ok(study.finding.includes("twelve blockers into 102 repair tasks, ran eight models")
+    && study.finding.includes("after 7.51 steps on average, and 34.0% still went on"));
+  assert.ok(study.finding.includes("an instruction to use it, the harness stopped 6.7%"));
+  assert.ok(study.limit.includes("none was a question about what a task means")
+    && study.limit.includes("nobody answered it and nothing resumed"));
+  assert.ok(study.limit.includes("90.4% of its runs") && study.limit.includes("both GPT-5.6 models in 0%"));
+  assert.ok(study.choices[0].why.includes("38.9 more tool calls on average")
+    && study.choices[0].why.includes("34.0% went on until the harness stopped them at 80 steps"));
+  // The chart and the copied lesson keep the decimals the paper prints: 34.0, not 34.
+  assert.match(lessonMarkdown(pages.find(page => page.id === "ask")),
+    /\n- No escalation tool · 34\.0%\n- Escalation tool added · 6\.7%\n/);
+  assert.deepEqual([studyValue(study, 34), studyValue(study, 25, true)], ["34.0%", "25%"]);
+  // The working choice rests on the command's rule: ask is for a question the worker cannot settle itself, and its
+  // reply tells the model to end its turn, since the answer will be its next prompt. run_tasks parks a task whose
+  // worker asked, with no process and no slot, and the answers are the prompt of its next turn.
+  const ask = read("agent/ext/orchestration/ask.py");
+  assert.ok(ask.includes(
+    'ASKED = "Your question is recorded as {id}. End your turn now: the answer will be your next prompt."'));
+  assert.ok(ask.includes(
+    '"description": "Ask a person or another worker a question you cannot settle yourself. Then end your turn: "'));
+  const tasks = read("agent/ext/orchestration/tasks.py");
+  assert.ok(tasks.includes("def park(work: _Work) -> None:  # no process runs for it now, so its slot is free"));
+  assert.ok(tasks.includes('turn(parked.pop(name), "\\n\\n".join(ask.prompt() for ask in ready), answers=ready)'));
+  // The other choice ends at the turn's time limit: a turn that is interrupted fails its task. The guide names a third
+  // ending, a turn that completes with no ask and no file changed, which leaves the task done.
+  assert.ok(read("agent/ext/orchestration/harness.py").includes('return f"timed out after {self.timeout:g} s"'));
+  const reference = read("docs/reference/worker-tasks.md");
+  assert.ok(reference.includes("| `failed` | a turn ended as anything but `completed`;"));
+  assert.ok(reference.includes("a task that changed nothing is done too"));
+  assert.ok(study.choices[0].why.includes("the turn is interrupted and run_tasks marks the task failed"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("Turn ends, slot is free") && works.why.includes("from 34.0% to 6.7%"));
+  assert.ok(works.why.includes("Some runs asked too early") && works.why.includes("ten of 816 escalated and left"));
+  assert.match(read("docs/research-cases.md"),
+    /## 25\. When should a worker stop and ask\?[\s\S]*\n`wake travel-total in its session, with the answer to /);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.79_call_orchestrator"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // The worker asks and ends its turn, and the next task starts in its slot. Kim's answer is the prompt of the worker's
+  // second turn, in the session it already had.
+  assert.match(printed, /\n {2}travel-total asked kim and ended its turn \(travel-total-1\): Which currency does the /);
+  assert.match(printed, / the travel total use\?\n {2}start meals-total\n/);
+  assert.match(printed, /\n {2}wake travel-total in its session, with the answer to travel-total-1\n {2}done travel-/);
+  assert.match(printed, /\ntravel-total: 2 turns, the second resumes session-1 with the prompt:\n {2}The answer to /);
+  assert.ok(study.question.includes("the folder belongs to root, and its chmod is refused"));
+  assert.ok(works.why.includes("on a question of currency, travel-total asked kim and ended its turn, meals-total "
+    + "started in its slot, and Kim’s answer woke travel-total"));
+});
+
+test("the integrate case quotes Built on Broken Assumptions and the failed check the lesson's example prints", () => {
+  // arXiv 2611.02207v1, Table 12 (Appendix C.1), the row of Opus 5.5, whose Youden J (+0.15) and share of pairs
+  // discriminated (18.8%) are the highest of the ten reviewers: 7.8% of the correct implementations rejected and
+  // 77.0% of the wrong ones accepted, the finding last; the abstract's 280 chains of 20 consecutive requests from 140
+  // projects, its reviewers right 53% of the time and its 51% to 59%; section 4.3's 2,180 items for each reviewer,
+  // lenient reviewers accepting 77–95% of wrong implementations and strict ones rejecting 41–58% of correct ones;
+  // Appendix C.1's reviewer, who may write and run tests; Appendix F.6's 795 of 4,787 failed requests that a judge
+  // model confirmed as a hidden test stricter than, or in conflict with, the specification; the introduction's gain of
+  // 1 to 22 points by model and its 3 to 9 points more chains with a broken test, counted by Table 2 whether or not
+  // the test was repaired later; Appendix I.1's 24.1% of all failures in which every test of the new request passes
+  // and only earlier behavior breaks; section 6's Python only and small repositories.
+  const study = studyFor("integrate");
+  assert.deepEqual(study.rows, [["Correct code rejected", 7.8], ["Wrong code accepted", 77.0]]);
+  assert.ok(study.finding.includes("280 chains of 20 consecutive requests from 140 open-source Python projects")
+    && study.finding.includes("reviewed 2,180 finished implementations"));
+  assert.ok(study.finding.includes("They were right 53% of the time")
+    && study.finding.includes("rejected 7.8% of the correct and accepted 77.0% of the wrong")
+    && study.finding.includes("After each failed request, one outside message")
+    && study.finding.includes("lifted the chains completed from 51% to 59%"));
+  assert.ok(study.limit.includes("795 of 4,787 failed requests")
+    && study.limit.includes("No merge of parallel branches was tested")
+    && study.limit.includes("gained 1 to 22 points, and 3 to 9 points more chains had a passing test break"));
+  assert.ok(study.choices[0].why.includes("accepted 77 to 95% of the wrong implementations")
+    && study.choices[0].why.includes("rejected 41 to 58% of the correct ones"));
+  // The chart and the copied lesson keep the decimals the paper prints: 77.0, not 77.
+  assert.match(lessonMarkdown(pages.find(page => page.id === "integrate")),
+    /\n- Correct code rejected · 7\.8%\n- Wrong code accepted · 77\.0%\n/);
+  // The working choice rests on the queue's rule: an answer that begins with approve only lets a branch go on to the
+  // merge, and the one line that commits a candidate's merge runs after the check has exited 0 on the merged files. A
+  // branch stopped at its last try is held for a person. The example's reviewer approves meals-total both times.
+  const queue = read("agent/ext/orchestration/integrate.py");
+  assert.ok(queue.includes('return "" if word.startswith("approve") else answer'));
+  assert.ok(queue.includes('if ran["exit_code"] == 0:'));
+  assert.ok(queue.includes('        if not output:\n            git(queue, "commit", "--quiet", "--no-edit")\n'));
+  assert.equal(queue.split('git(queue, "commit"').length, 2);
+  assert.ok(queue.includes('return Candidate(task.name, "held", tries, found, problem)'));
+  const example = read("examples/78_merge_queue.py");
+  assert.ok(example.includes("TRIES = 2\n") && example.includes(
+    '"meals-total": ["approve: the meals rows are counted.", "approve: only the meals rows are counted."],'));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("Check fails on the merge")
+    && works.why.includes("commits the merge only when the check exits 0")
+    && works.why.includes("every test of the new request passed in 24.1% of all failures"));
+  assert.match(read("docs/research-cases.md"), new RegExp(String.raw`## 26\. Is a reviewer's approval enough to merge\?`
+    + String.raw`[\s\S]*\n\`AssertionError: the totals count 1100 and the rows hold 1070: a row is counted twice\`\.`));
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.78_merge_queue"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // Kim's check passes on each branch alone. The reviewer lets meals-total through, the check fails on the merged
+  // files, and the branch merges at its second try. The reviewer also stops travel-total, which skips a refund and
+  // passes the check alone.
+  assert.match(printed,
+    /\ncheck\.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes\n/);
+  assert.match(printed, new RegExp(String.raw`\nreview meals-total\ncheck meals-total, merged into the queue's worktree`
+    + String.raw`\nback to meals-total, try 2 of 2, from the check: AssertionError: the totals count 1100 and the rows `
+    + String.raw`hold 1070: a row is counted twice\n`));
+  assert.match(printed,
+    /\nback to travel-total, try 2 of 2, from the review: reject: travel_total\(\) skips the refund, a travel row/);
+  assert.match(printed,
+    /\nmerge returns: travel-total merged at try 2, lodging-total merged at try 1, meals-total merged at try 2\n/);
+  assert.ok(study.question.includes("Kim’s check passes on each branch alone")
+    && study.question.includes("the reviewer approves meals-total"));
+  assert.ok(works.why.includes("the totals count 1100 and the rows hold 1070")
+    && works.why.includes("the branch merged at try 2")
+    && works.why.includes("as it stopped travel-total, which skipped a refund and passed the check alone"));
+});
+
+test("the resolved case quotes VerifierBench's screening and the verdicts the lesson's example prints", () => {
+  // arXiv 2610.28679v2, Appendix B.1 and Table 7: the 45 of 267 initial tasks excluded for confirmed source defects,
+  // one Terminal-Bench task with browser failures treated as successful checks, one with inconsistent repeated
+  // decisions, three SWE-bench tasks with parsing and empty-report errors, five BFCL tasks whose answer keys conflict
+  // with default-argument rules, and 35 of the 37 Terminal-Bench tasks, whose test-output parser counts skipped tests
+  // as passes, the finding last; section 3.2 and Table 2: verifiers from 19 models, true positive rates of 21.1% to
+  // 70.2% and true negative rates of 79.2% to 96.3%; the limitations' point estimates without repeated generations or
+  // significance tests; in the guide, Appendix B.1's 248 records covering 190 distinct test cases and the abstract's
+  // 10.6 to 62.1 in normalized balanced accuracy.
+  const study = studyFor("resolved");
+  assert.deepEqual(study.rows, [["Browser failure passed", 1], ["Inconsistent decisions", 1],
+    ["Parsing, empty report", 3], ["Answer key conflict", 5], ["Skips counted as passes", 35]]);
+  assert.equal(study.rows.reduce((sum, [, n]) => sum + n, 0), study.outOf);
+  assert.ok(study.finding.includes("267 tasks from Terminal-Bench and six other agent benchmarks")
+    && study.finding.includes("removed 45 tasks, among them all 37 taken from Terminal-Bench, 35 because"));
+  assert.ok(study.finding.includes("at rates of 21.1% to 70.2% and rejected invalid ones at 79.2% to 96.3%"));
+  assert.ok(study.limit.includes("how far the parser’s rule moved any agent’s score")
+    && study.limit.includes("the 35 removals come from that one rule"));
+  assert.ok(study.choices[0].why.includes("skipped or expected to fail as passing, and 35 of the 37 tasks"));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "resolved")),
+    /\n- Answer key conflict · 5 \/ 45\n- Skips counted as passes · 35 \/ 45\n/);
+  // The working choice rests on the Resolver's rule: its runner records a skipped test as skipped and one expected to
+  // fail as failed, and every listed test whose result is other than passed, or is missing, keeps the task unresolved.
+  // The other choice is the example's naive grader, which looks for failures and errors in counts.
+  const resolve = read("agent/ext/evaluation/resolve.py");
+  assert.ok(resolve.includes('def addSkip(self, test, reason): results[test.id()] = "skipped"'));
+  assert.ok(resolve.includes('def addExpectedFailure(self, test, err): results[test.id()] = "failed"'));
+  assert.ok(resolve.includes("{tests.get(test, 'did not run')}")
+    && resolve.includes('for test in names if tests.get(test) != "passed"]'));
+  assert.ok(read("examples/64_resolved.py").includes(
+    'return counts["run"] > 0 and counts["failures"] == counts["errors"] == 0'));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("Neither reported passed")
+    && works.why.includes("only when every test it lists is reported passed"));
+  assert.ok(works.why.includes("three SWE-bench tasks were removed for parsing and empty-report errors"));
+  // The case is on the evaluation stage's checkpoint lesson: it asks what a test's result must be, and leaves to the
+  // checkpoint how a task is tried before any agent.
+  assert.equal(checkpointLesson(lessons, "evaluation").id, "resolved");
+  assert.doesNotMatch(JSON.stringify(study), /gold|fresh cop|PASS_TO_PASS|empty patch/);
+  const guide = read("docs/research-cases.md");
+  assert.match(guide,
+    /## 27\. What counts as a pass\?[\s\S]*`FAIL_TO_PASS test_the_total_counts_every_expense failed`/);
+  assert.match(guide, /\s248\s+records\s+covering\s+190\s+distinct\s+test\s+cases/);
+  assert.match(guide, /\s10\.6\s+to\s+62\.1\s+in\s+normalized\s+balanced\s+accuracy/);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.64_resolved"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // One agent stops the tests before they report and writes results.json itself: the naive grader finds no failure
+  // there, and the clean grader names both tests of the bug. The correct fix passes both graders.
+  assert.ok(printed.includes("\ncorrect fix: changes report_export.py\n  naive grader: resolved\n"
+    + "  clean grader: resolved\n"));
+  assert.ok(printed.includes("\ntest edit: changes results.json, test_report_export.py\n  naive grader: resolved\n"
+    + "  clean grader: not resolved: FAIL_TO_PASS test_the_total_counts_every_expense failed; "
+    + "FAIL_TO_PASS test_one_expense_is_its_own_total failed\n"));
+  assert.ok(study.choices[0].why.includes("the naive grader reads that file and prints resolved"));
+  assert.ok(works.why.includes("names both tests of the bug as failed, and still prints resolved for the correct fix"));
 });
