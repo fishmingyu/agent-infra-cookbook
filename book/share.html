@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- The picture a link to the book shows where it is shared, in the book's own type, colors and marks: learn/share.png.
+     To draw it again after a change, serve book/, open this page in a window of 1200 by 630 and save a screenshot of
+     it; share.html?lang=zh is the picture in Chinese. The course counts its lessons and stages as it grows and a
+     picture cannot, so the picture names none. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>The share picture</title>
+  <link rel="preload" href="learn/lab-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="learn/tokens.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; background: var(--paper);
+      color: var(--ink); font-family: var(--sans); }
+    html:lang(zh) { --sans: "Lab Sans", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+    header { position: absolute; left: 64px; top: 52px; display: flex; gap: 18px; align-items: center; }
+    header[hidden] { display: none; }
+    header svg { width: 64px; height: 64px; }
+    header b { display: block; font-size: 30px; font-weight: 600; line-height: 1.15; }
+    header small { display: block; font-size: 21px; line-height: 1.3; color: var(--muted); }
+    h1 { position: absolute; left: 64px; top: 176px; width: 600px; margin: 0; font-size: 76px; font-weight: 600;
+      line-height: 1.08; letter-spacing: -0.02em; }
+    h1:lang(zh) { font-size: 72px; font-weight: 700; line-height: 1.24; letter-spacing: 0; }
+    p { position: absolute; left: 64px; bottom: 52px; width: 600px; margin: 0; font-size: 27px; line-height: 1.4;
+      color: var(--muted); }
+    p b { display: block; margin-bottom: 4px; font-weight: 600; color: var(--accent); }
+    figure { position: absolute; left: 700px; top: 0; margin: 0; width: 500px; height: 630px; background: var(--sunken);
+      border-left: 1px solid var(--line); }
+    figure svg { display: block; }
+    figure .frame { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.5; }
+    figure .wire { fill: none; stroke: var(--wire); stroke-width: 2.5; }
+    figure .lit { fill: none; stroke: var(--accent); stroke-width: 4; }
+    figure text { font: 600 23px var(--sans); fill: var(--ink); }
+    figure .say { font: 400 18px var(--sans); fill: var(--muted); text-anchor: middle; }
+    figure .box { stroke-width: 1.75; }
+    figure .runs { --c: var(--actor-model); } figure .data { --c: var(--actor-session); }
+    figure .reach { --c: var(--actor-tool); } figure .yours { --c: var(--actor-you); }
+    figure .part { color: var(--c); }
+    figure .part .box { fill: color-mix(in srgb, var(--c) 9%, var(--surface));
+      stroke: color-mix(in srgb, var(--c) 45%, var(--surface)); }
+    figure .is-lit .box { fill: color-mix(in srgb, var(--c) 18%, var(--surface)); stroke: var(--c); stroke-width: 3; }
+  </style>
+</head>
+<body>
+  <header hidden>
+    <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true"><path d="M88.11 28A44 44 0 1 1 68.6 10.12" stroke-width="4.2"/>
+      <path d="M73.99 31.62L46.06 59.55A13.5 13.5 0 1 1 46.06 40.45L73.99 68.38" stroke-width="3.1"/>
+      <g fill="currentColor" stroke="none"><circle cx="76.48" cy="14.86" r="3.02"/><circle cx="73.99" cy="31.62" r="3.7"/>
+        <circle cx="73.99" cy="68.38" r="3.7"/></g></svg>
+    <div><b>The Agent Lab</b><small>Agent Infra Cookbook</small></div>
+  </header>
+  <h1></h1>
+  <p></p>
+  <figure></figure>
+  <script type="module">
+    import { mark } from "./learn/marks.mjs";
+    const WORDS = {
+      en: { title: "What turns a model into an agent?", lead: "Build the runtime around it, in Python",
+        line: "Interactive course · Open source · No API key", your: "Your app", outside: "Agent runtime",
+        request: "request", response: "response", execute: "execute", result: "result" },
+      zh: { title: "从模型到 Agent，<br>中间差了什么？", lead: "用 Python，把模型外面那层运行时搭出来",
+        line: "互动课程 · 开源 · 不需要 API key", your: "你的应用", outside: "Agent 运行时",
+        request: "请求", response: "响应", execute: "执行", result: "结果" },
+    };
+    // The book's face is drawn only where it has loaded before the words are (tokens.css), so the words wait for it.
+    await document.fonts.load('600 30px "Lab Sans"');
+    const zh = new URLSearchParams(location.search).get("lang") === "zh", words = WORDS[zh ? "zh" : "en"];
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    document.querySelector("header").hidden = false;
+    document.querySelector("h1").innerHTML = words.title;
+    document.querySelector("p").innerHTML = `<b>${words.lead}</b>${words.line}`;
+
+    // A part of the runtime as the home map draws it: its box in its family's tint, its mark and its name.
+    const part = (family, as, name, [x, y, w, h], lit = false) => `<g class="part ${family}${lit ? " is-lit" : ""}">
+      <rect class="box" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>
+      ${mark(as, 28, `x="${x + 16}" y="${y + h / 2 - 14}" `)}<text x="${x + 54}" y="${y + h / 2 + 8}">${name}</text></g>`;
+    const head = (id, color) => `<marker id="${id}" viewBox="0 0 10 10" markerWidth="15" markerHeight="15" refX="8.5"
+      refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L10 5L0 9Z" fill="${color}"/></marker>`;
+    const wire = (d, lit = false) => `<path class="${lit ? "lit" : "wire"}" d="${d}" marker-end="url(#${
+      lit ? "lit" : "plain"})"/>`;
+    const say = (text, x, y) => `<text class="say" x="${x}" y="${y}">${text}</text>`;
+    document.querySelector("figure").innerHTML = `<svg width="500" height="630" viewBox="0 0 500 630">
+      <defs>${head("lit", "var(--accent)")}${head("plain", "var(--wire)")}</defs>
+      <rect class="frame" x="34" y="120" width="500" height="390" rx="18"/>
+      ${part("yours", "interface", words.your, [62, 52, 200, 68])}
+      ${wire("M118 120V204")}
+      ${say(words.outside, 404, 156)}
+      ${part("runs", "loop", "Loop", [62, 206, 200, 76], true)}
+      ${part("data", "context", "Context", [322, 206, 164, 76])}
+      ${wire("M322 244H264")}
+      ${wire("M118 282V416", true)}${wire("M150 416V284", true)}
+      ${say(words.request, 78, 356)}${say(words.response, 192, 356)}
+      ${wire("M236 282V334H360V416", true)}${wire("M392 416V306H250V284", true)}
+      ${say(words.execute, 308, 364)}${say(words.result, 430, 364)}
+      ${part("reach", "client", "Model Client", [50, 418, 212, 68])}
+      ${part("reach", "tools", "Tools", [322, 418, 164, 68])}
+      ${wire("M134 486V560")}${wire("M376 486V560")}
+    </svg>`;
+  </script>
+</body>
+</html>

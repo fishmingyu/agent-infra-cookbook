@@ -327,6 +327,25 @@ def test_the_fonts_every_page_needs_are_in_the_course():
     assert "SIL Open Font License" in (LEARN / "lab-fonts-OFL.txt").read_text(encoding="utf-8")
 
 
+def test_a_shared_link_shows_a_picture_the_site_serves():
+    # A site that shows a link's picture runs no script and resolves no relative address: the entry page itself names
+    # the picture in full, at an address the build puts the file at, with the size the file has.
+    page = (LEARN / "index.html").read_text(encoding="utf-8")
+    tags = dict(re.findall(r'<meta\s+(?:property|name)="([^"]+)"\s+content="([^"]*)"', page))
+    site = tags["og:url"]
+    assert site.startswith("https://") and site.endswith("/")
+    assert f'<link rel="canonical" href="{site}" />' in page
+    folder, _, name = tags["og:image"].removeprefix(site).partition("/")
+    assert folder == "learn"
+    picture = (LEARN / name).read_bytes()
+    assert picture.startswith(b"\x89PNG")
+    size = [int.from_bytes(picture[at:at + 4], "big") for at in (16, 20)]
+    assert size == [int(tags["og:image:width"]), int(tags["og:image:height"])] == [1200, 630]
+    assert len(picture) < 300_000  # past this some apps show no picture
+    assert tags["twitter:card"] == "summary_large_image"
+    assert all(tags[name] for name in ("og:title", "og:description", "og:image:alt", "og:site_name"))
+
+
 def test_the_swarm_lesson_compares_what_the_runtime_does():
     # "Two ways to start subagents": each column names its own tools, and past max_running a spawn is refused
     # while a swarm's items wait their turn.
