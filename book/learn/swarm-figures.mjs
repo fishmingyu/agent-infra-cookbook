@@ -5,7 +5,7 @@ import { motionControl } from "./lead-ins.mjs";
 import { mark } from "./marks.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 import { ticksFor } from "./research.mjs";
-import { emphasis } from "./text.mjs";
+import { emphasis, textWidth } from "./text.mjs";
 import { playButton, playState } from "./timeline.mjs";
 
 // Keep A and B in the examples. A single assignment, a batch and a message have different destinations. The three
@@ -16,7 +16,7 @@ import { playButton, playState } from "./timeline.mjs";
 const MID = 46, UP = 20, DOWN = 72, FORK = 92, JOIN = 212, HEAD = "m-5-4 5 4-5 4";
 const COLUMN = { left: 2, middle: 122, right: 242 }, ROW = { [MID]: 32, [UP]: 6, [DOWN]: 58 };
 const centre = (column, row = MID) => [COLUMN[column] + 30, row];
-export const chipWidth = label => label.length * 6.6 + 8;
+export const chipWidth = label => textWidth(label) * 6.6 + 8;
 const VIEWS = {
   spawn_agent: { boxes: { parent: ["left", MID, "Parent"], a: ["right", MID, "Clerk A"] },
     lines: `M67 ${MID}H237${HEAD}` },

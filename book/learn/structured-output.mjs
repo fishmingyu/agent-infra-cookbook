@@ -3,6 +3,7 @@ import { glidePage } from "./figure-motion.mjs";
 import { flowMarkup, mountFlow } from "./flow.mjs";
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { outside, part } from "./lead-ins.mjs";
+import { readingWords } from "./text.mjs";
 import { holdFoot, PLAY_WORDS, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
@@ -131,7 +132,7 @@ export function decodingMotion(phase) {
 export function frameDuration(frame) {
   if (frame.duration) return frame.duration;
   const fixed = { score: 2000, filter: 2200, prefix: 1800, start: 1000 }[frame.phase] ?? 1300;
-  return Math.max(fixed, captionText(frame.caption).split(/\s+/).length * READ_MS + decodingMotion(frame.phase));
+  return Math.max(fixed, readingWords(captionText(frame.caption)) * READ_MS + decodingMotion(frame.phase));
 }
 const captionHTML = text => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>")
   .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

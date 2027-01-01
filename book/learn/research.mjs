@@ -2,7 +2,7 @@
 // The decision has its own inputs and outcomes. It illustrates a mechanism, without simulating a paper.
 import { drawOnce } from "./figure-motion.mjs";
 import { studies, studyChange, studyFor, studyGroups, studyValue } from "./studies.mjs";
-import { emphasis } from "./text.mjs";
+import { emphasis, wordBreaks } from "./text.mjs";
 import { mark } from "./marks.mjs";
 
 const number = n => String(n).padStart(2, "0");
@@ -87,7 +87,7 @@ export function stageCases(lessons, icon) {
   const relevant = studies.filter(s => lessons.some(lesson => lesson.id === s.lesson));
   if (!relevant.length) return "";
   return `<div class="stage-cases"><span>Research ${relevant.length === 1 ? "case" : "cases"}</span>
-    ${relevant.map(s => caseLink(s, emphasis(s.title), icon("arrow"))).join("")}</div>`;
+    ${relevant.map(s => caseLink(s, `<span>${wordBreaks(emphasis(s.title))}</span>`, icon("arrow"))).join("")}</div>`;
 }
 
 const count = n => n.toLocaleString("en-US");
@@ -105,8 +105,8 @@ function outcome(choice, icon) {
   const last = choice.path.length - 1;
   return `<div class="case-outcome" data-works="${choice.works === true}" aria-hidden="true">
     <div class="case-path">${choice.path.map((word, n) => `<span>${n === last
-      ? `<span class="case-end">${icon(choice.works === true ? "check" : "close")}${emphasis(word)}</span>`
-      : emphasis(word)}</span>`).join(icon("arrow"))}</div>
+      ? `<span class="case-end">${icon(choice.works === true ? "check" : "close")}${wordBreaks(emphasis(word))}</span>`
+      : wordBreaks(emphasis(word))}</span>`).join(icon("arrow"))}</div>
     ${choice.shares ? shares(choice.shares) : ""}<p><strong>${emphasis(choice.result)}</strong> ${
       emphasis(choice.why)}</p>
   </div>`;
@@ -117,7 +117,8 @@ export function researchCase(lesson, icon) {
   if (!study) return "";
   const at = studies.indexOf(study);
   const next = studies[(at + 1) % studies.length];
-  return `<section class="research-case" aria-labelledby="case-title" tabindex="-1">
+  return `<section class="research-case"${
+    lesson.inEnglish ? ' lang="zh-CN"' : ""} aria-labelledby="case-title" tabindex="-1">
     <header><span>${icon("book")} Research case ${number(at + 1)} / ${number(studies.length)}</span>
       <a href="#/lesson/${study.lesson}/0" data-lesson-start>Read ${emphasis(lesson.title)}</a>
     </header>
@@ -136,7 +137,7 @@ export function researchCase(lesson, icon) {
       <div class="case-evidence">
         <h3>What the study measured</h3>${chart(study)}
         <p>${emphasis(study.finding)}</p><p>${emphasis(study.limit)}</p>
-        <div>${source(study)} ${icon("external")} · ${study.date}</div>
+        <div>${source(study)} ${icon("external")} · <span class="case-date">${study.date}</span></div>
       </div>
     </div>
     <footer><span>Next case</span>${caseLink(next, emphasis(next.title), icon("arrow"))}</footer>

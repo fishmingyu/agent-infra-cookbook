@@ -151,7 +151,7 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
   // Each place a line may wrap on a phone, between names (CODE_BREAKS), marked before the code is colored and
   // set as <wbr> after: a desktop's lines never wrap, so there it changes nothing.
   const lines = codeLines(highlightPython(text.replace(CODE_BREAKS, "$&\u0001"))).map((colored, at) => {
-    const markup = colored.replaceAll("\u0001", "<wbr>");
+    const markup = colored.replaceAll("\u0001", "<wbr>").replaceAll("-&gt;", '<span class="code-arrow">-&gt;</span>');
     const number = line + at;
     const folded = shut.findIndex(([first, last]) => at > first && at <= last);
     const opens = shut.findIndex(([first]) => at === first);

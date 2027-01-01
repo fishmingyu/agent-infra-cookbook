@@ -42,8 +42,9 @@ function optimizeFilm({ heldOut = "checked" } = {}) {
   // A split's bar holds the tasks the candidate under test passed.
   const run = (bar, names, passed, tag, note) => {
     bar.splice(0, bar.length, ...passed.map((name) => f.segment("you", name, 1)));
-    f.event("runtime", `run_eval(${tag === "search" ? "search" : "held_out"}) → ${passed.length} of ${names.length} passed`,
-      note, { tag, line: 0 });
+    f.event("runtime",
+      `run_eval(${bar === search ? "search" : "held_out"}) → ${passed.length} of ${names.length} passed`, note,
+      { tag, line: 0 });
   };
   const write = (n, kept, note) => {
     lineage.push(f.segment(kept ? "session" : "error", `${n} ${kept ? "kept" : "rejected"}`, 1));

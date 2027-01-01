@@ -44,8 +44,9 @@ export function requestBody(s) {
   if (s.limitOn && (!Number.isInteger(s.limit) || s.limit < 1 || s.limit > 32768)) {
     throw new Error("Output limit must be 1–32768.");
   }
-  for (const [on, key, max] of [[s.temperatureOn, "temperature", 2], [s.topPOn, "topP", 1]]) {
-    if (on && (!Number.isFinite(s[key]) || s[key] < 0 || s[key] > max)) {
+  const sampling = [[s.temperatureOn, s.temperature, "temperature", 2], [s.topPOn, s.topP, "top_p", 1]];
+  for (const [on, value, key, max] of sampling) {
+    if (on && (!Number.isFinite(value) || value < 0 || value > max)) {
       throw new Error(`${key} is outside its range.`);
     }
   }

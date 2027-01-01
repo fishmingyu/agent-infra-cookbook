@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://fishmingyu.github.io/agent-infra-cookbook/"><img alt="阅读 The Agent Lab" src="docs/assets/readme/badge-agent-lab.svg" height="28"></a>
+  <a href="https://fishmingyu.github.io/agent-infra-cookbook/zh/"><img alt="阅读 The Agent Lab" src="docs/assets/readme/badge-agent-lab.svg" height="28"></a>
   &nbsp;
   <a href="https://discord.com/invite/AtrukE7Jpx"><img alt="加入 Discord" src="docs/assets/readme/badge-discord.svg" height="28"></a>
 </p>
@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <a href="https://fishmingyu.github.io/agent-infra-cookbook/">
+  <a href="https://fishmingyu.github.io/agent-infra-cookbook/zh/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/lab-home-dark.webp">
       <img alt="The Agent Lab 首页：标出各个部件的运行时地图，以及课程的十二个阶段" src="docs/assets/readme/lab-home-light.webp" width="880">
@@ -80,9 +80,9 @@ uv run python -m agent              # 在终端里和 Agent 对话
 
 ## The Agent Lab
 
-[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/) 是这份代码配套的互动课程，共十二个阶段，从发出第一个模型请求讲起，一直讲到能自进化的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key。课程页面目前只有英文版，中文版正在制作。
+[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/zh/) 是这份代码配套的互动课程，共十二个阶段，从发出第一个模型请求讲起，一直讲到能自进化的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key。核心课和研究案例都有中文版，选修课暂时只有英文；也可以读[英文版](https://fishmingyu.github.io/agent-infra-cookbook/)。
 
-从 [Talk to an LLM](https://fishmingyu.github.io/agent-infra-cookbook/learn/request.html) 开始：自己拼一个请求，看看它的 JSON 请求体、模型的响应，以及流式返回的每个事件。想在本地构建和预览课程页面，见 [book/README.md](book/README.md)。
+从[调用大模型](https://fishmingyu.github.io/agent-infra-cookbook/zh/learn/request.html)开始：自己拼一个请求，看看它的 JSON 请求体、模型的响应，以及流式返回的每个事件。想在本地构建和预览课程页面，见 [book/README.md](book/README.md)。
 
 ## 各阶段的章节
 

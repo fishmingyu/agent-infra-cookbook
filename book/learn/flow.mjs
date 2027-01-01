@@ -11,7 +11,7 @@ import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
 import { highlightPython } from "./highlight.mjs";
-import { afterFonts, codeMarks, plain } from "./text.mjs";
+import { afterFonts, chineseLines, codeMarks, lastWord, plain, readingWords, textWidth, wordBreaks } from "./text.mjs";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, PAGE } from "./film-isolation.mjs";
 
 // A flow figure: a few parts of the runtime, the lines between them, and the things that travel those lines.
@@ -182,6 +182,8 @@ const passage = (source, text) =>
 // of several lines there marks only the lines added, as it does on a desktop.
 const PHONE_SAID = 33;
 const foldSaid = (text, hang = 2) => {
+  const chinese = chineseLines(text, PHONE_SAID, hang);
+  if (chinese) return chinese;
   const lines = [];
   let [rest, lead] = [text, ""];
   while (lead.length + rest.length > PHONE_SAID) {
@@ -1202,11 +1204,12 @@ const ledgerRests = (top, { inner: [ix, iw] }) =>
 const ROWS_WIDE = { x: 710, chars: 52, tagged: 46, pad: 8, first: 41 };
 const ROWS_PHONE = { x: 168, chars: 19, tagged: 13, pad: 6, first: 41 };
 const ROW_GAP = 6, ROW_LINE = 18;
-export const breakWords = (text, chars) => String(text).split(" ").reduce((lines, word) => {
-  if (lines.length && `${lines.at(-1)} ${word}`.length <= chars) lines[lines.length - 1] += ` ${word}`;
-  else lines.push(word);
-  return lines;
-}, []);
+export const breakWords = (text, chars) => chineseLines(String(text), chars)
+  ?? String(text).split(" ").reduce((lines, word) => {
+    if (lines.length && `${lines.at(-1)} ${word}`.length <= chars) lines[lines.length - 1] += ` ${word}`;
+    else lines.push(word);
+    return lines;
+  }, []);
 const rowHead = (head) => head === "notice" ? `<span class="player-chip actor-runtime">notice</span>`
   : ROLE_ACTOR[head] ? chip(head) : `<span class="flow-source">${escape(head)}</span>`;
 // A row in a layout: its markup and its height. `tag` stands at its end, as the time an event arrived.
@@ -3327,6 +3330,8 @@ export const wrapAt = (chars, spec, indent = 2) => {
   const lead = text.match(/^ */)[0];
   const lines = [];
   let line = lead;
+  const chinese = chineseLines(text.slice(lead.length), chars - lead.length, indent);
+  if (chinese) return chinese.map((piece) => (tone ? [lead + piece, tone] : lead + piece));
   for (const word of text.slice(lead.length).split(" ")) {
     const next = line.trim() ? `${line} ${word}` : `${line}${word}`;
     if (next.length > chars && line.trim()) {
@@ -6263,6 +6268,8 @@ const reported = (fields) => `{${Object.entries(fields).map(([key, value]) => `"
 const pieces = (text, room) => (text.includes('": ') ? text.split(/(?<=,) /) : [text])
   .flatMap((piece) => (piece.length <= room - 2 ? [piece] : piece.split(" ")));
 const greedy = (text, room) => {
+  const chinese = chineseLines(text, room, 2);
+  if (chinese) return chinese;
   const lines = [];
   for (const piece of pieces(text, room)) {
     const last = lines.length - 1;
@@ -6280,7 +6287,7 @@ const wrapLines = (text, room) => {
 // A row of run_swarm's table, "[i] item: answer": whole where it fits, else its answer on the next line where that
 // fits there, else wrapped.
 const tableLines = (text, room) => {
-  if (text.length <= room) return [text];
+  if (textWidth(text) <= room) return [text];
   const at = text.indexOf(": ") + 1, rest = text.slice(at + 1);
   return rest.length <= room - 2 ? [text.slice(0, at), `  ${rest}`] : wrapLines(text, room);
 };
@@ -6754,6 +6761,8 @@ const swarmFlow = { ...swarmScene(MULTI_WIDE), layouts: { phone: swarmScene(MULT
 // fields, or before an object, a list or a parenthesis, where it can, else at a space; each line after the first is
 // indented two spaces, so a reader sees it goes on.
 const wrapText = (text, width) => {
+  const chinese = chineseLines(text, width, 2);
+  if (chinese) return chinese;
   const lines = [];
   let line = "";
   const add = (piece, split) => {
@@ -7520,7 +7529,7 @@ const foldWords = ([count, what]) =>
   (what === "earlier" ? `… ${count} earlier messages` : `… ${count} messages: ${what}`);
 // What a person or a model writes, broken between words, each line as long as `width` lets it; a call and what the
 // runtime writes, JSON, break as wrapText breaks them.
-const proseLines = (text, width) => text.split(" ").reduce((lines, word) => {
+const proseLines = (text, width) => chineseLines(text, width) ?? text.split(" ").reduce((lines, word) => {
   if (lines.length && `${lines.at(-1)} ${word}`.length <= width) lines[lines.length - 1] += ` ${word}`;
   else lines.push(word);
   return lines;
@@ -8410,11 +8419,11 @@ const count = (n) => n.toLocaleString("en-US");
 // Context Compaction's phone rows are, the summary's aside (compactionScene).
 const JULY_CHARS = { wide: 60, said: 52, phone: 34 };
 const firstLine = (text, width) => {
-  if (text.length <= width) return text;
+  if (textWidth(text) <= width) return text;
   let line = "";
   for (const word of text.split(" ")) {
     const next = line ? `${line} ${word}` : word;
-    if (next.length > width - 2) break;
+    if (textWidth(next) > width - 2) break;
     line = next;
   }
   return `${line} …`;
@@ -8897,7 +8906,7 @@ const guardPhone = ({ gates, sandbox, stops }, rules = 0) => {
       { id: "process", label: "Command", box: [34, row + 28, 136, 148], top: true, outside: true },
       // The folders are 112 wide, so id_ed25519 stands clear of its folder's outline and name.
       { id: "project", label: "project/", box: [212, row, 112, 84], top: true, holds: [[row + 36, there("setup.sh")]] },
-      { id: "home", label: "~/.ssh/", box: [212, row + 100, 112, 88], top: true, outside: true,
+      { id: "home", label: "~/.ssh/", box: [212, row + 96, 112, 92], top: true, outside: true,
         holds: [[row + 132, there("id_ed25519")]] },
     ],
     focus: [
@@ -8920,9 +8929,11 @@ const guardPhone = ({ gates, sandbox, stops }, rules = 0) => {
       { id: "add", x: 16, from: 76, to: context[1] },
     ],
     panels: { context: [12, end + 24, 312], ...(rule && { rule }) },
+    // What Approval says of a call it asks nobody about is two lines, so it stands higher than an answer does.
     at: { wait: [88, 124], permissions: [118, first + 56], approval: [118, approval + 56], say: [118, approval + 100],
-      rejected: [118, approval + 100], refused: [118, first + 100], failed: [160, tools - 54], way: [160, 150],
-      back: [160, 46], run: [104, row + 110], writeIn: [104, row + 62], writeOut: [104, row + 160],
+      unasked: [118, approval + 94], rejected: [118, approval + 100], refused: [118, first + 100],
+      failed: [160, tools - 54], way: [160, 150], back: [160, 46],
+      run: [104, row + 110], writeIn: [104, row + 62], writeOut: [104, row + 160],
       landIn: [268, row + 62], landOut: [268, row + 160], edge: [PHONE_EDGE, row + 160], rule: [274, first + 98],
       app: [274, first + 41] },
   };
@@ -8972,7 +8983,7 @@ const guardScene = (lesson, layout, { title, stages }) => {
     ...Object.fromEntries(Object.keys(guard.results).map((key) =>
       [key, { ...hidden(...at[key === "exited" ? "failed" : key]), is: key === "exited" ? "" : "is-stopped" }])),
     say: { ...hidden(...at.say), is: "" }, asks: { ...hidden(...at.say), is: "" },
-    unasked: { ...hidden(...at.say), is: "" },
+    unasked: { ...hidden(...(at.unasked ?? at.say)), is: "" },
     inside: { ...hidden(...at.writeIn), is: "" }, outside: { ...hidden(...at.writeOut), is: "" },
     idle: { at: at.run, show: true, is: "" },
     ...unseen(rows),
@@ -9318,14 +9329,14 @@ const INJECTION_PHONE = {
     { id: "approval", label: "Approval", box: [36, 344, 164, 124], labelAt: 360, family: "yours" },
   ],
   // The call goes down to the first gate and its result comes up from it; who decides at each gate stands beside it.
-  // The command Tools starts goes down into the sandbox, a write leaves it for a folder, and the Loop's line to
-  // Context runs down the stage's left edge.
+  // The command Tools starts goes down into the sandbox, left of its name, a write leaves it for a folder, and the
+  // Loop's line to Context runs down the stage's left edge.
   lanes: (top) => [
     { x: 88, from: 76, to: 204, label: "tool call", labelAt: [56, 128], still: true },
     { x: 160, from: 204, to: 76, label: "result", labelAt: [186, 128], still: true },
     { y: 245, from: 200, to: 224, plain: true },
     { y: 387, from: 224, to: 200, plain: true },
-    { x: 104, from: 524, to: 576 },
+    { x: 44, from: 524, to: 576 },
     { y: 516, from: 212, to: 224, plain: true },
     { label: "write", y: 592, from: 180, to: 212, of: "writes-in", nameAt: 184 },
     { label: "write", y: 680, from: 180, to: 212, of: "writes-out", nameAt: 184 },
@@ -9791,7 +9802,7 @@ const BASIC_PHONE = { phone: true, width: 336, panel: [4, 328], client: [12, 30,
 // A wide row holds 52 characters of 9px beside its 96px role, less what its tag takes; a narrower panel's row holds
 // as many as its layout says (`chars`).
 const BASIC_CHARS = 52;
-const tagRoom = (tag) => (tag ? Math.ceil(tag.length * 0.75) + 2 : 0);
+const tagRoom = (tag) => (tag ? Math.ceil(textWidth(tag) * 0.75) + 2 : 0);
 // A row of a panel: a message by its role (`role`), or an entry by its name (`name`); its lines; what it says at its
 // end (`tag`); the lines a step adds (`added`), which alone take the new fill as it arrives; and classes of its own
 // (`kind`). Wide, 14 tall and 20 a line; on a phone 30 and 18 a line.
@@ -12064,7 +12075,7 @@ const orchPill = (text, kind = "") => `<span class="flow-pill${kind ? ` ${kind}`
 // A line between two parts, one over the other: `x` where it runs, from the lower edge of the part over it to the upper
 // edge of the part under it, or back; its name beside it at the height `at`, on the `side` it is given, -1 its left.
 const orchDown = (id, x, from, to, label, side, at = (from + to) / 2 + 4) =>
-  ({ id, x, from, to, label, labelAt: [x + side * (label.length * 3.4 + 9), at] });
+  ({ id, x, from, to, label, labelAt: [x + side * (textWidth(label) * 3.4 + 9), at] });
 
 // Harness as a Worker (agent/ext/orchestration/harness.py), as examples/76_drive_harness.py runs it: six turns of
 // one worker whose harness is a scripted one that prints the Codex CLI's events. Before it starts a process the
@@ -13490,7 +13501,7 @@ const metricsMarkup = (scene, state) => {
     ? ` style="left:${x}px;top:${y}px;width:${width}px"` : ""}>${scene.metrics.map(({ id, label }) => {
     const [text, tone = ""] = state.metrics[id];
     const values = [...new Set(states.map((each) => each.metrics[id][0]))];
-    return `<div class="flow-metric" data-metric="${id}" data-tone="${tone}"><span>${escape(label)}</span>
+    return `<div class="flow-metric" data-metric="${id}" data-tone="${tone}"><span>${wordBreaks(escape(label))}</span>
       <div class="flow-metric-values"><b>${escape(text)}</b>${
         values.map((value) => `<i aria-hidden="true">${escape(value)}</i>`).join("")}</div></div>`;
   }).join("")}</div>`;
@@ -13619,10 +13630,10 @@ export const flowStages = (id) =>
     ({ name, does, gate, off, hide, down, tag, frames: frames.length }));
 
 // How long Play keeps each frame once its motion has ended, by its place on the timeline: 240ms for each word of its
-// sentence (a scene's `readMs` may set another), 250ms for each thing it brings into view, as the rows a panel gains,
-// or marks where it already stands, up to 2s, and a frame's `lingerMs` more where there is much to see. A thing it
-// marks takes a mark (an `is-` class) it did not have; one that only loses its mark, or changes face, does not count.
-// A frame also stays `frameMs` from its start.
+// sentence (`readingWords`; a scene's `readMs` may set another), 250ms for each thing it brings into view, as the rows
+// a panel gains, or marks where it already stands, up to 2s, and a frame's `lingerMs` more where there is much to see.
+// A thing it marks takes a mark (an `is-` class) it did not have; one that only loses its mark, or changes face, does
+// not count. A frame also stays `frameMs` from its start.
 const READ_MS = 240, BROUGHT_MS = 250, BROUGHT_MOST = 2000;
 const HOLDS = new Map();
 const looks = (is) => is.split(/\s+/).filter((look) => look.startsWith("is-"));
@@ -13636,7 +13647,7 @@ export const flowHolds = (id) => {
         const [now, then] = [state.things[key], before.things[key]];
         return now.show && (!then.show || looks(now.is).some((look) => !looks(then.is).includes(look)));
       }).length : 0;
-      return state.caption.split(/\s+/).length * readMs + Math.min(BROUGHT_MOST, brought * BROUGHT_MS)
+      return readingWords(state.caption) * readMs + Math.min(BROUGHT_MOST, brought * BROUGHT_MS)
         + (frame.lingerMs ?? 0);
     }));
   }
@@ -13704,18 +13715,12 @@ const partLabel = (label, kind, as) => kind === "pane"
 // hyphens (meals-total, x-should-retry, 2026-09-30) kept whole on its line (`.flow-said-word`), and broken at its
 // hyphens only where it is longer than the whole line. A step that shows a problem, its fix or a run that did not
 // happen (`tag`) says so after the sentence's last word, the tag riding on that word (`.flow-said-end`) so a line that
-// wraps never leaves it alone at the start of a line; a step with no tag leaves no room for one. The last word is
-// found outside a name from the code, so a name of several words, as `sh -c`, stays whole.
+// wraps never leaves it alone at the start of a line; a step with no tag leaves no room for one. A name ends where
+// Chinese begins, which puts no space there, and keeps the Chinese mark after it.
+const NAME = "[^\\s\\u3000-\\u9fff\\uff00-\\uffef]*";
+const HYPHENED = new RegExp(`${NAME}\\w-\\w${NAME}[，。、；：？！）”]*`, "g");
 const sentenceWords = (text) => codeMarks(escape(text))
-  .replace(/\S*\w-\w\S*/g, (word) => `<span class="flow-said-word">${word}</span>`);
-const lastWord = (text) => {
-  let at = 0, code = false;
-  for (let i = 0; i < text.length - 1; i++) {
-    if (text[i] === "`") code = !code;
-    else if (!code && /\s/.test(text[i]) && /\S/.test(text[i + 1])) at = i + 1;
-  }
-  return at;
-};
+  .replace(HYPHENED, (word) => `<span class="flow-said-word">${word}</span>`);
 const sentenceMarkup = (text, tag = "") => {
   if (!tag) return sentenceWords(text);
   const last = lastWord(text), end = sentenceWords(text.slice(last).trimEnd());

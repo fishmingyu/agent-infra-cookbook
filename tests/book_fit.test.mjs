@@ -814,8 +814,9 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
   assert.match(app, /if \(!drawn\.has\(block\)\) block\.removeAttribute\("data-arriving"\);/);
   assert.match(app, raw(String.raw`const arriving = !route\.atCase && opening && route\.id && route\.id !== previous `,
     String.raw`\? arrive\(main\) : \(\) => \{\};`));
-  assert.match(app,
-    /render\(false, \{ opening: performance\.getEntriesByType\("navigation"\)\[0\]\?\.type === "navigate" \}\);/);
+  // So does the first page, unless it opens where the reader stood in the other language, below heights it needs.
+  assert.match(app, /const anew = performance\.getEntriesByType\("navigation"\)\[0\]\?\.type === "navigate";/);
+  assert.match(app, /render\(false, \{ opening: anew && !kept \}\);/);
   assert.match(app, /render\(false\);\n\s+window\.scrollTo\(0, scroll\);/);
   const styles = read("styles.css");
   assert.match(styles, raw(String.raw`\[data-arriving\] \{\n {2}content-visibility: auto;\n {2}`,

@@ -6,7 +6,7 @@ import { CODE_BREAKS, codeBreaks, hangStyle, highlightPython } from "./highlight
 import { onGitHub } from "./learning-path.mjs";
 import { glidePage } from "./figure-motion.mjs";
 import { announceStage, holdFoot, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
-import { afterFonts } from "./text.mjs";
+import { afterFonts, readingWords, textWidth } from "./text.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -33,7 +33,8 @@ const drawn = (markup) => markup.replace(/&[#\w]+;/g, "x").replace(/[),:;\]]+$/,
 const FILE = String.raw`[\w-]+\.(?:md|py|json|jsonl|txt|db|toml|yaml|sh)\b`;
 // A count and the word after it ("1 message", "1,788 tokens", "2.0 s") stand on one line too: at 390px Messages read
 // "chat(messages) · 1" / "message".
-const COUNT = String.raw`(?<![\w.,])\d[\d,.]*\d? (?!(?:of|to|and|or|in|at|on|by|for|is)\b)[A-Za-z]+\b`;
+const COUNT = String.raw`(?<![\w.,])\d[\d,.]*\d? `
+  + String.raw`(?!(?:of|to|and|or|in|at|on|by|for|is)\b)(?:[A-Za-z]+\b|[\u4e00-\u9fff]{1,2})`;
 const WORD = new RegExp(`${COUNT}|${FILE}|(?<![\\w-])-{1,2}[A-Za-z][\\w-]*|\\w+(?:-\\w+)+`, "g");
 const wordsIn = (markup) => markup.replace(WORD, '<span class="player-word">$&</span>');
 const unbroken = (markup) => markup.replace(/<span class="player-word">.*?<\/span>/g, (word) => word.replaceAll("<wbr>", ""));
@@ -123,7 +124,7 @@ export function usageMarkup(segments, bar) {
   const share = Math.round((used / bar.capacity) * 100);
   const n = (value) => value.toLocaleString("en-US");
   // The count is as wide as it can get, right-aligned, so a changing number never moves the words beside it.
-  const widest = `${n(bar.capacity)} / ${n(bar.capacity)} ${bar.unit}s`.length;
+  const widest = textWidth(`${n(bar.capacity)} / ${n(bar.capacity)} ${bar.unit}s`);
   return `${icon("scan-text", "is-session")}<span class="ae-usage-count" style="min-width:${widest}ch">${n(used)} / ${
     n(bar.capacity)} ${escape(bar.unit)}s</span><b class="ae-usage-share">${share}%</b>`;
 }
@@ -291,7 +292,8 @@ function paintBar(box, segments, bar, animate) {
 }
 
 // A part carries its name where the name fits in its share of the bar's width.
-export const namedInBar = (segment, bar, width) => (segment.size / bar.capacity) * width >= segment.label.length * 8 + 12;
+export const namedInBar = (segment, bar, width) =>
+  (segment.size / bar.capacity) * width >= textWidth(segment.label) * 8 + 12;
 // The parts of a bar too narrow for their names, once each, in the bar's order.
 export function unnamedInBar(segments, bar, width) {
   const unnamed = [];
@@ -527,7 +529,7 @@ export function mountPlayer(root) {
     const current = run.events[where.at];
     const endOfPhase = next.phase !== current.phase;
     const text = trace ? current.note + (endOfPhase ? " " + run.phases[current.phase].takeaway : "") : "";
-    const hold = trace ? Math.max(1800, text.split(/\s+/).length * 160) : STEP_MS;
+    const hold = trace ? Math.max(1800, readingWords(text) * 160) : STEP_MS;
     player.timer = setTimeout(tick, wait + hold + (endOfPhase ? PHASE_MS : 0));
   }
 

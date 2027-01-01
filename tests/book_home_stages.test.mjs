@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  LAP, MAP_PARTS, MAP_PHONE, STAGE_CHANGES, engineeringSpec, lapPlan, mapInView, renderRuntimeMap, stageChanges,
+  MAP_PARTS, MAP_PHONE, STAGE_CHANGES, engineeringSpec, lapPlan, mapInView, renderRuntimeMap, stageChanges,
   stageLine, wholeLine,
 } from "../book/learn/engineering.mjs";
 import { LANDS, travelFor } from "../book/learn/figure-motion.mjs";
@@ -366,9 +366,11 @@ test("the home map plays one turn of its loop along its own lines, in under five
     assert.deepEqual(plan.lights.map((light) => light.part), ["client", "loop", "tools", "loop"], where);
     // Over in under five seconds, so it needs no control to stop it (WCAG 2.2.2), and never faster than a flight.
     assert.ok(plan.turn < 5000, `${where}: ${plan.turn}ms`);
+    // Its legs are the loop's own lines, in the order the map draws them.
+    const lines = spec.layout.wires.filter((w) => w.active);
+    assert.deepEqual(lines.map((w) => w.label), ["request", "response", "execute", "result"], where);
     let leg = 0;
-    for (const [label] of LAP) {
-      const points = spec.layout.wires.find((w) => w.active && w.label === label).points;
+    for (const { label, points } of lines) {
       const length = points.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - points[i][0], y - points[i][1]), 0);
       const marks = plan.steps.slice(leg, leg += Math.ceil(length / 8) + 1);
       // The message leaves from where the line starts and lands where it ends, passing every corner of it, seen whole

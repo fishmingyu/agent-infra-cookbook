@@ -92,7 +92,8 @@ every option.
 lessons in twelve stages, from one model request to an agent that improves itself; the
 [learning path](docs/learning-path.md) splits them into a core path and optional deep dives. Each lesson has a figure
 you can play, the code behind it and an example to run, and each stage ends with a checkpoint that applies its idea
-to one report assistant. The lessons need no API key.
+to one report assistant. The lessons need no API key. The core
+lessons and the research cases are also [in Chinese](https://fishmingyu.github.io/agent-infra-cookbook/zh/).
 
 Start with [Talk to an LLM](https://fishmingyu.github.io/agent-infra-cookbook/learn/request.html): compose a request,
 then read its JSON body, the response and the stream of events. To build and serve the book yourself, see

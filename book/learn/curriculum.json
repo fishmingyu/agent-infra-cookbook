@@ -3416,7 +3416,7 @@
         },
         {
           "source": "Anthropic",
-          "title": "Anthropic: parallel subagents, 15× the tokens",
+          "title": "Anthropic: parallel subagents, 15× a chat’s tokens",
           "note": "How we built our multi-agent research system",
           "href": "https://www.anthropic.com/research/multi-agent-research-system"
         }

@@ -169,6 +169,10 @@
     background: var(--line-strong);
   }
 }
+/* A Chinese character fills the line a Latin letter leaves room over, so its sentence stands clear of the ticks. */
+@media (max-width: 600px) {
+  .flow.is-tall:lang(zh):not(:has(.flow-tally)) > .figure-foot { padding-top: 4px; }
+}
 .flow-progress > i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
 .flow-progress > b {
   position: absolute; top: -2px; z-index: 1; width: 2px; height: 7px; margin-left: -1px; background: var(--muted);
@@ -900,6 +904,8 @@
 }
 .flow[data-flow="evolve"][data-layout="phone"] .flow-line.is-kept .flow-source { padding-left: 8px; text-align: left; }
 .flow[data-flow="evolve"][data-layout="phone"] .flow-line.is-kept > :nth-child(3) { font-family: var(--sans); }
+/* The best score's box stands clear of the rule on the line under it. */
+.flow[data-flow="evolve"][data-layout="phone"] .flow-evolve-score { padding-block: 0; }
 .flow[data-flow="evolve"][data-layout="phone"] .flow-line.is-kept > :last-child {
   grid-column: 1 / -1; padding-left: 8px;
 }
