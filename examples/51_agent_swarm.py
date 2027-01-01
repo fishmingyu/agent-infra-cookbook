@@ -1,11 +1,12 @@
-"""Phase 19, offline: one task over six expense categories, three clerks at a time, one table back.
+"""Phase 19, offline: one task over six expense categories, as six calls and then as one swarm, three clerks at a time.
 
-Scripted replies stand in for the models. The parent calls run_swarm once: a clerk per July expense category
-reads that category's receipts and totals them. Three clerks run at once, so the other three wait for a slot.
-The hardware receipts are unreadable scans: that clerk reads them again and runs out of turns, which fails it.
-Its row says so, and the other five rows still hold their totals. The script holds each clerk until its line
-is next in ORDER, so the output is the same on every run; it is an order the swarm allows, since a clerk
-starts only once a slot is free.
+First a spawn for each category, as spawn_agent makes it: three clerks may run at once, so the last three are
+refused. Then the parent calls run_swarm once: a clerk per July expense category reads that category's receipts
+and totals them. Three clerks run at once, so the other three wait for a slot. The hardware receipts are
+unreadable scans: that clerk reads them again and runs out of turns, which fails it. Its row says so, and the
+other five rows still hold their totals. Scripted replies stand in for the models. The script holds each clerk
+until its line is next in ORDER, so the output is the same on every run; it is an order the swarm allows, since
+a clerk starts only once a slot is free.
 """
 
 import json
@@ -97,6 +98,22 @@ def parent(messages, **options):
     return reply(f"{len(totals)} categories total {euros(sum(totals))}; the {', '.join(failed)} clerk failed.")
 
 
+# Without the swarm: a spawn for each category. These clerks hold their slots until all six have been asked for.
+asked = threading.Event()
+held = Agent(model="offline", client=ScriptedClient(lambda messages, **options: asked.wait(10) and reply("done")),
+             compact_at=None)
+alone = Subagents([Subagent("clerk", "totals one category of expense receipts", held)], max_running=3)
+print("a spawn_agent call for each category:")
+for name in CATEGORIES:
+    try:
+        print(f"  {name}: {alone.spawn('clerk', TASK.replace('{item}', name))['status']}")
+    except ValueError as error:
+        print(f"  {name}: refused: {error}")
+asked.set()
+alone.close()
+
+# With it: one call.
+print("one run_swarm call:")
 receipts = Tool("read_receipts", "Read one category's July receipts; amounts are in cents.",
                 {"type": "object", "properties": {"category": {"type": "string"}}, "required": ["category"]},
                 read_receipts)

@@ -1,6 +1,6 @@
 // The Evaluation stage shows what its examples print. Each lesson's tables, specimens, figure and Run trace are
 // checked here against the example run for real: examples/09_eval.py for Evaluation, 24_trajectory.py for
-// Outcomes and for Shared Budget's first section, 64_resolved.py for Resolved and 65_final_state.py for Final State.
+// Outcomes, 64_resolved.py for Resolved and 65_final_state.py for Final State.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -120,7 +120,7 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(!lost.some((e) => /–/.test(e.label + e.note)), "no en dash stands for the report's mark");
 });
 
-test("Shared Budget's first section and Outcomes' Run trace carry the numbers and the tool the example prints", (t) => {
+test("Outcomes' Run trace carries the numbers and the tool the example prints", (t) => {
   const out = python("examples.24_trajectory");
   if (out === null) return t.skip("python3 is not installed");
   const [, spent, size, reserve, total, limit] = out.match(
@@ -129,28 +129,18 @@ test("Shared Budget's first section and Outcomes' Run trace carry the numbers an
   const source = readFileSync(new URL("examples/24_trajectory.py", root), "utf8");
   const budget = source.match(/Budget\((\d+), reserve_output=(\d+)\)/);
   assert.deepEqual([budget[1], budget[2]], [limit, reserve]);
-  // The budget's check is Shared Budget's, which opens on it; Outcomes keeps to the outcome and the record.
+  // The page keeps to the outcome and the record: the run's own budget stands in its Run trace alone. Shared Budget
+  // comes before this lesson and opens on its own example, so it names neither this one nor its Budget hook.
   assert.ok(!lesson("trajectory").resources.some((block) => /budget/i.test(block.title ?? "")));
   assert.ok(!lesson("trajectory").concepts.some((concept) => /budget/i.test(concept.title + concept.text)));
-  const [one] = leadSections("budget");
-  // The section says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
-  const thousand = Number(limit).toLocaleString("en-GB");
-  // It names the lesson whose example it is, so the page leans on no example by its number (R6), and says the example
-  // also gives its agent the hook, since that page never showed it (R22).
-  assert.ok(plain(one.text).startsWith(`The example of the Outcomes lesson also gives its agent Budget(${limit}, `
-    + `reserve_output=${reserve}), `
-    + `a hook that stops a run before any request could take it past ${thousand} tokens.`), one.text);
-  // Its table adds what the example adds before the second request, and the sum is under the limit, so it is sent.
+  assert.doesNotMatch(leadSections("budget").map((section) => `${section.text} ${section.note ?? ""}`).join(" "),
+    /Outcomes|Budget\(|reserve_output/);
+  // The example adds up what the second request may take the run to, and the sum is under the limit, so it is sent.
   const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
   assert.equal(Number(given) + Number(taken), usage[0]);
   assert.equal(Number(spent), usage[0]);
+  assert.equal(Number(spent) + Number(size) + Number(reserve), Number(total));
   assert.ok(Number(total) < Number(limit));
-  const cells = [...one.figure.matchAll(/<tr><th>([^<]*)<\/th><td>([^<]*)<\/td><\/tr>/g)].map(([, name, value]) => [name, value]);
-  assert.deepEqual(cells, [[`Reported by the first request, ${given} in and ${taken} out`, spent],
-    ["The second request, as the runtime estimates its messages and tools", `about ${size}`],
-    ["Kept for its response, reserve_output", reserve], [`Together, against the limit of ${thousand}`, `about ${total}: it is sent`]]);
-  assert.ok(one.note.includes(`fixed count the scripted replies report`));
-  assert.ok(one.note.includes(`${usage[0]} + ${usage[1]} = ${usage[0] + usage[1]} tokens`), one.note);
   // Trial 6 used every model request its max_turns allows: in the score it is one more not passed, and its record
   // names it out of turns, the runtime's word for a run its turn limit stopped (R5-E2).
   const trials = resource("trajectory", "Six trials of one task, told apart by their records");

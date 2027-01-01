@@ -345,10 +345,13 @@ const ORDER = [
   "program",
   "async",
   "subagents",
-  "swarm",
   "handoffs",
+  "agent-messages",
   "coordination",
+  "swarm",
   "teams",
+  "architectures",
+  "budget",
   "planning",
   "durable",
   "approvals",
@@ -364,7 +367,6 @@ const ORDER = [
   "trajectory",
   "resolved",
   "final-state",
-  "budget",
   "optimize",
   "experience",
   "evolve",
@@ -375,10 +377,11 @@ const ORDER = [
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
   interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "evolve", "resolved", "final-state"],
-  multi: ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents", "harness", "workers", "integrate", "ask", "switch"],
+  multi: ["subagents", "handoffs", "agent-messages", "coordination", "swarm", "teams", "architectures", "remote-agents",
+    "harness", "workers", "integrate", "ask"],
   loop: ["loop", "planning", "testloop", "steering", "done-check"],
   context: ["system", "compaction", "skills", "caching", "injection", "experience"],
-  session: ["messages", "sessions", "branches", "durable", "approvals"],
+  session: ["messages", "sessions", "branches", "durable", "approvals", "switch"],
   client: ["request", "stream", "output", "budget", "retries"],
   tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints", "layers"],
   mcp: ["mcp", "mcp-loading"],
@@ -404,24 +407,23 @@ export const STAGE_CHANGES = {
       ["context", "an untrusted tool’s text arrives labeled as data"]] },
   "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
     changes: [["tools", "found by a search, called from a program, or run in the background"]] },
-  "multi-agent": { line: "One agent starts others, and each runs this same loop in a Session of its own.",
-    adds: ["multi"], changes: [] },
+  "multi-agent": { line: "One agent gives others a task, its conversation or a message, and each runs this same loop.",
+    adds: ["multi"], changes: [["client", "each request reserved in one token budget that every run shares"]] },
   "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
     changes: [["loop", "plans with checks"], ["loop", "what you type joins the next request"],
       ["session", "a run journal for crash recovery and pending approvals"],
       ["interface", "a trace of what each run did, kept across processes and restarts"]] },
   coding: { line: "No new part: the agent edits files and runs their tests in the sandbox.",
     adds: [], changes: [["world", "a workspace read by line ranges and changed by exact text"]] },
-  evaluation: { line: "Many runs from outside, scored by what they did and held to one budget.", adds: [],
-    changes: [["interface", "trials, graders and a score"],
-      ["client", "each request reserved in one token budget that every run shares"]] },
+  evaluation: { line: "No new part: many runs from outside, scored by what they did.", adds: [],
+    changes: [["interface", "trials, graders and a score"]] },
   verification: { line: "No new part: a check the app runs decides whether an answer stands.", adds: [],
     changes: [["loop", "a check of the app’s own on every answer, before it is saved"]] },
   orchestration: { line: "No new part: harnesses such as Claude Code run as workers the app starts and reads.",
     adds: [], changes: [["multi", "each worker on a branch of its own"],
       ["multi", "a worker that stops to ask a question and goes on from the answer"],
       ["multi", "a queue that merges their branches one at a time"],
-      ["multi", "one conversation passed between harnesses"]] },
+      ["session", "one record of turns, from which each harness gets what it missed"]] },
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed grader says so.", adds: [],
     changes: [["interface", "a fixed grader out of the agent’s reach decides which change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
@@ -666,9 +668,9 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
   const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
   const GATE = 176; // the sandbox's width, which holds four tabs and a change mark
   // Tools is wider than the parts beside it: its eight tabs stand four to each side of the loop's lines, which meet
-  // it at its middle, as the sandbox's leave it below. Multi-Agent's ten stand on one row from its right corner.
+  // it at its middle, as the sandbox's leave it below. Multi-Agent's eleven stand on one row from its right corner.
   const TOOLS = 240;
-  const MULTI = 272;
+  const MULTI = 280;
   const hooksAt = col.L + W - SMALL / 2; // where the hooks' line meets the loop, right of the interface's lines
   const memoryAt = mid.M; // where the memory's line meets the context, between its tabs
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
@@ -889,7 +891,7 @@ function phoneArchitecture({ part, down, has }) {
     nodes: [
       part("interface", L, rows.app, "App (your code)", "", { family: "yours", edge: "Agent runtime", w: 246, h: 48,
         questions: PART_LESSONS.interface }),
-      part("multi", R - 304, rows.multi, "Multi-Agent", "", { family: "runs", lesson: "subagents", w: 304, h: 48,
+      part("multi", R - 334, rows.multi, "Multi-Agent", "", { family: "runs", lesson: "subagents", w: 334, h: 48,
         questions: PART_LESSONS.multi }),
       part("session", 196, rows.session, "Session", "", { family: "data", kind: "store", lesson: "sessions", w: 192,
         questions: PART_LESSONS.session }),

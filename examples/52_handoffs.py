@@ -1,10 +1,10 @@
-"""Phase 20, offline: the report assistant passes one conversation between three roles.
+"""Phase 20, offline: the report assistant passes one conversation between three agents.
 
-triage hands the first question to policy, which reads the expense policy and answers. Each request carries the
-active role's prompt section and offers only its tools and its transfer tools, over the same history. The active
-role is the handoffs extension's state, stored in the session with the tool batch, so the second user request
-starts with policy, which hands it to writer, who changes the July report. Scripted replies stand in for the
-model: they read the role from the end of the system prompt and answer from the real tool results.
+triage hands the first question to policy, which reads the expense rules and answers. Each request carries the
+active agent's instructions and offers only its tools and its transfer tools, over the same history. Which agent is
+active is the handoffs extension's state, stored in the session with the tool batch, so the second user request
+starts with policy; policy hands it to writer, which changes the July report. Scripted replies stand in for the
+model: they read the agent from the end of the system prompt and answer from the real tool results.
 """
 
 import json
@@ -17,7 +17,7 @@ DRAFT: list[str] = []  # the July report's lines
 
 
 def read_policy(topic: str) -> str:
-    return POLICY.get(topic, f"the policy says nothing about {topic}")
+    return POLICY.get(topic, f"the rules say nothing about {topic}")
 
 
 def read_draft() -> list[str]:
@@ -29,12 +29,12 @@ def add_to_draft(line: str) -> dict:
     return {"month": "July", "lines": len(DRAFT)}
 
 
-ROLES = {
+ROLES = {  # the agents: the instructions and the tools of each
     "triage": Role("You are triage. Hand questions about expenses and refunds to policy, and changes to the "
                    "report to writer. Do not answer yourself.", []),
-    "policy": Role("You are policy. Answer from the expense policy, which read_policy returns. Hand changes to "
+    "policy": Role("You are policy. Answer from the expense rules, which read_policy returns. Hand changes to "
                    "the report to writer.", [
-                       Tool("read_policy", "Read the expense policy on one topic",
+                       Tool("read_policy", "Read the expense rules on one topic",
                             {"type": "object", "properties": {"topic": {"type": "string"}}, "required": ["topic"]},
                             read_policy)]),
     "writer": Role("You are writer. Change the July report with the draft tools, then say what changed.", [
@@ -46,7 +46,7 @@ ROLES = {
 
 
 def model(requests):
-    """Authored replies: the role comes from the system prompt, the results from the tools that ran."""
+    """Authored replies: the agent comes from the system prompt, the results from the tools that ran."""
     def respond(messages, tools=(), **options):
         role = next(name for name, role in ROLES.items() if messages[0]["content"].endswith(role.prompt))
         offered = [tool["function"]["name"] for tool in tools]
@@ -66,7 +66,7 @@ def model(requests):
         elif role == "policy" and "read_policy" not in done:
             call = ("read_policy", {"topic": "hotel"})
         elif role == "policy":
-            call, text = None, f"It was rejected under the expense policy: {done['read_policy']}."
+            call, text = None, f"It was rejected under the expense rules: {done['read_policy']}."
         elif "add_to_draft" not in done:
             call = ("add_to_draft", {"line": answers[-1]})  # policy's answer, read from the shared history
         else:
@@ -94,7 +94,7 @@ def main():
         print(f"you: {prompt}")
         result = agent.run(prompt, session=session)
         print(f"answer: {result.content}")
-        print(f"active role: {result.extension_state['handoffs']['active']}")
+        print(f"active agent: {result.extension_state['handoffs']['active']}")
     for line in DRAFT:
         print(f"July report: {line}")
 

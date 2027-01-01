@@ -497,10 +497,9 @@
 .flow-pill.is-result { border-color: var(--actor-tool); }
 .is-stopped .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .is-stopped .flow-pill .flow-mark { display: block; }
-/* A part whose name sits at its top, 6 under its edge, leaves room under the name for what rests in it, and one whose
-   name sits at its foot, as Agent Teams' Board, room over it; a part outside the project is sunken. */
+/* A part whose name sits at its top, 6 under its edge, leaves room under the name for what rests in it; a part outside
+   the project is sunken. */
 .flow-part.is-top { align-items: start; padding-top: 5px; }
-.flow-part.is-foot { align-items: end; padding-bottom: 5px; }
 .flow-part.is-outside { border-color: var(--fig-group-line); background: var(--fig-outside-fill); }
 /* A command is a card of rows; the mark on its first row shows only once it has been stopped. */
 .flow-card .flow-mark { display: none; }
@@ -1045,126 +1044,160 @@
 .flow[data-flow="swarm"][data-layout="phone"] .flow-pill.is-child { padding-inline: 7px; }
 .is-landed .flow-pill.is-child { border-color: var(--ok); background: var(--ok-pale); color: var(--ok); }
 .is-stopped .flow-pill.is-child { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
-/* Agent Coordination and Plan mode (flow.mjs): a Board's tasks, and a rule's entries, as a table under their columns'
-   names, each cell a step changes laid over its row; a field, as the report's revision or the run's mode, a row of
-   its own, its name set as a table's names are. On a phone a row of the table is a card: its first two cells on a
-   line of 32, then a line of 28 for each other column, the column's name beside its cell. The report's content
-   has its name over its lines, which flow.mjs folds. A refused call takes the danger color. */
-:is(.flow[data-flow="coordination"], .flow[data-flow="planning"]) .flow-stage { --row-width: 600px; }
-:is(.flow[data-flow="coordination"], .flow[data-flow="planning"])[data-layout="phone"] .flow-stage { --row-width: 312px; }
-:is(.flow[data-flow="coordination"], .flow[data-flow="planning"]) .flow-line:is(.is-cells, .is-text) {
+/* Handoffs (flow.mjs `handoffsScene`) draws its rows as Subagents does, a role or a name beside its lines, and on a
+   phone over them. A call and its result stand in one row, one message under the other, dashed until the Session has
+   saved the two; the agent that wrote a message is named at the end of its line. Agents lists the three, a name and
+   what it does, and the word that marks the active one stands at the end of its line. */
+.flow[data-flow="handoffs"] .flow-stage { --row-width: 600px; }
+.flow[data-flow="handoffs"] .flow-agent { display: flex; align-items: center; gap: 10px; width: 300px; }
+.flow[data-flow="handoffs"] .flow-agent > .flow-source { flex: none; }
+.flow[data-flow="handoffs"] .flow-said-lines > span { white-space: pre; }
+.flow[data-flow="handoffs"] .flow-line.is-pair {
+  flex-direction: column; justify-content: center; align-items: stretch; gap: 0;
+}
+.flow[data-flow="handoffs"] .flow-line.is-pair.is-block { justify-content: start; }
+.flow[data-flow="handoffs"] .flow-line :is(.player-chip, .flow-source) { flex: 0 0 88px; line-height: 18px; }
+.flow[data-flow="handoffs"] .flow-line .player-chip { padding-block: 0; }
+.flow[data-flow="handoffs"] .flow-line .flow-tag { line-height: 18px; }
+.flow[data-flow="handoffs"] .flow-thing.is-new .flow-line { background: var(--ok-pale); }
+.flow[data-flow="handoffs"] .flow-thing.is-pending .flow-line {
+  outline: 1px dashed var(--line-strong); outline-offset: -1px; background: transparent;
+}
+.flow[data-flow="handoffs"][data-layout="phone"] .flow-stage { --row-width: 292px; }
+.flow[data-flow="handoffs"][data-layout="phone"] .flow-line.is-pair { gap: 2px; padding: 6px 10px; }
+.flow[data-flow="handoffs"][data-layout="phone"] .flow-said-one {
+  position: relative; flex-direction: column; align-items: start; gap: 2px;
+}
+.flow[data-flow="handoffs"][data-layout="phone"] .flow-line :is(.player-chip, .flow-source) {
+  flex: none; height: 20px; line-height: 20px; text-align: left;
+}
+.flow[data-flow="handoffs"][data-layout="phone"] .flow-line .flow-tag {
+  position: absolute; top: 0; right: 0; line-height: 20px;
+}
+/* Messages Between Agents (flow.mjs): each clerk's Session as Subagents draws a child's, a row 473 wide with its role
+   beside its lines, or 312 wide on a phone with its role over them. The receipt on both lists is semibold, in ink until
+   it is read, with a ring in the accent where a frame points at it; one that a message told has the envelope of
+   send_message where one that was read has its check. */
+.flow[data-flow="agent-messages"] .flow-stage { --row-width: 473px; }
+.flow[data-flow="agent-messages"][data-layout="phone"] .flow-stage { --row-width: 312px; }
+.flow[data-flow="agent-messages"] .flow-said-lines > span { white-space: pre; }
+.flow[data-flow="agent-messages"] .flow-thing.is-new .flow-line.is-block { background: var(--ok-pale); }
+.flow[data-flow="agent-messages"][data-layout="phone"] .flow-line.is-said {
+  flex-direction: column; align-items: start; gap: 2px; padding: 6px 10px; line-height: 18px;
+}
+.flow[data-flow="agent-messages"][data-layout="phone"] .flow-line .player-chip { flex: none; line-height: 16px; }
+.flow[data-flow="agent-messages"] .flow-marked { min-width: 58px; justify-content: center; box-sizing: border-box; }
+.flow[data-flow="agent-messages"] .flow-marked.is-shared { font-weight: 600; }
+.flow[data-flow="agent-messages"] .flow-thing:not(.is-landed, .is-trying) .flow-marked.is-shared { color: var(--ink); }
+.flow[data-flow="agent-messages"] .flow-thing.is-active .flow-marked.is-shared {
+  border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);
+}
+.flow-marks > .flow-tool { grid-area: 1 / 1; width: 12px; height: 12px; visibility: hidden; }
+.is-heard .flow-marked .flow-marks > .flow-mark:first-child { visibility: hidden; }
+.is-heard .flow-marked .flow-marks > .flow-tool { visibility: visible; }
+/* Shared State (flow.mjs `coordinationScene`): two clerks over the one report both write. A clerk's row has its name
+   over its line, and the revision it read at its right; the report's name stands over its lines as a row of its own.
+   Its boxes are the parts themselves, with no overview that lights, so the ones a step uses take the accent's outline.
+   The line the second write left out is struck through where it stood. */
+.flow[data-flow="coordination"] .flow-stage { --row-width: 473px; }
+.flow[data-flow="coordination"][data-layout="phone"] .flow-stage { --row-width: 312px; }
+.flow[data-flow="coordination"] .flow-part.is-record.is-active { border-color: var(--accent); }
+.flow[data-flow="coordination"] .flow-line.is-held {
+  position: relative; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 4px 10px;
+  font-size: var(--text-sm);
+}
+.flow[data-flow="coordination"] .flow-line.is-held > .flow-source { flex: none; height: 20px; line-height: 20px; }
+.flow[data-flow="coordination"] .flow-line.is-held .flow-said-lines > span { line-height: 18px; white-space: pre; }
+.flow[data-flow="coordination"] .flow-line.is-held > .flow-tag {
+  position: absolute; top: 4px; right: 10px; font-family: var(--mono); line-height: 20px; color: inherit;
+}
+.flow[data-flow="coordination"] .flow-thing.is-new .flow-line.is-held { background: var(--ok-pale); }
+.flow[data-flow="coordination"] .flow-thing.is-stopped .flow-line.is-held > .flow-source { color: inherit; }
+.flow[data-flow="coordination"] .flow-line.is-text { height: 34px; font-size: var(--text-sm); }
+.flow[data-flow="coordination"] .flow-line.is-name { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.flow[data-flow="coordination"] .flow-line.is-struck > span { text-decoration: line-through; }
+/* The report's revision is quiet until a write moves it, or the Board compares it with the one a write names. */
+.flow[data-flow="coordination"] .flow-thing.is-new .flow-pill.is-there {
+  border-color: var(--ok); background: var(--ok-pale); color: var(--ok);
+}
+.flow[data-flow="coordination"] .flow-thing.is-active .flow-pill.is-there {
+  border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink);
+}
+/* Plan mode (flow.mjs): a rule's entries as a table under their columns' names, each cell a step changes laid over its
+   row; a field, as the run's mode, a row of its own, its name set as a table's names are. On a phone a row of the table
+   is a card: its first two cells on a line of 32, then a line of 28 for each other column, the column's name beside its
+   cell. */
+.flow[data-flow="planning"] .flow-stage { --row-width: 600px; }
+.flow[data-flow="planning"][data-layout="phone"] .flow-stage { --row-width: 312px; }
+.flow[data-flow="planning"] .flow-line:is(.is-cells, .is-text) {
   display: grid; gap: 0; height: 34px; padding: 0 10px; font-size: var(--text-sm);
 }
-.flow[data-flow="coordination"] .flow-line.is-text > span { padding-inline: 8px; }
-:is(.flow[data-flow="coordination"], .flow[data-flow="planning"]) .flow-line.is-cells.is-head {
+.flow[data-flow="planning"] .flow-line.is-cells.is-head {
   height: 24px; font-size: var(--text-xs); color: var(--muted);
 }
-:is(.flow[data-flow="coordination"], .flow[data-flow="planning"]) .flow-line.is-field > span:first-child,
-.flow[data-flow="coordination"] .flow-line.is-said > .flow-source {
+.flow[data-flow="planning"] .flow-line.is-field > span:first-child {
   flex: none; height: 20px; text-align: left; font: 400 var(--text-xs) / 20px var(--mono); color: var(--muted);
 }
-:is(.flow[data-flow="coordination"], .flow[data-flow="planning"]) .flow-line.is-card {
+.flow[data-flow="planning"] .flow-line.is-card {
   display: grid; grid-template: 32px repeat(2, 28px) / 72px 1fr; align-items: center; gap: 0; height: 92px;
   padding: 2px 6px; font-size: var(--text-sm);
 }
-:is(.flow[data-flow="coordination"], .flow[data-flow="planning"]) .flow-line.is-card > b { display: flex; gap: 12px; }
-.flow[data-flow="coordination"] .flow-line.is-card > b > span { font-family: var(--sans); color: var(--muted); }
-/* A task's card holds its owner and its status on one line, so the Board's two panels stand in a phone's first
-   screen. */
-.flow[data-flow="coordination"] .flow-line.is-card { grid-template: 32px 28px / 56px 64px 56px 1fr; height: 60px; }
+.flow[data-flow="planning"] .flow-line.is-card > b { display: flex; gap: 12px; }
 .flow[data-flow="planning"] .flow-line.is-card { grid-template-columns: 64px 1fr; }
 .flow[data-flow="planning"] .flow-line.is-card > .is-value { font-size: var(--text-sm); color: var(--ink); }
-.flow[data-flow="coordination"] .flow-line.is-said {
-  flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: 4px 18px; font-size: var(--text-sm);
-}
-.flow[data-flow="coordination"] .flow-line.is-said .flow-said-lines > span { line-height: 18px; white-space: pre; }
-/* A draft's path over its text, as wide as its panel's rows, and so the rule between two drafts; what Bo is told, a
-   message as wide as the report's rows, its role beside its lines, or over them on a phone, its lines where flow.mjs
-   broke them (`wrapText`). */
-.flow[data-flow="coordination"]:not([data-layout="phone"])
-  :is(.flow-line.is-draft, [data-rules-for="detailDrafts"] .flow-record-rule) { width: 324px; }
-.flow[data-flow="coordination"] .flow-line.is-told { font-size: var(--text-sm); }
-.flow[data-flow="coordination"] .flow-line.is-told.is-block {
-  height: auto; align-items: start; padding-block: 4px; line-height: 18px;
-}
-.flow[data-flow="coordination"] .flow-line.is-told .flow-said-lines > span { white-space: pre; }
-.flow[data-flow="coordination"] .flow-line.is-told > .player-chip { flex: 0 0 84px; }
-.flow[data-flow="coordination"] .flow-line.is-told.is-over { flex-direction: column; gap: 2px; padding-inline: 6px; }
-.flow[data-flow="coordination"] .flow-line.is-told.is-over > .player-chip { flex: none; margin-top: 0; }
-.flow[data-flow="coordination"] .flow-thing.is-new .flow-line.is-told { background: var(--ok-pale); }
-.flow[data-flow="coordination"] .flow-pill.is-refused {
-  border-color: var(--danger); background: var(--danger-pale); color: var(--danger);
-}
 .flow[data-flow="planning"] .flow-cell.is-bad { color: var(--danger); }
-/* Agent Teams (flow.mjs): the Board's tasks as Agent Coordination draws them, a table under its columns' names, or on
-   a phone a card, its id, description and what it needs on a line of 32 and its owner and status on one of 28; and
-   each member's Session, a message as wide as the panel's rows, its role beside its lines, or over them on a phone,
-   and a folded row in the muted sans. The checker's Session stands under the overview on a wide screen, its rows 320
-   wide, each role over its lines as on a phone. The run slot is a pill in the accent's ink, in the dashed cell of the teammate that holds it. */
-.flow[data-flow="teams"] .flow-stage { --row-width: 600px; }
+/* Agent Teams (flow.mjs): the shared list as a table under its columns' names, its tasks and results in the sans, or
+   on a phone a card for each task, its id, description and what it needs on a line of 32, its owner and status on one
+   of 28, and its result under them. A member's Session holds messages as wide as its panel, a teammate's role beside
+   its lines and the lead's over them, as each is on a phone, and a folded row in the muted sans. A teammate's box says
+   in the mono when it is idle and when it is stopped. */
+.flow[data-flow="teams"] .flow-stage { --row-width: 984px; }
 .flow[data-flow="teams"][data-layout="phone"] .flow-stage { --row-width: 312px; }
-.flow[data-flow="teams"]:not([data-layout="phone"])
-  :is(.flow-line.is-narrow, [data-rules-for="detailChecker"] .flow-record-rule) { width: 320px; }
+.flow[data-flow="teams"] :is(.flow-line.is-mate,
+  :is([data-rules-for="checkerSession"], [data-rules-for="drafterSession"]) .flow-record-rule) { width: 339px; }
+.flow[data-flow="teams"] :is(.flow-line.is-lead, [data-rules-for="leadSession"] .flow-record-rule) { width: 182px; }
+.flow[data-flow="teams"][data-layout="phone"] .flow-record-rule { width: 312px; }
 .flow[data-flow="teams"] .flow-line.is-cells {
   display: grid; gap: 0; height: 34px; padding: 0 10px; font-size: var(--text-sm);
 }
-.flow[data-flow="teams"] .flow-line.is-cells > span:nth-child(2) { font-family: var(--sans); }
+.flow[data-flow="teams"] :is(.flow-line.is-cells:not(.is-head) > span:nth-child(2), .flow-cell.is-words) {
+  font-family: var(--sans);
+}
 .flow[data-flow="teams"] .flow-line.is-cells.is-head { height: 24px; font-size: var(--text-xs); color: var(--muted); }
-.flow[data-flow="teams"] .flow-line.is-cells.is-head > span:nth-child(2) { font-family: inherit; }
+.flow[data-flow="teams"] .flow-thing.is-active .flow-cell { background: var(--accent-pale); }
 .flow[data-flow="teams"] .flow-line.is-card {
-  display: grid; grid-template: 32px 28px / 56px 80px 56px 1fr; align-items: center; gap: 0; height: 60px;
+  display: grid; grid-template: 32px 28px 20px / 61px 80px 61px 1fr; align-items: center; gap: 0; height: 84px;
   padding: 2px 6px; font-size: var(--text-sm);
 }
 .flow[data-flow="teams"] .flow-line.is-card > b {
-  display: flex; grid-column: 1 / -1; gap: 12px; align-items: baseline;
+  display: flex; grid-column: 1 / -1; gap: 12px; align-items: baseline; padding-right: 77px;
 }
-.flow[data-flow="teams"] .flow-line.is-card > b > span { font-family: var(--sans); color: var(--muted); }
+.flow[data-flow="teams"] .flow-line.is-card > b > span { font-family: var(--sans); }
 .flow[data-flow="teams"] .flow-line.is-card > b > i {
   margin-left: auto; font: 400 var(--text-xs) / 1 var(--mono); color: var(--muted);
 }
-.flow[data-flow="teams"] .flow-line.is-card > span:nth-of-type(odd) { font-size: var(--text-xs); color: var(--muted); }
-.flow[data-flow="teams"] .flow-line.is-told { font-size: var(--text-sm); }
+.flow[data-flow="teams"][data-layout="phone"] .flow-cell.is-words {
+  height: 22px; font-size: var(--text-xs); line-height: 22px;
+}
 .flow[data-flow="teams"] .flow-line.is-told.is-block {
   height: auto; align-items: start; padding-block: 4px; line-height: 18px;
 }
 .flow[data-flow="teams"] .flow-line.is-told .flow-said-lines > span { white-space: pre; }
-.flow[data-flow="teams"] .flow-line.is-told > .player-chip { flex: 0 0 84px; }
 .flow[data-flow="teams"] .flow-line.is-told.is-over { flex-direction: column; gap: 2px; padding-inline: 6px; }
 .flow[data-flow="teams"] .flow-line.is-told.is-over > .player-chip { flex: none; margin-top: 0; }
+.flow[data-flow="teams"][data-layout="phone"] .flow-line.is-told { font-size: var(--text-sm); }
 .flow[data-flow="teams"] .flow-line.is-folded {
   height: auto; align-items: start; padding: 4px 12px; color: var(--muted); font: 400 var(--text-xs) / 18px var(--sans);
 }
+.flow[data-flow="teams"] .flow-line.is-lead.is-folded { padding-inline: 6px; }
 .flow[data-flow="teams"] .flow-line.is-folded .flow-said-lines > span { white-space: pre; }
 .flow[data-flow="teams"] .flow-thing.is-new .flow-line:is(.is-told, .is-folded) { background: var(--ok-pale); }
-/* What T3 publishes, on a line under its row, or its card on a phone: the artifact's name as a column's, then its
-   content as the cells have theirs, smaller on a phone so it stands on the line whole. */
-.flow[data-flow="teams"] .team-published {
-  display: flex; align-items: center; gap: 12px; height: 20px; padding: 0 8px; border-radius: var(--radius-sm);
-  white-space: nowrap; font: 400 var(--text-sm) / 1 var(--mono); color: var(--ink);
-}
-.flow[data-flow="teams"] .team-published > span:first-child {
-  font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
-}
-.flow[data-flow="teams"][data-layout="phone"] .team-published {
-  gap: 0; padding-inline: 6px; font-size: var(--text-xs);
-}
-.flow[data-flow="teams"][data-layout="phone"] .team-published > span:first-child { flex: 0 0 56px; }
-.flow[data-flow="teams"] .flow-thing.is-new .team-published { background: var(--ok-pale); }
-/* An idle notice's pill is 45 wide, so it passes between the teammates on the lead's mail line (flow.mjs). */
-.flow[data-flow="teams"] .flow-pill.is-refused {
-  border-color: var(--danger); background: var(--danger-pale); color: var(--danger);
-}
-/* The slot's block: twice the 55px from a teammate's top to the middle of its cell (flow.mjs). */
-.flow[data-flow="teams"] .team-slot { display: flex; align-items: center; justify-content: center; height: 110px; }
-.flow[data-flow="teams"] .team-slot > .flow-pill { align-self: center; margin: 0; }
-.flow[data-flow="teams"] .flow-pill.is-slot { border-color: var(--accent); color: var(--accent-ink); }
-.flow[data-flow="teams"] .flow-thing.is-new .flow-pill.is-slot { background: var(--accent-pale); }
+.flow[data-flow="teams"] .flow-thing.is-active .flow-line:is(.is-told, .is-folded) { background: var(--accent-pale); }
 .flow[data-flow="teams"] .team-state {
-  display: block;
-  color: var(--muted);
+  display: block; padding-inline: 6px; border-radius: var(--radius-sm); color: var(--muted);
   font: 400 var(--text-xs) / 20px var(--mono);
 }
-.flow[data-flow="teams"] .flow-thing.is-new .team-state { color: var(--ink); }
+.flow[data-flow="teams"] .flow-thing.is-new .team-state { background: var(--ok-pale); color: var(--ink); }
 .flow[data-flow="planning"] .flow-thing.is-new .flow-cell.is-bad { background: var(--danger-pale); }
 /* Isolation Levels (flow.mjs): the levels as a table under its columns' names, a level's name over its examples, and
    what each command got as a cell laid over its row, set at 13px on a wide screen so Ada's key stands whole in its
@@ -1805,10 +1838,10 @@
   display: block; padding: 4px 8px; border: 1px solid var(--actor-model); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--ink); font: 400 var(--text-xs) / 18px var(--sans); white-space: normal;
 }
-/* Remote agents: the rows of the parent's Context, under the overview, 320 wide; on a phone 292, as the other panels'
-   rows are. */
-.flow[data-flow="remote-agents"]:not([data-layout="phone"]) :is([data-thing="question"], [data-thing="spawned"],
-  [data-thing="receipt"], [data-thing="waits"], [data-thing="told"], [data-rules-for="told"]) { --row-width: 320px; }
+/* Remote agents: the messages, in the two panels side by side under the overview, the parent's Context and the policy
+   agent's Session, 472 wide; on a phone 292, as the wire's rows are. */
+.flow[data-flow="remote-agents"]:not([data-layout="phone"]) :is(.flow-line:has(> .player-chip), .flow-line.is-empty,
+  [data-rules-for="told"], [data-rules-for="kept"]) { --row-width: 472px; }
 /* Resolved: a patch's diff as the clean grader applies it, a line for each, its sign where a file's line has its
    number. What the patch adds takes the new fill while it is new, and the line the diff audit reads the danger fill;
    the lines of a test file the grader drops stand faint under its name. */
@@ -1904,18 +1937,13 @@
 .flow-budget :is(.flow-budget-bar > .is-held, .is-held > i) {
   background: repeating-linear-gradient(135deg, var(--series-2) 0 3px, transparent 3px 7px);
 }
-.flow-budget.is-uncertain :is(.flow-budget-bar > .is-held, .is-held > i) {
-  background: repeating-linear-gradient(135deg, var(--warn) 0 3px, transparent 3px 7px);
-}
 .flow-budget-key .is-held > i { box-shadow: inset 0 0 0 1px var(--series-2); }
-.flow-budget.is-uncertain .flow-budget-key .is-held > i { box-shadow: inset 0 0 0 1px var(--warn); }
 .flow-budget-key {
   display: grid; grid-template-columns: repeat(3, 1fr); font: 400 var(--text-xs) / 18px var(--sans); color: var(--ink);
 }
 .flow-budget-key > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .flow-budget-key i { flex: none; width: 12px; height: 12px; border-radius: 2px; }
 .flow-budget-key .is-free i { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.flow-budget.is-uncertain .flow-budget-key .is-held { color: var(--warn); }
 /* On a phone the amounts stand one under another. */
 .flow[data-flow="budget"][data-layout="phone"] .flow-budget-key { grid-template-columns: 1fr; }
 /* A draft's lines and a file's, as Resolved's are; on a phone a draft's name stands over what became of it. The lines

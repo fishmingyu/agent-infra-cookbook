@@ -251,8 +251,8 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, stoo
         : effect(item.kind === "leave" ? before.things[key].at : at);
       item.moment = arrival === undefined ? 0 : item.kind === "leave" ? Math.max(0, arrival - MOTION.fade) : arrival;
       // One the frame names in `first` changes before anything sets off, and one it names in `last` once everything
-      // has landed, so neither is cut by what passes over it, as Agent Teams' "waiting" goes before the run slot
-      // comes and "idle" comes once the slot has left.
+      // has landed, so neither is cut by what passes over it, as Agent Teams' "idle" goes once the message that wakes
+      // its teammate has come.
       if (play && after.first?.includes(key)) item.moment = 0;
       if (play && after.last?.includes(key)) item.moment = landed;
       ends.push(item.moment + MOTION.fade);
@@ -711,6 +711,19 @@ export function mountFlowMotion(root) {
     else node.after(ghost);
     return ghost;
   }
+  // A row whose panel trades its place with another (flow.mjs `shares`) goes or comes with its panel, as the frame
+  // begins: what leaves fades over the first half of `fade` and what comes over the second, as the panels do
+  // (tools-walkthrough.css). Held until its own look changes, it would stand in the other's panel until then, and the
+  // panel that came would wait without its rows, as the Session that Agent Teams' checker kept would until the
+  // message comes. Returns whether the thing is such a row.
+  function trades(node, was, opacity) {
+    const gone = node.classList.contains("is-gone"), half = MOTION.fade / 2;
+    if (gone === was.className.split(" ").includes("is-gone")) return false;
+    if (was.opacity !== opacity) {
+      animate(node, [{ opacity: was.opacity }, { opacity }], half, { delay: gone ? 0 : half });
+    }
+    return true;
+  }
   // A thing's new look, coming in from the old one at `delay`: each part of it recolored, or, where its words move or
   // change, a ghost of the old thing under the new one, which keeps at full ink every word the new look keeps, those
   // a few pixels away gliding there, while its other words fade out over the first half of a `fade`; the new look
@@ -739,7 +752,9 @@ export function mountFlowMotion(root) {
         { delay: delay + MOTION.fade, finish: () => ghost.remove() });
       return { ghost, end: delay + 2 * MOTION.fade };
     }
-    if (!emerging && Math.abs(was.opacity - opacity) > 0.01) animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay });
+    if (!emerging && !trades(node, was, opacity) && Math.abs(was.opacity - opacity) > 0.01) {
+      animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay });
+    }
     const looks = nodes.map((each, index) => [each, was.paint[index], getComputedStyle(each)]);
     const turns = looks.filter(([, old, now], index) => index > 0 && old.visibility !== now.visibility);
     const swaps = turns.some(([, , now]) => now.visibility === "visible")
@@ -760,8 +775,8 @@ export function mountFlowMotion(root) {
 
   // A thing on its way stands over every other, on its own ground where it has none, from when it sets off until it
   // lands (FLYING), so it passes over rows and names and never mixes its words with theirs. The ground lies under what
-  // it shows: a box that draws nothing and only holds one other, as Agent Teams' run slot holds its pill, gives it to
-  // that one, so no empty ground travels round the thing.
+  // it shows: a box that draws nothing and only holds one other gives it to that one, so no empty ground travels round
+  // the thing.
   const clear = node => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)";
   const holder = node => node.children.length === 1 && clear(node) && !parseFloat(getComputedStyle(node).borderTopWidth)
     && ![...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.data.trim());
@@ -842,9 +857,9 @@ export function mountFlowMotion(root) {
   // its words in what appears over it while it fades, as Agent Teams' "running" where "completed" takes its spot,
   // fades apart from it so two words never share the spot: out over the first half of that one's fade, from when it
   // begins (`swaps`, by key), the new one in over the second. A thing that leaves whose words all come back, in their
-  // order and as one piece, in a thing that appears farther off than NEAR, as Agent Teams' "Waiting for the team." a
-  // row higher in the lead's next run, is the same row in a new place: it glides there (`glides`, by key: what it
-  // becomes, `other`, and how far, `by`, [x, y] on the screen), and that one shows as it arrives.
+  // order and as one piece, in a thing that appears farther off than NEAR is the same row in a new place: it glides
+  // there (`glides`, by key: what it becomes, `other`, and how far, `by`, [x, y] on the screen), and that one shows as
+  // it arrives.
   function placesOf(leaving, appearing) {
     const all = appearing.map(item => ({ ...item, words: wordsAt(item.node) }));
     const holds = new Map(), half = new Set(), swaps = new Map(), glides = new Map(), taken = new Set();
@@ -1041,7 +1056,7 @@ export function mountFlowMotion(root) {
       const to = style.transform, opacity = Number(style.opacity);
       if (!item) {
         // A thing the frame leaves alone settles from wherever an interrupted motion left it.
-        if (was.transform !== to || Math.abs(was.opacity - opacity) > 0.01) {
+        if (!trades(node, was, opacity) && (was.transform !== to || Math.abs(was.opacity - opacity) > 0.01)) {
           animate(node, [{ transform: was.transform, opacity: was.opacity }, { transform: to, opacity }], MOTION.grow,
             { easing: MOTION.ease });
         }
@@ -1059,7 +1074,7 @@ export function mountFlowMotion(root) {
         animate(node, [{ transform: was.transform }, { transform: to }], glide.duration,
           { delay: glide.delay, easing: glide.easing });
         if (item.look) restyled(restyle(node, was, moment, { glide }));
-        else if (Math.abs(was.opacity - opacity) > 0.01) {
+        else if (!trades(node, was, opacity) && Math.abs(was.opacity - opacity) > 0.01) {
           animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay: wait });
         }
       } else if (kind === "emerge") {

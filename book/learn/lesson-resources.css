@@ -316,63 +316,8 @@
   .sd-track i, .sd-w, .sd-rank, .sd-chunk, .sd-context { transition: none; }
 }
 
-
-/* One assignment, a list and a message. Each line of text also names what the arrows show. */
-.sb-views {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 16px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--raise);
-  outline: 1px solid transparent;
-}
-.sb-views > div { padding: 18px 20px 20px; }
-.sb-views > div + div { border-left: 1px solid var(--line); }
-.sb-views h3 { margin: 0 0 4px; font: 600 var(--text-body) / 1.3 var(--sans); }
-.sb-views code { color: var(--muted); font: 400 var(--text-xs) / 1.5 var(--mono); }
-/* A diagram's rules reach only the diagrams, so the figure's motion control keeps its own glyphs. */
-.sb-views > div > svg {
-  display: block;
-  width: min(100%, 304px);
-  height: auto;
-  aspect-ratio: 304 / 92;
-  margin: 16px auto;
-  overflow: visible;
-  font: 600 13px var(--sans);
-  text-anchor: middle;
-}
-.sb-views > div rect { fill: var(--fig-model-pale); stroke: var(--fig-model-line); }
-/* The runtime returns run_swarm's table, so the table is the runtime's gray; violet is Message Board's. */
-.sb-views > div .sb-result rect {
-  fill: color-mix(in srgb, var(--actor-runtime) 9%, var(--surface));
-  stroke: color-mix(in srgb, var(--actor-runtime) 45%, var(--surface));
-}
-:root[data-theme="dark"] .sb-views > div .sb-result rect {
-  fill: color-mix(in srgb, var(--actor-runtime) 22%, var(--surface));
-  stroke: color-mix(in srgb, var(--actor-runtime) 56%, var(--surface));
-}
-.sb-views > div path {
-  fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
-}
-.sb-views > div text { fill: var(--ink); }
-.sb-views p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
-/* Three columns while each diagram has nearly its own width; then each beside its words, at its own width. */
-@container (width < 960px) {
-  .sb-views { grid-template-columns: minmax(0, 1fr); }
-  .sb-views > div > svg.is-line { aspect-ratio: 304 / 44; }
-  .sb-views > div + div { border-left: 0; border-top: 1px solid var(--line); }
-  .sb-views > div { padding: 14px 16px; }
-  .sb-views > div > svg { margin-block: 10px; }
-}
-@container (640px <= width < 960px) {
-  .sb-views > div { display: grid; grid-template-columns: minmax(0, 304px) 1fr; column-gap: 24px; }
-  .sb-views > div > svg { grid-column: 1; grid-row: 1 / 4; align-self: center; }
-  .sb-views p { margin-top: 4px; }
-}
-
-/* Agent Swarm compares finished schedules, then routes for one finding. The tabs and both outcomes of the
-   second clerk’s check reserve their largest height, including when the words wrap on a phone. */
+/* Agent Swarm compares finished schedules, and Sharing a Finding three ways for one finding. The tabs and both outcomes
+   of the second clerk’s read reserve their largest height, including when the words wrap on a phone. */
 .swarm-figure {
   margin-top: 16px; border-radius: var(--radius-card); background: var(--surface);
   box-shadow: var(--raise); overflow: clip; outline: 1px solid transparent;
@@ -460,18 +405,18 @@
   font: 600 var(--text-sm) / 1.2 var(--sans);
 }
 .sr-node .part-mark { color: var(--fig-model); }
-.sr-multi { left: 85px; top: 0; width: 84px; }
-.sr-loop { left: 0; }
-.sr-loop + .sr-loop { left: 160px; }
+.sr-multi { left: 79px; top: 0; width: 96px; }
+.sr-loop { left: -13px; width: 120px; }
+.sr-loop + .sr-loop { left: 147px; }
 .sr-session, .sr-interface { left: 77px; top: 166px; width: 100px; }
 .sr-session { background: var(--fig-store-pale); border-color: var(--fig-store-line); }
 .sr-session .part-mark { color: var(--fig-store); }
 .sr-interface { background: var(--fig-you-pale); border-color: var(--fig-you-line); }
 .sr-interface .part-mark { color: var(--fig-you); }
 .sr-isolated { position: absolute; inset: 174px 0 auto; color: var(--muted); }
-/* An architecture keeps one color from its route map to Letta's charts, in the order both blocks list it: Message
-   Board the violet of the Channel it adds, Metaharness amber, Dynamic Workflows the green of its Script. A route's
-   name opens with a 10px square of it, edged in its deeper shade, as a bar is. */
+/* A design keeps one color from its map to Letta's chart, in the order both blocks list it: the shared channel the
+   violet of its Channel, the road through the lead slate, the one by a script the green of its Script. A road's name
+   opens with a 10px square of it, edged in its deeper shade, as a bar is. */
 :is(.sr-swatch, .sx-col).is-1 { --arch: var(--series-4); }
 :is(.sr-swatch, .sx-col).is-2 { --arch: var(--series-5); }
 :is(.sr-swatch, .sx-col).is-3 { --arch: var(--series-3); }
@@ -489,9 +434,7 @@
 [data-swarm="routes"] input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
 .sr-description { padding: 4px 20px 16px; max-width: var(--measure); }
 .swarm-panels [id^="routes-panel"] { display: grid; grid-template-rows: 1fr auto; }
-.sr-description b, .sr-result b { display: block; margin-bottom: 3px; }
-.lesson-resources .sr-baseline { margin-top: 8px; }
-.sr-question { margin: 12px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.sr-result b { display: block; margin-bottom: 3px; }
 .sr-result .sr-missing b { color: var(--warn); }
 .swarm-figure:has(input:checked) .sr-ready { visibility: hidden; }
 .swarm-figure:has(input:checked) [aria-hidden="false"] .sr-missing { visibility: visible; }
@@ -585,10 +528,11 @@
   .sg-clock > .sg-scrub { grid-area: 2 / 2 / 3 / 3; }
 }
 
-/* A's result on its route. In the selected map receipt 42 rides the route once every 6.4 seconds, three times: A checks
-   the receipt, the result goes under the part that passes it on, which lights while it holds it, and B takes it and
-   moves on; left out, it stops at the cross and B checks the receipt itself. It rides under the parts, as a round
-   trip's request does, so the parts stand over it; it travels at an even pace and turns at the route's corners. */
+/* The finding on its road. In the selected map it rides the road once every 6.4 seconds, three times: the travel clerk
+   reads receipt 42, the finding goes under the part that passes it on, which lights while it holds it, and the meals
+   clerk takes it and moves on; left out, it stops at the cross and the meals clerk reads the receipt itself. It rides
+   under the parts, as a round trip's request does, so the parts stand over it; it travels at an even pace and turns at
+   the road's corners. */
 .sr-node { z-index: 2; }
 .sr-pill {
   position: absolute; left: 0; top: 0; z-index: 1; padding: 1px 6px; border-radius: var(--radius-sm);
@@ -624,8 +568,8 @@
   75% { opacity: 1; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
   76%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
 }
-/* Left out: never posted, never relayed, or left out of B's input. It stops on its line just before the cross, clear of
-   it, and turns to the warning's color, the cross's, before it fades, so the cross is never hidden. */
+/* Left out: never posted, never passed on, or left out of the next task. It stops on its line just before the cross,
+   clear of it, and turns to the warning's color, the cross's, before it fades, so the cross is never hidden. */
 @keyframes sr-post-lost {
   0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
   14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
@@ -680,8 +624,9 @@
     box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
   }
 }
-/* On the Message Board, left out, B still reads the board: what it gets rides "read" up to it, #42 struck through
-   inside a dashed ring in the warning's color, and B checks the receipt again as it lands. It is never at rest. */
+/* On the shared channel, left out, the meals clerk still looks there: what it gets rides "read" up to it, #42 struck
+   through inside a dashed ring in the warning's color, and it reads the receipt again as that lands. It is never at
+   rest. */
 .sr-pill.is-unread {
   box-shadow: none; outline: 1px dashed var(--warn); outline-offset: -1px; color: var(--warn);
   text-decoration: line-through; transform: translate(calc(207px - 50%), calc(184px - 50%));
@@ -694,9 +639,9 @@
   72%, 77% { opacity: 1; transform: translate(calc(207px - 50%), calc(140px - 50%)); }
   80%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(140px - 50%)); }
 }
-/* A check is a ring in the accent; the part that holds the result rings while it does, and B taking it; B checking
-   again, left without it, rings in the warning's color, the color of "2 checks" under the map, and amber means nothing
-   else in the swarm figures. */
+/* A read is a ring in the accent; the part that holds the finding rings while it does, and the meals clerk as it takes
+   it; left without it, the clerk reads again and rings in the warning's color, the color of "read twice" under the map,
+   and amber means nothing else in the swarm figures. */
 @keyframes sr-check {
   0%, 1% { box-shadow: 0 0 0 0 transparent; }
   4%, 10% { box-shadow: 0 0 0 2px var(--accent); }
@@ -717,8 +662,8 @@
   82%, 90% { box-shadow: 0 0 0 2px var(--warn); }
   94%, 100% { box-shadow: 0 0 0 0 transparent; }
 }
-/* At rest, and with reduced motion, the result stands on the route's last leg, on its way to B; left out, only the
-   cross shows where it stops. */
+/* At rest, and with reduced motion, the finding stands on the road's last leg, on its way to the meals clerk; left out,
+   only the cross shows where it stops. */
 .swarm-figure[data-motion="still"] :is(.sr-pill, .sr-node) { animation: none; }
 .swarm-figure[data-motion="still"] [aria-selected="true"] .sr-pill { opacity: 1; }
 .swarm-figure[data-motion="still"] .sr-pill { transform: translate(calc(207px - 50%), calc(150px - 50%)); }
@@ -734,33 +679,9 @@
 .sr-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 12px; }
 .sr-controls .lead-motion { position: static; flex: none; }
 
-/* The three small diagrams on one clock (swarm-figures.mjs, basicsPlan), in reading order, twice: each chip rides its
-   line where its word stands clear of the boxes, lands beside the box it reaches, and fades as that box lights in the
-   accent, as B does on the routes when it takes A's result; the boxes still stand over the chips. The keyframes come
-   with the figure and play `linear`, since their steps hold the easing. A chip is the routes' chip: its word in `mono`
-   on the surface, in a ring of the accent. */
-.sb-views { position: relative; }
-.sb-views .sb-pill rect { fill: var(--surface); stroke: var(--accent); stroke-width: 1.25; }
-.sb-views .sb-pill text { fill: var(--accent-ink); font: 600 11px var(--mono); }
-.sb-views .sb-lit { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
-.sb-pill { opacity: 0; }
-.sb-views :is(.sb-pill, .sb-lit) { animation: var(--sb-name) var(--sb-cycle) linear infinite; }
-/* At rest, with reduced motion and in print each chip stands on its line, and no box is lit. */
-.sb-views[data-motion="still"] :is(.sb-pill, .sb-lit) { animation: none; }
-.sb-views[data-motion="still"] .sb-pill { opacity: 1; transform: var(--sb-rest); }
-@media (prefers-reduced-motion: reduce) {
-  .sb-views :is(.sb-pill, .sb-lit) { animation: none !important; }
-  .sb-views .sb-pill { opacity: 1; transform: var(--sb-rest); }
-}
-@media print {
-  .sb-views :is(.sb-pill, .sb-lit) { animation: none !important; }
-  .sb-views .sb-pill { opacity: 1; transform: var(--sb-rest); }
-}
-
-/* Letta's results (swarm-figures.mjs): a panel for each model with a bar for each architecture on one scale, its value
-   over it in `mono`, the scale's lines behind the bars and its ticks beside them; under it each model alone and in a
-   swarm on one axis, a hollow mark for one agent and the accent for the swarm, the points the swarm added beside. Each
-   architecture keeps its series color in every panel. A chart stands on the page with no frame, as a still does. */
+/* Letta's results (swarm-figures.mjs): a panel for each model with a bar for each design on one scale, its value over
+   it in `mono`, the scale's lines behind the bars and its ticks beside them. Each design keeps its series color in
+   every panel. The chart stands on the page with no frame, as a still does. */
 .swarm-results { container-type: inline-size; }
 .swarm-results > .resource-source { margin-top: 18px; }
 .sx-figure { display: grid; gap: 16px; margin-top: 18px; max-width: 1049px; }
@@ -769,8 +690,7 @@
 .sx-finding strong { font-weight: 600; }
 .sx-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 28px 36px; }
 .sx-panel { display: grid; gap: 8px; align-content: start; }
-.sx-model { margin: 0 0 0 40px; color: var(--muted); font-size: var(--text-sm); }
-.sx-model b { color: var(--ink); font-weight: 600; }
+.sx-model { margin: 0 0 0 40px; font-size: var(--text-sm); font-weight: 600; }
 .sx-plot {
   position: relative; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 16px; align-items: end;
   height: 168px; margin: 22px 0 0 40px; padding-inline: 10px;
@@ -782,7 +702,7 @@
   color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); text-align: right;
 }
 /* A bar is at most 44px wide, its runs in a strip just right of it, the two centered in their third of the panel
-   (`--bw` and `--bl`, its width and left edge): a tint of its architecture's color (`--arch`, by the route maps),
+   (`--bw` and `--bl`, its width and left edge): a tint of its design's color (`--arch`, by the route maps),
    edged in a deeper shade of it, with a 2px top at the mean, and the mean printed 6px over its own top, so it is
    never read as a run's value: centered on the bar, or, a mean in `mono` wider than its bar (`--lw` characters), ending
    at the bar's right edge, so the strip's dots keep 4.5px from it. Each run is a dot of that shade on a ring of the
@@ -817,58 +737,17 @@
   box-shadow: inset 0 2px var(--sx-key-edge), inset 1px 0 var(--sx-key-edge), inset -1px 0 var(--sx-key-edge);
 }
 .sx-key-run { width: 7px; height: 7px; border-radius: 50%; background: var(--sx-key-edge); }
-/* The key names a bar and a run, not an architecture, so it is drawn in the neutral of a chart's words. */
+/* The key names a bar and a run, not a design, so it is drawn in the neutral of a chart's words. */
 .sx-key { --sx-key-edge: var(--muted); }
 /* The shade stands at 3.6:1 or more on the light page; the dark page is already 8:1 from the series colors. */
 :root[data-theme="dark"] .sx-col { --sx-edge: var(--sx-fill); }
-:root[data-theme="dark"] .sx-gap { --sx-edge: var(--series-3); }
 .sx-names {
   display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 16px; margin-left: 40px; padding-inline: 10px;
   margin-top: -2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.3; text-align: center;
 }
-/* Each model alone and in a swarm: the line runs from the hollow mark to the swarm's, over the scale's lines. */
-.sx-gap-title { margin: 32px 0 6px; font: 600 var(--text-lg) / 1.3 var(--sans); }
-.sx-gap { gap: 10px; }
-.sx-gap-key { display: flex; gap: 18px; margin: 0; color: var(--muted); font-size: var(--text-xs); }
-.sx-gap-key span { display: inline-flex; align-items: center; gap: 6px; }
-.sx-gap-key i { position: static; margin: 0; }
-.sx-gap-row {
-  display: grid; grid-template-columns: 170px minmax(0, 1fr) 232px; gap: 16px; align-items: center; min-height: 36px;
-}
-.sx-gap-model { font-size: var(--text-sm); }
-.sx-gap-track { position: relative; height: 12px; }
-.sx-gap-row:not(.sx-gap-axis) .sx-gap-track::before {
-  content: ""; position: absolute; inset: -12px 0;
-  background: linear-gradient(to right, var(--line-strong) 1px, transparent 1px) 0 0 / 100% 100% no-repeat,
-    linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / var(--sx-step) 100% repeat-x;
-  border-right: 1px solid var(--line);
-}
-.sx-gap { --sx-edge: color-mix(in oklab, var(--series-3) 72%, var(--ink)); }
-.sx-gap-line {
-  position: absolute; top: 50%; left: var(--from); width: calc(var(--to) - var(--from)); height: 2px; margin-top: -1px;
-  background: var(--sx-edge);
-}
-.sx-gap-from, .sx-gap-to {
-  position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
-}
-.sx-gap-from { left: var(--from); background: var(--paper); box-shadow: inset 0 0 0 2px var(--muted); }
-.sx-gap-to { left: var(--to); background: var(--sx-edge); }
-.sx-gap-key .sx-gap-from, .sx-gap-key .sx-gap-to { display: inline-block; }
-.sx-gap-value { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--mono); white-space: nowrap; }
-.sx-gap-value b { color: var(--ink); font-weight: 600; }
-.sx-gap-axis { min-height: 0; margin-top: -4px; }
-.sx-gap-axis .sx-gap-track { height: 14px; }
-.sx-gap-axis .sx-gap-track span {
-  position: absolute; top: 0; transform: translateX(-50%);
-  color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono);
-}
-/* Drawn once on the screen: the bars grow from zero a bar after another, each value fading in as its bar lands; a
-   model's line runs from alone to the swarm, whose mark and points show as it arrives. */
+/* Drawn once on the screen: the bars grow from zero a bar after another, each value fading in as its bar lands. */
 .sx-figure[data-reveal="wait"] .sx-bar { clip-path: inset(100% 0 0 0); }
-.sx-figure[data-reveal="wait"] .sx-gap-line { clip-path: inset(0 100% 0 0); }
-.sx-figure[data-reveal="wait"] :is(.sx-col b, .sx-run, .sx-gap-row .sx-gap-to, .sx-gap-row .sx-gap-value) {
-  opacity: 0;
-}
+.sx-figure[data-reveal="wait"] :is(.sx-col b, .sx-run) { opacity: 0; }
 .sx-figure[data-reveal="draw"] .sx-bar {
   clip-path: inset(0 0 0 0); transition: clip-path var(--motion-grow) var(--motion-ease) calc(var(--row) * 120ms);
 }
@@ -876,20 +755,7 @@
 .sx-figure[data-reveal="draw"] :is(.sx-col b, .sx-run) {
   transition: opacity var(--motion-fade) ease-out calc(var(--row) * 120ms + var(--motion-grow) * 0.7);
 }
-.sx-figure[data-reveal="draw"] .sx-gap-line {
-  clip-path: inset(0 0 0 0);
-  transition: clip-path var(--motion-travel) var(--motion-travel-ease) calc(var(--row) * 240ms);
-}
-.sx-figure[data-reveal="draw"] .sx-gap-row :is(.sx-gap-to, .sx-gap-value) {
-  transition: opacity var(--motion-fade) ease-out calc(var(--row) * 240ms + var(--motion-travel) * 0.83);
-}
 @media (prefers-reduced-motion: reduce) { .sx-figure[data-reveal] * { transition: none !important; } }
 @container (width < 560px) {
   .sx-plot { height: 140px; }
-  .sx-gap-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
-  .sx-gap-row > .sx-gap-track { grid-area: 2 / 1 / 3 / 3; }
-  .sx-gap-row:not(.sx-gap-axis) .sx-gap-track::before { inset: -2px 0; }
-  .sx-gap-axis > span:not(.sx-gap-track) { display: none; }
-  .sx-gap-axis .sx-gap-track span:first-child { transform: none; }
-  .sx-gap-axis .sx-gap-track span:last-child { transform: translateX(-100%); }
 }

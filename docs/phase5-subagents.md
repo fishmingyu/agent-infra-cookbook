@@ -159,12 +159,12 @@ the hotel invoice, and the assistant passes it to the travel reader, which is
 still reading:
 
 ```text
-you: The hotel invoice was corrected to 250.00 EUR.
-  report before the request: agent-2 completed: Meals: 210.00 EUR in 2 receipts.
+you: The hotel corrected its invoice: the room is 389.00 EUR.
+  report before the request: agent-2 completed: Meals: 171.60 EUR in 4 receipts.
   list_agents() -> agent-1 running, agent-2 completed
-  send_agent('The hotel invoice was corrected to 250.00 EUR; use that.') -> agent-1 running, 1 queued
-assistant: Meals come to 210.00 EUR. I passed the corrected invoice to the travel reader.
-  (agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel invoice.)
+  send_agent('The hotel corrected its invoice: the room is 389.00 EUR; use that.') -> agent-1 running, 1 queued
+assistant: Meals come to 171.60 EUR. I passed the corrected invoice to the travel reader.
+  (agent-1 completed: Travel: 898.20 EUR in 3 receipts, with the corrected invoice.)
 ```
 
 Three tools let the parent look and steer without blocking:

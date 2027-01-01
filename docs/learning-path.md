@@ -5,17 +5,17 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The book is one course of 55 lessons in twelve stages, read in order and numbered 01 to 55. A lesson taught in parts
+The book is one course of 57 lessons in twelve stages, read in order and numbered 01 to 57. A lesson taught in parts
 keeps one number and gives each part a letter, as 02-a and 02-b do; the reader marks each part, and the lesson counts
 as completed when all its parts are. The book counts lessons from its curriculum, and `tests/test_book.py` checks
 the counts on this page against it. There are two kinds of lesson:
 
-- **Core lessons:** 22 lessons, the introduction and 21 more, about 190 minutes of estimated activity. They are
+- **Core lessons:** 25 lessons, the introduction and 24 more, about 210 minutes of estimated activity. They are
   enough to understand an agent with a stored session, a managed context, extensions, controlled effects that an
-  injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in
+  injected order cannot widen, four ways for one agent to reach another and work fanned out over many items, verified plans, changes tested in
   a workspace, outcome checks and a benchmark task graded out of the agent's reach, answers held to the application's
   own check, and changes the agent proposes to its own prompt and to a program that a fixed grader must accept.
-- **Optional deep dives:** 33 lessons, marked with an asterisk in the book and "Deep dive" in the table below. A
+- **Optional deep dives:** 32 lessons, marked with an asterisk in the book and "Deep dive" in the table below. A
   reader may skip any of them.
 
 The course starts with **Talk to an LLM**, where the reader composes a request to a scripted model and inspects it.
@@ -31,10 +31,10 @@ reader marks each lesson complete; nothing is graded.
 | 3. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
 | 4. Safety and permissions | The assistant writes a report file only with a program its user may run, asks first wherever no sandbox bounds the command, and its sandbox keeps the write inside the project. |
 | 5. Tools at scale | The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time. |
-| 6. Multi-agent | Children draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision. |
+| 6. Multi-agent | A clerk of its own totals each July category, a policy question reaches the agent that can answer it, two clerks who share a receipt read it once, and neither of two writers erases the other’s line. |
 | 7. Long-running work | The assistant checks source data before comparing expenses, survives a restart without repeating an effect that may already have happened or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing. |
 | 8. Coding agents | The assistant fixes a bug in its own export code, and its tests show the fix works. |
-| 9. Evaluation and cost | The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves, and the report job draws on one token allowance. |
+| 9. Evaluation | The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves. |
 | 10. Verification | When the assistant answers that it saved July’s report, Kim’s own check has run on the file, and the result says whether it passed. |
 | 11. Orchestration | A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A merge queue brings the branches together under Kim's check. A worker that needs her answer asks, and goes on once she has answered, and one conversation can move from one harness to another. |
 | 12. Self-improvement | The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on. |
@@ -60,7 +60,7 @@ At the end of each stage, **Compare a worked answer** reveals one design and a r
 
 ## Recommended first pass
 
-Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Prompt Injection → Subagents → Agent Swarm → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes → Resolved → Done Check → Optimize the Prompt → Evolve a Program.
+Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Prompt Injection → Subagents → Handoffs → Messages Between Agents → Shared State → Agent Swarm → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes → Resolved → Done Check → Optimize the Prompt → Evolve a Program.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four steps: define the tool, send the request, receive a call, then
@@ -107,37 +107,39 @@ Facts and Hooks. A lesson's reference panel names its chapter, and this table li
 | 23. Programmatic Tools | Deep dive | [Programmatic tools](phase12-programmatic.md) |
 | 24. Async Tools | Deep dive | [Asynchronous tools](phase7-async-tools.md) |
 | 25. Subagents | Core | [Subagents](phase5-subagents.md) |
-| 26. Agent Swarm | Core | [Agent swarm](phase19-agent-swarm.md) |
-| 27. Handoffs | Deep dive | [Handoffs](phase20-handoffs.md) |
-| 28. Agent Coordination | Deep dive | [Agent coordination](phase14-coordination.md) |
-| 29. Agent Teams | Deep dive | [Agent teams](phase21-agent-teams.md) |
-| 30. Remote Agents | Deep dive | [Remote agents](phase26-remote-agents.md) |
-| 31. Plans & Verification | Core | [Plans and verification](phase10-planning.md) |
-| 32. Durable Execution | Deep dive | [Durable execution](phase8-durable.md) |
-| 33. Durable Approvals | Deep dive | [Durable approvals](phase13-approvals.md) |
-| 34. Steering | Deep dive | [API reference · Interactive inputs](reference/interactive-inputs.md) |
-| 35. Always-On Agents | Deep dive | [Always-on agents](phase22-always-on.md) |
-| 36. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
-| 37. Workspace Tools | Core | [Coding workspace](phase18-workspace.md) |
-| 38. Edit, Test, Fix | Core | [Coding workspace](phase18-workspace.md) |
-| 39. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
-| 40. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
-| 41. Workspace Layers | Deep dive | [Coding workspace](phase18-workspace.md) |
-| 42. Evaluation | Core | [Evaluation](phase5-evaluation.md) |
-| 43. Outcomes | Core | [Outcomes and resource evidence](phase16-trajectory.md) |
-| 44. Resolved | Core | [Benchmarks](phase25-benchmarks.md) |
-| 45. Final State | Deep dive | [Benchmarks](phase25-benchmarks.md) |
-| 46. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 47. Done Check | Core | [Done checks](phase28-done-check.md) |
-| 48. Harness as a Worker | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 49-a. Parallel Workers | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 49-b. Merge Queue | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 50. Ask and Wake | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 51. Cross-Harness Conversation | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 52. Optimize the Prompt | Core | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 53. Skills From Experience | Deep dive | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 54. Evolve a Program | Core | [Evolve programs and tools](phase24-evolve-programs.md) |
-| 55. An Agent That Edits Itself | Deep dive | [Evolve programs and tools](phase24-evolve-programs.md) |
+| 26. Handoffs | Core | [Handoffs](phase20-handoffs.md) |
+| 27. Messages Between Agents | Core | [Agent teams](phase21-agent-teams.md#one-message-between-two-agents) |
+| 28. Shared State | Core | [Shared state](phase14-coordination.md) |
+| 29. Agent Swarm | Core | [Agent swarm](phase19-agent-swarm.md) |
+| 30. Agent Teams | Deep dive | [Agent teams](phase21-agent-teams.md) |
+| 31. Sharing a Finding | Deep dive | [When does an agent swarm help?](agent-swarms.md) |
+| 32. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 33. Remote Agents | Deep dive | [Remote agents](phase26-remote-agents.md) |
+| 34. Plans & Verification | Core | [Plans and verification](phase10-planning.md) |
+| 35. Durable Execution | Deep dive | [Durable execution](phase8-durable.md) |
+| 36. Durable Approvals | Deep dive | [Durable approvals](phase13-approvals.md) |
+| 37. Steering | Deep dive | [API reference · Interactive inputs](reference/interactive-inputs.md) |
+| 38. Always-On Agents | Deep dive | [Always-on agents](phase22-always-on.md) |
+| 39. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 40. Workspace Tools | Core | [Coding workspace](phase18-workspace.md) |
+| 41. Edit, Test, Fix | Core | [Coding workspace](phase18-workspace.md) |
+| 42. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
+| 43. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
+| 44. Workspace Layers | Deep dive | [Coding workspace](phase18-workspace.md) |
+| 45. Evaluation | Core | [Evaluation](phase5-evaluation.md) |
+| 46. Outcomes | Core | [Outcomes and resource evidence](phase16-trajectory.md) |
+| 47. Resolved | Core | [Benchmarks](phase25-benchmarks.md) |
+| 48. Final State | Deep dive | [Benchmarks](phase25-benchmarks.md) |
+| 49. Done Check | Core | [Done checks](phase28-done-check.md) |
+| 50. Harness as a Worker | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 51-a. Parallel Workers | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 51-b. Merge Queue | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 52. Ask and Wake | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 53. Cross-Harness Conversation | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 54. Optimize the Prompt | Core | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 55. Skills From Experience | Deep dive | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 56. Evolve a Program | Core | [Evolve programs and tools](phase24-evolve-programs.md) |
+| 57. An Agent That Edits Itself | Deep dive | [Evolve programs and tools](phase24-evolve-programs.md) |
 
 Use the chapters and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

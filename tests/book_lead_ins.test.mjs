@@ -13,13 +13,16 @@ const said = (id) => leadSections(id).map((section) => `${section.title} ${secti
 
 test("lessons open with still sections: a heading, a line beside it if any, and at most two sentences", () => {
   const ids = ["branches", "compaction", "retrieval", "indexes", "memory", "revisions", "skills", "discovery", "mcp",
-    "safety", "capabilities", "sandbox", "injection", "isolation", "program", "async", "mcp-loading", "coordination",
-    "teams", "remote-agents", "eval", "trajectory", "final-state", "tracing", "workspace", "testloop",
+    "safety", "capabilities", "sandbox", "injection", "isolation", "program", "async", "mcp-loading", "subagents",
+    "handoffs",
+    "coordination", "teams", "remote-agents", "eval", "trajectory", "final-state", "tracing", "workspace", "testloop",
     "commands", "checkpoints", "planning", "approvals", "always-on", "layers", "experience", "evolve", "self-edit"];
-  // Shared Budget's two tables, the run's own budget and what the ledger records, stand before its figure, which
-  // plays the ledger in their words: reserve, held and the host.
+  // Shared Budget's two sections, three limits that overspend one job and the allowance that holds it, stand before
+  // its figure, which plays the ledger in their words: allowance, ledger and reserve. A stream that breaks off, which
+  // the example plays next, stands under Go deeper.
   assert.equal(leadIn("budget", "after"), "");
-  assert.equal(leadSections("budget").length, 2);
+  assert.deepEqual(["before", "deeper"].map((where) => leadIn("budget", where).split('class="lead-section').length - 1),
+    [2, 1]);
   for (const id of ["request", "system", "loop", "stream", "budget", ...ids]) {
     assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
     for (const section of leadSections(id)) {

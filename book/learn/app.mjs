@@ -20,7 +20,7 @@ import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
 import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup } from "./lead-ins.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
-import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
+import { hasTrace, lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
 import { askFallbacks, emphasis, lastWord, plain, searchable } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
 import { commandWords } from "./highlight.mjs";
@@ -539,7 +539,7 @@ function goDeeper(lesson) {
               return moreEntry(onGitHub(file), file,
                 `${escape(more.note)}<br><code>${commandWords(escape(more.example))}</code>`);
             }).join("")}
-            ${lesson.resources ? html`<li>
+            ${hasTrace(lesson) ? html`<li>
               <button type="button" class="more-trace" aria-expanded="false" aria-controls="lesson-run-trace"
                 >Run trace${icon("chevron")}</button
               ><span>One run of this lesson, event by event</span>
@@ -556,7 +556,7 @@ function goDeeper(lesson) {
       ${leadIn(lesson.id, "deeper")}
       <p class="page-report">Anything on this page hard to read or use?
         <a href="${reportPage(lesson)}" rel="noopener">Tell us${icon("external")}</a></p>
-      ${lesson.resources ? html`<div class="lesson-run-trace" id="lesson-run-trace" tabindex="-1" hidden></div>` : ""}
+      ${hasTrace(lesson) ? html`<div class="lesson-run-trace" id="lesson-run-trace" tabindex="-1" hidden></div>` : ""}
     </section>`;
 }
 

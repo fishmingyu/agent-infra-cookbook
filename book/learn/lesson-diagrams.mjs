@@ -55,7 +55,7 @@ export function lessonDiagramState(id, position) {
 }
 
 /** The cells a frame ends on where all it changes is taller than the room a phone's held foot leaves (followRows): the
- *  cells its sentence is about (`names`), as Handoffs' "Its result names the move" names the reply's row (ML8-05);
+ *  cells its sentence is about (`names`), as Programmatic Tools' last frame names both ways' totals (ML8-05);
  *  else what its cascade changes last, where its last pill lands and what that makes appear (`then`). A pill that
  *  lands in a cell the frame leaves as it was, as the checker's refused claim lands on T3, has no effect there: the
  *  refusal in the checker's Session is the effect, and T3 may go under the foot (ML8-04). */
@@ -261,14 +261,14 @@ export function mountLessonDiagram(root, id) {
   // view has scrolled (left where it is less than 0), where it is in a block pinned to the view's left edge
   // (lesson-diagrams.css): a lane's or a group's name, 12px in from the card's edge; a bar's name and status, at the
   // left fade, a wide bar's always and another's while what shows of the bar holds them (pinWords); and Agent Teams'
-  // Board and Handoffs' places, at the card's edge. `view(index)` is what shows of a scene that scrolls in its card, in
-  // the page's pixels as the scene stands now, inside the fades it then has, as the frame's pill `index` opens and as
-  // it lands: where the view stands, or will once it has glided (`glideTo`), or where followCells takes it as the pill
-  // goes (`ports`); null where the whole scene shows.
+  // Board, at the card's edge. `view(index)` is what shows of a scene that scrolls in its card, in the page's pixels as
+  // the scene stands now, inside the fades it then has, as the frame's pill `index` opens and as it lands: where the
+  // view stands, or will once it has glided (`glideTo`), or where followCells takes it as the pill goes (`ports`); null
+  // where the whole scene shows.
   let glideTo = null, ports = null;
   const gliding = () => glideTo === null ? 0 : glideTo - scroller.scrollLeft;
   const PINNED = ".schedule-bar:not(.schedule-queue) > :is(.diagram-name, .diagram-status), "
-    + ":is(.diagram-axis, .diagram-lane, .schedule-group) > .diagram-name, :is(.team-board, .hand-runtime)";
+    + ":is(.diagram-axis, .diagram-lane, .schedule-group) > .diagram-name, .team-board";
   const ahead = {
     shift(holder) {
       const by = gliding();
@@ -637,9 +637,9 @@ export function mountLessonDiagram(root, id) {
       return null;
     }
     // Where the pill leaves and lands; the view goes with the frame's last pill, and stands where it leaves while any
-    // pill before it goes. A pill into a cell as wide as the view, as Handoffs' call row, which a saved transfer's
-    // effects follow in another column, has no way across the scene to go with: the view holds where it leaves while
-    // it goes, and goes on to the effects once it has landed.
+    // pill before it goes. A pill into a cell as wide as the view, whose effects may follow in another column, has no
+    // way across the scene to go with: the view holds where it leaves while it goes, and goes on to the effects once
+    // it has landed.
     const [start, end] = [inside(scrollFor(focus.start)), inside(whole(inside(scrollFor(focus.end))))];
     const [leaves, lands] = [inScene(from), inScene(to)];
     const across = to !== undefined;
@@ -655,15 +655,15 @@ export function mountLessonDiagram(root, id) {
     } };
   }
 
-  // A figure taller than the screen, as Subagents, Agent Teams and Handoffs are on a phone, keeps what a frame changes
-  // in the room its held foot leaves (roomFor): every cell the frame changes or makes appear, as wide as a task on
-  // the Board is, and where its pills leave and land; where that is taller than the room, its effect, as followCells
-  // ends on it: where its last pill lands, what that makes appear (`then`), as the refusal that enters the checker's
-  // Session (ML7-10), and the last group its cascade changes. The page glides there as a view in its card does, and
-  // under Play or a step the frame holds its motion that long (`wait`), so what moves is seen to move. Where the cause
-  // and the effect do not fit the room together, the page shows the cause as the pill sets off and goes with it to
-  // the effect, and a cascade that does not fit plays its groups one after another, the page going to each (ML7-08).
-  // A pill that goes by the lane under Agent Teams' mailboxes is seen along it, so the lane counts with the cells.
+  // A figure taller than the screen, as Programmatic Tools is on a phone, keeps what a frame changes in the room its
+  // held foot leaves (roomFor): every cell the frame changes or makes appear, as wide as a task on the Board is, and
+  // where its pills leave and land; where that is taller than the room, its effect, as followCells ends on it: where
+  // its last pill lands, what that makes appear (`then`), as the refusal that enters the checker's Session (ML7-10),
+  // and the last group its cascade changes. The page glides there as a view in its card does, and under Play or a step
+  // the frame holds its motion that long (`wait`), so what moves is seen to move. Where the cause and the effect do not
+  // fit the room together, the page shows the cause as the pill sets off and goes with it to the effect, and a cascade
+  // that does not fit plays its groups one after another, the page going to each (ML7-08). A pill that goes by the lane
+  // under Agent Teams' mailboxes is seen along it, so the lane counts with the cells.
   let stopRows = () => {};
   function followRows(after, mode) {
     stopRows();
@@ -927,7 +927,6 @@ export function mountLessonDiagram(root, id) {
     // A scaled scene's statuses are measured again in its own pixels, as its bars' room is.
     if (zoom < 1 && bars.length) widths = pillWidths(bars, statuses);
     fitBars();
-    reserve();
     if (linkNodes.length) drawLinks();
     edges();
     // What paint() measures of the frame the scene opens on is measured now, and again once the book's fonts have
@@ -936,40 +935,6 @@ export function mountLessonDiagram(root, id) {
     if (playhead) follow(current.time);
     afterFonts(() => { if (el.isConnected) fitScene(true); });
   };
-  // A slot whose cells take turns in one place, as Handoffs' Reply, keeps the height of the tallest words any frame
-  // puts there at the scene's width (`data-reserve`), so a reply that wraps to a second line never grows the figure
-  // and moves Play from under the pointer (ML7-04).
-  const slotText = new Map();
-  for (const { frames } of diagram.stages) for (const { changes } of frames)
-    for (const [key, { detail, status }] of Object.entries(changes)) {
-      if (!slotText.has(key)) slotText.set(key, { details: new Set([""]), statuses: new Set([""]) });
-      if (detail) slotText.get(key).details.add(detail);
-      if (status) slotText.get(key).statuses.add(status);
-    }
-  // Each words a cell takes stands in a copy of the cell laid unseen in the slot's one place, so the slot, as tall as
-  // the tallest of them, is laid out once, and no cell on the page changes its words to be measured.
-  function reserve() {
-    for (const slot of canvas.querySelectorAll("[data-reserve]")) {
-      slot.style.minHeight = "";
-      const copies = [...slot.querySelectorAll("[data-cell]")].flatMap(cell => {
-        const { details = [], statuses = [] } = slotText.get(cell.dataset.cell) ?? {};
-        return [...details].flatMap(words => [...statuses].map(state => {
-          const copy = cell.cloneNode(true);
-          copy.removeAttribute("data-cell");
-          copy.setAttribute("aria-hidden", "true");
-          copy.style.visibility = "hidden";
-          copy.querySelector(".diagram-detail").textContent = words;
-          copy.querySelector(".diagram-status > span").textContent = state;
-          slot.append(copy);
-          return copy;
-        }));
-      });
-      // In its own pixels, which a scene scaled to its card divides by its zoom; whole, so no fraction is lost.
-      const tallest = slot.getBoundingClientRect().height / (slot.currentCSSZoom || 1);
-      for (const copy of copies) copy.remove();
-      slot.style.minHeight = `${Math.ceil(tallest)}px`;
-    }
-  }
   // A scene that scrolls says on which side there is more of it: that edge fades (lesson-diagrams.css), and it is a
   // named stop for the keyboard (markEdges).
   const edges = () => { markEdges(scroller, "x"); pinWords(); };

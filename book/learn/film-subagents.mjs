@@ -80,7 +80,8 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
 
   const [a, b] = READS;
   if (maxRunning === 1) {
-    f.phase("One slot", "max_running caps the children running at once. The second spawn fails as a tool error the model can read.");
+    f.phase("One at a time",
+      "max_running caps the children running at once. The second spawn fails as a tool error the model can read.");
     request("Among the parent’s tools are spawn_agent and wait_agent.");
     f.event("model", "tool_calls · spawn_agent ×2", "Two reads in one response. Each task names its source, since a child sees only its task.", {
       tag: "parent",
@@ -94,7 +95,9 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     });
     commit(2, "The batch is recorded whole: one id, one error. Only agent-1 exists.");
 
-    f.phase("Wait, then start B", "The second read starts only when the slot frees up, at t=2. One slot turns parallel reads into a queue.");
+    f.phase("Wait, then start B",
+      "The second read starts only once the first child has stopped, at t=2. "
+        + "So the two reads run one after the other.");
     inbox("The loop reads the inbox before every request. No child has stopped yet.");
     request("History shows one running child and one refused spawn.");
     waitFor(a);
@@ -102,7 +105,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
       tag: "parent",
       line: 3,
     });
-    finish(a, "The only running child stops, which frees the slot.");
+    finish(a, "The only running child stops, so another may start.");
     delivered(a, "wait_agent returns the answer and marks agent-1 reported, so no notice will repeat it.");
     spawn(b, "Now no child runs, so the spawn that failed at t=0 succeeds at t=2.");
     commit(2, "One answer and one new id enter history together.");
@@ -123,10 +126,12 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
       line: 0,
     });
     spawn(a, "A thread with an empty session: the child sees its task and none of the parent’s history.");
-    spawn(b, `${maxRunning > 2 ? "Two of four slots are now used." : "Both slots are now used."} The two reads overlap from t=0.`);
+    const room = maxRunning > 2 ? ", and two more could" : ", as many as max_running allows";
+    spawn(b, `Two children run now${room}. Their reads overlap from t=0.`);
     commit(2, 'Both results read {"status": "running"}. The batch is recorded while the children work.');
     if (maxRunning > 2) {
-      f.event("runtime", "spawn the comparison now · it has no inputs", "Two slots are free, but the comparison needs both answers. No slot can start it before t=3.", {
+      f.event("runtime", "spawn the comparison now · it has no inputs",
+        "Two more children could run, but the comparison needs both answers. Nothing can start it before t=3.", {
         ...child_("skipped", { skipped: true }),
         tag: "spawn",
         line: 0,
@@ -147,7 +152,8 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     commit(1, "One answer is in history. agent-1’s is still waiting.");
   }
 
-  const saved = { 1: "One slot costs two units.", 2: "Two slots save two units.", 4: "Extra slots save nothing more." }[maxRunning];
+  const saved = { 1: "One child at a time costs two units.", 2: "Two at once save two units.",
+    4: "Room for more saves nothing more." }[maxRunning];
   f.phase("Compare", `The comparison starts when its last input exists, t=${t}, and ends at t=${t + COMPARE}. ${saved}`);
   const unreported = READS.filter((child) => !reported.has(child.id));
   if (unreported.length) {

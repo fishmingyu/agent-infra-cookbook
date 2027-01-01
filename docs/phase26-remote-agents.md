@@ -21,11 +21,11 @@ uv run python -m examples.75_a2a
 ```
 
 ```text
-Agent card: policy - Answers questions about the travel expense policy.
+Agent card: policy - Answers questions about the expense rules.
 Interface: JSONRPC 1.0 /a2a
-Skills: travel-policy
-wait_agent: completed - No. The hotel minibar is not reimbursable under the travel policy.
-Parent answer: No: the travel policy excludes the minibar.
+Skills: expense-rules
+wait_agent: completed - No. The hotel minibar is not reimbursable under the expense rules.
+Parent answer: No: the expense rules exclude the minibar.
 Task on the server: TASK_STATE_COMPLETED with 2 messages; tool calls stay there
 Streaming a second question:
  task TASK_STATE_SUBMITTED
@@ -37,11 +37,13 @@ Streaming a second question:
 
 A policy agent with one tool, `read_policy`, is served on loopback by a real
 HTTP server. The report assistant's parent reads its card, spawns it with
-`spawn_agent` as it would a local child, and waits for the answer. The task on
-the server holds two messages, the question and the answer: the policy agent's
-tool call and its result stayed in its own Session. Then the same client streams
-a second question and prints each update as the server sends it. Scripted
-replies stand in for both models.
+`spawn_agent` as it would a local child, and waits for the answer. The tool takes
+30 ms, so the server first replies with a task still at work, and the client gets
+the answer by asking for that task again. The task on the server holds two
+messages, the question and the answer: the policy agent's tool call and its
+result stayed in its own Session. Then the same client streams a second question
+and prints each update as the server sends it. Scripted replies stand in for both
+models.
 
 ## Serve an agent
 
@@ -50,9 +52,10 @@ from agent import Agent
 from agent.ext.agents.a2a import A2AServer
 
 policy = Agent(tools=[read_policy])  # read_policy is a Tool, as in examples/75_a2a.py
-skills = [{"id": "travel-policy", "name": "Travel policy", "tags": ["expenses"],
-           "description": "Answers what the travel policy covers."}]
-with A2AServer(policy, name="policy", description="Answers travel policy questions.", skills=skills) as server:
+skills = [{"id": "expense-rules", "name": "Expense rules", "tags": ["expenses"],
+           "description": "Answers what the expense rules cover."}]
+with A2AServer(policy, name="policy", description="Answers questions about the expense rules.",
+               skills=skills) as server:
     print(server.url)  # http://127.0.0.1:<port>; the card is at /.well-known/agent-card.json
     ...
 ```

@@ -1,98 +1,114 @@
-"""Phase 14, offline: two agents draft sections of one report; a draft from an old revision is refused, then merged.
+"""Shared state, offline: two agents write one report, in a plain file and then on the Board.
 
-Lea and Bo claim a section each and draft it from the empty report, revision 0, each in a folder of its own. Lea
-publishes first, so the report moves to revision 1 and her task completes in the same step. Bo's draft still names
-revision 0: the board refuses it, and Bo keeps the draft and the task. Bo reads revision 1 with read_artifact, adds
-the appendix to it and publishes against revision 1, which the board accepts. Bo mails Lea through his own tool,
-which names him as the sender; Lea reads the message twice, and it stays until she acknowledges it. Scripted replies
-stand in for the two models; the claims, publications and mail go through the real Board.
+The travel clerk and the meals clerk each have a line for July's report. Both read it while it is empty, and then
+each writes back what it read with its own line added. In a plain file the second write replaces the first: both
+clerks are told "saved", and the travel line is gone. The Board numbers each version of the report, its revision, and
+a write names the revision it was made from. So the second write, made from revision 0 when the report is at
+revision 1, is refused. The refusal is the call's result, and the run goes on: the meals clerk reads the report again,
+adds its line under the travel clerk's and writes both. Scripted replies stand in for the two models, the same in both
+parts; only the tools that hold the report change.
 """
+
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agent import Agent, ScriptedClient
+from agent import Agent, JSONSession, ScriptedClient, Tool
 from agent.ext.agents.coordination import Board
 from agent.loop import Hook
-from examples._offline import sequence_chat
+from examples._offline import scripted_reply
 
-SECTIONS = {"lea": ("intro", "Introduction: July spending by category."),
-            "bo": ("appendix", "Appendix: the July receipts.")}
-NOTE = "I added the appendix to revision 1."  # Bo's mail to Lea
+LINES = {"travel": "Travel: 3 receipts, 898.20 EUR", "meals": "Meals: 4 receipts, 171.60 EUR"}
+READ, WRITE = "Read July's report.", "Add your line to July's report."
+
+
+def shown(report: dict) -> str:
+    """The report on one line: its revision, if it has one, then its lines."""
+    lines = " | ".join((report["content"] or "empty").splitlines())
+    return f"revision {report['revision']}, {lines}" if "revision" in report else lines
 
 
 class Trace(Hook):
-    """Prints each board call one worker makes, and what came of it."""
+    """Prints each call a clerk makes, and what came of it."""
 
-    def __init__(self, worker: str):
-        self.worker = worker
+    def __init__(self, name: str):
+        self.name = name
 
     def after_tool(self, call, message, request):
-        name, arguments = call["function"]["name"], json.loads(call["function"]["arguments"])
+        tool, arguments = call["function"]["name"], json.loads(call["function"]["arguments"])
         result = json.loads(message["content"])
+        made_from = f" from revision {arguments['base_revision']}" if "base_revision" in arguments else ""
         if "error" in result:
-            shown = f"refused: {result['error']['message']}"
-        elif name == "claim_task":
-            shown = f"at revision {arguments['revision']}, now {result['revision']}"
-        elif name == "write_draft":
-            shown = f"in {self.worker}'s own folder"
-        elif name == "send_mail":
-            shown = f"mail {result['id']} from {self.worker}"
-        elif name == "read_mail":
-            shown = "; ".join(f"mail {mail['id']} from {mail['sender']}: {mail['text']}" for mail in result) or "nothing"
-        elif name == "ack_mail":
-            shown = f"mail {result['acked']} acknowledged"
-        elif name == "read_artifact":
-            shown = f"revision {result['revision']}: " + " | ".join(result["content"].splitlines())
+            came = f"refused: {result['error']['message']}"
+        elif "content" in result:
+            came = shown(result)
         else:
-            shown = f"report now at revision {result['revision']}"
-        target = arguments.get("id") or arguments.get("path") or arguments.get("to") or arguments.get("name")
-        base = f" from report revision {arguments['base_revision']}" if name == "publish_task" else ""
-        print(f"{self.worker:4} {name}{f' {target}' if target else ''}{base}: {shown}")
+            came = f"saved as revision {result['revision']}" if "revision" in result else "saved"
+        print(f"  {self.name:6} {tool}{made_from}: {came}")
         return message
 
 
-def task_states(board: Board) -> str:
-    """Each section's task and its status, in the order of SECTIONS."""
-    status = {task["id"]: task["status"] for task in board.tasks()}
-    return ", ".join(f"{task} {status[task]}" for task, _ in SECTIONS.values())
+def clerk(name: str, read: tuple, write):
+    """A scripted model. It reads the report when asked to, and again after a refusal; what it writes is the report as
+    it last read it, with its own line under it. `read` is that call, and `write(name, text, report)` makes the other.
+    """
+    def chat(messages, **options):
+        asked = [message["content"] for message in messages if message["role"] == "user"][-1]
+        results = [json.loads(message["content"]) for message in messages if message["role"] == "tool"]
+        if not results or "error" in results[-1]:
+            return scripted_reply(calls=[read])
+        if asked == WRITE and "content" in results[-1]:
+            text = f"{results[-1]['content'] or ''}\n{LINES[name]}".strip()
+            return scripted_reply(calls=[write(name, text, results[-1])])
+        return scripted_reply("Done.")
+    return chat
 
 
-with TemporaryDirectory() as folder, Board(Path(folder) / "board.sqlite", Path(folder) / "drafts",
-                                           ["lea", "bo"]) as board:
-    board.add("intro", "Draft the introduction")
-    board.add("appendix", "Draft the appendix")
-    publish = {worker: ("publish_task", {"id": task, "revision": 1, "name": "report", "base_revision": 0,
-                                         "content": text}) for worker, (task, text) in SECTIONS.items()}
-    agents = {worker: Agent(model="offline", tools=board.tools(worker), hooks=[Trace(worker)], compact_at=None,
-                            client=ScriptedClient(sequence_chat([
-                                [("claim_task", {"id": task, "revision": 0})],
-                                [("write_draft", {"path": "report.md", "content": text})], "Drafted.",
-                                [publish[worker]], "Submitted."])))
-              for worker, (task, text) in SECTIONS.items()}
-    # Both claim and draft from revision 0, then each submits: Lea first.
-    for worker in agents:
-        agents[worker].run("Claim your section and draft it.")
-    for worker in agents:
-        agents[worker].run("Publish your section to the report.")
-    print("task states:", task_states(board))
-    # Bo reads the newer report, adds the appendix to it, publishes against revision 1 and tells Lea. The scripted
-    # reply's merge is written here from the same revision Bo's read_artifact call returns.
-    latest = board.artifact("report")
-    merged = {"id": "appendix", "revision": 1, "name": "report", "base_revision": latest["revision"],
-              "content": f"{latest['content']}\n{SECTIONS['bo'][1]}"}
-    bo = Agent(model="offline", tools=board.tools("bo"), hooks=[Trace("bo")], compact_at=None,
-               client=ScriptedClient(sequence_chat([[("read_artifact", {"name": "report"})],
-                                                    [("publish_task", merged)],
-                                                    [("send_mail", {"to": "lea", "text": NOTE})], "Merged."])))
-    bo.run("Your publication was refused. Add your appendix to the newer report.")
-    report = board.artifact("report")
-    print(f"report, revision {report['revision']}:", " | ".join(report["content"].splitlines()))
-    print("task states:", task_states(board))
-    print("isolated drafts:", (board.workspace("lea") / "report.md").read_text() !=
-                              (board.workspace("bo") / "report.md").read_text())
-    # Lea reads her mail twice; it stays until she acknowledges it.
-    lea = Agent(model="offline", tools=board.tools("lea"), hooks=[Trace("lea")], compact_at=None,
-                client=ScriptedClient(sequence_chat([[("read_mail", {})], [("read_mail", {})],
-                                                     [("ack_mail", {"id": 1})], [("read_mail", {})], "Read."])))
-    lea.run("Read your mail.")
+def play(tools, read: tuple, write) -> None:
+    """Both clerks read the report, and then each writes it, travel first. A Session keeps what each has read."""
+    clerks = {name: Agent(model="offline", client=ScriptedClient(clerk(name, read, write)), tools=tools(name),
+                          hooks=[Trace(name)], compact_at=None) for name in LINES}
+    sessions = {name: JSONSession() for name in LINES}
+    for asked in (READ, WRITE):
+        for name in LINES:
+            clerks[name].run(asked, session=sessions[name])
+
+
+def file_tools(path: Path) -> list[Tool]:
+    """The report in a plain file: one tool reads it, and the other replaces it."""
+    def read_report() -> dict:
+        return {"content": path.read_text(encoding="utf-8")}
+
+    def write_report(content: str) -> dict:
+        path.write_text(content, encoding="utf-8")
+        return {"saved": path.name}
+
+    return [Tool("read_report", "Read July's report", {"type": "object", "properties": {},
+                                                       "additionalProperties": False}, read_report),
+            Tool("write_report", "Replace July's report with this text", {
+                "type": "object", "properties": {"content": {"type": "string"}}, "required": ["content"],
+                "additionalProperties": False}, write_report)]
+
+
+def main() -> None:
+    with TemporaryDirectory() as folder:
+        print("1. A plain file")
+        path = Path(folder) / "july.txt"
+        path.write_text("", encoding="utf-8")
+        play(lambda name: file_tools(path), ("read_report", {}),
+             lambda name, text, report: ("write_report", {"content": text}))
+        print("  the report:", shown({"content": path.read_text(encoding="utf-8")}))
+
+        print("2. The Board")
+        with Board(Path(folder) / "board.sqlite", Path(folder) / "drafts", LINES) as board:
+            for name in LINES:  # publish_task finishes a task as it writes, so the app gives each clerk one to finish
+                board.add(name, f"Add the {name} line to July's report")
+                board.claim(name, name, 0)
+            play(board.tools, ("read_artifact", {"name": "report"}),
+                 lambda name, text, report: ("publish_task", {"id": name, "revision": 1, "name": "report",
+                                                              "base_revision": report["revision"], "content": text}))
+            print("  the report:", shown(board.artifact("report")))
+
+
+if __name__ == "__main__":
+    main()

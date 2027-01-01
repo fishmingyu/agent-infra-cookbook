@@ -80,7 +80,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 
 ## The Agent Lab
 
-[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/zh/) 是这份代码配套的互动课程，共十二个阶段，从发出第一个模型请求讲起，一直讲到能自进化的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key。核心课和研究案例都有中文版，选修课暂时只有英文；也可以读[英文版](https://fishmingyu.github.io/agent-infra-cookbook/)。
+[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/zh/) 是这份代码配套的互动课程，共十二个阶段，从发出第一个模型请求讲起，一直讲到能自进化的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key。核心课和研究案例都有中文版，选修课大多还只有英文；也可以读[英文版](https://fishmingyu.github.io/agent-infra-cookbook/)。
 
 从[调用大模型](https://fishmingyu.github.io/agent-infra-cookbook/zh/learn/request.html)开始：自己拼一个请求，看看它的 JSON 请求体、模型的响应，以及流式返回的每个事件。想在本地构建和预览课程页面，见 [book/README.md](book/README.md)。
 
@@ -107,10 +107,11 @@ uv run python -m agent              # 在终端里和 Agent 对话
 |  | [程序化工具调用](docs/phase12-programmatic.md) | 让模型写一段受限的代码来调用工具，每次调用仍受同一套策略约束 | [`20`](examples/20_programmatic.py) |
 |  | [异步工具](docs/phase7-async-tools.md) | 在后台运行的工具，结果随下一次请求交给模型 | [`15`](examples/15_async_tools.py) |
 | 6. 多 Agent | [子 Agent](docs/phase5-subagents.md) | 在后台工作、完成后向主 Agent 汇报的子 Agent | [`10`](examples/10_subagents.py) [`56`](examples/56_async_subagents.py) [`32`](examples/32_durable_children.py) |
+|  | [Agent 交接](docs/phase20-handoffs.md) | 把一次对话从一个 Agent 交给另一个，每个 Agent 有自己的指令和工具 | [`52`](examples/52_handoffs.py) |
+|  | [共享状态](docs/phase14-coordination.md) | 几个 Agent 共同写的一份记录，拿着旧版本来写会被拒绝 | [`22`](examples/22_coordination.py) |
 |  | [Agent 集群（Agent Swarm）](docs/phase19-agent-swarm.md) | 对一批条目执行同一个任务，每个条目交给一个子 Agent，同时只跑几个 | [`51`](examples/51_agent_swarm.py) |
-|  | [Agent 交接](docs/phase20-handoffs.md) | 让一次对话在几个角色之间传递，每个角色有自己的提示词和工具 | [`52`](examples/52_handoffs.py) |
-|  | [Agent 协作](docs/phase14-coordination.md) | 按依赖关系把任务派给固定数量的 worker，分派状态持久保存，重启不丢 | [`22`](examples/22_coordination.py) [`27`](examples/27_swarm_scheduling.py) [`34`](examples/34_swarm_dispatch.py) |
-|  | [Agent 团队](docs/phase21-agent-teams.md) | 一个负责人和几个有名字的队友，可以互发消息，共用一张任务列表 | [`53`](examples/53_agent_team.py) |
+|  | [Agent 团队](docs/phase21-agent-teams.md) | 一个 Agent 给另一个 Agent 发消息；一个负责人和几个有名字的队友，共用一张持久保存的任务列表 | [`84`](examples/84_message_an_agent.py) [`53`](examples/53_agent_team.py) [`27`](examples/27_swarm_scheduling.py) [`34`](examples/34_swarm_dispatch.py) |
+|  | [共享模型预算](docs/reference/shared-budget.md) | 主 Agent 和它的子 Agent 共用一份 token 额度 | [`29`](examples/29_shared_budget.py) |
 |  | [远程 Agent](docs/phase26-remote-agents.md) | 通过 A2A 协议对外提供自己的 Agent，也能把远程 Agent 当作子 Agent 来用 | [`75`](examples/75_a2a.py) |
 | 7. 长任务 | [计划与验证](docs/phase10-planning.md) | 模型在计划模式里写的计划，以及前置步骤通过验证后才能执行的步骤 | [`72`](examples/72_plan_mode.py) [`18`](examples/18_planning.py) |
 |  | [持久化执行](docs/phase8-durable.md) | 用执行日志（journal）记录进度，主 Agent、子 Agent 和摘要任务重启后都能接着跑 | [`16`](examples/16_durable.py) [`31`](examples/31_task_phases.py) [`38`](examples/38_interactive_inputs.py) [`39`](examples/39_child_tree.py) [`40`](examples/40_response_records.py) [`41`](examples/41_model_steps.py) [`43`](examples/43_phase_scheduler.py) [`44`](examples/44_compaction_jobs.py) [`45`](examples/45_automatic_summaries.py) [`46`](examples/46_dependency_waits.py) |
@@ -118,8 +119,8 @@ uv run python -m agent              # 在终端里和 Agent 对话
 |  | [常驻 Agent](docs/phase22-always-on.md) | 到设定时间、收到事件或子 Agent 完成时自动唤醒 | [`57`](examples/57_always_on.py) |
 |  | [运行结果与资源用量](docs/phase16-trajectory.md) | 把一次运行跨进程的各个步骤串成一条 trace | [`36`](examples/36_tracing.py) |
 | 8. 编程 Agent | [编程工作区](docs/phase18-workspace.md) | 在同一个工作区里读文件、运行命令、改文件，改动还可以撤销 | [`50`](examples/50_workspace.py) [`59`](examples/59_workspace_layers.py) [`68`](examples/68_commands.py) |
-| 9. 评估与成本 | [评估](docs/phase5-evaluation.md) | 带版本的任务、重复试验、通过率和用量 | [`86`](examples/86_repeated_trials.py) [`09`](examples/09_eval.py) |
-|  | [运行结果与资源用量](docs/phase16-trajectory.md) | 给运行结果评分、主 Agent 和子 Agent 共享 token 预算，以及从记录里还原发出的请求 | [`24`](examples/24_trajectory.py) [`29`](examples/29_shared_budget.py) [`33`](examples/33_request_evidence.py) |
+| 9. 评估 | [评估](docs/phase5-evaluation.md) | 带版本的任务、重复试验、通过率和用量 | [`86`](examples/86_repeated_trials.py) [`09`](examples/09_eval.py) |
+|  | [运行结果与资源用量](docs/phase16-trajectory.md) | 给运行结果评分，以及从记录里还原发出的请求 | [`24`](examples/24_trajectory.py) [`33`](examples/33_request_evidence.py) |
 |  | [基准测试](docs/phase25-benchmarks.md) | 先用已知对错的 Agent 检验评分器，再给补丁评分，或者给一次运行留下的最终状态评分 | [`87`](examples/87_test_the_grader.py) [`64`](examples/64_resolved.py) [`65`](examples/65_final_state.py) |
 | 10. 验证 | [验收检查](docs/phase28-done-check.md) | 由你的应用定义的检查：每个最终答案都要先通过它，没通过就退回给模型重做 | [`83`](examples/83_done_check.py) |
 | 11. 编排 | [编排](docs/phase27-orchestration.md) | 把 Claude Code、Codex CLI 和本项目的 Agent 这类 harness 当作 worker 进程来驱动；在同一个仓库里并行跑几个，各用各的 worktree；worker 可以向人或别的 worker 提问，得到回答再继续；用合并队列逐个评审、合并、检查它们的分支；同一次对话还能换一个 harness 接着进行 | [`76`](examples/76_drive_harness.py) [`77`](examples/77_isolate_workers.py) [`78`](examples/78_merge_queue.py) [`79`](examples/79_call_orchestrator.py) [`80`](examples/80_ask_a_worker.py) [`81`](examples/81_switch_harnesses.py) [`82`](examples/82_own_agent_worker.py) |

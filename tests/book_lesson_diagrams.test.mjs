@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
@@ -15,15 +16,20 @@ test("lessons with resources render their readings and diagrams", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   // By id, so a lesson added before them changes nothing here.
   assert.deepEqual(readings.map(lesson => lesson.id),
-    ["messages", "system", "loop", "retries", "caching", "indexes", "isolation", "mcp-loading", "program", "async", "subagents", "swarm", "handoffs",
-      "coordination", "teams", "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
+    ["messages", "system", "loop", "retries", "caching", "indexes", "isolation", "mcp-loading", "program", "async",
+      "subagents", "handoffs", "agent-messages", "coordination", "swarm", "teams", "architectures", "remote-agents",
+      "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
       "final-state", "done-check", "harness", "workers", "integrate", "ask", "switch", "optimize", "experience",
       "evolve", "self-edit"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
-    // A lesson whose figure, a diagram or a flow, says it all has nothing static beside it.
-    if (lesson.resources.some(block => !["diagram", "flow"].includes(block.kind)))
-      assert.match(markup, /<table|<dl>|class="resource-(?:specimen|sketch)"/);
+    // A lesson whose figure, a diagram or a flow, says it all has nothing static beside it. All that stands beside
+    // Subagents' is a chart of what each request carries, and its bars are drawn. What a study measured may stand
+    // as a chart of its own, as Sharing a Finding's does.
+    const beside = lesson.resources.map(block => block.kind).filter(kind => !["diagram", "flow"].includes(kind));
+    const drawn = beside.every(kind => kind === "context") ? /class="resource-context"[\s\S]*class="sf-bar[ "]/
+      : /<table|<dl>|class="(?:resource-(?:specimen|sketch)|swarm-results)"/;
+    if (beside.length) assert.match(markup, drawn, lesson.id);
     // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points. A
     // lesson told as one text, as Parallel Workers is, ends on the paragraph alone.
     if ("takeaways" in lesson) assert.ok(lesson.takeaways.every(point => /\*\*.+\*\*/.test(point)), lesson.id);
@@ -51,7 +57,7 @@ test("lessons with resources render their readings and diagrams", () => {
 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
-  assert.deepEqual(entries.map(([id]) => id), ["program", "handoffs"]);
+  assert.deepEqual(entries.map(([id]) => id), ["program"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);
@@ -129,26 +135,24 @@ test("one call at a time puts every call and result in Context; one program puts
     /:is\(\.program-row, \.program-call\)\[data-tone="ok"\] \{ background: var\(--ok-pale\); \}/);
 });
 
-test("a swarm's table and a handoff's role are requests drawn to scale", () => {
-  const context = id => lessons.find(lesson => lesson.id === id).resources.find(block => block.kind === "context");
+test("a handoff's instructions are a request drawn to scale", () => {
   const size = segments => segments.reduce((sum, [, units]) => sum + units, 0);
-  for (const { rows } of context("swarm").groups) for (const [, segments, note] of rows)
-    assert.equal(note, `${size(segments).toLocaleString("en-US")} tokens`, "swarm");
-  // Handoffs counts messages, as its example prints them: the system message, the base prompt and the role's section
-  // together, then one for each message of the history; each bar is as long as its count.
-  const counted = context("handoffs").groups[0].rows.map(([, segments, note]) => {
+  // Handoffs' chart stands under Go deeper. It counts messages, as its example prints them: the system message, the
+  // app's prompt and the agent's instructions together, then one for each message of the history; each bar is as long
+  // as its count.
+  const chart = leadSections("handoffs").find(section => section.title === "Three requests of one conversation").figure;
+  const rows = chart.split('<div class="sf-bar-row').slice(1).map(row =>
+    [...row.matchAll(/<i class="sf-seg is-(\w+)" style="width:([\d.]+)%"(?: data-name="(\w+)")?>/g)]
+      .map(([, tone, width, name = ""]) => [name, Number(width), tone]));
+  const counted = rows.map((segments, n) => {
     const messages = 1 + segments.slice(2).length;
-    assert.equal(note, `${messages} messages`);
+    assert.ok(chart.split('<div class="sf-bar-row')[n + 1].includes(`>${messages} messages</span>`), String(messages));
     return size(segments) / messages;
   });
-  assert.equal(new Set(counted).size, 1, counted.join(", "));
-  assert.equal(context("handoffs").note, undefined, "the counts are the example's, so no note says otherwise");
-  // The parent that reads all six carries every receipt; with a swarm it carries the table.
-  const [alone, swarm] = context("swarm").groups.map(({ rows }) => size(rows[0][1]));
-  assert.ok(swarm < alone / 4, `${swarm} / ${alone}`);
-  // A handoff keeps the base prompt and the history; only the role's section and tools change.
-  const rows = context("handoffs").groups[0].rows.map(([, segments]) => segments);
-  assert.deepEqual(rows.map(segments => segments[0][1]), [50, 50, 50]);
-  assert.deepEqual(rows.map(segments => segments[1][0]), ["triage", "policy", "policy"]);
+  for (const length of counted) assert.ok(Math.abs(length - counted[0]) < 1e-9, counted.join(", "));
+  // A handoff keeps the app's prompt and the history; only the agent's instructions change.
+  assert.deepEqual(rows.map(([[, , tone]]) => tone), ["system", "system", "system"]);
+  assert.deepEqual(rows.map(([, [name, , tone]]) => [name, tone]),
+    [["triage", "listed"], ["policy", "listed"], ["policy", "listed"]]);
   rows.slice(1).forEach((segments, i) => assert.deepEqual(segments.slice(2, rows[i].length), rows[i].slice(2)));
 });

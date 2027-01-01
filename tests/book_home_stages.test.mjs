@@ -138,7 +138,7 @@ test("the stage control names every stage, presses the one shown, and the line u
       changes.filter(([part]) => part === id).map(([, what]) => what).join("; ")}`), stage);
   }
   assert.match(stageChanges("orchestration"), /<b>Multi-Agent<\/b>: each worker on a branch of its own; /);
-  assert.equal(stageChanges("multi-agent"), "");
+  assert.equal(stageChanges("basics"), "");
 });
 
 test("a completed lesson fills its tab, a stage counts its completed lessons, and the key names a filled tab", () => {

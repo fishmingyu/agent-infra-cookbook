@@ -1,4 +1,5 @@
 import { glidePage } from "./figure-motion.mjs";
+import { films } from "./films.mjs";
 import { flowMarkup, mountFlow } from "./flow.mjs";
 import { hangingLines, highlightJSON, highlightPython } from "./highlight.mjs";
 import { requestBars } from "./lead-ins.mjs";
@@ -7,8 +8,7 @@ import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
 import { sketchMarkup } from "./sketches.mjs";
-import { mountSwarmFigures, swarmBasicsMarkup, swarmResultsMarkup, swarmRoutesMarkup, swarmScheduleMarkup }
-  from "./swarm-figures.mjs";
+import { mountSwarmFigures, swarmResultsMarkup, swarmRoutesMarkup, swarmScheduleMarkup } from "./swarm-figures.mjs";
 import { emphasis, plain, textWidth } from "./text.mjs";
 import { figureInView, headerHeight } from "./timeline.mjs";
 
@@ -223,13 +223,11 @@ function resource(block, id, share = 0) {
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
-    case "swarm-basics":
-      return swarmBasicsMarkup(block);
     case "swarm-routes":
       return swarmRoutesMarkup(block);
     case "swarm-schedule":
       return swarmScheduleMarkup(block);
-    // A study's results drawn as charts, with the values its source prints: Letta's runs in Agent Swarm.
+    // A study's results drawn as a chart, with the values its source prints: Letta's runs in Sharing a Finding.
     case "swarm-results":
       return swarmResultsMarkup(block);
     // A section with a still picture of its own: its heading, a sentence or two, the picture and a note (sketches.mjs).
@@ -255,6 +253,10 @@ export function lessonResourcesMarkup(lesson, place = null) {
     lesson.id, block.kind === "terms" && beside(at) ? nameShare(beside(at)) : 0)).join("")}</div>`;
 }
 
+// A lesson with resources plays its film as its Run trace, an entry under Go deeper. Sharing a Finding has no film,
+// since its designs are not this runtime's, and so no entry.
+export const hasTrace = (lesson) => Boolean(lesson.resources) && lesson.id in films;
+
 export function mountLessonResources(root, id) {
   const primary = root.querySelector(".lesson-resources");
   // A lesson may play a diagram and a flow, or two flows, as Plans & Verification plays its plan's steps, then plan
@@ -276,7 +278,7 @@ export function mountLessonResources(root, id) {
   // screen's foot, so the page goes to it, and the focus with it.
   const trace = root.querySelector(".lesson-run-trace");
   const opener = root.querySelector(".more-trace");
-  opener.addEventListener("click", () => {
+  opener?.addEventListener("click", () => {
     const open = trace.hidden;
     trace.hidden = !open;
     opener.setAttribute("aria-expanded", String(open));

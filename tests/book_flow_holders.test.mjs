@@ -24,9 +24,9 @@ const CODING = ["workspace", "testloop", "commands", "checkpoints"];
 test("the figures of state holders say each step in one sentence, and mark a problem and its fix", () => {
   for (const id of HOLDERS) {
     const figure = flowMarkup(id);
-    // The numbers to compare stand over the stage; under it stands one sentence, and no row of what changed. Agent
-    // Coordination and Tracing show what the Board, the host and the trace journal hold in panels, as Skills does, so
-    // they have no numbers over their stage.
+    // The numbers to compare stand over the stage; under it stands one sentence, and no row of what changed. Shared
+    // State shows the report and what each clerk read of it where they are kept, and Tracing what the host and the
+    // trace journal hold in panels, as Skills does, so they have no numbers over their stage.
     if (["coordination", "tracing"].includes(id)) assert.ok(!figure.includes('class="flow-metrics"'), id);
     else assert.ok(figure.indexOf('class="flow-metrics"') >= 0
       && figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
@@ -42,9 +42,13 @@ test("the figures of state holders say each step in one sentence, and mark a pro
   const tags = (id) => flowStages(id).map((stage) => stage.tag).filter(Boolean);
   assert.deepEqual(tags("durable"), ["problem", "fix"]);
   assert.deepEqual(tags("approvals"), ["problem"]);
-  assert.deepEqual(tags("coordination"), ["problem", "fix"]);
+  // Shared State's file works until the second write lands, so only that frame is a problem. The number on each version
+  // is a fix, and so is what the refused clerk does with it.
+  assert.deepEqual(tags("coordination"), ["fix", "fix"]);
+  assert.deepEqual(frames("coordination").slice(0, 4).map((state) => state.tag), ["", "", "", "problem"]);
   assert.deepEqual(tags("trajectory"), []);
-  assert.deepEqual(tags("budget"), ["problem", "fix"]);
+  // Shared Budget plays one allowance at work, a refusal and all, and nothing in it goes wrong.
+  assert.deepEqual(tags("budget"), []);
   assert.deepEqual(tags("tracing"), ["problem", "fix"]);
   for (const id of ["workspace", "commands"]) assert.deepEqual(tags(id), ["problem", "fix"], id);
   // Checkpoints plays an edit that is refused, which saves nothing, and one that lands and is put back: nothing in it
@@ -506,19 +510,31 @@ test("a thing the Loop or Tools holds rests under the part's name, never over it
   }
 });
 
-test("the board publishes a draft only against its own revision and keeps a refused one with its worker", () => {
-  // The panels hold the Board's rows: at the end of "A stale draft" the report holds Lea's line at revision 1, and
-  // Bo's task runs on while his draft and the refusal stand in Bo.
-  const refused = atEnd("coordination", "A stale draft"), shown = (state) => (key) => state.things[key].show;
-  assert.deepEqual(["rev1", "line1", "introDone", "appendixRunning", "boDraft", "refused"].filter(shown(refused)).length, 6);
-  assert.ok(!["rev0", "rev2", "line2", "appendixDone"].some(shown(refused)));
-  // The refusal is red in itself, so no mark of its own takes the eye from the row it adds to what Bo is told.
-  assert.equal(refused.things.refused.is, "");
-  assert.ok(flowMarkup("coordination").includes('<span class="flow-pill is-result is-refused">refused</span>'));
-  assert.deepEqual(refused.things.boDraft.at, flowState("coordination", 0, 3).things.boDraft.at, "the draft is still Bo's");
-  const done = frames("coordination").at(-1);
-  assert.deepEqual(["rev2", "line1", "line2", "introDone", "appendixDone"].filter(shown(done)).length, 5);
-  assert.ok(!["rev1", "appendixRunning"].some(shown(done)));
+test("the Board accepts a write only from the revision its report is at, and a refused one changes nothing", () => {
+  const shows = (state) => (key) => state.things[key].show;
+  // The plain file takes both writes. The second holds no travel line, so the figure strikes that line out.
+  const lost = atEnd("coordination", "The last write wins");
+  assert.ok(["lost", "line2", "mealsWrites"].every(shows(lost)) && !["line1", "refusal"].some(shows(lost)));
+  assert.deepEqual([lost.things.lost.is, lost.things.mealsWrites.is], ["is-stopped", "is-landed"]);
+  // On the Board a write names a revision. It lands where the report is at that revision, and is refused where not.
+  const writes = { travelFrom0: 0, mealsFrom0: 0, mealsFrom1: 1 }, came = {};
+  for (const state of frames("coordination")) for (const [key, from] of Object.entries(writes)) {
+    const { show, is } = state.things[key];
+    if (!show || !is) continue;
+    assert.equal(is, shows(state)(`rev${from}`) ? "is-landed" : "is-stopped", `${key}: ${state.caption}`);
+    came[key] = is;
+  }
+  assert.deepEqual(came, { travelFrom0: "is-landed", mealsFrom0: "is-stopped", mealsFrom1: "is-landed" });
+  // The refused write leaves the report as it was, at revision 1 with the travel line alone, until the meals clerk has
+  // read it again. Then both lines stand in it, at revision 2.
+  for (const name of ["Number the versions", "Read, add, write again"]) {
+    const states = frames("coordination").filter((state) => state.stage === name);
+    const held = name === "Number the versions" ? states.slice(-3) : states.slice(0, -1);
+    for (const state of held)
+      assert.ok(["rev1", "line1"].every(shows(state)) && !["rev0", "rev2", "line2"].some(shows(state)), state.caption);
+  }
+  const last = frames("coordination").at(-1);
+  assert.ok(["rev2", "line1", "line2", "mealsRead2"].every(shows(last)) && !["rev1", "empty"].some(shows(last)));
 });
 
 test("an outcome check fails a trial whose answer passed its own check", () => {
@@ -544,18 +560,19 @@ test("a lesson with resources shows its flow figure in place of a diagram; subag
   assert.ok(!lesson("program").resources.some((block) => block.kind === "comparison"));
   assert.equal(program.split("resource-table").length - 1, 0);
   assert.equal(leadIn("program", "end").split("<table").length - 1, 0);
-  // Subagents: the parent's request, alone or with two children, on one scale and with no window, after the figure
-  // that plays them, so the reader knows which reader the parent waits for. It is the last resource before the code:
-  // Anthropic's research system, set beside this runtime, stands at the lesson's end, after its idea, and names
-  // send_agent, as the notes do.
+  // Subagents: one agent's next request beside the parent's and its two readers', on one scale and with no window,
+  // after the figure that plays them, so the reader knows which reader the parent waits for. It is the last resource
+  // before the code. Anthropic's research system, set beside this runtime, waits under Go deeper, and send_agent in
+  // the lesson on messages: this page has one way back, the answer.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
   assert.ok(!subagents.includes("data-lesson-diagram"));
   assert.ok(subagents.indexOf('data-flow="subagents"') < subagents.indexOf('class="resource-context"'));
   assert.equal(lesson("subagents").resources.at(-1).kind, "context");
   const context = subagents.slice(subagents.indexOf('class="resource-context"'));
-  const research = leadIn("subagents", "end");
-  assert.ok(research.includes("<table") && research.includes("send_agent") && !leadIn("subagents", "before"));
-  assert.ok(lesson("subagents").concepts.some(({ text }) => text.includes("send_agent")));
+  assert.equal(leadIn("subagents", "after") + leadIn("subagents", "end"), "");
+  assert.ok(leadIn("subagents", "deeper").includes("<table") && !leadIn("subagents", "before").includes("<table"));
+  assert.ok(!["before", "deeper"].some((place) => leadIn("subagents", place).includes("send_agent")));
+  assert.ok(!lesson("subagents").concepts.some(({ text }) => text.includes("send_agent")));
   assert.equal(context.split('class="sf-bar-row"').length - 1, 4);
   assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
   const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");
@@ -598,14 +615,12 @@ function flowParts(id) {
 const partName = (body) => strip(body.match(/<span class="flow-name">([\s\S]*?)<\/span>/)?.[1]
   ?? body.match(/<h3>([\s\S]*?)<\/h3>/)?.[1] ?? body.match(/^\s*<span style="top:\d+px">([\s\S]*?)<\/span>/)?.[1]
   ?? body.split("<")[0]);
-// The box a part's name takes: where the lesson's part says, in its corner, at its top or its foot, at its left, or at
-// its middle.
+// The box a part's name takes: where the lesson's part says, in its corner, at its top, at its left, or at its middle.
 function nameBox({ cls, box: [x, y, w, h], marked, name, labelAt }) {
   const width = name.length * NAME.letter + (marked ? NAME.mark : 0), height = marked ? NAME.tile : NAME.line;
   if (/is-focus/.test(cls)) return [x + (w - width) / 2, y + labelAt - height / 2, width, height];
   if (/is-frame|is-record|is-pane/.test(cls)) return [x + 9, y + 7, width, height];
   if (/is-top/.test(cls)) return [x + (w - width) / 2, y + 6, width, height];
-  if (/is-foot/.test(cls)) return [x + (w - width) / 2, y + h - 6 - height, width, height];
   if (/is-side/.test(cls)) return [x + 17, y + (h - height) / 2, width, height];
   return [x + (w - width) / 2, y + (h - height) / 2, width, height];
 }
@@ -634,7 +649,7 @@ const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + 
 const within = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax >= bx - 3 && ay >= by - 1 && ax + aw <= bx + bw + 3 && ay + ah <= by + bh + 1;
 
 test("in the figures of who holds state a pill at rest always stands inside a part, never on a line or an outline", () => {
-  // A request to review, a decision, a read of the journal, a write and its reply, and a revision the Board hands on:
+  // A request to review, a decision, a read of the journal, a write and its reply, and a clerk's write of the report:
   // each travels from the part that sends it into the part that takes it, and rests only there.
   const wrong = [];
   for (const id of ["durable", "approvals", "coordination"]) {
@@ -654,7 +669,7 @@ test("in the figures of who holds state a pill at rest always stands inside a pa
   }
   assert.deepEqual(wrong, []);
   // What travels between two parts goes along the line it lights: the question along "ask", the decision along
-  // "decide", and the revision Bo reads from the report along "read" into the Board.
+  // "decide", and a clerk's write along its own line to the report.
   const lanes = (id) => Object.fromEntries(flowMarkup(id).replace(/\s+/g, " ")
     .matchAll(/data-edge="([^"]+)"[^>]*d="M(\d+) (\d+)[HV](\d+)"/g).map(([, edge, x, y, end]) => [edge, [x, y, end].map(Number)]));
   // In Durable approvals the question leaves the journal for the app, where it rests, and the decision goes back.
@@ -665,16 +680,21 @@ test("in the figures of who holds state a pill at rest always stands inside a pa
   assert.ok(ax > app[0] && ax < app[0] + app[2] && ay > app[1] && ay < app[1] + app[3]);
   assert.deepEqual([ask.ask[1], ask.ask[2], ask.decide[1], ask.decide[2]], [storeTop, app[1] + app[3], app[1] + app[3], storeTop]);
   assert.ok(decided.things.approved41.show && !decided.things.asked.show);
-  // In Agent Coordination each call goes down from its worker into the Board, and each result comes back up: Bo's
-  // read of the report rests in the Board, and the revision it returns in Bo. The app starts Bo's new run but hands
-  // on no revision: nothing rests in it.
-  const coordination = frames("coordination"), parts = Object.fromEntries(flowParts("coordination").map((p) => [p.part, p.box]));
-  const rests = (state, key, part) => { const [x, y] = state.things[key].at, [px, py, pw, ph] = parts[part];
-    return state.things[key].show && x > px && x < px + pw && y > py && y < py + ph; };
-  const read = coordination.findIndex((state) => state.things.readCall.show);
-  assert.ok(coordination[read].active.includes("bo-call") && rests(coordination[read], "readCall", "board"));
-  assert.ok(coordination[read + 1].active.includes("bo-result") && rests(coordination[read + 1], "latest", "bo"));
-  assert.ok(!coordination.some((state) => Object.keys(state.things).some((key) => rests(state, key, "app"))));
+  // In Shared State a clerk's write goes along its line into what holds the report, the file or the Board, and what
+  // the clerk reads, or is told, comes back along another into the clerk.
+  const shared = frames("coordination");
+  const parts = Object.fromEntries(flowParts("coordination").map((p) => [p.part, p.box]));
+  for (const [key, lane, part] of [["travelRead0", "travel-read", "travel"], ["mealsRead0", "meals-read", "meals"],
+    ["travelWrites", "travel-write", "file"], ["mealsWrites", "meals-write", "file"],
+    ["travelRead1", "travel-read", "travel"], ["mealsRead1", "meals-read", "meals"],
+    ["travelFrom0", "travel-write", "board"], ["mealsFrom0", "meals-write", "board"],
+    ["refusal", "meals-refused", "meals"], ["mealsRead2", "meals-read", "meals"],
+    ["mealsFrom1", "meals-write", "board"]]) {
+    const state = shared.find(({ things }) => things[key].show), [px, py, pw, ph] = parts[part];
+    const [x, y] = state.things[key].at;
+    assert.ok(state.active.includes(lane) && !state.hide.includes(part), `${key}: ${state.caption}`);
+    assert.ok(x > px && x < px + pw && y > py && y < py + ph, `${key} rests in ${part}`);
+  }
 });
 
 test("a pill resting in a part stands inside it and never on the part's name", () => {

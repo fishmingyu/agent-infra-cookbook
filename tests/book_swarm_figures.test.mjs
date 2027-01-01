@@ -1,31 +1,32 @@
-// The overview and the Run trace describe one illustrative schedule. The overlapping lists are a separate example.
+// Two lessons' figures: Agent Swarm's schedule, the run its Run trace plays, and the three ways of Sharing a
+// Finding with the chart of Letta's runs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { film, swarmSchedule } from "../book/learn/film-swarm.mjs";
 import { SWARM_RUN } from "../book/learn/flow.mjs";
-import { MOTION, travelFor } from "../book/learn/figure-motion.mjs";
 import { leadIn, leadSections, LOOP_CYCLES, restLoops } from "../book/learn/lead-ins.mjs";
 import { searchFields } from "../book/learn/learning-path.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { BASICS, CLEAR, HOLD_MS, UNIT_MS, apart, basicsKeyframes, basicsPlan, chipWidth, clockText, mountSchedule, pillAt,
-  runningAt, runningText,
-  scheduleAt, scheduleEvents } from "../book/learn/swarm-figures.mjs";
+import { studyFor } from "../book/learn/studies.mjs";
+import { HOLD_MS, UNIT_MS, clockText, mountSchedule, runningAt, runningText, scheduleAt, scheduleEvents }
+  from "../book/learn/swarm-figures.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
-const lesson = course.lessons.find(item => item.id === "swarm");
-const markup = lessonResourcesMarkup(lesson);
+const [lesson, roads] = ["swarm", "architectures"].map(id => course.lessons.find(item => item.id === id));
+const [markup, roadsMarkup] = [lesson, roads].map(item => lessonResourcesMarkup(item));
 const panelPattern = /role="tabpanel" id="([^"]+)"([\s\S]*?)(?=<div role="tabpanel"|<\/section>)/g;
-const panels = new Map([...markup.matchAll(panelPattern)].map(([, id, body]) => [id, body]));
+const panels = new Map([...(markup + roadsMarkup).matchAll(panelPattern)].map(([, id, body]) => [id, body]));
 
 test("each comparison starts with one selected tab and one corresponding panel", () => {
-  for (const [id, selected, keys] of [["schedule", SWARM_RUN.maxRunning, [1, 3, 6]],
-    ["routes", "post", ["post", "lead", "script"]]]) {
+  for (const [page, id, selected, keys] of [[markup, "schedule", SWARM_RUN.maxRunning, [1, 3, 6]],
+    [roadsMarkup, "routes", "post", ["post", "lead", "script"]]]) {
     for (const key of keys) {
       const tab = `${id}-tab-${key}`, target = `${id}-panel-${key}`, active = selected === key;
-      assert.ok(markup.includes(`id="${tab}" role="tab" aria-controls="${target}"`));
-      assert.ok(markup.split(`id="${tab}"`)[1].split(">")[0]
+      assert.ok(page.includes(`id="${tab}" role="tab" aria-controls="${target}"`));
+      assert.ok(page.split(`id="${tab}"`)[1].split(">")[0]
         .includes(`aria-selected="${active}" tabindex="${active ? 0 : -1}"`));
       assert.ok(panels.get(target).includes(`aria-labelledby="${tab}"`));
       assert.match(panels.get(target), new RegExp(`^.*?aria-hidden="${!active}"`, "s"));
@@ -61,50 +62,77 @@ test("Gantt bars keep one scale across limits and show every wait, the failed ro
   }
 });
 
-test("the lesson distinguishes delegation, a batch and a peer message before introducing the example", () => {
-  const [intro, example] = lesson.resources;
-  assert.equal(intro.kind, "swarm-basics");
-  assert.deepEqual(intro.items.map(item => item[1]), ["spawn_agent", "run_swarm", "send_message"]);
-  assert.ok(markup.indexOf('class="swarm-basics"') < markup.indexOf(example.title));
-  assert.match(markup, /<strong>subagent<\/strong>.*<strong>swarm<\/strong>/);
-  assert.match(markup, /Both can work at once/);
-  assert.match(markup, /href="#\/lesson\/teams\/0"/);
-  const compare = lesson.resources.find(block => block.title === "Two ways to start subagents");
-  for (const [label, lead] of [["Can jobs overlap?", "Yes."], ["Worker to worker", "No built-in route."]]) {
-    const row = compare.rows.find(([name]) => name === label);
-    for (const answer of row.slice(1)) assert.ok(answer.startsWith("**" + lead + "**"));
-  }
+test("Agent Swarm opens on one call and its list, and teaches nothing beside run_swarm", () => {
+  assert.deepEqual(lesson.resources.map(block => block.kind), ["specimen", "flow", "swarm-schedule"]);
+  const [call, task] = lesson.resources[0].parts;
+  const { agent, task: template, items } = JSON.parse(call.code);
+  assert.deepEqual([agent, items], ["clerk", SWARM_RUN.items]);
+  // The task beside the call is the call's own with the first item in it.
+  const [before, after] = template.replace(/…$/, "").split("{item}");
+  assert.ok(plain(task.lines[0]).startsWith(before + items[0] + after.trimEnd()), plain(task.lines[0]));
+  // The three words the page gives are in bold where it first uses them: a swarm and its items here, a slot in the
+  // figure, whose stage before it shows what happens with more calls than slots.
+  assert.match(lesson.resources[0].text, /\*\*swarm\*\*.*\*\*items\*\*/);
+  // One meaning for a swarm, said in a note; the calls of one reply are a batch since Tools, so a list of items is
+  // never one; roads between workers and Letta's study are another lesson's.
+  const said = plain([lesson.summary, lesson.takeaway, ...lesson.concepts.flatMap(({ title, text }) => [title, text]),
+    lesson.codeAbout, markup.replace(/<[^>]+>/g, " ")].join(" "));
+  assert.match(said, /In this book it is always one task over many items\./);
+  assert.doesNotMatch(said, /\bbatch|\bharness|\bpeer|\blead\b|Letta/i);
+  assert.deepEqual([leadSections("swarm"), studyFor("swarm")], [[], undefined]);
 });
 
-test("omitting the first clerk’s result leads to a second check on every route", () => {
-  const search = searchFields(lesson, course.groups, leadSections("swarm")).join(" ");
-  assert.ok(search.includes("gantt chart") && search.includes("letta"));
-  const routes = lesson.resources.find(block => block.kind === "swarm-routes").routes;
-  assert.equal((markup.match(/Leave out A’s result/g) ?? []).length, 1);
-  assert.match(markup, /Clerk A.*receipt 42.*Clerk B/);
-  assert.doesNotMatch(markup, /refund note|840 \+ 210/);
-  for (const { via, name, harness, missing } of routes) {
-    const panel = panels.get("routes-panel-" + via);
-    assert.ok(search.includes(name.toLowerCase()) && search.includes(harness.toLowerCase()));
-    assert.ok(panel.includes(harness) && panel.includes("1 check"));
-    assert.ok(panel.includes("2 checks") && panel.includes(missing));
+test("leaving the finding out leads to a second read on every road", () => {
+  const found = item => searchFields(item, course.groups, leadSections(item.id)).join(" ");
+  assert.ok(found(lesson).includes("slots") && !found(lesson).includes("letta"));
+  const search = found(roads);
+  assert.ok(search.includes("letta"));
+  const { text, routes } = roads.resources.find(block => block.kind === "swarm-routes");
+  // Who works for whom is said before the maps draw it, and what sets the three ways apart; each then says who decides.
+  assert.match(text, /\*\*lead\*\*, divides up the work.*\*\*worker\*\*.*\*\*who decides\*\* where a finding goes\.$/);
+  const decides = /\*\*(Each worker|The lead|The script) (?:decides|has decided)\*\*/;
+  assert.deepEqual(routes.map(({ path }) => path.match(decides)[1]), ["Each worker", "The lead", "The script"]);
+  assert.equal((roadsMarkup.match(/Leave out the finding/g) ?? []).length, 1);
+  for (const { via, name, path, known, missing } of routes) {
+    const panel = plain(panels.get("routes-panel-" + via).replace(/<[^>]+>/g, ""));
+    // A way is found by its plain name and by the one Letta gives its design, which the chart's source says once.
+    assert.ok(search.includes(name.toLowerCase()) && search.includes(known.toLowerCase()), via);
+    assert.ok(panel.includes(plain(path)) && !panel.includes(known) && panel.includes("Receipt 42 is read once"), via);
+    assert.ok(panel.includes("Receipt 42 is read twice") && panel.includes(missing), via);
   }
+  const { source } = roads.resources.find(block => block.kind === "swarm-results");
+  assert.ok(source.includes(`calls the three ${routes.slice(0, 2).map(({ known }) => known).join(", ")} and ${
+    routes.at(-1).known}.`));
   assert.equal(new Set(routes.map(route => route.missing)).size, 3);
-  assert.equal((markup.match(/class="sr-break"/g) ?? []).length, 3);
+  assert.equal((roadsMarkup.match(/class="sr-break"/g) ?? []).length, 3);
 });
 
-test("the book separates decoding gains from pass rates and links each study in the guide", () => {
-  const results = lesson.resources.find(block => block.title === "What Letta measured");
-  const [speed, memory] = results.rows.map(row => row.join(" "));
-  assert.match(speed, /6 hours.*Decoding speedup.*12\.6%.*42\.3%.*Message Board/);
-  assert.match(memory, /60 minutes.*Pass rate.*Dynamic Workflows.*66\.7% at \$65.*57\.8% at \$32/);
-  const guide = read("docs/agent-swarms.md");
-  const pages = markup + ["swarm", "coordination", "teams"].map(id => leadIn(id, "deeper")).join("");
-  for (const path of ["www.letta.com/blog/studying-swarm-architectures/", "www.letta.com/blog/swarm-harness/",
-    "www.anthropic.com/research/multi-agent-governance", "arxiv.org/abs/2612.28759", "arxiv.org/abs/2611.12856",
-    "arxiv.org/abs/2606.10662v3", "arxiv.org/abs/2610.16120"]) {
-    assert.ok(guide.includes(`(https://${path})`) && pages.includes(`href="https://${path}"`), path);
-  }
+test("the two tests Letta ran keep their own units, and each study stands in the guide", () => {
+  // The speed of a program on the page, the share of tasks solved and its cost in the research case.
+  const speed = roads.resources.find(block => block.kind === "swarm-results");
+  assert.match(speed.text, /^Letta, a company that builds agents, gave \*\*the same task\*\*.*six hours to speed up/);
+  const study = studyFor("architectures");
+  assert.match(study.measure, /^New tasks solved/);
+  assert.deepEqual([study.rows, study.column],
+    [[["A shared channel", 57.8], ["By a script", 66.7]], ["Cost", ["$32", "$65"]]]);
+  assert.match(study.finding, /an hour to write notes.*spent \$33 more/);
+  // One agent against a group, and each model's gain: the page keeps to how a finding travels, so these stand in the
+  // guide alone, the gap between the two models taken from the post's values.
+  assert.equal(leadIn("architectures", "deeper"), "");
+  const guide = read("docs/agent-swarms.md").replace(/\s+/g, " ");
+  const [[smallAlone, smallGroup], [strongAlone, strongGroup]] = [[6.8, 11.3], [13.7, 33.6]];
+  assert.ok(guide.includes(`increased from ${smallAlone}% to ${smallGroup}% for DeepSeek-V4.1-Flash and from ${
+    strongAlone}% to ${strongGroup}% for Astra`));
+  assert.ok(guide.includes(`widened from ${(strongAlone - smallAlone).toFixed(1)} to ${
+    (strongGroup - smallGroup).toFixed(1)} points`));
+  // The post's two replies between teammates, each after as long as the post says.
+  assert.match(guide, /had a reply in 37 seconds: that code path never runs\. Another reply came in 9 seconds/);
+  assert.match(plain(roads.concepts.map(({ text }) => text).join(" ")), /had a reply after 9 seconds/);
+  const path = "www.letta.com/blog/studying-swarm-architectures/";
+  assert.ok(guide.includes(`(https://${path})`) && roadsMarkup.includes(`href="https://${path}"`));
+  for (const path of ["www.letta.com/blog/swarm-harness/", "www.anthropic.com/research/multi-agent-governance",
+    "arxiv.org/abs/2612.28759", "arxiv.org/abs/2611.12856", "arxiv.org/abs/2606.10662v3", "arxiv.org/abs/2610.16120"])
+    assert.ok(guide.includes(`(https://${path})`), path);
 });
 
 // A stand-in for an element: its data, style, classes, attributes and listeners, with what the figures' code calls.
@@ -415,28 +443,33 @@ test("the replay holds where it says so, takes at most a step from a late frame,
   }
 });
 
-test("A’s result rides its route under the parts, and left out it stops at the cross", () => {
+test("the finding rides its road under the parts, and left out it stops at the cross", () => {
   const css = read("book/learn/lesson-resources.css");
   const points = name => {
     const frames = css.match(new RegExp(`@keyframes ${name} \\{([\\s\\S]*?)\\n\\}`))[1];
     return [...frames.matchAll(/translate\(calc\((\d+)px - 50%\), calc\((\d+)px - 50%\)\)/g)]
       .map(([, x, y]) => [Number(x), Number(y)]).filter((point, i, all) => i === 0 || point.join() !== all[i - 1].join());
   };
-  // From A, along the route's corners, through the part that passes it on, to B.
+  // From the travel clerk, along the road's corners, through the part that passes it on, to the meals clerk.
   const [a, b] = [[47, 101], [207, 101]];
   assert.deepEqual(points("sr-below"), [a, [47, 184], [127, 184], [207, 184], b]);
   assert.deepEqual(points("sr-above"), [a, [47, 18], [127, 18], [207, 18], b]);
-  for (const { via } of lesson.resources.find(block => block.kind === "swarm-routes").routes) {
-    const panel = markup.split(`id="routes-tab-${via}"`)[1].split("</button>")[0];
-    // One result in each map, before the parts in the markup, so they stand over it; on the Message Board the chip B
-    // reads when the result is left out rides there too.
+  for (const { via } of roads.resources.find(block => block.kind === "swarm-routes").routes) {
+    const panel = roadsMarkup.split(`id="routes-tab-${via}"`)[1].split("</button>")[0];
+    // One finding in each map, before the parts in the markup, so they stand over it; on the shared channel the chip
+    // the meals clerk gets when the finding is left out rides there too.
     assert.equal((panel.match(new RegExp(`<span class="sr-pill is-${via}">#42</span>`, "g")) ?? []).length, 1);
     assert.equal((panel.match(/<span class="sr-pill is-unread">#42<\/span>/g) ?? []).length, via === "post" ? 1 : 0);
     assert.equal((panel.match(/<span class="sr-pill is-\w+">#42<\/span>/g) ?? []).length, via === "post" ? 2 : 1);
     assert.ok(panel.indexOf(`<span class="sr-pill is-${via}">`) < panel.indexOf('class="sr-node'));
-    assert.match(panel, /class="sr-node sr-loop is-a">.*Clerk A/s);
-    assert.match(panel, /class="sr-node sr-loop is-b">.*Clerk B/s);
+    assert.match(panel, /class="sr-node sr-loop is-a">.*Travel clerk/s);
+    assert.match(panel, /class="sr-node sr-loop is-b">.*Meals clerk/s);
     assert.equal((panel.match(/class="sr-node [^"]* is-hub"/g) ?? []).length, 1);
+    // The names on the lines the finding takes end before its chip, 34px wide on the line at 207: 12px letters, each
+    // at most 6.2px wide on average.
+    const names = /<path class="sr-route" d="[^"]+"\/><text x="(\d+)" y="\d+">([^<]+)<\/text>/g;
+    for (const [, x, name] of panel.matchAll(names))
+      if (Number(x) > 160) assert.ok(Number(x) + name.length * 3.1 < 207 - 17, `${via}: ${name}`);
     // Left out, it stops on the cross's line just before the cross, its 17px chip at least 4px clear of the cross's
     // 9px circle, so the cross is never hidden.
     const [, x, y] = panel.match(/class="sr-break" transform="translate\((\d+) (\d+)\)"/).map(Number);
@@ -451,9 +484,9 @@ test("A’s result rides its route under the parts, and left out it stops at the
     assert.match(frames, new RegExp(String.raw`var\(--accent\); color: var\(--accent-ink\);\n {2}\}\n {2}\d+%, \d+% \{`
       + String.raw`\n {4}opacity: 1;[^}]*var\(--warn\); color: var\(--warn\);\n {2}\}\n {2}\d+%, 100% \{\n {4}opacity: 0;`), via);
   }
-  // Left out on the Message Board, B still reads the board: the chip it gets, struck through in a dashed ring of the
-  // warning's color, rides "read" from the Channel's corner up to B, and lands before B rings to check again. It only
-  // rides then: hidden while the result goes through, at rest and with reduced motion.
+  // Left out on the shared channel, the meals clerk still looks there: the chip it gets, struck through in a dashed
+  // ring of the warning's color, rides "read" from the Channel's corner up to it, and lands before the clerk rings to
+  // read again. It only rides then: hidden while the finding goes through, at rest and with reduced motion.
   assert.deepEqual(points("sr-post-read"), [[207, 184], [207, 140]]);
   const percent = (name, pattern) => Number(css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n {2}${pattern}`))[1]);
   const landed = percent("sr-post-read", "(\\d+)%, \\d+% \\{ opacity: 1;"), rings = percent("sr-recheck", "\\d+%, (\\d+)% \\{ box-shadow: 0 0 0 0 transparent; \\}\\n {2}\\d+%, \\d+% \\{ box-shadow: 0 0 0 2px var\\(--warn\\)");
@@ -468,202 +501,52 @@ test("A’s result rides its route under the parts, and left out it stops at the
   assert.match(css, /\.sr-pill \{\n {2}position: absolute; left: 0; top: 0; z-index: 1;/);
 });
 
-test("an architecture keeps one color from its route map to Letta's charts", () => {
-  const routes = lesson.resources.find(block => block.kind === "swarm-routes").routes;
-  const results = lesson.resources.find(block => block.kind === "swarm-results");
-  // Both blocks list the architectures in one order, so a route's square and that architecture's bars share a class.
+test("a design keeps one name and one color from its map to Letta's chart", () => {
+  const routes = roads.resources.find(block => block.kind === "swarm-routes").routes;
+  const results = roads.resources.find(block => block.kind === "swarm-results");
+  // Both blocks list the designs in one order, so a road's square and that design's bars share a class.
   assert.deepEqual(routes.map(route => route.name), results.architectures);
   routes.forEach(({ via, name }, i) => {
-    const tab = markup.split(`id="routes-tab-${via}"`)[1].split("</button>")[0];
+    const tab = roadsMarkup.split(`id="routes-tab-${via}"`)[1].split("</button>")[0];
     assert.ok(tab.includes(`<span class="sr-name"><i class="sr-swatch is-${i + 1}" aria-hidden="true"></i>${name}</span>`), via);
   });
   const css = read("book/learn/lesson-resources.css");
-  // Message Board the violet of the Channel it adds, Metaharness slate, as Letta draws it in gray, Dynamic Workflows the
-  // green of its Script. No state takes violet or slate, so amber in the swarm figures means only a result missing.
+  // The shared channel the violet of its Channel, the road through the lead slate, as Letta draws it in gray, the one
+  // by a script the green of its Script. No state takes violet or slate, so amber in the swarm figures means only a
+  // finding missing.
   for (const [i, series] of [[1, 4], [2, 5], [3, 3]])
     assert.match(css, new RegExp(`:is\\(\\.sr-swatch, \\.sx-col\\)\\.is-${i} \\{ --arch: var\\(--series-${series}\\); \\}`));
   assert.match(css, /\.sx-col \{ --sx-fill: var\(--arch\); \}/);
   assert.match(css, /\.sr-session \{ background: var\(--fig-store-pale\); border-color: var\(--fig-store-line\); \}/);
   assert.match(css, /\.sr-interface \{ background: var\(--fig-you-pale\); border-color: var\(--fig-you-line\); \}/);
-  // The key names a bar and a run, so it takes no architecture's color; the dumbbell's swarm is Dynamic Workflows'.
+  // The key names a bar and a run, so it takes no design's color.
   assert.match(css, /\.sx-key \{ --sx-key-edge: var\(--muted\); \}/);
   assert.doesNotMatch(css, /\.sx-key[^{]*\{[^}]*series-/);
-  assert.match(css, /\.sx-gap \{ --sx-edge: color-mix\(in oklab, var\(--series-3\) 72%, var\(--ink\)\); \}/);
   // The violet is the Mark step of the palette's violet family in both themes, and the slate the neutrals' at that
   // lightness (book_palette.test.mjs).
   const tokens = read("book/learn/tokens.css");
   assert.match(tokens, /--series-3: #9bc58d;\n {2}--series-4: #b9adec;\n {2}--series-5: #a9b9ca;/);
   assert.match(tokens, /--series-3: #8eb980;\n {2}--series-4: #ada0e0;\n {2}--series-5: #9dadbe;/);
-  // Every arrival rings in the accent, B's on the routes and in the small diagrams too; only a recheck rings amber.
+  // Every arrival rings in the accent, the meals clerk's too; only a second read rings amber.
   assert.match(css, /@keyframes sr-got \{\n {2}0%, 74% \{ box-shadow: 0 0 0 0 transparent; \}\n {2}77%, 88% \{ box-shadow: 0 0 0 2px var\(--accent\); \}/);
   assert.match(css, /@keyframes sr-recheck \{\n {2}0%, 79% \{ box-shadow: 0 0 0 0 transparent; \}\n {2}82%, 90% \{ box-shadow: 0 0 0 2px var\(--warn\); \}/);
-  assert.doesNotMatch(css, /sb-lit\.is-got|--ok\)[^;]*;\s*\}\s*@keyframes sr-recheck/);
-  // The parent is a model loop as the clerks are; the runtime returns run_swarm's table, in its gray.
+  assert.doesNotMatch(css, /--ok\)[^;]*;\s*\}\s*@keyframes sr-recheck/);
+  // The parent is a model loop as the clerks are.
   assert.match(css, /\.sg-reply \{ background: var\(--fig-model-line\); box-shadow: inset 0 0 0 1px var\(--actor-model\); \}/);
-  assert.match(css, /\.sb-views > div \.sb-result rect \{\n {2}fill: color-mix\(in srgb, var\(--actor-runtime\) 9%, var\(--surface\)\);/);
 });
 
-test("the moving pictures in the lesson rest after three cycles, and a choice plays every part again together", () => {
+test("the roads rest after three cycles, and a choice plays every part again together", () => {
   const lead = read("book/learn/lead-ins.mjs");
-  assert.match(lead, /const LOOPS = "\.sf-trip, \.sf-stream, \.sr-pill, \.sb-pill";/);
-  assert.match(lead, /const LOOP_FIGURES = "\.lead-figure, \.swarm-figure, \.sb-views";/);
+  assert.match(lead, /const LOOPS = "\.sf-trip, \.sf-stream, \.sr-pill";/);
+  assert.match(lead, /const LOOP_FIGURES = "\.lead-figure, \.swarm-figure";/);
   assert.match(lead, /for \(const animation of figure\.getAnimations\(\{ subtree: true \}\)\) animation\.currentTime = 0;/);
-  // The small diagrams' group has the control; the routes' sits beside the checkbox; the schedule has its own clock.
-  const basics = markup.match(/<div class="sb-views" role="group" aria-label="[^"]+"[^>]*>[\s\S]*?<\/section>/)[0];
-  assert.equal((basics.match(/data-lead-motion/g) ?? []).length, 1);
-  assert.deepEqual([...basics.matchAll(/<text y="4">([^<]+)<\/text>/g)].map(([, word]) => word),
-    ["travel", "list", "travel", "meals", "table", "#42"]);
-  assert.match(markup, /<div class="sr-controls"><label><input type="checkbox">Leave out A’s result<\/label><button type="button" class="lead-motion" data-lead-motion/);
+  // The roads' control sits beside the checkbox; the schedule has its own clock.
+  assert.ok(roadsMarkup.includes('<div class="sr-controls"><label><input type="checkbox">Leave out the finding</label>'
+    + '<button type="button" class="lead-motion" data-lead-motion'));
   assert.match(read("book/learn/lesson-resources.mjs"), /mountSwarmFigures\(/);
 });
 
-// The small diagrams as the page draws them: each one's boxes, the chips that ride under them and the lights around
-// them, by their places in its frame.
-function basicsViews() {
-  const basics = markup.match(/<div class="sb-views"[\s\S]*?<\/section>/)[0];
-  const names = { Parent: "parent", "Clerk A": "a", "Clerk B": "b", Table: "table" };
-  return [...basics.matchAll(/<svg viewBox="0 0 304 92"( class="is-line" preserveAspectRatio="xMidYMid slice")?\s+aria-hidden="true">([\s\S]*?)<\/svg>/g)].map(([, line, svg]) => ({
-    svg, line: Boolean(line),
-    boxes: Object.fromEntries([...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="60" height="28" rx="5"\/>\s*<text x="\d+" y="\d+">([^<]+)<\/text>/g)]
-      .map(([, x, y, label]) => [names[label], { x: Number(x), y: Number(y), w: 60, h: 28 }])),
-    chips: [...svg.matchAll(/<g class="sb-pill" style="--sb-name:sb-chip-(\d+);--sb-rest:translate\(([\d.]+)px,([\d.]+)px\)"><rect\s+x="([-\d.]+)" y="-8" width="([\d.]+)" height="16" rx="4"\/><text y="4">([^<]+)<\/text><\/g>/g)]
-      .map(([, i, x, y, left, w, label]) => ({ i: Number(i), x: Number(x), y: Number(y), left: Number(left), w: Number(w), label })),
-    lights: [...svg.matchAll(/<rect class="sb-lit" style="--sb-name:sb-lit-(\d+)" x="([-\d.]+)" y="([-\d.]+)"\s+width="66" height="34" rx="8"\/>/g)]
-      .map(([, i, x, y]) => ({ i: Number(i), x: Number(x), y: Number(y) })),
-    heads: [...svg.matchAll(/H(\d+)m-5-4 5 4-5 4/g)].map(match => {
-      const before = svg.slice(0, match.index).match(/(?:M\d+ |V)(\d+)(?:H\d+)?$/);
-      return { x: Number(match[1]) - 5, y: Number(before[1]) - 4, w: 5, h: 8 };
-    }),
-  }));
-}
-const overlap = (a, b, margin = 0) => a.x < b.x + b.w + margin && b.x < a.x + a.w + margin
-  && a.y < b.y + b.h + margin && b.y < a.y + a.h + margin;
-// A box as far as its ink reaches, `half` its stroke past its outline on each side.
-const inked = (box, half) => ({ x: box.x - half, y: box.y - half, w: box.w + 2 * half, h: box.h + 2 * half });
-// Where a chip stands at `t`, between the steps it is given, and after the last where that leaves it.
-function chipAt({ steps }, t) {
-  const next = steps.findIndex(step => step.t >= t);
-  if (next <= 0) return next < 0 ? steps.at(-1) : steps[0];
-  const [a, b] = [steps[next - 1], steps[next]], share = b.t === a.t ? 1 : (t - a.t) / (b.t - a.t);
-  return { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share, opacity: a.opacity + (b.opacity - a.opacity) * share };
-}
-
-test("the small diagrams play on one clock in reading order, no box cuts a chip's word, and a box lights as a chip lands beside it", () => {
-  const plan = basicsPlan();
-  const views = ["spawn_agent", "run_swarm", "send_message"];
-  // What each diagram sends, in the order it sends it: the task; the list, its two tasks and the table they fill; the
-  // message. Every box lights in the accent, B too as it takes A's result, as on the routes.
-  assert.deepEqual(plan.chips.map(chip => `${chip.view} ${chip.label}`), ["spawn_agent travel", "run_swarm list",
-    "run_swarm travel", "run_swarm meals", "run_swarm table", "send_message #42"]);
-  assert.deepEqual(plan.lights.map(light => [light.view, light.box]), [["spawn_agent", "a"], ["run_swarm", "a"],
-    ["run_swarm", "b"], ["run_swarm", "table"], ["send_message", "b"]]);
-  // Each diagram starts `gap` after the one before it lets go of what it holds; the clock rests at the end.
-  const leaves = view => Math.min(...plan.chips.filter(chip => chip.view === view).map(chip => chip.steps[0].t));
-  const free = view => Math.max(...plan.lights.filter(light => light.view === view).map(light => light.off - MOTION.fade));
-  assert.equal(leaves(views[0]), 0);
-  assert.equal(leaves(views[1]), free(views[0]) + BASICS.gap);
-  assert.equal(leaves(views[2]), free(views[1]) + BASICS.gap);
-  assert.equal(plan.cycle, Math.round(free(views[2]) + BASICS.rest));
-  // The batch's two tasks leave the fork together and the clerks work on them at once.
-  const [, list, travel, meals] = plan.chips;
-  assert.equal(travel.steps[0].t, meals.steps[0].t);
-  const [a, b] = plan.lights.filter(light => light.view === "run_swarm");
-  assert.deepEqual([a.on, a.off], [b.on, b.off]);
-  // The list opens on the fork beside the Parent, where the line leaves it no room to travel, stands whole a flight's
-  // time and `split` more, then fades; its two tasks leave where it stood, one either side of the line, touching.
-  const before = travelFor(0) + BASICS.split;
-  assert.ok(list.steps.every(step => step.x === list.rest[0] && step.y === list.rest[1]));
-  assert.deepEqual(list.steps.map(step => [step.t - travel.steps[0].t, step.opacity]),
-    [[-before, 0], [MOTION.fade - before, 1], [-MOTION.fade, 1], [0, 0]]);
-  assert.deepEqual([travel, meals].map(({ steps: [first] }) => [first.x, first.y - list.rest[1]]),
-    [[list.rest[0], -8], [list.rest[0], 8]]);
-  // Every chip leaves and arrives hidden, under a box or as it gives way at the fork or the join.
-  for (const chip of plan.chips) assert.deepEqual([chip.steps[0].opacity, chip.steps.at(-1).opacity], [0, 0], chip.label);
-  // A box lights as what it was sent fades beside it: a chip that travels lands CLEAR off the box's edge, one that
-  // stands is beside it, at most 16px off, which leaves the table's chip 4px off the arrowhead before the Table. The
-  // box stays lit, the chip gone, while it holds what it was sent.
-  const drawn = basicsViews();
-  for (const light of plan.lights) {
-    const view = drawn[views.indexOf(light.view)], box = view.boxes[light.box];
-    const chip = plan.chips.find(item => item.view === light.view && (light.box === "table" ? item.label === "table"
-      : light.view === "run_swarm" ? item.label === (light.box === "a" ? "travel" : "meals") : true));
-    const landing = chip.steps.find(step => step.t > light.on && step.opacity === 0);
-    const gap = apart(pillAt(chip.label, [landing.x, landing.y]), box), where = `${light.view} ${light.box} ${gap}`;
-    assert.ok(light.box === "table" ? gap > CLEAR && gap <= 2 * CLEAR + 4 : Math.abs(gap - CLEAR) <= 0.5, where);
-    assert.ok(chipAt(chip, light.on).opacity > 0, where);
-    assert.equal(chipAt(chip, light.off - MOTION.fade).opacity, 0, where);
-  }
-  // No box ever cuts a chip's word: wherever a chip is seen, its word, as wide as its letters in `mono`, stands clear
-  // of every box of its diagram, and so does its pill: the fork stands halfway between the Parent and the clerks.
-  for (const chip of plan.chips) {
-    const { boxes } = drawn[views.indexOf(chip.view)];
-    for (let t = 0; t <= plan.cycle; t += 4) {
-      const { x, y, opacity } = chipAt(chip, t);
-      if (opacity <= 0) continue;
-      const word = { x: x - chip.label.length * 3.3, y: y - 5.5, w: chip.label.length * 6.6, h: 11 };
-      for (const box of Object.values(boxes)) {
-        assert.ok(!overlap(word, box, 1), `${chip.view} ${chip.label} at ${t}`);
-        assert.ok(!overlap(pillAt(chip.label, [x, y]), box), `${chip.label} at ${t}`);
-      }
-    }
-  }
-  // Two cycles take under twenty seconds.
-  assert.ok(2 * plan.cycle < 20000, String(plan.cycle));
-});
-
-test("each small diagram draws its lights behind its lines, its chips under its boxes, and at rest every chip clear", () => {
-  const plan = basicsPlan();
-  const views = basicsViews();
-  // The diagrams on one line stand on their own height below a row of three, cut to the line and its lights.
-  assert.deepEqual(views.map(view => view.line), [true, false, true]);
-  for (const view of views.filter(item => item.line))
-    assert.ok(Object.values(view.boxes).every(box => box.y - 3 >= 46 - 22 && box.y + box.h + 3 <= 46 + 22));
-  const sheet = read("book/learn/lesson-resources.css");
-  assert.match(sheet, /@container \(width < 960px\) \{\n {2}\.sb-views \{ grid-template-columns: minmax\(0, 1fr\); \}\n {2}\.sb-views > div > svg\.is-line \{ aspect-ratio: 304 \/ 44; \}/);
-  for (const { svg, boxes, chips, lights, heads } of views) {
-    // Lights, then the lines, then the chips, then the boxes, so a chip rides under the boxes and a light stands
-    // around its box behind the lines that meet it.
-    const first = pattern => svg.search(pattern);
-    const order = [first(/class="sb-lit/), first(/<path/), first(/class="sb-pill/), first(/<g><rect|<g class="sb-result">/)]
-      .filter(at => at >= 0);
-    assert.deepEqual(order, [...order].sort((x, y) => x - y));
-    for (const light of lights) {
-      const box = Object.values(boxes).find(item => item.x - 3 === light.x && item.y - 3 === light.y);
-      assert.ok(box, `light ${light.i}`);
-    }
-    // A chip is as wide as its word in `mono` and its margins; at rest it stands clear of every box and every other
-    // chip, and its edge 4px off every arrowhead, each as it is drawn, half its stroke past its outline (1.25 for the
-    // chip, 1.6 for a line), so the head reads as the line's end and not as part of the chip: 4px on the screen even
-    // where a row of three draws the diagrams at their smallest, 279 of 304 wide, when the row is 960 wide.
-    const off = 4 * 304 / 279;
-    const rests = chips.map(chip => {
-      assert.equal(chip.w, chipWidth(chip.label));
-      assert.equal(chip.left, -chip.w / 2);
-      return { x: chip.x - chip.w / 2, y: chip.y - 8, w: chip.w, h: 16, label: chip.label };
-    });
-    for (const rest of rests) {
-      for (const box of Object.values(boxes)) assert.ok(!overlap(rest, box, 2), `${rest.label} and a box`);
-      for (const head of heads)
-        assert.ok(!overlap(inked(rest, 0.625), inked(head, 0.8), off), `${rest.label} and an arrowhead`);
-      for (const other of rests) if (other !== rest) assert.ok(!overlap(rest, other, 2), `${rest.label} and ${other.label}`);
-    }
-  }
-  // The figure carries its keyframes and its cycle, and plays twice; the stylesheet plays every chip and light on it,
-  // linear, and stands each chip on its line at rest, with reduced motion and in print.
-  const basics = markup.match(/<div class="sb-views"[^>]*>/)[0];
-  assert.ok(basics.includes(`style="--sb-cycle:${plan.cycle}ms" data-cycles="2"`));
-  assert.ok(markup.includes(`<style>${basicsKeyframes(plan)}</style>`));
-  for (const [i] of plan.chips.entries()) assert.match(basicsKeyframes(plan), new RegExp(`@keyframes sb-chip-${i}\\{0%`));
-  const css = read("book/learn/lesson-resources.css");
-  assert.match(css, /\.sb-views :is\(\.sb-pill, \.sb-lit\) \{ animation: var\(--sb-name\) var\(--sb-cycle\) linear infinite; \}/);
-  assert.match(css, /\.sb-views\[data-motion="still"\] \.sb-pill \{ opacity: 1; transform: var\(--sb-rest\); \}/);
-  for (const block of ["@media \\(prefers-reduced-motion: reduce\\)", "@media print"])
-    assert.match(css, new RegExp(`${block} \\{\\n {2}\\.sb-views :is\\(\\.sb-pill, \\.sb-lit\\) \\{ animation: none !important; \\}\\n {2}\\.sb-views \\.sb-pill \\{ opacity: 1; transform: var\\(--sb-rest\\); \\}\\n\\}`));
-  assert.match(css, /\.sb-views \.sb-pill rect \{ fill: var\(--surface\); stroke: var\(--accent\);/);
-  assert.match(css, /\.sb-views \.sb-pill text \{ fill: var\(--accent-ink\); font: 600 11px var\(--mono\); \}/);
-});
-
-test("a moving picture that says how many cycles it plays rests after them, the others after three", () => {
+test("a moving picture rests as it stands without motion after three of its cycles on the screen", () => {
   const keys = ["matchMedia", "IntersectionObserver", "setTimeout", "clearTimeout"];
   const saved = keys.map(key => globalThis[key]);
   const timers = [];
@@ -675,36 +558,34 @@ test("a moving picture that says how many cycles it plays rests after them, the 
     clearTimeout: () => {},
   });
   try {
-    const cycle = basicsPlan().cycle;
-    const figures = ["2", undefined].map(cycles => element({ dataset: cycles ? { cycles } : {},
-      querySelector: () => element(),
-      getAnimations: () => [{ effect: { getComputedTiming: () => ({ duration: cycle, delay: 0 }) } }] }));
-    const pieces = figures.map(figure => element({ closest: () => figure }));
-    const release = restLoops(element({ querySelectorAll: () => pieces }));
-    watched(figures.map(target => ({ target, isIntersecting: true })));
-    assert.deepEqual(timers.map(timer => timer.ms), [2 * cycle, LOOP_CYCLES * cycle]);
-    for (const timer of timers) timer.run();
-    assert.deepEqual(figures.map(figure => figure.dataset.motion), ["still", "still"]);
+    // The roads' cycle (lesson-resources.css).
+    const cycle = 6400;
+    const figure = element({ querySelector: () => element(),
+      getAnimations: () => [{ effect: { getComputedTiming: () => ({ duration: cycle, delay: 0 }) } }] });
+    const release = restLoops(element({ querySelectorAll: () => [element({ closest: () => figure })] }));
+    watched([{ target: figure, isIntersecting: true }]);
+    assert.deepEqual([LOOP_CYCLES, timers.map(timer => timer.ms)], [3, [3 * cycle]]);
+    timers[0].run();
+    assert.equal(figure.dataset.motion, "still");
     release();
   } finally {
     keys.forEach((key, i) => { globalThis[key] = saved[i]; });
   }
 });
 
-test("Letta's results stand as its post prints them: a panel for each model with its runs, then alone and in a swarm", () => {
-  const block = lesson.resources.find(item => item.kind === "swarm-results");
-  // The means Studying Swarm Architectures (Letta, December 29, 2026) prints over its bars and beside its lines.
-  assert.deepEqual(block.models.map(([model, , values]) => [model, values]), [["Claude Opus 5.5", [42.3, 12.6, 32.8]],
+test("Letta's results stand as its post prints them: a panel for each model, a bar and runs for each design", () => {
+  const block = roads.resources.find(item => item.kind === "swarm-results");
+  // The means Studying Swarm Architectures (Letta, December 29, 2026) prints over its bars.
+  assert.deepEqual(block.models.map(([model, values]) => [model, values]), [["Claude Opus 5.5", [42.3, 12.6, 32.8]],
     ["GPT-6.3 Astra", [41.7, 19.9, 35.0]], ["Gemini 4 Neon", [21.4, 4.8, 20.4]]]);
-  assert.deepEqual(block.gap.rows, [["GPT-6.3 Astra", 13.7, 33.6], ["DeepSeek-V4.1-Flash", 6.8, 11.3]]);
   // Its chart draws three runs over each bar, read off it here: every bar's runs average to the mean it prints within
   // 0.1 points, so the dots are the runs each mean is taken over (R5: the redraw had shown the means alone).
-  for (const [model, , values, runs] of block.models) values.forEach((value, a) => {
+  for (const [model, values, runs] of block.models) values.forEach((value, a) => {
     assert.equal(runs[a].length, 3, `${model} ${block.architectures[a]}`);
     const mean = runs[a].reduce((sum, run) => sum + run, 0) / 3;
     assert.ok(Math.abs(mean - value) < 0.1, `${model} ${block.architectures[a]}: ${mean} for ${value}`);
   });
-  const section = markup.slice(markup.indexOf('<section class="swarm-results">'));
+  const section = roadsMarkup.slice(roadsMarkup.indexOf('<section class="swarm-results">'));
   // Each bar is its mean over the one scale, in one order across the panels, and it names itself and its runs to a
   // screen reader.
   // `--lw` is the mean's characters, by which a mean wider than its bar ends at the bar's edge.
@@ -714,7 +595,7 @@ test("Letta's results stand as its post prints them: a panel for each model with
   const columns = [];
   bars.forEach(([, series, height, row, characters, label, inside], i) => {
     const [model, a] = [block.models[Math.floor(i / 3)], i % 3];
-    const [value, runs] = [model[2][a], model[3][a]];
+    const [value, runs] = [model[1][a], model[2][a]];
     assert.equal(Number(series), a + 1);
     assert.equal(Number(height), share(value));
     assert.equal(Number(row), i);
@@ -732,8 +613,8 @@ test("Letta's results stand as its post prints them: a panel for each model with
     dots.forEach(([, k], j) => assert.ok(!near(j, k) && [...Array(k).keys()].every(c => near(j, c)), `${label}: ${j}`));
     columns.push(dots.map(([, k]) => k));
   });
-  assert.deepEqual(columns[4], [0, 1, 2], "GPT-6.3 Astra's Metaharness, three runs within a point");
-  assert.deepEqual(columns[7], [0, 1, 0], "Gemini 4 Neon's Metaharness, two runs half a point apart");
+  assert.deepEqual(columns[4], [0, 1, 2], "GPT-6.3 Astra through the lead, three runs within a point");
+  assert.deepEqual(columns[7], [0, 1, 0], "Gemini 4 Neon through the lead, two runs half a point apart");
   assert.ok(columns.every(own => Math.max(...own) <= 2));
   assert.match(read("book/learn/lesson-resources.css"), /@container \(width < 560px\) \{\n {2}\.sx-plot \{ height: 140px; \}/);
   // The mean stands over its own bar, never over a run, and the runs in a strip beside the bar, so a run's dot never
@@ -744,35 +625,25 @@ test("Letta's results stand as its post prints them: a panel for each model with
     + String.raw` {2}left: min\(var\(--bl\) \+ var\(--bw\) \/ 2, var\(--bl\) \+ var\(--bw\) - var\(--lw\) \* 0\.5ch\);`));
   assert.match(barsCss, /\.sx-run \{\n {2}position: absolute; bottom: var\(--r\); left: calc\(var\(--bl\) \+ var\(--bw\) \+ 8px \+ var\(--k\) \* 9px\);/);
   // The scale holds the highest run, on four lines a panel.
-  assert.ok(Math.max(...block.models.flatMap(([, , , runs]) => runs.flat())) <= block.scale);
+  assert.ok(Math.max(...block.models.flatMap(([, , runs]) => runs.flat())) <= block.scale);
   assert.deepEqual([...section.matchAll(/class="sx-tick" style="bottom:([\d.]+)%" aria-hidden="true">(\d+)%</g)]
     .map(([, at, tick]) => [Number(at), Number(tick)]), Array(3).fill([[0, 0], [33.3, 20], [66.7, 40], [100, 60]]).flat());
   assert.match(section, /<p class="sx-key" aria-hidden="true"><span><i class="sx-key-bar"><\/i>Mean of three runs<\/span>/);
   // What the finding says of the means and of the runs holds of the values.
-  const [mb, mh] = [0, 1];
-  for (const [, , values] of block.models) assert.deepEqual([Math.max(...values), Math.min(...values)], [values[mb], values[mh]]);
-  assert.match(block.finding, /Message Board had the highest mean with every model.*Metaharness.*the lowest/);
-  const apart = block.models.filter(([, , , runs]) => Math.min(...runs[mb]) > Math.max(...runs.slice(1).flat()));
-  assert.deepEqual(apart.map(([model]) => model), ["Claude Opus 5.5"]);
-  assert.match(block.finding, /Only with Claude Opus 5\.5 did every Message Board run beat every other run/);
-  const [, , , astra] = block.models[1];
-  assert.ok(block.finding.includes(`Dynamic Workflows ran from +${Math.min(...astra[2])}% to +${Math.max(...astra[2])}%`));
-  assert.ok(Math.max(...astra[2]) > Math.max(...astra[mb]));
-  assert.match(block.source, /each run read off its chart, where every bar’s three runs average to its printed mean within 0\.1 points/);
-  // The points the swarm added, and the gap between the models, come from the values the post prints.
-  assert.match(section, /\+13\.7% → \+33\.6% <b>\+19\.9 pts<\/b>/);
-  assert.match(section, /\+6\.8% → \+11\.3% <b>\+4\.5 pts<\/b>/);
-  const [[, strongAlone, strongSwarm], [, smallAlone, smallSwarm]] = block.gap.rows;
-  assert.ok(block.gap.finding.includes(`${(strongAlone - smallAlone).toFixed(1)} to ${(strongSwarm - smallSwarm).toFixed(1)} points`));
+  const [channel, lead, script] = [0, 1, 2];
+  for (const [, values] of block.models)
+    assert.deepEqual([Math.max(...values), Math.min(...values)], [values[channel], values[lead]]);
+  assert.match(block.finding, /The shared channel had the highest mean with every model.*through the lead the lowest/);
+  const [, , astra] = block.models[1];
+  const best = Math.max(...astra[script]);
+  assert.ok(block.finding.includes(`GPT-6.3 Astra one run with a script gained ${best}%, more than any`));
+  assert.ok(Math.max(...astra[script]) > Math.max(...astra[channel]));
+  assert.match(block.source, /Means as the post prints them; single runs read off its chart, to about 0\.1 points\./);
   assert.ok(section.includes('href="https://www.letta.com/blog/studying-swarm-architectures/"'));
   // Drawn once on the screen, as a research case's chart is: a bar grows, then its runs and its mean show.
   assert.match(read("book/learn/swarm-figures.mjs"), /releases\.push\(drawOnce\(\[\.\.\.root\.querySelectorAll\("\.sx-figure"\)\]\)\);/);
   const css = read("book/learn/lesson-resources.css");
   assert.match(css, /\.sx-figure\[data-reveal="wait"\] \.sx-bar \{ clip-path: inset\(100% 0 0 0\); \}/);
   assert.match(css, /\.sx-figure\[data-reveal="draw"\] \.sx-bar \{\n {2}clip-path: inset\(0 0 0 0\); transition: clip-path var\(--motion-grow\)/);
-  assert.match(css, /\.sx-figure\[data-reveal="wait"\] :is\(\.sx-col b, \.sx-run,/);
-  // The swarm in the second chart is a Dynamic Workflows swarm, in that architecture's shade, as its bars are above.
-  assert.equal(block.gap.to, "Dynamic Workflows swarm");
-  assert.match(css, /\.sx-gap \{ --sx-edge: color-mix\(in oklab, var\(--series-3\) 72%, var\(--ink\)\); \}/);
-  assert.match(css, /\.sx-gap-to \{ left: var\(--to\); background: var\(--sx-edge\); \}/);
+  assert.match(css, /\.sx-figure\[data-reveal="wait"\] :is\(\.sx-col b, \.sx-run\) \{ opacity: 0; \}/);
 });

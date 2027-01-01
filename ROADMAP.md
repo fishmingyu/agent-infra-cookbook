@@ -96,7 +96,7 @@ reference documentation, and a lesson with an authored figure.
 - [x] [Retrieval memory](docs/phase11-retrieval.md) — scoped ranked search, provenance, revisions, expiry and tombstones
 - [x] [Programmatic tools](docs/phase12-programmatic.md) — bounded code interpreter, guarded inner calls, intermediate-data reduction
 - [x] [Durable approvals](docs/phase13-approvals.md) — persisted pending decisions, exact-call binding, explicit trusted resolution
-- [x] [Agent coordination](docs/phase14-coordination.md) — bound worker identities, isolated drafts, claims, revision-safe publishing and mail
+- [x] [Shared state](docs/phase14-coordination.md) — bound worker identities, isolated drafts, claims, revision-safe publishing and mail
 - [x] [Durable swarm admission](docs/reference/swarm-scheduling.md) — immutable dependencies, persisted claim attempts, optional leases, verification and ownership fencing
 - [x] Replay-safe expiry recovery versus uncertain effects, explicit host resolution, cancellation records and real process-loss tests
 - [x] Question-driven ownership timeline and dependency diagram, checked against Python transitions and exportable as SVG

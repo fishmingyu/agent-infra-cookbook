@@ -2,9 +2,9 @@
 // in reading order. A jump stays inside the page so a paused film and the reader's choices survive it.
 const stops = [
   [".rq-workbench", "Workbench"],
-  ['[data-swarm="schedule"]', "Gantt chart"],
   [".lesson-primary .walkthrough, .lesson-primary .player, .so-decoding", "Walkthrough"],
-  ['[data-swarm="routes"]', "Architectures"],
+  ['[data-swarm="schedule"]', "Slots"],
+  ['[data-swarm="routes"]', "Three ways"],
   [".code-card", "Code"],
   [".keep:not(.is-notes)", "Key idea"],
   [".research-case", "Research case"],

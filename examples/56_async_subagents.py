@@ -15,10 +15,10 @@ import threading
 from agent import Agent, JSONSession, ScriptedClient, Tool
 from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
 
-RECEIPTS = {"travel": [("flight", 620.00), ("hotel", 280.00)],
-            "meals": [("team lunch", 90.00), ("client dinner", 120.00)]}
-CORRECTION = "The hotel invoice was corrected to 250.00 EUR; use that."
-PROMPTS = ["Total the July travel and meals receipts.", "The hotel invoice was corrected to 250.00 EUR.",
+RECEIPTS = {"travel": [("room", 409.00), ("train", 96.40), ("flight", 412.80)],
+            "meals": [("team lunch", 38.50), ("client dinner", 61.20), ("lunch", 27.90), ("hotel dinner", 44.00)]}
+CORRECTION = "The hotel corrected its invoice: the room is 389.00 EUR; use that."
+PROMPTS = ["Total the July travel and meals receipts.", "The hotel corrected its invoice: the room is 389.00 EUR.",
            "What is the July total?"]
 
 
@@ -40,8 +40,8 @@ def reader(messages, **kwargs):
     amounts = {row["item"]: row["amount"] for row in json.loads(results[-1]["content"])}
     corrected = any(message["role"] == "user" and message["content"] == CORRECTION for message in messages[2:])
     if corrected:
-        amounts["hotel"] = 250.00
-    note = ", with the corrected hotel invoice" if corrected else ""
+        amounts["room"] = 389.00
+    note = ", with the corrected invoice" if corrected else ""
     return reply(f"{category.capitalize()}: {sum(amounts.values()):.2f} EUR in {len(amounts)} receipts{note}.")
 
 
@@ -55,9 +55,9 @@ def assistant(messages, **kwargs):
             reply(calls=[("spawn_agent", {"agent": "reader", "task": f"Total the July {category} receipts."})
                          for category in RECEIPTS])
     if asked == PROMPTS[1]:
-        return reply("Meals come to 210.00 EUR. I passed the corrected invoice to the travel reader.") if called else \
+        return reply("Meals come to 171.60 EUR. I passed the corrected invoice to the travel reader.") if called else \
             reply(calls=[("list_agents", {}), ("send_agent", {"id": "agent-1", "message": CORRECTION})])
-    return reply("The July total is 1,080.00 EUR: travel 870.00 EUR and meals 210.00 EUR.")
+    return reply("The July total is 1,069.80 EUR: travel 898.20 EUR and meals 171.60 EUR.")
 
 
 def show(result) -> None:

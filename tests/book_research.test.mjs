@@ -48,7 +48,8 @@ test("the tool experiment draws tasks, percentage bars share units and condition
   const dots = chart(studyFor("discovery")).split('class="study-dots">').slice(1).map(part => part.split("</div>")[0]);
   assert.deepEqual(dots.map(part => part.match(/<i[ >]/g).length), [60, 60]);
   assert.deepEqual(dots.map(part => part.match(/class="hit"/g).length), [5, 34]);
-  for (const [id, values] of [["swarm", [57.8, 66.7]], ["program", [22.7, 57.9]], ["compaction", [56.7, 68.5]]]) {
+  const printed = [["architectures", [57.8, 66.7]], ["program", [22.7, 57.9]], ["compaction", [56.7, 68.5]]];
+  for (const [id, values] of printed) {
     const result = chart(studyFor(id));
     for (const value of values) assert.ok(result.includes(`width:${value}%`) && result.includes(`>${value}%<`));
   }
@@ -353,16 +354,17 @@ test("a chart's marks stand 3:1 on the panel in both themes, and its finding sta
   }
 });
 
-// Letta's case on Agent Swarm compares two of the architectures its route maps teach, so each row takes the color that
-// architecture's square and bars have there, and its cost stands in a column of its own rather than in its name.
-test("a row of an architecture takes its route map's color, edged 3:1 on the panel, and its cost has a column", () => {
-  const swarm = studyFor("swarm"), drawn = chart(swarm);
+// Letta's case on Sharing a Finding compares two of the designs the page's maps teach, so each row takes the color
+// that design's square and bars have there, and its cost stands in a column of its own rather than in its name.
+test("a row of a design takes its map's color, edged 3:1 on the panel, and its cost has a column", () => {
+  const letta = studyFor("architectures"), drawn = chart(letta);
   assert.match(drawn, /^<figure class="study-chart has-column"/);
   assert.match(drawn, /<p class="study-head"><span><\/span><span>Cost<\/span><\/p>/);
   const rows = [...drawn.matchAll(/<div class="study-sample has-arch" style="--row:(\d);--arch:var\(--series-(\d)\)"><span>([^<]+)<\/span>[\s\S]*?<\/strong><small>([^<]+)<\/small>/g)]
     .map(([, row, series, label, cost]) => [Number(row), Number(series), label, cost]);
-  assert.deepEqual(rows, [[0, 4, "Message Board", "$32"], [1, 3, "Dynamic Workflows", "$65"]]);
-  const routes = lessons.find(page => page.id === "swarm").resources.find(block => block.kind === "swarm-routes").routes;
+  assert.deepEqual(rows, [[0, 4, "A shared channel", "$32"], [1, 3, "By a script", "$65"]]);
+  const { routes } = lessons.find(page => page.id === "architectures").resources
+    .find(block => block.kind === "swarm-routes");
   const figures = read("book/learn/lesson-resources.css");
   for (const [, series, label] of rows) {
     const i = routes.findIndex(route => route.name === label) + 1;
@@ -375,8 +377,8 @@ test("a row of an architecture takes its route map's color, edged 3:1 on the pan
   for (const [theme, edge] of [[themeTokens(":root"), n => `color-mix(in oklab, var(--series-${n}) 72%, var(--ink))`],
     [{ ...themeTokens(":root"), ...themeTokens(':root[data-theme="dark"]') }, n => `var(--series-${n})`]])
     for (const [, n] of rows) assert.ok(contrast(resolve(edge(n), theme), resolve("var(--band)", theme)) >= 3, String(n));
-  assert.match(lessonMarkdown(pages.find(page => page.id === "swarm")),
-    /\n- Message Board · 57\.8% \(Cost: \$32\)\n- Dynamic Workflows · 66\.7% \(Cost: \$65\)\n/);
+  assert.match(lessonMarkdown(pages.find(page => page.id === "architectures")),
+    /\n- A shared channel · 57\.8% \(Cost: \$32\)\n- By a script · 66\.7% \(Cost: \$65\)\n/);
 });
 
 test("a count's squares are named under the chart, and a result that is a share is drawn as one", () => {
@@ -547,11 +549,10 @@ test("the subagents case quotes Lost in Delegation and the notice the lesson's e
   // arXiv 2611.16526v1, Table 1: accuracy past the models' cutoff, the mean of four models on four tasks, one agent
   // last; section 4's 22 of 32 settings where optional delegation did worse; section 6's reporting prompt on GDP.
   const study = studyFor("subagents");
-  assert.deepEqual(study.rows, [["No search", 1], ["Delegated when it chose", 64], ["Delegated every search", 66],
+  assert.deepEqual(study.rows, [["No search", 1], ["Delegated by choice", 64], ["Delegated every search", 66],
     ["One agent searching", 75]]);
   assert.ok(study.finding.includes("from 75% to 64% or 66%") && study.finding.includes("22 of 32"));
-  assert.ok(study.choices[0].why.includes("from 35% to 44%, against 89% as one agent")
-    && study.choices[0].why.includes("GPT-OSS’s from 73% to 64%"));
+  assert.ok(study.choices[0].why.includes("that helped GPT-5, from 35% to 44%, and hurt GPT-OSS, from 73% to 64%"));
   assert.match(lessonMarkdown(pages.find(page => page.id === "subagents")), /\n- One agent searching · 75%\n/);
   // The parent model sees a child's report: its status and its answer, or its error; its tool results stay in its
   // own history, as the example prints for agent-1.
@@ -1362,27 +1363,23 @@ test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the
   // 69 loops with 60 seconds for ten attempts and its 31 completed turns, 48.3 s at the median and 270.6 s at most.
   const study = studyFor("budget");
   assert.deepEqual(study.groups, [
-    ["One loop, a single attempt · over 2.5 times its ceiling", [["Declared ceiling", 120], ["Ran for over", 300]]],
-    ["A test with the repair undone · 30 times its ceiling", [["Declared ceiling", 2], ["Ran for", 60.1]]]]);
-  assert.ok(study.measure.endsWith("· the ceiling was read only before an attempt"));
-  assert.ok(study.finding.includes("All 69 loops in its catalog declared a time ceiling")
-    && study.finding.includes("compared it with the clock in one place, before each attempt"));
-  assert.ok(study.finding.includes("declared 120 seconds, and a single attempt ran for over 300")
-    && study.finding.includes("an end-to-end test took 60.1 seconds on a ceiling of 2"));
-  assert.ok(study.limit.includes("Both are overruns in time: the paper counts no tokens")
-    && study.limit.includes("A loop’s token budget is its own, shared with no other")
-    && study.limit.includes("figure 5 shows it read only before an attempt")
-    && study.limit.includes("lets the check after an attempt run past the ceiling"));
-  assert.ok(study.choices[0].why.includes("nothing measured it against that ceiling, and one ran for over 300 seconds "
-    + "on a ceiling of 120"));
+    ["One attempt · over 2.5 times its limit", [["Limit", 120], ["Ran for over", 300]]],
+    ["A test of the engine without its fix · 30 times its limit", [["Limit", 2], ["Ran for", 60.1]]]]);
+  assert.ok(study.measure.endsWith("· the limit was read only before an attempt"));
+  assert.ok(study.finding.includes("compared the limit with the clock in one place, before each attempt"));
+  assert.ok(study.finding.includes("had a limit of 120 seconds, and a single attempt took over 300")
+    && study.finding.includes("a test with a limit of 2 seconds took 60.1"));
+  assert.ok(study.limit.includes("both are about time, not tokens")
+    && study.limit.includes("the check after an attempt may run past the limit"));
+  assert.ok(study.choices[0].why.includes("one attempt ran for over 300 seconds with a limit of 120"));
   // The chart draws both sets in seconds on one scale, and the copied lesson prints them under each set's name.
   const drawn = chart(study);
   for (const [n, width] of [[120, 40], [300, 100], [2, 0.7], [60.1, 20]])
     assert.ok(drawn.includes(`width:${width}%`) && drawn.includes(`>${n} s<`), String(n));
-  // Each set's name says how far over its own ceiling the run went, which the bars on one scale do not show; the
+  // Each set's name says how far over its own limit the run went, which the bars on one scale do not show; the
   // attempt the default timeout ended at over 300 seconds draws a bar that points on, and 2 of 300 a bar that shows.
   for (const [name, [[, limit], [, ran]]] of study.groups)
-    assert.ok(name.endsWith(` ${Number((ran / limit).toPrecision(2))} times its ceiling`), name);
+    assert.ok(name.endsWith(` ${Number((ran / limit).toPrecision(2))} times its limit`), name);
   assert.equal((drawn.match(/is-floor/g) ?? []).length, 1);
   assert.ok(drawn.includes('<i class="is-floor" style="width:100%"></i>'));
   const css = read("book/learn/research.css");
@@ -1390,14 +1387,14 @@ test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the
   assert.match(css, /\.study-bar i\[style="width:0%"\] \{ min-width: 0; \}/);
   assert.ok(chart(studyFor("done-check")).includes('<i style="width:0%"></i>'));
   assert.match(lessonMarkdown(pages.find(page => page.id === "budget")), new RegExp(
-    String.raw`\n- One loop, a single attempt · over 2\.5 times its ceiling: Declared ceiling · 120 s`
-    + String.raw`\n- One loop, a single attempt · over 2\.5 times its ceiling: Ran for over · 300 s`
-    + String.raw`\n- A test with the repair undone · 30 times its ceiling: Declared ceiling · 2 s`
-    + String.raw`\n- A test with the repair undone · 30 times its ceiling: Ran for · 60\.1 s\n`));
+    String.raw`\n- One attempt · over 2\.5 times its limit: Limit · 120 s`
+    + String.raw`\n- One attempt · over 2\.5 times its limit: Ran for over · 300 s`
+    + String.raw`\n- A test of the engine without its fix · 30 times its limit: Limit · 2 s`
+    + String.raw`\n- A test of the engine without its fix · 30 times its limit: Ran for · 60\.1 s\n`));
   // The working choice rests on the ledger's rule: a request reserves its estimated input plus its output cap before it
-  // is sent, and is refused when that does not fit in what is neither spent nor held; a refusal stops the dispatch. The
-  // other choice is the same rule with what is held left out of both counts. Usage past a reservation is still recorded
-  // in full, and a request with no output cap reserves the guess the guide names.
+  // is sent, and is refused when that does not fit in what is neither spent nor reserved, held in the code; a refusal
+  // stops the dispatch. The other choice is the same rule with what is reserved left out of both counts. Usage past a
+  // reservation is still recorded in full, and a request with no output cap reserves the guess the guide names.
   const ledger = read("agent/ext/evaluation/budget.py");
   assert.ok(ledger.includes("receipt = self.reserve(input_tokens + output, label=label, model=body.get('model', ''))"));
   assert.ok(ledger.includes("'available': max(0, self.max_tokens - spent - held)")
@@ -1411,9 +1408,9 @@ test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the
   assert.ok(example.includes("TokenLedger(Path(directory) / 'tokens.db', 'one-job', 800)")
     && example.includes("on_attempt=ledger.observer(label, estimate=lambda body: 20)"));
   const works = study.choices.find(choice => choice.works);
-  assert.ok(works.why.includes("holds a request’s estimated input plus its output cap before it is sent")
-    && works.why.includes("does not fit in what is neither spent nor held"));
-  assert.ok(works.why.includes("the input is an estimate, so one can still cost more than it held"));
+  assert.ok(works.why.includes("reserves a request’s estimated input plus its output cap before it is sent")
+    && works.why.includes("does not fit in what is neither spent nor reserved"));
+  assert.ok(works.why.includes("the input is an estimate, so one can still cost more than it reserved"));
   const guide = read("docs/research-cases.md");
   assert.match(guide,
     /^## 31\. Does a limit hold while a request runs\?$[\s\S]*\n`child b blocked before dispatch: True`\. The/m);
@@ -1438,8 +1435,8 @@ test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the
   assert.match(printed, /\nledger: child b reserved 520, settled at 220\n/);
   assert.ok(study.question.includes("share 800 tokens") && study.question.includes("has spent 20")
     && study.question.includes("is running and may cost 520, and child b’s, as large"));
-  assert.ok(works.path.includes("20 spent, a holds 520") && works.path.includes("a used 80, b is sent"));
-  assert.ok(works.why.includes("child b is blocked before dispatch and its run fails; a then reports 80 tokens of its "
+  assert.ok(works.path.includes("20 spent, a reserves 520") && works.path.includes("a used 80, b is sent"));
+  assert.ok(works.why.includes("child b is refused, sends nothing and its run fails; a then reports 80 tokens of its "
     + "520, and a new attempt of b completes"));
 });
 

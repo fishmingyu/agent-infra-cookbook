@@ -1,11 +1,15 @@
 # Handoffs
 
-One conversation, several roles. The model passes the conversation to another
-role by calling `transfer_to_<name>`, and from the next request that role's
+One conversation, several agents. The model passes the conversation to another
+agent by calling `transfer_to_<name>`, and from the next request that agent's
 instructions and tools apply, over the same history.
 
+An agent here is a set of instructions and tools, which the code calls a `Role`.
+The agents take turns on one session, where a
+[subagent](phase5-subagents.md) has a session of its own.
+
 This is the decentralized handoff of OpenAI Swarm, the Agents SDK, LangGraph
-Swarm, AutoGen's `Swarm` and ADK's `transfer_to_agent`: one role answers at a
+Swarm, AutoGen's `Swarm` and ADK's `transfer_to_agent`: one agent answers at a
 time, and none of them is in charge. It is not the context layer's
 [source-bound handoff](reference/branches.md) between branches, nor the
 "handoff summary" a compaction writes.
@@ -25,8 +29,8 @@ you: Why was my hotel refund rejected?
   request 2  policy  4 messages  tools: read_policy, transfer_to_triage, transfer_to_writer
              calls read_policy
   request 3  policy  6 messages  tools: read_policy, transfer_to_triage, transfer_to_writer
-answer: It was rejected under the expense policy: hotel refunds need an itemized receipt, and a card statement is not one.
-active role: policy
+answer: It was rejected under the expense rules: hotel refunds need an itemized receipt, and a card statement is not one.
+active agent: policy
 you: Add it to the July report
   request 4  policy  8 messages  tools: read_policy, transfer_to_triage, transfer_to_writer
              calls transfer_to_writer
@@ -34,16 +38,16 @@ you: Add it to the July report
              calls add_to_draft
   request 6  writer  12 messages  tools: read_draft, add_to_draft, transfer_to_policy
 answer: Added it to the July report.
-active role: writer
-July report: It was rejected under the expense policy: hotel refunds need an itemized receipt, and a card statement is not one.
+active agent: writer
+July report: It was rejected under the expense rules: hotel refunds need an itemized receipt, and a card statement is not one.
 ```
 
-Scripted replies stand in for the model: each reads its role from the end of
-the system prompt, and answers from the tool results that really came back.
-The report assistant has three roles. `triage` hands the refund question to
-`policy`, which reads the policy and answers. The second request starts with
-`policy`, since the active role was stored in the session, and `policy` hands
-it to `writer`. The message count only grows: every role reads the whole
+Scripted replies stand in for the model: each finds the active agent at the end
+of the system prompt, and answers from the tool results that really came back.
+The report assistant has three agents. `triage` hands the refund question to
+`policy`, which reads the expense rules and answers. The second request starts
+with `policy`, since the session keeps which agent is active, and `policy` hands
+it to `writer`. The message count only grows: every agent reads the whole
 conversation, and `writer` copies `policy`'s answer from it.
 
 ## Set up handoffs
@@ -55,53 +59,55 @@ from agent.ext.agents.handoffs import Handoffs, Role
 # read_policy, read_draft and add_to_draft are Tools, as in examples/52_handoffs.py
 roles = {
     "triage": Role("Hand refund questions to policy and report changes to writer.", []),
-    "policy": Role("Answer from the expense policy.", [read_policy]),
+    "policy": Role("Answer from the expense rules.", [read_policy]),
     "writer": Role("Change the July report with the draft tools.", [read_draft, add_to_draft], to=("policy",)),
 }
 handoffs = Handoffs(roles, start="triage")
 agent = Agent(system_prompt="You help with expense reports.", tools=handoffs.tools(), extensions=[handoffs])
 ```
 
-A `Role` is a section of the system prompt, the tools it may use and the roles
-it may hand to; an empty `to` means every other role. `start` answers first.
-The agent's registry holds every role's tools, which `handoffs.tools()` lists
-once each. The agent runs `handoffs.extension()`, an
+A `Role` holds an agent's instructions, which join the system prompt, its tools
+and the agents it may hand to; an empty `to` means every other one. `start`
+answers first. One `Agent` object runs them all. Its registry holds the tools of
+every agent, which `handoffs.tools()` lists once each, and it runs
+`handoffs.extension()`, an
 [extension](reference/request-pipeline.md#extension-stages) that adds nothing
-to the loop. It plays four parts, each reading the active role from its state:
+to the loop. The extension plays four parts, each reading the active agent from
+its state:
 
 | Part | What it does |
 | --- | --- |
-| `prompt(view)` | appends the active role's prompt to the system prompt |
-| `tools(view)` | supplies one `transfer_to_<name>` for each role the active role may hand to |
-| `allowed_tools(view)` | leaves only the active role's tools and those transfer tools in the request; a call to any other tool, another role's or the agent's own, is answered as an unknown tool |
+| `prompt(view)` | appends the active agent's instructions to the system prompt |
+| `tools(view)` | supplies one `transfer_to_<name>` for each agent the active one may hand to |
+| `allowed_tools(view)` | leaves only the active agent's tools and those transfer tools in the request; a call to any other tool in the registry is answered as an unknown tool |
 | `request(action, value, state)` | turns a transfer into the new state, or refuses it |
 
-Only the transfer tools are the extension's own. A role's tools run as any
+Only the transfer tools are the extension's own. An agent's tools run as any
 tool in the registry does, and see the run's context as the caller passed it;
-none of them can change the active role.
+none of them can change which agent is active.
 
 ## What a handoff changes
 
-Compare requests 1 and 2 of the example. The base prompt is the same, the
-role section after it is `policy`'s instead of `triage`'s, and the tools are
+Compare requests 1 and 2 of the example. The app's own prompt is the same, the
+instructions after it are `policy`'s instead of `triage`'s, and the tools are
 `policy`'s. The messages are the same messages with two more at the end: the
 assistant's call to `transfer_to_policy` and its result,
 `{"from": "triage", "to": "policy"}`. Nothing is removed or rewritten, so
 `policy` sees the question and that `triage` passed it on.
 
 A handoff does not return. A subagent's answer goes back to its parent; here
-the new role answers the user, and keeps answering, until it transfers again.
+the new agent answers the user, and keeps answering, until it transfers again.
 
 ## When the change takes effect
 
-The active role lives in the extension's state, `{"active": "policy",
+The active agent lives in the extension's state, `{"active": "policy",
 "handoffs": 1, "user_requests": 1}`, and only a transfer tool changes it,
 through the extension's own action, `handoffs.transfer`. As with every
 [owned change](reference/request-pipeline.md#owned-changes-and-whole-batches),
 the new state is published with the complete tool batch, in the same session
 write, and the next request is the first to see it.
 
-So the rest of the transfer's batch still runs as the old role. In a response
+So the rest of the transfer's batch still runs as the old agent. In a response
 that calls `transfer_to_policy` and then `read_policy`, `read_policy` is an
 unknown tool: `triage` was asked, and `triage` does not have it.
 
@@ -109,7 +115,7 @@ unknown tool: `triage` was asked, and `triage` does not have it.
 
 A model that may call several tools at once can ask for two transfers in one
 response. The first counts. Each later one is refused, as the tool's error,
-with the name of the role that took over:
+with the name of the agent that took over:
 
 ```json
 {"error": {"type": "ValueError", "message": "writer took over earlier in this batch; only the first transfer counts"}}
@@ -122,10 +128,10 @@ the code.
 
 ## Stop a ping-pong
 
-Two roles that each think the other should answer can pass a request back and
+Two agents that each think the other should answer can pass a request back and
 forth until `max_turns` ends the run. `max_handoffs`, 8 by default, bounds the
 transfers made while answering one user request. One past it is refused, and
-the role that asked keeps the conversation:
+the agent that asked keeps the conversation:
 
 ```json
 {"error": {"type": "ValueError", "message": "this request has been handed on 8 times, the most allowed; answer it as policy"}}
@@ -138,19 +144,19 @@ resumed one, which adds no user message, keeps its count.
 ## What survives
 
 The state is stored with the batch, so whatever keeps the history keeps the
-active role:
+active agent:
 
 - A `JSONSession` saved and loaded, or a `SQLiteSession` reopened, starts its
-  next request with the role that was active.
+  next request with the agent that was active.
 - A `DurableSession` keeps the pending state with each saved tool result. When
   the batch with the transfer was saved but not published, `resume()` publishes
   it with its state, without running the transfer again. A transfer that
-  started but has no saved result is answered as interrupted, and the role
+  started but has no saved result is answered as interrupted, and the agent
   stays, unless the transfer tools are replay-safe; they have no effect outside
   the state, so pass `DurableSession(path, replay_safe=[f"transfer_to_{name}" for name in roles])`.
 - Compaction never removes state records. After a summary has replaced the
-  transfer call in what the model sees, the next request still has the role it
-  named, which a role derived from the transcript would have lost.
+  transfer call in what the model sees, the state still names the active agent,
+  which could no longer be read from the transcript.
 
 [test_handoffs.py](../tests/test_handoffs.py) checks each of these, and that a
 streamed run leaves the same history and state as a synchronous one.
@@ -159,33 +165,33 @@ streamed run leaves the same history and state as a synchronous one.
 
 The history stays and the prompt changes. A provider that caches prompt
 prefixes matches a request from its start up to the first difference. A handoff
-makes one at the role section, and changes the tools with it.
+makes one at the agent's instructions, and changes the tools with it.
 
 Where tool definitions come first in a request, as they do for the providers
 [Prompt Caching](phase6-context-engineering.md#keep-the-prefix-stable)
 describes, the first request after a handoff reads nothing from the cache.
-Where they do not, the base prompt before the role section still matches, and
+Where they do not, the app's prompt before the instructions still matches, and
 the rest is read again. Either way it happens once, on the first request after
 the handoff. Each handoff is also a model request of its own, which answers
 nothing.
 
 A long conversation that changes hands often pays for its history each time.
-Keep the roles few, put what they share in the base prompt, and hand off when
+Keep the agents few, put what they share in the app's prompt, and hand off when
 the work changes, not for every message.
 
 ## Handoffs or subagents
 
 | | Handoff | [Subagent](phase5-subagents.md) |
 | --- | --- | --- |
-| Who answers the user | the new role | the parent, after reading the child's result |
+| Who answers the user | the new agent | the parent, after reading the child's result |
 | What the other side reads | the whole conversation | only its task |
 | Does control come back | no, unless it transfers again | yes, as a tool result or a notice |
-| Parallel | no, one role at a time | yes, children run in threads |
-| Where it lives | the active role, in extension state stored with the batch | child records in the `Subagents` object, in memory |
-| Context cost | each handoff reads the history again after the role section | each child starts on a short history of its own |
+| Parallel | no, one agent at a time | yes, children run in threads |
+| Where it lives | the active agent, in extension state stored with the batch | child records in the `Subagents` object, in memory |
+| Context cost | each handoff reads the history again after the new instructions | each child starts on a short history of its own |
 
 Hand off when the conversation moves to work that needs other instructions and
-tools, and the new role should see everything said so far. Delegate when a
+tools, and the new agent should see everything said so far. Delegate when a
 bounded task can be written down and its result is all the parent needs.
 LangChain's comparison of the two on one multi-domain request counts "Subagents
 5 calls, ~9K tokens; Handoffs 7+ calls, ~14K+ tokens"
@@ -194,18 +200,18 @@ read 2026-11-25); that is one example, not a rule.
 
 ## Boundaries
 
-- A role reads the whole history. There is no input filter, summary or
-  separate history per role.
-- A role has no model of its own: routing sees the run's context and usage,
+- An agent reads the whole history. There is no input filter, summary or
+  separate history per agent.
+- An agent has no model of its own: routing sees the run's context and usage,
   not the extension's state.
-- A transfer carries no arguments, such as a reason; the role reads the
+- A transfer carries no arguments, such as a reason; the new agent reads the
   conversation instead.
-- A request offers only the active role's tools and its transfer tools. A tool
-  in the agent's registry that no role lists is never offered.
+- A request offers only the active agent's tools and its transfer tools. A tool
+  in the registry that no `Role` lists is never offered.
 - A tool another extension supplies, such as memory's `remember`, is offered
-  only to a role that lists it. Leave it out of the registry then, since its own
+  only to an agent that lists it. Leave it out of the registry then, since its own
   extension adds it already: a name in both raises `duplicate tool name`.
-- A session whose saved active role was removed from `roles` stops with
+- A session whose saved active agent was removed from `roles` stops with
   `ConfigError` before its next request; a state migration names a current one.
 
 ## Design notes
@@ -237,7 +243,7 @@ These projects were read on 2026-11-25 at the commits shown:
   and the runner picks the agent that replied last from the session's events.
 
 One tool per target, as the Agents SDK and LangGraph do, lets `allowed_tools`
-leave out a target a role may not reach, so the model never sees it.
+leave out a target an agent may not reach, so the model never sees it.
 
 Read [handoffs.py](../agent/ext/agents/handoffs.py) for the implementation,
 [the reference](reference/handoffs.md) for the exact contract and

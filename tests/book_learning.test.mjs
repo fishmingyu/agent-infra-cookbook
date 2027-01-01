@@ -16,6 +16,7 @@ import {
   unitPages,
 } from "../book/learn/learning-path.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
+import { hasTrace } from "../book/learn/lesson-resources.mjs";
 import { events as filmEvents, films } from "../book/learn/films.mjs";
 import { plain } from "../book/learn/text.mjs";
 
@@ -72,23 +73,28 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("discovery")).id, "mcp-loading");
   assert.equal(nextLesson(lessons, lesson("mcp-loading")).id, "program");
   assert.equal(nextLesson(lessons, lesson("async")).id, "subagents");
-  // Multi-Agent: its two core lessons, Subagents and Agent Swarm, then its deep dives.
-  assert.equal(nextLesson(lessons, lesson("subagents")).id, "swarm");
-  assert.equal(nextLesson(lessons, lesson("swarm")).id, "handoffs");
-  assert.equal(nextLesson(lessons, lesson("handoffs")).id, "coordination");
-  assert.equal(nextLesson(lessons, lesson("coordination")).id, "teams");
-  assert.equal(nextLesson(lessons, lesson("teams")).id, "remote-agents");
+  // Multi-Agent: four ways for one agent to reach another, each told apart by what passes between them, then the two
+  // arrangements made of them, a swarm and a team, and then what its deep dives add: how a finding travels between
+  // workers, one budget for all of them, and an agent in another process.
+  assert.equal(nextLesson(lessons, lesson("subagents")).id, "handoffs");
+  assert.equal(nextLesson(lessons, lesson("handoffs")).id, "agent-messages");
+  assert.equal(nextLesson(lessons, lesson("agent-messages")).id, "coordination");
+  assert.equal(nextLesson(lessons, lesson("coordination")).id, "swarm");
+  assert.equal(nextLesson(lessons, lesson("swarm")).id, "teams");
+  assert.equal(nextLesson(lessons, lesson("teams")).id, "architectures");
+  assert.equal(nextLesson(lessons, lesson("architectures")).id, "budget");
+  assert.equal(nextLesson(lessons, lesson("budget")).id, "remote-agents");
   assert.equal(nextLesson(lessons, lesson("remote-agents")).id, "planning");
   // Long-running work's deep dives follow Planning and end on Tracing, which needs Durable Execution; Coding Agents
-  // comes before Evaluation and Cost: its two core lessons, then its deep dives.
+  // comes before Evaluation: its two core lessons, then its deep dives.
   assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");
   assert.equal(nextLesson(lessons, lesson("approvals")).id, "steering");
   assert.equal(nextLesson(lessons, lesson("steering")).id, "always-on");
   assert.equal(nextLesson(lessons, lesson("always-on")).id, "tracing");
   assert.equal(nextLesson(lessons, lesson("tracing")).id, "workspace");
   assert.equal(lesson("tracing").group, "long-running");
-  // Verification stands between Evaluation and Cost, which grades a run from outside, and Orchestration.
-  assert.equal(nextLesson(lessons, lesson("budget")).id, "done-check");
+  // Verification stands between Evaluation, which grades a run from outside, and Orchestration.
+  assert.equal(nextLesson(lessons, lesson("final-state")).id, "done-check");
   assert.equal(nextLesson(lessons, lesson("done-check")).id, "harness");
   assert.equal(nextLesson(lessons, lesson("harness")).id, "workers");
   assert.equal(nextLesson(lessons, lesson("workers")).id, "integrate");
@@ -106,8 +112,15 @@ test("every lesson's page has a body: a panel of its own, its resources, a flow 
   const own = ["tools", "stream", "output"];
   for (const lesson of curriculum.lessons)
     assert.ok(own.includes(lesson.id) || lesson.resources || hasFlow(lesson.id) || lesson.id in films, lesson.id);
-  // A lesson with resources plays its film as the Run trace.
-  for (const lesson of curriculum.lessons.filter((item) => item.resources)) assert.ok(lesson.id in films, lesson.id);
+  // A lesson with resources plays its film as the Run trace. Sharing a Finding compares three designs of other
+  // makers, none of which this runtime has to play, so it alone has no film, and its page offers no Run trace.
+  for (const lesson of curriculum.lessons.filter((item) => item.resources)) {
+    assert.equal(lesson.id in films, lesson.id !== "architectures", lesson.id);
+    assert.equal(hasTrace(lesson), lesson.id in films, lesson.id);
+  }
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /\$\{hasTrace\(lesson\) \? html`<li>\s*<button type="button" class="more-trace"/);
+  assert.match(app, /\$\{hasTrace\(lesson\) \? html`<div class="lesson-run-trace"/);
 });
 
 test("progress counts every lesson by its number, and saved ids survive reordering", () => {
@@ -357,10 +370,11 @@ test("the hooks figure keeps the request on screen at Model Client, and shows wh
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["messages", "system", "tools", "loop", "stream", "retries", "output", "sessions", "compaction", "caching", "branches", "retrieval", "revisions",
      "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "injection", "isolation", "discovery", "mcp-loading", "async", "subagents", "swarm",
-     "coordination", "teams", "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "tracing",
+     "capabilities", "sandbox", "injection", "isolation", "discovery", "mcp-loading", "async", "subagents",
+     "handoffs", "agent-messages", "coordination", "swarm", "teams", "budget", "remote-agents",
+     "planning", "durable", "approvals", "steering", "always-on", "tracing",
      "workspace", "testloop",
-     "commands", "checkpoints", "layers", "eval", "trajectory", "resolved", "final-state", "budget", "done-check",
+     "commands", "checkpoints", "layers", "eval", "trajectory", "resolved", "final-state", "done-check",
      "harness", "workers", "integrate", "ask", "switch", "optimize", "experience", "evolve", "self-edit"]);
   const figure = flowMarkup("hooks");
   // Parts are named, and the hook names the three places the loop calls it as agent/loop.py's Hook names its
