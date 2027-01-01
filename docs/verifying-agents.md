@@ -250,7 +250,7 @@ Before trusting the word "verified", ask what was checked, by whom and on what:
 
 Six research cases put these questions to the examples:
 
-- On Plans & Verification,
+- On Checked Steps,
   [When does a step count as done?](research-cases.md#21-when-does-a-step-count-as-done)
 - On Permissions,
   [How often is a rule's refusal right?](research-cases.md#23-how-often-is-a-rules-refusal-right)
@@ -258,7 +258,7 @@ Six research cases put these questions to the examples:
   [When should a worker stop and ask?](research-cases.md#25-when-should-a-worker-stop-and-ask)
 - On Merge Queue,
   [Is a reviewer's approval enough to merge?](research-cases.md#26-is-a-reviewers-approval-enough-to-merge)
-- On Resolved,
+- On Grade a Code Fix,
   [What counts as a pass?](research-cases.md#27-what-counts-as-a-pass)
 - On Done Check,
   [Who should start the check?](research-cases.md#32-who-should-start-the-check)

@@ -475,55 +475,60 @@ def web_chat(api_url, page_url):
     return respond
 
 
-def async_tools_chat():
-    """Use real asynchronous results to schedule dependencies; wait for any result when nothing is ready."""
-    from agent.ext.scale.async_tools import NOTIFICATION
+class MovedClock:
+    """Seconds an example moves by hand: its slow reads take no time, and end in the same order on every run.
 
-    counter = 0
+    A read in the thread that made the clock, which is the loop's own, moves it by the seconds the read takes. A read
+    in a thread of its own sleeps until the clock reaches its end, and `next_end` moves the clock to the first of them.
+    """
+
+    def __init__(self):
+        self.now, self.ends = 0, []
+        self.owner, self.changed = threading.get_ident(), threading.Condition()
+
+    def sleep(self, seconds):
+        with self.changed:
+            end = self.now + seconds
+            if threading.get_ident() == self.owner:
+                self.now = end
+                return
+            self.ends.append(end)
+            self.changed.notify_all()
+            if not self.changed.wait_for(lambda: self.now >= end, 10):
+                raise RuntimeError("the clock never reached the end of a read")
+
+    def next_end(self, running):
+        """Once all `running` reads sleep, go on to the second the first of them ends."""
+        with self.changed:
+            if not self.changed.wait_for(lambda: len(self.ends) == running, 10):
+                raise RuntimeError("a read never started")
+            self.now = min(self.ends)
+            self.ends.remove(self.now)
+            self.changed.notify_all()
+
+
+def july_chat(clock, at_once):
+    """Call July's three reads, `at_once` a request, then add up what they returned.
+
+    While a read still runs in the background there is nothing to add up yet, so the model says what is in and calls
+    wait_tasks, and the clock goes on to the next read's end."""
+    from agent.ext.scale.async_tools import NOTIFICATION
+    reads = ["read_bank", "read_cash", "read_card"]
 
     def respond(messages, **kwargs):
-        nonlocal counter
-        counter += 1
-        submitted = {call["function"]["name"] for message in messages
-                     for call in message.get("tool_calls", [])}
-        completed = {}
-        for message in messages:
-            reports = []
-            if message["role"] == "user" and message.get("content", "").startswith(NOTIFICATION):
-                reports = [json.loads(message["content"][len(NOTIFICATION):])]
-            elif message["role"] == "tool":
-                reports = json.loads(message["content"]).get("completed", [])
-            for report in reports:
-                if report["status"] != "completed":
-                    raise RuntimeError(f"offline background task did not complete: {report}")
-                value = json.loads(report["content"])
-                if isinstance(value, dict) and "error" in value:
-                    raise RuntimeError(f"offline background tool failed: {value}")
-                completed[report["tool"]] = value
-
-        def call(name, **arguments):
-            return {"id": f"{name}-{counter}", "type": "function", "function": {
-                "name": name, "arguments": json.dumps(arguments),
-            }}
-
-        if "read_html" not in submitted:
-            calls = [call("read_html"), call("read_xls"), call("read_style")]
-        elif "read_xls" in completed and "fetch_contacts" not in submitted:
-            calls = [call("fetch_contacts", rows=completed["read_xls"])]
-        elif "read_html" in completed and "save_pdf" not in submitted:
-            calls = [call("save_pdf", html=completed["read_html"])]
-        elif {"save_pdf", "fetch_contacts", "read_style"} <= completed.keys() and "send" not in submitted:
-            calls = [call("send", pdf=completed["save_pdf"], contacts=completed["fetch_contacts"],
-                          style=completed["read_style"])]
-        elif "send" in completed:
-            calls = []
-        else:
-            calls = [call("wait_tasks", timeout=2)]
-        message = {"role": "assistant", "content": None, "tool_calls": calls} if calls else {
-            "role": "assistant", "content": completed["send"]["answer"],
-        }
-        return json.dumps({"model": "offline", "choices": [{"index": 0, "message": message,
-            "finish_reason": "tool_calls" if calls else "stop"}]})
+        called = {call["function"]["name"] for message in messages for call in message.get("tool_calls") or []}
+        found = [message["content"] for message in messages if message["role"] == "tool"]  # a result, or a task id
+        found += [json.loads(message["content"].removeprefix(NOTIFICATION))["content"] for message in messages
+                  if message["role"] == "user" and message["content"].startswith(NOTIFICATION)]
+        found = {int(text.split(" EUR ")[0]): text.split(" EUR ")[1] for text in found if " EUR " in text}
+        if left := [name for name in reads if name not in called]:
+            return scripted_reply(calls=[(name, {}) for name in left[:at_once]])
+        if running := len(reads) - len(found):
+            clock.next_end(running)
+            so_far = f"{sum(found)} EUR so far, {running} read{'s' if running > 1 else ''} to go." if found else None
+            return scripted_reply(so_far, [("wait_tasks", {})])
+        parts = ", ".join(f"{amount} {how}" for amount, how in sorted(found.items(), reverse=True))
+        return scripted_reply(f"July came to {sum(found)} EUR: {parts}.")
 
     return respond
 

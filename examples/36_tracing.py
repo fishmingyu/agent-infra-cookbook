@@ -1,15 +1,15 @@
-"""A reader started in a new process finds its parent in the trace journal, and its retried request is two spans
-side by side under it, offline. tests/test_tracing.py kills a worker mid-run, and the host marks the spans it
-left open interrupted.
+"""July's report lacks an amount, and its trace says why: one trace across two processes, offline.
 
-The new process remembers nothing of its caller, as a worker that starts again after a crash does. Two callers
-that wait on one piece of shared work are links to it, and it has no parent. All replies are authored by a local
-HTTP server.
+The assistant has the hotel's amount, and hands the train receipt to a reader, an agent in a process of its own. The
+Model API, here a local server, answers every request with HTTP 503: the reader's Model Client sends its request once
+more and gives up, so the report is written without the train. Each piece of this work is a span, saved in one file
+before the work starts, under the span that started it. The last lines open that file and print the trace as a tree.
+The assistant's own part is plain code here, and sends no request. tests/test_tracing.py kills a process in the middle
+of its work, and marks the spans that it left open.
 """
 
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
 from pathlib import Path
 import subprocess
 import sys
@@ -17,89 +17,69 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 
 from agent import Agent, Client
-from agent.ext.evaluation.budget import TokenLedger
-from agent.ext.scheduling.children import ChildDefinition, ChildJournal
-from agent.ext.recovery.requests import RequestJournal
-from agent.ext.long_running.tracing import TraceHook, TraceJournal
-from examples._offline import request_evidence_replies
+from agent.ext.long_running.tracing import TraceContext, TraceJournal
 
 
-def configuration(path, endpoint):
-    trace = TraceJournal(path / 'traces.sqlite', scope='workflow')
-    evidence = RequestJournal(path / 'requests.sqlite')
-    ledger = TokenLedger(path / 'tokens.sqlite', 'job', 500)
-    observe = trace.observer('model.attempt', admit=evidence.observer('worker', protocol='chat-completions',
-        target='local fixture', policy_version='v1',
-        admit=ledger.observer('worker', estimate=lambda body: 20, reserve_output=80)))
-    agent = Agent(client=Client(base_url=endpoint, api_key='offline', max_retries=1, on_attempt=observe),
-                  hooks=[TraceHook()], compact_at=None)
-    children = ChildJournal(path / 'children.sqlite', [ChildDefinition('reader', 'Read', agent,
-        replay_safe=True)], parent='supervisor')
-    return trace, children, evidence, ledger
+class ModelAPI(BaseHTTPRequestHandler):
+    """Out of service: it answers every request with HTTP 503."""
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers['Content-Length']))
+        self.send_error(503)
+
+    def log_message(self, *args):
+        pass
 
 
-def main():
-    replies, received = request_evidence_replies(), []
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-        def do_POST(self):
-            received.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
-            status, text = replies[len(received) - 1]
-            data = text.encode()
-            self.send_response(status)
-            self.send_header('Content-Type', 'application/json')
-            self.send_header('Content-Length', str(len(data)))
-            self.send_header('Retry-After', '0')
-            self.end_headers()
-            self.wfile.write(data)
-    http = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-    thread = Thread(target=http.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
-    thread.start()
+def trace_file(folder: str) -> TraceJournal:
+    """The file in which both processes save their spans."""
+    return TraceJournal(Path(folder, 'trace.sqlite'), scope='reports')
+
+
+def assistant(folder: str, endpoint: str) -> str:
+    """Process A: hands the train receipt to a reader, with two ids: the trace's and its own span's."""
+    command = [sys.executable, '-m', 'examples.36_tracing', '--reader', folder, endpoint]
+    with trace_file(folder).span('assistant') as span:
+        ids = span.context.carrier()
+        child = subprocess.run(
+            [*command, 'Train, July 12: 275 EUR', ids], capture_output=True, text=True, timeout=30)
+        return f"hotel 310 EUR, train {child.stdout.strip() or 'missing'}"
+
+
+def reader(folder: str, endpoint: str, receipt: str, ids: str) -> None:
+    """Process B: saves its span under the assistant's, and the span of each request under its own."""
+    trace = trace_file(folder)
+    client = Client(base_url=endpoint, api_key='offline', max_retries=1, on_attempt=trace.observer('request'))
+    with trace.span('reader', parent=TraceContext.parse(ids)):
+        print(Agent(client=client, compact_at=None).run(f'Which amount is on this receipt? {receipt}').content)
+
+
+def print_tree(spans: list[dict], parent: str | None = None, depth: int = 0) -> None:
+    """Print each span under the one that started it: its name, its state, and the HTTP status it ended with."""
+    for span in spans:
+        if span['parent'] == parent:
+            status = (span['terminal'] or {}).get('http_status')
+            print(f"{'  ' * depth}{span['name']}: {span['state']}{f', HTTP {status}' if status else ''}")
+            print_tree(spans, span['id'], depth + 1)
+
+
+def main() -> None:
+    server = ThreadingHTTPServer(('127.0.0.1', 0), ModelAPI)
+    Thread(target=server.serve_forever, kwargs={'poll_interval': .01}, daemon=True).start()
     try:
-        with TemporaryDirectory() as directory:
-            path = Path(directory)
-            endpoint = f'http://127.0.0.1:{http.server_port}'
-            trace, children, evidence, ledger = configuration(path, endpoint)
-            # The parent saves the reader's parent in the trace journal before the child journal admits the work, and
-            # its own span ends before any worker starts.
-            with trace.span('parent.run') as caller:
-                trace.admit_child(children, 'accepted-work', 'reader', 'Read one record')
-            with trace.span('other.run') as other:
-                pass
-            with trace.span('shared.work', parent=None, links=[caller.context, other.context]) as shared:
-                pass
-            subprocess.run([sys.executable, '-m', 'examples.36_tracing', '--worker', directory, endpoint],
-                           check=True, capture_output=True, text=True, timeout=15)
-            reopened = TraceJournal(trace.path, scope='workflow')
-            activation = next(s for s in reopened.spans() if s['name'] == 'child.activation')
-            attempts = [s for s in reopened.spans() if s['name'] == 'model.attempt']
-            print('restored caller:', activation['parent'] == caller.context.span_id)
-            print('physical attempts:', len(attempts))
-            print('retry siblings:', all(a['parent'] == activation['id'] for a in attempts))
-            ids = {next(e['attributes']['request_id'] for e in reopened.events(a['id'])
-                        if e['kind'] == 'admitted') for a in attempts}
-            print('request receipts linked:', ids == {a['id'] for a in evidence.attempts()})
-            record = reopened.get(shared.context.span_id)
-            print('shared work parents: 0; links:', len(record['links']))
-            print('known usage:', ledger.snapshot()['spent'])
-            print('passive reopen adds requests:', len(received) - len(attempts))
-            names = {span['id']: span['name'] for span in reopened.spans()}
-            for span in reopened.spans(caller.context.trace_id):
-                print(f"span {span['name']}: under {names.get(span['parent'], '-')}, {span['state']}")
+        with TemporaryDirectory() as folder:
+            print("July's report:", assistant(folder, f'http://127.0.0.1:{server.server_port}'))
+            print_tree(trace_file(folder).spans())
     finally:
-        http.shutdown()
-        http.server_close()
-        thread.join(5)
+        server.shutdown()
+        server.server_close()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--worker', nargs=2, metavar=('DIRECTORY', 'LOCAL_ENDPOINT'))
+    parser.add_argument('--reader', nargs=4, metavar=('FOLDER', 'ENDPOINT', 'RECEIPT', 'IDS'), help='run as Process B')
     args = parser.parse_args()
-    if args.worker:
-        trace, children, _, _ = configuration(Path(args.worker[0]), args.worker[1])
-        [child] = children.children()
-        assert trace.activate_child(children, child['id'])['status'] == 'completed'
+    if args.reader:
+        reader(*args.reader)
     else:
         main()

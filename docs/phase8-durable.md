@@ -1,8 +1,10 @@
 # Durable execution
 
-A worker can die after changing the world and before saving its result. Recover
-from the knowledge actually committed, keeping the original tool intent separate
-from complete conversation history.
+A process can die in the middle of a call: after the tool has changed the world
+and before its result is saved. A [session](phase4-context.md) saves a batch
+once it is whole, so it then holds nothing of the call. The run journal saves
+the call before it runs, so the next process can tell that it may already have
+run.
 
 ## Run it
 
@@ -12,10 +14,11 @@ After the [setup](../README.md#quickstart):
 uv run python -m examples.16_durable
 ```
 
-This offline example starts subprocesses, exits a worker with `os._exit(17)`
-after its external effect, and starts a new process over the same SQLite files.
-A separate toy backend stores an order under a stable idempotency key. No network
-message or real order is sent.
+This offline example records order 41, which pays for Ada's July trip. Its
+first process dies with `os._exit(17)` right after the order is written, and a
+new process opens the run's file again. The order system is a toy: a SQLite file
+of its own that keeps each order under its operation ID. The example's code and
+answers call it the backend. No network message or real order is sent.
 
 ```text
 unsafe recovery: Interrupted; inspect the backend. effects=1; attempts=1
@@ -23,8 +26,8 @@ safe recovery: Recorded order #41. effects=1; attempts=2
 duplicate submission: inputs=1; no new execution
 ```
 
-The lesson follows **one interrupted write** across the worker, the run journal and the order system.
-Its recovery table also covers a call that never started and a result that was already saved.
+The lesson follows **one interrupted write** across two processes, the Session, the run journal and the order
+system. Its recovery table also covers a call that never started and a result that was already saved.
 
 ## The reference: Pi Durable
 
@@ -97,14 +100,14 @@ remaining calls under the ordinary loop contract.
 | Stored knowledge | Action |
 | --- | --- |
 | A checked result exists | Reuse it without calling the handler or repeating its filter |
-| No attempt was admitted | Run the first attempt with current guards and approval |
-| An attempt has no result, and replay is safe | Repeat the original call within the attempt budget |
-| An attempt has no result, and replay is unsafe | Return `Interrupted`, explaining that the effect is unknown |
-| Attempt budget exhausted | Return `RestartLimit`; inspect the backend before deciding |
+| No attempt was saved | Run the first attempt with current guards and approval |
+| An attempt has no result, and its tool is marked safe to repeat (`replay_safe`) | Repeat the original call within the attempt budget |
+| An attempt has no result, and its tool is not marked safe | Return `Interrupted`, explaining that the effect is unknown |
+| Attempt budget exhausted | Return `RestartLimit`; look in the order system before deciding |
 
-Safety must have been declared both when the intent was admitted and now:
-adding consent after an unsafe interruption does not authorize a replay, and
-removing consent revokes it. `max_attempts=3` bounds the attempts admitted,
+The tool must have been marked both when the call was saved and now: marking it
+after a crash does not let that call run again, and taking the mark away stops
+one that could. `max_attempts=3` bounds the attempts admitted,
 including ones cut off by a process's death or stopped at policy checks.
 
 A resumed batch prepares its dispatch afresh through `before_request`, keeps
@@ -113,11 +116,11 @@ offered definition changed. New attempts then use the current `before_tool`
 guards, approval and run context. This preparation is not itself a model
 request.
 
-In delivery terms, a tool not declared replay-safe runs **at most once**: after a
+In delivery terms, a tool not marked safe to repeat runs **at most once**: after a
 crash its effect happened once or not at all, and the model is told it is
-unknown. A replay-safe tool runs **at least once**, within `max_attempts`: it may
-run twice, so repeating it must be harmless. Exactly once is the backend's to
-give, with an operation id it records together with the effect.
+unknown. A tool marked safe runs **at least once**, within `max_attempts`: it may
+run twice, so repeating it must be harmless. Exactly once is the order system's
+to give, with an operation ID it records together with the order.
 
 This is not [Temporal](https://docs.temporal.io/workflow-execution)-style replay.
 Temporal starts a workflow's code again from the beginning and replays it against
@@ -125,7 +128,7 @@ its event history, reusing each recorded activity result; that is why workflow
 code must be deterministic, and why a model call belongs in an activity. Here no
 code is re-run: the conversation and the tool journal are the saved state, and a
 restart continues the loop from them. Temporal retries activities by default, so
-they, like replay-safe tools here, run at least once.
+they, like the tools marked safe to repeat here, run at least once.
 
 Codex does a third thing when its background server is shut down and started
 again, for an update, say. Version 0.180.0
@@ -155,10 +158,12 @@ partial streams are not durable tasks here.
 
 ## Three different identities
 
-- `request_id` deduplicates the input's **admission**.
+- `request_id`, the ID the app gives a message, deduplicates the input's
+  **admission**: the example submits the same message twice, and it runs once.
 - Batch id plus call id locate the same **journal task**, even if another response
   reuses a provider call id.
-- A backend-enforced `operation_id` can deduplicate the **external effect**.
+- An `operation_id` that the order system enforces can deduplicate the
+  **external effect**.
 
 A local intent, memo or checkpoint does not make a remote operation atomic. A
 crash before the effect can leave the same journal state as a crash after it.

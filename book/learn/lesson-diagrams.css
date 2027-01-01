@@ -393,8 +393,6 @@
 
 .lesson-diagram .flow-timeline { border-top: 1px solid var(--line); }
 .lesson-run-trace { margin-top: 24px; }
-.lesson-run-trace [data-player="eval"] .player-panel { gap: 9px; }
-.lesson-run-trace [data-player="eval"] .player-code pre { padding-block: 3px; }
 
 @media (max-width: 760px) {
   .lesson-diagram { --scene-padding: 16px; }

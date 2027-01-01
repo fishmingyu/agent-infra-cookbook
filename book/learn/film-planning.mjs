@@ -11,7 +11,7 @@ const CODE = [
   "  raise ValueError('dependencies are not verified')",
   "execution = registry.perform(call)",
   "ok = usable and verify(step, message) is True",
-  "for i in {id} | descendants(id): reset(i)",
+  "# revise_step(id) → reset id and all that need it",
 ];
 
 const STEPS = [
@@ -31,7 +31,7 @@ const LOOK = {
 function planningFilm({ verify = "check" } = {}) {
   const checked = verify === "check";
   const states = { a: "pending", b: "pending", compare: "pending" };
-  let revisions = 0;
+  let changes = 0;
   const steps = [];
   const history = [];
   const eligible = (id) => states[id] === "pending" && STEPS.find((s) => s.id === id).needs.every((n) => states[n] === "verified");
@@ -40,7 +40,7 @@ function planningFilm({ verify = "check" } = {}) {
     return {
       value: `${verified} / ${STEPS.length}`,
       label: "steps verified",
-      detail: `revisions ${revisions} / 3 · ${plural(history.length, "attempt")} recorded`,
+      detail: `changes ${changes} / 3 · ${plural(history.length, "attempt")} recorded`,
     };
   });
   f.bars.steps = steps;
@@ -59,18 +59,18 @@ function planningFilm({ verify = "check" } = {}) {
     states[id] = status;
     paint();
   };
-  const record = (id) => history.push(f.segment(LOOK[states[id]].actor, `${id} r${revisions} ${states[id]}`, 1));
+  const record = (id) => history.push(f.segment(LOOK[states[id]].actor, `${id} ${states[id]}`, 1));
 
   paint();
-  f.phase("A plan, checked first", "The DAG is checked before any effect. Only steps whose prerequisites are verified are eligible to run.");
+  f.phase("A plan, checked first", "The plan is checked before any step runs. A step is eligible once every step it needs is verified.");
   f.event("you", "Compare July to September spend in sources A and B.", "The application turns this into a fixed plan: read A, read B, then compare them.", {
     seen: true,
   });
-  f.event("runtime", "Plan([a, b, compare ← a, b]) · no cycle", "Unknown tools, unknown dependencies and cycles raise ValueError here, before any step can run.", {
+  f.event("runtime", "Plan([a, b, compare ← a, b]) · no cycle", "An unknown tool, an unknown step or a cycle raises ValueError here, before any step can run.", {
     tag: "plan",
     line: 0,
   });
-  f.event("runtime", "plan.tools() → plan_status, run_step, revise_step", "The model drives the plan through these. Only a and b are eligible: compare needs both verified.", {
+  f.event("runtime", "plan.tools() → plan_status, run_step, revise_step", "plan_status lists the steps for the model. Only a and b are eligible: compare needs both verified.", {
     tag: "plan",
     line: 1,
   });
@@ -83,7 +83,7 @@ function planningFilm({ verify = "check" } = {}) {
   );
   f.event("model", 'run_step(id="a")', "The model asks the plan to run step a. The plan, not the model, decides whether it may.", { line: 2 });
   set("a", "running");
-  f.event("tool", 'fetch(source="A") → through 2026-08-31', "The handler returned normally, so failed is False. The export stops in August; Q3 ends in September.", {
+  f.event("tool", 'fetch(source="A") → through 2026-08-31', "The handler returned normally, so failed is False. The export stops in August, and September is missing.", {
     ...call("fetch"),
     tag: "fetch",
     line: 5,
@@ -94,7 +94,7 @@ function planningFilm({ verify = "check" } = {}) {
     checked ? "error" : "runtime",
     checked ? "is_fresh(a) → False · a failed" : "verify(a) → True · a verified",
     checked
-      ? "verify must return exactly True. A is a month old, so the step fails and its successors stay blocked."
+      ? "verify must return exactly True. A is a month short, so the step fails, and compare, which needs it, stays blocked."
       : "lambda *_: True never reads the result. The stale export now counts as verified evidence.",
     { tag: "verify", line: 6 },
   );
@@ -110,7 +110,7 @@ function planningFilm({ verify = "check" } = {}) {
 
   if (!checked) {
     f.phase("Stale evidence released", "compare runs on a stale input and is verified too. The plan reports success for a wrong comparison.");
-    f.event("model", 'run_step(id="compare")', "Both prerequisites read as verified, so compare is eligible.", { line: 3 });
+    f.event("model", 'run_step(id="compare")', "Both steps it needs read as verified, so compare is eligible.", { line: 3 });
     set("compare", "running");
     f.event("tool", 'compare(ids=["a", "b"]) → totals 12,100 and 18,240', "The comparison is computed faithfully from a stale input, so it is wrong.", {
       ...call("compare"),
@@ -120,7 +120,7 @@ function planningFilm({ verify = "check" } = {}) {
     set("compare", "verified");
     record("compare");
     f.event("runtime", "verify(compare) → True · compare verified", "The same lambda accepts the comparison.", { tag: "verify", line: 6 });
-    f.event("model", "Source A shows 34% less Q3 spend than B.", "A confident answer built on August data. Nothing in the run marks it as suspect.", {
+    f.event("model", "Source A shows 34% less spend than B.", "A confident answer built on August data. Nothing in the run marks it as suspect.", {
       seen: true,
     });
     f.event("session", "plan.history · 3 verified, 0 failed", "The record says every step was checked. Only an independent verifier could have caught A.", {
@@ -129,21 +129,21 @@ function planningFilm({ verify = "check" } = {}) {
     return { id: "planning", code: CODE, phases: f.phases };
   }
 
-  f.phase("The join stays closed", "A failed prerequisite keeps its dependent from running at all. The refusal comes before the tool is called.");
+  f.phase("The comparison is refused", "While a step it needs has not passed, compare does not run at all. The refusal comes before the tool is called.");
   f.event("model", 'run_step(id="compare")', "The model tries the comparison anyway.", { line: 2 });
   f.event("error", "ValueError: dependencies are not verified", "execute() refuses before calling the tool. The model receives the error as the tool result.", {
     line: 4,
   });
   f.event("tool", 'compare(ids=["a", "b"]) · never runs', "No effect, and no comparison built on stale data.", { ...call("compare", { skipped: true }), tag: "compare", line: 4 });
 
-  f.phase("Revise only the subgraph", "A revision resets the step and its descendants. Independent verified work, here b, is kept.");
+  f.phase("Change the step that failed", "Changing a step resets it and every step that needs it. Verified work that does not need it, here b, is kept.");
   f.event("model", 'revise_step(id="a", arguments={…})', 'New arguments replace the old ones: {"source": "A", "refresh": true}, asking for a fresh export.', {
     line: 7,
   });
-  revisions = 1;
+  changes = 1;
   set("a", "pending");
   set("compare", "pending");
-  f.event("runtime", "invalidated [a, compare] · b stays verified", "revise() resets a and every step that depends on it. b does not, so its result stands.", {
+  f.event("runtime", "invalidated [a, compare] · b stays verified", "The plan resets a and every step that needs it. b does not need a, so its result stands.", {
     tag: "plan",
     line: 7,
   });
@@ -152,9 +152,9 @@ function planningFilm({ verify = "check" } = {}) {
   f.event("tool", 'fetch(source="A", refresh=True) → through 2026-09-30', "The refreshed export covers the whole quarter.", { ...call("fetch"), tag: "fetch", line: 5 });
   set("a", "verified");
   record("a");
-  f.event("runtime", "is_fresh(a) → True · a verified", "Revision 1 passes. Both prerequisites of compare are now verified.", { tag: "verify", line: 6 });
+  f.event("runtime", "is_fresh(a) → True · a verified", "The fresh export passes. Both steps that compare needs are now verified.", { tag: "verify", line: 6 });
 
-  f.phase("Verified inputs release it", "compare runs only on evidence that passed an independent check, so its answer can be trusted.");
+  f.phase("Verified reads release it", "compare runs only on reads that passed the app’s check, so its answer can be trusted.");
   f.event("model", 'run_step(id="compare")', "Now eligible: every step it needs is verified.", { line: 3 });
   set("compare", "running");
   f.event("tool", 'compare(ids=["a", "b"]) → totals 18,240 and 18,240', "Both sources cover the same quarter and agree.", { ...call("compare"), tag: "compare", line: 5 });

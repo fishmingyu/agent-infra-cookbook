@@ -1,9 +1,10 @@
 """Skills from experience, offline: a skill is drafted only from a run the folder shows was done, and admitted only
 when no held-out task does worse with it and a person approves.
 
-Three July report trials are graded on the reports folder. The June one answers "Saved." to a folder that refused
-the write, so nothing is drafted from it. Of the two drafts, monthly-report helps the August report and is approved;
-meals-total names July's file and month, makes the August meals total fail and is refused before anyone is asked.
+Three practice trials are graded on the reports folder, and each that passed goes through the whole loop, draft and
+admission, before the next is read. monthly-report, from the July report, helps the August report and is approved. The
+June trial answers "Saved." to a folder that refused the write, so nothing is drafted from it. meals-total names July's
+file and month, makes the August meals total fail and is refused before anyone is asked.
 A scripted model writes the drafts and follows the skills; the replays and the folder checks are real.
 """
 
@@ -86,7 +87,6 @@ def main():
         staging, root = Path(folder) / "staging", Path(folder) / "skills"
         report = run_eval(build([]), TRAINING, fixture=report_skill_fixture, prepare=prepare, observe=observe,
                           grade=grade)
-        drafts = []
         for summary in report.tasks:
             trial = summary.trials[0]
             skill = draft_skill(trial, staging, grade=grade, model="offline",
@@ -94,8 +94,8 @@ def main():
             checks = f"answer {trial.answer!r}; " + (", ".join(trial.failed_checks) or "the report is in the folder")
             print(f"{trial.task}: {trial.outcome}: {checks}")
             print(f"  drafted {skill.name}" if skill else "  not drafted")
-            drafts += [skill] if skill else []
-        for skill in drafts:
+            if skill is None:
+                continue
             print(f"admit {skill.name}?")
             admission = admit(skill, root, build, HELD_OUT, approve=reviewer, fixture=report_skill_fixture,
                               prepare=prepare, observe=observe, grade=grade)

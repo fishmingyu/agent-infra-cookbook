@@ -194,7 +194,7 @@ test("Agent Teams' trace plays examples/53_agent_team.py: the refusal, statuses,
   assert.ok(after(out, "lead: ").startsWith(opens) && after(out, "lead: ").endsWith(closes), film.at(-1).label);
 });
 
-test("Plans & Verification's trace plays examples/18_planning.py: reads, refusal, revision, history and answer", skip, () => {
+test("Checked Steps' trace plays examples/18_planning.py: reads, refusal, changed step, history and answer", skip, () => {
   const out = run("18_planning");
   const film = events("planning").events;
   assert.ok(source("18_planning").includes(`"${film[0].label}"`), film[0].label);
@@ -208,10 +208,80 @@ test("Plans & Verification's trace plays examples/18_planning.py: reads, refusal
   const compared = film.findLast(event => event.label.startsWith("compare(ids=")).label.split(" → ")[1];
   assert.ok(after(out, "run_step compare: verified, ") === compared, compared);
   // plan.history, as the film's second bar ends, is the example's verification history.
-  const history = film.at(-1).bars.history.map(segment => segment.label.replace(/ r\d+ /, " "));
+  const history = film.at(-1).bars.history.map(segment => segment.label);
   assert.deepEqual(history, after(out, "verification history: ").split(", "));
-  assert.match(film.at(-1).counter.detail, new RegExp(`^revisions ${after(out, "revisions: ")} / 3`));
+  assert.match(film.at(-1).counter.detail, new RegExp(`^changes ${after(out, "revisions: ")} / 3`));
   assert.equal(film.at(-1).label, after(out, "answer: "));
+});
+
+// The run Plan Mode's trace plays when it starts in build mode: the example's rule, its tools and its module, and a
+// model that edits both functions.
+const CARELESS = `import contextlib, io, json, runpy, tempfile
+from pathlib import Path
+from agent import Agent, ScriptedClient, file_tools
+from examples._offline import sequence_chat
+with contextlib.redirect_stdout(io.StringIO()):
+    example = runpy.run_module("examples.72_plan_mode")
+path = {"path": "report_export.py"}
+steps = [[("read_file", path)], [("edit_file", example["FIX"]),
+         ("edit_file", {**path, "old_text": "return expenses[1:]", "new_text": "return expenses"})], "Done."]
+with tempfile.TemporaryDirectory() as directory:
+    workspace = Path(directory).resolve()
+    (workspace / "report_export.py").write_text(example["EXPORT"])
+    tools = file_tools(workspace, writable=True)
+    agent = Agent(model="offline", tools=tools, hooks=[example["plan_mode"](tools)],
+                  client=ScriptedClient(sequence_chat(steps)), compact_at=None)
+    run = agent.run("Plan the fix.", context={"mode": "build", "workspace": workspace})
+    print(json.dumps({"results": [m["content"] for m in run.messages if m["role"] == "tool"],
+                      "files": [p.name for p in workspace.iterdir()],
+                      "module": (workspace / "report_export.py").read_text()}))`;
+
+test("Plan Mode's trace plays examples/72_plan_mode.py: each call, its verdict, the plan and both answers", skip, () => {
+  const out = run("72_plan_mode");
+  const code = source("72_plan_mode");
+  const film = events("plan-mode").events;
+  // Each run opens with the example's task, and the app starts the two in the modes the example gives them.
+  const tasks = [...code.matchAll(/\("(plan|build)", "(.+)"\)/g)].map(([, mode, task]) => [mode, task]);
+  assert.equal(tasks.length, 2);
+  for (const [mode, task] of tasks) {
+    const at = film.findIndex(event => event.actor === "you" && event.label === task);
+    assert.ok(at >= 0 && film[at + 1].label === `agent.run(task, context={"mode": "${mode}", …})`, task);
+  }
+  // The calls the model makes, in the example's order, and after each what the rule said of it: the tool ran, or the
+  // refusal in the runtime's words.
+  const ruled = lines(out).map(line => line.match(/^(plan|build) +(\w+_file) (\S+): (.+)$/)).filter(Boolean);
+  const calls = film.flatMap((event, n) => event.label.startsWith("tool_calls · ") ? [n] : []);
+  assert.equal(calls.length, ruled.length);
+  ruled.forEach(([, mode, tool, path, verdict], n) => {
+    const [asked, answered] = [film[calls[n]], film[calls[n] + 1]];
+    assert.ok(asked.label.startsWith(`tool_calls · ${tool}("${path}"`), asked.label);
+    assert.equal(asked.counter.value, `${mode} mode`);
+    assert.deepEqual([answered.kind, answered.tool, answered.status],
+      ["call", tool, verdict === "allowed" ? "completed" : "error"], asked.label);
+    if (verdict !== "allowed") assert.equal(answered.label.toLowerCase(), verdict);
+  });
+  assert.equal(film.at(-1).counter.detail, `calls allowed ${ruled.filter(([, , , , said]) => said === "allowed").length
+    } · refused ${ruled.filter(([, , , , said]) => said !== "allowed").length}`);
+  // plan.md's two lines stand from the write on, and only total() has changed at the end.
+  const wrote = film.findIndex(event => event.label.startsWith("write_file → "));
+  assert.ok(film.every((event, n) => event.bars.plan.length === (n < wrote ? 0 : 2)));
+  assert.match(out, /^ {2}1\. total\(\) .*sum every expense\.\n {2}2\. Leave reminders\(\) as it is/m);
+  assert.deepEqual(film.at(-1).bars.code.map(segment => segment.label), ["total() changed", "reminders()"]);
+  // The person approves between the two runs, and both answers are the example's.
+  const approved = film.findIndex(event => event.kind === "approval");
+  assert.ok(approved > wrote && film[approved + 1].label === tasks[1][1]);
+  assert.deepEqual(film.filter(event => event.actor === "model" && !event.label.startsWith("tool_calls")).map(event =>
+    event.label), lines(out).filter(line => /^(plan|build) +answer: /.test(line)).map(line => line.split("answer: ")[1]));
+  // Started in build mode, the same rule lets both edits through: reminders() changes too, and nobody wrote a plan.
+  const { results, files, module } = JSON.parse(execFileSync(process.env.PYTHON ?? "python3", ["-c", CARELESS],
+    { cwd: root, encoding: "utf8", timeout: 60000 }));
+  const careless = events("plan-mode", { first: "build" }).events;
+  assert.deepEqual(careless.filter(event => event.label.startsWith("edit_file → ")).map(event =>
+    `Edited report_export.py: ${event.label.slice(12)}.`), results.slice(1));
+  assert.deepEqual(files, ["report_export.py"]);
+  assert.match(module, /expense in expenses\)\n[\s\S]*\n {4}return expenses\n$/);
+  assert.deepEqual(careless.at(-1).bars.code.map(segment => segment.label), ["total() changed", "reminders() changed"]);
+  assert.deepEqual(careless.at(-1).bars.plan, []);
 });
 
 test("Durable Execution's trace plays examples/16_durable.py: one order, then one or two attempts", skip, () => {
@@ -250,7 +320,7 @@ test("Durable Approvals' trace plays examples/21_approvals.py: two orders, Kim's
   assert.ok(out.indexOf(paused[0], out.indexOf("orders recorded:")) < out.indexOf("approved: "));
   const again = film.findIndex(event => event.label === "raise Paused · attempts still 0");
   const resolved = film.findIndex(event => event.label.startsWith("resolve(a1, approved=True"));
-  assert.ok(again > film.findIndex(event => event.label === "worker process exits") && again < resolved);
+  assert.ok(again > film.findIndex(event => event.label === "Process A exits") && again < resolved);
   assert.ok(film.slice(resolved).some(event => event.label === "resume · recovery finishes batch b1"));
   // Kim approves it; it runs once, and the second order waits for a decision of its own.
   const actor = film[resolved].label.match(/actor="(\w+)"/)[1];
@@ -269,27 +339,32 @@ test("Steering's trace plays examples/38_interactive_inputs.py: the inputs, the 
   const film = events("steering").events;
   const asked = film.filter(event => /^request #\d+ · /.test(event.label)).map(event => event.label.replace(/^request #\d+ · /, ""));
   assert.deepEqual(asked, after(out, "request order: ").split(" -> "));
+  // The trace starts at request 1: the example's stop before it, and the first input it saved, are its chapter's.
   const inputs = film.filter(event => event.label.startsWith("enqueue(")).map(event => event.label.match(/^enqueue\("(\w+)"/)[1]);
-  assert.deepEqual(inputs, after(out, "input receipts: ").split(", "));
-  assert.ok(film.some(event => event.label.includes("0 requests")));
+  assert.deepEqual(["root", ...inputs], after(out, "input receipts: ").split(", "));
   assert.equal(after(out, "requests before reopen: "), "0");
+  assert.match(film[0].label, /^request #1 · /);
   assert.equal(film.findLast(event => event.actor === "model").label, after(out, "answer: "));
-  assert.ok(film.at(-1).label.endsWith(`→ ${after(out, "idle activation: ")}`));
+  // No input waits at the end, so a run started again finds nothing to do.
+  assert.ok(film.at(-1).label.endsWith("nothing waits · run ends"));
+  assert.equal(after(out, "idle activation: "), "None");
 });
 
-test("Always-On Agents' trace plays examples/57_always_on.py: each turn, what woke it, its answer and the webhook", skip, () => {
+test("Always-On Agents' trace plays examples/57_always_on.py: each run, what woke it, its answer and the webhook", skip, () => {
   const out = run("57_always_on");
   const film = events("always-on").events;
-  const turns = film.filter(event => / step\(\) → turn \d+ · woken by /.test(event.label)).map(event => {
-    const [, turn, woken] = event.label.match(/turn (\d+) · woken by (\w+)$/);
+  const runs = film.filter(event => / step\(\) → run \d+ · woken by /.test(event.label)).map(event => {
+    const [, number, woken] = event.label.match(/run (\d+) · woken by (\w+)$/);
     const index = film.indexOf(event);
     const answer = film.slice(index).find(each => each.actor === "model" && each.seen).label;
-    return `turn ${turn}, woken by ${woken}: ${answer}`;
+    return `run ${number}, woken by ${woken}: ${answer}`;
   });
-  assert.deepEqual(turns, lines(out).filter(line => line.startsWith("  turn ")).map(line => line.trim()));
-  // The webhook's receipt, as the example puts it.
-  const [, vendor, category, amount] = source("57_always_on").match(/WEBHOOK = \("(.+)", "(\w+)", ([\d.]+)\)/);
-  assert.ok(film.some(event => event.label === `put("receipts", "Receipt from ${vendor}: ${category} ${Number(amount).toFixed(2)} EUR.")`));
+  assert.deepEqual(runs, lines(out).filter(line => line.startsWith("  run ")).map(line => line.trim()));
+  // The webhook's receipt, as the example puts it, and the receipts that lie in the folder.
+  const [, receipt] = source("57_always_on").match(/^WEBHOOK = "(.+)"$/m);
+  const put = film.find(event => event.label === `put("webhook", "Receipt from ${receipt}.")`);
+  assert.ok(put && out.includes(`  ${put.counter.value} a webhook brings a fourth receipt; it waits for the next run`));
+  const inFolder = Number(out.match(/^08:00 receipts in the folder: (\d+), filed: 0; the first tick is at 09:00$/m)[1]);
+  assert.ok(film.some(event => event.label === `read_folder() → ${inFolder} receipts`));
   assert.match(film[0].label, /every=3600\) · next tick 09:00$/);
-  assert.match(out, /^08:00 asleep; the first tick is at 09:00$/m);
 });

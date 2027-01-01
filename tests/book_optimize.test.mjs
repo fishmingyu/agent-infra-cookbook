@@ -1,7 +1,7 @@
-// Optimize the Prompt keeps the contract of agent/ext/improve/optimize.py, as examples/60_optimize_prompt.py runs it: the
-// reflection reads only failed search trials, a candidate is kept only if the search split rises and the held-out
-// split does not fall, and every candidate, kept or not, is a line of the lineage. The figure's panels hold the
-// example's own rows: the prompt's lines, each split's trials, what each reflection request sends and the lineage.
+// Held-Out Tasks keeps the contract of agent/ext/improve/optimize.py, as examples/60_optimize_prompt.py runs it: the
+// proposer reads only practice tasks that failed, a candidate is kept only if its practice score rises and its held-out
+// score does not fall, and every candidate, kept or refused, is a line of the lineage, the loop's log. Its figure plays
+// the two rounds of The Improvement Loop (tests/book_improve.test.mjs) again, with two tasks held out.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -9,125 +9,144 @@ import test from "node:test";
 
 import { OPTIMIZE_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { events } from "../book/learn/films.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { plain } from "../book/learn/text.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = course.lessons.find((item) => item.id === "optimize");
 const frames = flowStages("optimize").flatMap((stage, s) =>
   [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("optimize", s, frame) })));
-const atEnd = (name) => frames.filter((state) => state.stage === name).at(-1);
 const metric = (state, key) => state.metrics[key].join(" ").trim();
 const shown = (state) => Object.keys(state.things).filter((key) => state.things[key].show);
-// The scores examples/60_optimize_prompt.py prints for its three candidates (tests/test_examples.py pins them).
+// The scores examples/60_optimize_prompt.py prints for its three candidates (tests/test_examples.py pins them), and the
+// tasks that passed as the figure counts them.
 const PRINTED = { 0: ["0.33", "0.50"], 1: ["0.67", "1.00"], 2: ["1.00", "0.50"] };
+const COUNTED = { 0: ["1 of 3", "1 of 2"], 1: ["2 of 3", "2 of 2"], 2: ["3 of 3", "1 of 2"] };
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 const decode = (text) => text.replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity);
 const ROW = /data-thing="(\w+)">([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
-const rows = Object.fromEntries([...flowMarkup("optimize").matchAll(ROW)].map(([, key, row]) => [key, row]));
-// A row's name, and its lines as one text, a line that goes on joined to the one before it.
+const figure = flowMarkup("optimize");
+const rows = Object.fromEntries([...figure.matchAll(ROW)].map(([, key, row]) => [key, row]));
+// A row's name, and its lines.
 const from = (key) => decode(rows[key].match(/class="flow-source">([^<]*)</)[1]);
-const lines = (key) => [...(rows[key].split('class="flow-said-lines">')[1] ?? "").matchAll(/<span[^>]*>([^<]*)<\/span>/g)]
-  .map(([, line]) => decode(line).trim()).join(" ");
-const firstShowing = (key) => frames.find((state) => state.things[key].show);
+const lines = (key) => [...rows[key].split('class="flow-said-lines">')[1].matchAll(/<span[^>]*>([^<]*)<\/span>/g)]
+  .map(([, line]) => decode(line).trim());
+// The rows of a set of tasks that `state` shows, t the practice tasks and h the held-out ones.
+const tasks = (state, set) => shown(state).filter((key) => new RegExp(`^${set}\\d`).test(key)).sort();
+const loses = (set, n) => Object.values(OPTIMIZE_RUN[set]).filter(({ right, answers }) => answers[n] !== right);
 
-test("the figure plays the example's two rounds: the multiply rule is kept, the memorized answer rejected", () => {
-  assert.deepEqual(flowStages("optimize").map((stage) => [stage.name, stage.tag]),
-    [["Run", ""], ["Reflect", ""], ["Keep", ""], ["Overfit", "problem"], ["Reject", "fix"]]);
-  assert.deepEqual(OPTIMIZE_RUN.scores, Object.values(PRINTED));
-  // Candidate 0's scores, then each candidate's change from the kept prompt, with the gate's tone.
-  assert.deepEqual([metric(atEnd("Run"), "search"), metric(atEnd("Run"), "held")], PRINTED[0]);
-  assert.deepEqual([metric(atEnd("Keep"), "search"), metric(atEnd("Keep"), "held")],
-    [`${PRINTED[0][0]} → ${PRINTED[1][0]} ok`, `${PRINTED[0][1]} → ${PRINTED[1][1]} ok`]);
-  const rejected = frames.find((state) => state.things.p3.is === "is-stopped");
-  assert.deepEqual([metric(rejected, "search"), metric(rejected, "held")],
-    [`${PRINTED[1][0]} → ${PRINTED[2][0]} ok`, `${PRINTED[1][1]} → ${PRINTED[2][1]} bad`]);
-  assert.equal(rejected.stage, "Reject");
+test("the figure plays the same two rounds: candidate 1 is kept, and the copied answer is refused", () => {
+  assert.deepEqual(flowStages("optimize").map((stage) => stage.name), ["Candidate 0", "Round 1", "Round 2"]);
+  // The copy is the problem; the held-out tasks, from the step they are scored, are its fix.
+  assert.deepEqual(frames.filter((state) => state.stage === "Round 2").map((state) => state.tag),
+    ["problem", "problem", "fix", "fix", "fix"]);
+  assert.ok(frames.filter((state) => state.stage !== "Round 2").every((state) => !state.tag));
+  for (const n of [0, 1, 2]) assert.deepEqual(["practice", "held"].map((set) => {
+    const all = Object.values(OPTIMIZE_RUN[set]);
+    return `${all.length - loses(set, n).length} of ${all.length}`;
+  }), COUNTED[n]);
+  // Candidate 0's two scores, then each candidate's change from the one kept, with the tone of a rise or a fall.
+  const scored = (n) => frames.find((state) => metric(state, "version") === String(n)
+    && metric(state, "held").includes(n ? `→ ${COUNTED[n][1]}` : COUNTED[n][1]));
+  assert.deepEqual([metric(scored(0), "practice"), metric(scored(0), "held")], COUNTED[0]);
+  assert.deepEqual([metric(scored(1), "practice"), metric(scored(1), "held")], ["1 → 2 of 3 ok", "1 → 2 of 2 ok"]);
+  assert.deepEqual([metric(scored(2), "practice"), metric(scored(2), "held")], ["2 → 3 of 3 ok", "2 → 1 of 2 bad"]);
   // The kept prompt is candidate 1's two lines; beside it the figure shows that prompt's own trials and scores.
   const last = frames.at(-1);
   assert.equal(metric(last, "kept"), "candidate 1 ok");
-  assert.ok(last.things.p1.show && last.things.p2.show && !last.things.p3.show);
-  // Its lines are lit as the agent's prompt, and the frame names the tiles of the candidate and the prompt kept, so a
-  // phone shows them with the prompt's panel under them (tests/book_evidence_figures.test.mjs keeps them in the room).
-  assert.deepEqual([last.active, last.about], [["optimizer", "p1", "p2"], ["candidate", "kept"]]);
-  assert.deepEqual([metric(last, "search"), metric(last, "held")], PRINTED[1]);
-  assert.deepEqual(shown(last).filter((key) => /^[sh][A-Z]\d$/.test(key)).sort(), ["hA0", "hM1", "sA0", "sM1", "sT0"]);
-  // Each candidate under test is the line it adds to the prompt, on the new fill while its splits run.
-  for (const [key, n] of [["p2", 1], ["p3", 2]]) {
-    const trying = frames.filter((state) => state.things[key].is === "is-new");
-    assert.ok(trying.length >= 3 && trying.every((state) => metric(state, "candidate") === String(n)), key);
+  assert.deepEqual(shown(last).filter((key) => /^p/.test(key)), ["p1", "p2"]);
+  assert.deepEqual([metric(last, "practice"), metric(last, "held")], COUNTED[1]);
+  assert.deepEqual([tasks(last, "t"), tasks(last, "h")], [["t0a", "t1b", "t2a"], ["h0a", "h1b"]]);
+  // Its lines are lit as the agent's prompt, beside the product that The Improvement Loop's last step got wrong.
+  assert.deepEqual(last.active, ["candidate", "p1", "p2"]);
+  const product = OPTIMIZE_RUN.held["multiply-pairs"];
+  assert.deepEqual([from("h1b"), lines("h1b"), last.things.h1b.is], [product.asks, ["21: passes"], "is-new"]);
+  // A candidate is marked as it is written: the line it adds, the copied answer on the danger fill.
+  for (const [key, is, n] of [["p2", "is-new", 1], ["p3", "is-stopped", 2]]) {
+    const written = frames.find((state) => state.things[key].show);
+    assert.deepEqual([written.things[key].is, metric(written, "version")], [is, String(n)]);
+    assert.ok(written.active.includes("writes"));
   }
 });
 
-test("a candidate is kept only once both splits are scored, and only if search rose and held-out did not fall", () => {
-  const kept = frames.findIndex((state) => metric(state, "kept") === "candidate 1");
-  const scored = frames.findIndex((state) => metric(state, "held").startsWith("0.50 → 1.00"));
-  assert.ok(scored >= 0 && kept > scored, "kept after its held-out score");
-  assert.equal(frames[kept].stage, "Keep");
-  // While a candidate is under test, the kept prompt is still the one before it.
-  for (const state of frames.filter((each) => metric(each, "candidate") === "2")) {
-    assert.equal(metric(state, "kept"), "candidate 1", state.caption);
+test("a candidate is decided once both sets are scored, and kept if practice rose and held-out did not fall", () => {
+  for (const n of [1, 2]) {
+    const decided = frames.findIndex((state) => state.things[`l${n}`].show);
+    const scored = ["practice", "held"].map((set, at) => frames.findIndex((state) =>
+      metric(state, "version") === String(n) && metric(state, set).includes(`→ ${COUNTED[n][at]}`)));
+    assert.ok(scored[0] >= 0 && scored[1] > scored[0] && decided > scored[1], `candidate ${n}`);
+    // Until then the prompt kept is the one before it.
+    for (const state of frames.slice(0, decided).filter((each) => metric(each, "version") === String(n)))
+      assert.equal(metric(state, "kept"), `candidate ${n - 1}`, state.caption);
+    assert.equal(metric(frames[decided], "kept"), "candidate 1");
+    assert.equal(lines(`l${n}`).at(-1), n === 1 ? "kept" : "refused");
   }
-  assert.equal(metric(frames.find((state) => metric(state, "candidate") === "1"), "kept"), "candidate 0");
 });
 
-test("the reflection reads the failed search trials and no held-out task", () => {
-  // The Model Client is reached only from Optimize, by a request and its reply: no line joins it to the Evaluation.
-  const lanes = [...flowMarkup("optimize").matchAll(/<path data-edge="([^"]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(lanes, ["prompt", "trials", "request", "reply", "append"]);
-  const requests = frames.filter((state) => state.active.includes("request"));
-  for (const state of requests) assert.ok(state.active.includes("optimizer") && !state.active.includes("evaluation"));
-  // Each request's rows are the prompt kept so far and the search trials it failed, never a held-out task.
-  assert.deepEqual(requests.map((state) => shown(state).filter((key) => /^q/.test(key))), [["q1", "qM", "qT1"], ["q2", "qT2"]]);
-  const held = Object.keys(OPTIMIZE_RUN.held);
-  for (const key of ["qM", "qT1", "qT2"]) {
-    assert.equal(from(key), "failed");
-    assert.ok(!held.some((task) => lines(key).includes(`"${task}"`)), key);
-  }
-  // A held-out trial that failed too is marked beside the first request, and is not among its rows.
-  const unsent = frames.find((state) => state.about.includes("hM0"));
-  assert.deepEqual([unsent.stage, unsent.things.hM0.is], ["Reflect", "is-stopped"]);
+test("the proposer reads practice tasks that failed, and no step hands it a held-out one", () => {
+  // Nothing but the Archive's line reaches the Proposer: no line joins it to the Grader, which runs both sets.
+  assert.deepEqual([...figure.matchAll(/<path data-edge="([^"]+)"/g)].map(([, id]) => id),
+    ["writes", "tried", "score", "start"]);
+  const reads = frames.filter((state) => state.active.includes("start"));
+  assert.equal(reads.length, 1);
+  assert.deepEqual(reads[0].active.filter((key) => /^[pth]\d/.test(key)), ["p1", "t1a", "t2a"]);
+  for (const state of frames.filter((each) => each.active.includes("proposer")))
+    assert.ok(!state.active.some((key) => /^h/.test(key)), state.caption);
+  // A held-out task had failed too by then, and is not among what it reads.
+  assert.deepEqual([reads[0].things.h1a.show, lines("h1a")], [true, ["10: fails, 21 is right"]]);
+  // The panels say it over their rows.
+  for (const name of ["Practice Tasks, Read by the Proposer", "Held-Out Tasks, Hidden From the Proposer"])
+    assert.ok(figure.includes(name), name);
 });
 
-test("every candidate, the rejected one too, becomes a line of the lineage", () => {
+test("every candidate, the refused one too, becomes a line of the log", () => {
   const last = frames.at(-1);
   assert.deepEqual(["l0", "l1", "l2"].map((key) => last.things[key].show), [true, true, true]);
-  // A line is appended once its candidate is decided, kept on the new fill and rejected on the danger fill.
+  // A line is written once its candidate is decided, kept on the new fill and refused on the danger fill.
   for (const [key, is] of [["l0", "is-new"], ["l1", "is-new"], ["l2", "is-stopped"]]) {
-    const written = firstShowing(key);
-    assert.ok(written.active.includes("append") && written.things[key].is === is, key);
+    const written = frames.find((state) => state.things[key].show);
+    assert.ok(written.active.includes("score") && written.things[key].is === is, key);
   }
-  const specimen = lessonResourcesMarkup(lesson);
-  assert.match(specimen, /lineage\.jsonl/);
+  assert.match(lessonResourcesMarkup(lesson), /lineage\.jsonl/);
   const written = lesson.resources.find((block) => block.kind === "specimen").parts[0].code.split("\n")
     .map((line) => JSON.parse(line));
-  assert.deepEqual(written.map(({ id, parent, accepted }) => [id, parent, accepted]), [[0, null, true], [1, 0, true], [2, 1, false]]);
-  assert.deepEqual(written.map(({ search, held_out }) => [search.toFixed(2), held_out.toFixed(2)]), Object.values(PRINTED));
+  assert.deepEqual(written.map(({ id, parent, accepted }) => [id, parent, accepted]),
+    [[0, null, true], [1, 0, true], [2, 1, false]]);
+  assert.deepEqual(written.map(({ search, held_out }) => [search.toFixed(2), held_out.toFixed(2)]),
+    Object.values(PRINTED));
 });
 
-test("the terms the figure names stand before it", () => {
-  assert.deepEqual(lesson.resources.map((block) => block.kind), ["terms", "flow", "specimen"]);
-  const terms = lesson.resources[0].items.map(([term]) => term);
-  for (const term of ["Search split", "Held-out split", "The rule", "The lineage"]) assert.ok(terms.includes(term), term);
+test("the page opens on the loop’s line that kept the copied answer, and says the two sets before its figure", () => {
+  const before = leadIn("optimize", "before");
+  assert.equal(before.match(/class="is-listed">([^<]*)</)[1].trim(), "if good_enough(score, parent):");
+  const [trouble, sets] = ["A higher score, a worse agent", "Two sets of tasks"].map((title) => before.indexOf(title));
+  assert.ok(trouble >= 0 && sets > trouble);
+  // Each set is named in the section that says what the proposer reads of it, and nowhere before that.
+  for (const name of ["ractice tasks", "eld-out tasks"]) assert.ok(before.search(name) > sets, name);
+  const said = ["Practice tasks</th>", "Their score must rise", "Held-out tasks</th>",
+    "Never reads one, so it cannot copy their answers", "Their score must not fall"]
+    .map((words) => before.indexOf(words, sets));
+  assert.ok(said.every((at, n) => at > (said[n - 1] ?? 0)), String(said));
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["flow", "specimen"]);
 });
 
-test("the film plays the example's run, and without a held-out split the memorized answer is kept", () => {
-  const checked = events("optimize", { heldOut: "checked" }).events;
-  const gates = checked.filter((event) => event.tag === "rule").map((event) => event.label);
-  assert.deepEqual(gates, ["0.33 → 0.67 rose · held-out 0.50 → 1.00 held", "0.67 → 1.00 rose · held-out 1.00 → 0.50 fell"]);
-  assert.deepEqual(checked.filter((event) => event.tag === "lineage").map((event) => event.label),
-    ["lineage += candidate 0 · kept", "lineage += candidate 1 · kept", "lineage += candidate 2 · rejected"]);
-  assert.deepEqual(checked.at(-1).bars.lineage.map((segment) => segment.label), ["0 kept", "1 kept", "2 rejected"]);
-  assert.equal(checked.at(-1).label, "prompt now: candidate 1");
-  // The reflection's requests are sent before any held-out score of their candidate.
-  const reflect = checked.findIndex((event) => event.label.startsWith("reflect"));
-  assert.ok(checked.slice(0, reflect).filter((event) => event.tag === "held-out").length === 1);
+test("the film plays the example's run, and with no held-out task the copied answer is kept", () => {
+  const two = events("optimize", { heldOut: "two" }).events;
+  const tagged = (run, tag) => run.filter((event) => event.tag === tag).map((event) => event.label);
+  assert.deepEqual(tagged(two, "rule"), ["practice 1 → 2 of 3 rose · held-out 1 → 2 of 2 did not fall",
+    "practice 2 → 3 of 3 rose · held-out 2 → 1 of 2 fell"]);
+  assert.deepEqual(tagged(two, "log"),
+    ["log += candidate 0 · kept", "log += candidate 1 · kept", "log += candidate 2 · refused"]);
+  assert.deepEqual(two.at(-1).bars.log.map((segment) => segment.label), ["0 kept", "1 kept", "2 refused"]);
+  assert.equal(two.at(-1).label, "prompt now: candidate 1");
+  // The proposer's request for a candidate is sent before any held-out score of that candidate.
+  const asked = two.findIndex((event) => event.label.startsWith("proposer reads"));
+  assert.equal(tagged(two.slice(0, asked), "held-out").length, 1);
   const none = events("optimize", { heldOut: "none" }).events;
-  assert.ok(!none.some((event) => event.tag === "held-out"));
+  assert.deepEqual(tagged(none, "held-out"), []);
   assert.equal(none.at(-1).label, "prompt now: candidate 2");
-  assert.deepEqual(none.filter((event) => event.tag === "lineage").map((event) => event.label.split(" · ")[1]),
-    ["kept", "kept", "kept"]);
+  assert.deepEqual(tagged(none, "log").map((label) => label.split(" · ")[1]), ["kept", "kept", "kept"]);
 });
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
@@ -141,10 +160,10 @@ function python(args) {
   }
 }
 
-test("the figure's scores, reasons, prompt and last frame are what examples/60_optimize_prompt.py prints", (t) => {
+test("the figure's scores, reasons, prompt and last step are what examples/60_optimize_prompt.py prints", (t) => {
   const out = python(["-m", "examples.60_optimize_prompt"]);
   if (out === null) return t.skip("python3 is not installed");
-  const printed = {}, reasons = [], changes = [];
+  const printed = {}, passed = {}, reasons = [], changes = [];
   let id;
   for (const line of out.split("\n")) {
     const candidate = line.match(/^candidate (\d+): (.*)$/);
@@ -152,30 +171,51 @@ test("the figure's scores, reasons, prompt and last frame are what examples/60_o
       id = candidate[1];
       changes.push(candidate[2]);
     }
-    const split = line.match(/^ {2}(search|held-out) +([\d.]+) /);
-    if (split) (printed[id] ??= []).push(split[2]);
-    const reason = line.match(/^ {2}((?:kept|rejected): .*)$/);
-    if (reason) reasons.push(reason[1]);
+    const score = line.match(/^ {2}(search|held-out) +([\d.]+) {2}passed: (.*)$/);
+    if (score) {
+      (printed[id] ??= []).push(score[2]);
+      (passed[id] ??= []).push(score[3].split(", "));
+    }
+    const reason = line.match(/^ {2}(kept|refused): (.*)$/);
+    if (reason) reasons.push(reason.slice(1));
   }
   assert.deepEqual(printed, PRINTED);
+  // The tasks that passed are those the figure counts.
+  for (const [n, sets] of Object.entries(passed)) ["practice", "held"].forEach((set, at) => {
+    const all = Object.entries(OPTIMIZE_RUN[set]);
+    assert.deepEqual(all.filter(([, { right, answers }]) => answers[n] === right).map(([name]) => name), sets[at]);
+    assert.equal(`${sets[at].length} of ${all.length}`, COUNTED[n][at]);
+  });
   // Each candidate adds one line to the one it came from: the prompt's panel holds them, numbered.
   assert.deepEqual(changes, OPTIMIZE_RUN.prompt);
   OPTIMIZE_RUN.prompt.forEach((text, n) => {
-    const [, number, line] = decode(rows[`p${n + 1}`]).match(/<span class="flow-ln">(\d+)<\/span><span>([^<]*)<\/span>/);
+    const [, number, line] = decode(rows[`p${n + 1}`])
+      .match(/<span class="flow-ln">(\d+)<\/span><span>([^<]*)<\/span>/);
     assert.deepEqual([number, line.replace(/\n +/g, " ")], [String(n + 1), text]);
   });
-  // The lineage's rows are the reasons the example prints, a clause to a line.
-  assert.deepEqual(reasons, OPTIMIZE_RUN.lineage);
-  OPTIMIZE_RUN.lineage.forEach((reason, n) => assert.deepEqual([from(`l${n}`), lines(`l${n}`)], [`candidate ${n}`, reason]));
-  // optimize puts the agent's own prompt back and returns the best candidate kept; the example sets that one, as the
-  // figure's last frame says.
+  // The archive's rows say of each candidate what the example's reason does: each score, whether it rose or fell, and
+  // what became of it.
+  reasons.forEach(([verdict, reason], n) => {
+    const moved = [/search [\d.]+ → [\d.]+ (rose)/, /held-out ([\d.]+) → ([\d.]+) (did not fall|fell)/]
+      .map((pattern) => reason.match(pattern));
+    const [practice, held] = moved[0] ? [", rose", moved[1][3] === "fell" ? ", fell" : ", rose"] : ["", ""];
+    if (held === ", rose") assert.ok(Number(moved[1][2]) > Number(moved[1][1]));
+    assert.deepEqual([from(`l${n}`), ...lines(`l${n}`)],
+      [`candidate ${n}`, `practice ${COUNTED[n][0]}${practice}`, `held-out ${COUNTED[n][1]}${held}`, verdict]);
+  });
+  // optimize returns the best candidate kept; the example makes it the agent's prompt and asks for the product, as the
+  // figure's last step says.
   const [, best] = out.match(/^prompt now: candidate (\d+)$/m);
   assert.equal(metric(frames.at(-1), "kept"), `candidate ${best} ok`);
-  assert.equal(plain(frames.at(-1).caption), `optimize returns candidate ${best}; the example makes it the agent’s prompt.`);
+  const product = OPTIMIZE_RUN.held["multiply-pairs"];
+  assert.ok(out.trimEnd()
+    .endsWith(`asked for ${product.asks}, which is ${product.right}, it answers ${product.answers[best]}`));
+  assert.ok(frames.at(-1).caption.includes(`Candidate ${best} stays the prompt`)
+    && frames.at(-1).caption.endsWith(`the agent says ${product.answers[best]}.`));
 });
 
-test("each split's rows are its trials, and each request's rows what the reflection sends", (t) => {
-  // The example's run with the reflection's requests kept, then each candidate's trials on both splits.
+test("each set's rows are its trials, and the proposer's requests hold what the figure says it reads", (t) => {
+  // The example's run with the proposer's requests kept, then each candidate's trials on both sets.
   const script = `import json, tempfile
 from pathlib import Path
 from agent import Agent, ScriptedClient
@@ -193,49 +233,45 @@ with tempfile.TemporaryDirectory() as folder:
     lineage = Path(folder) / "lineage.jsonl"
     optimize(agent, search, held, lineage=lineage, rounds=2, fixture=product_rules_fixture, client=ScriptedClient(chat))
     prompts = [candidate.prompt for candidate in read_lineage(lineage)]
-trials = {"search": {}, "held": {}}
+trials = {"practice": {}, "held": {}}
 for prompt in prompts:
     agent.system_prompt = prompt
-    for split, tasks in (("search", search), ("held", held)):
+    for name, tasks in (("practice", search), ("held", held)):
         for summary in run_eval(agent, tasks, fixture=product_rules_fixture).tasks:
             trial = summary.trials[0]
-            trials[split].setdefault(summary.task, []).append([trial.answer, trial.outcome, trial.failed_checks])
-print(json.dumps({"sent": sent, "prompts": prompts, "trials": trials}))`;
+            trials[name].setdefault(summary.task, []).append([trial.answer, trial.outcome, trial.failed_checks])
+asks = {task.id: task.prompt for task in [*search, *held]}
+print(json.dumps({"sent": sent, "prompts": prompts, "trials": trials, "asks": asks}))`;
   const out = python(["-c", script]);
   if (out === null) return t.skip("python3 is not installed");
-  const { sent, prompts, trials } = JSON.parse(out);
+  const { sent, prompts, trials, asks } = JSON.parse(out);
   assert.deepEqual(prompts, OPTIMIZE_RUN.prompt.map((_, n) => OPTIMIZE_RUN.prompt.slice(0, n + 1).join("\n")));
-  // Each task's trial under each candidate: its answer, then its outcome with the checks it failed.
-  for (const split of ["search", "held"]) {
-    const runs = Object.fromEntries(Object.entries(trials[split]).map(([task, each]) => [task, each.map(([answer, outcome,
-      failed]) => [answer, failed.length ? `${outcome}: ${failed.join(", ")}` : outcome])]));
-    assert.deepEqual(runs, OPTIMIZE_RUN[split], split);
+  // Each task's row holds what it asks and, for each candidate, the trial's answer with what its check makes of it.
+  for (const [set, letter] of [["practice", "t"], ["held", "h"]]) {
+    assert.deepEqual(Object.keys(trials[set]), Object.keys(OPTIMIZE_RUN[set]));
+    Object.entries(OPTIMIZE_RUN[set]).forEach(([task, { asks: asked, right, answers, requests }], at) => {
+      assert.equal(asks[task], `Compute ${asked}. Return only the final integer.`);
+      assert.deepEqual(trials[set][task].map(([answer]) => answer), answers, task);
+      trials[set][task].forEach(([answer, outcome, failed], n) => {
+        assert.equal(outcome, answer === null ? "budget_exceeded" : answer === right ? "passed" : "failed");
+        assert.deepEqual(failed, outcome === "failed" ? [`equals '${right}'`] : []);
+        const row = tasks(frames.find((state) => state.things[`l${n}`].show), letter)[at];
+        assert.deepEqual([from(row), ...lines(row)], [requests ? `${asked}, in ${requests} requests` : asked,
+          outcome === "passed" ? `${answer}: passes` : `${answer ?? "no answer"}: fails, ${right} is right`]);
+      });
+    });
   }
-  // A split's rows show them, a task's answer over its outcome.
-  assert.deepEqual([from("sM0"), lines("sM0")], ["multiply", `answer "14" failed: equals '45'`]);
-  assert.deepEqual([from("sT0"), lines("sT0")], ["multiply-tight", "answer null budget_exceeded"]);
-  assert.deepEqual([from("hM2"), lines("hM2")], ["multiply-pairs", `answer "45" failed: equals '21'`]);
-  // Two requests, each with the prompt kept so far and only failed search trials; nothing was rejected before them.
+  // Two requests, each with the prompt kept so far and only the practice tasks it failed; nothing was refused before.
   assert.equal(sent.length, 2);
   assert.deepEqual(sent.map((request) => request.system_prompt), [prompts[0], prompts[1]]);
   assert.deepEqual(sent.map((request) => request.not_kept), [[], []]);
-  const search = Object.keys(OPTIMIZE_RUN.search);
-  assert.ok(sent.every((request) => request.failed.every((failure) => search.includes(failure.task))));
-  // The figure shows of each failure its task, its checks, its answer, and what failed: a check, or an error.
-  assert.deepEqual(sent.map((request) => request.failed.map(({ task, checks, answer, failed_checks: failed, error }) =>
-    ({ task, checks, answer, ...(failed.length ? { failed_checks: failed } : { error }) }))), OPTIMIZE_RUN.failed);
-  assert.equal(lines("qM"), `"task": "multiply" "checks": ["equals '45'"] "answer": "14" "failed_checks": ["equals '45'"]`);
-  assert.equal(lines("qT2"), `"task": "multiply-tight" "checks": ["equals '45'"] "answer": null `
-    + `"error": "agent did not finish within 2 model turns"`);
-  // The error is MaxTurnsExceeded's own text, which counts model requests as turns: the step where multiply-tight
-  // first runs out names its max_turns, 2, as model requests, so the error the reflection sends reads as that.
-  assert.match(read("agent/errors.py"), /f"agent did not finish within \{max_turns\} model turns"/);
-  const tight = JSON.parse(read("evals/products-search.json")).tasks.find((task) => task.id === "multiply-tight");
-  const first = frames.find((state) => state.things.sT0.show && state.things.sT0.is === "is-stopped");
-  assert.equal(plain(first.caption),
-    `multiply-tight uses up max_turns, ${tight.max_turns} model requests: search scores 0.33.`);
-  assert.equal(lines("q1"), JSON.stringify(prompts[0]));
-  assert.equal(lines("q2"), JSON.stringify(prompts[1]).replace("\\n", "\\n "));
-  // The answer copied into candidate 2 is the one the second request's check expects.
+  assert.deepEqual(sent.map((request) => request.failed.map(({ task }) => task)),
+    [0, 1].map((n) => Object.keys(OPTIMIZE_RUN.practice).filter((task) => loses("practice", n)
+      .includes(OPTIMIZE_RUN.practice[task]))));
+  assert.ok(!Object.keys(OPTIMIZE_RUN.held).some((task) => JSON.stringify(sent).includes(task)));
+  // Each failed task comes with the answer its check wants, as the page's table says, and the line copied into
+  // candidate 2 holds the one that the second request gave.
+  for (const { task, checks } of sent.flatMap((request) => request.failed))
+    assert.deepEqual(checks, [`equals '${OPTIMIZE_RUN.practice[task].right}'`]);
   assert.ok(prompts[2].endsWith(`answer ${sent[1].failed[0].checks[0].match(/'(\d+)'/)[1]}.`));
 });

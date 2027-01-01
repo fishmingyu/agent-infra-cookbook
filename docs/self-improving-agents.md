@@ -252,7 +252,7 @@ Before reading a result as self-improvement, ask what it compared:
 | Question | In this cookbook |
 | --- | --- |
 | Which claim: the product or the procedure? | Examples 60 to 63 improve a product, and what writes their changes stays fixed. Example 85 is about the procedure: the proposer rewrites itself ([Recursive self-improvement](phase29-recursive-improvement.md)) |
-| Were the final tasks unused for selection? | Examples 62 and 63 grade the winner once, after the search; example 60's held-out split rejects candidates, so it selects too |
+| Were the final tasks unused for selection? | Examples 62 and 63 grade the winner once, after the search; example 60's held-out tasks refuse candidates, so they select too |
 | Same start, same budget? | Example 62 compares evolution and independent sampling at 6,000 tokens each; example 85 gives every proposer the same agent and two rounds |
 | How many reruns? | Each example runs one seeded search; a study should report several, and their spread |
 | Did anyone read the edits? | No: the lineage keeps every candidate, kept or refused, and nothing here checks it for cheating. Example 85's proposer reads its own rewrites, only to write better instructions. RRSI's critic reads each diff before it is scored |
@@ -266,15 +266,15 @@ Before reading a result as self-improvement, ask what it compared:
 
 Three research cases put these questions to the examples:
 
-- On Optimize the Prompt,
+- On Held-Out Tasks,
   [What can held-out tasks miss?](research-cases.md#9-what-can-held-out-tasks-miss)
 - On Skills From Experience,
   [What makes a run worth a lesson?](research-cases.md#10-what-makes-a-run-worth-a-lesson)
-- On An Agent That Edits Itself,
+- On Recursive Self-Improvement,
   [Did the editor get better at editing?](research-cases.md#12-did-the-editor-get-better-at-editing)
 
 [Prompts and skills](phase23-prompts-and-skills.md) runs the loops of the
-first two, [Evolve programs and tools](phase24-evolve-programs.md) the third,
-[Recursive self-improvement](phase29-recursive-improvement.md) gives its editor a test,
-and [the kernel guide](kernel-agents.md) follows the same graders where they
-were attacked hardest.
+first two and [Recursive self-improvement](phase29-recursive-improvement.md)
+the third, [Evolve programs and tools](phase24-evolve-programs.md) runs the same
+loop on code, and [the kernel guide](kernel-agents.md) follows the same graders
+where they were attacked hardest.

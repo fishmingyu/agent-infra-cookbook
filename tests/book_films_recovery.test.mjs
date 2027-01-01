@@ -16,9 +16,9 @@ const index = (list, predicate) => {
 test("the durable film keeps what was committed and never assumes an unrecorded effect", () => {
   const runs = Object.fromEntries(["never", "keyed", "unkeyed"].map((replay) => [replay, run("durable", { replay })]));
   for (const [replay, film] of Object.entries(runs)) {
-    // The intent and the attempt are on disk before the backend sees anything.
-    const effect = index(film, (e) => e.bars.backend.length > 0);
-    assert.ok(labels(film[effect].bars.journal).includes("b1 intent"), replay);
+    // The call and the attempt are on disk before the order system sees anything.
+    const effect = index(film, (e) => e.bars.orders.length > 0);
+    assert.ok(labels(film[effect].bars.journal).includes("call saved"), replay);
     assert.ok(labels(film[effect].bars.journal).some((l) => l.startsWith("attempts")), replay);
     // Nothing committed to the journal is lost; the crash takes only the result that lived in memory.
     for (const [i, e] of film.entries()) {
@@ -26,32 +26,32 @@ test("the durable film keeps what was committed and never assumes an unrecorded 
       const now = new Set(e.bars.journal.map((s) => s.id));
       for (const s of committed(film[i - 1].bars.journal)) assert.ok(now.has(s.id), `${replay}: ${e.label} keeps ${s.label}`);
     }
-    const crash = index(film, (e) => e.actor === "error" && e.label.startsWith("worker exits"));
+    const crash = index(film, (e) => e.actor === "error" && e.label.startsWith("Process A dies"));
     assert.ok(film[crash - 1].bars.journal.some((s) => s.pending));
     assert.ok(!film[crash].bars.journal.some((s) => s.pending));
     assert.ok(film[crash + 1].skipped && film[crash + 1].label.startsWith("record("));
     // Reopening runs nothing: no order is added between the crash and the recovery decision.
     const decision = index(film, (e, i) => i > crash && e.label.startsWith("claim(call_1) · attempts 1 ·"));
-    assert.ok(film.slice(crash, decision + 1).every((e) => e.bars.backend.length === 1), replay);
-    // The answer comes only after the batch is published.
+    assert.ok(film.slice(crash, decision + 1).every((e) => e.bars.orders.length === 1), replay);
+    // The answer comes only once the call and its result are in the Session.
     const answer = film.find((e) => e.actor === "model" && e.seen);
-    assert.ok(labels(answer.bars.journal).includes("history +2"), replay);
+    assert.ok(labels(answer.bars.journal).includes("call + result"), replay);
   }
 
   const never = runs.never;
   assert.ok(never.some((e) => e.actor === "error" && e.label.startsWith("Interrupted")));
   assert.ok(never.some((e) => e.skipped && e.label.includes("not called again")));
-  assert.equal(never.at(-1).bars.backend.length, 1);
+  assert.equal(never.at(-1).bars.orders.length, 1);
   assert.equal(never.at(-1).counter.detail.includes("attempts 1"), true);
 
   for (const replay of ["keyed", "unkeyed"]) {
     assert.ok(!runs[replay].some((e) => e.label.startsWith("Interrupted")), replay);
     assert.ok(runs[replay].at(-1).counter.detail.includes("attempts 2"), replay);
   }
-  assert.equal(runs.keyed.at(-1).bars.backend.length, 1);
+  assert.equal(runs.keyed.at(-1).bars.orders.length, 1);
   assert.ok(!runs.keyed.some((e) => e.counter.over));
   // A false replay_safe declaration duplicates the effect, and the answer looks the same.
-  assert.equal(runs.unkeyed.at(-1).bars.backend.length, 2);
+  assert.equal(runs.unkeyed.at(-1).bars.orders.length, 2);
   assert.equal(runs.unkeyed.at(-1).counter.over, true);
   assert.equal(runs.unkeyed.at(-1).actor, "error");
   assert.equal(runs.unkeyed.at(-2).label, runs.keyed.at(-1).label);
@@ -60,12 +60,12 @@ test("the durable film keeps what was committed and never assumes an unrecorded 
 test("the approvals film keeps the wait on disk and binds each decision to one call", () => {
   const runs = Object.fromEntries(["approved", "rejected", "pending"].map((decision) => [decision, run("approvals", { decision })]));
   for (const [decision, film] of Object.entries(runs)) {
-    // Waiting holds no attempt: whenever the worker is paused or gone, no attempt is charged and unspent.
+    // Waiting holds no attempt: whenever the process is paused or gone, no attempt is counted and unspent.
     for (const e of film) {
       if (e.counter.value !== "running") assert.ok(!e.bars.attempts.some((s) => s.pending), `${decision}: ${e.label}`);
     }
     // The request survives the restart.
-    const exit = index(film, (e) => e.label === "worker process exits");
+    const exit = index(film, (e) => e.label === "Process A exits");
     assert.deepEqual(labels(film[exit + 1].bars.approvals), labels(film[exit].bars.approvals));
     assert.ok(labels(film[exit + 1].bars.approvals)[0].startsWith("a1"));
     // The handler runs only after Kim approved, and only for call_1.

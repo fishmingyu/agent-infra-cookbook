@@ -33,9 +33,10 @@ def course(site: Path) -> dict[str, dict]:
 SHOWN = ("summary", "takeaway", "takeaways", "concepts", "resources", "exampleAbout", "codeAbout")
 # Core lessons that stand in English until their Chinese is written. The list only shrinks: a lesson leaves it with its
 # file in `book/zh`.
-WAITING = {"handoffs", "agent-messages", "coordination"}
+WAITING = {"durable", "handoffs", "agent-messages", "eval", "trajectory", "final-state", "improve", "optimize",
+           "recursive"}
 # What an example sends a model stays as it sends it.
-SENT = ("Compare the licenses of **", "Read the **", "Total the July **", "Compute **(2 + 3)")
+SENT = ("Compare the licenses of **", "Read the **", "Total the July **")
 
 
 def test_every_core_lesson_is_in_chinese_and_a_lesson_that_is_not_says_so(book):

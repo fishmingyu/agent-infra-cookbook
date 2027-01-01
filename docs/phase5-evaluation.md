@@ -21,15 +21,18 @@ at least one of 3 passes, pass@3: 100%
 all 3 pass, pass^3: 0%
 ```
 
-The task is to save July's report. A model draws each word from several likely
-ones, so one request can end in two ways. Here the replies are scripted to
-differ: in trial 2 no tool is called and the answer is "Saved." all the same. A
-single run would have shown an agent that works or one that does not, whichever
-it happened to be. The share of trials that pass, the pass rate, says how often
-it works; here it says nothing about a model.
+The task is to save July's report. A model picks each word by chance among the
+likely ones, so the same request can end in two ways. Here the replies are
+scripted to differ: in trial 2 no tool is called and the answer is "Saved." all
+the same. A single run would have shown an agent that works or one that does
+not, whichever it happened to be. The share of trials that pass, the **pass
+rate**, says how often it works; here it says nothing about a model. The other
+two numbers answer other questions. pass@3 says whether at least one of three
+tries works, which matters when you can ask again; pass^3 says whether all three
+do, which matters when nobody checks the result.
 
-Each trial starts from an empty folder and a new session, so none can use what
-another left. When its run is over, a **grader**, a function of the
+Each trial starts from an empty folder and a new session, so trial 2 cannot pass
+on the report trial 1 left. When its run is over, a **grader**, a function of the
 application's, looks in the folder and says what is missing. The answer decides
 nothing here, and the grader changes nothing in the run. A check that acts
 inside a run, and can send its answer back, is a [done check](phase28-done-check.md).

@@ -484,10 +484,9 @@ export function mountLessonDiagram(root, id) {
     scroller.scrollTo({ left: scroller.scrollLeft + left - view.left, behavior: instant ? "instant" : "smooth" });
   }
 
-  // A schedule's frame that names the bars it ends on (`names`), as Resolved's "so no test is flaky: draft 2 is valid"
-  // names a bar the clock has passed, keeps the clock in view as it runs (follow), then, where those bars do not show
-  // there, glides back to them so that it arrives as they change, the glide on the figure's clock, which Pause holds
-  // (R8-E3).
+  // A schedule's frame that names the bars it ends on (`names`), as one whose verdict stands on runs the clock has
+  // passed, keeps the clock in view as it runs (follow), then, where those bars do not show there, glides back to them
+  // so that it arrives as they change, the glide on the figure's clock, which Pause holds (R8-E3).
   function followNamed(after, planned) {
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return;

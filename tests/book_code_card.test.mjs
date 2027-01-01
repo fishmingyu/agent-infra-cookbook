@@ -249,7 +249,7 @@ test("a stage's lines are named under the code, every stage's words laid in one 
   assert.match(markup, /class="code-snippet" data-snippet="0"/);
 });
 
-test("the Coding Agents, Outcomes and Evolve figures mark code at every stage they play", () => {
+test("the Coding Agents, Why a Trial Failed and Evolve figures mark code at every stage they play", () => {
   for (const id of ["workspace", "testloop", "commands", "checkpoints", "trajectory", "evolve"]) {
     const item = curriculum.lessons.find((entry) => entry.id === id);
     const names = lessonDiagrams[id] ? lessonDiagrams[id].stages.map((stage) => stage.name)
@@ -270,16 +270,19 @@ test("the first stage's figures mark code at every stage they play", () => {
 });
 
 test("a Run tab whose example's docstring uses another lesson's words says the run in the page's own", () => {
-  // The examples call the process they stop a worker and Tracing's child a reader, as their code does; the book keeps
-  // "worker" for a process that runs a harness. Steering's docstring says "initial delivery", and the rollback that
-  // examples/50_workspace.py ends on is taught in Checkpoints, after Workspace Tools and Edit, Test, Fix.
+  // The examples call the process they stop a worker, as their code does; the book keeps "worker" for a process that
+  // runs a harness. Tracing's docstring says what its process leaves out and where the crash is tested, which its tab
+  // does not need. Steering's docstring says "initial delivery", and the rollback that examples/50_workspace.py ends on
+  // is taught in Checkpoints, after Workspace Tools and Edit, Test, Fix.
   for (const id of ["durable", "steering", "tracing", "workspace", "testloop"]) {
     const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
     assert.ok(about?.startsWith("Offline: ") && !/\bworker|\breader|delivery|rolled back/.test(about), id);
   }
-  // Steering's tab tells the run in the order it goes: the stop and the reopened journal first, then the two inputs.
+  // Steering's tab tells the run in the order it goes: the stop and the reopening, which its page leaves to the chapter,
+  // then the two inputs.
   const steering = curriculum.lessons.find((entry) => entry.id === "steering").exampleAbout;
-  assert.ok(steering.indexOf("stops the run") < steering.indexOf("a steering message and a follow-up are queued"));
+  const [stop, inputs] = ["stops the run once", "a steering message and a follow-up are typed"].map((part) => steering.indexOf(part));
+  assert.ok(stop >= 0 && stop < inputs, `${stop}, ${inputs}`);
   // On the page Kim reads each diff and decides; examples/59_workspace_layers.py prints each diff and decides for
   // her, so the tab says the example stands in for her.
   const layers = curriculum.lessons.find((entry) => entry.id === "layers").exampleAbout;
@@ -294,15 +297,16 @@ test("a Run tab whose example's docstring uses another lesson's words says the r
     const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
     assert.ok(about?.startsWith("Offline: ") && !words.test(about), id);
   }
-  // examples/09_eval.py runs versioned tasks, which Evaluation never names; examples/64_resolved.py's task is shaped as
-  // SWE-bench's, and examples/65_final_state.py checks as OSWorld and τ-bench do: each page names those only in its
-  // notes. examples/62_evolve_program.py and examples/63_self_edit.py stop where no sandbox can hide the grader's
-  // files, which their pages say only in a row or a note, so their tabs say it.
-  const later = { eval: /version/i, resolved: /SWE-bench/, "final-state": /OSWorld|τ-bench/ };
+  // examples/86_repeated_trials.py's task has a version, which its page leaves out; examples/64_resolved.py's task is
+  // shaped as SWE-bench's, which its page names only in its notes; and examples/87_test_the_grader.py says that each
+  // grader closes a gap of the one before and that a seed draws the amounts, neither of which its page says.
+  // examples/63_self_edit.py stops where no sandbox can hide the grader's files, which its page says only in a row or
+  // a note, so its tab says it.
+  const later = { eval: /version/i, resolved: /SWE-bench/, "final-state": /\bgap\b|seed/ };
   for (const id of ["eval", "resolved", "final-state", "evolve", "self-edit"]) {
     const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
     assert.ok(about?.startsWith("Offline: ") && !(later[id] ?? /SWE-bench|OSWorld|τ-bench/).test(about), id);
-    if (["evolve", "self-edit"].includes(id)) assert.match(about, /bubblewrap or Seatbelt.*`--sandbox none`/, id);
+    if (id === "self-edit") assert.match(about, /bubblewrap or Seatbelt.*`--sandbox none`/, id);
   }
 });
 
@@ -318,7 +322,7 @@ test("every stage a lesson marks code for is a stage its figure plays", () => {
         : films[item.id] ? filmPhases(item.id) : [];
     // Search Indexes' demo names a stage for each index it runs, beside its film's phases.
     if (item.id === "indexes") names.push(...SEARCH_STAGES);
-    // Plans & Verification plays its plan's steps as one flow, then plan mode as another, which its own id names.
+    // A lesson may play a second flow beside its own, which its block's `figure` names.
     for (const block of item.resources ?? [])
       if (block.kind === "flow" && block.figure) names.push(...flowStages(block.figure).map((stage) => stage.name));
     for (const stage of Object.keys(item.codeSteps)) assert.ok(names.includes(stage), `${item.id}: ${stage}`);
@@ -415,7 +419,7 @@ test("a card the reader audits named shows the functions its figure plays, two a
   assert.deepEqual(code("harness"), ["drive"]);
   assert.deepEqual(code("subagents"), ["Subagents.spawn", "Subagents.wait", "Subagents.finished"]);
   assert.deepEqual(code("indexes"), ["Chunk.indexed", "BM25Index.scores", "VectorIndex.scores", "fuse"]);
-  assert.deepEqual(code("self-edit"), ["Search.step", "Evaluator.run"]);
+  assert.deepEqual(code("self-edit"), ["Evaluator.run"]);
   for (const id of ["workers", "ask", "switch"]) assert.equal(code(id).length, 2, id);
   // The note over Search Indexes' code still names the function that writes the contexts, which the card leaves out.
   assert.match(curriculum.lessons.find((item) => item.id === "indexes").codeAbout, /`contextualize`/);

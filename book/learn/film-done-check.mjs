@@ -11,10 +11,10 @@ const DONE_CHECK_CODE = [
   "        store([*notice, answer])  # the run ends",
 ];
 
-// examples/83_done_check.py: Kim's check on July's report, in the places and ways the example gives it. `check` is
-// where her script stands: a tool the model may call (the example's first run); the run's done check, which refuses
-// one answer and passes the next (the second) or fails in every round (the fourth); a command that is not there (the
-// fifth); or a done check that only observes (the seventh).
+// examples/83_done_check.py: Ada asks for July's report, and the check is Kim's, in the places and ways the example
+// gives it. `check` is where her script stands: a tool the model may call (the example's first run); the run's done
+// check, which refuses one answer and passes the next (the second) or fails in every round (the fourth); a command
+// that is not there (the fifth); or a done check that only observes (the seventh).
 const ROUNDS = 3;
 const MISSING = "reports/july.csv is missing";
 
@@ -61,10 +61,10 @@ function doneCheckFilm({ check = "fixed" } = {}) {
   };
 
   f.phase("The answer", runs
-    ? "The model says the work is done. It has written no file, and the run does not take its word for it."
+    ? "The model says the work is done. That is only a claim: it has written no file."
     : "The model says the work is done, and the script that would say otherwise is one of its tools.");
   store("you", "task");
-  f.event("you", "Save July’s report to reports/july.csv.", "Kim’s request. The file does not exist yet.");
+  f.event("you", "Save July’s report to reports/july.csv.", "Ada’s request. The file does not exist yet.");
   ask(runs ? "The model sees its file tools, and nothing of the check."
     : "Among the tools is check_report: “Call it before you answer.”");
   answer("Saved.", runs ? "A reply with no tool call. Without a done check it would end the run here."
@@ -78,7 +78,7 @@ function doneCheckFilm({ check = "fixed" } = {}) {
       { line: 7 });
     f.event("tool", "check_report · 0 calls", "The model thinks it is done, so it has no reason to ask.",
       call("check_report", { skipped: true }));
-    f.event("runtime", 'result.content · "Saved."', "Kim reads this. reports/july.csv still does not exist.",
+    f.event("runtime", 'result.content · "Saved."', "Ada reads this. reports/july.csv still does not exist.",
       { tag: "result", seen: true });
     return { id: "done-check", code: DONE_CHECK_CODE, phases: f.phases };
   }
@@ -93,7 +93,8 @@ function doneCheckFilm({ check = "fixed" } = {}) {
       { tag: "check", line: 3 });
     keep("could_not_run", "The answer is kept at once: the model cannot mend the app’s command.");
     f.event("runtime", 'result.content · "Saved."',
-      "Kim’s app reads could_not_run in result.check, so it knows nothing was checked.", { tag: "result", seen: true });
+      "The app reads could_not_run in result.check, so it knows that nothing was checked.",
+      { tag: "result", seen: true });
     return { id: "done-check", code: DONE_CHECK_CODE, phases: f.phases };
   }
 
@@ -107,13 +108,13 @@ function doneCheckFilm({ check = "fixed" } = {}) {
       "No notice and no second request. result.check stays None.", { tag: "verdict", line: 7 });
     f.event("session", "Run.audit += done_check · failed",
       "What the command found is on the run’s record, with its exit code and its lines.", { tag: "audit" });
-    f.event("runtime", 'result.content · "Saved."', "Kim reads this, as she would without a check.",
+    f.event("runtime", 'result.content · "Saved."', "Ada reads this, as she would without a check.",
       { tag: "result", seen: true });
     return { id: "done-check", code: DONE_CHECK_CODE, phases: f.phases };
   }
 
   f.phase("Sent back", "The refusal tells the model what failed, in the check’s own words, and the run goes on.");
-  refuse("The answer and the notice are stored together. Kim is told nothing yet.");
+  refuse("The answer and the notice are stored together. Ada is told nothing yet.");
   if (check === "never") {
     ask("The model reads what failed.");
     answer("Saved.", "It answers the same again and still calls no tool.");
@@ -125,7 +126,7 @@ function doneCheckFilm({ check = "fixed" } = {}) {
     examine(1, MISSING, "It fails in the last round.");
     keep("unverified", "No round is left to send it back. It is kept under a notice that says so.");
     f.event("runtime", 'result.content · "Saved."',
-      "Kim’s app reads unverified in result.check. Code that reads only the text is not warned.",
+      "The app reads unverified in result.check. Code that reads only the text is not warned.",
       { tag: "result", seen: true });
     return { id: "done-check", code: DONE_CHECK_CODE, phases: f.phases };
   }
@@ -134,7 +135,7 @@ function doneCheckFilm({ check = "fixed" } = {}) {
   f.event("model", 'tool_calls · write_file("reports/july.csv", …)', "The model does what was missing.");
   store("tool", "written");
   f.event("tool", "write_file → Created reports/july.csv: 4 lines.", "The header and three rows.", call("write_file"));
-  f.phase("Checked again", "Every answer is checked, not only the first. This one passes, so it is the one Kim gets.");
+  f.phase("Checked again", "Every answer is checked, not only the first. This one passes, so it is the one Ada gets.");
   ask("The call and its result are recorded.");
   answer("Saved reports/july.csv with 3 rows.", "A second answer, and a second claim.");
   examine(0, "", "The file is there, and starts with its header.");
@@ -143,7 +144,7 @@ function doneCheckFilm({ check = "fixed" } = {}) {
   f.event("runtime", `verified · round ${round} of ${ROUNDS}`, "The answer is stored, and the run ends.",
     { tag: "verdict", line: 7 });
   f.event("runtime", 'result.content · "Saved reports/july.csv with…"',
-    "Kim reads this, and her own script has passed on the file.", { tag: "result", seen: true });
+    "Ada reads this, and Kim’s script has passed on the file.", { tag: "result", seen: true });
   return { id: "done-check", code: DONE_CHECK_CODE, phases: f.phases };
 }
 

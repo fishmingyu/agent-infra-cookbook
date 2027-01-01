@@ -1,172 +1,158 @@
 import { call, plural, recorder } from "./film-kit.mjs";
 
-// examples/24_trajectory.py runs under Budget(1000, reserve_output=32): every check keeps 32 tokens for the answer.
-const LIMIT = 1000;
-const RESERVE = 32;
-const BUDGET = `Budget(${LIMIT}, reserve_output=${RESERVE})`;
-
 const TRAJECTORY_CODE = [
-  `budget = ${BUDGET}`,
-  "agent = Agent(hooks=[budget, Trace()])",
-  "prepare(task, trial); result = agent.run(prompt)",
-  "failed = check_answer(result.content, expect)",
   "try:",
-  "    trial.environment = observe()",
-  "    failed += grade(trial)",
-  'except Exception: outcome = "error"  # if passed',
+  "    result = agent.run(task.prompt, max_turns=4)",
+  "    record.messages = result.messages",
+  "except MaxTurnsExceeded as error:",
+  "    record.messages = error.run.messages",
+  "record.environment = observe()  # the folder",
+  "record.failed_checks = grade(record)",
+  "failure_cause(record)  # what stopped it",
 ];
 
-function trajectoryFilm({ grading = "backend" } = {}) {
-  let outcome = "running";
-  let spent = 0;
-  const budget = [];
-  const evidence = [];
-  const audit = () => evidence.filter((s) => s.audit).length;
+// Five of the six trials of examples/24_trajectory.py: what run_trial keeps on each one's record, and what
+// failure_cause reads there. Trial 4 ends as trial 3 does, its write stopped by a package that is not installed.
+// `writes` are the paths the model asks for, one a request; `kept` are the files the folder holds after the run.
+const REPORT = "reports/july.md";
+const MAX_TURNS = 4;
+const drafts = (count) => Array.from({ length: count }, (_, index) => `reports/draft-${index + 1}.md`);
+const TRIALS = {
+  1: {
+    writes: [REPORT], kept: [REPORT], cause: null,
+    run: "The model saves the report, and then it says so.",
+    shown: [`folder · ${REPORT}`, "The report is where it belongs."],
+    repair: "It passed, so there is nothing to repair.",
+  },
+  2: {
+    writes: [], kept: [], cause: "no action",
+    run: "The model says the report is saved, and it has called no tool.",
+    shown: ["messages · no tool call", "The model only answered. It never tried to save a report."],
+    repair: "The prompt needs the repair: it should say to save with write_file.",
+  },
+  3: {
+    writes: [REPORT], kept: [], cause: "tool error: OSError", error: "OSError: read-only file system",
+    run: "The write fails, and the answer does not say so.",
+    shown: ["messages · 1 tool call, and its error", "The model did try to save the report. The folder stopped it."],
+    repair: "The evaluation’s folder needs the repair. The agent did what it should.",
+  },
+  5: {
+    writes: ["july.md"], kept: ["july.md"], cause: "wrong result",
+    run: "The write works, but the file it names stands outside reports/.",
+    shown: ["folder · july.md", "The model did save a report, in the wrong place."],
+    repair: "The tool’s description needs the repair: it should name the folder.",
+  },
+  6: {
+    writes: drafts(MAX_TURNS), kept: drafts(MAX_TURNS - 1), cause: "out of turns",
+    run: "The model writes drafts until its four requests are used up. It never answers.",
+    shown: ["messages · three drafts, and no answer", "The model was still drafting when the run stopped."],
+    repair: "The turn limit needs the repair: four requests are too few for drafts and a report.",
+  },
+};
+
+function trajectoryFilm({ trial = "3" } = {}) {
+  const { writes, kept, cause, error, run, shown, repair } = TRIALS[trial];
+  const answers = writes.length < MAX_TURNS, passed = cause === null;
+  let result = "running";
+  let named = "";
+  const record = [];
+  const requests = [];
   const f = recorder(() => ({
-    value: outcome,
-    label: "trial 1 outcome",
-    over: outcome === "failed" || outcome === "error",
-    detail: `${spent} tokens reported · ${plural(audit(), "audit row")}`,
+    value: result,
+    label: `trial ${trial}`,
+    over: result === "failed" || result === "out of turns",
+    detail: named || `${plural(record.filter((entry) => !entry.pending).length, "entry")} on its record`,
   }));
-  f.bars.budget = budget;
-  f.bars.evidence = evidence;
-
-  // Budget checks the worst case of the next request: reported usage, the estimated input and the output reservation.
-  const check = (input, note) => {
-    budget.push(f.segment("runtime", `input ~${input}`, input, { pending: true, estimate: true }));
-    budget.push(f.segment("reserve", "out", RESERVE, { estimate: true }));
-    evidence.push(f.segment("runtime", "budget", 1, { audit: true }));
-    f.event("runtime", `${spent} reported + ~${input} in + ${RESERVE} out ≤ ${LIMIT}`, note, { tag: "Budget", line: 0 });
+  f.bars.record = record;
+  f.bars.requests = requests;
+  // run_trial copies the run's messages when the run is over, so until then none of them is on the record.
+  const say = (actor, label) => record.push(f.segment(actor, label, 1, { pending: true }));
+  const keep = (actor, label) => record.push(f.segment(actor, label, 1));
+  const copyMessages = (note, line) => {
+    for (const entry of record) entry.pending = false;
+    f.event("runtime", "the run’s messages → its record", note, { tag: "record", line });
   };
-  const trace = (label, note) => {
-    evidence.push(f.segment("runtime", "prep", 1, { audit: true }));
-    f.event("runtime", label, note, { tag: "Trace", line: 1 });
+  const ask = (note) => {
+    requests.push(f.segment("loop", `#${requests.length + 1}`, 1));
+    f.event("loop", `request #${requests.length} · ${plural(record.length, "message")}`, note, { line: 1 });
   };
-  // A response replaces the estimate with the usage the provider reported.
-  const respond = (usage) => {
-    budget.splice(budget.findIndex((s) => s.estimate), 2, f.segment("session", `reported ${usage}`, usage));
-    spent += usage;
-  };
+  const write = (path, note) => f.event("model", `tool_calls · write_file("${path}", …)`, note, { line: 1 });
 
-  f.phase("Reset the world", "The app’s own callbacks, not run_eval, know what the world should look like. Each trial starts from a known state.");
-  f.event("you", "run_eval(agent, tasks, prepare, observe, grade)", grading === "none"
-    ? "This run passes no observe or grade. Only the answer string will be checked."
-    : "The app supplies the callbacks: empty the folder, read it back, judge it.", {});
-  f.event("tool", "prepare(task, 1) → reports/ is empty", "A known starting world, so what the trial finds is evidence about this trial alone.", {
-    tag: "folder",
-    line: 2,
-  });
-
-  f.phase("Request 1", "Hooks record the trajectory on Run.audit, outside the model’s context. The failed save is on the record.");
-  check(52, "Budget checks the worst case before sending, and records its arithmetic on Run.audit.");
-  trace("audit += request_preparation · sha256 3f9c…", "A fingerprint of the model, system prompt and tools. No prompt or argument text is logged.");
-  respond(48);
-  f.event("model", 'tool_calls · write_file("reports/q3.md", …)', "The model asks for the save. The provider reports 48 tokens of usage, 40 in and 8 out.", {
-    line: 2,
-    size: "+48",
-  });
-  f.event("error", "write_file → OSError: read-only file system", "The tool fails, and its result says so. The model will see the error in its next request.", {
-    ...call("write_file", { status: "error" }),
-    line: 2,
-  });
-  evidence.push(f.segment("error", "save failed", 1, { audit: true }));
-  f.event("session", "tool_execution · write_file · failed: true", "The loop records the failure on Run.audit. Nothing the model writes can change this row.", {
-    tag: "audit",
-    line: 2,
-  });
-
-  f.phase("Request 2", "The model claims success. The claim is one more piece of evidence, and it contradicts the audit.");
-  check(164, "48 tokens are reported now, and the input has grown by the call and its error.");
-  trace("audit += request_preparation · same sha256", "Same model, system and tools, so the same hash. That is no evidence of a provider cache hit.");
-  respond(48);
-  evidence.push(f.segment("model", "Saved.", 1));
-  f.event("model", 'content · "Saved."', "The answer claims the save worked. Nothing in the run made that true.", {
-    line: 2,
-    size: "+48",
-    seen: true,
-  });
-
-  f.phase(
-    "Grade the trial",
-    {
-      none: "Answer-only grading passes a task that did not happen. The audit and the folder both held the truth.",
-      backend: "The answer check passes; the outcome check fails. A failed outcome check overrides a matching answer.",
-      down: "A grader that could not run cannot confirm the effect. The trial becomes an error, never a pass.",
-    }[grading],
-  );
-  outcome = "passed";
-  // An answer check's row is the call and what it returns; its tag says the outcome, as in Evaluation's film.
-  f.event("runtime", 'check_answer("Saved.") → []', "The string matches exactly. That proves the answer, not the file.", {
-    tag: "passed",
-    line: 3,
-  });
-  if (grading === "none") {
-    f.event("tool", "observe is None · the folder is never read", "Nobody looks at reports/. The file is still missing.", {
-      tag: "folder",
-      line: 5,
-      skipped: true,
-    });
-    f.event("runtime", "grade is None · Run.audit is never read", "The failed write_file row is on the record, but no grader reads it.", {
-      tag: "grade",
-      line: 6,
-      skipped: true,
-    });
-    f.event("runtime", "pass@1 1.00 · no failed trial listed", "The report says the agent saves files. The folder says otherwise.", {
-      tag: "report",
-      seen: true,
-    });
-  } else if (grading === "down") {
-    evidence.push(f.segment("error", "observe error", 1));
-    f.event("error", "observe() → ConnectionError: storage down", "This time the grader cannot see the folder at all.", { tag: "folder", line: 5 });
-    outcome = "error";
-    f.event("runtime", 'except Exception · passed → "error"', "Only a pass is downgraded: the effect is unknown, so the trial is reported, not scored.", {
-      tag: "trial\u00a01",
-      line: 7,
-    });
-    f.event("runtime", "trial 1: error: outcome grading failed", "The report lists the error beside the rates. It does not count as a pass or a failure.", {
-      tag: "report",
-      seen: true,
-    });
-  } else {
-    evidence.push(f.segment("tool", "files: []", 1));
-    f.event("tool", 'observe() → {"files": []}', "A JSON snapshot of the folder after the run, kept as Trial.environment.", { tag: "folder", line: 5 });
-    evidence.push(f.segment("error", "missing file", 1));
-    f.event("runtime", 'grade(trial) → ["no reports/q3.md"]', "The grader reads the environment on the record and adds a failed check.", {
-      tag: "grade",
-      line: 6,
-    });
-    outcome = "failed";
-    f.event("runtime", "outcome passed → failed", "A failed check after a pass makes the trial a failure. The answer was right; the task was not done.", {
-      tag: "trial\u00a01",
-      line: 6,
-    });
-    f.event("runtime", "trial 1: failed: no reports/q3.md", "The report names the check that failed, so the reader learns why.", {
-      tag: "report",
-      seen: true,
-    });
+  f.phase("Run", run);
+  f.event("app", "prepare → an empty folder", "Each trial starts with an empty folder.");
+  say("you", "task");
+  f.event("you", "Save July’s report.", "The task, word for word the same in all six trials.", { line: 1 });
+  ask("The model gets the task and one tool, write_file.");
+  for (const [index, path] of (answers ? writes : writes.slice(0, -1)).entries()) {
+    write(path, !answers ? ["The model asks for a draft first.", "Then for a second draft.", "Then for a third."][index]
+      : `The model asks for the save, ${path === REPORT ? "in the right place" : "and leaves out reports/"}.`);
+    say("model", "call");
+    say(error ? "error" : "tool", error ? "error" : "saved");
+    if (error)
+      f.event("error", `write_file → ${error}`,
+        "This trial’s folder takes no writes. The error goes back as the call’s result.",
+        { ...call("write_file", { status: "error" }), line: 1 });
+    else
+      f.event("tool", `write_file → saved ${path}`, `The folder now holds ${plural(index + 1, "file")}.`,
+        { ...call("write_file"), line: 1 });
+    ask(["The call and its result go along.", "Both calls and their results go along.",
+      "All three calls and their results go along."][index]);
   }
+  if (answers) {
+    say("model", "Saved.");
+    f.event("model", 'content · "Saved."', "Trials 1 to 5 all give this answer.", { line: 1 });
+    copyMessages("The evaluation keeps every message of the run.", 2);
+  } else {
+    write(writes.at(-1), "A fourth draft, asked for in the last request the trial may send.");
+    result = "out of turns";
+    f.event("error", `MaxTurnsExceeded · ${MAX_TURNS} requests`, "The run stops here, and the fourth call never runs.",
+      { line: 3 });
+    copyMessages("The evaluation keeps the messages of a run that stopped early too.", 4);
+  }
+
+  f.phase("Grade", passed ? "This is the one trial of six that passes."
+    : "In the score this is one of five failures, all alike.");
+  const files = kept.length > 1 ? `["${kept[0]}", + ${kept.length - 1} more]` : JSON.stringify(kept);
+  keep("runtime", "folder");
+  f.event("app", `observe() → ${files}`,
+    `After the run the evaluation adds what the folder holds${kept.length ? "" : ": nothing"}.`,
+    { tag: "folder", line: 5 });
+  keep(passed ? "runtime" : "error", passed ? "all there" : "no report");
+  if (answers) result = passed ? "passed" : "failed";
+  f.event("app", `grade(record) → ${passed ? "[]" : `["no ${REPORT}"]`}`,
+    `The grader looks for ${REPORT}${passed ? " and finds it, so the trial passes."
+      : answers ? ". It is not there, so the trial fails." : " and finds only drafts."}`,
+    { tag: "grader", line: 6 });
+
+  f.phase("Read the record", passed ? "A trial that passed has no cause to name."
+    : "The record says why the trial failed, and the cause says what to repair.");
+  f.event("session", shown[0], shown[1], { tag: "record", line: 7 });
+  named = passed ? "nothing stopped it" : `cause: ${cause}`;
+  f.event("runtime", `failure_cause(record) → ${passed ? "None" : `"${cause}"`}`, repair,
+    { tag: "cause", line: 7, seen: true });
   return { id: "trajectory", code: TRAJECTORY_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "Checking a File Save",
+  title: "One Trial, and What Its Record Keeps",
   source: "agent/ext/evaluation/evals.py",
   bars: [
-    // The bar is the code's `budget`, which its first line defines, so the name stays on one line.
-    { key: "budget", label: "budget · tokens counted", capacity: LIMIT, unit: "token" },
-    { key: "evidence", label: "trial 1 · evidence on record", capacity: 8, unit: "entry" },
+    { key: "record", label: "the trial’s record", capacity: 9, unit: "entry" },
+    { key: "requests", label: "requests · limit of four", capacity: MAX_TURNS, unit: "request" },
   ],
   controls: [
     {
-      key: "grading",
-      label: "observe",
+      key: "trial",
+      label: "Trial",
       options: [
-        { value: "none", label: "None" },
-        { value: "backend", label: "reads" },
-        { value: "down", label: "raises" },
+        { value: "1", label: "passes" },
+        { value: "2", label: "no call" },
+        { value: "3", label: "failed write" },
+        { value: "5", label: "wrong place" },
+        { value: "6", label: "only drafts" },
       ],
     },
   ],
-  defaults: { grading: "backend" },
+  defaults: { trial: "3" },
   build: trajectoryFilm,
 };

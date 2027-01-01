@@ -5,6 +5,7 @@ import { film as systemFilm } from "./film-system.mjs";
 import { film as loopFilm } from "./film-loop.mjs";
 import { film as retriesFilm } from "./film-retries.mjs";
 import { film as planningFilm } from "./film-planning.mjs";
+import { film as planModeFilm } from "./film-plan-mode.mjs";
 import { film as cachingFilm } from "./film-caching.mjs";
 import { film as indexesFilm } from "./film-indexes.mjs";
 import { film as mcpLoadingFilm } from "./film-mcp-loading.mjs";
@@ -33,10 +34,12 @@ import { film as workersFilm } from "./film-workers.mjs";
 import { film as askFilm } from "./film-ask.mjs";
 import { film as integrateFilm } from "./film-integrate.mjs";
 import { film as switchFilm } from "./film-switch.mjs";
+import { film as improveFilm } from "./film-improve.mjs";
 import { film as optimizeFilm } from "./film-optimize.mjs";
 import { film as experienceFilm } from "./film-experience.mjs";
 import { film as evolveFilm } from "./film-evolve.mjs";
 import { film as selfEditFilm } from "./film-self-edit.mjs";
+import { film as recursiveFilm } from "./film-recursive.mjs";
 
 export { ACTORS };
 
@@ -47,6 +50,7 @@ export const films = Object.fromEntries(
     loop: loopFilm,
     retries: retriesFilm,
     planning: planningFilm,
+    "plan-mode": planModeFilm,
     caching: cachingFilm,
     indexes: indexesFilm,
     "mcp-loading": mcpLoadingFilm,
@@ -75,10 +79,12 @@ export const films = Object.fromEntries(
     ask: askFilm,
     integrate: integrateFilm,
     switch: switchFilm,
+    improve: improveFilm,
     optimize: optimizeFilm,
     experience: experienceFilm,
     evolve: evolveFilm,
     "self-edit": selfEditFilm,
+    recursive: recursiveFilm,
   }).filter(([, spec]) => spec),
 );
 

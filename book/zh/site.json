@@ -170,7 +170,6 @@
   "an untrusted tool’s text arrives labeled as data": "不可信工具返回的文字，标明是数据",
   "No new part: more tools and more calls, with less in each request.": "没有新部件：工具更多、调用更多，每个请求里的内容反而更少。",
   "found by a search, called from a program, or run in the background": "靠搜索找到，由程序调用，或在后台运行",
-  "No new part: a run checks its steps and outlives a crash.": "没有新部件：每一步做完都会检查，崩溃之后也能接着跑。",
   "plans with checks": "计划里带检查",
   "what you type joins the next request": "你输入的话，会加进下一个请求",
   "a run journal for crash recovery and pending approvals": "一份执行日志，用来从崩溃中恢复、保存待处理的审批",
@@ -262,5 +261,9 @@
   "${esc(spec.subtitle)}. ${esc(model.caption)}": "${esc(spec.subtitle)}。${esc(model.caption)}",
   "entries.filter((entry) => entry.shown).map((entry) => entry.label).join(\", \")": "entries.filter((entry) => entry.shown).map((entry) => entry.label).join(\"、\")",
   "Three ways": "三种办法",
-  "One agent gives others a task, its conversation or a message, and each runs this same loop.": "一个 Agent 可以交给别的 Agent 一个任务、整段对话或一条消息，每个 Agent 跑的都是这同一个循环。"
+  "No new part: a run outlives a crash, waits for a person and wakes by itself.": "没有新部件：一次运行崩溃之后能接着跑，能等人来审批，也能自己醒来。",
+  "a clock or an event starts a run": "到了时间，或者有事件发生，就开始一次运行",
+  "A second agent, given a task, the whole conversation, a message or a shared record.": "多了第二个 Agent：交给它的可以是一个任务、整段对话、一条消息，或者一份共用的记录。",
+  "No new part: one call starts many subagents, or a team keeps its teammates.": "没有新部件：一次调用启动许多子 Agent，或者由一个团队留住队友。",
+  "one subagent for each item of a list, or teammates who stay and share their tasks": "清单里的每一条各派一个子 Agent，或者留住几个队友，共用任务列表"
 }

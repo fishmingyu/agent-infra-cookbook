@@ -14,9 +14,10 @@ const said = (id) => leadSections(id).map((section) => `${section.title} ${secti
 test("lessons open with still sections: a heading, a line beside it if any, and at most two sentences", () => {
   const ids = ["branches", "compaction", "retrieval", "indexes", "memory", "revisions", "skills", "discovery", "mcp",
     "safety", "capabilities", "sandbox", "injection", "isolation", "program", "async", "mcp-loading", "subagents",
-    "handoffs",
-    "coordination", "teams", "remote-agents", "eval", "trajectory", "final-state", "tracing", "workspace", "testloop",
-    "commands", "checkpoints", "planning", "approvals", "always-on", "layers", "experience", "evolve", "self-edit"];
+    "handoffs", "coordination", "teams", "remote-agents", "eval", "trajectory", "final-state", "resolved", "tracing",
+    "workspace", "testloop", "commands", "checkpoints", "done-check", "planning", "plan-mode", "durable",
+    "approvals", "always-on", "layers", "improve", "optimize", "experience", "evolve", "self-edit",
+    "recursive"];
   // Shared Budget's two sections, three limits that overspend one job and the allowance that holds it, stand before
   // its figure, which plays the ledger in their words: allowance, ledger and reserve. A stream that breaks off, which
   // the example plays next, stands under Go deeper.
@@ -60,6 +61,12 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
   const figure = flowMarkup("sessions");
   for (const name of ["Model Client", "Loop", "Tools", "Context", "Session"])
     assert.ok(figure.includes(`>${name}<`), name);
+  // Durable Execution goes on from there, with the crash Sessions leaves open: one section, and then its first table.
+  const [crash, ...more] = leadSections("durable");
+  assert.equal(more.length, 0);
+  assert.match(crash.text, /^In \[Sessions\]\(#\/lesson\/sessions\/0\) a reply and its results were saved as one /);
+  // Durable Approvals plays the same order, and says who Kim is where it first names her.
+  assert.match(leadSections("approvals")[0].sub, /^Kim, who reviews Ada’s reports, /);
 });
 
 test("a lesson defines the words its figure uses before the figure", () => {

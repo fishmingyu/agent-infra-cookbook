@@ -443,12 +443,12 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   assert.match(requestCss, /\.request-page \.rq-tabs \[role="tab"\]:focus-visible \{ outline: none; \}\n\.rq-tabs \[role="tab"\]:focus-visible::after \{\n {2}content: ""; position: absolute; inset: 2px -6px; border: 2px solid var\(--accent\);/);
   assert.match(requestCss, /\.request-page \.rq-request-toolbar \.rq-text-button:focus-visible \{ outline-offset: -2px; \}/);
   // The Run trace's log scrolls and clips its rows, and the row's button is its only control: the smoke found 15 to 25
-  // cut rings a lesson there (Optimize the Prompt, Async Tools), each row's button now ringed inside itself.
+  // cut rings a lesson there (Held-Out Tasks, Background Tools), each row's button now ringed inside itself.
   assert.match(read("player.css"), /\.player-row button:focus-visible \{\n {2}outline-offset: -2px;\n\}/);
   assert.doesNotMatch(read("player.mjs"), /<li class="player-row[^`]*<(a|input|select|summary)\b/);
   assert.doesNotMatch(rule(read("player.css"), ".player-segmented"), /overflow/);
-  // A table's links stand at its edges, in a figure that scrolls sideways (Resolved's, Final State's and Evolve's
-  // benchmarks, Search Indexes' foot): the figure keeps 4px round the table, where the table stood, for their rings.
+  // A table's links stand at its edges, in a figure that scrolls sideways (the benchmarks of Grade a Code Fix and
+  // Evolve, Search Indexes' foot): the figure keeps 4px round the table, where the table stood, for their rings.
   assert.match(read("lead-ins.css"), /\.lead-figure:has\(> \.sf-table\) \{ max-width: calc\(100% \+ 8px\); margin-inline: -4px; padding-inline: 4px; \}/);
   // A total keeps 4px under it; a conclusion, as Search Indexes' foot is, holds its link inside its panel's padding.
   assert.match(read("lesson-resources.css"), /\.resource-table > tfoot\.is-total :is\(th, td\) \{ padding-bottom: 4px;/);
@@ -569,7 +569,7 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   }
   assert.match(diagrams, /const boxes = \[\.\.\.boxesOf\(\[\.\.\.\(after\.cascade \?\? \[\]\)\.flat\(\), \.\.\.after\.changed, \.\.\.\(after\.then \?\? \[\]\),\n\s+\.\.\.\(after\.names \?\? \[\]\),/);
   // A schedule's frame that names a bar the clock has passed goes back to it as it changes, where the clock's view
-  // does not show it: Resolved's schedule, now a flow figure, turned Valid off the left edge at 360 (R8-E3).
+  // does not show it: a schedule that is now a flow figure turned its verdict off the left edge at 360 (R8-E3).
   assert.match(diagrams, /if \(playhead && follows && moving === "play" && current\.names && planned\) followNamed\(current, planned\);/);
   assert.match(diagrams, /const clock = canvas\.animate\(\[\], \{ duration: Math\.max\(1, due - MOTION\.travel\) \}\);/);
   // A tree's parent and child a little too wide to stand clear of both edges, 304px in a view of 316 at 360, stand
@@ -790,8 +790,8 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
     assert.doesNotMatch(read(name), /document\.fonts\?\.ready/, name);
     assert.match(read(name), /afterFonts\(/, name);
   }
-  // The system's fonts for a character the book's own lack, as Tracing's ↳, are asked for once the book is idle, in
-  // the code font, so no switch waits on them (it waited 20ms at 1x CPU).
+  // The system's fonts for a character the book's own lack, as ↳, are asked for once the book is idle, in the code
+  // font, so no switch waits on them (it waited 20ms at 1x CPU).
   assert.match(app, /\(window\.requestIdleCallback \?\? setTimeout\)\(askFallbacks\);/);
   const text = read("text.mjs");
   assert.match(text, /probe\.style\.cssText = "position: absolute; visibility: hidden; font: 13px var\(--mono\)";/);

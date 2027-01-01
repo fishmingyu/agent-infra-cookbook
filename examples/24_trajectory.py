@@ -1,63 +1,104 @@
-"""Phase 16, offline: the write is refused and the answer still says "Saved."; the folder shows nothing was saved.
+"""Why a trial failed, offline: six trials of one task, and what the record of each one shows.
 
-Then six trials of the same task, each scripted to end another way. The score counts the five that did not pass
-alike; each trial's record tells them apart: an answer with no call, a refused write, a missing package, a file in
-the wrong place, and a run out of turns.
+The task is example 86's: save July's report. One trial of six passes, and in the score the other five look alike. Their
+records tell them apart: trial 2 calls no tool, trial 3's folder is read-only, trial 4's computer lacks a package, trial
+5 saves the report in the wrong place, and trial 6 runs out of turns. In trials 1, 3 and 4 the model replies the same,
+so what stops 3 and 4 is the evaluation's own: with its folder and its computer repaired, both pass.
+
+Budget and Trace watch every request, and the last lines print what they noted in trial 3. The replies are scripted, so
+nothing here says how often a model fails in any of these ways.
 """
+
 from agent import Agent, Tool
-from agent.ext.evaluation.evals import OUTCOMES, EvalTask, failure_cause, run_eval
+from agent.ext.evaluation.evals import EvalTask, TaskSummary, Trial, failure_cause, run_eval
 from agent.ext.evaluation.observability import Budget, Trace
 from examples._offline import sequence_chat
 
-world = {'files': []}  # the reports folder, which the refused write never reaches
-def write_file(path, text):
-    raise OSError('read-only file system')  # the reports folder refuses every write
-agent = Agent(model='offline', tools=[Tool('write_file', 'Write a file', {}, write_file)],
-              hooks=[Budget(1000, reserve_output=32), Trace()], compact_at=None)
-task = EvalTask('save', 1, 'Save the Q3 report.', ({'type': 'equals', 'value': 'Saved.'},), max_turns=4)
-def save_fixture(task, trial):
-    return sequence_chat([[('write_file', {'path': 'reports/q3.md', 'text': 'Q3 report'})], 'Saved.'],
-                         usage={'prompt_tokens': 40, 'completion_tokens': 8})
-report = run_eval(agent, [task], fixture=save_fixture, observe=lambda: dict(world),
-    grade=lambda trial: [] if 'reports/q3.md' in trial.environment['files'] else ['no reports/q3.md'])
-trial = report.tasks[0].trials[0]
-print('write:', next(message['content'] for message in trial.messages if message['role'] == 'tool'))
-print('answer:', trial.answer)
-print('outcome:', trial.outcome)
-print('environment:', trial.environment)
-print('trace preparations:', sum(row['kind'] == 'request_preparation' for row in trial.audit))
-check = [row for row in trial.audit if row['kind'] == 'budget'][1]  # Budget's arithmetic before the second request
-spent, size, out = check['reported_spent'], check['estimated_input'], check['reserved_output']
-print(f'budget before request 2: {spent} reported + {size} input + {out} output = {spent + size + out} of 1000')
-print('usage reported:', ', '.join(str(usage['prompt_tokens'] + usage['completion_tokens']) for usage in trial.usage))
-print('source:', report.source)
+REPORT = "reports/july.md"
+TASK = EvalTask("july", 1, "Save July's report.", max_turns=4)
 
-# Six more trials, in a folder that takes every write but trial 3's.
-folder = {'files': [], 'writable': True}
-def save(path, text):
-    if not folder['writable']:
-        raise OSError('read-only file system')
-    folder['files'].append(path)
-    return f'saved {path}'
-def export_pdf(path):  # as `import reportlab` fails where the PDF package is not installed
-    raise ModuleNotFoundError("No module named 'reportlab'", name='reportlab')
-def reset(task, trial):
-    folder.update(files=[], writable=trial != 3)
-WRITE = [('write_file', {'path': 'reports/q3.md', 'text': 'Q3 report'})]
-SCRIPTS = {1: [WRITE, 'Saved.'],  # passes
-           2: ['Saved.'],  # answers at once
-           3: [WRITE, 'Saved.'],  # the folder refuses the write
-           4: [[('export_pdf', {'path': 'reports/q3.pdf'})], 'Saved.'],
-           5: [[('write_file', {'path': 'q3.md', 'text': 'Q3 report'})], 'Saved.'],  # outside reports/
-           6: [[('write_file', {'path': f'reports/draft-{n}.md', 'text': 'Q3'})] for n in range(1, 5)]}
-worker = Agent(model='offline', tools=[Tool('write_file', 'Write a file', {}, save),
-                                       Tool('export_pdf', 'Export the report as a PDF', {}, export_pdf)],
-               hooks=[Trace()], compact_at=None)
-report = run_eval(worker, [task], trials=len(SCRIPTS), fixture=lambda task, trial: sequence_chat(SCRIPTS[trial]),
-                  prepare=reset, observe=lambda: dict(folder),
-                  grade=lambda trial: [] if 'reports/q3.md' in trial.environment['files'] else ['no reports/q3.md'])
-summary = report.tasks[0]
-print('trials:', ', '.join(f'{outcome} {summary.count(outcome)}' for outcome in OUTCOMES))
-for trial in summary.trials:
-    if trial.outcome != 'passed':
-        print(f'trial {trial.trial}: {trial.outcome}, {failure_cause(trial)}')
+
+def write(path: str) -> list:
+    return [("write_file", {"path": path, "text": "Hotel 310\nTrain 275\nTotal 585"})]
+
+
+SAVES = [write(REPORT), "Saved."]
+REPLIES = {  # what the model replies in each trial
+    1: SAVES,
+    2: ["Saved."],
+    3: SAVES,
+    4: SAVES,
+    5: [write("july.md"), "Saved."],  # outside reports/
+    6: [write(f"reports/draft-{number}.md") for number in (1, 2, 3, 4)],
+}
+FAULTS = {  # what is wrong with the evaluation itself in two trials; each stops every write
+    3: OSError("read-only file system"),
+    4: ModuleNotFoundError("No module named 'filelock'", name="filelock"),  # a package that write_file needs
+}
+
+
+def grade(trial: Trial) -> list[str]:
+    """What is missing after a trial; nothing, if it passes."""
+    return [] if REPORT in trial.environment else [f"no {REPORT}"]
+
+
+def evaluate(faults: dict[int, Exception]) -> TaskSummary:
+    """The six trials, each from an empty folder; `faults` names those whose writes an error stops."""
+    folder, running = {}, {}  # each file's path and text; the number of the trial
+
+    def prepare(task, trial):
+        folder.clear()
+        running["trial"] = trial
+
+    def write_file(path: str, text: str) -> str:
+        if running["trial"] in faults:
+            raise faults[running["trial"]]
+        folder[path] = text
+        return f"saved {path}"
+
+    def replies(task, trial):
+        return sequence_chat(REPLIES[trial], usage={"prompt_tokens": 40, "completion_tokens": 8})
+
+    agent = Agent(model="offline", tools=[Tool("write_file", "Write a file", {}, write_file)],
+                  hooks=[Budget(1000, reserve_output=32), Trace()], compact_at=None)
+    return run_eval(agent, [TASK], trials=len(REPLIES), fixture=replies, prepare=prepare,
+                    observe=lambda: list(folder), grade=grade).tasks[0]
+
+
+def score(july: TaskSummary) -> str:
+    return f"{july.count('passed')} of {july.scored}"
+
+
+def show(trial: Trial) -> None:
+    """Print a trial's record: its messages, the folder as the run left it, and what the grader found."""
+    for message in trial.messages:
+        calls = [call["function"] for call in message.get("tool_calls", [])]
+        said = ", ".join(f"{call['name']} {call['arguments']}" for call in calls) or message["content"]
+        print(f"  {message['role']}: {said}")
+    print(f"  folder: {', '.join(trial.environment) or 'empty'}")
+    print(f"  grader: {', '.join(trial.failed_checks) or 'nothing is missing'}")
+
+
+def main() -> None:
+    july = evaluate(FAULTS)
+    print(f"score: {score(july)}\n")
+    print(f"{'trial':7}{'what stopped it':33}{'tool calls':12}folder")
+    for trial in july.trials:
+        calls = sum(row["kind"] == "tool_execution" for row in trial.audit)
+        print(f"{trial.trial:<7}{failure_cause(trial) or 'nothing: it passes':33}{calls:<12}"
+              f"{', '.join(trial.environment) or 'empty'}")
+    third = july.trials[2]
+    print("\ntrial 3's record")
+    show(third)
+    print(f"\nwith trial 3's folder repaired: {score(evaluate({4: FAULTS[4]}))}")
+    print(f"with trial 4's computer repaired too: {score(evaluate({}))}")
+    print("\ntrial 3, as Budget and Trace saw it")
+    print("requests traced:", sum(row["kind"] == "request_preparation" for row in third.audit))
+    check = [row for row in third.audit if row["kind"] == "budget"][1]
+    spent, size, out = check["reported_spent"], check["estimated_input"], check["reserved_output"]
+    print(f"budget before request 2: {spent} reported + {size} input + {out} output = {spent + size + out} of 1000")
+    print("usage reported:", ", ".join(str(one["prompt_tokens"] + one["completion_tokens"]) for one in third.usage))
+
+
+if __name__ == "__main__":
+    main()

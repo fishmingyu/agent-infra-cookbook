@@ -495,9 +495,8 @@ test("a page with a lesson diagram plans a made-up scene in idle time, by the wa
   assert.match(player, /planTransfer\(pills\.shift\(\)\);\n\s+if \(pills\.length\) idle\(next\);/);
 });
 
-// No lesson diagram grows now, An Agent That Edits Itself's tree being a flow figure; the player keeps the way one
-// would: a new end's line drawn from its start, its arrowhead put back as the tip arrives, and the end that frame adds
-// followed on a phone.
+// No lesson diagram grows now; the player keeps the way one would: a new end's line drawn from its start, its arrowhead
+// put back as the tip arrives, and the end that frame adds followed on a phone.
 test("the player draws a growing figure's new line from its start and follows the end it adds on a phone", () => {
   assert.ok(!Object.values(lessonDiagrams).some(diagram => diagram.grows));
   // The page draws such a line from its start and puts its arrowhead back once the tip has arrived.
@@ -526,7 +525,7 @@ test("the sentence says a frame once its motion is over, under Play and the next
     const jump = motionPlan(before, after, diagram, "jump");
     assert.deepEqual(sentencePlan(after, "jump", jump.evidence), { now: after.caption, at: 0 }, where);
   }
-  // Fewer since Isolation Levels, An Agent That Edits Itself, Agent Teams and Handoffs became flow figures.
+  // Fewer since Isolation Levels, A Grader Out of Reach, Agent Teams and Handoffs became flow figures.
   assert.ok(waits >= 7, waits);
   // The figure asks for one plan whichever control reached the frame: Play ("tick") and a step of one frame both play
   // the frame's motion and wait; a step's own timer shows the sentence when Play is not there to.
@@ -740,7 +739,7 @@ test("one set of tokens: both figures move with figure-motion.mjs, and every sty
 });
 
 // Every frame of every flow figure, each with the frame before it.
-// A lesson's own, and a second a lesson names by its block's `figure`, as Plans & Verification names its steps'.
+// A lesson's own, and a second a lesson names by its block's `figure`.
 const flowIds = JSON.parse(read("curriculum.json")).lessons.flatMap(lesson => [lesson.id, ...(lesson.resources ?? [])
   .flatMap(block => block.kind === "flow" && block.figure ? [block.figure] : [])]).filter(hasFlow);
 const flowSteps = flowIds.flatMap(id => Array.from({ length: flowTimeline(id).end }, (_, from) => ({
@@ -772,7 +771,7 @@ test("a film's sentence opens with a capital or a name from the code, marks ever
         for (const [word] of bare.matchAll(/\b(?:[a-z]+[A-Z]|[A-Z][a-z]+[A-Z])\w*/g))
           assert.ok(["gVisor", "microVM"].includes(word), `${id}: ${word} in ${caption}`);
         for (const [word] of bare.matchAll(/\b[A-Z][A-Z0-9]+\b/g))
-          assert.ok(["A2A", "API", "AWS", "EUR", "HTTP", "JSON", "MB", "MCP", "OK", "Q3"].includes(word),
+          assert.ok(["A2A", "API", "AWS", "EUR", "HTTP", "ID", "JSON", "MB", "MCP", "OK"].includes(word),
             `${id}: ${word} in ${caption}`);
       }
     });
@@ -785,7 +784,7 @@ test("a film's sentence opens with a capital or a name from the code, marks ever
 });
 
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
-  assert.equal(flowIds.length, 59);
+  assert.equal(flowIds.length, 61);
   let travels = 0, shifts = 0;
   // The part a point stands in, the innermost, as the figure draws its parts in `state`, where a frame may move one
   // (Structured Output's panels).
@@ -833,7 +832,7 @@ test("in a flow figure what changes place travels, what appears or leaves fades 
     assert.ok(plan.end <= flowTimeline(id).frameMs, `${where} ends at ${plan.end}`);
   }
   // Enough trips that the rules above are held: panels now land their rows where they stand, so fewer things travel
-  // (Sessions, Branches and Structured Output now move none, Final State's calls are rows of its Loop, and MCP
+  // (Sessions, Branches, Structured Output and Test the Grader now move none, and MCP
   // Loading's search and receipt are rows of its Context). Two rows of Prompt Caching shift where its last
   // conversation starts, from the one that ends each message with the time.
   assert.ok(travels > 30, travels);
@@ -888,12 +887,13 @@ test("cause before effect in a flow figure: the source changes, the thing travel
     const { things: { back }, lanes } = position.plan;
     assert.deepEqual([lanes.result.depart, back.moment], [lanes[found].land, lanes.result.land], id);
   }
-  // A thing in a detail panel waits on what lands in the part the panel magnifies: Final State's receipts move into
-  // needs-approval/ once the line that moves them has reached July; Capabilities' two writes leave the process once
-  // the script has reached it.
-  const moves = flowMotionPlan("final-state", 4, 5);
-  assert.deepEqual([moves.things.dinner.depart, moves.things.hotel.depart],
-    [moves.lanes.move.land, moves.lanes.move.land + MOTION.stagger]);
+  // A thing in a detail panel waits on what lands in the part the panel magnifies: Test the Grader's new receipts
+  // show once the line that puts them there has reached July's Folder, and a verdict stands in the table once its
+  // line has reached the Evaluation; Capabilities' two writes leave the process once the script has reached it.
+  const [judged, put] = [flowMotionPlan("final-state", 0, 1), flowMotionPlan("final-state", 8, 9)];
+  assert.deepEqual([judged.things.g1a1.kind, judged.things.g1a1.moment], ["appear", judged.lanes.verdict.land]);
+  assert.deepEqual([put.things.hotel.moment, put.things.train.moment],
+    [put.lanes.receipts.land, put.lanes.receipts.land]);
   const writes = flowMotionPlan("capabilities", 10, 11);
   assert.equal(writes.things.inside.depart, writes.things.script.land);
   assert.ok(effects > 40, effects);
@@ -951,10 +951,11 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   assert.equal(error.things.e.moment, error.lanes.result.land);
   const call = flowMotionPlan("workspace", 0, 1);
   assert.equal(call.things.search.moment, call.lanes.adds.land);
-  // A stage that starts lets go of what the stage before left, where it stands.
-  const oslo = flowStages("final-state").findIndex((stage) => stage.name === "Oslo taxi");
-  const osloStart = flowStages("final-state").slice(0, oslo).reduce((count, stage) => count + stage.frames, 0);
-  assert.equal(flowMotionPlan("final-state", osloStart - 1, osloStart).things.a1.kind, "leave");
+  // A stage that starts lets go of what the stage before left, where it stands: Done Check's next run drops the
+  // answers of the one before.
+  const never = flowStages("done-check").findIndex((stage) => stage.name === "Never fixed");
+  const neverStart = offsets("done-check")[never];
+  assert.equal(flowMotionPlan("done-check", neverStart - 1, neverStart).things.a1.kind, "leave");
   // A line that turns a corner draws as a straight one does. Sessions' save runs down from the Loop, across and down
   // into Session: the call and its result, dashed while unsaved, take their saved look in Session's panel, and the
   // panel lights, as the line lands there.
@@ -1278,15 +1279,25 @@ test("a tall film's held foot says the numbers that change again, by short names
   const markup = flowMarkup("swarm");
   assert.ok(markup.includes('<div class="flow-tally" aria-hidden="true"><p data-flow-tally></p><p>'
     + '<span data-tally="parent">Requests by parent <b>0</b></span>'));
-  // A number that never changes is not said again, and a figure that places its numbers on its stage says none.
-  assert.equal(flowTally("discovery", 0, 0), "Sent 0 of 100 · Offered —");
-  assert.equal(flowTally("plan-steps", 0, 0, { layout: "phone" }), "");
+  // Tool Search has one number, and a figure that places its numbers on its stage says none.
+  assert.equal(flowTally("discovery", 0, 0), "Sent 0 of 100");
+  assert.equal(flowTally("planning", 0, 0, { layout: "phone" }), "");
   assert.equal(flowTally("loop", 0, 0), "");
-  // Every name the tally gives is short: 14 characters, or in Agent Swarm's two, which say what they count, 18.
+  // Every name the tally gives is short: 14 characters, or in Agent Swarm's two, which say what they count, 18. A number
+  // that never changes is not said again.
   const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
-  for (const id of new Set(course.lessons.flatMap(l => [l.id, ...(l.resources ?? []).flatMap(b => b.kind === "flow" && b.figure ? [b.figure] : [])]).filter(hasFlow)))
-    for (const [, label] of flowMarkup(id).matchAll(/data-metric="[^"]+" data-tone="[^"]*"><span>([^<]+)<\/span>/g))
+  const figures = course.lessons.flatMap(l => [l.id, ...(l.resources ?? [])
+    .flatMap(b => b.kind === "flow" && b.figure ? [b.figure] : [])]);
+  for (const id of new Set(figures.filter(hasFlow))) {
+    const markup = flowMarkup(id);
+    const states = flowStages(id)
+      .flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) => flowState(id, s, f)));
+    for (const [, key, label] of markup.matchAll(/data-metric="([^"]+)" data-tone="[^"]*"><span>([^<]+)<\/span>/g)) {
       assert.ok(tallyName(label.replaceAll("&rsquo;", "’")).length <= (id === "swarm" ? 18 : 14), `${id}: ${label}`);
+      if (new Set(states.map((state) => state.metrics[key][0])).size === 1)
+        assert.ok(!markup.includes(`data-tally="${key}"`), `${id}: ${label}`);
+    }
+  }
   // It is drawn only where the foot is held, and its line shows only while the tiles are off the room (flow.mjs).
   const walkthrough = read("tools-walkthrough.css");
   assert.match(walkthrough, /\.flow-tally \{ display: none; \}\n\.flow\.is-tall \.flow-tally \{\n {2}display: grid;/);
@@ -1386,13 +1397,13 @@ test("no film's panel stands empty where a frame settles, and no two of its outl
   assert.deepEqual(empty, []);
   assert.deepEqual(under, []);
   // Most rows take their height from their words, so the page measures each and places the outlines again by what
-  // it found (`heights`). On a phone Optimize's prompt is 122px tall and a failed task 158px: by a line's 32px the
-  // second failed task's outline stood under both, from the frame that shows them until its own.
-  const drawn = { unsent: 32, q1: 68, qM: 122, qT1: 158, q2: 122, qT2: 158 };
-  const reflect = flowState("optimize", 1, 0, { layout: "phone" }).things;
-  assert.deepEqual([reflect.qM.show, reflect.qT1.show, reflect.qT2.show], [true, true, false]);
-  assert.ok(Object.keys(flowComing("optimize", 1, 0, { layout: "phone" })).includes("qT2"));
-  assert.ok(!Object.keys(flowComing("optimize", 1, 0, { layout: "phone", heights: drawn })).includes("qT2"));
+  // it found (`heights`). On a phone Done Check's notice is 140px tall: by a line's 32px the outline of an answer of
+  // a later run, s2, stood under it, from the frame that shows the notice until that run.
+  const drawn = { u: 50, a1: 34, n1: 140, c1: 68, t1: 68, a2: 50, s2: 34 };
+  const sent = flowState("done-check", 1, 1, { layout: "phone" }).things;
+  assert.deepEqual([sent.n1.show, sent.s2.show], [true, false]);
+  assert.ok(Object.keys(flowComing("done-check", 1, 1, { layout: "phone" })).includes("s2"));
+  assert.ok(!Object.keys(flowComing("done-check", 1, 1, { layout: "phone", heights: drawn })).includes("s2"));
   // Whatever heights the page finds, no outline stands under a shown row or another outline by them.
   for (const id of new Set(flowIds)) for (const layout of ["wide", "phone"]) {
     const lines = [...flowMarkup(id, { layout }).matchAll(line)].map(([, key, panel], i) =>

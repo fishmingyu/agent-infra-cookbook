@@ -388,7 +388,7 @@
   }
 }
 /* Narrower still, as a 360px phone leaves the log, a message's or a step's size ("+1 msg") stands under its text too,
-   so its code has the row's width to wrap whole ("fetch_contacts", `r["message"])`). */
+   so its code has the row's width to wrap whole ("wait_tasks", `r["message"])`). */
 @container player-log (max-width: 320px) {
   .player-row .player-size:not(:empty) {
     grid-row: 2;

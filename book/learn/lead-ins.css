@@ -149,6 +149,26 @@
 .sf-seg.is-listed[data-name]::after { color: var(--accent-ink); }
 .sf-doc .is-body, .sf-seg.is-body { background: color-mix(in srgb, var(--wire) 18%, transparent); }
 .sf-doc .is-body { color: var(--muted); }
+/* A score as its trials, one mark each, drawn as the figure's pills are (tools-walkthrough.css, .flow-marked). */
+.sf-trials { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The improvement loop's lines keep their indentation; beside them, or under them on a phone, stands what the marked
+   line does. */
+.sf-loop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: center; }
+.sf-loop > :only-child { grid-column: 1 / -1; }
+.sf-loop .sf-doc span { white-space: pre-wrap; }
+.sf-loop .sf-row > span:last-child { font-family: var(--sans); }
+@media (max-width: 720px) { .sf-loop { grid-template-columns: minmax(0, 1fr); } }
+/* On the lesson that shows them first, each line's words stand beside it, in a column past the longest line, or under
+   it on a phone, as far in as its code. */
+.sf-loop .sf-doc.is-said { max-width: 640px; }
+.sf-doc.is-said > span { display: grid; grid-template-columns: 36ch minmax(0, 1fr); }
+.sf-doc.is-said code { padding: 0; background: none; font: inherit; color: inherit; }
+.sf-doc.is-said small { font: 400 var(--text-xs) / 1.5 var(--sans); white-space: normal; color: var(--muted); }
+@media (max-width: 600px) {
+  .sf-doc.is-said > span { grid-template-columns: calc(var(--in) * 1ch) minmax(0, 1fr); padding-block: 3px; }
+  .sf-doc.is-said code { grid-column: 1 / -1; }
+  .sf-doc.is-said small { grid-column: 2; }
+}
 /* What stands for the lines not shown is a note about the file, not a line of it: no ground, and the sans. */
 .sf-doc .is-more { font-family: var(--sans); color: var(--faint); }
 /* Two or more things set side by side. The columns are set, not drawn from the words (`table-layout: fixed`): the

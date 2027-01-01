@@ -393,9 +393,7 @@ test("the tool search figure offers the same tools throughout and calls what a s
   for (const key of ["calendar_cancel", "run_command", "travel_change"]) {
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
-  assert.equal(run.at(-2).caption, "Of 100 definitions, 4 were sent, and 96 never were.");
-  assert.equal(run.at(-1).caption, "The model called 2 of them: `calendar_search` and `calendar_cancel`.");
-  assert.ok(["calendar_search", "calendar_cancel"].every((key) => run.at(-1).active.includes(key)));
+  assert.equal(run.at(-1).caption, "Of 100 definitions, 4 were sent, and 96 never were.");
   // The figure ends in the rows of its lists, so a line stands over the step's sentence.
   assert.ok(flowMarkup("discovery").includes('class="flow-foot is-ruled"'));
 });

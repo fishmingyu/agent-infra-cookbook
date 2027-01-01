@@ -41,6 +41,7 @@ export const ICONS = {
   globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
   code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
   mail: '<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>',
+  printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   network: MARKS.multi,
@@ -63,13 +64,13 @@ export const sprite = () => `<svg class="ae-sprite" aria-hidden="true" focusable
 // program, reaches the web, sends mail, reads or writes records, waits, or starts a child run. A tool not listed
 // takes the wrench, the mark of Tools.
 const DOES = {
-  "file-text": ["read_file", "read_html", "read_xls", "read_style"],
-  "file-pen-line": ["write_file", "edit_file", "save_file", "save_pdf", "write_draft"],
+  "file-text": ["read_file", "read_bank", "read_cash", "read_card"],
+  "file-pen-line": ["write_file", "edit_file", "save_file", "write_draft"],
   search: ["search_files", "web_search", "find_tools", "search", "search_knowledge"],
   terminal: ["run_command"],
   code: ["run_program"],
-  globe: ["fetch", "fetch_contacts", "read_page"],
-  mail: ["send", "send_mail", "read_mail", "ack_mail", "send_message"],
+  globe: ["fetch", "read_page"],
+  mail: ["send_mail", "read_mail", "ack_mail", "send_message"],
   database: ["record_order", "members", "expense", "claim_task", "publish_task", "create_task", "read_artifact"],
   clock: ["wait_tasks", "wait_agent"],
   network: ["spawn_agent"],

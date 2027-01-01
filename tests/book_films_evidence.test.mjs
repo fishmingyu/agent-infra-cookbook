@@ -101,93 +101,58 @@ test("the film of the shared report shows a plain file lose a line and say nothi
   assert.deepEqual([run.at(-1).actor, run.at(-1).counter.over], ["error", true]);
 });
 
-test("the eval film leaves errors out of the denominator and scores budget exhaustion", () => {
-  const scoredOutcomes = (e) => labels(e.bars.scored);
-  const api = events("eval", { trial3: "api" }).events;
-  for (const e of api) {
-    assert.ok(!scoredOutcomes(e).includes("error"), e.label);
-    const errors = e.bars.recorded.filter((s) => s.label === "error").length;
-    const settled = e.bars.recorded.filter((s) => !s.pending).length;
-    assert.equal(e.bars.scored.length, settled - errors, e.label);
-  }
-  // Every trial starts from an empty session of its own.
-  assert.equal(api.filter((e) => e.label.startsWith("new session · empty")).length, 3);
-  // The connection error moves neither count of the pass rate, and leaves too few scored trials for k = 3.
-  const error = api.findIndex((e) => e.label === 'outcome = "error" · not scored');
-  assert.equal(api[error].counter.value, api[error - 1].counter.value);
-  assert.equal(api[error].counter.value, "1 / 2");
-  assert.deepEqual(
-    api.filter((e) => e.skipped).map((e) => e.label),
-    ["count the error as failed → 1 / 3 = 0.33"],
-  );
-  assert.deepEqual(api.filter((e) => /^pass[@^]/.test(e.label)).map((e) => e.label), [
-    "pass@1 = pass_at_k(2, 1, 1) = 0.50",
-    "pass@3 = pass_at_k(2, 1, 3) = -",
-    "pass^3 = pass_hat_k(2, 1, 3) = -",
-  ]);
-
-  const budget = events("eval", { trial3: "budget" }).events;
-  assert.ok(budget.some((e) => e.actor === "error" && e.label === "MaxTurnsExceeded(5)"));
-  assert.equal(budget.at(-1).counter.value, "1 / 3");
-  assert.ok(scoredOutcomes(budget.at(-1)).includes("budget"));
-  assert.ok(!budget.some((e) => e.skipped));
-
-  // By default trial 3 passes, as the example's does: its report's numbers close the film.
-  const passed = events("eval", {}).events;
-  assert.equal(passed.at(-1).counter.value, "2 / 3");
-  assert.deepEqual(passed.filter((e) => /^pass[@^]/.test(e.label)).map((e) => e.label), [
-    "pass@1 = pass_at_k(3, 2, 1) = 0.67",
-    "pass@3 = pass_at_k(3, 2, 3) = 1.00",
-    "pass^3 = pass_hat_k(3, 2, 3) = 0.00",
-  ]);
-  assert.equal(passed.at(-1).label, "passed 2  failed 1  budget_exceeded 0  error 0");
+test("the eval film starts every trial clean and grades it once its run is over", () => {
+  const run = events("eval", {}).events;
+  const starts = run.flatMap((e, at) => e.tag === "prepare" ? [at] : []);
+  assert.equal(starts.length, 3);
+  const results = [];
+  starts.forEach((at, n) => {
+    const trial = run.slice(at, starts[n + 1] ?? run.findIndex((e) => e.tag === "printed"));
+    // The folder is empty and the Session holds no message, whatever the trial before left; then it holds the task.
+    assert.deepEqual([labels(trial[0].bars.session), trial[0].counter.detail], [[], "reports/: empty"]);
+    assert.deepEqual(labels(trial[1].bars.session), ["task"]);
+    // The answer ends the run. Then the evaluation reads the folder, and the grader says whether the trial passed.
+    const [answer, look, grade] = trial.slice(-3);
+    assert.equal(answer.bars.session.at(-1).label, "answer");
+    assert.deepEqual([look.tag, grade.tag], ["observe", "grader"]);
+    const saved = trial.some((e) => e.label.startsWith("write_file → saved "));
+    assert.equal(look.label, saved ? "observe → reports/july.md" : "observe → nothing");
+    results.push(saved ? "passed" : "failed");
+    assert.deepEqual(labels(look.bars.graded), results.slice(0, -1), "no result before the grader");
+    assert.deepEqual(labels(grade.bars.graded), results);
+  });
+  assert.deepEqual(results, ["passed", "failed", "passed"]);
 });
 
-test("each eval trial keeps its place while the ledger reveals how it is scored", () => {
-  const run = events("eval", { trial3: "api" });
-  assert.ok(run.initialView.code.slice(1).every(line => !line.trim()));
-  for (let n = 1; n <= 3; n++) {
-    const first = run.events.find(e => e.bars.recorded.length === n);
-    const checked = run.events.find(e => e.bars.recorded.length === n && !e.bars.recorded[n - 1].pending);
-    const id = first.bars.recorded[n - 1].id;
-    assert.equal(checked.bars.recorded[n - 1].id, id);
-    assert.equal(checked.bars.scored.some(s => s.id === id), n !== 3);
-    assert.equal(first.view.code.length, run.initialView.code.length);
-    assert.ok(first.view.code.slice(n + 1).every(line => !line.trim()));
-    assert.match(first.view.code[n], /Running\s+–$/);
-    assert.match(checked.view.code[n], n === 3 ? /Conn\. error\s+No$/ : /(?:Passed|Failed)\s+Yes$/);
-  }
-});
-
-test("the trajectory film keeps the failed call on the record and never passes an effect it could not observe", () => {
-  const outcomes = {};
-  for (const grading of ["none", "backend", "down"]) {
-    const { code, events: run } = events("trajectory", { grading });
-    // The answer string matches in every setting.
-    assert.ok(run.some((e) => e.label === 'check_answer("Saved.") → []' && e.tag === "passed"));
-    // The failed save is on Run.audit whatever the grader reads.
-    assert.ok(labels(run.at(-1).bars.evidence).includes("save failed"));
-    // Each request fits the budget: reported usage, the estimated input and the reserved output.
-    for (const e of run.filter((e) => e.tag === "Budget")) assert.ok(sum(e.bars.budget) <= 1000, e.label);
-    assert.ok(run.at(-1).bars.budget.every((s) => s.actor === "session"), "only reported usage remains");
-    // Two responses of 48 tokens each, as examples/24_trajectory.py prints.
-    assert.equal(sum(run.at(-1).bars.budget), 96);
-    outcomes[grading] = run.at(-1).counter.value;
-    if (grading === "none") {
-      assert.deepEqual(
-        run.filter((e) => e.skipped).map((e) => code[e.line].trim()),
-        ["trial.environment = observe()", "failed += grade(trial)"],
-        "observe and grade never run",
-      );
-      assert.ok(!labels(run.at(-1).bars.evidence).includes("files: []"));
+test("the trajectory film passes a trial only when its folder holds the report, and names what stopped it", () => {
+  const outcomes = {}, causes = {};
+  for (const trial of ["1", "2", "3", "5", "6"]) {
+    const { code, events: run } = events("trajectory", { trial });
+    const last = run.at(-1), observed = run.find((e) => e.label.startsWith("observe() → "));
+    const graded = run.find((e) => e.label.startsWith("grade(record) → "));
+    outcomes[trial] = last.counter.value;
+    causes[trial] = last.label.replace("failure_cause(record) → ", "");
+    // The answer is the same whether the report was saved or not, so it settles nothing.
+    const answer = run.find((e) => e.label.startsWith("content · "));
+    assert.equal(answer?.label, trial === "6" ? undefined : 'content · "Saved."', trial);
+    // The grader comes after the folder is on the record, and passes the trial only if the report is in it.
+    assert.ok(run.indexOf(observed) < run.indexOf(graded));
+    assert.equal(graded.counter.value === "passed", observed.label.includes("reports/july.md"), trial);
+    assert.equal(graded.label.endsWith("→ []"), graded.counter.value === "passed", trial);
+    // The record keeps every entry once it holds it, a failed call as an error among them.
+    for (const [at, e] of run.entries()) {
+      const before = run[at - 1]?.bars.record ?? [];
+      assert.deepEqual(e.bars.record.slice(0, before.length).map((entry) => entry.id), before.map((entry) => entry.id));
     }
+    assert.equal(labels(last.bars.record).includes("error"), trial === "3");
+    assert.ok(last.bars.record.every((entry) => !entry.pending));
+    // The line it stops on is the one that reads the record, and only there is the cause named.
+    assert.match(code[last.line], /^failure_cause\(record\)/);
+    assert.ok(run.slice(0, -1).every((e) => !/^cause|nothing stopped/.test(e.counter.detail)), trial);
   }
-  // Only answer-only grading passes; a grader that raises turns the pass into an error, never a pass.
-  assert.deepEqual(outcomes, { none: "passed", backend: "failed", down: "error" });
-  const down = events("trajectory", { grading: "down" }).events;
-  const raised = down.findIndex((e) => e.label.startsWith("observe() → ConnectionError"));
-  assert.equal(down[raised - 1].counter.value, "passed");
-  assert.equal(down[raised + 1].counter.value, "error");
+  assert.deepEqual(outcomes, { 1: "passed", 2: "failed", 3: "failed", 5: "failed", 6: "out of turns" });
+  assert.deepEqual(causes,
+    { 1: "None", 2: '"no action"', 3: '"tool error: OSError"', 5: '"wrong result"', 6: '"out of turns"' });
 });
 
 test("the swarm film fills at most max_running slots, keeps the table in item order and makes a failure one row", () => {

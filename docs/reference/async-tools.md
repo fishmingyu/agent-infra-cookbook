@@ -67,14 +67,10 @@ policy and keeps its completed audit stable.
 waiting, approval and guards before dispatch, context propagation, cooperative
 and uncooperative cancellation, capacity recovery, error/result bounding,
 fail-closed redaction, and whole session batches during concurrent completion.
-The [offline example](../../examples/15_async_tools.py) pins the dependency
-behavior, and which request each report joins, with events instead of timing
-assertions and without a network call. It prints each request with the reports
-its inbox took, which `tests/book_extensions_examples.test.mjs` compares with
-the Async Tools lesson's figure and Run trace.
-
-The browser's deterministic scheduler checks a different contract: one LLM
-resource, dispatch only after complete-call generation, dependencies only after
-result delivery, and a barrier in the batch-parallel policy. Costs are explicit
-and synthetic. It does not use the Python threads, serve a model or measure KV
-cache behavior.
+One more starts a call from one result while another read still runs.
+The [offline example](../../examples/15_async_tools.py) makes the same three reads
+one call per request, in one batch and in the background, on a clock that it moves
+itself, without timing assertions or a network call. It prints how long each way
+waits, and the second each request of the background run went out with the results
+that joined it. `tests/book_extensions_examples.test.mjs` holds the Background
+Tools lesson's figure, table and Run trace to that run.

@@ -1,128 +1,157 @@
-import { call, plural, recorder } from "./film-kit.mjs";
+import { call, recorder } from "./film-kit.mjs";
 
+// The two loops of examples/71_map_elites.py, each on its own 8,500 tokens, as the example runs them. The figure
+// follows the way round the wall; this run adds what it leaves out: the changes that end no closer, the copies refused
+// before a run, and where the tokens stop each loop. tests/book_evolve.test.mjs runs the example and compares.
 const EVOLVE_CODE = [
-  "parents = archive.choose(rng, 2)  # or [seed]",
+  "parents = archive.choose(rng, 1)",
   "text, tokens = propose(client, prompt(parents))",
-  "child.code = apply_diff(parent.code, text)",
+  "child.code = apply_diff(parents[0].code, text)",
   'if archive.copy_of(child.code): refuse("archive")',
-  "evaluator.evaluate(child, [smoke, search])",
+  "evaluator.evaluate(child, stages)",
   'if child.status == "kept": archive.add(child)',
-  "write_lineage(lineage, child)",
 ];
 
-export const ALLOWANCE = 6000;
-// examples/62_evolve_program.py: each request's tokens, [what the model was sent, its diff], in order. Evolution sends
-// two parents and their results; independent sampling sends the seed alone. The book's context bars draw the same.
-export const REQUESTS = {
-  evolution: [[332, 39], [551, 39], [554, 51], [551, 52], [561, 62], [564, 62], [560, 62], [564, 52], [564, 52],
-    [564, 63]],
-  independent: [[255, 39], [255, 39], [255, 49], [255, 50], [255, 39], [255, 49], [255, 39], [255, 39], [255, 49],
-    [255, 39], [255, 50], [255, 48], [255, 49], [255, 49], [255, 39], [255, 49], [255, 49], [255, 48], [255, 49]],
+export const ALLOWANCE = 8500;
+// What each round's request and its answer took, in order.
+export const TOKENS = {
+  best: [197, 207, 203, 207, 207, 203, 207, 207, 207, 207, 207, 207, 207, 203, 200, 207, 207, 207, 200, 207, 207, 200,
+    207, 200, 200, 207, 203, 203, 200, 203, 207, 203, 207, 203, 200, 207, 207, 207, 203, 207, 207],
+  parts: [197, 207, 203, 207, 207, 203, 207, 207, 207, 207, 219, 231, 219, 239, 235, 219, 243, 251, 243, 203, 207, 243,
+    247, 235, 251, 251, 211, 215, 211, 215, 207, 215, 243, 215, 211, 219, 219, 243],
 };
-// The evolution's candidates (the code's children), as the example prints them: parent, rule, and what the grader said.
-export const CHILDREN = [
-  { id: "c1", from: "c0", rule: "best fit", kept: "92.6%" },
-  { id: "c2", from: "c0", rule: "worst fit", kept: "85.8%" },
-  { id: "c3", from: "c1", rule: "a misspelt name", refused: "smoke: 3 instances, 0 packings" },
-  { id: "c4", from: "c2", rule: "minus 1 for a gap under 1.6 MB", kept: "92.6%" },
-  { id: "c5", from: "c4", rule: "minus 1 for a gap under 2 MB", kept: "93.3%" },
-  { id: "c6", from: "c4", rule: "minus 2 for a gap under 1.6 MB", kept: "91.7%" },
-  { id: "c7", from: "c5", rule: "minus 1 for a gap under 2.4 MB", kept: "93.0%" },
-  { id: "c8", from: "c1", rule: "c6’s rule again", refused: "archive: the same code as c6" },
-  { id: "c9", from: "c2", rule: "c5’s rule again", refused: "archive: the same code as c5" },
-  { id: "c10", from: "c4", rule: "minus 0.5 for a gap under 1.6 MB", kept: "92.6%" },
-];
-const SUM = (pairs) => pairs.reduce((total, [sent, diff]) => total + sent + diff, 0);
+// The candidates a round could start from, in the order the example kept them: the one each starts from, what its
+// change adds to the list of moves, and its score in percent.
+export const KEPT = {
+  0: { score: 70 },
+  1: { from: 0, adds: "1 up", score: 79 },
+  7: { from: 1, adds: "5 right", score: 28 },
+  9: { from: 1, adds: "4 right", score: 38 },
+  11: { from: 9, adds: "1 up", score: 47 },
+  12: { from: 11, adds: "2 up", score: 56 },
+  17: { from: 12, adds: "5 left", score: 95 },
+  28: { from: 9, adds: "3 right for 4", score: 48 },
+  38: { from: 12, adds: "2 left", score: 75 },
+};
+const sum = (list) => list.reduce((total, n) => total + n, 0);
+const number = (n) => n.toLocaleString("en-US");
 
-function evolveFilm({ search = "evolution" } = {}) {
-  const tokens = [];
-  let spent = 0;
-  let best = "c0 · 92.4%";
+function evolveFilm({ keeps = "parts" } = {}) {
+  const parts = keeps === "parts", tokens = TOKENS[keeps], spent = [], open = [];
+  let best = 0;
   const f = recorder(() => ({
-    value: `${spent.toLocaleString("en-US")} tokens`,
-    label: `of the ${ALLOWANCE.toLocaleString("en-US")} allowance`,
-    detail: `best ${best}`,
+    value: `${KEPT[best].score}%`,
+    label: `best score, candidate ${best}`,
+    detail: `${number(sum(spent.map((part) => part.size)))} of ${number(ALLOWANCE)} tokens`,
   }));
-  f.bars.tokens = tokens;
-  const request = ([sent, diff], label) => {
-    tokens.push(f.segment("loop", `${label} sent`, sent), f.segment("model", "diff", diff));
-    spent += sent + diff;
+  Object.assign(f.bars, { tokens: spent, open });
+  // The tokens of the rounds up to and with `last`, and what they add up to.
+  const rounds = (last) => {
+    const made = tokens.slice(spent.length, last);
+    made.forEach((size) => spent.push(f.segment("model", "one round", size)));
+    return `${number(sum(made))} tok`;
   };
+  // A round can start from candidate `n`, in the place of `beaten` when there is one.
+  const keep = (n, beaten) => {
+    const row = f.segment("session", `${n} · ${KEPT[n].score}%`, 1), at = open.findIndex((part) => part.of === beaten);
+    open.splice(at < 0 ? open.length : at, at < 0 ? 0 : 1, { ...row, of: n });
+    if (KEPT[n].score > KEPT[best].score) best = n;
+  };
+  const proposed = (label, note, last) => f.event("model", label, note, { size: rounds(last), line: 1 });
+  const ran = (label, note, line = parts ? 5 : 4) => f.event("tool", label, note, { ...call("run_command"), line });
+  const copies = (label, note) => f.event("runtime", label, note, { tag: "archive", line: 3 });
 
-  f.phase("The seed", "The seed is graded like every candidate: first fit uses 420 uploads for a bound of 388.");
-  f.event("you", "Pack July’s scans into as few 10 MB uploads as possible.", "The program’s rule decides which open upload each scan goes to.", { seen: true });
-  f.event("tool", "c0 in the sandbox: valid, then 92.4%", "Three small instances, then eight. The grader counts the uploads from what c0 printed.", {
-    ...call("run_command"), line: 4,
-  });
+  f.phase("Round 1",
+    "Each round changes the list of moves of one candidate. Round 1 starts from the program as it was written.");
+  f.event("you", "Carry the printed July report to the mail room.",
+    "The candidate is a small program, and only its list of moves may change.", { seen: true });
+  keep(0);
+  ran("candidate 0: no moves, 70%", "The report stays at the printer, three squares from the mail room.", 4);
+  proposed(`candidate 1 from candidate 0: ${KEPT[1].adds}`,
+    "The proposer reads the program, where it ends and its score.", 1);
+  keep(1, 0);
+  ran("candidate 1 ends under the mail room: 79%", parts
+    ? "It ends in the same part of the floor as candidate 0 and scores higher, so it takes its place."
+    : "The best so far, so the next round starts from it.");
 
-  if (search === "evolution") {
-    f.phase("Two parents a request", "The archive draws two parents; the model reads their rules and results and changes the first.");
-    REQUESTS.evolution.forEach((pair, index) => {
-      const child = CHILDREN[index];
-      request(pair, child.id);
-      f.event("model", `${child.id} from ${child.from}: ${child.rule}`, index === 0
-        ? "The archive holds only the seed, so it is the one parent. The answer is a SEARCH/REPLACE diff."
-        : `${pair[0]} tokens sent: two parents, their rules and the uploads each instance used.`, {
-        tag: child.id, size: `${pair[0] + pair[1]} tok`, line: index === 0 ? 0 : 1,
-      });
-      if (child.refused?.startsWith("archive")) {
-        f.event("runtime", `refused at ${child.refused}`, "The archive already holds this code, so it never runs.", {
-          tag: "archive", line: 3,
-        });
-      } else if (child.refused) {
-        f.event("tool", `${child.id}: refused at ${child.refused}`, "It fails as soon as it runs, so the smoke test refuses it and the search split never runs.", {
-          ...call("run_command", { status: "error" }), line: 4,
-        });
-      } else {
-        if (child.id === "c5") best = "c5 · 93.3%";
-        else if (child.id === "c1") best = "c1 · 92.6%";
-        f.event("tool", `${child.id} in the sandbox: valid, then ${child.kept}`, child.id === "c5"
-          ? "416 uploads for a bound of 388: the best so far, and it enters the archive."
-          : "Kept: it enters the archive, best or not, and can be drawn as a parent.", {
-          ...call("run_command"), line: 5,
-        });
-      }
-    });
+  f.phase("Rounds 2 to 10", parts
+    ? "All nine start from candidate 1. Two of them end in another part of the floor, and the better one stays."
+    : "All nine start from candidate 1, and none of them scores higher.");
+  proposed("candidates 2 to 6 from candidate 1",
+    "Three go back down to the printer, and two go up against the wall.", 6);
+  ran("2, 3, 4 and 5 run: 68%, 79%, 68%, 68%", parts
+    ? "All four end in candidate 1’s part of the floor, and none scores higher, so they are refused."
+    : "None scores higher than candidate 1, so the next round starts from it again.", 4);
+  copies("6 is a copy of 3: refused before a run",
+    "The loop has graded this program already, so a run would show nothing new.");
+  proposed(`candidate 7 from candidate 1: ${KEPT[7].adds}`,
+    "The way up is closed by the wall, so the change goes to the right.", 7);
+  if (parts) keep(7);
+  ran("candidate 7 ends at the right edge: 28%", parts
+    ? "It is the first to end in its part of the floor, so it is kept."
+    : "No round starts from it: candidate 1 is still the best.");
+  proposed("candidates 8 to 10 from candidate 1",
+    "8 and 10 go back down to the printer: 68%, and a copy of 4. 9 goes 4 right.", 10);
+  if (parts) keep(9, 7);
+  ran("candidate 9 ends one square short of the edge: 38%", parts
+    ? "It ends in the same part of the floor as candidate 7 and scores higher, so it takes its place."
+    : "It stands where the wall ends, and this loop never starts from it.");
+
+  if (parts) {
+    f.phase("Rounds 11 to 17",
+      "A round can now start from candidate 9 too, and three changes lead on from it to the mail room.");
+    proposed(`candidate 11 from candidate 9: ${KEPT[11].adds}`, "From here the way up is open.", 11);
+    keep(11);
+    ran("candidate 11 ends past the wall: 47%", "The first to end in its part of the floor.");
+    proposed(`candidate 12 from candidate 11: ${KEPT[12].adds}`,
+      "One square is left above it, and the move stops at the edge.", 12);
+    keep(12, 11);
+    ran("candidate 12 ends in the top row: 56%", "It takes candidate 11’s place.");
+    proposed("candidates 13 to 16 from candidates 9 and 12",
+      "Two go back left under the wall, one goes up a square less, one drops a move.", 16);
+    ran("13, 14 and 16 run: 77%, 56%, 77%",
+      "Where each ends, the candidate kept there scores as high or higher. 15 is a copy of 11.", 4);
+    proposed(`candidate 17 from candidate 12: ${KEPT[17].adds}`, "The way left is open, all along the top row.", 17);
+    keep(17);
+    ran("candidate 17 ends in the mail room: 95%", "It loses 1 for each of its five moves.");
+
+    f.phase("Rounds 18 to 38",
+      "The loop is not told that it has arrived, and goes on until its tokens are spent.");
+    proposed("candidates 18 to 38 from 1, 9, 12, 17 and 28",
+      "A round is as likely to start from the weakest of them as from the best.", 38);
+    copies("13 of them are copies: refused before a run",
+      "Six more run and score no higher than what is kept where they end.");
+    keep(28);
+    keep(38);
+    ran("28 ends under the wall: 48%. 38 ends above it: 75%",
+      "Each is the first in its part, so all six parts now hold a candidate.");
   } else {
-    f.phase("The seed alone", "Each request sends the seed and nothing else, so it costs about half as much.");
-    REQUESTS.independent.slice(0, 10).forEach((pair, index) => request(pair, `i${index + 1}`));
-    f.event("model", "i1–i10 from c0: 10 diffs", `${SUM(REQUESTS.independent.slice(0, 10)).toLocaleString("en-US")} tokens, about half of what evolution spent on its 10.`, {
-      tag: "i1–i10", line: 1,
-    });
-    best = "92.6%";
-    f.event("tool", "the best of i1–i10: 92.6%", "Compared by proposals, evolution leads: 93.3% after its 10.", {
-      ...call("run_command"), line: 4,
-    });
-    REQUESTS.independent.slice(10).forEach((pair, index) => request(pair, `i${index + 11}`));
-    f.event("model", "i11–i19 from c0: 9 diffs", "The rest of the allowance buys nine more proposals.", { tag: "i11–i19", line: 1 });
-    best = "i18 · 92.8%";
-    f.event("tool", "i18: minus 2 for a gap under 2 MB, 92.8%", "The best of 19 proposals, at the tokens evolution spent on 10.", {
-      ...call("run_command"), line: 4,
-    });
-    f.event("runtime", "6 copies refused, 2 did not run", "Written from the seed alone, many proposals repeat one another.", { tag: "archive", line: 3 });
+    f.phase("Rounds 11 to 41",
+      "All 31 start from candidate 1 again, and most of them repeat a change that was tried before.");
+    proposed("candidates 11 to 41 from candidate 1", "A few squares up, down or right, or no move at all.", 41);
+    copies("25 of them are copies: refused before a run",
+      "One change to the same program makes only a few different ones.");
+    ran("the other six run: 28% to 79%", "None scores higher than candidate 1.", 4);
   }
 
-  const pairs = REQUESTS[search];
-  f.phase("Out of tokens", "The ledger reserves each request before it is sent; the next one would not fit.");
-  f.event("runtime", `next request refused · ${SUM(pairs).toLocaleString("en-US")} spent`, `${plural(pairs.length, "proposal")} in ${ALLOWANCE.toLocaleString("en-US")} tokens.`, {
-    tag: "ledger", line: 1,
-  });
-  f.phase("Held-out", "The winner meets instances the search never saw, kept in the grader’s hidden directory.");
-  f.event("tool", "c5 on 24 held-out instances: 93.4%", "The seed gets 92.8% on them. The search’s winner, c5, holds up.", {
-    ...call("run_command"), line: 4,
-  });
-  f.event("runtime", "Evolution 93.3% · independent 92.8%", "At equal tokens the two searches end close: compare searches by tokens, not by proposals.", {
-    tag: "result", seen: true,
-  });
+  f.phase("Out of tokens",
+    `Each loop gets ${number(ALLOWANCE)} tokens, and stops at the first request that could pass them.`);
+  f.event("runtime", `next request refused · ${number(sum(tokens))} tokens spent`, `That is ${tokens.length} rounds.`,
+    { tag: "ledger", line: 1 });
+  f.event("runtime", `best: candidate ${best}, ${KEPT[best].score}%`, parts ? "The report is in the mail room."
+    : "The report is under the mail room, on the wrong side of the wall.", { tag: "result", seen: true });
   return { id: "evolve", code: EVOLVE_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "Two Searches, 6,000 Tokens Each",
+  title: "Two Loops, 8,500 Tokens Each",
   source: "agent/ext/improve/evolve.py",
-  bars: [{ key: "tokens", label: "tokens · what was sent, then the diff", capacity: ALLOWANCE, unit: "token" }],
-  controls: [{ key: "search", label: "search", options: [
-    { value: "evolution", label: "Evolution" }, { value: "independent", label: "Independent" }] }],
-  defaults: { search: "evolution" },
+  bars: [
+    { key: "open", label: "a round can start from", capacity: 6, unit: "candidate" },
+    { key: "tokens", label: "tokens spent", capacity: ALLOWANCE, unit: "token" },
+  ],
+  controls: [{ key: "keeps", label: "the loop keeps", options: [
+    { value: "parts", label: "The best of each part" }, { value: "best", label: "Only the best" }] }],
+  defaults: { keeps: "parts" },
   build: evolveFilm,
 };

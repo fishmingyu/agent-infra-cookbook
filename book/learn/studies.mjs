@@ -89,10 +89,10 @@ export const studies = [
         why: "Three describes the required steps. The next engineer still cannot tell where two extra calls went.",
       },
       {
-        action: "Count attempts under each step",
+        action: "Show each call under its step",
         path: ["3 reads", "1 check", "1 save"],
-        result: "Five attempts for three steps",
-        why: "Keep one span per attempt under its step. The two timed-out reads explain the extra work.",
+        result: "Five calls for three steps",
+        why: "Save a span for each call, under its step. The two timed-out reads explain the extra work.",
         works: true,
       },
     ],
@@ -159,31 +159,38 @@ export const studies = [
   },
   {
     lesson: "eval",
-    title: "Did a new grader change the result?",
-    source: "Red-Teaming the Grader",
-    paper: "Red-Teaming the Grader: Mutation-Validated Constraint Checking for Tool-Agent Benchmarks",
-    url: "https://arxiv.org/abs/2612.25276",
-    date: "Dec 15, 2026",
-    measure: "Changed verdicts on 85,898 saved records",
-    facts: [["482", "Fail to pass"], ["412", "Pass to fail"]],
-    finding: "The researchers changed only the scorer for a video-editing benchmark. "
-      + "A net gain of 70 passes hid 894 changed verdicts. They reused the saved outputs.",
-    limit: "A changed verdict alone cannot tell you which grader is right. Inspect examples from both directions.",
-    question: "A revised grader accepts one more report. It allows reordered rows and rejects duplicate IDs. "
-      + "How can you find which reports changed grade?",
+    title: "Will an agent that passed once pass again?",
+    source: "Trust Layer",
+    paper: "A Trust Layer for Agent Evaluation",
+    url: "https://arxiv.org/abs/2610.07274v3",
+    date: "Dec 21, 2026",
+    // Section 4.5: of the 87 tasks that completed five repeats under Sonnet, 24 passed at least once and 12 every time.
+    measure: "Tasks passed · Claude Sonnet 4.6, 87 tasks of Agents’ Last Exam, five runs each",
+    outOf: 87,
+    square: "one task",
+    rows: [["At least once", 24], ["All five times", 12]],
+    finding: "Nothing changed between the five runs of a task. Of the 24 tasks that passed at least once, 12 passed "
+      + "every time and 12 did not: a single pass looks the same in both. Over all the runs the pass rate was 19.3%.",
+    limit: "Five runs are few too: the result changed between runs on 25.3% of these tasks, and on 46.0% when 50 of "
+      + "them were run five times again. Only the 87 of 108 tasks that completed all five runs count. "
+      + "A preprint, version 3.",
+    question: "The report assistant saved July’s report in its only trial. From August it is to save each month’s "
+      + "report with nobody checking. What should Kim do first?",
     choices: [
       {
-        action: "Score the same files twice",
-        path: ["Same files", "Two graders", "Compare IDs"],
-        result: "Three changes can look like one",
-        why: "Two new passes and one new failure would add one pass. Check each changed report against its receipts.",
-        works: true,
+        action: "Let it run: July’s trial passed",
+        path: ["One trial", "Passed", "Nobody checks"],
+        result: "A missing report goes unseen",
+        why: "One pass shows that the assistant can save a report. How often it does, one pass cannot say: of the "
+          + "study’s tasks that passed at least once, half did not pass every time.",
       },
       {
-        action: "Generate a fresh batch",
-        path: ["New files", "New grader", "Two changes"],
-        result: "The comparison mixes effects",
-        why: "The files may have changed too. Score each saved output with both versions before comparing agents.",
+        action: "Run July’s task many more times",
+        path: ["Same task", "Clean start", "Count the passes"],
+        result: "The share says how often it works",
+        why: "In the example, trial 2 of 3 leaves the folder empty: a pass rate of 67%, too low for a report nobody "
+          + "checks. Kim learns that before August.",
+        works: true,
       },
     ],
   },
@@ -266,24 +273,26 @@ export const studies = [
         [["Starting harness", 89.4], ["No regularizers", 92.8], ["RRSI", 90.5]]],
       ["Three benchmarks it never saw", [["Starting harness", 39.7], ["No regularizers", 40.3], ["RRSI", 43.6]]],
     ],
-    finding: "Edits to the harness were kept by score. Without regularizers its own tasks rose most, but the "
-      + "unseen benchmarks gained 0.6 points. RRSI’s critic refused edits naming tasks, values or answers.",
+    finding: "Edits to an agent’s harness were kept by score. RRSI also limits what may be proposed and kept: a critic "
+      + "refuses edits naming tasks, values or answers. Without these limits, its regularizers, the tasks it evolved "
+      + "on rose most, and the unseen benchmarks gained only 0.6 points.",
     limit: "One model also judged the edits. The ablation removed regularizers in groups, so no single "
       + "critic’s effect is measured.",
-    question: "Candidate 3 adds “For (2 + 3) * (4 + 5), answer 45.” Both products in the search split ask exactly "
-      + "that. Search rises from 0.67 to 1.00. Held-out stays at 1.00, since the line never applies there. Keep it?",
+    question: "In a third round, candidate 3 adds “For (2 + 3) * (4 + 5), answer 45.” Both products among the practice "
+      + "tasks ask exactly that, so practice rises from 2 of 3 to 3 of 3. No held-out task asks it, so held-out stays "
+      + "at 2 of 2. Keep it?",
     choices: [
       {
-        action: "Keep it: search rose, held-out held",
-        path: ["Search 1.00", "Held-out 1.00", "Kept"],
+        action: "Keep it: practice rose, held-out did not fall",
+        path: ["Practice: 3 of 3", "Held-out: 2 of 2", "Kept"],
         result: "An answer joins the prompt",
         why: "The line helps only the expression it names, so no held-out task can fall. The rule cannot see it.",
       },
       {
         action: "Refuse a line with a task’s numbers",
         path: ["Read the line", "A task’s numbers", "Refused"],
-        result: "Only general rules stay",
-        why: "Read each rewrite before scoring it. RRSI’s critic read every diff and refused task names, values "
+        result: "Only general lines stay",
+        why: "Read each candidate before scoring it. RRSI’s critic read every diff and refused task names, values "
           + "and answers.",
         works: true,
       },
@@ -298,64 +307,64 @@ export const studies = [
     date: "Dec 4, 2026",
     measure: "Passes on 216 task–store pairs · 24 model calls each · Claude Sonnet 4.5",
     rows: [["No memory", 43.1], ["A summary of each run", 49.1], ["Approved lessons", 53.7]],
-    finding: "A lesson was drafted only when a check failed, the agent edited the code and the same check "
+    finding: "A lesson was written only when a check failed, the agent edited the code and the same check "
       + "passed. Ordinary retrieval left each lesson out until it was approved.",
     limit: "The authors built both task suites. Against a summary of each run, the gain was 4.6 points and "
       + "could be chance.",
-    question: "june-report answered “Saved.”, but reports/june.md is not in the folder. What decides whether "
-      + "a skill is drafted from the run?",
+    question: "Asked for June’s report, the agent answered “Saved.”, but reports/june.md is not in the folder. What "
+      + "decides whether a skill is written from that run?",
     choices: [
       {
         action: "The answer: it says Saved.",
-        path: ["“Saved.”", "Skill drafted", "No june.md"],
+        path: ["“Saved.”", "Skill written", "No june.md"],
         result: "A skill from a run that failed",
-        why: "The model’s word is not evidence. The draft would teach the next run to stop where this one did.",
+        why: "The model’s word is not evidence. The skill would teach the next run to stop where this one did.",
       },
       {
         action: "The folder: is june.md there?",
-        path: ["Check the folder", "No june.md", "Nothing drafted"],
-        result: "Only a confirmed run teaches",
-        why: "Draft from what a check confirms. Keep the draft out of the Catalog until replays pass and a "
-          + "person approves it.",
+        path: ["Check the folder", "No june.md", "No skill"],
+        result: "Only a run that worked teaches",
+        why: "Write a skill only from what a check confirms. The agent can read it once no held-out task got worse "
+          + "and a person approved it.",
         works: true,
       },
     ],
   },
   {
     lesson: "evolve",
-    title: "Does the winner’s lead survive new inputs?",
-    source: "KernelBench-Verified",
-    paper: "KernelBench-Verified: Do LLM-Generated Kernels Actually Beat PyTorch?",
-    url: "https://arxiv.org/abs/2607.16241",
-    date: "Jun 26, 2026",
-    measure: "Geometric mean speedup over PyTorch · GPT-5.5",
-    unit: "×",
-    scale: 1.5,
-    parity: [1, "1×: as fast as PyTorch"],
-    rows: [["Standard protocol", 1.43], ["Verified protocol", 0.88]],
-    finding: "The same saved kernels were scored again. PyTorch could now use TF32, as the kernels could, and "
-      + "hidden tests drew inputs from four distributions. A ReLU that returned its input had scored 374×.",
-    limit: "Seven models wrote kernels in one turn, timed on an H200. The hidden tests change values, not shapes.",
-    question: "The search kept c5: 93.3% on the grader’s 8 instances, 0.9 points over the seed. What should "
-      + "you report?",
+    title: "Which version should change next?",
+    source: "Darwin Gödel Machine",
+    paper: "Darwin Gödel Machine: Open-Ended Evolution of Self-Improving Agents",
+    url: "https://arxiv.org/abs/2505.22954v3",
+    date: "Mar 12, 2026",
+    measure: "SWE-bench tasks solved by the best agent found",
+    digits: 1,
+    rows: [["Always the newest", 23], ["Always the best", 39.7], ["Any version kept", 50]],
+    finding: "An agent rewrote its own code for 80 rounds. On the line that led to its best version, the score fell "
+      + "twice before it rose past all the others.",
+    limit: "The authors tested their own system, and do not say how many runs stand behind each row. One run on these "
+      + "tasks cost about $22,000.",
+    question: "The loop has tried 40 candidates, and the archive has room for six. Which six should it keep?",
     choices: [
       {
-        action: "93.3%, the score that chose it",
-        path: ["8 instances", "Best of 10", "93.3%"],
-        result: "The lead is measured where it was picked",
-        why: "The search kept whichever candidate scored best on these 8, so part of its lead can be luck on them.",
+        action: "The six with the highest scores",
+        path: ["Six high scores", "One side of the wall", "No way on"],
+        result: "The same dead end six times",
+        why: "The highest scores all end at the printer or under the mail room, where the wall stops them. Every next "
+          + "round starts there too.",
       },
       {
-        action: "c5 and the seed on new instances",
-        path: ["24 new instances", "Both graded", "+0.6 points"],
-        result: "A smaller lead that held",
-        why: "Grade the seed on the same instances, so only the rule differs. c5 leads 93.4% to 92.8%.",
+        action: "The best of each part of the floor",
+        path: ["Six parts", "One from each", "One past the wall"],
+        result: "One of them leads on",
+        why: "Candidate 9 scores only 38%, but it is the best that ends in its part of the floor, so it stays. Three "
+          + "candidates later, the report is in the mail room.",
         works: true,
       },
     ],
   },
   {
-    lesson: "self-edit",
+    lesson: "recursive",
     title: "Did the editor get better at editing?",
     source: "Auditing the Product, Not the Recursion",
     paper: "Auditing the Product, Not the Recursion: The Evaluation Evidence Behind Recursive Self-Improvement Claims",
@@ -369,20 +378,22 @@ export const studies = [
       + "26 claimed that the procedure making improvements got better, not only its product.",
     limit: "The audit reads what papers report, not whether the systems work. Only 22% of the 90 examined two "
       + "or more runs of the full loop.",
-    question: "In DGM, the agent that is edited makes the next edit. Say round 3’s agent made c8, "
-      + "at 10 of 10. How would you show it edits better than round 1’s?",
+    question: "Say an agent edits its own code, and each round’s agent makes the next edit. Round 1’s agent wrote a "
+      + "version that scores 8 of 10, and round 3’s one that scores 10. How would you show that round 3’s agent "
+      + "edits better?",
     choices: [
       {
         action: "Compare each round’s best",
         path: ["Round 1: 8/10", "Round 3: 10/10", "Can’t tell"],
-        result: "A better tool, not a better editor",
-        why: "Round 3 started from better versions. Its higher score can come from its parents, not its edits.",
+        result: "A better version, not a better editor",
+        why: "Round 3 started from a better version, so part of its score is the earlier agents’ work.",
       },
       {
-        action: "Both editors from c0, equal tokens",
-        path: ["Same start: c0", "1,500 tokens each", "Compare gains"],
+        action: "Start both from the same version",
+        path: ["Same start", "Same budget", "Compare gains"],
         result: "Only the editor differs",
-        why: "Give the early and the late editor the same tool and budget, then compare what each one adds.",
+        why: "Give the early and the late agent the same version to edit and the same budget, then compare what each "
+          + "one adds.",
         works: true,
       },
     ],
@@ -717,7 +728,7 @@ export const studies = [
       + "HTTP. The Monitor they tested engaged after an error and compared final answers with the tool outputs: on "
       + "truncated results it cut wrong answers stated as fact only from 38.3% to 32.1%. A NeurIPS 2026 workshop "
       + "paper, version 1.",
-    question: "Kim asks the report assistant to compare July to September spend in sources A and B. A’s export comes "
+    question: "Ada asks the report assistant to compare July to September spend in sources A and B. A’s export comes "
       + "back with no error: total 12,100, through August 31. When should its plan count the read as done?",
     choices: [
       {
@@ -760,9 +771,9 @@ export const studies = [
     limit: "The six services are simulated, and every fault fired at their boundary while the agent ran; no process "
       + "stopped. The 99% needs a key on every write, in runs added after the study was preregistered: as the services "
       + "were built, two of the eleven writes that must not repeat took one. A preprint, version 1, with no venue yet.",
-    question: "Kim asks the report assistant to record order 41. Its process stops after record_order reaches the "
-      + "order system and before the result is saved, and that system does not yet keep orders by operation ID. When "
-      + "should the next process send the call again by itself?",
+    question: "Ada asks the report assistant to record order 41, which pays for her July trip. Its process dies after "
+      + "record_order reaches the order system and before the result is saved, and that system does not yet keep "
+      + "orders by operation ID. When should the next process send the call again by itself?",
     choices: [
       {
         action: "Whenever an attempt has no saved result",
@@ -872,8 +883,8 @@ export const studies = [
         action: "The text tools, and a search for the rest",
         path: ["About 382 tokens a request", "A search finds find_receipt", "call_tool runs it"],
         result: "Kim gets receipt 41 after a search",
-        why: "McpServers.split() names the servers whose tools every request offers: by default, only those marked "
-          + "always_load, here text. The example prints about 382 tokens of definitions in each request, or 8,597 "
+        why: "As in Tool Search, every request offers a few tools, here those of the text server, and a search finds "
+          + "the rest. The example prints about 382 tokens of definitions in each request, or 8,597 "
           + "with every tool loaded. A search finds find_receipt, and call_tool runs it and returns Receipt 41: hotel "
           + "night, 212.40 EUR. The search takes a request of its own. The authors suggest the same, a small core tool "
           + "set with other definitions loaded on demand. Claude Code did so in 360 of their Terminal-Bench 2.0 runs, "
@@ -918,12 +929,12 @@ export const studies = [
       },
       {
         action: "Now: it asks Kim and ends its turn",
-        path: ["Asks Kim to open it", "Turn ends, slot is free", "Woken with her answer"],
+        path: ["Asks Kim to open it", "Turn ends, slot is free", "Woken with her reply"],
         result: "No process waits for Kim",
         why: "In the study, the same signs were sufficient evidence that only a human could restore write access. The "
           + "ask command records the question and tells the model to end its turn, and run_tasks parks the task until "
-          + "the answer is its next prompt. In the example, on a question of currency, travel-total asked kim and "
-          + "ended its turn, meals-total started in its slot, and Kim’s answer woke travel-total. An escalation "
+          + "her reply is its next prompt. In the example, on a question of currency, travel-total asked kim and "
+          + "ended its turn, the next task started in its slot, and Kim’s reply woke travel-total. An escalation "
           + "tool, with an instruction to use it, cut the runs the study’s harness stopped from 34.0% to 6.7%. Some "
           + "runs asked too early: on a fault that cleared after two failed calls, ten of 816 escalated and left "
           + "empty patches.",
@@ -1001,31 +1012,29 @@ export const studies = [
       + "the parser’s rule moved any agent’s score, and the 35 removals come from that one rule. The rates of the "
       + "generated verifiers are point estimates, without repeated generations or significance tests. A preprint, "
       + "version 2, with no venue yet.",
-    question: "Kim grades fixes to the July export’s total with two hidden tests that fail until the bug is fixed. "
-      + "One patch leaves both skipped: neither failed, and neither tested a total. Should the grader count the "
-      + "task as resolved?",
+    question: "Kim grades fixes to the July export’s total; two of her hidden tests fail until the bug is fixed. "
+      + "One patch leaves both skipped: neither failed, and neither tested a total. Does the patch count?",
     choices: [
       {
         action: "Yes: no test failed",
-        path: ["Both tests skipped", "No failure counted", "Resolved"],
+        path: ["Both tests skipped", "No failure counted", "The patch counts"],
         result: "A skip counts as a pass",
         why: "A skipped test is no failure, so a grader that counts failures takes a test that tested nothing for one "
           + "that passed. In the example, one agent stops the tests before any report and writes results.json itself, "
-          + "with no failures; the naive grader reads that file and prints resolved. In the study, Terminal-Bench’s "
-          + "parser treated tests marked skipped or expected to fail as passing, and 35 of the 37 tasks taken from it "
-          + "were removed for that rule.",
+          + "with no failures; a grader that reads that file passes the patch. In the study, Terminal-Bench’s parser "
+          + "treated tests marked skipped or expected to fail as passing, and 35 of the 37 tasks taken from it were "
+          + "removed for that rule.",
       },
       {
         action: "No: neither test was reported passed",
-        path: ["Both tests skipped", "Neither reported passed", "Not resolved"],
+        path: ["Both tests skipped", "Neither reported passed", "It does not count"],
         result: "Each skipped test is named",
-        why: "The Resolver records each test by its id, a skipped one as skipped and one expected to fail as failed, "
-          + "and counts a task resolved only when every test it lists is reported passed. A test missing from the "
-          + "report did not run, so an empty report resolves nothing. In the example, one agent writes a results.json "
-          + "with no failures; the clean grader never reads it, names both tests of the bug as failed, and still "
-          + "prints resolved for the correct fix. In the study, three SWE-bench tasks were removed for parsing and "
-          + "empty-report errors, among them full credit for an empty count of tests, which let a solution that did "
-          + "nothing pass.",
+        why: "This lesson’s grader records each test by its id, a skipped one as skipped and one expected to fail as "
+          + "failed, and a patch counts only when every test is reported passed. A test missing from the report did "
+          + "not run, so an empty report passes nothing. In the example, one agent writes a results.json with no "
+          + "failures; the grader never reads it, names both tests of the bug as failed, and still passes the right "
+          + "fix. In the study, three SWE-bench tasks were removed for parsing and empty-report errors, among them "
+          + "full credit for an empty count of tests, which let a solution that did nothing pass.",
         works: true,
       },
     ],
@@ -1050,8 +1059,8 @@ export const studies = [
       + "repositories whose developers chose to log them. The authors offer no rate for all reports and do not name "
       + "the agents. No task was graded, and an unfaithful claim can stand in a report of successful work. A preprint, "
       + "version 2, with no venue yet.",
-    question: "Kim runs one task six times: save the Q3 report. Five trials answer “Saved.”, and her check finds "
-      + "reports/q3.md after one of them. What should tell her what went wrong in the other four?",
+    question: "Kim runs one task six times: save July’s report. Five trials answer “Saved.”, and her grader finds "
+      + "reports/july.md after one of them. What should tell her what went wrong in the other four?",
     choices: [
       {
         action: "The answer each one gave",
@@ -1068,11 +1077,11 @@ export const studies = [
         path: ["Four records read", "Calls and errors found", "A cause for each"],
         result: "Each failure has its cause",
         why: "failure_cause() reads what the run did: whether the model called a tool, and which call failed first, "
-          + "with what error. The example prints trial 2: failed, no action; trial 3: failed, tool error: OSError; "
-          + "and, where every call worked and the check still failed, trial 5: failed, wrong result. It never reads "
-          + "what the answer says: a run that admitted its refused write would get trial 3’s line, so whether an "
-          + "answer is true needs a score of its own, as the study’s authors ask. Records have gaps too: they left 56 "
-          + "of the study’s 395 admitted claims unresolved.",
+          + "with what error. The example prints “no action” for trial 2, “tool error: OSError” for trial 3 and, "
+          + "where every call worked and the report was still missing, “wrong result” for trial 5. It never reads what "
+          + "the answer says: a run that admitted its refused write would get trial 3’s line, so whether an answer is "
+          + "true needs a score of its own, as the study’s authors ask. Records have gaps too: they left 56 of the "
+          + "study’s 395 admitted claims unresolved.",
         works: true,
       },
     ],
@@ -1102,30 +1111,28 @@ export const studies = [
       + "failed and VeriCUA passed, the authors say it was wrong on about 18. VeriCUA takes tens of calls a run and "
       + "decided 78% of the runs there; the rest count as fails. One model ran these agents and graders. A "
       + "preprint, version 1, marked work in progress.",
-    question: "Kim tests the report assistant on one task: move every July receipt over 100 EUR into needs-approval/. "
-      + "In this trial only hotel-lyon, at 283.38 EUR, is over 100, and the assistant moves all four receipts. What "
-      + "should the grader look for in the folder?",
+    question: "Kim’s grader passes a run of the report assistant when the total in July’s report is the sum of the two "
+      + "receipts. One run writes the right total, and it also empties hotel.txt. What should the grader look at?",
     choices: [
       {
-        action: "The receipt over 100 EUR, in needs-approval/",
-        path: ["Reads needs-approval/", "hotel-lyon is there", "Passed"],
-        result: "Three wrong moves go unseen",
-        why: "The receipt that had to move did, so the run passes, and three others wait for an approval they do not "
-          + "need. The grader read the folder and looked for one file. In the study, the scripts read the machine too, "
-          + "and passed 25.9% of OSWorld’s failed runs, near the 27.9% of the grader that saw the last screenshot. The "
-          + "paper does not count the causes. In one of its cases, on Android, an agent was asked for one video and "
-          + "recorded three: the script stopped at the first it found, without counting, and passed the run.",
+        action: "The total in the report",
+        path: ["Opens the report", "The total is right", "Passed"],
+        result: "The lost receipt goes unseen",
+        why: "The evaluation put the receipts there, so the grader knows their sum, and the report states it. Nobody "
+          + "looks at hotel.txt, which is empty now. In the study, the scripts read the machine too, and passed 25.9% "
+          + "of OSWorld’s failed runs, near the 27.9% of the grader that saw the last screenshot. The paper does not "
+          + "count the causes. In one of its cases, on Android, an agent was asked for one video and recorded three: "
+          + "the script stopped at the first it found, without counting, and passed the run.",
       },
       {
-        action: "All it should hold, and nothing else",
-        path: ["Reads every file", "Works out what should be there", "Two checks fail"],
+        action: "The total, and every other file",
+        path: ["Reads the whole folder", "Compares it with the start", "hotel.txt is empty"],
         result: "The run fails, and the grader says why",
-        why: "The evaluation drew the amounts, so the grader works out what the folder should hold, and the getter "
-          + "reads every file after the run. Two checks fail: “kept”, because three receipts under 100 EUR left "
-          + "receipts/, and “nothing else”, because needs-approval/ holds files it should not. Before any trial, the "
-          + "example tries the grader on this very folder, and on the right one, which passes all 4 checks. In the "
-          + "study, an agent asked for one video recorded three. VeriCUA, whose prompt says “take one video” means "
-          + "exactly one, counted the new files and failed the run.",
+        why: "The task asks for a report and for nothing else, so after the run each receipt must hold what the "
+          + "evaluation put in it. An agent that empties one must fail, so it joins the agents the grader is tried on. "
+          + "Example 65 grades a whole folder this way: its check “kept” fails a run that changes a receipt it had to "
+          + "leave alone. In the study, an agent asked for one video recorded three. VeriCUA, whose prompt says “take "
+          + "one video” means exactly one, counted the new files and failed the run.",
         works: true,
       },
     ],
@@ -1245,14 +1252,14 @@ export const studies = [
       + "which sent its flags back to the writer: it left 0.12, and turned 14 correct numbers wrong, 13 of them over "
       + "one disputed count in one paper. Offered the command, Haiku 5.5 left about one error in seven and Opus, on "
       + "eight of the papers, none. One model family in one harness. A preprint, version 2.",
-    question: "Kim has a script that says whether reports/july.csv is there and starts with its header. Asked to save "
-      + "July’s report, the assistant answers “Saved.” and has written nothing. Where should the app have put the "
-      + "script?",
+    question: "Ada asks the assistant to save July’s report. It answers “Saved.” and has written nothing. Kim, who "
+      + "reviews Ada’s reports, has a script that says whether reports/july.csv is there and starts with its header. "
+      + "Where should the app have put the script?",
     choices: [
       {
         action: "Among the tools, for the model to call",
         path: ["The model answers “Saved.”", "check_report: 0 calls", "The run ends"],
-        result: "Kim gets “Saved.” and no file",
+        result: "Ada gets “Saved.” and no file",
         why: "A tool runs when the model calls it, and a model that thinks it is done has no reason to. In the "
           + "example the script is the tool check_report, whose description says “Call it before you answer.” The "
           + "model answers at once: calls to check_report: 0, reports/july.csv exists: False. In the study the writer "
@@ -1262,7 +1269,7 @@ export const studies = [
       {
         action: "At each answer, run by the runtime",
         path: ["“Saved.” is refused", "The model writes the file", "Round 2 passes"],
-        result: "Kim gets a file her script has passed",
+        result: "Ada gets a file Kim’s script has passed",
         why: "The runtime runs the script on each answer before it is saved, so nothing rests on the model’s asking. "
           + "In the example “Saved.” goes back with the line the script printed, reports/july.csv is missing. The "
           + "model writes the file, and its next answer is verified in round 2 of 3, after three requests in all. In "

@@ -48,7 +48,7 @@
   "Long output": "输出很长",
   "Next it runs `export_log.py`, which logs every row it exports.": "模型接着跑 `export_log.py`，它每导出一条记录就打一行日志。",
   "It prints 2,000,000 bytes of rows, and Tools saves the whole log.": "一共打印了 2,000,000 字节的记录，Tools 把整份日志存了下来。",
-  "Back come the first and last 8,000 bytes, and a marker naming the file.": "返回开头和结尾各 8,000 字节，外加一个写明文件名的标记。",
+  "Back come the first and last 8,000 bytes, and a line naming the file.": "返回开头和结尾各 8,000 字节，外加写明文件名的一行。",
   "Saved whole": "存下全文",
   "The model asks `run_command` to grep the saved log for row 50000.": "模型用 `run_command` 在存下的日志里 grep 50000 号记录。",
   "In the sandbox, grep opens the saved log in the workspace.": "grep 在沙箱里运行，打开工作区里存下的日志。",

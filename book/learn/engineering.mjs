@@ -132,17 +132,16 @@ function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
 // outlined panel, so a panel can sit on a ground without the tints mixing.
 function boundary(x, y, w, h, label, outside = false, options = {}) {
   // A region's name stands at its top: at the left, or with `align` in the middle or at the right.
-  const { look = "", labelX = 18, align = "start", caps = SIZE.caps } = options;
-  // In sentence case, as every name in the book is, never in tracked capitals.
-  const title = label;
+  // A long one may be set in `lines`, the first `top` under the region's edge.
+  const { look = "", labelX = 18, align = "start", caps = SIZE.caps, lines = [label], top = 24 } = options;
   const cls = look ? ` is-${look}` : outside ? " is-outside" : "";
-  const wide = sansWidth(title, caps);
+  const wide = Math.max(...lines.map((line) => sansWidth(line, caps)));
   const at = align === "middle" ? x + w / 2 : align === "end" ? x + w - labelX : x + labelX;
   const left = align === "middle" ? at - wide / 2 : align === "end" ? at - wide : at;
   record("groups", { x, y, w, h, label });
-  record("labels", { x: left, y: y + 12, w: wide, h: caps + 3, text: title });
+  record("labels", { x: left, y: y + top - 12, w: wide, h: lines.length * (caps + 3), text: label });
   return `<rect class="e-region${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
-    ${text(at, y + 24, title, "e-caps", align)}`;
+    ${text(at, y + top, lines, "e-caps", align, caps + 2)}`;
 }
 
 // Five component kinds, told apart by outline: runtime process, external system, storage, a check
@@ -341,6 +340,17 @@ const ORDER = [
   "sandbox",
   "injection",
   "isolation",
+  "workspace",
+  "testloop",
+  "commands",
+  "checkpoints",
+  "layers",
+  "planning",
+  "plan-mode",
+  "durable",
+  "approvals",
+  "steering",
+  "always-on",
   "discovery",
   "program",
   "async",
@@ -352,34 +362,27 @@ const ORDER = [
   "teams",
   "architectures",
   "budget",
-  "planning",
-  "durable",
-  "approvals",
-  "steering",
-  "always-on",
-  "tracing",
-  "workspace",
-  "testloop",
-  "commands",
-  "checkpoints",
-  "layers",
   "eval",
   "trajectory",
-  "resolved",
   "final-state",
+  "resolved",
+  "tracing",
+  "improve",
   "optimize",
   "experience",
   "evolve",
   "self-edit",
+  "recursive",
 ];
 
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
-  interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "evolve", "resolved", "final-state"],
+  interface: ["always-on", "eval", "trajectory", "final-state", "resolved", "tracing", "improve", "optimize", "evolve",
+    "recursive"],
   multi: ["subagents", "handoffs", "agent-messages", "coordination", "swarm", "teams", "architectures", "remote-agents",
     "harness", "workers", "integrate", "ask"],
-  loop: ["loop", "planning", "testloop", "steering", "done-check"],
+  loop: ["loop", "planning", "testloop", "steering", "done-check", "plan-mode"],
   context: ["system", "compaction", "skills", "caching", "injection", "experience"],
   session: ["messages", "sessions", "branches", "durable", "approvals", "switch"],
   client: ["request", "stream", "output", "budget", "retries"],
@@ -405,25 +408,29 @@ export const STAGE_CHANGES = {
   safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
     changes: [["tools", "approval and permissions decide before a call runs"],
       ["context", "an untrusted tool’s text arrives labeled as data"]] },
-  "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
-    changes: [["tools", "found by a search, called from a program, or run in the background"]] },
-  "multi-agent": { line: "One agent gives others a task, its conversation or a message, and each runs this same loop.",
-    adds: ["multi"], changes: [["client", "each request reserved in one token budget that every run shares"]] },
-  "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
-    changes: [["loop", "plans with checks"], ["loop", "what you type joins the next request"],
-      ["session", "a run journal for crash recovery and pending approvals"],
-      ["interface", "a trace of what each run did, kept across processes and restarts"]] },
   coding: { line: "No new part: the agent edits files and runs their tests in the sandbox.",
     adds: [], changes: [["world", "a workspace read by line ranges and changed by exact text"]] },
-  evaluation: { line: "No new part: many runs from outside, scored by what they did.", adds: [],
-    changes: [["interface", "trials, graders and a score"]] },
   verification: { line: "No new part: a check the app runs decides whether an answer stands.", adds: [],
-    changes: [["loop", "a check of the app’s own on every answer, before it is saved"]] },
+    changes: [["loop", "a check of the app’s own on every answer, before it is saved"],
+      ["loop", "plans with checks"]] },
+  "long-running": { line: "No new part: a run outlives a crash, waits for a person and wakes by itself.", adds: [],
+    changes: [["session", "a run journal for crash recovery and pending approvals"],
+      ["loop", "what you type joins the next request"], ["interface", "a clock or an event starts a run"]] },
+  "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
+    changes: [["tools", "found by a search, called from a program, or run in the background"]] },
+  "multi-agent": { line: "A second agent, given a task, the whole conversation, a message or a shared record.",
+    adds: ["multi"], changes: [] },
+  "many-agents": { line: "No new part: one call starts many subagents, or a team keeps its teammates.", adds: [],
+    changes: [["multi", "one subagent for each item of a list, or teammates who stay and share their tasks"],
+      ["client", "each request reserved in one token budget that every run shares"]] },
   orchestration: { line: "No new part: harnesses such as Claude Code run as workers the app starts and reads.",
     adds: [], changes: [["multi", "each worker on a branch of its own"],
       ["multi", "a worker that stops to ask a question and goes on from the answer"],
       ["multi", "a queue that merges their branches one at a time"],
       ["session", "one record of turns, from which each harness gets what it missed"]] },
+  evaluation: { line: "No new part: many runs from outside, scored by what they did.", adds: [],
+    changes: [["interface", "trials, graders and a score"],
+      ["interface", "a trace of what each run did, kept across processes and restarts"]] },
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed grader says so.", adds: [],
     changes: [["interface", "a fixed grader out of the agent’s reach decides which change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
@@ -668,9 +675,9 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
   const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
   const GATE = 176; // the sandbox's width, which holds four tabs and a change mark
   // Tools is wider than the parts beside it: its eight tabs stand four to each side of the loop's lines, which meet
-  // it at its middle, as the sandbox's leave it below. Multi-Agent's eleven stand on one row from its right corner.
+  // it at its middle, as the sandbox's leave it below. Multi-Agent's twelve stand on one row from its right corner.
   const TOOLS = 240;
-  const MULTI = 280;
+  const MULTI = 304;
   const hooksAt = col.L + W - SMALL / 2; // where the hooks' line meets the loop, right of the interface's lines
   const memoryAt = mid.M; // where the memory's line meets the context, between its tabs
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
@@ -703,12 +710,12 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
     nodes: [
       // The interface and the sandbox sit on the runtime's edge: one is where a run comes in, the other where
       // a tool reaches out.
-      // Wider than the parts under it, so its eight tabs and the mark of the change Self-Improvement makes all fit
+      // Wider than the parts under it, so its ten tabs and the mark of the change Self-Improvement makes all fit
       // on its top edge.
       part("interface", col.L, runtime.y - 24, "App (your code)", "", {
         family: "yours",
         edge: "Agent runtime",
-        w: W + 48,
+        w: W + 72,
         h: 48,
         questions: PART_LESSONS.interface,
       }),
@@ -860,7 +867,7 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
 // a line that meets its top edge stands where the tabs on either side of it fit.
 function phoneArchitecture({ part, down, has }) {
   const L = 12, R = 388; // the parts' left and right edges, 12 in from the runtime's
-  const rows = { app: 72, multi: 140, session: 222, context: 342, hooks: 420, loop: 492, tools: 630, reach: 760,
+  const rows = { app: 72, multi: 146, session: 222, context: 342, hooks: 420, loop: 492, tools: 630, reach: 760,
     out: 920, world: 1000 };
   const H = 54, edge = 859; // a part's height, and the runtime's lower edge, which the Sandbox stands on
   const x = { app: L + 16, save: 184, view: 287, hooks: 120, ask: 93, tools: 282, mcp: 316, gate: 216, api: 104 };
@@ -885,13 +892,14 @@ function phoneArchitecture({ part, down, has }) {
     },
     groups: [
       boundary(-16, 23, 432, 1065, "Outside", false, { look: "ground", align: "end", caps: PHONE_SIZE.caps }),
-      // The App covers the panel's top-left corner, so the panel's name stands at its right.
-      boundary(0, 96, 400, edge - 96, "Agent runtime", false, { look: "panel", align: "end", caps: PHONE_SIZE.caps }),
+      // The App covers the panel's top-left corner, so the panel's name stands at its right, a word to a line.
+      boundary(0, 96, 400, edge - 96, "Agent runtime", false, { look: "panel", align: "end", caps: PHONE_SIZE.caps,
+        lines: ["Agent", "runtime"], top: 16 }),
     ],
     nodes: [
-      part("interface", L, rows.app, "App (your code)", "", { family: "yours", edge: "Agent runtime", w: 246, h: 48,
+      part("interface", L, rows.app, "App (your code)", "", { family: "yours", edge: "Agent runtime", w: 304, h: 48,
         questions: PART_LESSONS.interface }),
-      part("multi", R - 334, rows.multi, "Multi-Agent", "", { family: "runs", lesson: "subagents", w: 334, h: 48,
+      part("multi", R - 364, rows.multi, "Multi-Agent", "", { family: "runs", lesson: "subagents", w: 364, h: 48,
         questions: PART_LESSONS.multi }),
       part("session", 196, rows.session, "Session", "", { family: "data", kind: "store", lesson: "sessions", w: 192,
         questions: PART_LESSONS.session }),

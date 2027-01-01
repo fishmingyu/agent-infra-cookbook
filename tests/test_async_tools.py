@@ -8,7 +8,7 @@ import pytest
 
 from agent import Agent, JSONSession, ScriptedClient, Tool, ToolRegistry
 from agent.errors import Cancelled
-from agent.ext.scale.async_tools import AsyncTools
+from agent.ext.scale.async_tools import NOTIFICATION, AsyncTools
 from agent.tools.registry import cancel_requested, run_context
 
 
@@ -188,6 +188,41 @@ def test_notices_enter_only_between_requests_and_session_batches_remain_complete
         tool_results = [m for m in history if m["role"] == "tool"]
         assert [c["id"] for c in tool_calls] == [m["tool_call_id"] for m in tool_results]
         assert session.get_items() == result.messages
+
+
+def test_a_call_starts_from_one_result_while_another_read_still_runs():
+    checked = threading.Event()
+    statuses = []
+
+    def check_limit(spent):
+        statuses.extend((record["tool"], record["status"]) for record in tasks.records)
+        checked.set()
+        return f"{spent} is under the limit"
+
+    def respond(messages, **kwargs):
+        called = [c["function"]["name"] for m in messages for c in m.get("tool_calls") or []]
+        reports = [json.loads(m["content"].removeprefix(NOTIFICATION)) for m in messages
+                   if m["role"] == "user" and m["content"].startswith(NOTIFICATION)]
+        done = {report["tool"]: report["content"] for report in reports}
+        if not called:
+            calls = [call("read_bank"), call("read_card")]
+        elif "read_card" in done and "check_limit" not in called:
+            calls = [call("check_limit", spent=done["read_card"])]
+        else:
+            calls = [] if len(done) == 3 else [{**call("wait_tasks", timeout=5), "id": f"wait-{len(messages)}"}]
+        message = {"role": "assistant", "content": None if calls else done["check_limit"]}
+        return json.dumps({"choices": [{"message": {**message, **({"tool_calls": calls} if calls else {})},
+                                       "finish_reason": "tool_calls" if calls else "stop"}]})
+
+    spent = {"type": "object", "properties": {"spent": {"type": "string"}}, "required": ["spent"]}
+    # The bank's read ends only once check_limit has started, which takes what the card's read returned.
+    with AsyncTools([Tool("read_bank", "Slow", {}, lambda: checked.wait(5) and "310 EUR"),
+                     Tool("read_card", "Fast", {}, lambda: "215 EUR"),
+                     Tool("check_limit", "Check what was spent", spent, check_limit)]) as tasks:
+        run = Agent(model="offline", tools=tasks.tools(), inbox=tasks.finished, compact_at=None,
+                    client=ScriptedClient(respond)).run("Is the card under its limit?")
+    assert statuses == [("read_bank", "running"), ("read_card", "completed"), ("check_limit", "running")]
+    assert run.content == "215 EUR is under the limit"
 
 
 def test_close_rejects_further_dispatch_and_keeps_completion_records():
