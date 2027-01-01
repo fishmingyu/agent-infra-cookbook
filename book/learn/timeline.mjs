@@ -332,10 +332,11 @@ export function holdFoot(el) {
 // shown or stood elsewhere, marks as it was not, or names); then what it brings alone, as a message that lands in
 // Context and in Session while a gauge far over them only loses its light; then what it marks alone, as a phone's
 // stage that stacks its panels under the overview keeps the rows its sentence names. With none of them fitting, the
-// lowest of the places it brings things to that fit together stand in the room, where it brings them to more than
-// one (`places`), as the rows a call adds to Context under the file it wrote far above them; and else the span's top
-// stands at the room's top, so what a frame starts with shows. `rowsAim` also says what the stop keeps in the room,
-// `aim`.
+// lowest of the places it brings things to that fit together stand in the room (`places`), as the rows a call adds to
+// Context under the file it wrote far above them; where the lowest place is too tall alone, the lowest of its things
+// that fit together do, as the last seven of the nine parts of Prompt Caching's sixth request on a phone; and else the
+// span's top stands at the room's top, so what a frame starts with shows. `rowsAim` also says what the stop keeps in
+// the room, `aim`.
 // The page never stops with a thing the frame changes (`shown`, each one that shows once it has, or what it brings
 // where that is not given) cut in two by the header, nor with one it brings cut by the foot's fade, nor, where it
 // moves, with a name (`names`, each one's top and bottom: a tile, a part's name) cut by the header. One the header
@@ -346,11 +347,12 @@ export function holdFoot(el) {
 // short, and a gauge that only dims keeps its label clear of the header. With none better it stops where it went.
 export const PLACE_GAP = 72;
 const extentOf = (list) => [Math.min(...list.map(([top]) => top)), Math.max(...list.map(([, bottom]) => bottom))];
-// The places a frame brings things to, top to bottom: those within `PLACE_GAP` of one another stand in one place, as
-// a panel's rows do, and a part's pill and a panel's rows far under it in two.
-const places = (boxes) => [...boxes].sort((a, b) => a[0] - b[0]).reduce((runs, [top, bottom]) => {
+// The places a frame brings things to, top to bottom: those within `gap` of one another stand in one place, as a
+// panel's rows do, and a part's pill and a panel's rows far under it in two. With a gap of -1 each thing is a place of
+// its own, and only those that overlap by more than a pixel are one.
+const places = (boxes, gap = PLACE_GAP) => [...boxes].sort((a, b) => a[0] - b[0]).reduce((runs, [top, bottom]) => {
   const last = runs[runs.length - 1];
-  if (last && top - last[1] <= PLACE_GAP) last[1] = Math.max(last[1], bottom);
+  if (last && top - last[1] <= gap) last[1] = Math.max(last[1], bottom);
   else runs.push([top, bottom]);
   return runs;
 }, []);
@@ -361,11 +363,8 @@ export function rowsAim({ span: [top, bottom], end = null, adds = null, marks = 
   const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
   const brought = each.length ? extentOf(each) : null;
   let aim = [[top, bottom], end, adds, marks && brought && extentOf([marks, brought]), brought, marks].find(fits);
-  if (!aim) {
-    const runs = places(each), last = runs.length - 1;
-    for (let from = last; runs.length > 1 && from >= 0 && fits([runs[from][0], runs[last][1]]); from--)
-      aim = [runs[from][0], runs[last][1]];
-  }
+  const lowest = (runs) => runs.map(([from]) => [from, runs[runs.length - 1][1]]).find(fits);
+  aim ??= lowest(places(each)) ?? lowest(places(each, -1));
   const by = aim ? into(aim) : top >= low && top <= low + 1 ? null : Math.round(top - low);
   aim ??= [top, top];
   const cut = (edge, move) => ([from, till]) => from - move < edge - 1 && till - move > edge + 1;
@@ -419,8 +418,9 @@ export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds =
   { above: headerHeight(), below, names, reach: [-from, most - from] });
   return by === null ? null : from + by;
 }
-// The names a page's stop never leaves cut in two by the header: a figure's tiles and its parts' names (flow.mjs).
-const NAMED = ":scope > .flow-metrics > .flow-metric, .flow-part :is(.flow-name, .flow-label, .flow-store-label)";
+// The names a page's stop never leaves cut in two by the header: a figure's tiles, whether they stand over its stage
+// or are placed in it, and its parts' names (flow.mjs).
+const NAMED = ".flow-metrics > .flow-metric, .flow-part :is(.flow-name, .flow-label, .flow-store-label)";
 // The fade over a held foot's top (tools-walkthrough.css).
 export const FOOT_FADE = 16;
 

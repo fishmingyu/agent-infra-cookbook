@@ -155,8 +155,8 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
       if (to === 0) continue;
       // What a step marks stands in the room the held foot leaves (rowsFocus): at 360x780, under the 56px header and
       // over a foot of 143 and its 16px fade, and at 390x844, wherever the reader stood. Prompt Caching marks every
-      // part of each request it sends, more than a screen holds: there the page shows the request from its start,
-      // the first part the sentence names.
+      // part of each request it sends, and its sixth is more than a screen holds: there the page shows the last of
+      // them, the new parts after the cached ones, and cuts none in two.
       const before = at(to - 1, "phone");
       const span = flowRows(before, after, { boxes, lanes }, heights);
       const look = (state, key) =>
@@ -168,7 +168,7 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
         - Math.min(...keys.map((key) => after.things[key].at[1] - heights[key] / 2));
       for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
         const fits = tall(marked) * scale <= below - 56;
-        const kept = fits ? marked : [marked.sort((a, b) => after.things[a].at[1] - after.things[b].at[1])[0]];
+        const kept = fits ? marked : [marked.sort((a, b) => after.things[b].at[1] - after.things[a].at[1])[0]];
         if (!fits) assert.equal(id, "caching", `${id} ${to}: ${marked.join(" ")}`);
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
@@ -180,6 +180,12 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
             assert.ok(low >= 56 - 1 && high <= below + 1, `${id} ${to} ${key} from ${top}: ${low}–${high}`);
+          }
+          for (const key of fits ? [] : marked) {
+            const [, y] = after.things[key].at;
+            const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
+            for (const edge of [56, below])
+              assert.ok(low >= edge - 1 || high <= edge + 1, `${id} ${to} ${key} from ${top}, ${edge}: ${low}–${high}`);
           }
           // In the control lessons what a frame names as its subject (`about`) stands in the room too, a panel whole,
           // as the last frames set the call that was read beside setup.sh's two lines.
