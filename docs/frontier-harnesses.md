@@ -3,8 +3,8 @@
 This audit describes the cookbook's `main` at `640024a` (2026-11-05), compared
 with Pi and DeepSeek Harness (DSH) sources pinned on 2026-11-04. It has no rows
 for phases 18 to 27, which were added later; the memory consolidation row was
-added on 2026-11-27. It compares documented contracts. It ranks no models and
-claims no feature parity.
+added on 2026-11-27, and the rows on parked calls and on goals on 2026-12-31. It
+compares documented contracts. It ranks no models and claims no feature parity.
 
 Start with a failure: the parent process dies while three workers are running.
 Which worker identities, accepted inputs, paid requests and completed effects can
@@ -45,6 +45,8 @@ no such public contract.
 | Context reduction and forks | [compaction](../agent/context/compaction.py), [branches](reference/branches.md) | Present: linear summaries, immutable context forks, pinned cursors, source-bound handoffs and explicit adoption. Terminal tree navigation, cumulative file tracking and environment snapshots remain open. | Keep complete boundaries and source/publication lineage while adding navigation and environment state. |
 | Background and prefix summaries | [background](../tests/test_background_compaction.py), [prefix](../tests/test_prefix_compaction.py) | Present: frozen eligible prefixes compose with background snapshots, fallback usage and cancellation. Provider cache gains remain unmeasured. | Live cached-token evidence before claiming cache performance; foreground recovery is opt-in; background recovery retains a separate ownership contract. |
 | Interactive steering | [input journal](reference/interactive-inputs.md), [tests](../tests/test_inputs.py) | Present: durable distinct steering/follow-up admission, prefix-bound selection, typed history receipts and epoch recovery. Child activations now accept request steering; follow-ups use their own accepted input. CLI queue controls and batching modes remain open. | Exercise new delivery modes without weakening one activation budget or complete tool recovery. |
+| Parked tool calls | [durable approvals](phase13-approvals.md), [task phases](reference/task-phases.md) | Partial: a call that needs a person's yes is stored and its worker may exit, and a phase task sleeps until a deadline or waits for other tasks. A tool of an ordinary run cannot park. In Pi Durable 1.6.0 (2026-11-20) `execute()` may return a sleep, until a time or a typed signal from outside, and holds no process until it is woken. | A parked call wakes once, on its signal or its deadline; a restart while it is parked runs no tool code, and a signal that came first is kept. |
+| A goal kept across runs | [plans](phase10-planning.md), [always-on agents](phase22-always-on.md) | Absent: a plan lives in one process with its steps, and what starts an always-on agent's next run is a clock, an event or a finished child. DSH keeps one goal a session as revisioned events, with a cap on its rounds, 256 by default, and leaves it disarmed after a restart until someone resumes it. Its store has "No independent evaluator". | A stored goal with a cap on its rounds, which something other than the worker declares met, and which a restart leaves disarmed. |
 | Durable task phases | [phase journal](reference/task-phases.md), [tests](../tests/test_task_phases.py) | Present: JSON phase checkpoints, deadlines, injected clock and explicit bounded stopped-owner recovery. Schema migration and general execution-stack restoration remain open. | Migration fixtures preserve old versions and do not execute work on passive reopen. |
 | Background phase dispatch | [phase scheduler](reference/phase-scheduler.md), [process-loss tests](../tests/test_scheduler_process.py) | Present: persistent capacity, exact-revision dispatch, task-side invocation tokens, cancelled-worker retention and explicit stopped-owner reconciliation. Sleeps retain deadlines without workers. | Preserve invocation and receipt boundaries while adding full ownership-graph restoration and cross-host dispatch. |
 | Owned dependency waits | [wait contract](reference/dependency-waits.md), [process-loss tests](../tests/test_dependency_process.py) | Present: immutable phase owners, parked waits, held outcomes, owner-aware cycles, fail-fast owned joins and accepted child inputs. One worker runs two real model-backed children. | Restore and validate the complete mixed-journal graph without conflating phase joins, child/model recovery, publication or spend. This first stage covers one phase journal and one host. |
@@ -97,7 +99,7 @@ commit, the documents read, the date and the decisions they inform. Its
 documents it lists. A scoped review does not advance a broad pin, because
 unrelated telemetry, UI and persistence changes still need their own audit.
 
-The scoped reviews, all on 2026-11-04:
+The scoped reviews, on 2026-11-04 except the last:
 
 - **Owned trees.** Pi P2 at `707888e` and DSH at `fcc0ad4`, described in the
   [ownership reference](reference/child-tree.md#source-scope-and-evidence). The
@@ -132,6 +134,12 @@ The scoped reviews, all on 2026-11-04:
 - **Dependency waits.** Pi's structured-concurrency specification at `d57c2d2`,
   for [dependency waits](reference/dependency-waits.md); DSH's task DAG and
   subagent activation documents at `fcc0ad4`.
+- **Parked calls and goals**, on 2026-12-31. The README and changelog of Pi
+  Durable at [65caf26](https://github.com/earendil-works/pi/blob/65caf26a5a1b7304253c767b6c214742d8b68a92/packages/durable/README.md#tools-that-park),
+  for signals, tools that park and gates, new in 1.6.0; and DSH's goal README at
+  [c66d095](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/goal/goal/README.md),
+  whose goal store is older than the broad pin. Neither implementation was read
+  or run.
 
 Show the pins or check them against the public repositories:
 

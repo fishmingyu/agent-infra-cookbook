@@ -48,6 +48,19 @@ between the two leaves no request: on restart the call is settled as
 LangGraph's [interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) also save a paused graph's state
 with a checkpointer and wait until the caller resumes it with a value.
 
+A paused call costs nothing while it waits: the worker can exit, and no request
+is sent. An agent can also wait for a person inside an open turn and keep
+looking, and each look sends a request. A
+[Codex user's report](https://github.com/openai/codex/issues/70177) (22 December
+2026, one user's log) counts, in eleven and a half hours of one turn, 21 sleeps,
+20 checks of a review that had not changed, and 11,030,497 input tokens,
+11,009,793 of them cached: usage counters, which the reporter says are no claim
+about billed cost. It asks the agent to stop looking: "Report the human blocker
+once and yield until a new user message or a real review event can advance the
+work." [Pi Durable 1.6.0](https://github.com/earendil-works/pi/blob/65caf26a5a1b7304253c767b6c214742d8b68a92/packages/durable/CHANGELOG.md)
+lets a tool park until a time or a signal from outside, and the call "holds no
+invocation meanwhile".
+
 ### Resolution belongs to the host
 
 A trusted application calls `resolve(id, approved, actor)`; it is not an agent

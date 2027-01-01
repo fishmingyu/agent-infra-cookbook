@@ -138,11 +138,24 @@ a follow-up here; Enter while Codex works steers the current turn. Its
 documentation does not say at which point of the turn a steering message
 arrives, so this page makes no claim about that point.
 
+In a turn that stays open for a long time, that choice decides how long an
+answer waits. In one [Codex report](https://github.com/openai/codex/issues/67332)
+(December 2026, closed as completed) the user believed they had answered two
+questions the agent asked while it worked, and the agent went on as if both were
+open. A reply from an OpenAI contributor's account, marked "(response from
+codex)", reproduced a matching case: Tab, pressed while typing an answer, "queues
+the answer until the current turn finishes. In persistent mode, that can take a
+very long time", while Enter reaches the running turn. A
+[change](https://github.com/openai/codex/pull/67313) merged on 11 December lets
+Tab steer in persistent turns in the terminal. Here the host chooses: an answer
+enqueued with `mode="steering"` goes in before the next request, one input to a
+request, and one enqueued without a mode waits for the final answer.
+
 [Pi's agent core](https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/agent/README.md#steering-and-follow-up)
 uses both words as this runtime does: steering is injected once the current
 assistant message's tool calls have finished, and follow-ups only when there are
 no more tool calls and no steering. By default each queue delivers one message
-at a time. All three pages were read on 2026-11-26.
+at a time. The three documentation pages were read on 2026-11-26.
 
 ## Evidence and scope
 

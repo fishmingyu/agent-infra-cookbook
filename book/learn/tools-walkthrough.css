@@ -1457,7 +1457,8 @@
   height: 22px; padding-inline: 6px; background: var(--surface); font-size: var(--text-xs); line-height: 22px;
 }
 /* Prompt Caching: a part read from the cache stands on the accent's fill; the part that differs from the request
-   before, the clock, on the warning's, its time marked. */
+   before, the clock, on the warning's, its time marked. A time that comes with a new part is marked in that part's
+   tone, so the one at a message's end is seen as it lands and never again. */
 .flow[data-flow="caching"] .flow-thing.is-cached .flow-line { background: var(--accent-pale); }
 .flow[data-flow="caching"] .flow-thing.is-changed .flow-line { background: var(--warn-pale); }
 .flow[data-flow="caching"] :is(.is-cached > * > .flow-tag > .is-cached, .is-changed > * > .flow-tag > .is-changed,
@@ -1466,6 +1467,9 @@
 }
 .flow[data-flow="caching"] .flow-thing.is-changed .flow-hit.is-clock {
   border-radius: 3px; box-shadow: 0 0 0 1px var(--warn); color: var(--warn);
+}
+.flow[data-flow="caching"] .flow-thing.is-new .flow-hit.is-clock {
+  border-radius: 3px; box-shadow: 0 0 0 1px var(--ok); color: var(--ok);
 }
 /* Updates & Expiry: a save that no longer counts, faded as every replaced or expired entry is, says how it ended at
    its tag's end; a delete is a row of its own, its "[deleted]" in the danger's color; and a search that finds nothing

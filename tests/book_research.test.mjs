@@ -394,10 +394,10 @@ test("a count's squares are named under the chart, and a result that is a share 
   assert.match(drawn, /^<figcaption>Request 2’s tokens read from the cache<\/figcaption>/);
   assert.deepEqual([...drawn.matchAll(/<span>([^<]+)<\/span><span class="case-share"><i style="width:([\d.]+)%"><\/i><\/span><b>([^<]+)<\/b>/g)]
     .map(([, label, width, value]) => [label, Number(width), value]),
-    [["Time on top", 65.8, "1,046 of 1,590 · 66%"], ["Time in the last message", 75.2, "1,185 of 1,576 · 75%"]]);
+    [["Time on top", 65.8, "1,046 of 1,590 · 66%"], ["Time in the last message", 74.7, "1,200 of 1,606 · 75%"]]);
   // Its counts are the ones its words and its path give.
   const works = caching.choices.find(choice => choice.works);
-  assert.ok(works.why.includes("1,046 of 1,590") && works.why.includes("1,185 of 1,576"));
+  assert.ok(works.why.includes("1,046 of 1,590") && works.why.includes("1,200 of 1,606"));
   assert.ok(works.path.includes("1,046 of 1,590 cached"));
   assert.equal((page.match(/class="case-shares"/g) ?? []).length, 1);
 });
@@ -524,7 +524,7 @@ test("the caching case quotes the paper's counts and the run of the lesson's own
   assert.deepEqual(study.rows, [["Crashed", 12], ["Raised no error", 108]]);
   assert.equal(study.rows.reduce((sum, [, n]) => sum + n, 0), study.outOf);
   assert.match(study.finding, /Of the 108 defects that raised no error, 86 only cost more and 22 reported/);
-  // The second choice quotes request 2 of examples/55_prompt_cache.py, run with and without the time on top.
+  // The second choice quotes request 2 of examples/55_prompt_cache.py, run with the time on top and at the end.
   let output;
   try {
     output = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.55_prompt_cache"],
@@ -534,9 +534,11 @@ test("the caching case quotes the paper's counts and the run of the lesson's own
     throw error;
   }
   const second = title => output.split(title)[1].match(/request 2\s+([\d,]+) tokens\s+([\d,]+) cached/).slice(1);
-  const [timed, stable] = [second("The time at the top of the system prompt"), second("A stable system prompt")];
+  const [timed, end] = ["top of the system prompt", "end of each new message"].map(at => second(`The time at the ${at}`));
   const why = study.choices[1].why;
-  assert.ok(why.includes(`${timed[1]} of ${timed[0]} tokens`) && why.includes(`${stable[1]} of ${stable[0]}`), why);
+  assert.ok(why.includes(`${timed[1]} of ${timed[0]} tokens`) && why.includes(`${end[1]} of ${end[0]}`), why);
+  assert.deepEqual(study.choices[1].shares[1].map(([, cached, sent]) => [sent, cached].map(t => t.toLocaleString("en-US"))),
+    [timed, end]);
   assert.ok(study.choices[1].path.includes(`${timed[1]} of ${timed[0]} cached`));
   assert.match(read("docs/research-cases.md"), new RegExp(`only the tool definitions cached, ${timed[1]} tokens`));
 });

@@ -8144,6 +8144,11 @@ export const JULY_PARTS = {
   c2: ["assistant", [`Tool call: read_receipts ${dumps({ category: "meals", month: "2026-07" })}`], 67],
   t2: ["tool", [`[${dumps({ date: "2026-07-02", merchant: "Café Rive", amount_eur: 18.5, itemized: true })}, …`], 424],
   a2: ["assistant", ["Meals in July came to 397.50 EUR over 12 receipts."], 29],
+  // The same messages with the time at their end, as the example's EndClock stores them.
+  u1at: ["user", ["What did I spend on travel in July?", clockLine("07")], 37],
+  t1at: ["tool", [`[${dumps({ date: "2026-07-02", merchant: "Rail Europe", amount_eur: 184.2, itemized: true })}, …`,
+    clockLine(11)], 339],
+  u2at: ["user", ["And on meals?", clockLine(15)], 30],
   ask: ["user", ["Stop working on the task for this one reply: do not call tools, …"], 182],
   summary: ["user", ["The earlier part of this conversation was summarized to save space. …", JULY_SUMMARY], 127],
   u3: ["user", ["Add both to the July report."], 20],
@@ -8154,12 +8159,14 @@ export const JULY_PARTS = {
   r2: ["tool", [dumps({ month: "2026-07", lines: 2 })], 33],
 };
 // The requests the figures draw, each the parts it sends in order, as the example's provider reads them; the time in a
-// clock's system prompt moves on four seconds a request.
+// clock's system prompt moves on four seconds a request, and so does the time at the end of a new message.
 export const JULY_REQUESTS = {
   stable: [["tools", "system", "u1"], ["tools", "system", "u1", "c1", "t1"],
     ["tools", "system", "u1", "c1", "t1", "a1", "u2"], ["tools", "system", "u1", "c1", "t1", "a1", "u2", "c2", "t2"]],
   clock: [["tools", "clock7", "u1"], ["tools", "clock11", "u1", "c1", "t1"],
     ["tools", "clock15", "u1", "c1", "t1", "a1", "u2"]],
+  end: [["tools", "system", "u1at"], ["tools", "system", "u1at", "c1", "t1at"],
+    ["tools", "system", "u1at", "c1", "t1at", "a1", "u2at"]],
   summary: ["tools", "system", "u1", "c1", "t1", "a1", "ask"],
   compacted: [["tools", "system", "summary", "u2", "c2", "t2", "a2", "u3"],
     ["tools", "system", "summary", "u2", "c2", "t2", "a2", "u3", "c3", "r1", "r2"]],
@@ -8167,7 +8174,7 @@ export const JULY_REQUESTS = {
 export const julyTokens = (parts) => parts.reduce((sum, key) => sum + JULY_PARTS[key][2], 0);
 const count = (n) => n.toLocaleString("en-US");
 // A part's row: its head beside its lines, or over them on a phone, and its tokens at its right. A line longer than the
-// row goes on under its start, indented; a clock's time is marked, lit where the row is `is-changed`. Wide, a row
+// row goes on under its start, indented; a clock's time is marked, lit where the row is changed or new. Wide, a row
 // holds 60 characters beside its head and its tag, 52 beside a tag that says how the cache read it; on a phone, 34
 // under them. `trim` keeps a message to its first line, cut at a word or a field with " …" where it runs on, as
 // Context Compaction's phone rows are, the summary's aside (compactionScene).
@@ -8186,7 +8193,7 @@ const julyRow = (key, over, says = [], trim = false) => {
   const [head, lines, tokens] = JULY_PARTS[key];
   const width = JULY_CHARS[over ? "phone" : says.length ? "said" : "wide"];
   const shown = trim ? [firstLine(lines.join(" "), width)] : lines.flatMap((text) => wrapText(text, width));
-  const time = lines[0].match(/09:41:\d\d/)?.[0];
+  const time = lines.join(" ").match(/09:41:\d\d/)?.[0];
   return { html: textRow(head, shown, { over, tag: `${count(tokens)} tokens`, says,
     marks: time ? [[time, "is-clock"]] : [] }), height: messageHeight(shown.length, over) };
 };
@@ -8397,14 +8404,15 @@ const compaction = { ...compactionScene(COMPACTION_WIDE), layouts: { phone: comp
 // Prompt Caching, as examples/55_prompt_cache.py simulates a provider's prompt cache (`PrefixCache`): it reads each
 // request from its cache as far as the request's parts, in order, match the start of one sent before, and reports
 // that many tokens as cached, or none when they are fewer than 1,024 (`cached_prefix`). The figure steps through the
-// example's requests, one a step, in its three conversations: a stable system prompt, where each request starts with
+// example's requests, one a step, in its four conversations: a stable system prompt, where each request starts with
 // the whole of the one before; a clock at the top of the system prompt, which differs in every request, so only the
-// tool definitions before it are read from the cache; and a conversation that compacts, whose summary is asked for
-// by resending the start of the conversation with an instruction last (summarize_with_prefix=True), and whose next
-// request starts from the summary. The overview: the Loop sends what Context builds through the Model Client to the
-// provider, outside the runtime, whose cache answers with the count; the panel is the request as the provider reads
-// it, each part with its tokens: a part read from the cache on the accent's fill, one new to this request on the new
-// fill, and the part that differs from the request before, the clock, on the warning's.
+// tool definitions before it are read from the cache; the same clock at the end of each new message, where it stays,
+// so each request starts with the whole of the one before again; and a conversation that compacts, whose summary is
+// asked for by resending the start of the conversation with an instruction last (summarize_with_prefix=True), and
+// whose next request starts from the summary. The overview: the Loop sends what Context builds through the Model
+// Client to the provider, outside the runtime, whose cache answers with the count; the panel is the request as the
+// provider reads it, each part with its tokens: a part read from the cache on the accent's fill, one new to this
+// request on the new fill, and the part that differs from the request before, the clock, on the warning's.
 const CACHE_MINIMUM = 1024;
 // What a part's tag adds in Prompt Caching, by how the cache read it: each word shows only on a row in that state.
 const CACHE_SAYS = [["is-cached", "cached"], ["is-changed", "changed"], ["is-new", "new"], ["is-again", "not cached"]];
@@ -8426,12 +8434,13 @@ const cachedParts = (parts, earlier) => {
   return julyTokens(parts.slice(0, n)) >= CACHE_MINIMUM ? n : 0;
 };
 // Each request a step draws: its name as the example prints it, its parts, and the requests its conversation sent
-// before it. The third conversation's first four requests are the first's.
-const { stable: STABLE, clock: CLOCK, summary: SUMMARY_ASK, compacted: COMPACTED } = JULY_REQUESTS;
+// before it. The last conversation's first four requests are the first's.
+const { stable: STABLE, clock: CLOCK, end: END, summary: SUMMARY_ASK, compacted: COMPACTED } = JULY_REQUESTS;
 const CACHE_STEPS = [
   ["request 1", STABLE[0], []], ["request 2", STABLE[1], STABLE.slice(0, 1)],
   ["request 3", STABLE[2], STABLE.slice(0, 2)],
   ["request 1", CLOCK[0], []], ["request 2", CLOCK[1], CLOCK.slice(0, 1)], ["request 3", CLOCK[2], CLOCK.slice(0, 2)],
+  ["request 1", END[0], []], ["request 2", END[1], END.slice(0, 1)], ["request 3", END[2], END.slice(0, 2)],
   ["summary", SUMMARY_ASK, STABLE], ["request 5", COMPACTED[0], [...STABLE, SUMMARY_ASK]],
   ["request 6", COMPACTED[1], [...STABLE, SUMMARY_ASK, COMPACTED[0]]],
 ];
@@ -8476,7 +8485,7 @@ const cachingScene = (layout) => {
     active: read ? [...sent, ...answered] : sent, metrics: { request: name, cached: read
       ? `${count(julyTokens(parts.slice(0, cached)))} of ${count(julyTokens(parts))}` : "—" } };
   };
-  const [one, two, three, clockOne, clockTwo, clockThree, summary, five, six] = CACHE_STEPS;
+  const [one, two, three, clockOne, clockTwo, clockThree, endOne, endTwo, endThree, summary, five, six] = CACHE_STEPS;
   // The parts request 6 adds to request 5, and a step with some of its parts dashed, not yet read.
   const added = six[1].filter((key) => !six[2].flat().includes(key));
   const dashed = (state, keys) => ({ ...state, ...Object.fromEntries(keys.map((key) =>
@@ -8525,12 +8534,22 @@ const cachingScene = (layout) => {
         ],
       },
       {
+        name: "At the end",
+        frames: [
+          { ...step(endOne, "Now the question ends with the time, and the system prompt has none."),
+            about: ["u1at"] },
+          { ...step(endTwo, "So does each result: request 2 reads 1,200 of 1,606 from the cache."),
+            about: ["t1at"] },
+          { ...step(endThree, "No earlier time changes, so request 3 reads 1,606 of 1,666."), about: ["u2at"] },
+        ],
+      },
+      {
         name: "Compact",
         frames: [
           // On a phone the summary request and request 6 are taller than the screen, so the provider's answer to each
           // stands in two frames, each change in view: the run it reads from the cache, the new parts dashed after it,
           // and then those new parts. Until the provider reads the summary request, its instruction stands dashed too.
-          dashed(step(summary, "A third conversation repeats the first up to request 4, then compacts.",
+          dashed(step(summary, "The last conversation repeats the first up to request 4, then compacts.",
             { read: false }), ["ask"]),
           dashed(step(summary, "Its summary request resends the travel turn: 1,606 of 1,788 cached."), ["ask"]),
           step(summary, "The rest is new: the instruction to summarize, 182 tokens."),

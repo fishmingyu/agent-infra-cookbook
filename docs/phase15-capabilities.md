@@ -86,6 +86,17 @@ refuses it as the page words it. Worded as `sh -c 'curl …'` it passes, since `
 stops it in any wording is the sandbox, which gives the command no network, or, where there is none, Ada, who is
 asked. The draft the rule allows, written with `cat`, then goes through.
 
+A fetch is a way out as well: an address can carry a user's data in its query.
+Since 7 October 2026 the `web_fetch` tool of
+[Claude Managed Agents](https://platform.claude.com/docs/en/release-notes/overview) "fetches only URLs that have already
+appeared in the session", for example in a user's message, a search result or a page fetched earlier; an address that
+appears only in the model's own output, in the system prompt or in another tool's output, such as a command's, is
+refused. A rule of `Capabilities` is not given the messages, only the call's arguments and the run's context. An
+[extension's](reference/request-pipeline.md#extension-stages) `allow_call(call, view)` is: `view.history` holds the
+whole session, each entry in its own role, so it can take addresses from the users' messages and the results of search
+and fetch alone. A `before_tool` hook sees the messages as the model was sent them, where a summary the model wrote and
+a child agent's report stand as user messages too.
+
 Other agents keep untrusted text from deciding in other ways.
 [Claude Code's auto mode](https://www.anthropic.com/research/claude-code-auto-mode#why-we-strip-assistant-text-and-tool-results)
 keeps tool results away from the classifier that judges each action, since tool output is where hostile content

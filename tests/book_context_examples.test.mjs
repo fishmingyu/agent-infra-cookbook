@@ -10,6 +10,7 @@ import { ANSWER, BRANCH_RUN, CACHE_READS, FLUSH_ANSWER, FLUSH_FACT, FLUSH_REMIND
   FLUSH_UNSENT, JULY_PARTS, JULY_REQUESTS, JULY_SUMMARY, LIMIT, RETRIEVAL_CONTEXT, RETRIEVAL_SENT, SCORES, SESSION_RUN,
   WEEK, WEEK_CONTEXT, WEEK_ROWS, WEEK_TOOLS,
   flowMarkup, flowMotionPlan, flowStages, flowState, foundOn, handbookPassages } from "../book/learn/flow.mjs";
+import { REPORTED, SUMMARY } from "../book/learn/film-caching.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -381,7 +382,7 @@ test("Branches draws the fork and the rewind examples/37_branches.py makes, and 
 
 const cache = example("55_prompt_cache");
 // Every request example 55 sends, conversation by conversation, as its provider reads it: the tools' names and
-// tokens, then each message with its tokens; and the third conversation's Session, as it stores it after the run.
+// tokens, then each message with its tokens; and the last conversation's Session, as it stores it after the run.
 const july = cache && spied(`
 import json, importlib
 from agent.messages import estimate_tokens
@@ -434,7 +435,7 @@ function sends(keys, request) {
 
 test("Context Compaction plays the conversation of examples/55_prompt_cache.py that compacts, request by request",
   { skip: skip(cache) }, () => {
-    const [stable, , compacts] = july.requests;
+    const [stable, , , compacts] = july.requests;
     // Its first four requests are the stable conversation's; then the summary request, and the two after it.
     assert.deepEqual(compacts.slice(0, 4), stable.slice(0, 4));
     JULY_REQUESTS.stable.forEach((keys, index) => sends(keys, compacts[index]));
@@ -469,12 +470,12 @@ test("Context Compaction plays the conversation of examples/55_prompt_cache.py t
     assert.match(third, /request 4 {2}2,112 tokens/);
     assert.match(third, /request 5 {2}1,845 tokens/);
     assert.match(printed.slice(0, printed.indexOf("The time at the top")), /request 5 {2}2,161 tokens/);
-    assert.match(lesson("compaction").exampleAbout, /the third is the figure’s\. Its request 4 sends 2,112 tokens, past 70% of the 3,000-token window, so the run compacts; request 5 sends 1,845, where the first conversation’s sends 2,161\./);
+    assert.match(lesson("compaction").exampleAbout, /the last is the figure’s\. Its request 4 sends 2,112 tokens, past 70% of the 3,000-token window, so the run compacts; request 5 sends 1,845, where the first conversation’s sends 2,161\./);
   });
 
 test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cached tokens of all it sends",
   { skip: skip(cache) }, () => {
-    // The example's three conversations, each its requests as [name, sent, cached].
+    // The example's four conversations, each its requests as [name, sent, cached].
     const conversations = Object.fromEntries(cache.split(/\n(?=\S)/).map((part) => {
       const [title, ...lines] = part.trim().split("\n");
       return [title, lines.filter((line) => /^ {2}(request \d|summary)/.test(line))
@@ -482,20 +483,34 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     }));
     const stable = conversations["A stable system prompt"];
     const clock = conversations["The time at the top of the system prompt"];
+    const end = conversations["The time at the end of each new message"];
     const compacts = conversations["A conversation that compacts"];
-    assert.deepEqual(CACHE_READS, [...stable.slice(0, 3), ...clock.slice(0, 3), ...compacts.slice(4, 7)]);
+    assert.deepEqual(CACHE_READS, [...stable.slice(0, 3), ...clock.slice(0, 3), ...end.slice(0, 3),
+      ...compacts.slice(4, 7)]);
+    // What the Run tab says no cache covered, at the top and at the end, is what the example adds up.
+    const uncached = [...cache.matchAll(/^ {2}uncached +([\d,]+) tokens in all$/gm)].map(([, tokens]) => tokens);
+    assert.equal(uncached.length, 4);
+    assert.ok(lesson("caching").exampleAbout.endsWith(`what no cache covered: ${uncached[1]} tokens with the time at `
+      + `the top, ${uncached[2]} with it at the end.`), lesson("caching").exampleAbout);
     for (const requests of Object.values(conversations))
       assert.equal(requests.filter(([name]) => name.startsWith("request")).length, 6);
     assert.deepEqual(compacts.slice(0, 4), stable.slice(0, 4));
+    // The run trace plays them whole: its six requests in each setting, and the summary request, are the example's.
+    const counted = (request) => request.map((tokens) => tokens.toLocaleString("en-US"));
+    const sixOf = (requests) => requests.filter(([name]) => name !== "summary").map(([, ...counts]) => counts);
+    assert.deepEqual(["nothing", "clock", "end", "history"].map((change) => REPORTED[change].map(counted)),
+      [stable, clock, end, compacts].map(sixOf));
+    assert.deepEqual(counted(SUMMARY), compacts.find(([name]) => name === "summary").slice(1));
     // Each request it draws is the one the provider read, part for part, the clock's time four seconds on each time.
-    const [stableSent, clockSent] = july.requests;
+    const [stableSent, clockSent, endSent] = july.requests;
     JULY_REQUESTS.stable.slice(0, 3).forEach((keys, index) => sends(keys, stableSent[index]));
     JULY_REQUESTS.clock.forEach((keys, index) => sends(keys, clockSent[index]));
+    JULY_REQUESTS.end.forEach((keys, index) => sends(keys, endSent[index]));
     // The compacting conversation asks for its summary in the prefix form, as the note under the figure says.
     assert.match(read("examples/55_prompt_cache.py"),
       /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
     const drawn = lesson("caching").resources.find((block) => block.kind === "flow");
-    assert.ok(drawn.note.startsWith("The third conversation’s first four requests are the first’s, "
+    assert.ok(drawn.note.startsWith("The last conversation’s first four requests are the first’s, "
       + "so the figure picks it up where it compacts. "), drawn.note);
     assert.ok(drawn.note.includes("`summarize_with_prefix`"));
     // The specimen over the figure says first what the cache is and why it matters, then names the example and Ada,

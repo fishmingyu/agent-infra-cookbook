@@ -597,7 +597,7 @@ in the configuration column. Status uses text as well as semantic color.
   part on its first line, cut at a word or a field with " …", all but the summary, which its frames read whole, so
   its Context stands about as tall as the room and the page goes half as far between it and Session, and Prompt
   Caching's says how the cache read each part, `accent-pale` read from it and `warn-pale` the part that changed, its
-  clock outlined in `warn`;
+  clock outlined in `warn`, or in `ok` where it comes with a new part;
   Prompt Injection's Context marks the label Permissions adds in the accent from the moment it lands, and the page's
   order in `warn` while the model reads it; in Approval, Permissions and Sandbox setup.sh's lines stand on the
   accent band as sh runs them, the file a line writes outlined in `ok` where it landed in the project and in

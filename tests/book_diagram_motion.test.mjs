@@ -836,9 +836,10 @@ test("in a flow figure what changes place travels, what appears or leaves fades 
   }
   // Enough trips that the rules above are held: panels now land their rows where they stand, so fewer things travel
   // (Sessions, Branches and Structured Output now move none, Final State's calls are rows of its Loop, and MCP
-  // Loading's search and receipt are rows of its Context).
+  // Loading's search and receipt are rows of its Context). Two rows of Prompt Caching shift where its last
+  // conversation starts, from the one that ends each message with the time.
   assert.ok(travels > 30, travels);
-  assert.ok(shifts >= 10, shifts);
+  assert.ok(shifts >= 9, shifts);
 });
 
 test("cause before effect in a flow figure: the source changes, the thing travels, and what it acts on changes as it lands", () => {
