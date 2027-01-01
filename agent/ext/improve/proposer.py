@@ -49,11 +49,12 @@ def improve_proposer(agent: Agent, search: Sequence[EvalTask], held_out: Sequenc
     `held_out` tasks and with the same `rounds` to use. The prompt it leaves is scored on the `exam` tasks, which no
     proposer reads; an empty exam, or a task whose id is also in a split, raises ValueError. The proposer kept last
     writes the next one, which is kept only if every exam task can be scored and its agent passes more of them. A later
-    one whose requests fail is refused, and those before it stay; a failed request of the first raises. The exam
-    chooses between proposers, so report a final score on tasks that chose nothing. `client` answers the proposers'
-    requests (the agent's by default) and never a trial; `trials`, `fixture`, `prepare`, `observe` and `grade` go to
-    run_eval, and an agent whose tools keep state needs `prepare` to start every proposer alike. The agent's own prompt
-    is put back before this returns."""
+    one whose requests fail is refused, and those before it stay. The first has none before it: a request of its own
+    that fails raises its error, and an exam task that could not be scored raises AgentError. The exam chooses between
+    proposers, so report a final score on tasks that chose nothing. `client` answers the proposers' requests (the
+    agent's by default) and never a trial; `trials`, `fixture`, `prepare`, `observe` and `grade` go to run_eval, and an
+    agent whose tools keep state needs `prepare` to start every proposer alike. The agent's own prompt is put back
+    before this returns."""
     if type(generations) is not int or generations < 1:
         raise ValueError("generations must be a positive integer")
     search, held_out, exam = list(search), list(held_out), list(exam)
@@ -81,6 +82,8 @@ def improve_proposer(agent: Agent, search: Sequence[EvalTask], held_out: Sequenc
         return best.prompt, report.pass_at(1) if scored else None, rewrites
 
     kept = Proposer(0, None, instructions, True, "the starting instructions", *work(instructions))
+    if kept.exam is None:  # no later proposer could be kept over it, so each would be written and run for nothing
+        raise AgentError("the first proposer's exam could not be scored: an API error ended every trial of a task")
     proposers = [kept]
     for number in range(1, generations + 1):
         refused = [p.instructions for p in proposers if p.parent == kept.id and not p.accepted and p.instructions]

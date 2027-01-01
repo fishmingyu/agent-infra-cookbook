@@ -1459,7 +1459,7 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
                for n, made in rounds.items()}
     assert f"Round 1: {best_of[1]}/10" in case and f"Round 3: {best_of[3]}/10" in case
     assert any(line.startswith('  c8 ') and line.endswith(': kept, 10/10') for line in rounds[3])
-    assert "proposed c8, at 10 of 10" in case
+    assert "made c8, at 10 of 10" in case
     allowance = re.search(r"Generation 1, ([\d,]+) tokens", '\n'.join(lines)).group(1)
     assert f"{allowance} tokens each" in case
 

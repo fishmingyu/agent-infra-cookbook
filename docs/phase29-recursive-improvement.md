@@ -137,7 +137,7 @@ optimize(other_agent, its_search, its_held_out, lineage="other.jsonl", instructi
 
 | Call | Contract |
 | --- | --- |
-| `improve_proposer(agent, search, held_out, exam, *, instructions=REFLECT, generations=2, rounds=2, trials=1, fixture=None, client=None, prepare=None, observe=None, grade=None)` | Returns every `Proposer`, the first and one for each generation. A failed request of the first proposer raises its error, since there is none before it to keep. `client` answers the proposers' requests, and is the agent's own by default. The arguments after it go to `run_eval()`, as `trials` and `fixture` do; an agent whose tools keep state needs `prepare`. `generations` below 1, an empty exam, or an exam task whose id is also in a split raises `ValueError`. |
+| `improve_proposer(agent, search, held_out, exam, *, instructions=REFLECT, generations=2, rounds=2, trials=1, fixture=None, client=None, prepare=None, observe=None, grade=None)` | Returns every `Proposer`, the first and one for each generation. The first has none before it to keep: a request of its own that fails raises its error, and an exam task that could not be scored raises `AgentError`. `client` answers the proposers' requests, and is the agent's own by default. The arguments after it go to `run_eval()`, as `trials` and `fixture` do; an agent whose tools keep state needs `prepare`. `generations` below 1, an empty exam, or an exam task whose id is also in a split raises `ValueError`. |
 | `Proposer(id, parent, instructions, accepted, reason, prompt, exam, rewrites)` | One proposer: who wrote it, its instructions, the prompt its agent ended with, that prompt's pass rate on the exam, and the `Candidate` of every rewrite. |
 
 ## Two questions for any claim

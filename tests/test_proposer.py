@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from agent import Agent, APIConnectionError, ScriptedClient
+from agent import Agent, AgentError, APIConnectionError, ScriptedClient
 from agent.ext.evaluation.evals import EvalTask
 from agent.ext.improve.optimize import REFLECT, optimize
 from agent.ext.improve.proposer import improve_proposer
@@ -98,6 +98,14 @@ def test_an_exam_that_lost_a_task_is_no_score_and_refuses_the_proposer():
                         fixture=lossy(lambda task, prompt: task.id == "y" and "n=1" in prompt))
     assert [(p.exam, p.accepted, p.reason) for p in proposers] == [
         (0.5, True, "the starting instructions"), (None, False, "exam 0.50 → - did not rise")]
+
+
+def test_a_first_exam_that_lost_a_task_raises_before_another_proposer_is_written():
+    asked, worker = [], agent()
+    with pytest.raises(AgentError, match="the first proposer's exam could not be scored"):
+        improve(model(["one add:x=X"], asked), agent=worker, fixture=lossy(lambda task, prompt: task.id == "y"))
+    assert ["instructions" in request for _, request in asked] == [False]  # its one rewrite of the agent's prompt
+    assert worker.system_prompt == "c=C"
 
 
 def test_a_failed_request_ends_that_proposer_and_keeps_the_ones_before_it():
