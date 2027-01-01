@@ -237,6 +237,41 @@ memory, and its turn lock is the single worker; the Session is what carries over
 the outbox would. It has no durable inbox, no follow-up timer the agent sets for
 itself, and no outbox that paces or retries delivery.
 
+Codex's [Persistent mode](https://learn.chatgpt.com/docs/long-running-work?surface=app#use-persistent-mode),
+read on 2026-12-31, puts the wait on the other side. It came with GPT-6.3 Astra
+in December 2026 and keeps one turn open: the model reads a clock, sleeps
+between checks and takes new input into the same turn. Its
+[instructions](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/models-manager/models.json#L87)
+rule the scheduled route out: "In Persistent mode, never create automations, and
+if the user's goal requires monitoring, keep the turn open and use sleep between
+checks until the goal is met or the user's stopping condition is reached." Its
+[sleep tool](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/src/tools/handlers/sleep.rs#L29-L52)
+takes at most twelve hours and "ends early when new input arrives for the active
+turn", and the docs say that while the app shows Resting, Codex "is waiting
+between checks and uses no model tokens".
+
+| | Who holds the clock | What a wake starts | Turn open while waiting |
+| --- | --- | --- | --- |
+| `AlwaysOn`, `/loop`, a scheduled task | the host; in a `/loop` with no interval the model picks each delay | a new run, on the kept session or a new one | none |
+| Persistent mode | the agent, inside its turn | the next step of the same turn | one, asleep in a tool call |
+
+Waiting uses no model tokens on either side; a check does. A tick that finds
+nothing new costs `AlwaysOn` one short run, and each request of that run sends
+the kept session's history again, as each request of an open turn does. Only a
+run in a new session starts without it. How such checks add up: one
+[report](https://github.com/openai/codex/issues/70177) from the mode's second
+week counts 21 sleep calls, 20 unchanged checks of a review that only a person
+could give and 75 usage updates, in 11 hours 29 minutes of one turn, with
+11,030,497 input tokens, 11,009,793 of them cached. Its reporter notes that
+these are usage counters and no claim about billed cost.
+
+What differs is who wakes the agent and who ends the work. A timer the host
+keeps outlives a turn that ends. For Persistent mode the docs say there is "no
+separate goal to manage", and neither they nor the instructions name a second
+judge of completion: the model doing the work is told to send a final answer
+"when you are done working and have met and verified all active goals and tasks
+of the user". Nothing in this chapter sleeps inside a run.
+
 ## Boundaries
 
 - One process, one runner per session. Two runners on one session would store
