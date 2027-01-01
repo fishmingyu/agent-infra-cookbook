@@ -17,6 +17,7 @@ import { film as alwaysOnFilm } from "./film-always-on.mjs";
 import { film as subagentsFilm } from "./film-subagents.mjs";
 import { film as swarmFilm } from "./film-swarm.mjs";
 import { film as handoffsFilm } from "./film-handoffs.mjs";
+import { film as agentMessagesFilm } from "./film-agent-messages.mjs";
 import { film as coordinationFilm } from "./film-coordination.mjs";
 import { film as teamsFilm } from "./film-teams.mjs";
 import { film as remoteAgentsFilm } from "./film-remote-agents.mjs";
@@ -58,6 +59,7 @@ export const films = Object.fromEntries(
     subagents: subagentsFilm,
     swarm: swarmFilm,
     handoffs: handoffsFilm,
+    "agent-messages": agentMessagesFilm,
     coordination: coordinationFilm,
     teams: teamsFilm,
     "remote-agents": remoteAgentsFilm,

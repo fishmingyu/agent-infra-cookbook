@@ -414,20 +414,17 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                      'approved: order-41, by kim\n'
                      'paused: order-99 waits for a decision; attempts: order-41 1, order-99 0\n'
                      'orders recorded: order-41\n'),
-    ('22_coordination', "lea  claim_task intro: at revision 0, now 1\nlea  write_draft report.md: in lea's own folder\n"
-                        "bo   claim_task appendix: at revision 0, now 1\nbo   write_draft report.md: in bo's own folder\n"
-                        'lea  publish_task intro from report revision 0: report now at revision 1\n'
-                        'bo   publish_task appendix from report revision 0: refused: artifact conflict: read the '
-                        'newer revision with read_artifact and merge it\n'
-                        'task states: intro completed, appendix running\n'
-                        'bo   read_artifact report: revision 1: Introduction: July spending by category.\n'
-                        'bo   publish_task appendix from report revision 1: report now at revision 2\n'
-                        'bo   send_mail lea: mail 1 from bo\n'
-                        'report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.\n'
-                        'task states: intro completed, appendix completed\nisolated drafts: True\n'
-                        'lea  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
-                        'lea  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
-                        'lea  ack_mail 1: mail 1 acknowledged\nlea  read_mail: nothing\n'),
+    ('22_coordination', '1. A plain file\n  travel read_report: empty\n  meals  read_report: empty\n'
+                        '  travel write_report: saved\n  meals  write_report: saved\n'
+                        '  the report: Meals: 4 receipts, 171.60 EUR\n2. The Board\n'
+                        '  travel read_artifact: revision 0, empty\n  meals  read_artifact: revision 0, empty\n'
+                        '  travel publish_task from revision 0: saved as revision 1\n'
+                        '  meals  publish_task from revision 0: refused: artifact conflict: read the newer revision '
+                        'with read_artifact and merge it\n'
+                        '  meals  read_artifact: revision 1, Travel: 3 receipts, 898.20 EUR\n'
+                        '  meals  publish_task from revision 1: saved as revision 2\n'
+                        '  the report: revision 2, Travel: 3 receipts, 898.20 EUR | '
+                        'Meals: 4 receipts, 171.60 EUR\n'),
     ('23_capabilities', 'Sandbox: none; every command needs approval\nRule: ada may use run_command with sh or cat\n'
                         '[1] run_command {"command": "curl example.com"}\n  permissions: refused; asked: no\n'
                         '  -> {"error": {"type": "Refused", "message": "operation exceeds the current capability"}}\n'
@@ -539,10 +536,10 @@ def test_mcp_loading_example_starts_a_lazy_server_only_for_the_call_that_needs_i
 def test_a2a_example_delegates_to_a_remote_agent_and_streams_its_task(capsys):
     runpy.run_module('examples.75_a2a', run_name='__main__')
     assert capsys.readouterr().out.splitlines() == [
-        'Agent card: policy - Answers questions about the travel expense policy.', 'Interface: JSONRPC 1.0 /a2a',
-        'Skills: travel-policy',
-        'wait_agent: completed - No. The hotel minibar is not reimbursable under the travel policy.',
-        'Parent answer: No: the travel policy excludes the minibar.',
+        'Agent card: policy - Answers questions about the expense rules.', 'Interface: JSONRPC 1.0 /a2a',
+        'Skills: expense-rules',
+        'wait_agent: completed - No. The hotel minibar is not reimbursable under the expense rules.',
+        'Parent answer: No: the expense rules exclude the minibar.',
         'Task on the server: TASK_STATE_COMPLETED with 2 messages; tool calls stay there',
         'Streaming a second question:', ' task TASK_STATE_SUBMITTED', ' statusUpdate TASK_STATE_WORKING',
         ' statusUpdate TASK_STATE_WORKING (Calling read_policy)',
@@ -647,36 +644,72 @@ def test_swarm_dispatch_example_reopens_reserved_slots_and_runs_verified_child_d
 def test_agent_team_example_wakes_the_checker_with_the_drafters_message_and_reports_each_run(capsys):
     from importlib import import_module
     import_module('examples.53_agent_team').main()
-    tasks = 'tasks    T1 completed drafter r2 | T2 completed drafter r2'
+    sections = 'T1 completed drafter | T2 completed drafter'
     assert capsys.readouterr().out.splitlines() == [
-        'lead     create_task T1: Draft the travel section', 'tasks    T1 pending r0',
-        'lead     create_task T2: Draft the meals section', 'tasks    T1 pending r0 | T2 pending r0',
-        'lead     create_task T3: Check the report totals, needs T1 and T2',
-        'tasks    T1 pending r0 | T2 pending r0 | T3 pending r0 needs T1+T2',
+        'lead     create_task T1: Write the travel section', 'lead     create_task T2: Write the meals section',
+        'lead     create_task T3: Check the totals, needs T1 and T2',
         'checker  claim_task T3 refused: dependencies are not completed',
-        'drafter  claim_task T1 at revision 0, now 1',
-        'tasks    T1 running drafter r1 | T2 pending r0 | T3 pending r0 needs T1+T2',
-        'drafter  claim_task T2 at revision 0, now 1',
-        'tasks    T1 running drafter r1 | T2 running drafter r1 | T3 pending r0 needs T1+T2',
-        'drafter  publish_task T1 as travel revision 1',
-        'tasks    T1 completed drafter r2 | T2 running drafter r1 | T3 pending r0 needs T1+T2',
-        'drafter  publish_task T2 as meals revision 1', f'{tasks} | T3 pending r0 needs T1+T2',
+        'drafter  claim_task T1', 'list     T1 running drafter | T2 pending | T3 pending',
+        'drafter  publish_task T1: Travel, receipts 41, 42, 43: 898.20 EUR',
+        'list     T1 completed drafter | T2 pending | T3 pending',
+        'drafter  claim_task T2', 'list     T1 completed drafter | T2 running drafter | T3 pending',
+        'drafter  publish_task T2: Meals, receipts 51, 52, 53, 42: 171.60 EUR', f'list     {sections} | T3 pending',
         'drafter  send_message to checker',
-        'mail     drafter -> checker (woke it): travel total includes the refund',
-        'checker  claim_task T3 at revision 0, now 1', f'{tasks} | T3 running checker r1',
-        'checker  publish_task T3 as totals revision 1', f'{tasks} | T3 completed checker r2',
-        'lead     shutdown_teammate checker: stopped', 'lead     shutdown_teammate drafter: stopped',
-        '---- the lead heard, and answered ----',
-        'checker idle: T3 needs T1 and T2 first; I will check once they are published.',
-        '  lead: Waiting for the team.',
-        'drafter idle: Drafted travel (840) and meals (210).',
-        '  lead: Waiting for the team.',
-        'checker idle: Totals check: 1050. Travel 840 includes the 60 refund.',
-        '  lead: shutdown_teammate × 2',
+        'checker  woken by drafter: Receipt 42 is in both sections: its room in travel, its dinner in meals.',
+        'checker  claim_task T3', f'list     {sections} | T3 running checker',
+        'checker  publish_task T3: Travel 898.20 + meals 171.60 = 1,069.80 EUR',
+        f'list     {sections} | T3 completed checker',
+        'lead     shutdown_teammate checker', 'lead     shutdown_teammate drafter',
+        '---- what the lead heard, and what it did ----',
+        'checker idle: T3 needs T1 and T2 first.', '  lead: Waiting for the team.',
+        'drafter idle: Travel 898.20 EUR, meals 171.60 EUR.', '  lead: Waiting for the team.',
+        'checker idle: The totals are right: 1,069.80 EUR. No part of receipt 42 is counted twice.',
+        '  lead: shutdown_teammate, shutdown_teammate',
         '---- result ----', 'runs: checker 2 (stopped), drafter 1 (stopped)',
-        'published totals: Travel 840 + meals 210 = 1050',
-        'lead: July report ready. Drafted travel (840) and meals (210). Totals check: 1050. '
-        'Travel 840 includes the 60 refund.']
+        'lead: The July report is ready. Travel 898.20 EUR, meals 171.60 EUR. Together: 1,069.80 EUR.']
+    # The receipts are those of example 84, where two clerks total them.
+    receipts = {}
+    for rows in import_module('examples.53_agent_team').RECEIPTS.values():
+        for number, item, amount in rows:
+            receipts.setdefault(str(number), {})[item] = amount
+    assert receipts == import_module('examples.84_message_an_agent').RECEIPTS
+
+
+def test_message_example_saves_a_read_only_when_the_message_comes_before_the_next_request(capsys):
+    from importlib import import_module
+    import_module('examples.84_message_an_agent').main()
+    shared = 'read_receipts 42: room 389.00, dinner 44.00'
+    rest = '  travel read_receipts 41, 43: train 96.40; flight 412.80'
+    first = '  meals  read_receipts 51, 52, 53: lunch 38.50; dinner 61.20; lunch 27.90'
+    found = 'Receipt 42 is a hotel bill: room 389.00, dinner 44.00.'
+    sent, heard = f'  travel send_message to meals: {found}', f'  meals  before its next request, from travel: {found}'
+    # The totals are those of the swarm's table in example 51, over the same receipts.
+    answers = ['  travel answers: Travel: 3 receipts, 898.20 EUR.', '  meals  answers: Meals: 4 receipts, 171.60 EUR.']
+    assert capsys.readouterr().out.splitlines() == [
+        '1. No message', f'  travel {shared}', rest, first, f'  meals  {shared}', *answers,
+        '  receipt 42 was read twice',
+        '2. A message in time', f'  travel {shared}', sent, rest, first, heard, *answers,
+        '  receipt 42 was read once',
+        '3. The same message, too late', first, f'  travel {shared}', f'  meals  {shared}', sent, rest, heard,
+        *answers, '  receipt 42 was read twice']
+
+
+def test_message_example_sends_the_late_message_in_its_turn_however_slow_the_other_clerk_is(capsys, monkeypatch):
+    # The meals clerk asks its mailbox once its first read returns. It has to find it empty then, though the travel
+    # clerk is already waiting to send: the message goes out only after both have read 42.
+    from importlib import import_module
+    import time
+    from agent.ext.agents.coordination import Board
+    mail = Board.mail
+
+    def slow(self, worker):
+        if worker == 'meals':
+            time.sleep(0.2)
+        return mail(self, worker)
+    monkeypatch.setattr(Board, 'mail', slow)
+    example = import_module('examples.84_message_an_agent')
+    example.play(example.RUNS['The same message, too late'])
+    assert capsys.readouterr().out.endswith('\n  receipt 42 was read twice\n')
 
 
 def test_model_steps_example_automatically_associates_the_last_response_without_repeating_a_tool(capsys):
@@ -860,7 +893,12 @@ def test_commands_example_bounds_output_and_time_and_keeps_the_token_from_comman
 
 def test_agent_swarm_example_runs_three_clerks_at_a_time_and_keeps_item_order(capsys):
     runpy.run_module("examples.51_agent_swarm", run_name="__main__")
+    refused = "refused: 3 subagents are already running; wait for or cancel one first\n"
     assert capsys.readouterr().out == (
+        "a spawn_agent call for each category:\n"
+        "  travel: running\n  meals: running\n  software: running\n"
+        f"  hardware: {refused}  training: {refused}  office: {refused}"
+        "one run_swarm call:\n"
         "you: Total our July expenses by category.\n"
         "travel: started\nmeals: started\nsoftware: started\nmeals: completed\nhardware: started\n"
         "travel: completed\ntraining: started\nhardware: failed\noffice: started\nsoftware: completed\n"
@@ -878,12 +916,12 @@ def test_agent_swarm_example_runs_three_clerks_at_a_time_and_keeps_item_order(ca
     )
 
 
-def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompts_and_tools(capsys):
+def test_handoffs_example_passes_one_history_between_agents_with_their_own_instructions_and_tools(capsys):
     from importlib import import_module
     import_module('examples.52_handoffs').main()
     policy = 'read_policy, transfer_to_triage, transfer_to_writer'
     writer = 'read_draft, add_to_draft, transfer_to_policy'
-    answer = ('It was rejected under the expense policy: hotel refunds need an itemized receipt, '
+    answer = ('It was rejected under the expense rules: hotel refunds need an itemized receipt, '
               'and a card statement is not one.')
     assert capsys.readouterr().out.splitlines() == [
         'you: Why was my hotel refund rejected?',
@@ -891,12 +929,12 @@ def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompt
         '             calls transfer_to_policy',
         f'  request 2  policy  4 messages  tools: {policy}', '             calls read_policy',
         f'  request 3  policy  6 messages  tools: {policy}',
-        f'answer: {answer}', 'active role: policy',
+        f'answer: {answer}', 'active agent: policy',
         'you: Add it to the July report',
         f'  request 4  policy  8 messages  tools: {policy}', '             calls transfer_to_writer',
         f'  request 5  writer  10 messages  tools: {writer}', '             calls add_to_draft',
         f'  request 6  writer  12 messages  tools: {writer}',
-        'answer: Added it to the July report.', 'active role: writer', f'July report: {answer}']
+        'answer: Added it to the July report.', 'active agent: writer', f'July report: {answer}']
 
 
 def test_retries_example_waits_what_retry_after_says_backs_off_from_a_503_and_passes_a_400_on(capsys):
@@ -1009,18 +1047,18 @@ def test_async_subagents_example_answers_while_children_read_and_sends_one_a_cor
         "  spawn_agent('Total the July meals receipts.') -> agent-2 running",
         'assistant: Two readers are on travel and meals. I will add them up when they report.',
         '  (the assistant is idle; agent-1 running, agent-2 running)',
-        '  (agent-2 completed: Meals: 210.00 EUR in 2 receipts.)',
-        'you: The hotel invoice was corrected to 250.00 EUR.',
+        '  (agent-2 completed: Meals: 171.60 EUR in 4 receipts.)',
+        'you: The hotel corrected its invoice: the room is 389.00 EUR.',
         # The meals report joins the request after your message; the correction goes to the reader still reading.
-        '  report before the request: agent-2 completed: Meals: 210.00 EUR in 2 receipts.',
+        '  report before the request: agent-2 completed: Meals: 171.60 EUR in 4 receipts.',
         '  list_agents() -> agent-1 running, agent-2 completed',
-        "  send_agent('The hotel invoice was corrected to 250.00 EUR; use that.') -> agent-1 running, 1 queued",
-        'assistant: Meals come to 210.00 EUR. I passed the corrected invoice to the travel reader.',
-        '  (agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel invoice.)',
+        "  send_agent('The hotel corrected its invoice: the room is 389.00 EUR; use that.')"
+        ' -> agent-1 running, 1 queued',
+        'assistant: Meals come to 171.60 EUR. I passed the corrected invoice to the travel reader.',
+        '  (agent-1 completed: Travel: 898.20 EUR in 3 receipts, with the corrected invoice.)',
         'you: What is the July total?',
-        '  report before the request: agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel'
-        ' invoice.',
-        'assistant: The July total is 1,080.00 EUR: travel 870.00 EUR and meals 210.00 EUR.',
+        '  report before the request: agent-1 completed: Travel: 898.20 EUR in 3 receipts, with the corrected invoice.',
+        'assistant: The July total is 1,069.80 EUR: travel 898.20 EUR and meals 171.60 EUR.',
         # The correction joined the reader's history after its tool result, as a steering input.
         "travel reader's history: system, user, assistant, tool, input, assistant",
         'assistant requests: 5, wait_agent calls: 0']

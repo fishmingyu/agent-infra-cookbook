@@ -7,39 +7,40 @@ const HANDOFFS_CODE = [
   '    if value["from"] != state["active"]:',
   '        raise ValueError("only the first counts")',
   '    return {"active": value["to"], ...}',
-  "def prompt(self, view):  # the active role's section",
+  "def prompt(self, view):  # the agent's instructions",
   "    return roles[active(view.state)].prompt",
 ];
 
-// examples/52_handoffs.py: triage hands the refund question to policy, which reads the policy and answers; the next
-// question starts with policy, which hands it to writer. Sizes are illustrative tokens.
+// examples/52_handoffs.py: triage hands the refund question to policy, which reads the expense rules and answers; the
+// next question starts with policy, which hands it to writer. Sizes are illustrative tokens.
 const BASE = 600;
-const ROLE = { triage: 360, policy: 780, writer: 700 };
+const AGENT = { triage: 360, policy: 780, writer: 700 };
 const TOOLS = {
   triage: "transfer_to_policy, transfer_to_writer",
-  policy: "read_policy + 2 transfers",
-  writer: "read_draft, add_to_draft + 1 transfer",
+  policy: "read_policy + 2 handoffs",
+  writer: "read_draft, add_to_draft + 1 handoff",
 };
 
 function handoffsFilm({ batch = "one" } = {}) {
   let active = "triage";
   let requests = 0;
   const request = [];
-  const role = [];
+  const turn = [];
   const f = recorder(() => ({
-    value: `role ${active}`,
-    label: "the active role, in state",
-    // The base prompt and the role's section are one system message, as the example counts its messages.
+    value: active,
+    label: "active agent, in the Session",
+    // The app's prompt and the agent's instructions are one system message, as the example counts its messages.
     detail: `${plural(requests, "request")} · ${plural(request.length - 1, "message")}`,
   }));
   f.bars.request = request;
-  f.bars.role = role;
-  // The next request: the base prompt, the active role's section and tools, then every message so far.
+  f.bars.turn = turn;
+  // The next request: the app's prompt, the active agent's instructions and tools, then every message so far.
   const prompt = () => {
-    request.splice(0, 2, f.segment("loop", "base prompt", BASE), f.segment("session", `${active} section, tools`, ROLE[active]));
+    request.splice(0, 2, f.segment("loop", "app’s prompt", BASE),
+      f.segment("session", `${active}’s instructions, tools`, AGENT[active]));
   };
   const add = (actor, label, size) => request.push(f.segment(actor, label, size));
-  const state = (pending) => role.splice(0, role.length, f.segment("session", `active: ${active}`, 1, { pending }));
+  const state = (pending) => turn.splice(0, turn.length, f.segment("session", `active: ${active}`, 1, { pending }));
   const ask = (note) => {
     requests += 1;
     prompt();
@@ -49,80 +50,92 @@ function handoffsFilm({ batch = "one" } = {}) {
     active = to;
     state(false);
     prompt();
-    f.event("session", `commit batch · state active: ${to}`, note, { line: 5 });
+    f.event("session", `commit batch · active agent: ${to}`, note, { line: 5 });
   };
 
-  request.push(f.segment("loop", "base prompt", BASE), f.segment("session", "triage section, tools", ROLE.triage));
+  request.push(f.segment("loop", "app’s prompt", BASE),
+    f.segment("session", "triage’s instructions, tools", AGENT.triage));
   state(false);
-  f.phase("Triage first", "One conversation and one active role. Triage sees the question with its own section and tools.");
+  f.phase("Triage first",
+    "One agent is active at a time. Triage is first, so the request holds its instructions and tools.");
   add("you", "question", 60);
-  f.event("you", "Why was my hotel refund rejected?", "A question for the expense policy, which triage cannot read.", {
+  f.event("you", "Why was my hotel refund rejected?", "The answer is in the expense rules, which triage cannot read.", {
     size: "+1 msg",
     seen: true,
   });
-  ask("Only triage’s tools are offered: one transfer per role it may hand to.");
+  ask("Only triage’s tools are offered: one for each agent it may hand the conversation to.");
 
-  f.phase("Hand it on", batch === "two"
-    ? "Two transfers in one reply. The first counts; the second is refused with the name of the role that took over."
-    : "The transfer is a tool call. The change waits for its whole batch, then the next request has policy’s section.");
-  add("model", "transfer", 40);
+  f.phase("Hand it over", batch === "two"
+    ? "Two handoffs in one reply. The first counts; the second is refused with the name of the agent that took over."
+    : "The handoff is a tool call. Once its batch is saved, the next request holds policy’s instructions and tools.");
+  add("model", "handoff", 40);
   f.event("model", batch === "two" ? "tool_calls · transfer_to_policy, transfer_to_writer" : "tool_calls · transfer_to_policy",
-    batch === "two" ? "Two targets at once: the model could not decide." : "No arguments: policy reads the conversation for the reason.",
+    batch === "two" ? "Two agents at once: the model could not decide."
+      : "No arguments: policy reads the conversation for the reason.",
     { tag: "triage" });
   add("tool", "result", 30);
   state(true);
-  f.event("tool", '→ {"from": "triage", "to": "policy"}', "The tool asks for the change; it is hatched until the batch is recorded.", {
-    ...call("transfer_to_policy"),
-    line: 1,
-  });
+  f.event("tool", '→ {"from": "triage", "to": "policy"}',
+    "The tool asks for the change, which takes effect once the batch is saved.", {
+      ...call("transfer_to_policy"),
+      line: 1,
+    });
   if (batch === "two") {
     add("tool", "error", 30);
-    f.event("error", "ValueError: policy took over earlier in this batch", "The second transfer is the tool’s error, which the model reads. Writer never answers this.", {
-      ...call("transfer_to_writer", { status: "error" }),
-      line: 4,
-    });
+    f.event("error", "ValueError: policy took over earlier in this batch",
+      "The second handoff is refused: the model reads the tool’s error, and writer does not answer this question.", {
+        ...call("transfer_to_writer", { status: "error" }),
+        line: 4,
+      });
   }
-  commit("policy", "The new state is stored with the batch, in the same write. Nothing is removed from the history.");
+  commit("policy", "The active agent is saved with the batch, in one write. Every message stays.");
 
-  f.phase("Policy answers", "Policy’s section and tools, over the same history: the question and the transfer are still there.");
+  f.phase("Policy answers",
+    "Policy’s instructions and tools, over the same messages: the question and the handoff are still there.");
   ask("Policy’s tools replace triage’s, and tool definitions come first, so this request reads nothing from the cache.");
   add("model", "call", 40);
   f.event("model", "tool_calls · read_policy", "Only policy has read_policy. Triage could not have called it.", { tag: "policy" });
-  add("tool", "policy", 1400);
-  f.event("tool", 'read_policy("hotel") → hotel refunds need an itemized …', "The policy text joins the history every later role reads.", {
-    ...call("read_policy"),
-  });
-  f.event("session", "commit batch · active stays policy", "A batch with no transfer leaves the state as it was.", { line: 5 });
-  ask("No transfer this time: policy answers the user itself.");
+  add("tool", "rule", 1400);
+  f.event("tool", 'read_policy("hotel") → hotel refunds need an itemized …',
+    "The rule joins the messages, which every later agent reads.", { ...call("read_policy") });
+  f.event("session", "commit batch · active stays policy",
+    "A batch with no handoff leaves the active agent as it was.", { line: 5 });
+  ask("No handoff this time: policy answers Ada itself.");
   add("model", "answer", 120);
-  f.event("model", "It was rejected under the expense policy: …", "Policy answers from the policy text: a card statement is not an itemized receipt. Nothing goes back to triage.", {
-    tag: "policy",
+  f.event("model", "It was rejected under the expense rules: …",
+    "Policy answers from the rule: a card statement is not an itemized receipt. Nothing goes back to triage.", {
+      tag: "policy",
+      size: "+1 msg",
+      seen: true,
+    });
+
+  f.phase("The next question", "The Session keeps who is active, so the next question goes to policy.");
+  add("you", "question", 40);
+  f.event("you", "Add it to the July report", "A change to the report, which policy has no tool for.", {
     size: "+1 msg",
     seen: true,
   });
-
-  f.phase("The next question", "The role is in the session’s state, so the next question starts with policy, not with triage.");
-  add("you", "question", 40);
-  f.event("you", "Add it to the July report", "A change to the report, which policy cannot write.", { size: "+1 msg", seen: true });
-  ask("Policy answers first: the stored state named it, not the first role.");
-  add("model", "transfer", 40);
+  ask("Policy gets it first: the Session names it as the active agent.");
+  add("model", "handoff", 40);
   f.event("model", "tool_calls · transfer_to_writer", "The work changed, so the conversation changes hands again.", { tag: "policy" });
   add("tool", "result", 30);
   state(true);
-  f.event("tool", '→ {"from": "policy", "to": "writer"}', "A new user request, so the count of handoffs starts again at 1.", {
-    ...call("transfer_to_writer"),
-    line: 1,
-  });
-  commit("writer", "Writer’s section and tools from the next request on.");
-  ask("Writer reads policy’s answer from the history and copies it.");
+  f.event("tool", '→ {"from": "policy", "to": "writer"}',
+    "The tool asks for the change, which takes effect once the batch is saved.",
+    { ...call("transfer_to_writer"), line: 1 });
+  commit("writer", "Writer’s instructions and tools go into the next request.");
+  ask("Writer finds policy’s answer in the messages and copies it.");
   add("model", "call", 40);
-  f.event("model", "tool_calls · add_to_draft", "The line it adds is policy’s answer, read from the history the roles share.", { tag: "writer" });
+  f.event("model", "tool_calls · add_to_draft",
+    "The line it adds is policy’s answer, read in the conversation they share.", { tag: "writer" });
   add("tool", "result", 30);
   f.event("tool", '→ {"month": "July", "lines": 1}', "Only writer has add_to_draft. The report now holds one line.", { ...call("add_to_draft") });
-  f.event("session", "commit batch · active stays writer", "No transfer in this batch, so the state still names writer.", { line: 5 });
-  ask("No transfer this time: writer answers the user itself.");
+  f.event("session", "commit batch · active stays writer", "No handoff in this batch, so writer stays active.",
+    { line: 5 });
+  ask("No handoff this time: writer answers Ada itself.");
   add("model", "answer", 30);
-  f.event("model", "Added it to the July report.", "The answer comes from writer, the role the second question ended with.", {
+  f.event("model", "Added it to the July report.",
+    "Writer answers Ada. It is the active agent now, so a third message would go to it.", {
     tag: "writer",
     size: "+1 msg",
     seen: true,
@@ -131,16 +144,16 @@ function handoffsFilm({ batch = "one" } = {}) {
 }
 
 export const film = {
-  title: "One Conversation, Three Roles",
+  title: "One Conversation, Three Agents",
   source: "agent/ext/agents/handoffs.py",
   bars: [
-    { key: "request", label: "next request · prompt, role, history", capacity: 3600, unit: "token" },
-    { key: "role", label: "extension state · active role", capacity: 1, unit: "role" },
+    { key: "request", label: "next request · prompt and messages", capacity: 3600, unit: "token" },
+    { key: "turn", label: "Session · active agent", capacity: 1, unit: "agent" },
   ],
   controls: [
     {
       key: "batch",
-      label: "transfers in a reply",
+      label: "handoffs in a reply",
       options: [
         { value: "one", label: "one" },
         { value: "two", label: "two" },

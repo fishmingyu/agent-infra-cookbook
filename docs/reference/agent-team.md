@@ -89,8 +89,8 @@ mailbox turns its unacknowledged rows, oldest first, into notices:
 
 ```json
 {"role": "notice",
- "content": "[Team message] {\"from\": \"drafter\", \"text\": \"travel total includes the refund\"}",
- "team_mail": {"board": "<board.journal_id>", "mail": 4, "from": "drafter", "kind": "message"}}
+ "content": "[Team message] {\"from\": \"drafter\", \"text\": \"Receipt 42 is in both sections: ...\"}",
+ "team_mail": {"board": "<board.journal_id>", "mail": 2, "from": "drafter", "kind": "message"}}
 ```
 
 The sender in both places comes from the mail row, which the host wrote; the
@@ -145,7 +145,7 @@ shows one that only observes such an answer.
 When a teammate's run ends, unless the team is closed, the team mails the lead:
 
 ```text
-[Teammate idle] {"name": "checker", "status": "idle", "answer": "Totals check: 1050. ..."}
+[Teammate idle] {"name": "checker", "status": "idle", "answer": "The totals are right: 1,069.80 EUR. ..."}
 ```
 
 `status` is the teammate's status after the run: `stopped` when a shutdown was

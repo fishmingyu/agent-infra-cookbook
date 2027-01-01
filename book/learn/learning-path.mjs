@@ -93,7 +93,7 @@ export function searchFields(lesson, groups, sections = [], part = "") {
   const blocks = (lesson.resources ?? []).flatMap((block) => [block, ...(block.blocks ?? [])]);
   const study = studyFor(lesson.id);
   const headings = [...sections.flatMap((section) => [section.title, section.sub]), ...blocks.map((block) => block.title),
-    ...blocks.flatMap((block) => (block.routes ?? []).flatMap((route) => [route.name, route.harness])),
+    ...blocks.flatMap((block) => (block.routes ?? []).flatMap((route) => [route.name, route.known])),
     ...(lesson.concepts ?? []).map((concept) => concept.title), lesson.takeaway, ...(lesson.takeaways ?? [])];
   return [[lesson.title, lesson.short, lesson.english], [part], [lesson.summary, stage], headings,
     study ? studyTerms(study) : []]

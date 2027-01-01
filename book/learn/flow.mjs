@@ -2059,100 +2059,20 @@ const alwaysOnScene = (layout) => {
 };
 const alwaysOn = { ...alwaysOnScene(AWAKE_WIDE), layouts: { phone: alwaysOnScene(AWAKE_PHONE) } };
 
-// Agent coordination (agent/ext/agents/coordination.py), as examples/22_coordination.py runs it, drawn as Skills draws
-// its parts: a small overview, Lea and Bo side by side over the Board and the App over Bo, and two panels that magnify
-// the Board's tables (`mirrors`): its tasks, a row for each as Board.tasks gives it, and the report, as read_artifact
-// returns it, its revision and its content's lines. Lea and Bo claim a task each and draft from revision 0, each in a
-// folder of its own. Lea publishes against base revision 0, which is current: in one transaction the report goes to
-// revision 1 and her task completes. Bo publishes against base revision 0 too, and the Board refuses it; his draft and
-// his task, still running, stay. His run ends, the app starts a new one to merge, Bo reads revision 1 with
-// read_artifact and publishes against base revision 1: revision 2 keeps the introduction and adds the appendix, and
-// his task completes.
-// A cell the Board changes is a thing laid over its row, so only it fades as it changes, marked while it is new; a
-// line the report gains is marked as it arrives. Two more panels hold what the run writes and says: each worker's
-// report.md, in its own folder under drafts/, and what Bo is told, as his runs' messages have it: the Board's
-// refusal, the task the app starts his next run with, and the revision read_artifact returns.
+// Shared State (agent/ext/agents/coordination.py), as examples/22_coordination.py runs it: the travel clerk and the
+// meals clerk side by side over the one report that both write, in a plain file first and then on the Board, which
+// stands in the file's place. Three boxes hold the whole figure, with no overview beside them. A clerk's box has what
+// it read last and the line it adds, and the two together are what it writes back; the report's box has its lines, and
+// on the Board its revision. A write goes down from its clerk as a pill, which on the Board says the revision it was
+// made from, and it rests beside the report's own, so the two numbers the Board compares stand side by side. What a
+// clerk reads comes up to it, and so does a refusal, the result of its write, under its own line.
+// On a phone the boxes stand one under another, the report's between the two clerks, each 328 wide, and a write rests
+// on the side of the report its clerk stands on.
 // tests/book_multi_agent_examples.test.mjs runs the example and compares.
 export const COORDINATION_RUN = {
-  tasks: [["intro", "Draft the introduction", "lea"], ["appendix", "Draft the appendix", "bo"]],
-  lines: ["Introduction: July spending by category.", "Appendix: the July receipts."],
-  told: [
-    ["toldRefusal", "tool", '{"error": {"type": "ValueError", "message": "artifact conflict: read the newer revision '
-      + 'with read_artifact and merge it"}}'],
-    ["toldTask", "user", "Your publication was refused. Add your appendix to the newer report."],
-    ["toldLatest", "tool", '{"name": "report", "revision": 1, "content": "Introduction: July spending by category."}'],
-  ],
-};
-// Each draft is the section its worker writes, under the folder the Board gives the worker.
-const REPORT_DRAFTS = [["leaFile", "drafts/lea/report.md", COORDINATION_RUN.lines[0]],
-  ["boFile", "drafts/bo/report.md", COORDINATION_RUN.lines[1]]];
-const BOARD_COLUMNS = [["id", 110], ["description", 230], ["owner", 90], ["status", 150]];
-const REPORT_COLUMNS = [["field", 110], ["value", 470]];
-// A row of the Board's tasks: its id and description, its owner and status left to the cells laid over it.
-const taskRow = (columns, [id, does]) => `<div class="flow-line is-cells" style="${gridOf(columns)}"><span>${
-  escape(id)}</span><span>${escape(does)}</span><span></span><span></span></div>`;
-// A field of the report: its name, and its line, but for the revision, which is a cell laid over the row.
-const fieldRow = (columns, name, text = "") => `<div class="flow-line is-cells is-field" style="${gridOf(columns)}"><span>${
-  escape(name)}</span><span>${escape(text)}</span></div>`;
-// On a phone a task is a card, 60 tall and 8 apart: its id beside its description on a line of 32, then its owner and
-// its status on one line of 28, each name in a column of 56 and its cell beside it, the owner's 64 wide and the
-// status's the rest. The report's content has its name over its lines, which fold to the row (`foldSaid`); its second
-// line has a row of its own.
-const BOARD_CARD = { height: 60, gap: 8, call: 32, line: 28, name: 56, owner: 64, pad: 6 };
-const boardCard = ([id, does]) => `<div class="flow-line is-card"><b>${escape(id)}<span>${escape(does)}</span></b>${
-  ["owner", "status"].map((name) => `<span>${name}</span><span></span>`).join("")}</div>`;
-const phoneField = (name, text) => `<div class="flow-line is-block is-said"><span class="flow-source">${
-  escape(name)}</span>${saidLines(foldSaid(text, 0).map(escape))}</div>`;
-const phoneLine = (text) => `<div class="flow-line is-text"><span>${escape(text)}</span></div>`;
-const draftRow = (path, text) => `<div class="flow-line is-block is-said is-draft"><span class="flow-source">${
-  escape(path)}</span>${saidLines(foldSaid(text, 0).map(escape))}</div>`;
-// The overview, the same in both layouts: Lea and Bo side by side, each holding two rows under its name, its draft
-// and a call on its way out or a result coming in; the App over Bo, whose new run it starts; and the Board across
-// both under them. A call goes down from a worker into the Board along "call", a result up along "result". A wide
-// screen sets the panels at the overview's right; a phone stands them under it, 328 wide, and the overview's rows a
-// little closer, at the tops `at` gives, so the Board's two panels stand in the first screen.
-const coordinationBoxes = (x, w, at = { app: 20, workers: 100, board: 264 }) => ({ app: [x + w + 16, at.app, w, 44],
-  lea: [x, at.workers, w, 108], bo: [x + w + 16, at.workers, w, 108], board: [x, at.board, 2 * w + 16, 72] });
-const coordinationLanes = ({ app: [, ay, , ah], lea: [lx, ly, lw, lh], bo: [bx, , bw], board: [, by] }) => {
-  const [l, b, low, mid] = [lx + lw / 2, bx + bw / 2, ly + lh, (ly + lh + by) / 2];
-  return [
-    { id: "lea-call", x: l - 17, from: low, to: by, label: "call", labelAt: [l - 41, mid] },
-    { id: "lea-result", x: l + 17, from: by, to: low, label: "result", labelAt: [l + 47, mid] },
-    { id: "bo-call", x: b - 17, from: low, to: by, label: "call", labelAt: [b - 41, mid] },
-    { id: "bo-result", x: b + 17, from: by, to: low, label: "result", labelAt: [b + 47, mid] },
-    { id: "new-run", x: b, from: ay + ah, to: ly, label: "new run", labelAt: [b + 44, (ay + ah + ly) / 2] },
-  ];
-};
-// The phone's panels are as tall as their rows: two cards; and the revision, the content's first line folded under
-// its name, and its second line. A draft's path stands over its text, folded (`foldSaid`) on either layout, rows 8
-// apart; a message Bo is told, as `wrapText` breaks it, beside its role on a wide screen and under it on a phone.
-const BOARD_CARDS = 40 + 2 * BOARD_CARD.height + BOARD_CARD.gap + 12;
-const REPORT_PHONE_ROWS = [34, saidHeight(foldSaid(COORDINATION_RUN.lines[0], 0).length), 34];
-const REPORT_PHONE = 40 + REPORT_PHONE_ROWS.reduce((sum, height) => sum + height + 8, 0) - 8 + 12;
-const DRAFT_ROWS = REPORT_DRAFTS.map(([, , text]) => saidHeight(foldSaid(text, 0).length));
-const DRAFTS_HEIGHT = 40 + DRAFT_ROWS.reduce((sum, height) => sum + height + 8, 0) - 8 + 12;
-const wrapTold = (text, phone) => wrapText(text, phone ? 32 : 52);
-const toldHeights = (phone) => COORDINATION_RUN.told.map(([, , text]) =>
-  (phone ? saidHeight : (count) => (count > 1 ? 8 + 18 * count : 32))(wrapTold(text, phone).length));
-const toldHeight = (phone) => 40 + toldHeights(phone).reduce((sum, height) => sum + height + 6, 0) - 6 + 10;
-// The layouts are made where the figure is (`coordination`), after wrapText, which breaks the messages.
-const coordWide = () => ({ phone: false, size: [1040, 392 + toldHeight(false) + 20],
-  box: { ...coordinationBoxes(20, 164), tasks: [400, 20, 620, 172], doc: [400, 208, 620, 168],
-    drafts: [20, 392, 344, DRAFTS_HEIGHT], told: [400, 392, 620, toldHeight(false)] },
-  // The dashed guides from the Board to the two panels that magnify it.
-  guides: [{ d: "M364 264L400 20M364 336L400 376", plain: true }] });
-// On a phone the panels stand in the order the run first fills them: the Board's tasks right under the overview, so
-// the first frames show them with the claims; then the drafts, so the step that starts both shows each worker's
-// draft in the overview with its file in the panel (R11-UI); then the report, which the first frame names, so it
-// opens on the tasks and the revision together; and what Bo is told, empty until the refusal, last.
-const coordPhone = () => {
-  const tasks = 324, drafts = tasks + BOARD_CARDS + 16, doc = drafts + DRAFTS_HEIGHT + 16;
-  const told = doc + REPORT_PHONE + 16;
-  return { phone: true, size: [336, told + toldHeight(true)],
-    box: { ...coordinationBoxes(12, 148, { app: 12, workers: 84, board: 236 }), tasks: [4, tasks, 328, BOARD_CARDS],
-      doc: [4, doc, 328, REPORT_PHONE], told: [4, told, 328, toldHeight(true)],
-      drafts: [4, drafts, 328, DRAFTS_HEIGHT] },
-    guides: [] };
+  lines: { travel: "Travel: 3 receipts, 898.20 EUR", meals: "Meals: 4 receipts, 171.60 EUR" },
+  // The Board's error. The figure gives what follows its colon, what the clerk is to do.
+  refusal: "artifact conflict: read the newer revision with read_artifact and merge it",
 };
 // A row a frame adds, or a cell it changes, is marked new, and the mark clears in the next frame, as Skills clears
 // it, so both layouts mark the same rows in every frame. Frames are written with the marks they add; this fills in
@@ -2171,185 +2091,157 @@ const markOnce = (stages, held = []) => {
   }
   return stages;
 };
-const coordinationScene = (g) => {
-  const { box, phone } = g;
-  // The middle of a worker's rows, its draft and what goes out or comes in; and where a call rests in the Board,
-  // under the worker that sent it, between the lines it goes down and a result comes up.
-  const rowOf = ([x, y, w], n) => [x + w / 2, y + NAME_BAND + 19 + n * 34];
-  const [lea, bo] = [[rowOf(box.lea, 0), rowOf(box.lea, 1)], [rowOf(box.bo, 0), rowOf(box.bo, 1)]];
-  const inBoard = restIn(box.board)[1];
-  const intake = { lea: [lea[1][0], inBoard], bo: [bo[1][0], inBoard] };
-  // The panels' rows: the tasks, a table on a wide screen and cards on a phone, and the report's fields.
-  let tasks, doc;
+const coordinationScene = (layout) => {
+  const phone = layout === "phone", { lines, refusal } = COORDINATION_RUN;
+  const refused = `\u2026${refusal.split(":")[1]}`;
+  // A clerk's row, its name over its lines on either layout, a tag at its right; and a line of the report.
+  const held = (name, text, tag = "") => phoneEntry(name, text, { tag, kind: "is-held" });
+  const written = (text, kind = "") => `<div class="flow-line is-text${kind}"><span>${escape(text)}</span></div>`;
+  const [one, two] = [saidHeight(1), saidHeight(foldSaid(refused, 0).length)];
+  // The boxes: a clerk's, with room under its rows for the refusal and for its writes to set off; and the report's.
+  // `start` is where a clerk's write sets off, `rest` where it stands beside the report.
+  const room = { travel: phone ? 34 : two, meals: two };
+  const tall = (clerk) => 40 + 2 * (one + 8) + room[clerk] + 10;
+  const gap = phone ? 56 : 76, REPORT = 40 + 3 * 34 + 2 * 2 + 12;
+  let box, write, read, start, rest;
   if (phone) {
-    // A row is 312 wide, centered in its panel: a card's cells start past its padding and the names' column.
-    const [tx, ty, tw] = box.tasks, width = tw - 16, x = tx + tw / 2;
-    const cardAt = (n) => ty + 40 + BOARD_CARD.height / 2 + n * (BOARD_CARD.height + BOARD_CARD.gap);
-    const { pad, name, owner } = BOARD_CARD, left = tx + 8 + pad, status = width - 2 * pad - 2 * name - owner;
-    const widths = { owner, status };
-    const xs = { owner: left + name + owner / 2, status: left + 2 * name + owner + status / 2 };
-    const lineAt = (n) => cardAt(n) - BOARD_CARD.height / 2 + 2 + BOARD_CARD.call + BOARD_CARD.line / 2;
-    tasks = { head: null, row: boardCard, rowAt: (n) => [x, cardAt(n)],
-      cell: (column, text, tone) => tableCell({ width: widths[column] }, text, tone),
-      cellAt: (column, n) => [xs[column], lineAt(n)] };
-    // The revision's row holds its name in a column 100 wide, past the row's 10 of padding, and its cell in the rest.
-    const [dx, , dw] = box.doc, middle = dx + dw / 2, at = phoneRows(box.doc, REPORT_PHONE_ROWS);
-    doc = { revision: fieldRow([["field", 100], ["value", 192]], "revision"), revisionAt: [middle, at[0]],
-      cell: (text) => tableCell({ width: 192 }, text), cellAt: [dx + 8 + 10 + 100 + 96, at[0]],
-      line: (n) => (n ? phoneLine(COORDINATION_RUN.lines[1]) : phoneField("content", COORDINATION_RUN.lines[0])),
-      lineAt: (n) => [middle, at[n + 1]] };
+    const pillRoom = 36, report = 12 + tall("travel") + gap, meals = report + REPORT + 2 * pillRoom + gap;
+    box = { travel: [4, 12, 328, tall("travel")], report: [4, report, 328, REPORT + 2 * pillRoom],
+      meals: [4, meals, 328, tall("meals")] };
+    [write, read] = [{ travel: 236, meals: 236 }, { travel: 70, meals: 70 }];
+    start = { travel: [236, report - gap - 22], meals: [236, meals + 14] };
+    rest = { travel: [236, report + 28 + 23], meals: [236, meals - gap - 23] };
   } else {
-    tasks = { ...tableIn(BOARD_COLUMNS, box.tasks[1]), row: (task) => taskRow(BOARD_COLUMNS, task) };
-    // The report's fields have no row of names: the revision stands where a table's first row would.
-    const fields = tableIn(REPORT_COLUMNS, box.doc[1] - 33);
-    doc = { revision: fieldRow(REPORT_COLUMNS, "revision"), revisionAt: fields.rowAt(0),
-      cell: (text) => fields.cell("value", text), cellAt: fields.cellAt("value", 0),
-      line: (n) => fieldRow(REPORT_COLUMNS, n ? "" : "content", COORDINATION_RUN.lines[n]),
-      lineAt: (n) => fields.rowAt(n + 1) };
+    const report = 20 + tall("meals") + gap;
+    box = { travel: [20, 20, 493, tall("meals")], report: [20, report, 1000, REPORT],
+      meals: [527, 20, 493, tall("meals")] };
+    [write, read] = [{ travel: 151, meals: 889 }, { travel: 262, meals: 778 }];
+    start = { travel: [151, report - gap - 30], meals: [889, report - gap - 30] };
+    rest = { travel: [151, report + 40 + 17], meals: [889, report + 40 + 17] };
   }
-  const [intro, appendix] = COORDINATION_RUN.tasks;
-  // The drafts' rows and the messages Bo is told, each in its panel's middle.
-  const [fx, , fw] = box.drafts, [mx, my, mw] = box.told;
-  const drafted = phoneRows(box.drafts, DRAFT_ROWS).map((y) => [fx + fw / 2, y]);
-  const told = stackRows(mx + mw / 2, my, toldHeights(phone));
-  // A panel with no rows yet says so where its first row will stand.
-  const emptyIn = ([x, y, w]) => [x + w / 2, y + 57];
-  const cellsOf = (key, n) => ({ [`${key}Owner`]: tasks.cellAt("owner", n), [`${key}Pending`]: tasks.cellAt("status", n),
-    [`${key}Running`]: tasks.cellAt("status", n), [`${key}Done`]: tasks.cellAt("status", n) });
-  const places = { ...cellsOf("intro", 0), ...cellsOf("appendix", 1), rev0: doc.cellAt, rev1: doc.cellAt,
-    rev2: doc.cellAt, line1: doc.lineAt(0), line2: doc.lineAt(1), leaDraft: lea[0], boDraft: bo[0],
-    leaClaim: lea[1], boClaim: bo[1], leaPublish: lea[1], boPublish: bo[1], refused: intake.bo, readCall: bo[1],
-    latest: intake.bo, boMerge: bo[1], ...Object.fromEntries(REPORT_DRAFTS.map(([key], n) => [key, drafted[n]])),
-    ...Object.fromEntries(COORDINATION_RUN.told.map(([key], n) => [key, told[n]])) };
-  const marked = (keys) => Object.fromEntries(keys.map((key) => [key, { show: true, is: "is-new" }]));
+  const middle = ([x, , w]) => x + w / 2;
+  const rowsOf = (clerk) => pileRows(middle(box[clerk]), box[clerk][1] + 40,
+    [["read", one], ["own", one], ["refused", two]]).places;
+  const [travel, meals] = [rowsOf("travel"), rowsOf("meals")];
+  const report = pileRows(middle(box.report), box.report[1] + 40 + (phone ? 36 : 0), [["name", 34], ["first", 34],
+    ["second", 34]], 2).places;
+  // The revision at the right end of the report's name, in a pill 102 wide.
+  const revision = [report.name[0] + (phone ? 312 : 473) / 2 - 10 - 51, report.name[1]];
+  const places = { travelRead0: travel.read, mealsRead0: meals.read, travelRead1: travel.read, mealsRead1: meals.read,
+    mealsRead2: meals.read, refusal: meals.refused, rev0: revision, rev1: revision, rev2: revision,
+    line1: report.first, line2: report.second, lost: report.first,
+    travelWrites: start.travel, mealsWrites: start.meals, travelFrom0: start.travel, mealsFrom0: start.meals,
+    mealsFrom1: start.meals };
+  // The lines of a clerk, each from the box it leaves to the box it reaches, its name clear of a pill on its way.
+  const lanes = ["travel", "meals"].flatMap((clerk) => {
+    const over = box[clerk][1] < box.report[1];
+    const near = over ? box[clerk][1] + box[clerk][3] : box[clerk][1];
+    const far = over ? box.report[1] : box.report[1] + box.report[3];
+    const y = (near + far) / 2 + 4, side = !phone && clerk === "meals" ? -1 : 1;
+    const up = (id, label, wide) => ({ id: `${clerk}-${id}`, x: read[clerk], from: far, to: near, label,
+      labelAt: [read[clerk] + side * wide, y] });
+    return [{ id: `${clerk}-write`, x: write[clerk], from: near, to: far, label: "write",
+      labelAt: [write[clerk] - side * 98, y] }, up("read", "read", 24),
+      ...clerk === "meals" ? [up("refused", "refused", 32)] : []];
+  });
+  const sent = (clerk, is = "") => ({ at: rest[clerk], show: true, is });
   return {
-    title: "Bo’s Appendix Meets a Newer Report",
+    title: "Two Lines, One Report",
     timeline: true,
     detail: true,
-    frameMs: 2200,
-    size: g.size,
-    mirrors: { detailTasks: "board", detailReport: "board" },
+    frameMs: 2300,
+    // On the Board's first frame no clerk has read it yet: each read stands as an outline until it lands.
+    coming: ["travelRead1", "mealsRead1"],
+    size: [phone ? 336 : 1040, Math.max(...Object.values(box).map(([, y, , h]) => y + h))],
     parts: [
-      { id: "app", label: "App", box: box.app, kind: "node", family: "yours" },
-      { id: "lea", label: "Lea", box: box.lea, top: true, as: "multi" },
-      { id: "bo", label: "Bo", box: box.bo, top: true, as: "multi" },
-      { id: "board", label: "Board", box: box.board, top: true, family: "data" },
-      { id: "detailTasks", label: "Tasks on the Board", box: box.tasks, kind: "record" },
-      { id: "detailReport", label: "Report on the Board", box: box.doc, kind: "record" },
-      { id: "detailDrafts", label: "Drafts", box: box.drafts, kind: "record" },
-      { id: "detailTold", label: "What Bo is told", box: box.told, kind: "record", as: "context" },
+      { id: "travel", label: "Travel Clerk", box: box.travel, kind: "record", as: "multi" },
+      { id: "file", label: "Plain File", box: box.report, kind: "record", family: "data" },
+      { id: "board", label: "Board", box: box.report, kind: "record", family: "data" },
+      { id: "meals", label: "Meals Clerk", box: box.meals, kind: "record", as: "multi" },
     ],
     focus: [],
     gates: [],
-    lanes: [...coordinationLanes(box), ...g.guides],
+    lanes,
     things: {
-      ...tasks.head && { head: tasks.head },
-      intro: tasks.row(intro),
-      appendix: tasks.row(appendix),
-      introOwner: tasks.cell("owner", intro[2]),
-      introPending: tasks.cell("status", "pending"),
-      introRunning: tasks.cell("status", "running"),
-      introDone: tasks.cell("status", "completed", "ok"),
-      appendixOwner: tasks.cell("owner", appendix[2]),
-      appendixPending: tasks.cell("status", "pending"),
-      appendixRunning: tasks.cell("status", "running"),
-      appendixDone: tasks.cell("status", "completed", "ok"),
-      revision: doc.revision,
-      rev0: doc.cell("0"),
-      rev1: doc.cell("1"),
-      rev2: doc.cell("2"),
-      noContent: EMPTY("No content yet"),
-      noDrafts: `<div class="flow-line is-empty is-draft">No drafts yet</div>`,
-      noTold: EMPTY("No messages yet"),
-      line1: doc.line(0),
-      line2: doc.line(1),
-      // What the workers hold and send: each draft, report.md in a folder of its own, and the calls between them and
-      // the Board, each named by what it carries, and what comes back.
-      leaDraft: `<span class="flow-pill is-file">report.md</span>`,
-      boDraft: `<span class="flow-pill is-file">report.md</span>`,
-      leaClaim: callPill("claim_task", "intro"),
-      boClaim: callPill("claim_task", "appendix"),
-      leaPublish: callPill("publish_task", "base 0"),
-      boPublish: callPill("publish_task", "base 0"),
-      // The refusal is red as it comes, and marks nothing: the row it adds to what Bo is told is what the frame marks.
-      refused: `<span class="flow-pill is-result is-refused">refused</span>`,
-      readCall: callPill("read_artifact", "report"),
-      latest: `<span class="flow-pill is-result">revision 1</span>`,
-      boMerge: callPill("publish_task", "base 1"),
-      ...Object.fromEntries(REPORT_DRAFTS.map(([key, path, text]) => [key, draftRow(path, text)])),
-      ...Object.fromEntries(COORDINATION_RUN.told.map(([key, role, text]) =>
-        [key, textRow(role, wrapTold(text, phone), { over: phone, kind: "is-told" })])),
+      travelRead0: held("What it read", "empty"),
+      mealsRead0: held("What it read", "empty"),
+      travelRead1: held("What it read", "empty", "revision 0"),
+      mealsRead1: held("What it read", "empty", "revision 0"),
+      mealsRead2: held("What it read", lines.travel, "revision 1"),
+      travelLine: held("Its line", lines.travel),
+      mealsLine: held("Its line", lines.meals),
+      refusal: held("The result of its write", refused, "refused"),
+      report: written("July\u2019s report", " is-name"),
+      empty: written("empty"),
+      line1: written(lines.travel),
+      line2: written(lines.meals),
+      // The line the second write left out, struck through where it stood.
+      lost: written(lines.travel, " is-struck"),
+      rev0: pill("revision 0", "is-there"),
+      rev1: pill("revision 1", "is-there"),
+      rev2: pill("revision 2", "is-there"),
+      travelWrites: callPill("write_report", "write_report"),
+      mealsWrites: callPill("write_report", "write_report"),
+      travelFrom0: callPill("publish_task", "from revision 0"),
+      mealsFrom0: callPill("publish_task", `${MARK.stop}from revision 0`),
+      mealsFrom1: callPill("publish_task", "from revision 1"),
     },
     stages: markOnce([
       {
-        name: "Claim",
+        name: "The last write wins",
+        hide: ["board"],
         frames: [
-          // What the sentence names, so a phone, which stands the drafts' panel between them, opens on both.
-          { caption: "Two tasks wait on the Board, and the report is at revision 0.",
-            active: ["board", "detailTasks", "detailReport"], about: ["intro", "appendix", "rev0"],
-            ...startHidden(places),
-            ...tasks.head && { head: { at: tasks.headAt, show: true } },
-            intro: { at: tasks.rowAt(0), show: true }, appendix: { at: tasks.rowAt(1), show: true },
-            introPending: { at: places.introPending, show: true },
-            appendixPending: { at: places.appendixPending, show: true },
-            revision: { at: doc.revisionAt, show: true }, rev0: { at: places.rev0, show: true },
-            noContent: { at: doc.lineAt(0), show: true }, noDrafts: { at: emptyIn(box.drafts), show: true },
-            noTold: { at: emptyIn(box.told), show: true } },
-          { caption: "Lea claims intro: the Board records her as its owner, and intro runs.",
-            active: ["lea", "lea-call", "board", "detailTasks"], leaClaim: { at: intake.lea, show: true },
-            introPending: { show: false }, ...marked(["introOwner", "introRunning"]) },
-          { caption: "Bo claims appendix the same way.", active: ["bo", "bo-call", "board", "detailTasks"],
-            leaClaim: { show: false }, boClaim: { at: intake.bo, show: true }, appendixPending: { show: false },
-            ...marked(["appendixOwner", "appendixRunning"]) },
-          { caption: "Each drafts a section in a folder of its own, from revision 0.",
-            active: ["lea", "bo", "detailDrafts"], about: ["rev0"], boClaim: { show: false }, noDrafts: { show: false },
-            leaDraft: { show: true }, boDraft: { show: true }, ...marked(["leaFile", "boFile"]) },
+          { caption: "Both clerks read July\u2019s report, and it is empty.", ...startHidden(places),
+            travelRead0: { at: travel.read, ...showing() }, mealsRead0: { at: meals.read, ...showing() },
+            travelLine: { at: travel.own, ...showing("") }, mealsLine: { at: meals.own, ...showing("") },
+            report: { at: report.name, ...showing("") }, empty: { at: report.first, ...showing("") },
+            active: ["file", "travel-read", "meals-read", "travel", "meals"] },
+          { caption: "The travel clerk writes the report back with its line added.", empty: gone, line1: showing(),
+            travelWrites: sent("travel", "is-landed"), active: ["travelLine", "travel", "travel-write", "file"] },
+          { caption: "The meals clerk does the same, starting from the empty report it read.", travelWrites: gone,
+            mealsWrites: sent("meals"), active: ["mealsRead0", "mealsLine", "meals", "meals-write", "file"] },
+          { caption: "That replaces the file: the travel line is gone, and no one is told.", tag: "problem",
+            mealsWrites: { is: "is-landed" }, line1: gone, lost: showing("is-stopped"), line2: showing(),
+            active: ["file"] },
         ],
       },
       {
-        name: "Publish",
-        frames: [
-          { caption: "Lea publishes intro, made from base revision 0.", active: ["lea", "lea-call", "board"],
-            leaPublish: { at: intake.lea, show: true } },
-          { caption: "The report is still at revision 0, so the Board accepts it.", active: ["board"],
-            gate: "board", about: ["rev0"], leaPublish: { is: "is-landed" } },
-          { caption: "In one write the report goes to revision 1, and intro completes.",
-            active: ["board", "detailReport", "detailTasks"], leaPublish: { show: false }, rev0: { show: false },
-            noContent: { show: false }, introRunning: { show: false }, ...marked(["rev1", "line1", "introDone"]) },
-        ],
-      },
-      {
-        name: "A stale draft",
-        tag: "problem",
-        frames: [
-          { caption: "Bo publishes appendix, also made from base revision 0.", active: ["bo", "bo-call", "board"],
-            boPublish: { at: intake.bo, show: true } },
-          { caption: "The report is at revision 1 now, so the Board refuses it.", active: ["board"],
-            gate: "board", about: ["rev1"], boPublish: { is: "is-stopped" } },
-          { caption: "The refusal tells Bo to merge; his draft and running task stay.",
-            active: ["board", "bo-result", "bo", "detailTold"], about: ["boDraft", "appendixRunning"],
-            boPublish: { show: false }, refused: { at: bo[1], show: true }, noTold: { show: false },
-            ...marked(["toldRefusal"]) },
-        ],
-      },
-      {
-        name: "Start again",
+        name: "Number the versions",
         tag: "fix",
+        hide: ["file"],
         frames: [
-          // A reply with no tool call ends a run: Bo's model answers after the refusal, and the app starts a new run,
-          // whose task asks Bo to add the appendix to the newer report (examples/22_coordination.py).
-          { caption: "Bo’s run ends there, so the app starts a new run for him to merge.",
-            active: ["app", "new-run", "bo", "detailTold"], refused: { show: false }, ...marked(["toldTask"]) },
-          { caption: "Bo calls `read_artifact`, the Board’s tool that reads the report.",
-            active: ["bo", "bo-call", "board"], readCall: { at: intake.bo, show: true } },
-          { caption: "The Board returns revision 1, which holds Lea’s introduction.",
-            active: ["board", "bo-result", "bo", "detailReport", "detailTold"], about: ["rev1", "line1"],
-            readCall: { show: false }, latest: { at: bo[1], show: true }, ...marked(["toldLatest"]) },
-          { caption: "Bo adds his appendix and publishes against base revision 1.",
-            active: ["bo", "bo-call", "board"], latest: { show: false }, boMerge: { at: intake.bo, show: true } },
-          { caption: "Revision 2 keeps the introduction and adds the appendix.",
-            active: ["board", "detailReport", "detailTasks"], boMerge: { show: false }, rev1: { show: false },
-            appendixRunning: { show: false }, ...marked(["rev2", "line2", "appendixDone"]) },
+          { caption: "Start again, with the report on the Board, a store that checks writes.",
+            ...alike(["mealsWrites", "lost", "line2", "travelRead0", "mealsRead0"], gone), empty: showing(""),
+            active: ["board", "report"] },
+          { caption: "Both clerks read it, and the number of its version, its revision: 0.", rev0: showing(),
+            travelRead1: showing(), mealsRead1: showing(),
+            active: ["board", "travel-read", "meals-read", "travel", "meals"] },
+          { caption: "The travel clerk writes its line, and says which revision it read: 0.",
+            travelFrom0: sent("travel"), active: ["travelRead1", "travel", "travel-write", "board"] },
+          { caption: "The report is still at revision 0, so the Board accepts the write.",
+            travelFrom0: { is: "is-landed" }, active: ["board", "rev0"] },
+          { caption: "Now the report holds the travel line, and it is at revision 1.", travelFrom0: gone, rev0: gone,
+            empty: gone, rev1: showing(), line1: showing(), active: ["board"] },
+          { caption: "The meals clerk writes its line, and says it read revision 0 too.", mealsFrom0: sent("meals"),
+            active: ["mealsRead1", "meals", "meals-write", "board"] },
+          { caption: "The report is at revision 1 now, so the Board refuses the write.",
+            mealsFrom0: { is: "is-stopped" }, active: ["board", "rev1"] },
+        ],
+      },
+      {
+        name: "Read, add, write again",
+        tag: "fix",
+        hide: ["file"],
+        frames: [
+          { caption: "The refusal is the call\u2019s result, and it says to read the report again.", mealsFrom0: gone,
+            refusal: showing("is-stopped"), active: ["board", "meals-refused", "meals"] },
+          { caption: "The clerk reads revision 1 and puts its own line under the travel line.", refusal: gone,
+            mealsRead1: gone, mealsRead2: showing(), active: ["board", "meals-read", "meals", "mealsLine"] },
+          { caption: "The clerk writes both lines from revision 1, so the Board accepts them.",
+            mealsFrom1: sent("meals", "is-landed"),
+            active: ["mealsRead2", "mealsLine", "meals", "meals-write", "board", "rev1"] },
+          { caption: "Revision 2 holds both: travel 898.20\u00a0EUR, meals 171.60\u00a0EUR.",
+            mealsFrom1: gone, rev1: gone, rev2: showing(), line1: showing(), line2: showing(), active: ["board"] },
         ],
       },
     ]),
@@ -3513,38 +3405,34 @@ const retriesScene = (layout) => {
 };
 const retries = { ...retriesScene(RETRY_WIDE), layouts: { phone: retriesScene(RETRY_PHONE) } };
 
-// Remote agents (agent/ext/agents/a2a.py, as examples/75_a2a.py runs it). The parent's Subagents runs a RemoteAgent
-// as a child: it reads the policy agent's card, sends the task as SendMessage, and hands the parent the task's answer.
-// On the other side A2AServer runs the policy agent on the Session of the message's context, its tool call and the
-// policy text kept there. Then the same client streams a second question, whose responses arrive one by one. The
-// overview is the parent over the Remote Agent, and beside them the policy agent's server, holding the A2A Server
-// over the Session; one panel is what crosses the wire between Remote Agent and A2A Server, each message by its method
-// or its kind, as the example prints it, and one is the Session's messages. A row of the wire arrives as the line into
-// the Remote Agent lands, and a row of the Session as the line into the Session does (`mirrors`). Offline the scripted
-// model answers before the server takes the task's snapshot, so the reply to SendMessage already holds the task
-// COMPLETED and RemoteAgent sends no GetTask; the figure plays the run as it goes. tests/book_remote_agents.test.mjs
-// runs the example and compares.
+// Remote agents (agent/ext/agents/a2a.py, as examples/75_a2a.py runs it). The parent's Subagents runs a RemoteAgent,
+// the A2A client, as a child: it reads the policy agent's card, sends the question as SendMessage, whose answer is the
+// task the server made of it, still at work, and asks for that task with GetTask until it is done. In its own process
+// A2AServer runs the policy agent on a Session of its own, its tool call and the expense rules kept there. The
+// overview is the parent over the A2A client; beside them the policy agent, the A2A server over the Session; one panel
+// is what crosses the wire between the two, each message by its method or its kind, as the example prints it, and two
+// are what either side keeps, the parent's Context and the policy agent's Session. A row of the wire arrives as the
+// line into the client lands, and a row of the Session as the line into the Session does (`mirrors`). The example's
+// tool takes 30 ms and the client waits 50 before it asks again, so one GetTask finds the task done. The second
+// question, which the example streams, stands under Go deeper (lead-ins.mjs).
+// tests/book_multi_agent_examples.test.mjs runs the example and compares.
 export const A2A_WIRE = {
   get: { lines: ["GET /.well-known/agent-card.json"] },
-  card: { lines: ["Agent card: policy - Answers questions about the travel expense policy.",
-    "Interface: JSONRPC 1.0 /a2a", "Skills: travel-policy"] },
-  send: { lines: ["SendMessage", "ROLE_USER: Is the hotel minibar reimbursable?", "returnImmediately: true"] },
+  card: { lines: ["Agent card: policy - Answers questions about the expense rules.",
+    "Interface: JSONRPC 1.0 /a2a"] },
+  send: { lines: ["SendMessage: Is the hotel minibar reimbursable?"] },
+  made: { lines: ["task TASK_STATE_WORKING"] },
+  poll: { lines: ["GetTask"] },
   task: { lines: [["task TASK_STATE_COMPLETED", "ok"],
-    "artifact answer: No. The hotel minibar is not reimbursable under the travel policy."] },
-  stream: { lines: ["SendStreamingMessage", "ROLE_USER: Is a taxi to the airport reimbursable?"] },
-  submitted: { lines: ["task TASK_STATE_SUBMITTED"] },
-  working: { lines: ["statusUpdate TASK_STATE_WORKING"] },
-  calling: { lines: ["statusUpdate TASK_STATE_WORKING (Calling read_policy)"] },
-  artifact: { lines: ["artifactUpdate Yes. Taxis to and from the airport are reimbursable."] },
-  completed: { lines: [["statusUpdate TASK_STATE_COMPLETED", "ok"]] },
+    "answer: No. The hotel minibar is not reimbursable under the expense rules."] },
 };
-export const A2A_ANSWER = "No: the travel policy excludes the minibar.";
+export const A2A_ANSWER = "No: the expense rules exclude the minibar.";
 export const A2A_POLICY = "Taxis to and from the airport are reimbursable. The hotel minibar is not. Meals: up to 60 EUR a day.";
 export const A2A_SESSION = {
   asked: { role: "user", lines: ["Is the hotel minibar reimbursable?"] },
   called: { role: "assistant", lines: ["Tool call: read_policy()"] },
   policy: { role: "tool", lines: [A2A_POLICY] },
-  answered: { role: "assistant", lines: ["No. The hotel minibar is not reimbursable under the travel policy."] },
+  answered: { role: "assistant", lines: ["No. The hotel minibar is not reimbursable under the expense rules."] },
 };
 // The rows of the parent's Context, as examples/75_a2a.py's run keeps them: Ada's question, the model's call of
 // spawn_agent, its task cut after four words as Subagents cuts it, since the wire shows it whole, spawn_agent's
@@ -3556,82 +3444,71 @@ export const A2A_PARENT = {
   waits: { role: "assistant", lines: ["Tool call: wait_agent(agent-1, timeout=10)"] },
 };
 export const A2A_TOLD = { role: "tool", lines: ['{"id": "agent-1", "agent": "policy", "status": "completed", '
-  + '"answer": "No. The hotel minibar is not reimbursable under the travel policy."}'] };
-// The policy agent's Session for the second question's context, new, as the server keeps it once the stream ends.
-export const A2A_STREAM_SESSION = {
-  asked2: { role: "user", lines: ["Is a taxi to the airport reimbursable?"] },
-  called2: { role: "assistant", lines: ["Tool call: read_policy()"] },
-  policy2: { role: "tool", lines: [A2A_POLICY] },
-  answered2: { role: "assistant", lines: ["Yes. Taxis to and from the airport are reimbursable."] },
-};
-const A2A_FOUND = ["get", "card"], A2A_ASKED = ["send", "task"];
-const A2A_STREAMED = ["stream", "submitted", "working", "calling", "artifact", "completed"];
-const A2A_KEPT = ["asked", "called", "policy", "answered"], A2A_KEPT2 = Object.keys(A2A_STREAM_SESSION);
-const A2A_TOLD_ROWS = [...Object.keys(A2A_PARENT), "told"];
-// The rows of the parent's Context, each line wrapped at `chars` characters, under its start.
-const parentRows = (chars) => Object.fromEntries(Object.entries({ ...A2A_PARENT, told: A2A_TOLD })
-  .map(([key, row]) => [key, { ...row, lines: row.lines.flatMap((line) => wrapAt(chars, line, 0)) }]));
-const toldPanel = (chars, keys = A2A_TOLD_ROWS) => 40 + keys.map((key) => parentRows(chars)[key])
-  .reduce((sum, row) => sum + wireHeight(row.lines.length) + 8, -8) + 12;
+  + '"answer": "No. The hotel minibar is not reimbursable under the expense rules."}'] };
+const A2A_BEFORE = Object.keys(A2A_PARENT), A2A_TOLD_ROWS = { ...A2A_PARENT, told: A2A_TOLD };
+// How tall a panel stands that holds these rows, each line wrapped at `chars` characters, `indent` more for a line
+// that goes on.
+const a2aPanel = (rows, chars, indent = 0) => 52 - 8 + Object.values(rows).reduce((sum, { lines }) =>
+  sum + 8 + wireHeight(lines.flatMap((line) => wrapAt(chars, line, indent)).length), 0);
 // Its layouts. A line of the wire holds 74 characters of 7.8px in a wide row of 600, and 34 in a phone's of 292; a
-// message of the Session, beside its 76px role, 63 and 23, and so one of the parent's Context, 27 in a wide row of
-// 320, so the panel stands clear of the dashed guide beside it. The parent's answer stands right of the parent, in
-// two lines (`said`: its middle and its width). Wide, the parent's Context stands under the overview; on a phone it
-// stands first under the overview, then the wire, then the policy agent's Session, close enough that the stream's
-// first response shows with the new context's first row. A phone draws no dashed guides, and stands wait_agent's
-// result, the last row of the parent's Context, in a place of its own where the four before it stood (`later`,
-// `shares`), so the panel is only as tall as the rows a step shows.
-const A2A_TOLD_WIDE = toldPanel(27);
-const A2A_TOLD_PHONE = Math.max(toldPanel(23, A2A_TOLD_ROWS.slice(0, -1)), toldPanel(23, ["told"]));
-const A2A_WIDE = { size: [1040, Math.max(578, 344 + A2A_TOLD_WIDE + 20)], parent: [20, 20, 140, 44],
-  remote: [20, 140, 140, 44], far: [210, 108, 160, 220], server: [220, 140, 140, 44], session: [220, 252, 140, 64],
-  wire: [400, 20, 620, 302], kept: [400, 338, 620, 240], told: [20, 344, 340, A2A_TOLD_WIDE], said: [270, 42, 196],
-  guides: true, chars: [74, 63, 27] };
-const A2A_PHONE = { size: [336, 284 + A2A_TOLD_PHONE + 16 + 374 + 16 + 366], parent: [12, 16, 140, 44],
-  remote: [12, 104, 140, 44], far: [200, 72, 132, 196], server: [208, 104, 116, 44], session: [208, 188, 116, 64],
-  told: [12, 284, 312, A2A_TOLD_PHONE], wire: [12, 300 + A2A_TOLD_PHONE, 312, 374],
-  kept: [12, 690 + A2A_TOLD_PHONE, 312, 366],
-  said: [246, 38, 152], guides: false, later: true, chars: [34, 23, 23] };
+// message, beside its 76px role, 46 in a wide row of 472 and 23 on a phone. The parent's answer stands right of the
+// parent, in two lines (`said`: its middle and its width). Wide, the two sides' panels stand side by side under the
+// overview, each under its own side; on a phone the parent's Context stands first under the overview, then the wire,
+// then the policy agent's Session. A phone draws no dashed guides, and stands wait_agent's result, the last row of the
+// parent's Context, in a place of its own where the four before it stood (`later`, `shares`), so the panel is only as
+// tall as the rows a step shows.
+const A2A_KEPT_WIDE = Math.max(a2aPanel(A2A_TOLD_ROWS, 46), a2aPanel(A2A_SESSION, 46));
+const A2A_WIDE = { size: [1040, 356 + A2A_KEPT_WIDE], parent: [20, 20, 132, 44], remote: [20, 156, 132, 44],
+  far: [210, 124, 160, 216], server: [220, 156, 140, 44], session: [220, 264, 140, 64],
+  wire: [400, 20, 620, a2aPanel(A2A_WIRE, 74, 2)], told: [20, 356, 492, A2A_KEPT_WIDE],
+  kept: [528, 356, 492, A2A_KEPT_WIDE], said: [270, 42, 196], guides: true, chars: [74, 46] };
+const A2A_TOLD_PHONE = Math.max(a2aPanel(A2A_PARENT, 23), a2aPanel({ told: A2A_TOLD }, 23));
+const A2A_WIRE_PHONE = a2aPanel(A2A_WIRE, 34, 2), A2A_KEPT_PHONE = a2aPanel(A2A_SESSION, 23);
+const A2A_PHONE = { size: [336, 316 + A2A_TOLD_PHONE + A2A_WIRE_PHONE + A2A_KEPT_PHONE], parent: [12, 16, 128, 44],
+  remote: [12, 104, 128, 44], far: [200, 72, 132, 196], server: [208, 104, 116, 44], session: [208, 188, 116, 64],
+  told: [12, 284, 312, A2A_TOLD_PHONE], wire: [12, 300 + A2A_TOLD_PHONE, 312, A2A_WIRE_PHONE],
+  kept: [12, 316 + A2A_TOLD_PHONE + A2A_WIRE_PHONE, 312, A2A_KEPT_PHONE],
+  said: [246, 38, 152], guides: false, later: true, chars: [34, 23] };
 const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, told, said: [ax, ay, aw], guides, later,
-  chars: [wireChars, keptChars, toldChars] }) => {
-  const onWire = wirePanel(A2A_WIRE, { chars: wireChars }, wire[0] + wire[2] / 2, wire[1]);
-  const inSession = wirePanel(A2A_SESSION, { chars: keptChars, indent: 0 }, kept[0] + kept[2] / 2, kept[1]);
-  // The second question's context has a Session of its own: its rows stand where the first context's stood.
-  const inNewSession = wirePanel(A2A_STREAM_SESSION, { chars: keptChars, indent: 0 }, kept[0] + kept[2] / 2, kept[1]);
-  const inTold = wirePanel(parentRows(toldChars), {}, told[0] + told[2] / 2, told[1]);
-  const asked = A2A_TOLD_ROWS.slice(0, -1);
-  const toldAt = later ? { ...inTold.at(asked), ...inTold.at(["told"]) } : inTold.at(A2A_TOLD_ROWS);
-  // A panel with no rows yet says so, in its first row's place: the parent's Context until the parent spawns, the
-  // policy agent's Session until the server saves the question.
-  const place = { ...onWire.at(A2A_FOUND), ...onWire.at(A2A_ASKED), ...onWire.at(A2A_STREAMED), ...inSession.at(A2A_KEPT),
-    ...inNewSession.at(A2A_KEPT2), ...toldAt, said: [ax, ay], noTold: [told[0] + told[2] / 2, told[1] + 56],
-    noKept: [kept[0] + kept[2] / 2, kept[1] + 56] };
-  const [px, py, pw, ph] = parent, [rx, ry, rw, rh] = remote, [sx, sy, sw, sh] = server, [kx, ky, kw, kh] = session;
+  chars: [wireChars, saidChars] }) => {
+  const rowsOf = (rows, [x, y, w], options) => wirePanel(rows, options, x + w / 2, y);
+  const onWire = rowsOf(A2A_WIRE, wire, { chars: wireChars });
+  const inSession = rowsOf(A2A_SESSION, kept, { chars: saidChars, indent: 0 });
+  const inTold = rowsOf(A2A_TOLD_ROWS, told, { chars: saidChars, indent: 0 });
+  // A panel with no rows yet says so, in its first row's place: the parent's Context until Ada asks, the policy
+  // agent's Session until the server saves the question.
+  const place = { ...onWire.at(Object.keys(A2A_WIRE)), ...inSession.at(Object.keys(A2A_SESSION)),
+    ...later ? { ...inTold.at(A2A_BEFORE), ...inTold.at(["told"]) } : inTold.at(Object.keys(A2A_TOLD_ROWS)),
+    said: [ax, ay], noTold: [told[0] + told[2] / 2, told[1] + 56], noKept: [kept[0] + kept[2] / 2, kept[1] + 56] };
+  const [px, py, pw, ph] = parent, [rx, ry, rw, rh] = remote, [sx, sy, sw, sh] = server, [kx, ky, kw] = session;
   const down = px + pw / 2 - 12, up = px + pw / 2 + 12, mid = (py + ph + ry) / 2, across = (rx + rw + sx) / 2;
   const edge = far[0] + far[2], save = kx + kw / 2;
   return {
-    title: "The Minibar Question, Asked of an Agent Elsewhere",
+    title: "One Question for an Agent in Another Process",
+    subtitle: "The question goes out over HTTP, and only the answer comes back",
     timeline: true,
     detail: true,
+    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
+    coming: true,
     frameMs: 2100,
     size,
     mirrors: { wire: "remote", kept: "session", told: "parent", ...later && { toldLater: "parent" } },
-    ...later && { shares: { told: asked, toldLater: ["told"] } },
+    ...later && { shares: { told: A2A_BEFORE, toldLater: ["told"] } },
     metrics: [
       { id: "task", label: "The task, on the server", start: "none" },
       { id: "waited", label: "wait_agent" },
     ],
     parts: [
       { id: "parent", label: "Parent", box: parent, kind: "node", as: "loop" },
-      { id: "remote", label: "Remote Agent", box: remote, kind: "node", as: "multi" },
+      { id: "remote", label: "A2A Client", box: remote, kind: "node", as: "multi" },
       { id: "far", label: "Policy Agent", box: far, frame: true },
       { id: "server", label: "A2A Server", box: server, kind: "node" },
       { id: "session", label: "Session", box: session, kind: "store", as: "session" },
       { id: "wire", label: "On the Wire", box: wire, kind: "record" },
-      { id: "kept", label: "Its Session", box: kept, kind: "record", as: "session" },
       { id: "told", label: "Parent’s Context", box: told, kind: "record", as: "context" },
       ...later ? [{ id: "toldLater", label: "Parent’s Context, continued", box: told, kind: "record", as: "context" }]
         : [],
+      { id: "kept", label: "Policy Agent’s Session", box: kept, kind: "record", as: "session" },
     ],
     focus: [],
     gates: [],
@@ -3640,92 +3517,71 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
       { id: "result", x: up, from: ry, to: py + ph, label: "answer", labelAt: [up + 32, mid + 4] },
       { id: "request", y: ry + 14, from: rx + rw, to: sx, label: "request", labelAt: [across, ry + 6] },
       { id: "reply", y: ry + 30, from: sx, to: rx + rw, label: "reply", labelAt: [across, ry + 48] },
-      // The same line again, for a response that follows another: a step draws only a line it starts to use.
-      { id: "reply-again", y: ry + 30, from: sx, to: rx + rw, label: "reply", labelAt: [across, ry + 48] },
       { id: "save", x: save, from: sy + sh, to: ky, label: "save", labelAt: [save + 26, (sy + sh + ky) / 2 + 4] },
+      // The same line again, for a row saved after another: a step draws only a line it starts to use.
       { id: "save-again", x: save, from: sy + sh, to: ky, label: "save", labelAt: [save + 26, (sy + sh + ky) / 2 + 4] },
       ...guides ? [{ d: `M${edge} ${sy}L${wire[0]} ${wire[1]}M${edge} ${sy + sh}L${wire[0]} ${wire[1] + wire[3]}`,
-        plain: true }, { d: `M${edge} ${ky}L${kept[0]} ${kept[1]}M${edge} ${ky + kh}L${kept[0]} ${kept[1] + kept[3]}`,
         plain: true }] : [],
     ],
-    things: { ...onWire.things, ...inSession.things, ...inNewSession.things, ...inTold.things,
+    things: { ...onWire.things, ...inSession.things, ...inTold.things,
       said: `<span class="flow-answer" style="width:${aw}px">“${escape(A2A_ANSWER)}”</span>`,
       noTold: EMPTY("No messages yet"), noKept: EMPTY("No messages yet") },
-    stages: [
+    stages: markOnce([
       {
         name: "Find",
         frames: [
-          { caption: "Remote Agent reads the policy agent’s card at its well-known path.", ...unseen(place),
+          { caption: "At startup the A2A client asks the policy agent’s server for its card.", ...unseen(place),
             get: { at: place.get, ...showing() }, noTold: { at: place.noTold, show: true },
             noKept: { at: place.noKept, show: true }, active: ["remote", "request", "server"] },
-          { caption: "The card names the agent, its skill, and where to send it tasks.", get: { is: "" },
-            card: showing(), active: ["server", "reply", "remote"] },
+          { caption: "The card says who the agent is, what it does, and where to send a task.", card: showing(),
+            active: ["server", "reply", "remote"] },
         ],
       },
       {
         name: "Delegate",
         frames: [
-          // The card's rows stay on the wire until the question takes their place, so the wire is never empty.
-          { caption: "Asked about the minibar, the parent spawns the policy agent and waits.",
-            card: { is: "" }, ...alike(Object.keys(A2A_PARENT), showing()), noTold: gone,
-            active: ["parent", "spawn", "remote"] },
-          { caption: "Remote Agent sends the question as `SendMessage`, asking to reply at once.",
-            ...alike(A2A_FOUND, gone), send: showing(),
-            ...alike(Object.keys(A2A_PARENT), showing("")), active: ["remote", "request", "server"] },
-          { caption: "The server starts a task in a new Session, and saves the question there.", send: { is: "" },
-            asked: showing(), noKept: gone, active: ["server", "save", "session"], metrics: { task: "SUBMITTED" } },
+          { caption: "Ada asks the parent whether she can expense the hotel minibar.", question: showing(),
+            noTold: gone, active: ["parent"] },
+          { caption: "The parent spawns the policy agent like any subagent, and waits.",
+            ...alike(["spawned", "receipt", "waits"], showing()), active: ["parent", "spawn", "remote"],
+            metrics: { waited: "waiting" } },
+          { caption: "The A2A client sends the question to the server, over HTTP.", send: showing(),
+            active: ["remote", "request", "server"] },
+          { caption: "The server starts a task for the question, in a new Session.", asked: showing(), noKept: gone,
+            active: ["server", "save", "session"], metrics: { task: "SUBMITTED" } },
+          { caption: "It replies at once: the task has an id now, and is still at work.", made: showing(),
+            active: ["server", "reply", "remote"], metrics: { task: "WORKING" } },
         ],
       },
       {
         name: "On the server",
         frames: [
-          { caption: "The policy agent works on it, and its call to `read_policy` is saved.", asked: { is: "" },
-            called: showing(), active: ["server", "save-again", "session"], metrics: { task: "WORKING" } },
-          { caption: "The policy text comes back to it, and stays in its Session.", called: { is: "" },
-            policy: showing(), active: ["server", "save", "session"] },
-          { caption: "Its answer is saved last, and ends the task.", policy: { is: "" },
-            answered: showing(), active: ["server", "save-again", "session"], metrics: { task: ["COMPLETED", "ok"] } },
+          { caption: "On the server, the policy agent calls its own tool, `read_policy`.", called: showing(),
+            active: ["server", "save-again", "session"] },
+          { caption: "The expense rules come back to it, and stay in its Session.", policy: showing(),
+            active: ["server", "save", "session"] },
+          { caption: "The policy agent answers, and the task is done.", answered: showing(),
+            active: ["server", "save-again", "session"], metrics: { task: ["COMPLETED", "ok"] } },
         ],
       },
       {
         name: "Answer",
         frames: [
-          { caption: "Asked to reply early, the server sends the task, already completed.", answered: { is: "" },
-            task: showing(), active: ["server", "reply", "remote"] },
-          { caption: "`wait_agent` hands the parent the answer, and nothing of the work.", task: { is: "" },
-            told: showing(), active: ["remote", "result", "parent"], metrics: { waited: ["completed", "ok"] } },
-          // The answer appears lit with the parent, unmarked, so the next frame changes nothing over the overview; the
-          // row it answers from stays marked, so a phone, which stands it far under the overview, need not show it.
-          { caption: "The parent answers no: the travel policy excludes the minibar.", active: ["parent"],
-            said: showing("") },
+          { caption: "The A2A client asks for the task again, with `GetTask`.", poll: showing(),
+            active: ["remote", "request", "server"] },
+          { caption: "This time the task is done, and the answer is in it.", task: showing(),
+            active: ["server", "reply", "remote"] },
+          { caption: "`wait_agent` gives the parent the answer, and nothing of the work.", told: showing(),
+            active: ["remote", "result", "parent"], metrics: { waited: ["completed", "ok"] } },
+          // The answer appears lit with the parent, unmarked, so the frame changes nothing over the overview; the row
+          // it answers from stays marked, so a phone, which stands it far under the overview, need not show it.
+          { caption: "The parent answers Ada: the expense rules exclude the minibar.", active: ["parent"],
+            said: showing(""), told: showing() },
         ],
       },
-      {
-        name: "Stream",
-        frames: [
-          { caption: "Now the app calls Remote Agent directly: a second question, streamed.", ...alike(A2A_ASKED, gone),
-            told: { is: "" },
-            stream: showing(), active: ["remote", "request", "server"], metrics: { task: "none" } },
-          // The question stays marked with its first response, so the frame's rows stand together: the response and
-          // the new Session, which holds only the question, in the first one's place.
-          { caption: "Its first response is the task, `SUBMITTED`, in a new Session.",
-            ...alike(A2A_KEPT, gone), asked2: showing(), submitted: showing(),
-            active: ["server", "reply", "remote", "save", "session"], metrics: { task: "SUBMITTED" } },
-          { caption: "A `statusUpdate` follows as its run starts: `WORKING`.", stream: { is: "" },
-            submitted: { is: "" },
-            asked2: { is: "" }, working: showing(), active: ["server", "reply-again", "remote"],
-            metrics: { task: "WORKING" } },
-          { caption: "Another comes before its tool call: Calling `read_policy`.", working: { is: "" },
-            calling: showing(), active: ["server", "reply", "remote"] },
-          { caption: "Its answer arrives as an `artifactUpdate`; its Session keeps the work.", calling: { is: "" },
-            artifact: showing(), ...alike(["called2", "policy2", "answered2"], showing()),
-            active: ["server", "reply-again", "remote", "save-again", "session"], lead: ["artifact"] },
-          { caption: "A last `statusUpdate`, `COMPLETED`, ends the stream.", artifact: { is: "" }, completed: showing(),
-            ...alike(["called2", "policy2", "answered2"], { is: "" }),
-            active: ["server", "reply", "remote"], metrics: { task: ["COMPLETED", "ok"] } },
-        ],
-      },
-    ],
+      // The task's row keeps its mark while its answer goes on to the parent: on a phone it stands a screen under the
+      // parent's Context, and a mark that cleared there would pull the view off the row that lands.
+    ], ["task"]),
   };
 };
 const remoteAgents = { ...remoteScene(A2A_WIDE), layouts: { phone: remoteScene(A2A_PHONE) } };
@@ -4625,68 +4481,66 @@ const doneCheck = { ...doneCheckScene("wide"), layouts: { phone: doneCheckScene(
 
 // Shared budget (agent/ext/evaluation/budget.py, as examples/29_shared_budget.py runs it). One 800-token allowance in a
 // ledger that no run holds: a request reserves its estimated input, 20, plus its output cap there before it is sent,
-// and is marked active as it goes out (Reservation.start), after which only a known cost settles it. Child b is
-// refused while child a's 520 is held, and admitted once child a has settled. The parent's stream drops after 30
-// tokens, so its cost is unknown, and the ledger admits nothing until the host settles it from the provider's
-// records. The overview is the runs and the host beside the Token Ledger; its panel draws the allowance as one bar to
-// scale, spent, held (hatched) and available, over the ledger's token_attempts rows, in which a refusal writes none.
+// and is marked as it goes out (Reservation.start), after which only a known cost settles it. Child b is refused
+// while child a's 520 is reserved, and let through once child a has settled. What the example does next, a stream that
+// drops and a cost the app has to find, stands under Go deeper (`stream`, lead-ins.mjs). The overview is the runs
+// beside the Ledger; its panel draws the allowance as one bar to scale, spent, reserved (hatched) and available, over
+// the ledger's token_attempts rows, in which a refusal writes none.
 export const BUDGET_RUN = {
   scope: "one-job", limit: 800,
-  // The bar after each change, [spent, held], and whether what is held is uncertain.
-  bars: { b1: [0, 120], b2: [20, 0], b3: [20, 520], b4: [100, 0], b5: [100, 520], b6: [320, 0], b7: [320, 120],
-    b8: [320, 120, true], b9: [360, 0] },
-  rows: [["parent", 120, 20], ["child a", 520, 80], ["child b", 520, 220], ["parent", 120, 40]],
-  known: 30,
+  // A row's states in the page's words, each with the code's (token_attempts.state). What the code calls held, the
+  // tokens of every row not settled yet, the page calls reserved.
+  states: { reserved: "reserved", sent: "active", settled: "settled" },
+  // The bar after each change, [spent, reserved].
+  bars: { b1: [0, 120], b2: [20, 0], b3: [20, 520], b4: [100, 0], b5: [100, 520], b6: [320, 0] },
+  rows: [["parent", 120, 20], ["child a", 520, 80], ["child b", 520, 220]],
   refused: "TokenBudgetExceeded: scope one-job: 20 spent, 520 held; cannot reserve 520 of 800 tokens",
-  stopped: "ConfigError: token scope has unresolved usage; reconcile it before another request",
+  // The parent's next request, a stream: what it reserved, what it had reported when it dropped, what the app found.
+  stream: { reserved: 120, known: 30, cost: 40 },
 };
-const BUDGET_COLUMNS = [["label", 160], ["reserved", 120], ["state", 160], ["reported", 140]];
+const BUDGET_COLUMNS = [["run", 160], ["reserved", 120], ["state", 160], ["cost", 140]];
 // The bar is 0.7px a token wide and 0.34 on a phone; under it the three amounts, each in a place of its own.
-const budgetBar = ([spent, held, uncertain = false], scale) => {
+const budgetBar = ([spent, held], scale) => {
   const free = BUDGET_RUN.limit - spent - held;
-  return `<div class="flow-budget${uncertain ? " is-uncertain" : ""}" style="width:${BUDGET_RUN.limit * scale}px">
+  return `<div class="flow-budget" style="width:${BUDGET_RUN.limit * scale}px">
     <div class="flow-budget-bar"><i class="is-spent" style="width:${spent * scale}px"></i><i class="is-held"
       style="width:${held * scale}px"></i></div>
     <div class="flow-budget-key"><span class="is-spent"><i></i>${spent} spent</span><span class="is-held"><i></i>${
-      held} held${uncertain ? ", uncertain" : ""}</span><span class="is-free"><i></i>${free} available</span></div></div>`;
+      held} reserved</span><span class="is-free"><i></i>${free} available</span></div></div>`;
 };
 const budgetScene = (layout) => {
   const phone = layout === "phone", chars = phone ? PHONE_CHARS : WIDE_CHARS;
   const left = phone ? 12 : 20, width = phone ? 128 : 132, pitch = phone ? 72 : 80, top = phone ? 16 : 20;
-  const [parent, childA, childB, host] = [0, 1, 2, 3].map((row) => [left, top + row * pitch, width, 44]);
-  const ledger = [phone ? 196 : 220, top, width, 3 * pitch + 44];
-  const said = rowSet({ x1: { from: "child b", lines: [[BUDGET_RUN.refused, "bad"]] },
-    x2: { from: "parent", lines: [[BUDGET_RUN.stopped, "bad"]] } }, chars);
+  // The Ledger's name stands over the runs' rows, so no amount that rests beside a run covers it.
+  const [parent, childA, childB] = [0, 1, 2].map((row) => [left, top + 24 + row * pitch, width, 44]);
+  const ledger = [phone ? 196 : 220, top, width, 2 * pitch + 68];
+  const said = rowSet({ x1: { from: "child b", lines: [[BUDGET_RUN.refused, "bad"]] } }, chars);
   const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
-  const panelTop = phone ? host[1] + 60 : 20;
+  const panelTop = phone ? childB[1] + 60 : 20;
   // The bar's block: the bar, 24, and its amounts 10 under it, 18, or on a phone three lines of 18; then the table,
-  // its names 50 under the panel's top, as Durable's are, laid that much lower, or a card for each row on a phone;
-  // then the refusals: child b's in the place its row would have taken, the stopped request's under the table.
+  // its names 50 under the panel's top, as Durable's are, laid that much lower, or a card for each row on a phone.
+  // Child b's refusal stands in the place its row would have taken, and its row comes there once it is let through.
   const block = phone ? 24 + 10 + 3 * 18 : 24 + 10 + 18;
   const barAt = [x, panelTop + 40 + block / 2];
   const tableTop = panelTop + block + 12;
   const table = phone ? cardsIn(BUDGET_COLUMNS, tableTop) : tableIn(BUDGET_COLUMNS, tableTop);
-  const tableEnd = phone ? tableTop + CARD.first + 3 * (CARD.height + CARD.gap) + CARD.height / 2
-    : rowAt(tableTop, 3) + 17;
   const slotTop = table.rowAt(2)[1] - (phone ? CARD.height : 34) / 2;
   const refusedAt = [x, slotTop + said.height("x1") / 2];
-  const stoppedAt = [x, tableEnd + 8 + said.height("x2") / 2];
-  const panel = [px, panelTop, pw, tableEnd + 8 + said.height("x2") + 12 - panelTop];
+  const tableEnd = slotTop + Math.max(phone ? CARD.height : 34, said.height("x1"));
+  const panel = [px, panelTop, pw, Math.max(tableEnd + 12 - panelTop, phone ? 0 : ledger[3])];
   const scale = phone ? 0.34 : 0.7;
-  const STATES = { r: "reserved", a: "active", s: "settled", u: "uncertain" };
+  const STATES = { r: "reserved", a: "sent", s: "settled" };
   const cells = BUDGET_RUN.rows.flatMap(([label, reserved, reported], n) => [
     [`r${n + 1}`, table.row(label), table.rowAt(n)],
     [`v${n + 1}`, table.cell("reserved", String(reserved)), table.cellAt("reserved", n)],
     ...Object.entries(STATES).map(([key, state]) => [`s${n + 1}${key}`,
-      table.cell("state", state, state === "settled" ? "ok" : state === "uncertain" ? "warn" : ""), table.cellAt("state", n)]),
-    [`n${n + 1}`, table.cell("reported", String(reported)), table.cellAt("reported", n)]]);
-  cells.push(["n4u", table.cell("reported", String(BUDGET_RUN.known), "warn"), table.cellAt("reported", 3)]);
+      table.cell("state", state, state === "settled" ? "ok" : ""),
+      table.cellAt("state", n)]),
+    [`n${n + 1}`, table.cell("cost", String(reported)), table.cellAt("cost", n)]]);
   // What each request reserves, and what each response reports, on the line it goes along: a pill that sets off from
-  // its run and rests in the Token Ledger beside it, as the table's row lands. `q` is a reservation, `u` a usage. The
-  // request the ledger stops while a cost is unknown has none: it writes no row, and its refusal stands under the
-  // table.
+  // its run and rests in the Ledger beside it, as the table's row lands. `q` is a reservation, `u` a cost.
   const SENT = { q1: [parent, 120], u1: [parent, 20], q2: [childA, 520], q3: [childB, 520], u2: [childA, 80],
-    q4: [childB, 520], u3: [childB, 220], q5: [parent, 120], u5: [parent, BUDGET_RUN.known], h: [host, 40] };
+    q4: [childB, 520], u3: [childB, 220] };
   const inLedger = ([, ry]) => [ledger[0] + ledger[2] / 2, ry + 22];
   const things = {
     ...Object.fromEntries(Object.entries(BUDGET_RUN.bars).map(([key, bar]) => [key, budgetBar(bar, scale)])),
@@ -4696,22 +4550,23 @@ const budgetScene = (layout) => {
     ...Object.fromEntries(Object.entries(SENT).map(([key, [, amount]]) => [key, pill(String(amount))])),
   };
   const places = { ...Object.fromEntries(Object.keys(BUDGET_RUN.bars).map((key) => [key, barAt])),
-    ...Object.fromEntries(cells.map(([key, , at]) => [key, at])), x1: refusedAt, x2: stoppedAt,
+    ...Object.fromEntries(cells.map(([key, , at]) => [key, at])), x1: refusedAt,
     ...Object.fromEntries(Object.entries(SENT).map(([key, [run]]) => [key, [run[0] + run[2] / 2, run[1] + 22]])) };
   // A pill goes from its run to the ledger as it is shown, and leaves when its step is over.
   const sent = (key, is = "") => ({ [key]: { at: inLedger(SENT[key][0]), show: true, is } });
-  // Each run's lines to the ledger, 14 and 30 under its top: its reservation, its start and its usage go across, a
-  // refusal comes back; the host's settlement goes across.
+  // Each run's lines to the ledger, 14 and 30 under its top: its reservation, word that it is sent and its cost go
+  // across, a refusal comes back.
   const runLanes = ([rx, ry, rw], key) => {
     const middle = (rx + rw + ledger[0]) / 2;
     const across = (id, label) => ({ id: `${key}${id}`, y: ry + 14, from: rx + rw, to: ledger[0], label,
       labelAt: [middle, ry + 6] });
-    return [across("Reserve", "reserve"), across("Start", "start"), across("Usage", "usage"),
+    return [across("Reserve", "reserve"), across("Sent", "sent"), across("Cost", "cost"),
       { id: `${key}Refused`, y: ry + 30, from: ledger[0], to: rx + rw, label: "refused", labelAt: [middle, ry + 48] }];
   };
   const swap = (from, to) => ({ [from]: gone, [to]: showing() });
   return {
     title: "Three Runs and One 800-Token Allowance",
+    subtitle: "Each request reserves its tokens first, and settles at its real cost",
     timeline: true,
     detail: true,
     frameMs: 2300,
@@ -4725,45 +4580,42 @@ const budgetScene = (layout) => {
       { id: "parent", label: "Parent", box: parent, kind: "node", family: "runs" },
       { id: "childA", label: "Child a", box: childA, kind: "node", family: "runs" },
       { id: "childB", label: "Child b", box: childB, kind: "node", family: "runs" },
-      { id: "host", label: "Host", box: host, kind: "node", family: "yours" },
-      { id: "ledger", label: "Token Ledger", box: ledger, kind: "node", family: "data" },
-      { id: "ledgerPanel", label: "Token Ledger, Scope one-job", box: panel, kind: "record" },
+      { id: "ledger", label: "Ledger", box: ledger, kind: "node", top: true, family: "data" },
+      { id: "ledgerPanel", label: "Ledger, 800 Tokens for One Job", box: panel, kind: "record" },
     ],
     focus: [],
     gates: [],
-    lanes: [...runLanes(parent, "p"), ...runLanes(childA, "a"), ...runLanes(childB, "b"),
-      { id: "hUsage", y: host[1] + 22, from: host[0] + host[2], to: ledger[0], label: "usage",
-        labelAt: [(host[0] + host[2] + ledger[0]) / 2, host[1] + 14] }],
+    lanes: [...runLanes(parent, "p"), ...runLanes(childA, "a"), ...runLanes(childB, "b")],
     things,
     stages: [
       {
         name: "Reserve",
         frames: [
-          { caption: "The parent reserves 120 tokens: 20 estimated input, 100 for its output.",
+          { caption: "The parent reserves 120 tokens: about 20 of input, up to 100 of output.",
             ...unseen(places), head: { at: table.headAt ?? [x, tableTop + 20], show: true, is: "" },
             b1: { at: barAt, ...showing() }, r1: { at: places.r1, ...showing() }, v1: { at: places.v1, ...showing() },
             s1r: { at: places.s1r, ...showing() }, ...sent("q1"), active: ["parent", "pReserve", "ledger"],
             about: ["b1"],
-            metrics: { asks: "120", ledger: ["admitted", "ok"] } },
-          { caption: "Once sent, its row is active: it may have run, so only usage settles it.",
+            metrics: { asks: "120", ledger: ["reserved", "ok"] } },
+          { caption: "The parent marks the row as sent, and its request goes to the model.",
             ...alike(["b1", "r1", "v1"], { is: "" }), ...swap("s1r", "s1a"), q1: gone,
-            active: ["parent", "pStart", "ledger"] },
-          { caption: "Its usage, 20, settles it: 20 spent and 780 available.", ...swap("b1", "b2"),
-            ...swap("s1a", "s1s"), n1: showing(), ...sent("u1"), active: ["parent", "pUsage", "ledger"], about: ["b2"],
-            metrics: { asks: "—", ledger: ["settled 20", "ok"] } },
+            active: ["parent", "pSent", "ledger"] },
+          { caption: "It cost 20, so the ledger settles it at 20: 780 are available.", ...swap("b1", "b2"),
+            ...swap("s1a", "s1s"), n1: showing(), ...sent("u1"), active: ["parent", "pCost", "ledger"], about: ["b2"],
+            metrics: { asks: "—", ledger: ["settled at 20", "ok"] } },
         ],
       },
       {
         name: "No room",
         frames: [
-          { caption: "Child a reserves 520, 20 input and 500 for its output, and is sent.",
+          { caption: "Child a reserves 520, with up to 500 of output, and sends its request.",
             ...alike(["b2", "s1s", "n1"], { is: "" }), ...swap("b2", "b3"), r2: showing(), v2: showing(),
             s2a: showing(), u1: gone, ...sent("q2"), active: ["childA", "aReserve", "ledger"], about: ["b3"],
-            metrics: { asks: "520", ledger: ["admitted", "ok"] } },
-          { caption: "Child b asks for 520 too, more than the 260 available.",
+            metrics: { asks: "520", ledger: ["reserved", "ok"] } },
+          { caption: "Child b needs 520 too, but only 260 are available.",
             ...alike(["b3", "r2", "v2", "s2a"], { is: "" }), ...sent("q3"), active: ["childB", "bReserve", "ledger"],
             metrics: { asks: "520", ledger: "—" } },
-          { caption: "The ledger refuses it with `TokenBudgetExceeded`: child b sends nothing.",
+          { caption: "The ledger refuses with `TokenBudgetExceeded`, so child b sends nothing.",
             x1: showing("is-stopped"),
             q3: { is: "is-stopped" },
             active: ["ledger", "bRefused", "childB"], metrics: { ledger: ["refused", "bad"] } },
@@ -4772,53 +4624,20 @@ const budgetScene = (layout) => {
       {
         name: "Settle",
         frames: [
-          { caption: "Child a’s usage, 80, settles it: 100 spent, 0 held.", x1: { is: "" }, ...swap("b3", "b4"),
-            ...swap("s2a", "s2s"), n2: showing(), q2: gone, q3: gone, ...sent("u2"),
-            active: ["childA", "aUsage", "ledger"], about: ["b4"],
-            metrics: { asks: "—", ledger: ["settled 80", "ok"] } },
-          { caption: "A new child b asks for 520 of the 700 available, and fits: 180 remain.",
+          { caption: "Child a’s request cost 80, so it settles at 80: 700 are available.", x1: { is: "" },
+            ...swap("b3", "b4"), ...swap("s2a", "s2s"), n2: showing(), q2: gone, q3: gone, ...sent("u2"),
+            active: ["childA", "aCost", "ledger"], about: ["b4"],
+            metrics: { asks: "—", ledger: ["settled at 80", "ok"] } },
+          { caption: "Started again, child b reserves its 520, and its request is sent.",
             ...alike(["b4", "s2s", "n2"], { is: "" }), x1: gone, ...swap("b4", "b5"), r3: showing(), v3: showing(),
             s3a: showing(), u2: gone, ...sent("q4"), active: ["childB", "bReserve", "ledger"], about: ["b5"],
-            metrics: { asks: "520", ledger: ["admitted", "ok"] } },
-          { caption: "Its usage, 220, settles it: 320 spent and 480 available.",
+            metrics: { asks: "520", ledger: ["reserved", "ok"] } },
+          { caption: "Child b’s request cost 220, so it settles at 220: 480 are available.",
             ...alike(["r3", "v3"], { is: "" }), ...swap("b5", "b6"), ...swap("s3a", "s3s"), n3: showing(), q4: gone,
-            ...sent("u3"), active: ["childB", "bUsage", "ledger"], about: ["b6"],
-            metrics: { asks: "—", ledger: ["settled 220", "ok"] } },
-        ],
-      },
-      {
-        name: "Cost unknown",
-        tag: "problem",
-        frames: [
-          { caption: "The parent streams a request, holding 120: 360 stay available.",
-            ...alike(["b6", "s3s", "n3"], { is: "" }), ...swap("b6", "b7"), r4: showing(), v4: showing(),
-            s4a: showing(), u3: gone, ...sent("q5"), active: ["parent", "pReserve", "ledger"], about: ["b7"],
-            metrics: { asks: "120", ledger: ["admitted", "ok"] } },
-          { caption: "The stream drops after 30 tokens, so its cost is uncertain.",
-            ...alike(["r4", "v4"], { is: "" }), ...swap("b7", "b8"), ...swap("s4a", "s4u"), n4u: showing(), q5: gone,
-            ...sent("u5"), active: ["parent", "pUsage", "ledger"], about: ["b8"],
-            metrics: { asks: "—", ledger: ["uncertain", "warn"] } },
-          { caption: "The parent’s next request, for 120, would fit, but the ledger stops it.",
-            ...alike(["b8", "s4u", "n4u"], { is: "" }), x2: showing("is-stopped"), u5: gone,
-            active: ["parent", "pReserve", "ledger", "pRefused"], metrics: { asks: "120", ledger: ["stopped", "bad"] } },
-          { caption: "The stream held 120 but may have cost more: the 360 may not all be free.",
-            x2: { is: "" }, s4u: { is: "is-new" }, b8: { is: "is-new" }, active: ["ledger"], about: ["b8"] },
-        ],
-      },
-      {
-        name: "The host settles",
-        tag: "fix",
-        frames: [
-          // The host's report has a frame of its own, so on a phone the page shows the Host as its line goes to the
-          // ledger, and then the row it settles, a screen under it.
-          { caption: "The host reports the stream’s cost from the provider’s records: 40.",
-            ...alike(["b8", "s4u"], { is: "" }), ...sent("h"), active: ["host", "hUsage", "ledger"], about: ["host"],
-            metrics: { asks: "—" } },
-          { caption: "The ledger settles the row at 40: nothing is held or uncertain now.",
-            ...swap("b8", "b9"), ...swap("s4u", "s4s"), ...swap("n4u", "n4"), x2: gone, h: gone,
-            active: ["ledger"], about: ["b9"], metrics: { ledger: ["settled 40", "ok"] } },
-          { caption: "Now 360 spent and 440 available: the ledger admits requests again.",
-            ...alike(["b9", "s4s", "n4"], { is: "" }), active: ["ledger"], metrics: { ledger: ["admits", "ok"] } },
+            ...sent("u3"), active: ["childB", "bCost", "ledger"], about: ["b6"],
+            metrics: { asks: "—", ledger: ["settled at 220", "ok"] } },
+          { caption: "Together the three runs have spent 320 of the one allowance of 800.",
+            ...alike(["b6", "s3s", "n3"], { is: "" }), u3: gone, active: ["ledger"], about: ["b6"] },
         ],
       },
     ],
@@ -6246,6 +6065,8 @@ export const SUBAGENTS_RUN = {
 };
 export const SWARM_RUN = {
   ask: "Total our July expenses by category.",
+  // What a spawn past max_running is told, its first clause, and what it goes on to say.
+  refused: "3 subagents are already running", refusedMore: "; wait for or cancel one first",
   // What read_receipts raises for hardware, whose scans it cannot read; the clerk reads again and runs out of turns.
   unreadable: "the scans are unreadable",
   agent: "clerk",
@@ -6487,7 +6308,7 @@ const subagentsScene = (layout) => {
   const bottom = Math.max(...[context, ...kids].map(([, y, , h]) => y + h));
   return {
     title: "Two Readers, Two Sessions, Only the Answers Back",
-    subtitle: "Each reader reads a license in a Session of its own; the parent gets only its answer",
+    subtitle: "The parent waits for one answer, and the other comes by itself",
     timeline: true,
     detail: true,
     // Context's rows and each reader's stand as outlines where they land until they do (`comingRows`).
@@ -6496,7 +6317,7 @@ const subagentsScene = (layout) => {
     size: [phone ? 336 : 1040, bottom],
     // What lands in Subagents lands in its slots, and in the Sessions that magnify them.
     mirrors: { detailContext: "context", slot1: "multi", slot2: "multi", child1: "multi", child2: "multi" },
-    parts: multiParts(boxes, [["detailContext", "Context", context, "context"],
+    parts: multiParts(boxes, [["detailContext", "Parent’s Context", context, "context"],
       ...[one, two].map(({ id, package: name }, n) => [`child${n + 1}`,
         phone ? `${id}’s Session` : `${id}’s Session · the ${name} reader`, kids[n], "session"])]),
     focus: [],
@@ -6525,12 +6346,12 @@ const subagentsScene = (layout) => {
           { caption: "Its model calls `spawn_agent` twice, one reader for each license.", active: ASK, c2: showing() },
           // The calls land in Tools, and a pill opens there for each reader as they land; then the pills go down the
           // task line together, each into its slot, and each Session's first rows appear as they reach Subagents.
-          { caption: "Tools runs both calls, and `spawn_agent` starts a reader for each.",
+          { caption: "Tools runs both calls, and each reader gets an id: `agent-1`, `agent-2`.",
             active: ["loop", "call", "tools"], p1: { show: true }, p2: { show: true } },
-          { caption: "Each reader goes to Subagents with its task, in a Session of its own.",
+          { caption: "Each reader runs with its task, in a Session of its own.",
             active: ["tools", "task", "multi"], p1: { at: slotAt(0), show: true }, p2: { at: slotAt(1), show: true },
             idle1: gone, idle2: gone, k1s: showing(), k1u: showing(), k2s: showing(), k2u: showing() },
-          { caption: "`spawn_agent` returns at once: both readers are running.",
+          { caption: "`spawn_agent` returns the ids at once, while both readers run.",
             active: ["tools", "result", "loop", "add", "context"], c3: showing() },
         ],
       },
@@ -6538,17 +6359,18 @@ const subagentsScene = (layout) => {
         name: "Read",
         frames: [
           // A pill keeps its look while its Session's rows change, but for agent-1's, whose answer nothing takes
-          // yet: it stays in its slot, done, until it joins as a notice. agent-2's goes to wait_agent at once. The
+          // yet: it stays in its slot, done, until it joins as a notice. agent-2's is done for the one frame before its
+          // answer goes to wait_agent. The
           // readers' first requests run beside the parent's, in no fixed order: the parent's step comes first, so on
           // a phone, where Context stands under the Sessions, the page goes there and back once, not twice.
-          { caption: "The parent’s next request: its model calls `wait_agent` for `agent-2`.", active: ASK,
+          { caption: "The parent waits for `agent-2` only; `agent-1`’s answer will come by itself.", active: ASK,
             c4: showing() },
-          { caption: "Meanwhile each reader’s own model asks to read its license.", active: [],
+          { caption: "Meanwhile each reader’s own model calls `read_license`.", active: [],
             k1c: showing(), k2c: showing() },
-          { caption: "`agent-1` reads its license and answers; the parent waits only on `agent-2`.",
+          { caption: "`agent-1` reads the httpx license and answers; no one is waiting for it.",
             active: [], k1t: showing(), k1a: showing(), p1: { is: "is-landed" } },
           { caption: "`agent-2` reads the requests library’s license and answers.", active: [],
-            k2t: showing(), k2a: showing() },
+            k2t: showing(), k2a: showing(), p2: { is: "is-landed" } },
         ],
       },
       {
@@ -6556,25 +6378,416 @@ const subagentsScene = (layout) => {
         frames: [
           { caption: "`wait_agent` returns `agent-2`’s answer, which joins the parent’s Context.",
             active: ["multi", "answer", "tools", "result", "loop", "add", "context"], p2: gone, c5: showing() },
-          { caption: "`agent-1`’s answer joins as a notice, before the parent’s next request.",
+          { caption: "Before the next request, the runtime adds `agent-1`’s answer, as a notice.",
             active: ["multi", "notice", "context"], p1: gone, c6: showing() },
-          { caption: "The model compares the answers; no license text reached its Context.", active: ASK,
+          { caption: "The parent answers Ada, and no license text ever entered its Context.", active: ASK,
             c7: showing() },
         ],
       },
-    ], (key) => (key[0] === "c" ? "context" : key[0] === "k" ? key.slice(0, 2) : undefined), phone),
+    ],
+    // A phone's two Sessions stand side by side, so a row that lands in one clears the marks of both.
+    (key) => (key[0] === "c" ? "context" : key[0] === "k" ? (phone ? "kids" : key.slice(0, 2)) : undefined), phone),
   };
 };
 const subagentsFlow = { ...subagentsScene(MULTI_WIDE), layouts: { phone: subagentsScene(MULTI_PHONE) } };
 
-// Agent Swarm, as examples/51_agent_swarm.py runs it. The parent's model calls run_swarm once, with one task and six
-// expense categories; max_running is 3, so a clerk starts for each of the first three and the others wait, in
-// order, for a slot. As each clerk stops its slot frees and the next item starts in it. The hardware clerk fails: its
-// read returns an error and its max_turns, 2 model requests, run out, and that error is its row: MaxTurnsExceeded,
-// whose text counts them as model turns. Only once every clerk has stopped does run_swarm return, with one table, a
-// row per item in item order, which joins the parent's Context as one tool result. The panel under Context holds
-// run_swarm's items, each waiting, running as its child or with its row. The order of starts and stops is the one the
-// example prints.
+// Handoffs, as examples/52_handoffs.py runs them (agent/ext/agents/handoffs.py), on Subagents' overview with a Session
+// over its Context: there each child had a Session of its own, here three agents take turns on one. Agents, where
+// Subagents stood, lists the three, and the word `active` moves down the list with the conversation; the active one
+// gives Context its instructions and tools. The two panels are the request and what it is made from: what a handoff
+// changes, the active agent's instructions and tools, over what it leaves, the Session's messages, which only grow. A
+// call and its result stand in one row, since the Session saves the two as one batch: a batch not saved yet is dashed.
+// Each message of the model's names at its end the agent whose request it answers.
+// tests/book_multi_agent_examples.test.mjs runs the example and compares.
+export const HANDOFFS_RUN = {
+  asks: ["Why was my hotel refund rejected?", "Add it to the July report"],
+  // Each agent: what it does, in the figure's words, the tools its requests offer, its own before a transfer for each
+  // agent it may hand the conversation to, and its instructions.
+  agents: {
+    triage: { does: "decides who answers", tools: ["transfer_to_policy", "transfer_to_writer"],
+      says: "You are triage. Hand questions about expenses and refunds to policy, and changes to the report to writer. "
+        + "Do not answer yourself." },
+    policy: { does: "reads the expense rules", tools: ["read_policy", "transfer_to_triage", "transfer_to_writer"],
+      says: "You are policy. Answer from the expense rules, which read_policy returns. Hand changes to the report to "
+        + "writer." },
+    writer: { does: "changes the July report", tools: ["read_draft", "add_to_draft", "transfer_to_policy"],
+      says: "You are writer. Change the July report with the draft tools, then say what changed." },
+  },
+  // The agent of each request, in order.
+  requests: ["triage", "policy", "policy", "policy", "writer", "writer"],
+  rule: "hotel refunds need an itemized receipt, and a card statement is not one",
+  // The first answer, which writer copies into the report, cut before the rule it repeats.
+  answers: ["It was rejected under the expense rules: …", "Added it to the July report."],
+};
+const handoffsScene = (layout) => {
+  const { a, b, w, phone } = layout, run = HANDOFFS_RUN, names = Object.keys(run.agents);
+  const room = ROOM.context[+phone];
+  // A row: one message, or a call and its result. A message is its role, or for a part of the request its name, then
+  // its lines and the agent that wrote it, if one did; `shown` says how many of a row's messages have come.
+  const row = (messages, shown = messages.length) => {
+    const said = messages.map(([head, text, by = ""]) =>
+      [head, wrapLines(text, room - (by && !phone ? by.length + 2 : 0)), by]);
+    const lines = said.reduce((sum, [, each]) => sum + each.length, 0);
+    const height = phone ? 10 + 24 * said.length + 18 * lines : layout.row(lines);
+    return { height, html: `<div class="flow-line is-said is-pair${lines > 1 ? " is-block" : ""}" style="height:${
+      height}px">${said.slice(0, shown).map(([head, each, by]) => `<span class="flow-said-one">${
+      ROLE_ACTOR[head] ? chip(head) : `<span class="flow-source">${head}</span>`}<span class="flow-said-lines">${
+      each.map((text) => `<span>${escape(text)}</span>`).join("")}</span>${
+      by ? `<span class="flow-tag">${by}</span>` : ""}</span>`).join("")}</div>` };
+  };
+  const call = (text, by) => ["assistant", `Tool call: ${text}`, by];
+  const moved = (from, to) => [call(`transfer_to_${to}()`, from), ["tool", reported({ from, to })]];
+  const [toPolicy, read, toWriter, added] = [moved("triage", "policy"),
+    [call("read_policy(hotel)", "policy"), ["tool", run.rule]], moved("policy", "writer"),
+    [call("add_to_draft(It was rejected under\u00a0…)", "writer"),
+      ["tool", reported({ month: "July", lines: 1 })]]];
+  const rows = {
+    ...Object.fromEntries(names.flatMap((name) => [[`says_${name}`, row([["instructions", run.agents[name].says]])],
+      [`has_${name}`, row([["tools", run.agents[name].tools.join(", ")]])]])),
+    every: row([["messages", "every message in the Session, below"]]),
+    u1: row([["user", run.asks[0]]]),
+    c1: row(toPolicy, 1), b1: row(toPolicy), c2: row(read, 1), b2: row(read),
+    a1: row([["assistant", run.answers[0], "policy"]]),
+    u2: row([["user", run.asks[1]]]), b3: row(toWriter), b4: row(added),
+    a2: row([["assistant", run.answers[1], "writer"]]),
+  };
+  // A panel's slots, each the rows that stand in one place, one in another's stead: as tall as the tallest, 8 apart.
+  const held = NAME_BAND + 32 * names.length + 4;
+  const [x, width, top] = phone ? [12, 312, 20 + 3 * 104 + held + 14] : [400, 620, 20], middle = x + width / 2;
+  const stacked = (from, slots) => {
+    const at = {};
+    let y = from + 40;
+    for (const slot of slots) {
+      const height = Math.max(...slot.map((key) => rows[key].height));
+      for (const key of slot) at[key] = [middle, y + rows[key].height / 2];
+      y += height + 8;
+    }
+    return { at, box: [x, from, width, y - 8 + 12 - from] };
+  };
+  const request = stacked(top, [names.map((name) => `says_${name}`), names.map((name) => `has_${name}`), ["every"]]);
+  const session = stacked(request.box[1] + request.box[3] + 14,
+    [["u1"], ["c1", "b1"], ["c2", "b2"], ["a1"], ["u2"], ["b3"], ["b4"], ["a2"]]);
+  // The overview: Subagents' parts, with the Session over Context. On a phone the panels stand under it; on a wide
+  // screen it reaches from their top to their foot.
+  const foot = session.box[1] + session.box[3];
+  const step = phone ? 104 : (foot - 20 - held) / 3, y = (n) => Math.round(20 + step * n);
+  const box = { model: [a, y(0), w, 44], session: [b, y(0) - 10, w, 64], loop: [a, y(1), w, 44],
+    context: [b, y(1), w, 44], tools: [a, y(2), w, 44], agents: [a, y(3), b + w - a, held] };
+  const [ax, ay, aw] = box.agents;
+  const listed = Object.fromEntries(names.map((name, n) => [name, [ax + aw / 2, ay + NAME_BAND + 14 + 32 * n]]));
+  const beside = (name) => [ax + aw - 42, listed[name][1]];
+  // What a handoff changes: who is active, and the next request's instructions and tools.
+  const turns = (name, from) => ({ [from]: { is: "" }, [name]: { is: "is-trying" }, pointer: { at: beside(name) },
+    ...phone && { metrics: { active: name } } });
+  const takes = (name, from) => ({ [`says_${from}`]: gone, [`has_${from}`]: gone,
+    [`says_${name}`]: showing(), [`has_${name}`]: showing() });
+  const asks = ["context", "use", "loop", "request", "model", "reply"], gives = ["agents", "give", "context"];
+  const runs = ["loop", "call", "tools", "result"], saves = ["loop", "save", "session"];
+  const left = a + 50, up = a + 74, gap = (a + w + b) / 2, right = b + w / 2;
+  const between = (n) => (y(n) + 44 + y(n + 1)) / 2;
+  return {
+    title: "One Conversation, Handed Over",
+    timeline: true,
+    detail: true,
+    // The panels' rows stand as outlines where they land until they do (`comingRows`).
+    coming: true,
+    frameMs: 2500,
+    size: [phone ? 336 : 1040, foot],
+    mirrors: { detailRequest: "context", detailSession: "session" },
+    // A phone leaves the list of agents as it goes down the rows, and says who is active by the sentence.
+    ...phone && { metrics: [{ id: "active", label: "Active agent", start: names[0] }] },
+    parts: [
+      { id: "model", label: "Model Client", box: box.model, kind: "node", as: "client" },
+      { id: "session", label: "Session", box: box.session, kind: "store", as: "session" },
+      { id: "loop", label: "Loop", box: box.loop, kind: "node", as: "loop" },
+      { id: "context", label: "Context", box: box.context, kind: "node", as: "context" },
+      { id: "tools", label: "Tools", box: box.tools, kind: "node", as: "tools" },
+      { id: "agents", label: "Agents", box: box.agents, kind: "node", top: true, as: "multi" },
+      { id: "detailRequest", label: "Context · the request", box: request.box, kind: "record", as: "context" },
+      { id: "detailSession", label: "Session · shared by all three agents", box: session.box, kind: "record",
+        as: "session" },
+    ],
+    focus: [],
+    gates: [],
+    lanes: [
+      { id: "request", x: left, from: y(1), to: y(0) + 44, label: "request", labelAt: [left - 34, between(0) + 4] },
+      { id: "reply", x: up, from: y(0) + 44, to: y(1), label: "response", labelAt: [up + 38, between(0) + 4] },
+      { id: "save", d: `M${a + w} ${y(1) + 13}H${gap}V${y(0) + 22}H${b}`, label: "save",
+        labelAt: [gap + 20, between(0) + 9] },
+      { id: "load", x: right, from: y(0) + 54, to: y(1), label: "load", labelAt: [right + 24, between(0) + 9] },
+      { id: "use", y: y(1) + 31, from: b, to: a + w, label: "use", labelAt: [gap, y(1) + 49] },
+      { id: "call", x: left, from: y(1) + 44, to: y(2), label: "call", labelAt: [left - 22, between(1) + 4] },
+      { id: "result", x: up, from: y(2), to: y(1) + 44, label: "result", labelAt: [up + 26, between(1) + 4] },
+      { id: "handoff", x: a + w / 2, from: y(2) + 44, to: y(3), label: "handoff",
+        labelAt: [a + w / 2 + 34, between(2) + 4] },
+      { id: "give", x: right, from: y(3), to: y(1) + 44, label: ["instructions", "and tools"],
+        labelAt: [right - 46, (y(1) + 44 + y(3)) / 2] },
+    ],
+    things: { ...html(rows), pointer: pill("active", "is-pointer"),
+      ...Object.fromEntries(names.map((name) => [name, `<span class="flow-agent">${pill(name, "flow-marked")}${
+        `<span class="flow-source">${run.agents[name].does}</span>`}</span>`])) },
+    stages: markOnce([
+      {
+        name: "Triage first",
+        frames: [
+          { caption: "Ada, the user, asks why her hotel refund was rejected.", active: saves,
+            ...unseen({ ...request.at, ...session.at }), u1: { at: session.at.u1, ...showing() },
+            ...Object.fromEntries(names.map((name, n) =>
+              [name, { at: listed[name], show: true, is: n ? "" : "is-trying" }])),
+            pointer: { at: beside(names[0]), show: true } },
+          { caption: "Request 1 holds triage’s instructions, its tools and Ada’s question.",
+            active: [...gives, "session", "load"], says_triage: showing(), has_triage: showing(), every: showing() },
+          { caption: "None of triage’s tools reads the expense rules, so it cannot answer.", tag: "problem",
+            active: ["context", "use", "loop", "request", "model"], has_triage: { is: "is-stopped" } },
+        ],
+      },
+      {
+        name: "Hand it over",
+        tag: "fix",
+        frames: [
+          { caption: "So the model calls `transfer_to_policy`, one of triage’s two tools.", has_triage: { is: "" },
+            active: ["model", "reply", "loop"], c1: showing("is-pending") },
+          { caption: "The call’s result says who takes over: policy.", active: runs, c1: gone,
+            b1: showing("is-pending") },
+          { caption: "The Session keeps every message, and the policy agent is now active.",
+            active: ["tools", "handoff", "agents", ...saves], b1: showing(), ...turns("policy", "triage") },
+        ],
+      },
+      {
+        name: "Policy answers",
+        frames: [
+          { caption: "Request 2 holds policy’s instructions and tools, and the same messages.",
+            active: [...gives, "session", "load"], ...takes("policy", "triage") },
+          { caption: "The model calls `read_policy`, a tool that triage never had.", active: asks,
+            c2: showing("is-pending") },
+          { caption: "The rules ask for an itemized receipt, and a card statement is not one.",
+            active: [...runs, "save", "session"], c2: gone, b2: showing() },
+          { caption: "The policy agent answers Ada itself, and nothing goes back to triage.",
+            active: [...asks, "save", "session"], a1: showing() },
+        ],
+      },
+      {
+        name: "The next question",
+        frames: [
+          { caption: "Ada writes again, and the policy agent, still active, gets her message.",
+            active: [...saves, "agents"], u2: showing() },
+          { caption: "The policy agent cannot change the report, so it hands over to writer.",
+            active: ["tools", "handoff", "agents", ...saves], b3: showing(), ...turns("writer", "policy") },
+          { caption: "The next request holds writer’s instructions and tools.",
+            active: [...gives, "session", "load"], ...takes("writer", "policy") },
+          { caption: "Writer finds the answer in the messages, and adds it to the report.",
+            active: ["a1", ...runs, "save", "session"], b4: showing(), a2: showing() },
+        ],
+      },
+    ]),
+  };
+};
+const handoffsFlow = { ...handoffsScene(MULTI_WIDE), layouts: { phone: handoffsScene(MULTI_PHONE) } };
+// Messages Between Agents, as examples/84_message_an_agent.py runs it. The app gives two clerks a list of receipts
+// each, and receipt 42 is on both. The figure plays the example's three runs: with no message, so 42 is read twice;
+// with send_message in time, so the travel clerk's words wait in the meals clerk's mailbox while it reads and join its
+// Session before its next request, and 42 is read once; and with the same message too late, when 42 is read already.
+// The overview is the two clerks with the meals clerk's Mailbox between them, each clerk over the receipts on its list;
+// its panels are the clerks' Sessions, every row as the example stores it. A Session stores a call with its result, so
+// a clerk that is still reading shows it on its receipts alone. The two clerks work at the same time, and the sender
+// does not wait: having sent the message, it reads the rest of its list while the meals clerk is still reading.
+export const MESSAGE_RUN = {
+  lists: { travel: [42, 41, 43], meals: [51, 52, 53, 42] },
+  asked: { travel: "Total July's travel: receipts 42, 41, 43. The clerk meals has 51, 52, 53, 42.",
+    meals: "Total July's meals: receipts 51, 52, 53, 42. The clerk travel has 42, 41, 43." },
+  text: "Receipt 42 is a hotel bill: room 389.00, dinner 44.00.",
+  sent: '{"id": 1, "to": "meals"}',
+  read: {
+    42: '{"42": {"room": 389.0, "dinner": 44.0}}',
+    "41, 43": '{"41": {"train": 96.4}, "43": {"flight": 412.8}}',
+    "51, 52, 53": '{"51": {"lunch": 38.5}, "52": {"dinner": 61.2}, "53": {"lunch": 27.9}}',
+  },
+  answers: { travel: "Travel: 3 receipts, 898.20 EUR.", meals: "Meals: 4 receipts, 171.60 EUR." },
+};
+// A receipt on a clerk's list: quiet until the clerk reads it, accent while it does, then `ok` with a check, or with
+// the envelope of send_message where a message told it.
+const receipt = (number) => `<span class="flow-pill flow-marked${number === 42 ? " is-shared" : ""}"><span
+  class="flow-marks">${MARK.done}${icon(toolIcon("send_message"), "flow-tool")}</span>${number}</span>`;
+const messagesScene = (layout) => {
+  const { phone } = layout, run = MESSAGE_RUN;
+  const room = phone ? 33 : ROOM.child[0];
+  const reads = (numbers) => `Tool call: read_receipts(${numbers})`;
+  const rows = Object.fromEntries(Object.entries({
+    tu: ["user", run.asked.travel],
+    tc1: ["assistant", reads("42")], tr1: ["tool", run.read[42]],
+    ts: ["assistant", `Tool call: send_message(meals, ${run.text})`], tk: ["tool", run.sent],
+    tc2: ["assistant", reads("41, 43")], tr2: ["tool", run.read["41, 43"]],
+    ta: ["assistant", run.answers.travel],
+    mu: ["user", run.asked.meals],
+    mc1: ["assistant", reads("51, 52, 53")], mr1: ["tool", run.read["51, 52, 53"]],
+    mc2: ["assistant", reads("42")], mr2: ["tool", run.read[42]],
+    mn: ["notice", `[Team message] ${reported({ from: "travel", text: run.text })}`],
+    ma: ["assistant", run.answers.meals],
+  }).map(([key, [role, text]]) => [key, multiSaid(layout, role, text, room)]));
+  // The rows of each clerk's Session in each run, in their order: a panel holds one run at a time, in the room of the
+  // longest.
+  const plain = ["tu", "tc1", "tr1", "tc2", "tr2", "ta"];
+  const telling = ["tu", "tc1", "tr1", "ts", "tk", "tc2", "tr2", "ta"];
+  const alone = ["mu", "mc1", "mr1", "mc2", "mr2", "ma"], told = ["mu", "mc1", "mr1", "mn", "ma"];
+  const late = ["mu", "mc1", "mr1", "mc2", "mr2", "mn", "ma"];
+  const heights = (keys) => keys.map((key) => rows[key].height);
+  // Wide, the Mailbox stands between the clerks and each clerk's Session under it. A phone stands the clerks side by
+  // side, the Mailbox under the clerk it belongs to, and the two Sessions in one place under them (`shares`).
+  const travel = phone ? [12, 12, 152, 106] : [20, 20, 300, 72];
+  const meals = phone ? [172, 12, 152, 106] : [720, 20, 300, 72];
+  const mailbox = phone ? [172, 154, 152, 72] : [430, 20, 180, 72];
+  const top = phone ? mailbox[1] + mailbox[3] + 16 : 128, width = phone ? 328 : 493;
+  const tall = Math.max(...[plain, telling, alone, told, late]
+    .map((keys) => multiPanel(0, top, width, heights(keys))[3]));
+  const sessions = { travel: [phone ? 4 : 20, top, width, tall], meals: [phone ? 4 : 527, top, width, tall] };
+  const placed = (box, keys) => {
+    const at = rowsIn(box, heights(keys), box[0] + box[2] / 2);
+    return Object.fromEntries(keys.map((key, n) => [key, at[n]]));
+  };
+  const at = { plain: placed(sessions.travel, plain), telling: placed(sessions.travel, telling),
+    alone: placed(sessions.meals, alone), told: placed(sessions.meals, told), late: placed(sessions.meals, late) };
+  // A row a frame adds, at its place in that run.
+  const added = (places, ...keys) => Object.fromEntries(keys.map((key) => [key, { at: places[key], ...showing() }]));
+  // Each list's receipts in the clerk that holds it, in its order: in a row on a wide screen, two to a row on a phone.
+  const [cell, gap] = [58, 8];
+  const list = ([x, top, w], numbers, name) => {
+    const across = phone ? 2 : numbers.length, left = x + (w - across * cell - (across - 1) * gap) / 2;
+    return numbers.map((number, n) => [`${name}${number}`, [left + (n % across) * (cell + gap) + cell / 2,
+      top + NAME_BAND + 19 + Math.floor(n / across) * 34]]);
+  };
+  const receipts = Object.fromEntries([...list(travel, run.lists.travel, "t"), ...list(meals, run.lists.meals, "m")]);
+  const waits = restIn(mailbox), y = waits[1], middle = ([x, , w]) => x + w / 2;
+  // The message leaves the travel clerk where its line does, rests in the Mailbox, and goes into the meals clerk.
+  const from = phone ? [middle(travel), travel[1] + travel[3]] : [travel[0] + travel[2], y];
+  const into = phone ? [middle(meals), meals[1] + meals[3]] : [meals[0], y];
+  const quiet = (keys) => alike(keys, { is: "" }), done = (keys) => alike(keys, { is: "is-landed" });
+  const OTHERS = ["m51", "m52", "m53"];
+  return {
+    title: "Receipt 42, Read Once",
+    timeline: true,
+    detail: true,
+    frameMs: 2400,
+    // A run's rows stand as outlines where they land until they do (`comingRows`), so no panel waits empty.
+    coming: true,
+    size: [phone ? 336 : 1040, top + tall],
+    mirrors: { travelSession: "travel", mealsSession: "meals" },
+    ...(phone && { shares: { travelSession: telling, mealsSession: late } }),
+    metrics: [{ id: "reads", label: "Receipt 42 was read", start: "0 times" }],
+    parts: [
+      { id: "travel", label: "Travel Clerk", box: travel, kind: "node", top: true, as: "multi" },
+      { id: "mailbox", label: "Mailbox", box: mailbox, kind: "node", top: true, family: "data" },
+      { id: "meals", label: "Meals Clerk", box: meals, kind: "node", top: true, as: "multi" },
+      { id: "travelSession", label: "Travel Clerk’s Session", box: sessions.travel, kind: "record", as: "session" },
+      { id: "mealsSession", label: "Meals Clerk’s Session", box: sessions.meals, kind: "record", as: "session" },
+    ],
+    focus: [],
+    gates: [],
+    lanes: [
+      phone ? { id: "message", d: `M${from[0]} ${from[1]}V${y}H${mailbox[0]}`, label: "message", of: "mailbox",
+        labelAt: [(from[0] + mailbox[0]) / 2 + 2, y - 8] }
+        : { id: "message", y, from: from[0], to: mailbox[0], label: "message", of: "mailbox",
+          labelAt: [(from[0] + mailbox[0]) / 2, y - 8] },
+      phone ? { id: "notice", x: into[0], from: mailbox[1], to: into[1], label: "notice", of: "mailbox",
+        labelAt: [into[0] + 28, (mailbox[1] + into[1]) / 2 + 4] }
+        : { id: "notice", y, from: mailbox[0] + mailbox[2], to: into[0], label: "notice", of: "mailbox",
+          labelAt: [(mailbox[0] + mailbox[2] + into[0]) / 2, y - 8] },
+      ...phone ? [] : [["travel", travel], ["meals", meals]].map(([id, [x, , w]]) => ({
+        d: `M${x} 92L${sessions[id][0]} ${top}M${x + w} 92L${sessions[id][0] + width} ${top}`, plain: true })),
+    ],
+    things: {
+      ...html(rows),
+      ...Object.fromEntries(Object.keys(receipts).map((key) => [key, receipt(Number(key.slice(1)))])),
+      message: callPill("send_message", "42"),
+    },
+    stages: markOnce([
+      {
+        name: "No message",
+        hide: ["mailbox"],
+        frames: [
+          { caption: "The app starts both clerks together, and receipt 42 is on both lists.",
+            ...unseen({ ...at.telling, ...at.plain, ...at.told, ...at.alone }),
+            ...startHidden({ message: from }),
+            ...Object.fromEntries(Object.entries(receipts)
+              .map(([key, place]) => [key, { at: place, show: true, is: "" }])),
+            tu: { at: at.plain.tu, ...showing("") }, mu: { at: at.alone.mu, ...showing("") },
+            active: ["t42", "m42"] },
+          { caption: "The travel clerk reads its list, and the meals clerk 51, 52 and 53.",
+            ...added(at.plain, "tc1", "tr1", "tc2", "tr2"), ...done(["t42", "t41", "t43"]),
+            ...alike(OTHERS, { is: "is-trying" }),
+            active: ["travel", "travelSession", "meals"], metrics: { reads: "once" } },
+          { caption: "Nothing tells the meals clerk what 42 says, so it reads 42 too.", tag: "problem",
+            ...added(at.alone, "mc1", "mr1", "mc2", "mr2"), ...done([...OTHERS, "m42"]),
+            active: ["meals", "mealsSession"], metrics: { reads: ["twice", "bad"] } },
+          { caption: "Receipt 42 was read twice, which cost the meals clerk one more request.",
+            ...added(at.plain, "ta"), ...added(at.alone, "ma"),
+            active: ["travel", "travelSession", "meals", "mealsSession"] },
+        ],
+      },
+      {
+        name: "Message sent",
+        tag: "fix",
+        frames: [
+          { caption: "Start again from the first read, now with a mailbox for the meals clerk.",
+            ...alike(["tc2", "tr2", "ta", "mc1", "mr1", "mc2", "mr2", "ma"], gone), tu: { show: true },
+            ...quiet(["t41", "t43", "m42"]), ...alike(OTHERS, { is: "is-trying" }),
+            active: ["travel", "mailbox"], metrics: { reads: "once" } },
+          { caption: "The travel clerk finds a dinner on the bill, so it calls `send_message`.",
+            ...added(at.telling, "ts", "tk"), message: { at: waits, show: true },
+            active: ["travel", "travelSession", "message", "mailbox"] },
+          { caption: "The meals clerk is still reading, so the message waits in its mailbox.",
+            active: ["mailbox", "meals"], about: ["meals", "mailbox"] },
+          { caption: "The travel clerk does not wait for an answer: it reads 41 and 43.",
+            ...added(at.telling, "tc2", "tr2"), ...done(["t41", "t43"]), active: ["travel", "travelSession"] },
+        ],
+      },
+      {
+        name: "Message read",
+        tag: "fix",
+        frames: [
+          { caption: "The meals clerk’s read returns, so its next request is about to go out.",
+            ...added(at.told, "mc1", "mr1"), ...done(OTHERS), active: ["meals", "mealsSession", "mailbox"] },
+          { caption: "First, its Loop adds the message to the Session, as a notice.",
+            message: { at: into, show: false }, ...added(at.told, "mn"), m42: { is: "is-landed is-heard" },
+            active: ["mailbox", "notice", "meals", "mealsSession"] },
+          { caption: "The model now sees the dinner, 44.00, and answers without reading 42.",
+            ...added(at.told, "ma"), active: ["meals", "mealsSession"] },
+          { caption: "Both totals are the same as before, and receipt 42 was read once.",
+            ...added(at.telling, "ta"), active: ["travel", "travelSession"], metrics: { reads: ["once", "ok"] } },
+        ],
+      },
+      {
+        name: "Too late",
+        frames: [
+          // Its first read stands in its Session still, which is the one a phone shows here.
+          { caption: "Start again, but this time the meals clerk is already reading 42.",
+            ...alike(["ts", "tk", "tc2", "tr2", "ta", "mn", "ma"], gone), message: { at: from, show: false },
+            mr1: { at: at.late.mr1, ...showing("") }, ...quiet(["t41", "t43"]), m42: { is: "is-trying" },
+            active: ["meals", "mealsSession"] },
+          { caption: "The travel clerk sends its message after that, and reads 41 and 43.", tag: "problem",
+            ...added(at.telling, "ts", "tk", "tc2", "tr2"), ...done(["t41", "t43"]),
+            message: { at: waits, show: true }, active: ["travel", "travelSession", "message", "mailbox"] },
+          { caption: "The read returns, and the message joins the Session too late to help.",
+            ...added(at.late, "mc2", "mr2", "mn"), ...done(["m42"]), message: { at: into, show: false },
+            active: ["mailbox", "notice", "meals", "mealsSession"], metrics: { reads: ["twice", "bad"] } },
+          { caption: "Receipt 42 was read twice: a message can change only what comes next.",
+            ...added(at.telling, "ta"), ...added(at.late, "ma"),
+            active: ["travel", "travelSession", "meals", "mealsSession"] },
+        ],
+      },
+    ]),
+  };
+};
+const agentMessages = { ...messagesScene(MULTI_WIDE), layouts: { phone: messagesScene(MULTI_PHONE) } };
+
+// Agent Swarm, as examples/51_agent_swarm.py runs it. First without the swarm: the parent's model calls spawn_agent
+// six times, a category each; max_running is 3, so three clerks start and the last three calls are refused. Then the
+// run starts over with one run_swarm call, one task and the six categories: a clerk starts for each of the first three
+// and the others wait, in order, for a slot. As each clerk stops its slot frees and the next item starts in it. The
+// hardware clerk fails: its read returns an error and its max_turns, 2 model requests, run out, and that error is its
+// row: MaxTurnsExceeded, whose text counts them as model turns. Only once every clerk has stopped does run_swarm
+// return, with one table, a row per item in item order, which joins the parent's Context as one tool result. The panel
+// under Context holds the six categories, the same rows for both ways, so what was refused is seen to wait: each is
+// running, refused, waiting or holds its clerk's result. The order of starts and stops is the one the example prints.
 export const SWARM_ORDER = [["start", "travel"], ["start", "meals"], ["start", "software"], ["stop", "meals"],
   ["start", "hardware"], ["stop", "travel"], ["start", "training"], ["stop", "hardware"], ["start", "office"],
   ["stop", "software"], ["stop", "office"], ["stop", "training"]];
@@ -6588,6 +6801,9 @@ const swarmScene = (layout) => {
   const boxes = multiBoxes(layout, SWARM_RUN.maxRunning, [FIRST]);
   const run = SWARM_RUN, room = ROOM.context[+phone];
   const head = (n) => `[${n + 1}] ${run.items[n]}`;
+  // The same task written six times, a spawn_agent call for each category: one row, a call to a paragraph.
+  const six = multiSaid(layout, "assistant", run.items.map((item) => `Tool call: spawn_agent(${run.agent}, ${
+    run.task.replace("{item}", item).split(" ").slice(0, 4).join(" ")}\u00a0…)`), room);
   const parent = [
     multiSaid(layout, "user", run.ask, room),
     multiSaid(layout, "assistant", `Tool call: run_swarm(${run.agent}, ${run.task.split(":")[0]}:\u00a0…, [${
@@ -6598,17 +6814,19 @@ const swarmScene = (layout) => {
     })(),
     multiSaid(layout, "assistant", run.answer, room),
   ];
-  // A row of the items' panel: the item, then what run_swarm knows of it, as one of three faces: waiting for a slot,
-  // running as its child, or the row its child's report makes. Every face of a row stands in one height.
+  // A row of the categories' panel: the category, then how it stands, as one of its faces: waiting for a slot, its
+  // clerk running, the row its clerk's report makes, or, past the third, its spawn refused. Every face of a row stands
+  // in one height.
   const stateRoom = phone ? 34 : 58;
-  const faceLines = (n) => [["waiting for a slot"], [`agent-${n + 1} running`], wrapLines(run.rows[n], stateRoom)];
+  const faceLines = (n) => [["waiting for a slot"], ["running"], wrapLines(run.rows[n], stateRoom),
+    ...n < run.maxRunning ? [] : [wrapLines(`refused: ${run.refused}`, stateRoom)]];
   const itemHeight = (n) => layout.row(Math.max(...faceLines(n).map((lines) => lines.length)));
-  const tone = (n, f) => (f === 2 ? (n === 3 ? "is-failed" : "is-done") : f ? "is-running" : "is-waiting");
+  const tone = (n, f) => ["is-waiting", "is-running", n === 3 ? "is-failed" : "is-done", "is-failed"][f];
   const item = (n) => `<div class="flow-line is-item${!phone && itemHeight(n) > 32 ? " is-block" : ""}" style="height:${
     itemHeight(n)}px">${faceLines(n).map((lines, f) => `<span class="flow-face"><span class="flow-source">${
     escape(head(n))}</span><span class="flow-said-lines ${tone(n, f)}">${
     lines.map((text) => `<span>${escape(text)}</span>`).join("")}</span></span>`).join("")}</div>`;
-  const stateFace = faceOf(["wait", "run", "done"]);
+  const stateFace = faceOf(["wait", "run", "done", "refused"]);
   const heights = (rows) => rows.map(({ height }) => height);
   // As Subagents' panels stand: on a wide screen Context beside the overview and the items under it, on a phone the
   // items under Subagents and Context under them.
@@ -6625,6 +6843,7 @@ const swarmScene = (layout) => {
   }
   const middle = ([x, , width]) => x + width / 2;
   const inContext = rowsIn(context, heights(parent), middle(context));
+  const sixAt = rowsIn(context, heights([parent[0], six]), middle(context))[1];
   const inItems = rowsIn(items, itemHeights, middle(items));
   const slotAt = (n) => { const [x, y, sw, sh] = boxes.slots[n]; return [x + sw / 2, y + sh / 2]; };
   // The first three open in Tools as the call lands, then go down the task line, each pill the whole way into its
@@ -6647,31 +6866,35 @@ const swarmScene = (layout) => {
   const done = (...names) => Object.fromEntries(names.flatMap((name) => [[name, { is: "is-landed" }],
     [r(name), face("done", "is-new")]]));
   const start = (name) => ({ [name]: { show: true, is: "" }, [r(name)]: face("run") });
+  // Every pill out of sight, where it opens: the first three in Tools, a later one in its slot.
+  const away = startHidden(Object.fromEntries(run.items.map((name) => [name, FIRST.includes(name) ? opened[name]
+    : at(name)])));
   // The model requests the example counts: the parent's, and those of the clerks that have stopped, the records
   // Subagents has delivered, each clerk's two (`run.requests`), so the tile fills as each stops.
   const stopped = (count) => ({ clerks: String(count * run.requests.clerks / run.items.length) });
   return {
     title: "Six July Categories, Three Clerks at a Time, One Table",
-    subtitle: "One run_swarm call: three clerks at a time, the rest waiting, and one table back",
+    subtitle: "First six calls, three refused; then one call, and three items wait in line",
     timeline: true,
     detail: true,
-    // Context's call, table and answer, and the six items, stand as outlines where they land until they do
-    // (`comingRows`), so neither panel waits empty.
-    coming: true,
+    // Context's calls and table, and the six categories, stand as outlines where they land until they do
+    // (`comingRows`), so neither panel waits empty. The answer has none: the first stage never comes to it.
+    coming: ["six", "q2", "q3", ...keys],
     frameMs: 2500,
     size: [phone ? 336 : 1040, Math.max(items[1] + items[3], context[1] + context[3])],
     metrics: [
-      { id: "parent", label: "Parent’s model requests", start: "0" },
-      { id: "clerks", label: "Stopped clerks’ model requests", start: "0" },
+      { id: "parent", label: "Model requests by the parent", start: "0" },
+      { id: "clerks", label: "Model requests by stopped clerks", start: "0" },
     ],
     // What lands in Subagents lands in its slots, and in the items' panel.
     mirrors: { detailContext: "context", detailItems: "multi", slot1: "multi", slot2: "multi", slot3: "multi" },
     parts: multiParts(boxes, [["detailContext", "Context", context, "context"],
-      ["detailItems", "run_swarm’s items, in item order", items]]),
+      ["detailItems", "The six categories", items]]),
     focus: [],
     gates: [],
     lanes: multiLanes(layout, boxes, [[boxes.context, context], [boxes.multi, items]]),
     things: {
+      six: six.html,
       ...Object.fromEntries(parent.map(({ html }, n) => [`q${n + 1}`, html])),
       ...Object.fromEntries(run.items.map((_, n) => [`r${n + 1}`, item(n)])),
       ...Object.fromEntries(run.items.map((name, n) => [name, childPill(name, n === 3 ? MARK.stop : MARK.done)])),
@@ -6679,25 +6902,43 @@ const swarmScene = (layout) => {
     },
     stages: settle([
       {
-        name: "One call",
+        // Without the swarm: a problem from the frame that shows its cost. The rows are the ones run_swarm's items will
+        // stand in, so that the three refused here are seen to wait there.
+        name: "Six calls",
         frames: [
           { caption: "Ada, the user, asks the parent for July’s expenses, totaled by category.",
             active: ["loop", "add", "context"],
-            ...unseen(Object.fromEntries(parent.map((_, n) => [`q${n + 1}`, inContext[n]]))),
+            ...unseen({ six: sixAt, ...Object.fromEntries(parent.map((_, n) => [`q${n + 1}`, inContext[n]])) }),
             q1: { at: inContext[0], show: true, is: "is-new" },
             ...Object.fromEntries(keys.map((key, n) => [key, { at: inItems[n], show: false, is: stateFace("wait") }])),
-            ...startHidden(Object.fromEntries(run.items.map((name) => [name, FIRST.includes(name) ? opened[name]
-              : at(name)]))),
+            ...away,
             unreadable: { at: [at("hardware")[0], boxes.multi[1] + boxes.multi[3] + 22], show: false, is: "" } },
-          // The six categories the call names stand faint in the items' panel as the call lands, by their names
-          // alone (`is-named`): the items run_swarm is about to take, so the panel never waits empty for them. They
-          // become its records, each with its state, as its clerks take their slots.
-          { caption: "Its model calls `run_swarm` once: one task, six categories.", active: ASK, q2: showing(),
-            metrics: { parent: "1" },
+          { caption: "With `spawn_agent`, the parent has to write the same task six times.", tag: "problem",
+            active: ASK, six: showing(), metrics: { parent: "1" } },
+          { caption: "`max_running` is 3: there are three slots, so three clerks run at a time.",
+            active: ["loop", "call", "tools", "task", "multi", ...FIRST, "r1", "r2", "r3"],
+            ...Object.fromEntries(FIRST.map((name) => [name, { at: at(name), show: true, is: "" }])),
+            ...alike(["r1", "r2", "r3"], { show: true, is: stateFace("run") }) },
+          { caption: "The other three calls are refused: the parent must repeat them later.",
+            active: ["tools", "result", "loop", "r4", "r5", "r6"],
+            ...alike(["r4", "r5", "r6"], { show: true, ...face("refused", "is-stopped") }) },
+        ],
+      },
+      {
+        // The run again, with the swarm: the six calls, the clerks and the refusals go, and one call stands in their
+        // place.
+        name: "One call",
+        tag: "fix",
+        frames: [
+          // The six categories the call names stand faint in their panel as the call lands, by their names alone
+          // (`is-named`): the items run_swarm is about to take, so the panel never waits empty for them. They become
+          // its records, each with its state, as its clerks take their slots.
+          { caption: "Start again with `run_swarm`: one task, written once, and six items.", active: ASK,
+            six: gone, ...away, q2: showing(),
             ...alike(keys, { show: true, is: `${stateFace("wait")} is-faint is-named` }), last: keys },
-          { caption: "Tools runs `run_swarm`, which starts a clerk for each of the first three.",
+          { caption: "Tools runs `run_swarm`, which starts clerks for the first three items.",
             active: ["loop", "call", "tools"], ...alike(FIRST, { show: true }) },
-          { caption: "Each clerk takes a slot in Subagents; the other three items wait.",
+          { caption: "The clerks take the three slots, and the other three items wait in line.",
             active: ["tools", "task", "multi", "travel", "meals", "software", "r1", "r2", "r3"],
             ...Object.fromEntries(FIRST.flatMap((name) => Object.entries(start(name))
               .map(([key, change]) => [key, key === name ? { ...change, at: at(name) } : change]))),
@@ -6708,51 +6949,47 @@ const swarmScene = (layout) => {
       {
         name: "A slot frees",
         frames: [
-          { caption: "The meals clerk stops first: 4 receipts, 171.60 EUR.", active: ["meals"], ...done("meals"),
+          { caption: "The meals clerk finishes first: 4 receipts, 171.60 EUR.", active: ["meals"], ...done("meals"),
             metrics: stopped(1) },
-          { caption: "Hardware takes the slot meals freed; training and office still wait.",
-            active: ["tools", "task", "hardware", "r4"], meals: gone, ...start("hardware") },
-          { caption: "The travel clerk stops: 3 receipts, 898.20 EUR.", active: ["travel"], ...done("travel"),
-            metrics: stopped(2) },
-          { caption: "Training takes travel’s slot; office is the last item waiting.",
-            active: ["tools", "task", "training", "r5"], travel: gone, ...start("training") },
+          { caption: "`run_swarm` starts the next item, hardware, in the free slot.",
+            active: ["tools", "task", "multi", "hardware", "r4"], meals: gone, ...start("hardware") },
+          // The same again in one step, now that the reader has seen it in two: the next clerk stands in the slot of
+          // the one that stopped.
+          { caption: "Travel has its total, 898.20 EUR, and training takes its slot.",
+            active: ["tools", "task", "multi", "training", "r1", "r5"], travel: gone, ...start("training"),
+            [r("travel")]: face("done", "is-new"), metrics: stopped(2) },
         ],
       },
       {
-        name: "A failure is a row",
+        name: "A clerk fails",
         frames: [
-          { caption: "Hardware fails: unreadable scans spend its `max_turns`, 2 model requests.",
+          { caption: "The hardware clerk fails: at its limit, two requests, it has no total.",
             active: ["hardware", "unreadable"], hardware: { is: "is-stopped" }, unreadable: { show: true, is: "is-stopped" },
             r4: face("done", "is-stopped"), metrics: stopped(3) },
-          { caption: "Office takes the slot hardware freed; no item waits now.",
-            active: ["tools", "task", "office", "r6"], hardware: gone, unreadable: gone, ...start("office") },
-        ],
-      },
-      {
-        // With no item waiting, a stop frees a slot nothing takes, so the last three stop in one step, in the order
-        // the example's clerks do; their rows say what each found.
-        name: "The rest stop",
-        frames: [
-          { caption: "Software, office and training stop, with 2, 3 and 2 receipts.",
-            active: ["software", "office", "training", "r3", "r5", "r6"], about: ["r3", "r5", "r6"],
-            ...done("software", "office", "training"), metrics: stopped(6), lingerMs: 750 },
+          { caption: "The others go on, and office, the last item, takes the free slot.",
+            active: ["tools", "task", "multi", "office", "r6"], hardware: gone, unreadable: gone, ...start("office") },
         ],
       },
       {
         name: "One table",
         frames: [
-          // The table is the items' rows, in item order: they light as run_swarm returns it and stay lit to the
+          // With no item waiting, a stop frees a slot nothing takes, so the last three stop in one step, in the order
+          // the example's clerks do; their rows say what each found.
+          { caption: "The last three clerks finish: software, office and training.",
+            active: ["software", "office", "training", "r3", "r5", "r6"], about: ["r3", "r5", "r6"],
+            ...done("software", "office", "training"), metrics: stopped(6), lingerMs: 750 },
+          // The table is the categories' rows, in item order: they light as run_swarm returns it and stay lit to the
           // end, and it joins Context in a frame of its own, so its row lands while that frame's sentence stands.
           { caption: "Every clerk has stopped, so `run_swarm` returns one table, in item order.",
             active: ["multi", "answer", "tools", "result", "loop", ...keys],
-            ...alike(LAST, gone) },
+            ...alike(LAST, gone), ...Object.fromEntries(LAST.map((name) => [r(name), face("done")])) },
           { caption: "Loop adds the table to Context, as the call’s one result.",
             active: ["loop", "add", "context", ...keys], q3: showing() },
-          { caption: "The model answers from it; the parent made 2 requests, the clerks 12.", active: [...ASK, ...keys],
+          { caption: "The answer adds five totals and says that the hardware clerk failed.", active: [...ASK, ...keys],
             q4: showing(), metrics: { parent: String(run.requests.parent) } },
         ],
       },
-    ], (key) => (/^q\d$/.test(key) ? "context" : /^r\d$/.test(key) ? "items" : undefined), phone),
+    ], (key) => (/^(q\d|six)$/.test(key) ? "context" : /^r\d$/.test(key) ? "items" : undefined), phone),
   };
 };
 const swarmFlow = { ...swarmScene(MULTI_WIDE), layouts: { phone: swarmScene(MULTI_PHONE) } };
@@ -7460,372 +7697,277 @@ const shownAt = (places, keys, is = "is-new") =>
   Object.fromEntries(keys.map((key) => [key, { at: places[key], ...showing(is) }]));
 // A panel as tall as rows of these heights stacked from 40 under its top, 6 apart, with 10 under the last.
 const panelHeight = (heights, gap = 6) => 40 + heights.reduce((sum, height) => sum + height + gap, -gap) + 10;
-// MCP Loading's and Agent Coordination's figures, built here, where the rows their panels draw are defined.
+// MCP Loading's and Shared State's figures, built here, where the rows their panels draw are defined.
 const mcpLoading = { ...loadingScene(LOADING_WIDE), layouts: { phone: loadingScene(LOADING_PHONE) } };
-const coordination = { ...coordinationScene(coordWide()), layouts: { phone: coordinationScene(coordPhone()) } };
+const coordination = { ...coordinationScene("wide"), layouts: { phone: coordinationScene("phone") } };
 
-// Agent Teams (agent/ext/agents/team.py), as examples/53_agent_team.py runs it, drawn as Skills draws its parts: a
-// small overview, the Lead over its two teammates, the Checker and the Drafter, each with a dashed cell for the run
-// slot, over the Board that keeps the tasks and the mail; and panels that magnify the Board's tasks (`mirrors`) and
-// each member's Session. The app sets max_running=1, so one teammate runs at a time: the slot is one marker, in the
-// cell of the teammate that holds it, and it moves as a run ends and the waiting teammate starts; the lead's own runs
-// take none. The checker's claim of T3 is refused, since T1 and T2 are pending, and it answers and goes idle; the
-// drafter claims and publishes T1 and T2, and messages the checker, whose next run starts on the same Session with
-// the message, claims T3 and publishes the totals. Each run that ends reaches the lead as an idle notice, through
-// its mail on the Board, and wakes it: twice it answers "Waiting for the team.", the third time it shuts both
-// teammates down and answers. A teammate's call travels down its line into the Board and a result back up, so a phone,
-// whose panels stand under the overview, sees each set off and land before it goes to the rows they change. A run's
-// end is one step: the slot moves on, or is freed, and the lead's mail line draws up from the Board into the Lead,
-// whose Session's notice row lands as the line does. A Session's panel shows its member's latest run, under how many
-// messages came before; a row folds the messages between those the figure names, as "… 8 messages: …".
+// Agent Teams (agent/ext/agents/team.py), as examples/53_agent_team.py runs it: three agents over one list of tasks.
+// The shared list stands on top, a row for each task: what it needs, who claimed it, its status and what was written
+// for it. The members stand under it in a row, the lead between its two teammates, each over its own Session
+// (`mirrors`), so every line is straight and none crosses another: a member's calls go up into the list, a teammate's
+// notices across to the lead, and the drafter's message to the checker under the lead. A call rests in the list over
+// the member that made it; the checker's first one is refused there, in the danger color. A teammate's box says when
+// it is idle, and in the end that it is stopped. The checker's Session keeps the rows of its first run, and those of
+// its second stand under them. A folded row stands for the entries the figure leaves out, "… 7 entries: …" (a message
+// here is what one member sends another), and the lead's Session shows the last thing it heard, or says to Ada, under
+// how many entries came before. A notice is
+// written in words, who sent it and what it says, where the Session stores it as JSON. The example runs one teammate at
+// a time, so that its output is the same each time; the figure has no need to say so.
 // tests/book_multi_agent_examples.test.mjs runs the example and compares.
-const TEAM_IDLE = (name, answer) => `[Teammate idle] ${dumps({ name, status: "idle", answer })}`;
+const TEAM_TOTALS = "The totals are right: 1,069.80 EUR. No part of receipt 42 is counted twice.";
 export const TEAM_RUN = {
-  tasks: [["T1", "Draft the travel section", ""], ["T2", "Draft the meals section", ""],
-    ["T3", "Check the report totals", "T1, T2"]],
-  // Each member's runs, each a list of its messages, [role, text], or [count, what] for messages folded into a row.
+  // Each task: its id, its description, what it needs, and what its teammate wrote for it.
+  tasks: [["T1", "Write the travel section", "", "Travel, receipts 41, 42, 43: 898.20 EUR"],
+    ["T2", "Write the meals section", "", "Meals, receipts 51, 52, 53, 42: 171.60 EUR"],
+    ["T3", "Check the totals", "T1, T2", "Travel 898.20 + meals 171.60 = 1,069.80 EUR"]],
+  // Each Session's rows, in order: [role, text] for a message, and [count, what] for messages folded into one row.
+  checker: [["user", "Check the totals: task T3."], [2, "T3 claimed and refused"],
+    ["assistant", "T3 needs T1 and T2 first."],
+    ["notice", "from drafter: Receipt 42 is in both sections: its room in travel, its dinner in meals."],
+    [7, "T3 claimed and completed"], ["assistant", TEAM_TOTALS]],
+  drafter: [["user", "Write the sections on the list, one by one."], [8, "T1 claimed and completed"],
+    [6, "T2 claimed and completed"], [2, "the checker told about receipt 42"],
+    ["assistant", "Travel 898.20 EUR, meals 171.60 EUR."]],
+  // The lead's Session at five moments, two rows each; "earlier" is every message before the one that follows.
   lead: [
-    [["user", "Prepare the July expense report with a drafter and a checker."],
-      [4, "create_task × 3 and their results"], [3, "add_teammate × 2 and their results"],
-      ["assistant", "Waiting for the team."]],
-    [["notice", TEAM_IDLE("checker", "T3 needs T1 and T2 first; I will check once they are published.")],
-      ["assistant", "Waiting for the team."]],
-    [["notice", TEAM_IDLE("drafter", "Drafted travel (840) and meals (210).")], ["assistant", "Waiting for the team."]],
-    [["notice", TEAM_IDLE("checker", "Totals check: 1050. Travel 840 includes the 60 refund.")],
-      [3, "shutdown_teammate × 2 and their results"],
-      ["assistant", "July report ready. Drafted travel (840) and meals (210). Totals check: 1050. Travel 840 includes "
-        + "the 60 refund."]],
-  ],
-  checker: [
-    [["user", "Check the totals in T3 once T1 and T2 are published."],
-      ["assistant", "Tool call: claim_task(T3, revision=0)"],
-      ["tool", dumps({ error: { type: "ValueError", message: "dependencies are not completed" } })],
-      ["assistant", "T3 needs T1 and T2 first; I will check once they are published."]],
-    [["notice", `[Team message] ${dumps({ from: "drafter", text: "travel total includes the refund" })}`],
-      [9, "board_tasks, claim_task, expenses × 2, publish_task and their results"],
-      ["assistant", "Totals check: 1050. Travel 840 includes the 60 refund."]],
-  ],
-  drafter: [
-    [["user", "Draft T1 (travel) and T2 (meals) from the expense records, publish each, then tell checker what to "
-      + "watch for."], [11, "claim_task × 2, expenses × 2, publish_task × 2, send_message and their results"],
-    ["assistant", "Drafted travel (840) and meals (210)."]],
+    [["user", "Write the July expense report and check its totals."], [8, "3 tasks listed, 2 teammates added"]],
+    [[9, "earlier"], ["notice", "checker idle: T3 needs T1 and T2 first."]],
+    [[11, "earlier"], ["notice", "drafter idle: Travel 898.20 EUR, meals 171.60 EUR."]],
+    [[13, "earlier"], ["notice", `checker idle: ${TEAM_TOTALS}`]],
+    [[17, "earlier"], ["assistant",
+      "The July report is ready. Travel 898.20 EUR, meals 171.60 EUR. Together: 1,069.80 EUR."]],
   ],
 };
-// What the checker publishes as T3's result, its name and its content, as the example prints them ("published
-// totals: ...").
-export const TEAM_PUBLISHED = ["totals", "Travel 840 + meals 210 = 1050"];
-const TEAM_MEMBERS = ["lead", "checker", "drafter"];
-const TEAM_KEY = { lead: "l", checker: "c", drafter: "d" };
-// A member's rows, each keyed by its member, its run and its place in the run, as "l2r1"; a run after the first opens
-// with how many messages came before it ("l2e").
-const teamRows = (member) => TEAM_RUN[member].flatMap((run, r) => {
-  const before = TEAM_RUN[member].slice(0, r).flat()
-    .reduce((sum, [what]) => sum + (typeof what === "number" ? what : 1), 0);
-  return [...(r ? [[`${TEAM_KEY[member]}${r + 1}e`, [before, "earlier"]]] : []),
-    ...run.map((message, n) => [`${TEAM_KEY[member]}${r + 1}r${n}`, message])];
-});
-// A folded row's words: how many messages it stands for, and which.
-const foldWords = ([count, what]) =>
-  (what === "earlier" ? `… ${count} earlier messages` : `… ${count} messages: ${what}`);
-// What a person or a model writes, broken between words, each line as long as `width` lets it; a call and what the
-// runtime writes, JSON, break as wrapText breaks them.
+// A row's words broken between them, each line as long as `width` lets it.
 const proseLines = (text, width) => chineseLines(text, width) ?? text.split(" ").reduce((lines, word) => {
   if (lines.length && `${lines.at(-1)} ${word}`.length <= width) lines[lines.length - 1] += ` ${word}`;
   else lines.push(word);
   return lines;
 }, []);
-const TEAM_COLUMNS = [["id", 60], ["description", 250], ["needs", 90], ["owner", 90], ["status", 110]];
-// A task's card on a phone is Agent Coordination's, its owner's cell 80 wide, so "checker" stands whole.
-const TEAM_CARD = { ...BOARD_CARD, owner: 80 };
-// The layouts. Wide, the checker's Session stands under the overview, its rows 320 wide, and the Board's tasks, the
-// lead's Session and the drafter's at the right, 600 wide; a message's lines hold 34 characters at the left, under
-// its role as on a phone, so the Session ends within a 1440 by 900 screen's room, and 52 beside it at the right, a
-// folded row's 36 and 80, in the sans. A phone stands the panels under the overview in the order the run
-// first fills them, the lead's, tasks, then the checker's and the drafter's in one place (`shares`), 312 wide, a role
-// over its lines of 32, and a folded row's lines of 32. A teammate's Session shows its task with the first rows of
-// its run the figure tells, so a frame that hands the slot on changes the overview and the lead's Session, the
-// panel a phone stands first under it, which it keeps in view with the slot. The teammates stand 76 apart, so the
-// lead's mail line runs between them as wide from either as a pill of "idle" would need, clear of its call line; the
-// Board names itself under what rests in it, so nothing that comes into it or leaves it passes over the name.
-const TEAM_WIDE = { phone: false, chars: { lead: 52, checker: 34, drafter: 52 }, folds: { lead: 80, checker: 36,
-  drafter: 80 }, box: { lead: [20, 20, 344, 44], checker: [20, 112, 134, 120], drafter: [230, 112, 134, 120],
-  board: [20, 284, 344, 60] }, laneLabel: 92, resultLabel: 262 };
-const TEAM_PHONE = { phone: true, chars: { lead: 32, checker: 32, drafter: 32 }, folds: { lead: 32, checker: 32,
-  drafter: 32 }, box: { lead: [12, 12, 312, 40], checker: [12, 96, 118, 116], drafter: [206, 96, 118, 116],
-  board: [12, 264, 312, 60] }, laneLabel: 78, resultLabel: 242 };
+const TEAM_COLUMNS = [["id", 48], ["task", 220], ["needs", 86], ["owner", 118], ["status", 126], ["result", 366]];
+// On a phone each task is a card: its id, its description and what it needs on one line, its owner and status on the
+// next, each beside its name, and its result under them.
+const TEAM_CARD = { height: 84, pad: 6, name: 61, needs: 70, owner: 80, status: 98 };
+// The layouts. `first` is the middle of the list's first row and `pitch` the way to the next. `room` is how many
+// characters a line of a member's Session holds, and `fold` those of a folded row, in the sans. Wide, a Session is as
+// wide as its member's box, a teammate's role beside its lines, and the lead's, in the narrow column between them, over
+// them. A phone stands the members in a row under the list and then the Sessions, 312 wide, the teammates' two in one
+// place (`shares`), each role over its lines of 33.
+const TEAM_WIDE = { list: [20, 20, 1000, 212], first: 105, pitch: 34, notice: 298, sessions: 332,
+  box: { checker: [20, 276, 355, 44], lead: [421, 276, 198, 44], drafter: [665, 276, 355, 44] },
+  room: { checker: 28, lead: 21, drafter: 28 }, fold: { checker: 48, lead: 26, drafter: 48 } };
+const TEAM_PHONE = { phone: true, list: [4, 4, 328, 340], first: 86, pitch: 90, notice: 408, sessions: 464,
+  box: { checker: [4, 380, 78, 72], lead: [129, 380, 78, 44], drafter: [254, 380, 78, 72] },
+  room: { checker: 33, lead: 33, drafter: 33 }, fold: { checker: 48, lead: 48, drafter: 48 } };
 const teamsScene = (g) => {
-  const { box, phone } = g;
-  // Each member's rows: a message as `proseLines` or `wrapText` breaks it, beside its role, or over it in the
-  // checker's narrow Session and on a phone; a folded row its words in the sans, with no role. A row of one line
-  // stands 32 tall, 8 and 18 a line for more, and under its role 30 and 18 a line; a folded row 8 and 18 a line.
-  const rowsOf = (member) => teamRows(member).map(([key, message]) => {
-    const [what, text] = message;
+  const { box, list, phone } = g, MEMBERS = ["checker", "lead", "drafter"], MATES = ["checker", "drafter"];
+  const middle = ([x, , w]) => x + w / 2, foot = ([, y, , h]) => y + h;
+  // A row of a Session: a message, its role over its lines of 18 or beside them, or a folded row's words.
+  const rowOf = (member, [what, text]) => {
+    const kind = phone ? "" : member === "lead" ? " is-lead" : " is-mate";
     if (typeof what === "number") {
-      const lines = wrapText(foldWords(message), g.folds[member]);
-      return { key, height: 8 + 18 * lines.length, html: `<div class="flow-line is-block is-folded${
-        member === "checker" && !phone ? " is-narrow" : ""}"><span class="flow-said-lines">${
-        lines.map((line) => `<span>${escape(line)}</span>`).join("")}</span></div>` };
+      const lines = proseLines(text === "earlier" ? `… ${what} earlier entries` : `… ${what} entries: ${text}`,
+        g.fold[member]);
+      return { height: 8 + 18 * lines.length, html: `<div class="flow-line is-block is-folded${kind}"><span
+        class="flow-said-lines">${lines.map((line) => `<span>${escape(line)}</span>`).join("")}</span></div>` };
     }
-    const prose = ["user", "assistant"].includes(what) && !text.startsWith("Tool call:");
-    const lines = prose ? proseLines(text, g.chars[member]) : wrapText(text, g.chars[member]);
-    const kind = `is-told${member === "checker" && !phone ? " is-narrow" : ""}`, over = phone || member === "checker";
-    return { key, height: over ? saidHeight(lines.length) : lines.length > 1 ? 8 + 18 * lines.length : 32,
-      html: textRow(what, lines, { over, kind }) };
-  });
-  const rows = Object.fromEntries(TEAM_MEMBERS.map((member) => [member, rowsOf(member)]));
-  // A run's rows stack from the panel's top, each run in the room the tallest takes.
-  const runsOf = (member) => {
-    const runs = [];
-    for (const row of rows[member]) {
-      const opens = /\d+(e|r0)$/.test(row.key), after = runs.at(-1)?.at(-1)?.key.endsWith("e");
-      if (opens && !(row.key.endsWith("r0") && after)) runs.push([]);
-      runs.at(-1).push(row);
-    }
-    return runs;
+    const over = phone || member === "lead", lines = proseLines(text, g.room[member]);
+    return { height: over ? saidHeight(lines.length) : lines.length > 1 ? 8 + 18 * lines.length : 32,
+      html: textRow(what, lines, { over, kind: `is-told${kind}` }) };
   };
-  const panelFor = (member) => 40 + Math.max(...runsOf(member).map((run) =>
-    run.reduce((sum, { height }) => sum + height + 6, -6))) + 10;
-  let panels;
-  if (phone) {
-    const lead = [4, 336, 328, panelFor("lead")];
-    // The cards, and under T3's, 4 below, the line of 20 of what it publishes.
-    const tasks = [4, lead[1] + lead[3] + 16, 328, 40 + 3 * TEAM_CARD.height + 2 * TEAM_CARD.gap + 24 + 12];
-    // The teammates' Sessions share one place under it, as tall as the taller, so the drafter's run, between the
-    // Board's tasks and the run slot in the overview, stands as near both as the checker's does.
-    const teammate = [4, tasks[1] + tasks[3] + 16, 328, Math.max(panelFor("checker"), panelFor("drafter"))];
-    panels = { tasks, checker: teammate, drafter: teammate, lead };
-  } else {
-    const tasks = [400, 20, 620, 206];
-    const lead = [400, tasks[1] + tasks[3] + 16, 620, panelFor("lead")];
-    const drafter = [400, lead[1] + lead[3] + 16, 620, panelFor("drafter")];
-    const checker = [20, box.board[1] + box.board[3] + 16, 344, panelFor("checker")];
-    panels = { tasks, checker, drafter, lead };
-  }
-  const size = [phone ? 336 : 1040, Math.max(...Object.values(panels).map(([, y, , h]) => y + h))];
-  const places = {};
-  for (const member of TEAM_MEMBERS) {
-    const [x, y, w] = panels[member];
-    for (const run of runsOf(member)) {
-      const at = stackRows(x + w / 2, y, run.map(({ height }) => height));
-      run.forEach(({ key }, n) => { places[key] = at[n]; });
-    }
-  }
-  // The tasks, a table on a wide screen and a card for each on a phone, its owner and status cells laid over it.
-  let tasks;
-  if (phone) {
-    const [tx, ty, tw] = panels.tasks, width = tw - 16, x = tx + tw / 2;
-    const cardAt = (n) => ty + 40 + TEAM_CARD.height / 2 + n * (TEAM_CARD.height + TEAM_CARD.gap);
-    const { pad, name, owner } = TEAM_CARD, left = tx + 8 + pad, status = width - 2 * pad - 2 * name - owner;
-    const widths = { owner, status };
-    const xs = { owner: left + name + owner / 2, status: left + 2 * name + owner + status / 2 };
-    const lineAt = (n) => cardAt(n) - TEAM_CARD.height / 2 + 2 + TEAM_CARD.call + TEAM_CARD.line / 2;
-    tasks = { head: null, rowAt: (n) => [x, cardAt(n)],
-      row: ([id, does, needs]) => `<div class="flow-line is-card"><b>${escape(id)}<span>${escape(does)}</span>${
-        needs ? `<i>needs ${escape(needs)}</i>` : ""}</b>${["owner", "status"].map((column) =>
-        `<span>${column}</span><span></span>`).join("")}</div>`,
-      cell: (column, text, tone) => tableCell({ width: widths[column] }, text, tone),
-      cellAt: (column, n) => [xs[column], lineAt(n)],
-      published: { at: [x, cardAt(2) + TEAM_CARD.height / 2 + 14], width } };
-  } else {
-    // The table as Agent Coordination's, its rows 36 apart from 85 under the panel's top, so under T3's the panel
-    // holds the line of what T3 publishes, as wide as the description and needs it stands under.
-    const table = tableIn(TEAM_COLUMNS, panels.tasks[1]), at = (n) => panels.tasks[1] + 85 + 36 * n;
-    const cells = columnsAt(TEAM_COLUMNS), left = cells.description.x - cells.description.width / 2;
-    const width = cells.needs.x + cells.needs.width / 2 - left;
-    tasks = { ...table, rowAt: (n) => [table.rowAt(n)[0], at(n)],
-      cellAt: (column, n) => [table.cellAt(column, n)[0], at(n)],
-      published: { at: [left + width / 2, at(2) + 31], width },
-      row: ([id, does, needs]) => `<div class="flow-line is-cells" style="${
-        gridOf(TEAM_COLUMNS)}"><span>${escape(id)}</span><span>${escape(does)}</span><span>${
-        escape(needs)}</span><span></span><span></span></div>` };
-  }
-  // The overview: where a member's call rests in the Board, under it; the cell of the run slot in each teammate; and
-  // the lead's lines to the Board, between its teammates.
-  const middle = ([x, , w]) => x + w / 2;
-  const inBoard = box.board[1] + (box.board[3] - 26) / 2;
-  const slotCell = (member) => { const [x, y, w] = box[member]; return [x + 10, y + NAME_BAND + 4, w - 20, 34]; };
-  const slotAt = (member) => { const [x, y, w, h] = slotCell(member); return [x + w / 2, y + h / 2]; };
-  const callRow = (member) => { const [x, y, w, h] = box[member]; return [x + w / 2, y + h - 22]; };
-  const gap = (box.checker[0] + box.checker[2] + box.drafter[0]) / 2;
-  const intake = { lead: [gap, inBoard], checker: [middle(box.checker), inBoard],
-    drafter: [middle(box.drafter), inBoard] };
-  const memberLanes = (member) => {
-    const c = middle(box[member]), [, y, , h] = box[member], low = y + h, board = box.board[1];
-    return [
-      { id: `${member}-call`, x: c - 12, from: low, to: board, label: "call", labelAt: [c - 34, g.resultLabel] },
-      { id: `${member}-result`, x: c + 12, from: board, to: low, label: "result", labelAt: [c + 40, g.resultLabel] },
-    ];
+  // The rows by their keys: "checker1" and on, "drafter1" and on, and at the lead's first moment "lead1a" and "lead1b".
+  const rows = {}, groups = [];
+  const group = (member, named) => {
+    for (const [key, message] of named) rows[key] = rowOf(member, message);
+    const keys = named.map(([key]) => key), heights = keys.map((key) => rows[key].height);
+    groups.push({ member, keys, heights, tall: panelHeight(heights) });
+    return keys;
   };
-  const [lx, ly, , lh] = box.lead;
-  const lanes = [
-    { id: "lead-call", x: gap - 12, from: ly + lh, to: box.board[1], label: "call", labelAt: [gap - 34, g.laneLabel] },
-    { id: "lead-mail", x: gap + 12, from: box.board[1], to: ly + lh, label: "mail", labelAt: [gap + 34, g.laneLabel] },
-    ...memberLanes("checker"), ...memberLanes("drafter"),
-    ...phone ? [] : [{ d: `M364 ${box.board[1]}L400 20M364 ${box.board[1] + box.board[3]}L400 226`, plain: true }],
-  ];
-  const T = (n) => TEAM_RUN.tasks[n];
-  const cellsOf = (key, n) => ({ [`${key}Owner`]: tasks.cellAt("owner", n),
-    ...Object.fromEntries(["Pending", "Running", "Done"].map((state) => [`${key}${state}`,
-      tasks.cellAt("status", n)])) });
-  const cells = { ...cellsOf("t1", 0), ...cellsOf("t2", 1), ...cellsOf("t3", 2), t3Published: tasks.published.at };
-  // The drafter's message waits in the Board's mail, under the lane it goes up.
-  const mailAt = { checker: [middle(box.checker) + (phone ? 0 : 12), inBoard] };
-  // A teammate's status, in its cell when it does not hold the slot: waiting (it has input and no free slot), idle or
-  // stopped.
-  const states = { drafterWaits: slotAt("drafter"), checkerIdle: slotAt("checker"), checkerWaits: slotAt("checker"),
-    drafterIdle: slotAt("drafter"), checkerStopped: slotAt("checker"), drafterStopped: slotAt("drafter") };
-  // Where each pill starts: a teammate's call in the teammate, so it goes down its line into the Board, and a result
-  // in the Board, so it comes up; the lead's calls, the mail and the idle notices where they appear.
-  const pills = { createCall: intake.lead, claimT3: callRow("checker"), refused: intake.checker,
-    drafterCall: callRow("drafter"), sendCall: callRow("drafter"), message: mailAt.checker,
-    claimAgain: callRow("checker"), publishT3: callRow("checker"), shutdown: intake.lead, slot: slotAt("checker") };
-  // A Session's run: its rows shown and marked, and the run before it gone.
-  const run = (member, r) => Object.fromEntries(rows[member].flatMap(({ key }) => {
-    const [, of] = key.match(/^\w(\d+)/);
-    return Number(of) === r ? [[key, showing()]] : Number(of) === r - 1 ? [[key, gone]] : [];
+  const said = Object.fromEntries(MATES.map((member) =>
+    [member, group(member, TEAM_RUN[member].map((message, n) => [`${member}${n + 1}`, message]))]));
+  const moments = TEAM_RUN.lead.map((moment, n) =>
+    group("lead", moment.map((message, m) => [`lead${n + 1}${"ab"[m]}`, message])));
+  const tallest = (members) =>
+    Math.max(...groups.filter(({ member }) => members.includes(member)).map(({ tall }) => tall));
+  const session = Object.fromEntries(MEMBERS.map((member) => {
+    const lead = member === "lead", [x, , w] = phone ? list : box[member];
+    return [member, [x, g.sessions + (phone && lead ? tallest(MATES) + 12 : 0), w, tallest(lead ? ["lead"] : MATES)]];
   }));
-  const marked = (keys) => Object.fromEntries(keys.map((key) => [key, showing()]));
-  const empty = (member) => [middle(panels[member]), panels[member][1] + 57];
+  const places = Object.fromEntries(groups.flatMap(({ member, keys, heights }) =>
+    stackRows(middle(session[member]), session[member][1], heights).map((at, n) => [keys[n], at])));
+  // The list: a table on a wide screen, a card for each task on a phone. What a task needs, its owner, its status and
+  // its result are cells laid over its row, so a step changes one and moves nothing.
+  const x = middle(list), rowY = (n) => g.first + n * g.pitch;
+  const columns = columnsAt(TEAM_COLUMNS, { x, width: list[2] - 16, pad: 10 });
+  const { height, pad, name, needs, owner, status } = TEAM_CARD;
+  const left = list[0] + 8 + pad, right = list[0] + list[2] - 8 - pad;
+  const place = phone ? { needs: [right - needs / 2, needs, 18], owner: [left + name + owner / 2, owner, 48],
+    status: [left + 2 * name + owner + status / 2, status, 48], result: [x, right - left, 72] }
+    : Object.fromEntries(Object.entries(columns).map(([column, at]) => [column, [at.x, at.width]]));
+  const cells = {}, cellsAt = {}, STATUS = { Pending: "pending", Running: "running", Completed: "completed" };
+  const cell = (key, n, column, text, tone) => {
+    const [at, width, line] = place[column], kind = column === "result" ? "flow-cell is-words" : "flow-cell";
+    cells[key] = tableCell({ width }, text, tone).replace("flow-cell", kind);
+    cellsAt[key] = [at, phone ? rowY(n) - height / 2 + line : rowY(n)];
+  };
+  TEAM_RUN.tasks.forEach(([id, , needed, result], n) => {
+    const key = id.toLowerCase();
+    if (needed) cell(`${key}Needs`, n, "needs", needed);
+    cell(`${key}Owner`, n, "owner", needed ? "checker" : "drafter");
+    for (const [state, said] of Object.entries(STATUS))
+      cell(`${key}${state}`, n, "status", said, said === STATUS.Completed ? "ok" : "");
+    cell(`${key}Written`, n, "result", result);
+  });
+  const taskRow = ([id, does, needed]) => (phone
+    ? `<div class="flow-line is-card"><b>${id}<span>${does}</span>${
+      needed ? "<i>needs</i>" : ""}</b><span>owner</span><span></span><span>status</span></div>`
+    : `<div class="flow-line is-cells" style="${gridOf(TEAM_COLUMNS)}"><span>${id}</span><span>${does}</span></div>`);
+  // Where a member's call rests, at the list's foot over the member, whole inside the list on a phone; where a teammate
+  // says its state; and the message's way, from the drafter to the checker under the lead.
+  const rest = (member) => [phone ? Math.min(Math.max(middle(box[member]), 86), 250) : middle(box[member]),
+    foot(list) - 20];
+  const stateAt = (member) => { const [bx, by, bw, bh] = box[member];
+    return phone ? [bx + bw / 2, by + NAME_BAND + 12] : [bx + bw - 40, by + bh / 2]; };
+  const says = MATES.flatMap((member) => Object.entries({ Idle: "idle", Stopped: "stopped" })
+    .map(([state, said]) => [`${member}${state}`, stateAt(member), said]));
+  const way = phone ? box : session, from = way.drafter[0], to = way.checker[0] + way.checker[2];
+  const messageY = foot(way.lead) + (phone ? 16 : 28);
+  const callLane = (member, id) => ({ id, x: middle(box[member]), from: box[member][1], to: foot(list), label: "call",
+    of: member, labelAt: [middle(box[member]) + 20, (box[member][1] + foot(list)) / 2 + 4] });
+  const noticeLane = (member, start, end) => ({ id: `${member}Notice`, y: g.notice, from: start, to: end,
+    label: "notice", of: member, labelAt: [(start + end) / 2, g.notice - 8] });
+  // Each call, by who makes it: it sets off from its member's box and rests in the list, and the next frame lets it go.
+  const CALLS = { createTasks: ["lead", "create_task × 3"], claimEarly: ["checker", "claim_task T3"],
+    claimT1: ["drafter", "claim_task T1"], finishT1: ["drafter", "publish_task T1"],
+    finishT2: ["drafter", "publish_task T2"], claimT3: ["checker", "claim_task T3"],
+    finishT3: ["checker", "publish_task T3"] };
+  const calls = (key, is = "") => ({ [key]: { at: rest(CALLS[key][0]), show: true, is } });
+  const marked = (...keys) => alike(keys, showing());
+  // The lead's Session at its nth moment: the rows of the one before give way to how many came before, and what is new.
+  const moment = (n) => { const [earlier, heard] = moments[n - 1];
+    return { ...alike(moments[n - 2], gone), [earlier]: { show: true }, ...marked(heard) }; };
+  const waits = MATES.map((member) => [`${member}Waits`, [middle(session[member]), session[member][1] + 57]]);
+  const MATES_PARTS = [...MATES, ...MATES.map((member) => `${member}Session`)];
   return {
-    title: "The July Report, Drafted and Checked by a Team",
+    title: "July’s Report, Written by a Team",
     timeline: true,
     detail: true,
     frameMs: 2300,
-    size,
-    mirrors: { detailTasks: "board", detailLead: "lead", detailChecker: "checker", detailDrafter: "drafter" },
-    ...phone && { shares: { detailChecker: ["noChecker", ...rows.checker.map(({ key }) => key)],
-      detailDrafter: ["noDrafter", ...rows.drafter.map(({ key }) => key)] } },
+    size: [phone ? 336 : 1040, Math.max(...Object.values(session).map(foot))],
+    mirrors: Object.fromEntries(MEMBERS.map((member) => [`${member}Session`, member])),
+    ...phone && { shares: Object.fromEntries(MATES.map((member) =>
+      [`${member}Session`, [`${member}Waits`, ...said[member]]])) },
     parts: [
-      { id: "lead", label: "Lead", box: box.lead, kind: "node", as: "loop" },
-      { id: "checker", label: "Checker", box: box.checker, top: true, as: "multi" },
-      { id: "drafter", label: "Drafter", box: box.drafter, top: true, as: "multi" },
-      { id: "checkerSlot", label: "", box: slotCell("checker"), frame: true },
-      { id: "drafterSlot", label: "", box: slotCell("drafter"), frame: true },
-      { id: "board", label: "Board", box: box.board, foot: true, family: "data" },
-      { id: "detailTasks", label: "Tasks on the Board", box: panels.tasks, kind: "record" },
-      { id: "detailLead", label: "Lead’s Session", box: panels.lead, kind: "record", as: "session" },
-      { id: "detailChecker", label: "Checker’s Session", box: panels.checker, kind: "record", as: "session" },
-      { id: "detailDrafter", label: "Drafter’s Session", box: panels.drafter, kind: "record", as: "session" },
+      { id: "list", label: "The shared list, on the Board", box: list, kind: "record" },
+      ...MEMBERS.map((member) => ({ id: member, label: member[0].toUpperCase() + member.slice(1), box: box[member],
+        kind: "node", ...phone ? { top: true, family: "runs" } : { as: "multi" } })),
+      ...["checker", "drafter", "lead"].map((member) => ({ id: `${member}Session`,
+        label: `${member[0].toUpperCase()}${member.slice(1)}’s Session`, box: session[member], kind: "record",
+        as: "session" })),
     ],
     focus: [],
     gates: [],
-    lanes,
+    // A teammate's call line is drawn twice, so that a call right after another draws its own.
+    lanes: [callLane("lead", "leadCall"), ...MATES.flatMap((member) =>
+      [callLane(member, `${member}Call`), callLane(member, `${member}Call2`)]),
+    noticeLane("checker", box.checker[0] + box.checker[2], box.lead[0]),
+    noticeLane("drafter", box.drafter[0], box.lead[0] + box.lead[2]),
+    { id: "message", y: messageY, from, to, label: "message", of: "drafter",
+      labelAt: [phone ? 204 : (from + to) / 2, messageY + (phone ? 14 : -8)] }],
     things: {
-      ...tasks.head && { head: tasks.head },
+      ...!phone && { head: tableHead(TEAM_COLUMNS) },
       noTasks: EMPTY("No tasks yet"),
-      ...Object.fromEntries(TEAM_RUN.tasks.map((task, n) => [`t${n + 1}`, tasks.row(task)])),
-      ...Object.fromEntries(["t1", "t2", "t3"].flatMap((key, n) => [[`${key}Owner`, tasks.cell("owner",
-        n === 2 ? "checker" : "drafter")], [`${key}Pending`, tasks.cell("status", "pending")],
-        [`${key}Running`, tasks.cell("status", "running")], [`${key}Done`, tasks.cell("status", "completed", "ok")]])),
-      // Part of T3's row, not a row of its own, so no rule stands between them (a row is a thing's .flow-line).
-      t3Published: `<div class="team-published" style="width:${tasks.published.width}px"><span>${
-        escape(TEAM_PUBLISHED[0])}</span><span>${escape(TEAM_PUBLISHED[1])}</span></div>`,
-      noChecker: EMPTY("No messages yet"),
-      noDrafter: EMPTY("No messages yet"),
-      ...Object.fromEntries(Object.keys(states).map((key) => [key, `<span class="team-state">${
-        key.replace(/^(checker|drafter)/, "").replace("Waits", "Waiting").toLowerCase()}</span>`])),
-      ...Object.fromEntries(TEAM_MEMBERS.flatMap((member) => rows[member].map(({ key, html }) => [key, html]))),
-      // The run slot, max_running=1: one marker, in the cell of the teammate that holds it. It stands in the middle of
-      // a block that reaches up to the teammate's top (tools-walkthrough.css), so a page that keeps it in view keeps
-      // the teammate's name in view with it.
-      slot: `<span class="team-slot"><span class="flow-pill is-slot">run slot</span></span>`,
-      createCall: callPill("create_task", "× 3"),
-      claimT3: callPill("claim_task", "T3"),
-      refused: `<span class="flow-pill is-result is-refused">refused</span>`,
-      drafterCall: callPill("publish_task", "T1, T2"),
-      sendCall: callPill("send_message", "checker"),
-      message: `<span class="flow-pill is-result">message</span>`,
-      claimAgain: callPill("claim_task", "T3"),
-      publishT3: callPill("publish_task", "T3"),
-      shutdown: callPill("shutdown_teammate", "× 2"),
+      ...Object.fromEntries(TEAM_RUN.tasks.map((task, n) => [`t${n + 1}`, taskRow(task)])),
+      ...cells,
+      ...Object.fromEntries(waits.map(([key]) =>
+        [key, EMPTY("Not added yet").replace("is-empty", phone ? "is-empty" : "is-empty is-mate")])),
+      ...html(rows),
+      ...Object.fromEntries(says.map(([key, , said]) => [key, `<span class="team-state">${said}</span>`])),
+      ...Object.fromEntries(Object.entries(CALLS).map(([key, [, text]]) => [key, callPill(text.split(" ")[0],
+        key === "claimEarly" ? `${MARK.stop}${text}` : text)])),
+      message: callPill("send_message", "42"),
     },
+    // A frame whose sentence names tasks keeps their rows in view on a phone (`lead`).
     stages: markOnce([
       {
-        name: "Tasks",
+        name: "A shared list",
         frames: [
-          { caption: "Ada, the user, asks the lead to have July’s report drafted and checked.",
-            active: ["lead", "detailLead"], ...startHidden({ ...places, ...cells, ...pills, ...states }),
-            ...tasks.head && { head: { at: tasks.headAt, show: true } },
-            ...Object.fromEntries(TEAM_RUN.tasks.map((_, n) => [`t${n + 1}`, { at: tasks.rowAt(n), show: false }])),
-            noTasks: { at: tasks.rowAt(0), show: true },
-            noChecker: { at: empty("checker"), show: true }, noDrafter: { at: empty("drafter"), show: true },
-            l1r0: { at: places.l1r0, show: true, is: "is-new" } },
-          { caption: "The lead creates three tasks on the Board, and `T3` needs `T1` and `T2`.",
-            active: ["lead", "lead-call", "board", "detailTasks"], createCall: { show: true }, noTasks: gone,
-            ...marked(["t1", "t2", "t3", "t1Pending", "t2Pending", "t3Pending", "l1r1"]) },
-          { caption: "It adds the checker, who takes the one run slot.",
-            active: ["lead", "checker", "checkerSlot"], createCall: gone, slot: { show: true, is: "is-new" } },
-          { caption: "It adds the drafter, who waits; the lead answers “Waiting for the team.”",
-            active: ["lead", "drafter", "detailLead"], ...marked(["drafterWaits", "l1r2", "l1r3"]) },
+          { caption: "Ada, the user, asks the lead for July’s report, written and checked.", off: MATES_PARTS,
+            active: ["lead", "leadSession"],
+            ...startHidden({ ...places, ...cellsAt, message: [from, messageY],
+              ...Object.fromEntries(TEAM_RUN.tasks.map((_, n) => [`t${n + 1}`, [x, rowY(n)]])),
+              ...Object.fromEntries(says),
+              ...Object.fromEntries(Object.entries(CALLS).map(([key, [member]]) =>
+                [key, [rest(member)[0], box[member][1] + NAME_BAND / 2]])) }),
+            ...!phone && { head: { at: [x, list[1] + LEDGER_ROW.head], show: true } },
+            noTasks: { at: [x, phone ? list[1] + 57 : rowY(0)], show: true },
+            ...Object.fromEntries(waits.map(([key, at]) => [key, { at, show: true }])),
+            lead1a: { at: places.lead1a, ...showing() } },
+          { caption: "The lead puts three tasks on the list, and `T3` needs `T1` and `T2`.",
+            active: ["lead", "leadCall", "list"], ...calls("createTasks"), noTasks: gone,
+            ...marked("t1", "t2", "t3", "t3Needs", "t1Pending", "t2Pending", "t3Pending") },
+          { caption: "The lead adds two teammates, a checker and a drafter.", off: [],
+            active: ["lead", "leadSession", ...MATES_PARTS], createTasks: gone, checkerWaits: gone, drafterWaits: gone,
+            ...marked("lead1b", "checker1", "drafter1") },
         ],
       },
       {
-        name: "Refused",
-        tag: "problem",
+        name: "Not yet",
         frames: [
-          { caption: "The checker claims `T3`, but the Board refuses: `T1` and `T2` are pending.",
-            active: ["checker", "checker-call", "board", "detailChecker"], claimT3: { at: intake.checker, show: true },
-            about: ["t1Pending", "t2Pending"], noChecker: gone, ...marked(["c1r0", "c1r1", "c1r2"]) },
-          { caption: "It answers that it will check once they are published.",
-            active: ["checker", "checker-result", "detailChecker"], claimT3: gone,
-            refused: { at: callRow("checker"), show: true },
-            ...marked(["c1r3"]) },
-          // A run's end, in one step: the waiting teammate's word goes before the slot comes, and the idle one's
-          // comes once it has left; the mail line draws into the Lead, and its Session's notice row lands with it.
-          { caption: "Its run ends: the drafter gets the slot, the lead a notice.",
-            active: ["drafter", "drafterSlot", "board", "lead-mail", "lead", "detailLead"], refused: gone,
-            drafterWaits: gone, slot: { at: slotAt("drafter"), is: "is-new" }, ...marked(["checkerIdle"]),
-            ...run("lead", 2), first: ["drafterWaits"], last: ["checkerIdle"] },
+          { caption: "The checker claims `T3`, but the list refuses: `T1` and `T2` are pending.", tag: "problem",
+            active: ["checker", "checkerCall", "list", "checkerSession", "t3Needs", "t1Pending", "t2Pending"],
+            lead: ["t1", "t2", "t3"],
+            ...calls("claimEarly", "is-stopped"), ...marked("checker2"), last: ["checker2"] },
+          { caption: "The checker’s run ends, but it stays, idle, and the lead gets a notice.",
+            active: ["checker", "checkerSession", "checkerNotice", "lead", "leadSession"], claimEarly: gone,
+            ...marked("checker3", "checkerIdle"), ...moment(2) },
         ],
       },
       {
-        name: "Mail",
+        name: "Take the next",
         frames: [
-          { caption: "The drafter claims `T1` and `T2` and publishes both, so they complete.",
-            active: ["drafter", "drafter-call", "board", "detailTasks"],
-            drafterCall: { at: intake.drafter, show: true },
-            t1Pending: gone, t2Pending: gone, ...marked(["t1Owner", "t2Owner", "t1Done", "t2Done"]) },
-          { caption: "It tells the checker “travel total includes the refund”, then answers.",
-            active: ["drafter", "drafter-call", "detailDrafter"], drafterCall: gone,
-            sendCall: { at: intake.drafter, show: true },
-            message: { show: true }, checkerIdle: gone, checkerWaits: { show: true }, noDrafter: gone,
-            ...marked(["d1r0", "d1r1", "d1r2"]) },
-          { caption: "Its run ends: the checker gets the slot back, the lead a notice.",
-            active: ["checker", "checkerSlot", "board", "lead-mail", "lead", "detailLead"], sendCall: gone,
-            checkerWaits: gone, slot: { at: slotAt("checker"), is: "is-new" }, ...marked(["drafterIdle"]),
-            ...run("lead", 3), first: ["checkerWaits"], last: ["drafterIdle"] },
+          { caption: "The drafter claims `T1`, so the list shows its name beside the task.",
+            active: ["drafter", "drafterCall", "list"], lead: ["t1"], ...calls("claimT1"), t1Pending: gone,
+            ...marked("t1Owner", "t1Running"), drafter1: { show: true } },
+          { caption: "The drafter writes the travel section, 898.20 EUR: `T1` is completed.",
+            active: ["drafter", "drafterCall2", "list", "drafterSession"], lead: ["t1"], claimT1: gone,
+            ...calls("finishT1"), t1Running: gone, ...marked("t1Completed", "t1Written", "drafter2"),
+            last: ["drafter2"] },
+          { caption: "The drafter takes `T2` next, and writes the meals section, 171.60 EUR.",
+            active: ["drafter", "drafterCall", "list", "drafterSession"], lead: ["t2"], finishT1: gone,
+            ...calls("finishT2"), t2Pending: gone, ...marked("t2Owner", "t2Completed", "t2Written", "drafter3"),
+            last: ["drafter3"] },
         ],
       },
       {
         name: "Wake",
         frames: [
-          { caption: "The checker’s next run starts on its own Session, with the message.",
-            active: ["checker-result", "checker", "detailChecker"], message: { at: callRow("checker") },
-            ...run("checker", 2), c2r1: gone, c2r2: gone },
-          { caption: "With `T1` and `T2` completed, the checker’s claim of `T3` succeeds.",
-            active: ["checker", "checker-call", "board", "detailTasks"], claimAgain: { at: intake.checker, show: true },
-            t3Pending: gone,
-            message: gone, about: ["t1Done", "t2Done"], ...marked(["t3Owner", "t3Running"]) },
-          { caption: "It publishes the totals as `T3`’s result, and `T3` completes.",
-            active: ["checker", "checker-call", "board", "detailTasks"], claimAgain: gone,
-            publishT3: { at: intake.checker, show: true },
-            t3Running: gone, ...marked(["t3Done", "t3Published"]) },
+          { caption: "The drafter writes to the checker about receipt 42, and goes idle.",
+            active: ["drafter", "drafterSession", "message", "drafterNotice", "lead", "leadSession"], finishT2: gone,
+            message: { at: [to + 40, messageY], show: true }, ...marked("drafter4", "drafter5", "drafterIdle"),
+            ...moment(3), last: ["drafter5", "drafterIdle"] },
+          { caption: "The message wakes the checker: a new run, on the Session it has kept.", tag: "fix",
+            active: ["checker", "checkerSession", "checker1", "checker2", "checker3"],
+            message: { at: [to, messageY], show: false }, checkerIdle: gone, ...marked("checker4"),
+            last: ["checkerIdle"] },
+          { caption: "`T1` and `T2` are completed, so now the checker can claim `T3`.",
+            active: ["checker", "checkerCall", "list", "t1Completed", "t2Completed"], lead: ["t1", "t2", "t3"],
+            ...calls("claimT3"),
+            t3Pending: gone, ...marked("t3Owner", "t3Running") },
+          { caption: "The checker adds up the two sections, 1,069.80 EUR: `T3` is completed.",
+            active: ["checker", "checkerCall2", "list", "checkerSession"], lead: ["t3"], claimT3: gone,
+            ...calls("finishT3"),
+            t3Running: gone, ...marked("t3Completed", "t3Written", "checker5"), last: ["checker5"] },
         ],
       },
       {
-        name: "Done",
+        name: "Report",
         frames: [
-          // The answer, in the Session, and the run's end, in the overview, are steps of their own: on a phone they
-          // stand too far apart to show together.
-          { caption: "It answers: the totals come to 1050, with the refund in travel’s 840.",
-            active: ["checker", "detailChecker"], publishT3: gone, ...marked(["c2r1", "c2r2"]) },
-          { caption: "Its run ends and frees the slot; its notice brings the lead the totals.",
-            active: ["checker", "board", "lead-mail", "lead", "detailLead"], slot: gone, checkerIdle: { show: true },
-            ...run("lead", 4), l4r1: gone, l4r2: gone, last: ["checkerIdle"] },
-          { caption: "The lead shuts both teammates down and answers “July report ready.”",
-            active: ["lead", "lead-call", "detailLead"], off: ["checker", "drafter"], shutdown: { show: true },
-            checkerIdle: gone, drafterIdle: gone, checkerStopped: { show: true }, drafterStopped: { show: true },
-            ...marked(["l4r1", "l4r2"]) },
+          { caption: "The checker’s run ends, and tells the lead that the totals are right.",
+            active: ["checker", "checkerSession", "checkerNotice", "lead", "leadSession"], finishT3: gone,
+            ...marked("checker6", "checkerIdle"), ...moment(4) },
+          { caption: "The lead shuts both teammates down and answers Ada.", off: MATES, active: ["lead", "leadSession"],
+            checkerIdle: gone, drafterIdle: gone, ...marked("checkerStopped", "drafterStopped"), ...moment(5) },
         ],
       },
     ]),
@@ -13357,10 +13499,10 @@ const FLOWS = { hooks, safety, mcp, capabilities, planning: planMode, "plan-step
   approvals, coordination, trajectory, budget, tracing, workspace, testloop, commands, checkpoints, optimize,
   experience, eval: evalFlow, "done-check": doneCheck, layers, "final-state": finalState, evolve, steering,
   "always-on": alwaysOn, "self-edit": selfEdit, revisions,
-  subagents: subagentsFlow, swarm: swarmFlow, async: asyncTools, "mcp-loading": mcpLoading, retries,
-  "remote-agents": remoteAgents, teams, resolved, messages: history, system: systemPrompt, tools: toolsFlow,
+  subagents: subagentsFlow, handoffs: handoffsFlow, swarm: swarmFlow, async: asyncTools, "mcp-loading": mcpLoading,
+  retries, "remote-agents": remoteAgents, teams, resolved, messages: history, system: systemPrompt, tools: toolsFlow,
   loop: loopFlow, stream: streaming, harness: harnessFlow, workers: workersFlow, integrate: integrateFlow, ask: askFlow,
-  switch: switchFlow };
+  switch: switchFlow, "agent-messages": agentMessages };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.
@@ -13515,7 +13657,9 @@ const TALLY_NAMES = {
   "Client slept": "Slept", "Cached, of all it sends": "Cached", "Its writes land in": "Writes land in",
   "Tools the runtime holds": "Held", "Definitions sent to the model": "Sent", "The tools a request offers": "Offered",
   "Model request": "Request",
-  "Tasks running": "Running", "Parent’s model requests": "Parent", "Stopped clerks’ model requests": "Stopped clerks",
+  "Tasks running": "Running",
+  "Model requests by the parent": "Requests by parent",
+  "Model requests by stopped clerks": "by stopped clerks",
   "The task, on the server": "Server task", "Orders in the order system": "Orders", "Waiting for a decision": "Waiting",
   "Requests sent": "Requests", "Inputs queued": "Queued", "AlwaysOn’s clock": "Clock", "Turn running": "Turn",
   "Receipts filed": "Filed", "In the workspace": "Workspace", "Model requests": "Requests", "Answer check": "Answer",
@@ -13523,7 +13667,7 @@ const TALLY_NAMES = {
   "Clean grader and diff audit: resolved": "Clean grader", "Checks met": "Checks", "Trial result": "Result",
   "The ledger": "Ledger", "Harnesses running": "Running", "Search split": "Search", "Held-out split": "Held-out",
   "Kept prompt": "Kept", "Catalog reads": "Reads", "Best so far": "Best", "Tokens spent": "Tokens",
-  "This round’s tokens": "Tokens", "The model’s answer": "Answer",
+  "This round’s tokens": "Tokens", "The model’s answer": "Answer", "Receipt 42 was read": "42 was read",
 };
 export const tallyName = (label) => TALLY_NAMES[label] ?? label;
 const tallied = (scene) => scene.metricsAt || !scene.metrics ? [] : scene.metrics.filter(({ id }) =>
@@ -13788,9 +13932,9 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
       // A place's panel keeps the name its tab gives it; where it scrolls it is a stop all the same (edges.mjs).
       : ` role="tabpanel" id="flow-panel-${viewId}" data-scroll-name=""
       aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
-      ${opened.map(({ id: part, label, box: [x, y, w, h], ports, top, foot, side, frame, bare, kind, outside,
+      ${opened.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside,
         chips = [], holds = [], body, as, family }) =>
-        `<div class="flow-part${top ? " is-top" : ""}${foot ? " is-foot" : ""}${side ? " is-side" : ""}${
+        `<div class="flow-part${top ? " is-top" : ""}${side ? " is-side" : ""}${
           frame ? " is-frame" : ""}${
           bare ? " is-bare" : ""}${kind ? ` is-${kind}` : ""}${outside ? " is-outside" : ""}${
           familyOf({ as, family }) ? ` c-${familyOf({ as, family })}` : ""}" data-part="${part}"${

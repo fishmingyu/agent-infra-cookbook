@@ -302,7 +302,7 @@ test("at 1280x800 and at 390x844 the steps a review found cut end with their cha
 test("on a phone a step stops on what its sentence is about, with its change where both fit, and cuts no row", () => {
   // The header is 56 and the stage draws at 0.8899. Each of these steps stopped on the end of its change, with what
   // its sentence names out of view over it or cut by the header: the summary, the clock's mark, the first two levels,
-  // the score, the search tool, one of the three tools found, which the step leaves as it was, and the answer's update.
+  // the score, the search tool, and one of the three tools found, which the step leaves as it was.
   const caching = { tools: 63, system: 66, clock15: 102, summary: 174, u1: 66, c1: 84, t1: 102, a1: 66, u2: 48, c2: 84,
     t2: 102, a2: 66, u3: 48 };
   const isolation = { page: 66, kernelRow: 48, keyRow: 66, allowedRow: 48, absentLine: 22, process: 136,
@@ -316,8 +316,6 @@ test("on a phone a step stops on what its sentence is about, with its change whe
     "travel_change", "travel_cancel", "run_command_offered", "asked"];
   const tools = { ...Object.fromEntries(named.map((key) => [key, 44])), more: 34, finder: 62, caller: 62, groups: 170,
     search: 62, runSearch: 27 };
-  const stream = { stream: 68, submitted: 32, working: 32, calling: 50, artifact: 68, asked2: 50, called2: 50,
-    policy2: 104, answered2: 68, question: 50, spawned: 68, receipt: 50, waits: 68, told: 140, said: 46 };
   for (const [id, sentence, held, tall, lead, seen] of [
     ["caching", "The summary comes after the system prompt", 186, caching, ["system", "summary"], ["u2", "c2"]],
     ["caching", "Every request after it reads only the tools", 186, caching, ["tools", "clock15"], ["u1", "c1", "t1"]],
@@ -325,7 +323,6 @@ test("on a phone a step stops on what its sentence is about, with its change whe
     ["eval", "`pass@1`, the chance that one trial passes", 186, scores, ["s1"], []],
     ["mcp-loading", "The other 102 wait for a search", 156, servers, ["defFind", "defCall"], ["defCount", "defShout"]],
     ["discovery", "Three tools share a word with the query", 225, tools, found, []],
-    ["remote-agents", "Its answer arrives as an `artifactUpdate`", 211, stream, ["artifact"], ["called2"]],
   ]) {
     const [before, after] = stepTo(id, "phone", sentence), box = boxOf(after, tall);
     const small = { above: 56, below: 667 - held - FOOT_FADE };
@@ -357,9 +354,9 @@ test("on a phone a step stops on what its sentence is about, with its change whe
   // A lead names things its own frame shows, in either layout.
   const framesOf = (id, layout) => flowStages(id).flatMap(({ frames }, stage) =>
     Array.from({ length: frames }, (_, frame) => flowState(id, stage, frame, { layout })));
-  const leads = ["caching", "isolation", "eval", "mcp-loading", "discovery", "remote-agents"]
+  const leads = ["caching", "isolation", "eval", "mcp-loading", "discovery"]
     .flatMap((id) => [...framesOf(id, "wide"), ...framesOf(id, "phone")]).filter(({ lead }) => lead.length);
-  assert.equal(leads.length, 2 * 7);
+  assert.equal(leads.length, 2 * 6);
   for (const { lead, things, caption } of leads) assert.ok(lead.every((key) => things[key]?.show), caption);
   // At 390x844 the room holds the summary's change, and stopped with the system prompt, which the step leaves as it
   // was, 9px under the header. It holds both now, and cuts no row.

@@ -45,44 +45,52 @@ test("the budget figure plays the example's ledger: each request's reservation, 
   assert.match(out, /^unknown cost blocks otherwise affordable requests: True$/m);
 
   const thing = said("budget");
-  // The ledger's table holds the example's rows in its order: each label, what it reserved, and what it reported.
-  rows.forEach((row, n) => {
+  // The ledger's table holds the example's first three rows in its order: each label, what it reserved, and what it
+  // reported. The fourth, the parent's stream, stands under Go deeper.
+  const allowance = spent + available, settledBefore = spent - rows[3].spent;
+  rows.slice(0, 3).forEach((row, n) => {
     assert.deepEqual([thing(`r${n + 1}`), number(thing(`v${n + 1}`)), thing(`s${n + 1}s`), number(thing(`n${n + 1}`))],
       [row.label, row.reserved, "settled", row.spent], row.label);
   });
-  // The last row was settled by the host, from the provider's records; the stream had reported a lower bound.
-  assert.equal(number(thing("n4u")), known);
-  assert.ok(known < rows[3].spent);
+  assert.ok(!flowMarkup("budget").includes('data-thing="r4"'));
   const run = frames("budget");
-  // One bar says what is spent, held and available, and the three add up to the allowance at every step.
+  // One bar says what is spent, reserved and available, and the three add up to the allowance at every step.
   const bar = (state) => {
     const [key] = Object.keys(BUDGET_RUN.bars).filter((name) => state.things[name].show);
     return thing(key).match(/\d+/g).map(Number);
   };
-  for (const state of run) assert.equal(bar(state).reduce((a, b) => a + b), spent + available, state.caption);
-  // Child b is refused while child a's reservation is held: less is available than it asks for, no row is written
+  for (const state of run) assert.equal(bar(state).reduce((a, b) => a + b), allowance, state.caption);
+  // Child b is refused while child a's tokens are reserved: less is available than it asks for, no row is written
   // for it, and the refusal is the runtime's ("cannot reserve <tokens> of <allowance> tokens").
   const refused = run.find((state) => state.things.x1.show);
   assert.ok(bar(refused)[2] < rows[2].reserved && !refused.things.r3.show, "a refused child sends nothing");
-  assert.match(thing("x1"), new RegExp(`cannot reserve ${rows[2].reserved} of ${spent + available} tokens$`));
+  assert.match(thing("x1"), new RegExp(`cannot reserve ${rows[2].reserved} of ${allowance} tokens$`));
   assert.match(read("agent/ext/evaluation/budget.py"), /f"cannot reserve \{tokens\} of \{self\.max_tokens\} tokens"/);
   // Once child a's usage is recorded, the bar reads as the example prints it, and child b asks again after that.
   const settled = run.find((state) => state.things.s2s.show);
   assert.deepEqual(bar(settled).slice(0, 2), [afterA, heldA]);
   assert.ok(run.indexOf(settled) < run.findIndex((state) => state.things.r3.show));
-  // An unknown cost stops a request that would fit; the refusal is the runtime's own.
-  const frozen = atEnd("budget", "Cost unknown");
-  assert.equal(metric(frozen, "ledger"), "stopped");
-  assert.ok(bar(frozen)[2] >= rows[3].reserved);
-  assert.ok(thing("x2").startsWith("parent")
-    && thing("x2").endsWith("ConfigError: token scope has unresolved usage; reconcile it before another request"));
+  // The figure ends on what the three requests have cost of the allowance.
+  const end = run.at(-1);
+  assert.deepEqual(bar(end), [settledBefore, 0, allowance - settledBefore]);
+  assert.equal(end.caption,
+    `Together the three runs have spent ${settledBefore} of the one allowance of ${allowance}.`);
+  // Under Go deeper, what the example does next: a stream that drops leaves its cost unknown, which stops a request
+  // that would fit, until the app settles the row from the provider's records, as the example's resolve() call does.
+  const stream = leadSections("budget").at(-1);
+  const cells = [...stream.figure.split("<tbody>")[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)]
+    .map(([, cell]) => cell.replace(/<[^>]+>/g, "").trim());
+  assert.match(stream.sub, new RegExp(`with ${rows[3].reserved} tokens reserved$`));
+  assert.ok(known < rows[3].spent && allowance - settledBefore - rows[3].reserved >= rows[3].reserved);
+  assert.deepEqual(cells, [`The connection drops after ${known} tokens.`, `${rows[3].reserved} reserved, cost unknown`,
+    `refused, though ${allowance - settledBefore - rows[3].reserved} are available`,
+    "The app finds the cost in the provider’s records.", `settled at ${rows[3].spent}`,
+    `sent, with ${available} available`]);
+  assert.ok(stream.figure.includes(`A new request for ${rows[3].reserved}`));
+  assert.match(stream.text, /\*\*refuses every new request\*\* until the app settles that row\.$/);
   assert.match(read("agent/ext/evaluation/budget.py"), /token scope has unresolved usage; reconcile it before another request/);
-  // The host's settlement leaves the totals the example prints. The host settles from the provider's records, not by
-  // hand, as the example's resolve() call does, and the stage says so.
-  assert.match(read("examples/29_shared_budget.py"), /ledger\.resolve\(row\['id'\], row\['revision'\], 40, actor='host'/);
-  const end = atEnd("budget", "The host settles");
-  assert.deepEqual(bar(end), [spent, 0, available]);
-  assert.ok(end.caption.includes(`${available} available`) && metric(end, "ledger") === "admits");
+  assert.ok(read("examples/29_shared_budget.py").includes("ledger.resolve(row['id'], row['revision'], 40, "
+    + "actor='host', reason='authored provider accounting receipt')"));
 });
 
 test("the budget's notes say when the ledger refuses, and its numbers stay level two to a row on a phone", () => {
@@ -90,8 +98,8 @@ test("the budget's notes say when the ledger refuses, and its numbers stay level
   // as reserve() does when spent and held pass max_tokens.
   const course = JSON.parse(read("book/learn/curriculum.json"));
   const concept = course.lessons.find((item) => item.id === "budget").concepts
-    .find((item) => item.title === "An estimate, then the real count").text;
-  assert.match(concept, /recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused\.$/);
+    .find((item) => item.title === "An estimate, then the real cost").text;
+  assert.match(concept, /\*\*recorded in full\*\*, and once the allowance is overdrawn, later requests are refused\.$/);
   assert.match(read("agent/ext/evaluation/budget.py"), /'overrun': max\(0, spent \+ held - self\.max_tokens\)/);
   assert.match(read("agent/ext/evaluation/budget.py"), /if tokens > state\['available'\] or state\['overrun'\]:/);
   // Labels short enough to share a phone's row; and there each name and value are two rows of the grid the numbers
@@ -101,8 +109,8 @@ test("the budget's notes say when the ledger refuses, and its numbers stay level
     /@media \(max-width: 600px\) \{\n[^}]*\}\n {2}\.flow-metric \{ grid-row: span 2; grid-template-rows: subgrid; \}/);
 });
 
-test("the budget figure starts each hold before its request goes out, and says why an unknown cost stops the rest", () => {
-  // Reservation.start moves a hold from reserved to active before any I/O; only an unstarted hold can be released.
+test("the budget figure marks a row sent as its request goes out, in the page's words for the ledger's states", () => {
+  // Reservation.start moves a row from reserved to active before any I/O; only an unstarted one can be released.
   const source = read("agent/ext/evaluation/budget.py");
   assert.match(source, /def start\(self\) -> None:\n.*\n\s+self\.revision = self\.ledger\._change\(self, 'reserved', 'active'\)/);
   assert.match(source, /def release\(self\) -> None:\n.*\n\s+self\.revision = self\.ledger\._change\(self, 'reserved', 'released'/);
@@ -110,34 +118,61 @@ test("the budget figure starts each hold before its request goes out, and says w
   const lesson = course.lessons.find((item) => item.id === "budget");
   assert.ok(lesson.code.includes("agent/ext/evaluation/budget.py::Reservation.start"));
   assert.ok(lesson.codeSteps.Reserve.includes("self.ledger._change(self, 'reserved', 'active')"));
-  // Every row of the ledger reads active before it is settled or uncertain, and the first shows the step from
-  // reserved to active, as its request goes out; once started, a hold is never given back as unspent.
+  // The page has one word for each state and the code's words stand in the code: a row that is sent is `active` there,
+  // one whose cost is unknown `uncertain`, and nowhere else does the page say them, `held`, or the host for the app.
+  for (const code of Object.values(BUDGET_RUN.states)) assert.ok(source.includes(`'${code}'`), code);
+  const thing = said("budget");
+  for (const [key, word] of [["s1r", "reserved"], ["s1a", "sent"], ["s1s", "settled"]]) {
+    assert.equal(thing(key), word);
+    assert.ok(word in BUDGET_RUN.states, word);
+  }
+  assert.match(lesson.codeAbout, /sent, `active` in the code.*unknown, `uncertain` in the code/);
+  const words = [...frames("budget").map((state) => state.caption), lesson.takeaway, lesson.exampleAbout,
+    ...lesson.concepts.map((item) => item.text),
+    ...leadSections("budget").map((section) => `${section.title} ${section.text} ${section.note ?? ""}`)].join(" ");
+  assert.doesNotMatch(words, /\b(active|uncertain|held|holds?|hosts?|reconciles?|resolves?|admits?|admitted)\b/i);
+  // Every row of the ledger reads sent before it is settled, and the first shows the step from reserved to sent, as
+  // its request goes out; once sent, its tokens are never given back as unspent.
   const run = frames("budget");
   const first = (key) => run.findIndex((state) => state.things[key].show);
-  for (const n of [1, 2, 3, 4]) {
-    assert.ok(first(`s${n}a`) >= 0 && first(`s${n}a`) < first(n === 4 ? "s4u" : `s${n}s`), `row ${n}`);
+  for (const n of [1, 2, 3]) {
+    assert.ok(first(`s${n}a`) >= 0 && first(`s${n}a`) < first(`s${n}s`), `row ${n}`);
     assert.equal(first(`r${n}`), first(n === 1 ? "s1r" : `s${n}a`), `row ${n}`);
   }
   assert.ok(first("s1r") < first("s1a"));
-  assert.match(run[first("s1a")].caption, /^Once sent, its row is active: it may have run, so only usage settles it\.$/);
-  // Once new requests are stopped, the figure says why: the hold rests on an estimated input, as the observer reserves
-  // estimate(body) plus the cap sent, so the stream may have cost more and what reads as available may be spent. The
-  // bar holds that reservation hatched in the warning's color.
-  const stopped = run.filter((state) => state.stage === "Cost unknown" && metric(state, "ledger") === "stopped");
-  // The two sentences name whose request and whose cost: the parent's next request, and the stream that dropped.
-  assert.ok(stopped.some((state) => /^The parent’s next request, for 120, would fit, but the ledger stops it\.$/
-    .test(state.caption)));
-  assert.ok(stopped.some((state) => /^The stream held 120 but may have cost more: the 360 may not all be free\.$/
-    .test(state.caption)));
+  assert.match(run[first("s1a")].caption, /^The parent marks the row as sent, and its request goes to the model\.$/);
+  // A reservation rests on an estimated input, as the observer reserves estimate(body) plus the cap sent, so a stream
+  // that breaks off may have cost more than it reserved, which Go deeper says.
   assert.match(source, /receipt = self\.reserve\(input_tokens \+ output, label=label/);
-  assert.ok(stopped.every((state) => state.things.b8.show));
-  assert.match(flowMarkup("budget"), /data-thing="b8"><div class="flow-budget is-uncertain"/);
-  // The lead-in names the guessed output, and the notes say the ledger reaches one machine.
+  assert.match(leadSections("budget").at(-1).text, /it may have cost more than it reserved/);
+  // The notes say the ledger reaches one machine.
   assert.ok(lesson.concepts.some((item) => item.title === "One machine" && /SQLite/.test(item.text)));
-  assert.match(read("book/learn/lead-ins.mjs"), /or a guessed cap when the request sets none/);
-  // The note says what the lead-in does not: the guess is the ledger's alone, as the observer's contract says.
-  assert.ok(lesson.concepts.some((item) => /guessed cap is \*\*not sent to the model\*\*/.test(item.text)));
+  // A request that sets no cap reserves a guess, which the model is not told. Every request of the example sets one,
+  // so the page leaves the guess to its chapter, which says it as the observer's contract does.
   assert.match(source, /The fallback is an estimate and does not set a wire cap\./);
+  assert.match(read("docs/reference/shared-budget.md"),
+    /`reserve_output` is an estimate; it does not add a\s+cap to the wire request\./);
+});
+
+test("Shared Budget opens on three runs that each keep their own limit, and the one allowance they then share", () => {
+  // The picture's two bars stand on one scale: a limit of 800 for each of the three runs the figure names, 2,400
+  // together, and one of 800 for all three, the allowance the figure and the example start with.
+  const [trouble, allowance] = leadSections("budget");
+  const rows = trouble.figure.split('<div class="sf-bar-row').slice(1).map((row) => ({
+    names: [...row.matchAll(/data-name="([^"]+)"/g)].map(([, name]) => name),
+    widths: [...row.matchAll(/style="width:([\d.]+)%"/g)].map(([, width]) => Number(width)),
+    note: Number(row.match(/sf-bar-note">([\d,]+)</)[1].replace(",", "")),
+  }));
+  assert.deepEqual(rows.map(({ names }) => names), [["parent", "child a", "child b"], ["all three"]]);
+  const { limit } = BUDGET_RUN, total = limit * 3;
+  assert.deepEqual(rows.map(({ note }) => note), [total, limit]);
+  for (const width of rows.flatMap(({ widths }) => widths)) assert.ok(Math.abs(width - limit / total * 100) < 0.01);
+  assert.ok(trouble.text.includes(`**${total.toLocaleString("en-US")} together**`)
+    && trouble.text.includes(`a limit of ${limit} on each`));
+  assert.ok(allowance.text.includes(`one **allowance** of ${limit} tokens`));
+  for (const word of ["allowance", "ledger", "reserves"]) assert.ok(allowance.text.includes(`**${word}**`), word);
+  for (const label of ["Parent", "Child a", "Child b", "Ledger"])
+    assert.ok(flowMarkup("budget").includes(`>${label}<`), label);
 });
 
 // Tracing's panels at a frame: the trace journal's spans, top to bottom, each [span, under, process, state], its state

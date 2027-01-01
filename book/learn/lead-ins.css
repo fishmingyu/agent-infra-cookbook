@@ -310,6 +310,26 @@
 .sf-side::after { inset: -24.5px 0 auto; border-top: 1px solid var(--line); }
 .sf-side > .sf-map { justify-self: start; margin-inline: 0; }
 .sf-side > h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+/* What a few agents do while the others work, a row for each and a column for each step, the later further right. A
+   step stands on a quiet ground; one the sentence names takes a tint. On a phone a name stands over its steps. */
+.sf-time {
+  display: grid; grid-template-columns: max-content repeat(var(--steps), minmax(0, 1fr)); gap: 8px 6px;
+  align-items: stretch; max-width: 760px; color: var(--ink); font: 400 var(--text-sm) / 1.35 var(--sans);
+}
+.sf-time > b { align-self: center; padding-right: 12px; font-weight: 600; }
+.sf-time > span {
+  display: grid; place-items: center; min-height: 40px; padding: 4px 8px; border-radius: var(--radius-sm);
+  background: var(--band); text-align: center;
+}
+.sf-time > span:empty { background: none; }
+.sf-time > .is-listed { background: var(--accent-pale); }
+.sf-time > .is-warn { background: var(--warn-pale); }
+@media (max-width: 600px) {
+  .sf-time { grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); gap: 6px 4px; font-size: var(--text-xs); }
+  .sf-time > b { grid-column: 1 / -1; margin-top: 6px; }
+  .sf-time > b:first-child { margin-top: 0; }
+  .sf-time > span { padding-inline: 4px; }
+}
 /* Parts stood as the home map stands them, with the arrows between neighbors and a name on each arrow's outer
    side. Every part in such a picture is one width. The margin holds the names over the first row and under the last.
    A block wider than it is tall is turned on a phone, its columns standing as rows, so it keeps its size; whatever
@@ -362,7 +382,7 @@
 /* A moving picture off the screen holds where it is, and goes on from there when it is back; so does one its reader
    has paused with its control. A rule that sets the `animation` shorthand sets the play state too, back to running,
    so the hold outranks every one of them (R7-01). */
-:is(.lead-figure, .swarm-figure, .sb-views):is([data-motion="paused"], [data-motion="held"]) * {
+:is(.lead-figure, .swarm-figure):is([data-motion="paused"], [data-motion="held"]) * {
   animation-play-state: paused !important;
 }
 /* The control that pauses a moving picture and plays it on: a circle in its card's top right corner, its icon the
@@ -550,9 +570,11 @@
   42.86% { opacity: 0; transform: translate(-50%, 0); }
   43.33%, 100% { opacity: 0; transform: translate(-50%, 0); }
 }
-/* Requests set in groups on one scale, a group under its name, as a lesson compares two ways of doing one task. */
+/* Requests set in groups on one scale, a group under its name, as a lesson compares two ways of doing one task. A
+   still figure on the page: a group of bars has no box round it, as a request's messages do. */
 .sf-groups { display: grid; gap: 18px; }
 .sf-group { display: grid; gap: 10px; }
+.sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
 .sf-group > h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 /* Their names are a conversation's and a request's, "requests reader’s request", so their column is wider than a
    window's bars' and their key starts under the bars. */

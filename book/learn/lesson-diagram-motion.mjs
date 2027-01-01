@@ -13,8 +13,8 @@ export const unitMs = diagram => Math.round((diagram.frameMs ?? FRAME_MS) * MOTI
 // How long a pill takes on its way: 1.45 times `travel`, as a flow figure's shortest trip, and half again
 // for one that goes by the lane between two places (down, across and up), so its speed stays near a straight trip's.
 // A transfer's `path` says how it goes: none, straight from where it leaves to where it lands; "column", by right
-// angles out of its own column, as a call goes down a role's column into the reply (Handoffs); "lane", down its column
-// to the scene's lane, along the lane and up the column it goes to (Agent Teams).
+// angles out of its own column into a row under or over it; "lane", down its column to the scene's lane, along the
+// lane and up the column it goes to (Agent Teams).
 const travelMs = move => Math.round(MOTION.travel * 1.45 * (move.path === "lane" ? 1.5 : 1));
 // A pill opens from its middle out, at full strength, rather than fading in over the words it leaves from. The clip
 // takes the pill's own corners (`--radius-sm`, lesson-diagrams.css), so its ring stands whole round them, and once open
@@ -1105,9 +1105,9 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
   }
 
   // The scene's hairlines and dividers, in page pixels, where `ahead` puts them: each side of an element that draws a
-  // border on some of its sides and not all four, as the line between two members or two rows of Agent Teams or
-  // between Handoffs' Request and Reply; a box ringed whole is a part, whose edge a pill may land at. Which sides an
-  // element draws is read once for each width of the scene.
+  // border on some of its sides and not all four, as the line between two members or two rows of Agent Teams; a box
+  // ringed whole is a part, whose edge a pill may land at. Which sides an element draws is read once for each width of
+  // the scene.
   let ruled = null;
   function hairlines(ahead) {
     if (ruled?.width !== scene.offsetWidth) {
@@ -1190,7 +1190,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
       const rows = beside.flatMap(node => [...node.querySelectorAll("[data-cell]")]).filter(node => shown(node))
         .map(node => edges(at(node)));
       // It lands inside the row its target stands in: the target, or where that is too short to hold the pill, the
-      // nearest box round it that can, as the Reply row round Handoffs' one-line answer.
+      // nearest box round it that can, as the row round a one-line answer.
       let row = target;
       while (row.parentElement !== scene && row.getBoundingClientRect().height < height + 4) row = row.parentElement;
       route = {

@@ -75,11 +75,11 @@ test("each film's calls, approvals and child runs are the events the run makes o
   const refused = find(subagents, "ValueError: 1 subagents");
   assert.deepEqual([refused.kind, refused.tool, refused.status], ["call", "spawn_agent", "error"]);
 
-  // Bo's stale publish fails where the board compares revisions, and goes through where it does not.
-  const stale = (publish) => events("coordination", { publish }).events
-    .find((e) => e.label.startsWith('publish_task("appendix", 1, "report", 0'));
-  assert.equal(stale("refuse").status, "error");
-  assert.equal(stale("unchecked").status, "completed");
+  // The meals clerk's first write fails where the Board compares revisions, and goes through in a plain file.
+  const second = (keeper) => events("coordination", { keeper }).events
+    .find((e) => e.tag === "meals" && ["publish_task", "write_report"].includes(e.tool));
+  assert.equal(second("board").status, "error");
+  assert.equal(second("file").status, "completed");
   assert.equal(find(events("trajectory", {}), "write_file → OSError").status, "error");
 });
 

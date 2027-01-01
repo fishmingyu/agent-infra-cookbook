@@ -1,5 +1,6 @@
 import { TASKS } from "./film-loop.mjs";
-import { JULY_PARTS, JULY_SUMMARY, MCP_SERVER, MCP_TOOLS, SKILL_FILES, mcpName } from "./flow.mjs";
+import { HANDOFFS_RUN, JULY_PARTS, JULY_SUMMARY, MCP_SERVER, MCP_TOOLS, MESSAGE_RUN, SKILL_FILES, SUBAGENTS_RUN,
+  mcpName } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { sketchMarkup } from "./sketches.mjs";
 import { answerToolMarkup } from "./structured-output.mjs";
@@ -221,9 +222,21 @@ const reactBeside = () => sides(
     ? [row("assistant", `tool_calls: ${turn.calls.map(([, call]) => call).join(", ")}`),
       ...turn.calls.map(([, , result]) => row("tool", result))]
     : [row("assistant", turn.answer)]))]);
+// The receipts on a clerk's list (Messages Between Agents), in the order of examples/84_message_an_agent.py. Receipt
+// 42, on both lists, is marked, with the part of it that the clerk totals.
+const RECEIPTS = { 41: "Train", 42: "Hotel bill", 43: "Flight", 51: "Lunch", 52: "Dinner", 53: "Lunch" };
+const clerkList = (clerk, part) => rows("", ...MESSAGE_RUN.lists[clerk].map((number) => number === 42
+  ? entry(number, RECEIPTS[number], part).replace("sf-row", "sf-row is-listed") : entry(number, RECEIPTS[number])));
 // Two or more small pictures side by side, each under a short name, for things to set against each other.
 export const sides = (...items) => `<div class="sf-sides">${items.map(([title, body]) =>
   `<div class="sf-side"><h4>${escape(title)}</h4>${body}</div>`).join("")}</div>`;
+// What a few agents do while the others work: a row for each and a column for each step, so what stands further right
+// comes later. A step is its words, [words, tone] to mark it, or "" where the agent does nothing.
+const inTime = (...lines) => `<div class="sf-time" style="--steps:${lines[0].length - 1}">${
+  lines.map(([name, ...steps]) => `<b>${escape(name)}</b>${steps.map((step) => {
+    const [words, tone] = [step].flat();
+    return `<span${tone ? ` class="is-${tone}"` : ""}>${escape(words)}</span>`;
+  }).join("")}`).join("")}</div>`;
 // A file as text: its name, then its lines. A line is a string, or [text, tone] to mark it.
 const doc = (name, ...lines) => `<div class="sf-doc"><h4>${escape(name)}</h4>${lines.map((line) =>
   typeof line === "string" ? `<span>${escape(line)}</span>`
@@ -270,6 +283,12 @@ export const requestBars = (groups, keys = []) => {
     lines.map(([name, segments, note]) => bar(name, segments, { note, scale, window: false })).join("")}</div>`).join("")}</div>${
     keys.length ? legend(...keys) : ""}`;
 };
+
+// The first three requests of examples/52_handoffs.py, a block a message as the example counts them: the system
+// message, half the app's own prompt and half the active agent's instructions, then the conversation so far.
+const HANDOFF_REQUESTS = ["triage", "policy", "policy"].map((name, n) => [`Request ${n + 1} · ${name}`,
+  [["", 50, "system"], [name, 50, "listed"], ["", 100, "user"],
+    ...Array.from({ length: n }, () => [["", 100, "assistant"], ["", 100, "tool"]]).flat()], `${2 * n + 2} messages`]);
 
 // The bytes of examples/50_workspace.py's tool results in one run: the failing test run, the search, the read and
 // the two edits together, and the passing run (tests/book_coding.test.mjs runs it and compares).
@@ -952,154 +971,207 @@ const LEAD = {
       },
     ],
   },
-  // Subagents, at its end, after its idea: Anthropic's research system beside this runtime, from its article of
-  // 2025-06-13, which docs/phase5-subagents.md also cites. send_agent, which no figure plays, is named here and in the
-  // notes.
+  // Subagents opens on why an agent gives reading away: one agent alone, with the two licenses in its Context, beside
+  // the answer, which needs only their names. The words are examples/10_subagents.py's and the sizes the chart's under
+  // the figure. Then the words the figure plays, parent and subagent, and the kind of subagent the example sets up.
+  // Under Go deeper: Anthropic's research system beside this runtime, from its article of 2025-06-13, which
+  // docs/phase5-subagents.md also cites, and where a subagent's Session is kept.
   subagents: {
-    end: [
+    before: [
       {
-        title: "Anthropic’s research system",
-        sub: "Its subagents beside this runtime’s children",
-        text: "Anthropic’s [multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) "
-          + "also hands parts of a task to subagents. It differs on **how many** it starts, and on what its lead agent may "
-          + "do **while they run**.",
-        figure: table(["", "Anthropic’s research system (June 2025)", "This runtime"],
-          ["How many children", "scaled to the query: 1 for a fact, 2–4 to compare, over 10 for complex research",
-            "any number, at most max_running at a time"],
-          ["While they run", "the lead agent waits for the whole set to finish",
-            "the parent can wait, or answer Ada while they run"],
-          ["Changing a child’s course", "no steering mid-task",
-            "send_agent: a message the child reads before its next model request"]),
+        title: "What an agent reads, it keeps",
+        sub: "Ada asks for the licenses of two libraries, httpx and requests",
+        text: "If one agent reads both, **both texts stay in its Context** and go out with every later request. The "
+          + "answer needs only the name of each license.",
+        figure: sides(
+          ["Its Context after both reads", rows("", row("user", SUBAGENTS_RUN.ask),
+            ...SUBAGENTS_RUN.readers.flatMap(({ package: name, text }, n) => [
+              row("assistant", `Tool call: read_license(${name})`),
+              row("tool", `${text.slice(0, text.lastIndexOf(" ", 58))}\u00a0…`,
+                ["about 400 tokens", "about 2,800 tokens"][n])]))],
+          ["The answer Ada needs", rows("", row("assistant", SUBAGENTS_RUN.answer))]),
+      },
+      {
+        title: "Give each license to a subagent",
+        text: "An agent, the **parent**, gives a task to another agent, its **subagent** (also called a child). The "
+          + "subagent works in a Session of its own, and only its answer comes back.",
+        note: "Here the app has set up one kind of subagent, a **reader**, and the parent starts two.",
       },
     ],
-  },
-  swarm: {
     deeper: [
       {
-        title: "Does the model change the gain?",
-        sub: "Letta’s vLLM test · December 2026",
-        text: "The workers changed vLLM, the software that serves a model. The table shows how much **faster it "
-          + "produced tokens** on the same 170 requests after six hours of work.",
-        figure: table(["Model doing the work", "Single agent", "Dynamic Workflows", "Extra gain"],
-          ["DeepSeek-V4.1-Flash", "+6.8%", "+11.3%", "4.5 percentage points"],
-          ["GPT-6.3 Astra", "+13.7%", "+33.6%", "19.9 percentage points"]),
-        note: "In [this comparison](https://www.letta.com/blog/studying-swarm-architectures/), the gap grew from "
-          + "6.9 to 22.3 percentage points. [Swarm Harnesses](https://www.letta.com/blog/swarm-harness/) tested "
-          + "a separate choice, mixing models on one team.",
+        title: "Anthropic’s research system",
+        sub: "Its subagents beside this runtime’s",
+        text: "Anthropic’s [multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) "
+          + "also gives parts of a question to subagents. It differs in **how many** it starts, and in what the parent "
+          + "does **while they run**.",
+        figure: table(["", "Anthropic’s research system (June 2025)", "This runtime"],
+          ["How many subagents", "1 for a fact, 2–4 to compare, over 10 for complex research",
+            "any number, at most max_running at a time"],
+          ["While they run", "the parent waits for the whole set to finish",
+            "the parent can wait for one, or go on and answer Ada"]),
       },
       {
-        title: "Would one agent do?",
-        sub: "Keep the workflow fixed",
-        text: "Give **one agent** the same steps and budget. In "
-          + "[a December study](https://arxiv.org/abs/2612.28759), one context matched or beat teams on "
-          + "Sonnet 5 and Gemini 3.8 Flash.",
-        note: "Then keep the workers fixed and change who writes the plan, as "
-          + "[WorkflowArena](https://arxiv.org/abs/2611.12856) did on a subset of tasks. "
-          + "In Letta’s memory test one program left out entire histories. Check that every input reached a worker "
-          + "before judging the answers.",
+        title: "When the process exits",
+        text: "A subagent’s Session is **in memory**, so it is gone when the process exits. A **ChildJournal** saves "
+          + "each one to a file of its own.",
       },
     ],
   },
-  // Two agents write one report from the same revision. Written directly, the later write erases the earlier, as the
-  // Run trace's "lands" setting plays it; the Board, which the figure then plays, takes a section only by
-  // compare-and-set.
+  // Two agents whose lists share a receipt: the word clerk, and the lists that the figure then plays. That a message
+  // stays in the mailbox until the Session holds it (_Mailbox.settle, agent/ext/agents/team.py) is under Go deeper.
+  "agent-messages": {
+    before: [
+      {
+        title: "Two clerks, one receipt",
+        sub: "Each has its own Session and cannot see the other’s",
+        text: "A **clerk** is an agent that totals one list of receipts, here July’s travel or July’s meals. Receipt "
+          + "42 is a hotel bill with a dinner on it, so it is **on both lists**.",
+        figure: sides(["The travel clerk’s list", clerkList("travel", "the room")],
+          ["The meals clerk’s list", clerkList("meals", "the dinner")]),
+        note: "The app’s task for each clerk also names the other clerk and its receipts, so it knows whom to write "
+          + "to.",
+      },
+    ],
+    deeper: [
+      {
+        title: "When a message leaves the mailbox",
+        sub: "Once the Session holds it",
+        text: "The message leaves the mailbox only after the Loop has saved it to the Session. If the save fails, the "
+          + "message is **still there** for the next request.",
+      },
+    ],
+  },
+  // Handoffs, which comes after Subagents: why the other agent should answer itself, with the two agents of
+  // examples/52_handoffs.py the figure passes the conversation between, each its instructions and its tools
+  // (HANDOFFS_RUN). Then the lesson's two words, before the figure leans on them: there each child had a Session of its
+  // own, here the agents share one. Under Go deeper, the example's first three requests, drawn by the messages it
+  // counts, where only the agent's instructions change.
+  handoffs: {
+    before: [
+      {
+        title: "When another agent should answer",
+        sub: "A subagent can only report to its parent",
+        text: "**Triage** decides who answers Ada, **policy** knows the expense rules, and **writer** changes July’s "
+          + "report. A question about a refund should go to the policy agent.",
+        figure: sides(...["triage", "policy"].map((name) => {
+          const { says, tools } = HANDOFFS_RUN.agents[name];
+          return [name[0].toUpperCase() + name.slice(1),
+            rows("", entry("instructions", says), entry("tools", tools.join(", ")))];
+        })),
+      },
+      { text: "All three share one Loop and one Session, so an agent here is its instructions and tools. A "
+          + "**handoff** changes the **active agent**, whose instructions and tools are sent next." },
+    ],
+    deeper: [
+      {
+        title: "Three requests of one conversation",
+        sub: "The first question, counted in messages",
+        text: "Each request holds **every message before it**. The handoff puts policy’s instructions where triage’s "
+          + "stood, at the end of the system prompt.",
+        figure: requestBars([{ label: HANDOFFS_RUN.asks[0], rows: HANDOFF_REQUESTS }],
+          [["system", "app’s system prompt"], ["listed", "agent’s instructions"], ["user", "user"],
+            ["assistant", "assistant"], ["tool", "tool result"]]),
+      },
+    ],
+  },
+  // Sharing a Finding starts where a message ends: one goes to an agent the sender names, and among many clerks the one
+  // that finds something cannot tell whom it helps. The clerks' steps are those of the first run of
+  // examples/84_message_an_agent.py, in which nothing passes between them.
+  architectures: {
+    before: [
+      {
+        title: "Who else needs it?",
+        sub: "Time runs to the right",
+        text: "To send a message, an agent must know **whom it helps**. Among many clerks the travel clerk cannot tell "
+          + "who else has receipt 42, so the meals clerk reads it again.",
+        figure: inTime(["Travel clerk", ["reads 42", "listed"], "reads 41, 43", "answers"],
+          ["Meals clerk", "reads 51, 52, 53", ["reads 42 too", "warn"], "answers"]),
+      },
+    ],
+  },
+  // The one thing the figure leans on and does not show: a write replaces the whole report, so a clerk has to read it
+  // first. The figure then plays what goes wrong when the report moves between the two.
   coordination: {
     before: [
       {
-        title: "The last writer wins",
-        sub: "One report, and nothing between its writers",
-        text: "Two agents, **Lea and Bo**, each write a section from the empty report. Bo writes later, so his write **replaces the whole report**, and Lea’s introduction is lost silently.",
-        figure: table(["Agent, in order", "Writes, from the empty report", "The report then holds"],
-          ["Lea, first", "the introduction", "the introduction"], ["Bo, second", "the appendix", "the appendix alone"]),
+        title: "One report, two writers",
+        sub: "Each reads it, adds its line and writes it back",
+        text: "The travel clerk and the meals clerk each add their total to **one report** for July. A write replaces "
+          + "the whole report, so a clerk first reads what is there.",
       },
+    ],
+  },
+  // What sets a team apart from the swarm the reader has just left: a task that needs others, so a list that outlives
+  // one task and agents that stay for the next. Under Go deeper, what becomes of a claim whose owner stops, which the
+  // figure's teammates never do (Board.recover, agent/ext/agents/coordination.py; examples/27_swarm_scheduling.py).
+  teams: {
+    before: [
       {
-        title: "The Board numbers each version",
-        sub: "A shared database of tasks, each claimed by its owner, and the report",
-        // The two words the figure's Publish stage leans on, publish and base, named before it plays them.
-        text: "Each version of the report has a **revision** number. An agent **publishes** a draft with the revision it began from, its **base**; the Board takes it only if that is current.",
+        title: "Tasks that wait for others",
+        sub: "In a swarm, no item needs another",
+        text: "July’s report takes three tasks, and the third **needs** the other two. In a team one agent, the "
+          + "**lead**, puts them on a **shared list**, and its **teammates** take them from there.",
+        figure: rows("The shared list", entry("T1", "Write the travel section"), entry("T2", "Write the meals section"),
+          entry("T3", "Check the totals", "needs T1, T2")),
+        note: "A teammate **claims** a task before it starts. When the task is completed, the teammate stays and can "
+          + "claim the next one. The Board, which kept the report in [Shared State](#/lesson/coordination/0), keeps "
+          + "this list too.",
       },
     ],
     deeper: [
       {
         title: "When the owner goes silent",
-        sub: "Anthropic’s coordination experiment · December 2026",
-        text: "In [a simulated inbox](https://www.anthropic.com/research/multi-agent-governance), an exclusive claim "
-          + "stalled work when its owner stopped. **Expiring the claim** let a peer take over.",
-        note: "An expired claim tells us who may work next. It cannot tell us whether the last owner already sent "
-          + "the report. In example 27 the Board reopens a read and leaves a send uncertain.",
+        sub: "Anthropic’s test with eight assistants · December 2026",
+        text: "In [a simulated Slack channel](https://www.anthropic.com/research/multi-agent-governance), a request "
+          + "stayed undone when the assistant that had claimed it fell silent. When a claim **ran out** after a "
+          + "time, another could take it.",
+        note: "The last owner may already have done part of the work. So in example 27 a task that only reads goes "
+          + "back on the list, and one that sends a report is marked **uncertain**, for a person to look at.",
       },
     ],
   },
-  // What a teammate is, against the subagent the reader already knows, the one run slot the example's teammates share
-  // (max_running=1), and the notice that tells the lead a run ended (agent/ext/agents/team.py), all before the figure
-  // leans on them.
-  teams: {
+  // Remote Agents opens on what is new since Subagents: the policy agent Handoffs gave a conversation to is another
+  // team's program now, and A2A is how a task reaches it. Under Go deeper: the stream of the second question, its lines
+  // as examples/75_a2a.py prints them, and every call the A2A client makes, the two the figure plays, GetTask, which
+  // the example's client never needs, its task done before SendMessage answers, SendStreamingMessage and CancelTask
+  // (RemoteAgent in agent/ext/agents/a2a.py; the waits are POLL's).
+  "remote-agents": {
     before: [
       {
-        title: "A teammate stays",
-        sub: "How a teammate differs from a subagent",
-        text: "A subagent ends with its task. A **teammate** stays, with its name and Session, and takes work from messages and from **the Board**, the shared task list of [Agent Coordination](#/lesson/coordination/0).",
-        // One section leads to the figure, whose frames say each of these again as it plays them: the run slot the
-        // checker takes, and the idle notice that wakes the lead (agent/ext/agents/team.py, IDLE).
-        note: "This app sets `max_running=1`: one teammate runs at a time, in **the run slot**. When a teammate’s run "
-          + "ends, the lead gets an **idle notice** with its answer, and wakes. A **notice** is an entry the runtime "
-          + "adds to a conversation in a role of its own.",
+        title: "An agent in another process",
+        text: "The policy agent of [Handoffs](#/lesson/handoffs/0) is now run by another department, in **a process "
+          + "of its own**. A parent reaches it over HTTP, by a protocol called **A2A** (Agent2Agent).",
+        note: "Its **A2A server** publishes an **agent card**, which says what the agent does and where to ask. There "
+          + "each question becomes a **task**, with an id, a state such as WORKING and, at the end, the answer.",
       },
     ],
     deeper: [
       {
-        title: "Who needs the refund note?",
-        sub: "DeLM and ScaleMAS · October 2026 versions",
-        text: "The drafter knows the checker by name. If **the next reader is unknown**, a shared queue or "
-          + "searchable record gives that reader a place to look.",
-        figure: table(["Design", "Where the note goes", "What to check"],
-          ["This team", "The checker’s mailbox", "Did the checker store it before the next request?"],
-          ["DeLM", "Shared context beside a queue that peers claim from without a lead",
-            "Can a new owner find the note before repeating the work?"],
-          ["ScaleMAS", "A searchable message linked to the earlier finding it uses",
-            "Does the note appear among the limited results a worker reads?"]),
-        note: "[DeLM](https://arxiv.org/abs/2606.10662v3) changes who assigns work. "
-          + "[ScaleMAS](https://arxiv.org/abs/2610.16120) bounds each search. "
-          + "Neither delivery nor a high search rank proves the amount.",
+        title: "Watching a task as it runs",
+        sub: "What the example prints for a second question",
+        text: "With **SendStreamingMessage** the connection stays open, and each change is sent as it happens. "
+          + "A2A calls a result an **artifact**, so the answer comes in an **artifactUpdate**.",
+        figure: rows("Is a taxi to the airport reimbursable?", entry("task", "TASK_STATE_SUBMITTED"),
+          entry("statusUpdate", "TASK_STATE_WORKING"),
+          entry("statusUpdate", "TASK_STATE_WORKING (Calling read_policy)"),
+          entry("artifactUpdate", "Yes. Taxis to and from the airport are reimbursable."),
+          entry("statusUpdate", "TASK_STATE_COMPLETED")),
       },
-    ],
-  },
-  // A2A, expanded and said in a sentence before the figure plays its calls (agent/ext/agents/a2a.py).
-  "remote-agents": {
-    before: [
-      {
-        title: "Agent2Agent",
-        sub: "One agent hands a task to another over HTTP",
-        text: "**A2A** (Agent2Agent) is an open protocol for handing a task to an agent in another process. Each agent publishes an **agent card** saying what it does and where to send tasks.",
-      },
-      {
-        // The two sides the figure names, by the classes of agent/ext/agents/a2a.py that are them.
-        title: "One class on each side",
-        text: "Here the **A2A client** is `RemoteAgent`, which the parent spawns like any child; the **A2A server**, `A2AServer`, serves a policy agent that answers travel-policy questions.",
-      },
-    ],
-    // After the figure, before its idea: every call the A2A client makes, the three the figure plays, GetTask, which
-    // the example's client never needs, its task done before SendMessage answers, and CancelTask (RemoteAgent in
-    // agent/ext/agents/a2a.py; the waits are POLL's).
-    after: [
       {
         title: "A2A, call by call",
         sub: "What the client sends, and what the server answers",
-        text: "The figure played three of these calls. **GetTask** goes out while a task still works, and **CancelTask** "
-          + "when the parent cancels the child.",
+        text: "The figure played the first three. **SendStreamingMessage** asked the second question above, and "
+          + "**CancelTask** goes out when the parent cancels the subagent.",
         figure: table(["Call", "The client sends", "The server answers"],
           ["GET /.well-known/agent-card.json, to find", "only the address",
-            "the agent card: policy, which answers travel policy questions; its skill travel-policy; JSON-RPC at /a2a, "
-              + "A2A version 1.0; streaming on"],
-          ["SendMessage, to ask", "a message: Is the hotel minibar reimbursable?",
-            "the task at once, with its id and state: SUBMITTED, or COMPLETED if done"],
+            "the agent card: the agent’s name and skills, and the address that takes tasks"],
+          ["SendMessage, to ask", "the question, which starts a task",
+            "the task, with its id: still at work, or already done if the agent is quick"],
           ["GetTask, to wait", "the task’s id, after 50 ms, then twice as long each time, up to a second",
-            "the task as it is now: WORKING, then COMPLETED, with the answer as its artifact"],
-          ["SendStreamingMessage, to watch", "a message, on a connection kept open: Is a taxi to the airport reimbursable?",
-            "each change as it happens: the task, a statusUpdate for WORKING and one for the tool call, an "
-              + "artifactUpdate with the answer, a statusUpdate for COMPLETED"],
-          ["CancelTask, to stop", "the task’s id, when the parent cancels the child",
-            "the task, CANCELED, once the run has stopped"]),
+            "the task as it is now, with the answer once it is done"],
+          ["SendStreamingMessage, to watch", "a message, on a connection kept open", "each change as it happens"],
+          ["CancelTask, to stop", "the task’s id", "the task, CANCELED, once the run has stopped"]),
       },
     ],
   },
@@ -1622,38 +1694,37 @@ const LEAD = {
         note: "SkillsBench is a benchmark that runs the same agent tasks with skills and without them." },
     ],
   },
-  // The budget of one run in one process, with the numbers examples/24_trajectory.py prints before its second
-  // request. A ledger in a file holds an allowance that a run, its children and its compaction summaries draw on
-  // together, and the table says what it records and who the host is. Both stand before the figure, which plays the
-  // ledger in those words.
+  // The trouble first: three runs, each within a limit of its own, overspend together. Then the allowance they share
+  // and the ledger it is kept in, before the figure plays one. Its 800 is examples/29_shared_budget.py's allowance.
   budget: {
     before: [
       {
-        title: "One run’s budget",
-        sub: "Checked before each request, for that run alone",
-        text: "The example of the Outcomes lesson also gives its agent **Budget(1000, reserve_output=32)**, a hook "
-          + "that stops a run before any request could take it past 1,000 tokens.",
-        figure: table(["Before the second request", "Tokens"],
-          ["Reported by the first request, 40 in and 8 out", "48"],
-          ["The second request, as the runtime estimates its messages and tools", "about 164"],
-          ["Kept for its response, reserve_output", "32"],
-          ["Together, against the limit of 1,000", "about 244: it is sent"]),
-        note: "The 40 and 8 are a fixed count the scripted replies report. After the second response, “Saved.”, the "
-          + "run has used 48 + 48 = 96 tokens.",
+        title: "Three limits, one job",
+        text: "A parent starts two children for one job. Each run counts only its own tokens, so with a limit of 800 "
+          + "on each, the three may spend **2,400 together**.",
+        figure: bars(["A limit for each run", [["parent", 800, "assistant"], ["child a", 800, "assistant"],
+          ["child b", 800, "assistant"]], { note: "2,400", window: false }],
+        ["One limit for the job", [["all three", 800, "assistant"]], { note: "800", window: false }]),
       },
       {
-        title: "One allowance for many runs",
-        sub: "One file that every run on the machine opens",
-        text: "A Budget counts only **one run’s** tokens. To share one allowance, every run **reserves** each request "
-          + "in a **ledger** file before sending it, under one named **scope**, here one-job.",
-        note: "Below, a parent run and the two child runs it starts share **800 tokens** under one-job.",
-        figure: table(["", "The ledger records", "So that"],
-          ["Before a request", "its estimated input plus its output cap, or a guessed cap when the request sets none",
-            "two runs cannot spend the same tokens"],
-          ["As it is sent", "that it started", "a request that may have run is never given back as unspent"],
-          ["After the response", "the usage it reports", "what it did not use is free again"],
-          ["No complete usage comes back", "that its cost is unknown",
-            "nothing starts until the host, the process that starts the runs, settles it"]),
+        title: "One allowance for the job",
+        text: "So the three share one **allowance** of 800 tokens, kept in a **ledger**, a file that all of them open. "
+          + "Each request **reserves** its tokens there before it is sent.",
+        note: "A request’s cost is known only after its response. Then the ledger **settles** it: the real cost takes "
+          + "the place of the tokens reserved.",
+      },
+    ],
+    // What the example does after the figure's last step: the parent's next answer, 120 reserved, is a stream that
+    // drops.
+    deeper: [
+      {
+        title: "When a stream breaks off",
+        sub: "The parent’s next answer, with 120 tokens reserved",
+        text: "A stream that breaks off never reports its cost, and it may have cost more than it reserved. So the "
+          + "ledger **refuses every new request** until the app settles that row.",
+        figure: table(["What happens", "The stream’s row", "A new request for 120"],
+          ["The connection drops after 30 tokens.", "120 reserved, cost unknown", "refused, though 360 are available"],
+          ["The app finds the cost in the provider’s records.", "settled at 40", "sent, with 440 available"]),
       },
     ],
   },
@@ -2055,13 +2126,12 @@ export function fitStills(root) {
 
 // A picture that keeps moving (a request's round trip, a stream, a swarm's message on its route) plays only while it
 // is on the screen, holding where it is while it is off it, and after LOOP_CYCLES of its cycles on the screen it rests
-// as it stands without motion (`data-motion="still"`, lead-ins.css), or after its own `data-cycles`, as a picture
-// whose one cycle already plays three diagrams in turn does. Its control pauses it where it stands
+// as it stands without motion (`data-motion="still"`, lead-ins.css). Its control pauses it where it stands
 // (`data-motion="held"`, kept off the screen and back) and plays it on, or plays a picture at rest again from its
 // start, as choosing what a picture shows does (R6-10): a `change` inside it, from a checkbox or a tab. Returns a
 // function that stops watching.
-const LOOPS = ".sf-trip, .sf-stream, .sr-pill, .sb-pill";
-const LOOP_FIGURES = ".lead-figure, .swarm-figure, .sb-views";
+const LOOPS = ".sf-trip, .sf-stream, .sr-pill";
+const LOOP_FIGURES = ".lead-figure, .swarm-figure";
 export const LOOP_CYCLES = 3;
 // How long a picture plays: its cycles, and the latest of its pieces to set off.
 export const loopPlay = (timings, cycles = LOOP_CYCLES) =>
@@ -2096,7 +2166,7 @@ export function restLoops(root) {
   };
   const run = (figure) => {
     if (figure.dataset.motion === "still" || figure.dataset.motion === "held") return;
-    if (!left.has(figure)) left.set(figure, loopPlay(timings(figure), Number(figure.dataset.cycles) || LOOP_CYCLES));
+    if (!left.has(figure)) left.set(figure, loopPlay(timings(figure)));
     figure.dataset.motion = "run";
     started.set(figure, performance.now());
     timers.set(figure, setTimeout(() => rest(figure), left.get(figure)));

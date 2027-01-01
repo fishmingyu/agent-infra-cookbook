@@ -33,35 +33,37 @@ export const studies = [
     ],
   },
   {
-    lesson: "swarm",
-    title: "When does a shared channel help?",
+    lesson: "architectures",
+    title: "Is the shared channel always best?",
     source: "Letta",
     paper: "Studying Swarm Architectures",
     url: "https://www.letta.com/blog/studying-swarm-architectures/",
     date: "Dec 29, 2026",
-    measure: "FrontierMemory pass rate · Gemini 4 Neon",
-    rows: [["Message Board", 57.8], ["Dynamic Workflows", 66.7]],
+    measure: "New tasks solved from a group’s notes · Gemini 4 Neon",
+    rows: [["A shared channel", 57.8], ["By a script", 66.7]],
     series: [4, 3],
     column: ["Cost", ["$32", "$65"]],
-    finding: "Each team had an hour to write memory. Another agent used it on new tasks. "
-      + "The team with the higher score spent $33 more.",
-    limit: "A different test showed a peer ruling out a dead end in 37 seconds. To isolate the effect, "
-      + "change only when the peer gets the warning.",
-    question: "A has verified receipt 42. B also has it on the list. "
-      + "When can B skip a second lookup?",
+    finding: "In Letta’s second test, each group had an hour to write notes from past runs, and another agent used "
+      + "them on new tasks. Here the group with the script did better, and it spent $33 more.",
+    limit: "The two groups differ in more than the way a finding travels. To measure that alone, keep everything "
+      + "else the same and change only the moment a finding arrives.",
+    question: "The travel clerk has read receipt 42, and cannot tell who else has it on a list. "
+      + "What can save a second read?",
     choices: [
       {
-        action: "Share A’s verified result now",
-        path: ["A checks 42", "Channel", "B reads"],
-        result: "B can skip a lookup",
-        why: "B needs to read the result before starting. A post alone does not tell us when B saw it.",
+        action: "Post it in a channel",
+        path: ["Travel reads 42", "Channel", "Meals reads the post"],
+        result: "Whoever needs it can find it",
+        why: "Each clerk picks what concerns its own receipts. It still has to read the post before it comes to "
+          + "receipt 42, and the post alone does not say when it did.",
         works: true,
       },
       {
-        action: "Wait for the final table",
-        path: ["A checks 42", "B checks 42", "Lead reads"],
-        result: "Too late to save the work",
-        why: "The lead can still remove a duplicate charge. A result table alone cannot warn a running peer.",
+        action: "Put it in the clerk’s answer",
+        path: ["Travel reads 42", "Meals reads 42", "Both answers"],
+        result: "Too late to save the read",
+        why: "The answers come together once every clerk has stopped, and by then the meals clerk has read receipt 42 "
+          + "too.",
       },
     ],
   },
@@ -543,13 +545,13 @@ export const studies = [
     paper: "Lost in Delegation: Studying the Effectiveness of Task Orchestration in Generative Search",
     url: "https://arxiv.org/abs/2611.16526",
     date: "Nov 12, 2026",
-    measure: "Accuracy past the models’ cutoff, mean of four models on four search tasks",
-    rows: [["No search", 1], ["Delegated when it chose", 64], ["Delegated every search", 66],
+    measure: "Questions about events after the models’ training data ends · mean accuracy of four models",
+    rows: [["No search", 1], ["Delegated by choice", 64], ["Delegated every search", 66],
       ["One agent searching", 75]],
-    finding: "Four models answered list questions by web search, as one agent and as an orchestrator whose "
-      + "executors searched for it. Past the models’ cutoff, delegating lowered accuracy from 75% to 64% or 66%, "
-      + "and choosing to delegate did worse than one agent in 22 of 32 model, task and cutoff settings.",
-    limit: "Generative search on four list tasks, one run per prompt, the same model as orchestrator and executor. "
+    finding: "Four models answered questions by web search, as one agent and as a parent whose subagents searched "
+      + "for it. On events after the training data ends, delegating lowered accuracy from 75% to 64% or 66%. A parent "
+      + "that chose when to delegate did worse than one agent in 22 of 32 comparisons.",
+    limit: "Generative search on four list tasks, one run per prompt, the same model as parent and subagent. "
       + "A preprint, version 1, with no venue yet.",
     question: "The parent sends two readers for the licenses of httpx and requests. Suppose the requests page refuses "
       + "its reader, and the reader answers with a guess. What lets the parent know?",
@@ -558,18 +560,17 @@ export const studies = [
         action: "Tell each reader to report what failed",
         path: ["The task asks for failures", "The reader may or may not say", "The notice says completed"],
         result: "Helps one model, hurts another",
-        why: "A reader’s notice holds its status and answer; the refused read stays in its own history, as "
-          + "agent-1’s tool result does. In the study, telling executors to report failed retrievals raised GPT-5’s "
-          + "accuracy on GDP questions past its cutoff from 35% to 44%, against 89% as one agent, and lowered "
-          + "GPT-OSS’s from 73% to 64%.",
+        why: "A reader’s notice holds its status and answer; the refused read stays in its own Session, as "
+          + "agent-1’s license text does. In the study, subagents were told to say which searches failed. On recent "
+          + "GDP figures that helped GPT-5, from 35% to 44%, and hurt GPT-OSS, from 73% to 64%.",
       },
       {
         action: "Read the page in the parent’s own run",
         path: ["The parent calls read_license", "The refusal is its own tool result", "Its next request reads it"],
         result: "The parent sees what failed",
         why: "A tool result in the parent’s own run goes into its next request. Searching as one agent, the four "
-          + "models kept 75% accuracy past their cutoff, against 64% and 66% delegated. The price is what the "
-          + "example keeps out: the license text in the parent’s history.",
+          + "models kept 75% accuracy, against 64% and 66% delegated. The price is what the example keeps out: the "
+          + "license text in the parent’s history.",
         works: true,
       },
     ],
@@ -1183,23 +1184,20 @@ export const studies = [
     paper: "Bounded Loops: Pre-Run Spend Bounds, Proved Termination, and Verified Completion for Agent Harnesses",
     url: "https://arxiv.org/abs/2609.27871",
     date: "Aug 20, 2026",
-    measure: "Time two runs took, against the ceiling each declared · the ceiling was read only before an attempt",
+    measure: "How long two runs took, and the limit each had set · the limit was read only before an attempt",
     unit: " s",
     scale: 300,
     groups: [
-      ["One loop, a single attempt · over 2.5 times its ceiling", [["Declared ceiling", 120], ["Ran for over", 300]]],
-      ["A test with the repair undone · 30 times its ceiling", [["Declared ceiling", 2], ["Ran for", 60.1]]],
+      ["One attempt · over 2.5 times its limit", [["Limit", 120], ["Ran for over", 300]]],
+      ["A test of the engine without its fix · 30 times its limit", [["Limit", 2], ["Ran for", 60.1]]],
     ],
     floors: [1],
-    finding: "The authors’ engine runs an agent in attempts, with a check after each, under limits declared before the "
-      + "run. All 69 loops in its catalog declared a time ceiling, and the engine compared it with the clock in one "
-      + "place, before each attempt. One loop declared 120 seconds, and a single attempt ran for over 300, until a "
-      + "default timeout the loop had never declared ended it. The engine now ends an attempt when the time left runs "
-      + "out. With that repair undone, an end-to-end test took 60.1 seconds on a ceiling of 2.",
-    limit: "Two cases from one engine, reported by its authors. Both are overruns in time: the paper counts no tokens. "
-      + "A loop’s token budget is its own, shared with no other, and figure 5 shows it read only before an attempt. "
-      + "Even repaired, the engine lets the check after an attempt run past the ceiling. A preprint, version 1, with "
-      + "no venue yet.",
+    finding: "The authors’ engine runs an agent in attempts, within a time limit set before the run. It compared the "
+      + "limit with the clock in one place, before each attempt, so nothing stopped an attempt that ran too long. One "
+      + "run had a limit of 120 seconds, and a single attempt took over 300. The engine now ends an attempt when the "
+      + "time runs out. Without that fix, a test with a limit of 2 seconds took 60.1.",
+    limit: "Two cases from one engine, reported by its authors, and both are about time, not tokens. Even with the "
+      + "fix, the check after an attempt may run past the limit. A preprint, version 1, with no venue yet.",
     question: "The report assistant and two child runs, a and b, share 800 tokens for the July report. The assistant "
       + "has spent 20. Child a’s request is running and may cost 520, and child b’s, as large, is ready to go. What "
       + "should count against the 800 before b’s request is sent?",
@@ -1210,20 +1208,18 @@ export const studies = [
         result: "The limit sees only finished requests",
         why: "A request’s cost is known only when its usage comes back, and a’s has not. By this count b’s request "
           + "fits and is sent, and the two may pass 800 before either is counted. The study’s engine read its time "
-          + "ceiling the same way, before each attempt and against the time already used. While an attempt ran, "
-          + "nothing measured it against that ceiling, and one ran for over 300 seconds on a ceiling of 120. The "
-          + "ceiling was shown before the run and kept in its record, so to an operator nothing looked wrong.",
+          + "limit the same way, before each attempt and against the time already used, and one attempt ran for over "
+          + "300 seconds with a limit of 120.",
       },
       {
         action: "The 20 spent, and what a and b may cost",
-        path: ["20 spent, a holds 520", "b’s 520 does not fit", "a used 80, b is sent"],
+        path: ["20 spent, a reserves 520", "b’s 520 does not fit", "a used 80, b is sent"],
         result: "Each request counts before it is sent",
-        why: "TokenLedger holds a request’s estimated input plus its output cap before it is sent, and refuses one "
-          + "that does not fit in what is neither spent nor held. In the example child b is blocked before dispatch "
-          + "and its run fails; a then reports 80 tokens of its 520, and a new attempt of b completes. So b failed "
-          + "over tokens a never used. The study’s repair looks ahead too: it measures the time left before an attempt "
-          + "and ends the attempt when that runs out. The ledger stops no running request, and the input is an "
-          + "estimate, so one can still cost more than it held.",
+        why: "The runtime’s ledger reserves a request’s estimated input plus its output cap before it is sent, and "
+          + "refuses one that does not fit in what is neither spent nor reserved. In the example child b is refused, "
+          + "sends nothing and its run fails; a then reports 80 tokens of its 520, and a new attempt of b completes. "
+          + "So b was refused because of 440 tokens that a had reserved and did not use. The ledger stops no running "
+          + "request, and the input is an estimate, so one can still cost more than it reserved.",
         works: true,
       },
     ],

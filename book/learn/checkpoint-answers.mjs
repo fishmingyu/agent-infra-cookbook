@@ -26,10 +26,11 @@ export const checkpointAnswers = {
     evidence: "Four tool calls inside the program yield $1,005. The model takes two requests to answer.",
   },
   "multi-agent": {
-    answer: "The hardware failure frees a slot for office receipts. The parent gets five totals and one error. "
-      + "A result sent from A to B saves a lookup only if B reads it before starting the same check.",
-    evidence: "Look for the office start right after hardware stops. For receipt 42, compare the read time with "
-      + "the first lookup by B. A final table can expose a duplicate after both clerks have done the work.",
+    answer: "In order: a subagent, a handoff, a message, and one record on the Board. A swarm is right when the same "
+      + "task goes to many items, here six categories, and no clerk needs another’s total.",
+    evidence: "For each job, ask what the other agent needs: a task, the whole conversation, a few sentences, or "
+      + "one record that both write. In the swarm’s table, a clerk that fails is one row, and the others keep their "
+      + "totals.",
   },
   "long-running": {
     answer: "Read A and B independently. Each export must cover July through September 30. "

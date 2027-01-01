@@ -48,6 +48,19 @@ def test_a_worker_refused_for_a_newer_revision_reads_it_with_its_own_tool_and_me
             assert 'artifact name' in call('read_artifact', name=name)['error']['message']
 
 
+def test_the_board_compares_an_artifacts_revision_and_never_its_text(tmp_path):
+    with Board(tmp_path / 'db', tmp_path / 'drafts', ['ada', 'bo']) as board:
+        for worker, task in (('ada', 'intro'), ('bo', 'appendix'), ('bo', 'notes')):
+            board.add(task, task); board.claim(worker, task, 0)
+        board.publish('ada', 'intro', 1, 'report', 0, 'Intro')
+        # A publication made from the newest revision is accepted though it leaves out what that one held.
+        board.publish('bo', 'appendix', 1, 'report', 1, 'Appendix')
+        assert board.artifact('report') == {'name': 'report', 'revision': 2, 'content': 'Appendix'}
+        # Each artifact has revisions of its own, so one under another name meets no conflict.
+        board.publish('bo', 'notes', 1, 'notes', 0, 'Notes')
+        assert board.artifact('notes')['revision'] == 1
+
+
 def test_bound_identity_isolation_and_explicit_mail_ack(tmp_path):
     with Board(tmp_path / 'db', tmp_path / 'drafts', ['ada', 'bo']) as board:
         board.draft('ada', 'same.txt', 'A'); board.draft('bo', 'same.txt', 'B')
@@ -61,6 +74,22 @@ def test_bound_identity_isolation_and_explicit_mail_ack(tmp_path):
             board.ack('bo', id)
         board.ack('ada', id)
         assert board.mail('ada') == []
+
+
+def test_a_worker_drafts_and_mails_with_its_own_tools(tmp_path):
+    with Board(tmp_path / 'db', tmp_path / 'drafts', ['ada', 'bo']) as board:
+        def call(worker, tool, **arguments):
+            return json.loads(ToolRegistry(board.tools(worker)).execute(
+                {'id': tool, 'function': {'name': tool, 'arguments': json.dumps(arguments)}})['content'])
+        assert call('bo', 'write_draft', path='report.md', content='Appendix') == {'path': 'report.md', 'worker': 'bo'}
+        assert (board.workspace('bo') / 'report.md').read_text() == 'Appendix'
+        assert not (board.workspace('ada') / 'report.md').exists()
+        # The sender is the worker whose tool it is, and a message stays until its reader acknowledges it.
+        sent = call('bo', 'send_mail', to='ada', text='I added the appendix.')
+        unread = [{'id': sent['id'], 'sender': 'bo', 'text': 'I added the appendix.'}]
+        assert call('ada', 'read_mail') == unread and call('ada', 'read_mail') == unread
+        assert call('ada', 'ack_mail', id=sent['id']) == {'acked': sent['id']}
+        assert call('ada', 'read_mail') == []
 
 
 def test_sibling_workspace_alias_is_rejected(tmp_path):

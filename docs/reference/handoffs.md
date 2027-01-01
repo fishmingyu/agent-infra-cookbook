@@ -5,7 +5,9 @@ For the walkthrough, start with [Handoffs](../phase20-handoffs.md).
 ## Roles and options
 
 `Role(prompt, tools, to=())` and `Handoffs(roles, *, start, max_handoffs=8)` are
-in [handoffs.py](../../agent/ext/agents/handoffs.py). Connect the roles at two points:
+in [handoffs.py](../../agent/ext/agents/handoffs.py). A role is one of the agents the
+walkthrough speaks of: its instructions, its tools and the agents it may hand to.
+Connect the roles at two points:
 
 ```python
 handoffs = Handoffs(roles, start="triage")

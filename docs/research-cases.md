@@ -28,15 +28,18 @@ against the report name. A valid ID can still point to June.
 
 [Letta](https://www.letta.com/blog/studying-swarm-architectures/) gave teams
 an hour to prepare memory for a separate agent on FrontierMemory v1.2.
-With Gemini 4 Neon, Message Board reached 57.8% at $32 and Dynamic Workflows
-reached 66.7% at $65. Several parts of the harness changed together.
+With Gemini 4 Neon, the shared channel (Message Board) reached 57.8% at $32 and
+the script (Dynamic Workflows) 66.7% at $65. Several parts of the harness
+changed together.
 
-[Agent Swarm](phase19-agent-swarm.md) returns a table after the clerks finish.
-To isolate the value of early notice, use the same [team](phase21-agent-teams.md)
-twice. Give two clerks overlapping claims. Deliver the duplicate warning
-immediately in one run and after both checks in the other. Log when the first
-clerk posts, when the second reads and when it starts the duplicate check.
-Did the message save a lookup? Did the final report charge the receipt once?
+A [swarm](phase19-agent-swarm.md) returns its table after the clerks finish, too
+late to save a second read, and a clerk that finds something may not know whom
+it helps. On a shared channel each clerk picks what concerns it. To see what an
+early message is worth, change only when it arrives, as
+[example 84](../examples/84_message_an_agent.py) does with two clerks whose lists
+share receipt 42. Log when the travel clerk sends it, when the
+meals clerk reads it and when it starts on the receipt. Did the message save a
+read? Did the final report charge the receipt once?
 
 ## 3. How much work did a retry add?
 

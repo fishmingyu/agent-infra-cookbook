@@ -189,39 +189,32 @@ test("Shared budget's figure draws the example's ledger as one bar, and its rows
   if (out === null) return t.skip("python3 is not installed");
   const ledger = [...out.matchAll(/^ledger: (.+) reserved (\d+), settled at (\d+)$/gm)]
     .map(([, label, reserved, spent]) => [label, Number(reserved), Number(spent)]);
-  assert.deepEqual(ledger, BUDGET_RUN.rows);
-  assert.match(out, new RegExp(`^stream usage: uncertain, ${BUDGET_RUN.known} known$`, "m"));
-  // The bar after child a, and at the end, is what the example prints.
+  const { reserved, known, cost } = BUDGET_RUN.stream;
+  assert.deepEqual(ledger, [...BUDGET_RUN.rows, ["parent", reserved, cost]]);
+  assert.match(out, new RegExp(`^stream usage: uncertain, ${known} known$`, "m"));
+  // The bar after child a is what the example prints, and the last leaves room for the stream it then sends.
   const [, afterA, heldA] = out.match(/^after child a: (\d+) spent; (\d+) held$/m).map(Number);
   const [, spent, available] = out.match(/^after reconciliation: (\d+) spent; (\d+) available$/m).map(Number);
   assert.deepEqual(BUDGET_RUN.bars.b4, [afterA, heldA]);
-  assert.deepEqual(BUDGET_RUN.bars.b9, [spent, 0]);
+  assert.deepEqual(BUDGET_RUN.bars.b6, [spent - cost, 0]);
   assert.equal(BUDGET_RUN.limit - spent, available);
-  // The refusals are the runtime's own words: TokenBudgetExceeded's and ConfigError's.
+  // The refusal is the runtime's own words, TokenBudgetExceeded's.
   const source = read("agent/ext/evaluation/budget.py");
-  assert.ok(source.includes("raise ConfigError('token scope has unresolved usage; reconcile it before another request')"));
-  assert.equal(BUDGET_RUN.stopped, "ConfigError: token scope has unresolved usage; reconcile it before another request");
   const bar = BUDGET_RUN.bars.b3;
   assert.equal(BUDGET_RUN.refused, `TokenBudgetExceeded: scope ${BUDGET_RUN.scope}: ${bar[0]} spent, ${bar[1]} held; `
     + `cannot reserve 520 of ${BUDGET_RUN.limit} tokens`);
   assert.match(source, /f"scope \{self\.scope\}: \{state\['spent'\]\} spent, \{state\['held'\]\} held; "/);
-  // Each bar is drawn to scale, and says its three amounts.
+  // Each bar is drawn to scale, and says its three amounts; what the code calls held, the page calls reserved.
   const row = rows("budget");
-  for (const [key, [used, held, uncertain]] of Object.entries(BUDGET_RUN.bars)) {
+  for (const [key, [used, held]] of Object.entries(BUDGET_RUN.bars)) {
     assert.match(row[key], new RegExp(`class="is-spent" style="width:${used * 0.7}px"`), key);
     assert.match(row[key], new RegExp(`class="is-held"\\s+style="width:${held * 0.7}px"`), key);
-    assert.equal(words(row[key]), `${used} spent ${held} held${uncertain ? ", uncertain" : ""} `
-      + `${BUDGET_RUN.limit - used - held} available`, key);
+    assert.equal(words(row[key]), `${used} spent ${held} reserved ${BUDGET_RUN.limit - used - held} available`, key);
   }
-  // In about 16 frames, a bar for each change, and the figure stands after both tables, which name what it plays.
+  // In ten frames, a bar for each change, and the figure stands after both sections, which name what it plays.
   const run = frames("budget");
-  assert.equal(run.length, 16);
-  // The host's report has a frame of its own, about the Host, which a phone shows a screen over the row (R20); the
-  // ledger settles the row in the next.
-  const told = run.findIndex((state) => state.about.includes("host"));
-  assert.match(plain(run[told].caption), /^The host reports the stream’s cost from the provider’s records: 40\.$/);
-  assert.ok(run[told].active.includes("hUsage") && run[told].things.s4u.show && run[told].things.x2.show);
-  assert.ok(run[told + 1].things.s4s.show && run[told + 1].things.n4.show && !run[told + 1].things.x2.show);
+  assert.deepEqual(flowStages("budget").map((stage) => [stage.name, stage.frames]),
+    [["Reserve", 3], ["No room", 3], ["Settle", 4]]);
   const shown = run.map((state) => Object.keys(BUDGET_RUN.bars).filter((key) => state.things[key].show));
   assert.ok(shown.every((keys) => keys.length === 1));
   assert.deepEqual([...new Set(shown.flat())], Object.keys(BUDGET_RUN.bars));
@@ -231,8 +224,8 @@ test("Shared budget's figure draws the example's ledger as one bar, and its rows
   assert.ok(!lesson("budget").resources);
   assert.equal(leadIn("budget", "after"), "");
   const before = leadIn("budget", "before");
-  assert.ok(before.indexOf("One run’s budget") >= 0 && before.indexOf("One allowance") > before.indexOf("One run’s budget"));
-  assert.ok(before.includes("the host, the process that starts the runs"));
+  assert.ok(before.indexOf("Three limits, one job") >= 0
+    && before.indexOf("One allowance") > before.indexOf("Three limits, one job"));
 });
 
 test("Skills from experience's figure magnifies the drafts' SKILL.md lines as the example writes and grades them", (t) => {

@@ -83,8 +83,9 @@ each merge and publishes it on the repository's GitHub Pages site, under its pro
 There is no second copy of a lesson. [`zh/`](zh) holds the book's Chinese, each file one object of pieces of the
 English source and what the Chinese book says for each, and the build puts them where the pieces stand. A change to a
 figure or to the page reaches both books; a change to a sentence needs its Chinese changed in the same pull request,
-and the build stops and names the sentence until it is. The core lessons and the research cases are in Chinese, and an
-optional lesson is in English under its Chinese name. The
+and the build stops and names the sentence until it is. The core lessons and the research cases are in Chinese, but for
+the core lessons that `WAITING` names in [test_chinese_book.py](../tests/test_chinese_book.py); those and most optional
+lessons are in English under their Chinese names. The
 [maintenance reference](../docs/reference/learning-book.md#the-book-in-chinese) says how a piece is found.
 
 The top bar switches between the two and keeps the reader's page, place and progress. Before a choice, the book opens in
