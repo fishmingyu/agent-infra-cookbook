@@ -189,7 +189,8 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.match(timeline, /const NAMED = "\.flow-metrics > \.flow-metric, \.flow-part :is\(\.flow-name, \.flow-label, \.flow-store-label\)";/);
   assert.match(read("flow.mjs"), /return `<div class="flow-metrics\$\{scene\.metricsAt \? " is-placed" : ""\}"/);
   assert.match(timeline, /const names = \[\.\.\.el\.querySelectorAll\(NAMED\)\]\.map\(\(node\) => there\(\[node\.getBoundingClientRect\(\)\]\)\);/);
-  assert.match(timeline, /const under = \(move\) => \[\.\.\.whole, \.\.\.names\]\.filter\(cut\(above, move\)\);\n\s+const over = \(move\) => each\.filter\(cut\(below, move\)\);/);
+  assert.match(timeline, /const under = \(move\) => \[\.\.\.whole, \.\.\.names\]\.filter\(cut\(above, move\)\);/);
+  assert.match(timeline, /const over = \(move\) => \(led \? rows : each\)\.filter\(cut\(below, move\)\);/);
   assert.doesNotMatch(timeline, /clearOfHeader/);
   assert.match(timeline, /const held = raised \? raised\.offsetHeight : parseFloat/);
   // A stop taller than that room, as Saved Facts' stage at 360, lets the foot go while it has the focus, so its ring

@@ -1034,9 +1034,11 @@ const discoveryScene = (g) => ({
         // phone the page goes down to Tools' head, then to its rows, in two steps of less than a view.
         { caption: "The runtime runs `find_tools` in Tools, with the query “calendar”.",
           active: ["runSearch"], runSearch: { show: true } },
+        // Every row lights at once, a list for the reader to run down.
         { caption: "The search reads every name and description.",
-          active: ["held", "runSearch", ...HELD.map(([name]) => name)] },
-        { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)], ...others },
+          active: ["held", "runSearch", ...HELD.map(([name]) => name)], lingerMs: 1000 },
+        { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)],
+          lead: FOUND.map(([name]) => name), ...others },
         { caption: "The result names all three, and carries their definitions.", active: ["said", "found"],
           search: { is: "" }, runSearch: { show: false }, found: { show: true, is: "is-new" } },
       ],
@@ -3712,7 +3714,7 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
             calling: showing(), active: ["server", "reply", "remote"] },
           { caption: "Its answer arrives as an `artifactUpdate`; its Session keeps the work.", calling: { is: "" },
             artifact: showing(), ...alike(["called2", "policy2", "answered2"], showing()),
-            active: ["server", "reply-again", "remote", "save-again", "session"] },
+            active: ["server", "reply-again", "remote", "save-again", "session"], lead: ["artifact"] },
           { caption: "A last `statusUpdate`, `COMPLETED`, ends the stream.", artifact: { is: "" }, completed: showing(),
             ...alike(["called2", "policy2", "answered2"], { is: "" }),
             active: ["server", "reply", "remote"], metrics: { task: ["COMPLETED", "ok"] } },
@@ -4246,7 +4248,7 @@ const evalScene = (layout) => {
           // Each score marks the outcomes it is counted from: the two that passed, then trial 2's, which failed.
           { caption: "`pass@1`, the chance that one trial passes: 2 of 3, or 0.67.",
             ...alike(["a3", "f3"], { is: "" }), ...alike(["u", ...EVAL_CALLS, "a14"], gone),
-            ...alike(["o1", "o3"], { is: "is-new" }), s1: showing(), active: ["evaluation"] },
+            ...alike(["o1", "o3"], { is: "is-new" }), s1: showing(), active: ["evaluation"], lead: ["s1"] },
           { caption: "`pass@3`, the chance one or more of 3 trials pass: two did, so 1.00.", s1: { is: "" },
             s2: showing(), active: ["evaluation"] },
           { caption: "`pass^3`, the chance all 3 pass: trial 2 failed, so 0.00.", s2: { is: "" }, s3: showing(),
@@ -7112,7 +7114,7 @@ const loadingScene = (layout) => {
           // catalog's 100 and archive's 2 light in the servers' panel, where the counts stand.
           { caption: "The other 102 wait for a search; `find_tools` and `call_tool` reach them.",
             ...alike(["defCount", "defShout"], showing("")), ...alike(["defFind", "defCall"], showing()),
-            active: ["tools", "rowCatalog", "rowArchive"] },
+            active: ["tools", "rowCatalog", "rowArchive"], lead: ["defFind", "defCall"] },
           { caption: "The four take about 382 tokens a request; all 104 would take 8,597.",
             ...alike(["defFind", "defCall"], showing("")), tokens: showing(""), active: ["tools"] },
         ],
@@ -8530,7 +8532,8 @@ const cachingScene = (layout) => {
             { changed: "clock11", read: false }),
           { ...step(clockTwo, "The cache stops at that change: only the tools, 1,046 of 1,590.",
             { changed: "clock11" }), about: ["clock11"] },
-          step(clockThree, "Every request after it reads only the tools: 1,046 of 1,635.", { changed: "clock15" }),
+          { ...step(clockThree, "Every request after it reads only the tools: 1,046 of 1,635.",
+            { changed: "clock15" }), lead: ["tools", "clock15"] },
         ],
       },
       {
@@ -8553,7 +8556,8 @@ const cachingScene = (layout) => {
             { read: false }), ["ask"]),
           dashed(step(summary, "Its summary request resends the travel turn: 1,606 of 1,788 cached."), ["ask"]),
           step(summary, "The rest is new: the instruction to summarize, 182 tokens."),
-          step(five, "The summary comes after the system prompt, so 1,163 of 1,845 are cached."),
+          { ...step(five, "The summary comes after the system prompt, so 1,163 of 1,845 are cached."),
+            lead: ["system", "summary"] },
           dashed(step(six, "Request 6 starts with all of request 5 again: 1,845 of 2,038 cached."), added),
           step(six, "The rest is new: two `add_to_report` calls and their results, 193 tokens."),
         ],
@@ -9475,9 +9479,10 @@ const isolationScene = (g) => {
             active: ["machine", "detailMachine", "kernelRow", "allowedRow"],
             ...alike(["kernelRow", "allowedRow"], showing()) },
           // The two levels this runtime has arrive marked new; the two it lacks arrive dashed, under the line that
-          // says so. The step is about all four, so on a phone the page stands on the four together.
+          // says so. The step is about all four, so on a phone the page stands on the four together, or on the first
+          // two where a small one has no room for four.
           { caption: "A command can run at four levels; this runtime has the first two.",
-            about: ISOLATION_LEVELS.map(({ id }) => id),
+            about: ISOLATION_LEVELS.map(({ id }) => id), lead: ISOLATION_LEVELS.slice(0, 2).map(({ id }) => id),
             active: ["sandbox", "detailLevels"], ...head && { head: { show: true } }, absentLine: { show: true },
             ...Object.fromEntries(ISOLATION_LEVELS.map((level) =>
               [level.id, showing(absent(level) ? "" : "is-new")])) },
@@ -13207,15 +13212,16 @@ function stateFor(scene, stage, to) {
       // it stands there until a later frame moves it again.
       if (frame.boxes) state.boxes = { ...state.boxes, ...frame.boxes };
       // What a frame names as its subject, where it moves nothing to show it, is its own (flow-motion.mjs), and so
-      // are the things it changes before its trips set off (`first`) or once they have landed (`last`).
+      // are the things it changes before its trips set off (`first`) or once they have landed (`last`), and those its
+      // sentence is about (`lead`), which a room too small for the whole change holds.
       state.about = frame.about ?? [];
-      [state.first, state.last] = [frame.first ?? [], frame.last ?? []];
+      [state.first, state.last, state.lead] = [frame.first ?? [], frame.last ?? [], frame.lead ?? []];
       // A metric keeps its value until a frame sets another.
       for (const [key, value] of Object.entries(frame.metrics || {})) state.metrics[key] = metricValue(value);
       // A frame replaces a thing's place and look, and adds to the sizes set on it. A thing a frame puts out of sight
       // at a place of its own is in `origins`, and comes out of there when it is next shown (flow-motion.mjs).
       for (const [key, change] of Object.entries(frame)) {
-        if (["gate", "off", "hide", "down", "active", "about", "first", "last", "caption", "metrics", "tag",
+        if (["gate", "off", "hide", "down", "active", "about", "first", "last", "lead", "caption", "metrics", "tag",
           "lingerMs", "boxes"].includes(key)) continue;
         const thing = Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
         if (change.at === undefined && change.show === undefined) continue;
@@ -14017,9 +14023,10 @@ function mountScene(el, id, layout) {
     const adds = [...rows?.adds ? [onScreen(rows.adds)] : [], ...tiles];
     const brings = [...(rows?.brings ?? []).map(onScreen), ...tiles];
     const shown = [...(rows?.shown ?? []).map(onScreen), ...tiles];
+    const led = rows?.lead ? [onScreen(rows.lead), rows.rows.map(onScreen)] : [];
     const sent = own && mode === "play" && !instant ? Object.entries(own.things)
       .filter(([, item]) => TRAVELS.has(item.kind)) : [];
-    let to = roomFor(el, span, ends, scrollY, marks, adds, brings, shown);
+    let to = roomFor(el, span, ends, scrollY, marks, adds, brings, shown, ...led);
     if (sent.length) {
       const box = (key, [, y]) => onScreen([y - heights[key] / 2, y + heights[key] / 2]);
       const land = Math.max(...sent.map(([, item]) => item.land));
@@ -14034,7 +14041,7 @@ function mountScene(el, id, layout) {
         cause: [...sent.map(([key, item]) => box(key, item.from)), ...leaves],
         landing: sent.map(([key, item]) => box(key, item.to)), targets: [span, ends, adds, brings, marks], land,
         arrive, effect }, { room: (boxes, at) => roomFor(el, boxes, [], at),
-        rows: (at) => roomFor(el, span, ends, at, marks, adds, brings, shown) ?? at });
+        rows: (at) => roomFor(el, span, ends, at, marks, adds, brings, shown, ...led) ?? at });
       if (start === null || [start, ...stops.map(([, at]) => at)].every((at) => !glideFor(at, end)))
         to = Math.abs(end - scrollY) < 1 ? null : end;
       else {

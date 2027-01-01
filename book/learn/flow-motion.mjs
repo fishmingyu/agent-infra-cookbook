@@ -396,7 +396,9 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
 // null; and `brings`, each thing it brings, its top and bottom: one it shows that was not shown or stood elsewhere,
 // that takes a look (an `is-` class) or the step's light it did not have, or that it names, and not one that only
 // changes face or loses its light, as a gauge does once its request is sent, or null; and `shown`, each thing it
-// changes that shows once it has, those it brings among them, or null. Null where nothing changes. A thing put out
+// changes that shows once it has, those it brings among them, or null. Where the frame says which things its sentence
+// is about (`lead`), `lead` is their top and bottom, and `rows` each thing the stage shows then. Null where nothing
+// changes. A thing put out
 // of sight where it starts counts from there as it comes out (planFlowMotion's `emerge`) where `mode` is `play`, so
 // where it sets off is kept with where it lands.
 const looksOf = (is) => is.split(/\s+/).filter((look) => look.startsWith("is-"));
@@ -431,8 +433,11 @@ export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "
   }
   const extent = list => [Math.min(...list), Math.max(...list)];
   const some = list => (list.length ? extent(list) : null);
+  const boxOf = (key) => [-1, 1].map((side) => after.things[key].at[1] + side * (heights[key] ?? 0) / 2);
+  const lead = some((after.lead ?? []).flatMap(boxOf));
   return ys.length ? { span: extent(ys), end: some(ends), marks: some(marks), adds: some(adds),
-    brings: brings.length ? brings : null, shown: shown.length ? shown : null } : null;
+    brings: brings.length ? brings : null, shown: shown.length ? shown : null,
+    ...lead && { lead, rows: Object.keys(after.things).filter((key) => after.things[key].show).map(boxOf) } } : null;
 }
 
 // Where the page goes for a frame of a figure taller than the screen whose things travel, come out of sight or are

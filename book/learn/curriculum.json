@@ -6101,6 +6101,11 @@
       },
       "codeFolds": [],
       "doc": "docs/phase27-orchestration.md",
+      "guide": {
+        "doc": "docs/software-factories.md",
+        "title": "When can a change merge unread?",
+        "note": "Software factories, and what stands in for the reviewer"
+      },
       "example": "uv run python -m examples.77_isolate_workers",
       "exampleAbout": "Offline: Kim asks in one sentence, and the orchestrator turns it into three tasks, each for a worker in a worktree of its own, two workers at a time.",
       "reading": [
@@ -6210,9 +6215,9 @@
       ],
       "doc": "docs/phase27-orchestration.md",
       "guide": {
-        "doc": "docs/verifying-agents.md",
-        "title": "Who decides the work is done?",
-        "note": "Checks, judges and reviewers, and how often each is wrong"
+        "doc": "docs/software-factories.md",
+        "title": "When can a change merge unread?",
+        "note": "Software factories, and what stands in for the reviewer"
       },
       "example": "uv run python -m examples.78_merge_queue",
       "exampleAbout": "Offline: Kim says “merge them”, and three branches go through a merge queue, reviewed, merged and checked one at a time.",
