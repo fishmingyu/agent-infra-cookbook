@@ -1,0 +1,52 @@
+name: New capability
+description: Propose something new the agent can do, such as a tool, a model client, a context feature, an extension or a tutorial phase.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The `agent` package uses only the standard library, and people learn from it, so its main path stays short.
+        Say what the agent should do, where the code would live, and what a reader would learn from it.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What the agent should be able to do
+      description: The task it cannot do today, and who needs it.
+    validations:
+      required: true
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Where it would live
+      description: A module imports only from the layers listed before its own; see "Layers" in AGENTS.md.
+      options:
+        - model/ (talk to the model)
+        - tools/ (what the model can do)
+        - mcp/ (MCP servers)
+        - context/ (what the model sees)
+        - loop or runtime
+        - ext/ (built on the runtime)
+        - cli
+        - a new tutorial phase
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: Proposed API
+      description: How someone would call it. For an extension, name the runtime hooks it would use, such as `prepare`, `inbox` or `checkpoint`.
+      render: python
+  - type: textarea
+    id: limits
+    attributes:
+      label: Alternatives and limits
+      description: What you considered instead, and what the change would leave out.
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints
+      options:
+        - label: It needs no runtime dependency outside the standard library.
+          required: true
+        - label: It can be tested offline, with a `ScriptedClient` or a local server.

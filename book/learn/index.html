@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      content="Understand agent infrastructure lesson by lesson: the runtime around a model, built up from one request."
+    />
+    <title>The Agent Lab — Agent Infra Cookbook</title>
+    <link rel="icon" href="learn/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="learn/lab-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="learn/lab-mono.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="learn/tokens.css" />
+    <link rel="stylesheet" href="learn/styles.css" />
+    <link rel="stylesheet" href="learn/scenes.css" />
+    <link rel="stylesheet" href="learn/elements.css" />
+    <link rel="stylesheet" href="learn/player.css" />
+    <link rel="stylesheet" href="learn/tools-walkthrough.css" />
+    <link rel="stylesheet" href="learn/lesson-diagrams.css" />
+    <link rel="stylesheet" href="learn/lead-ins.css" />
+    <link rel="stylesheet" href="learn/lesson-resources.css" />
+    <link rel="stylesheet" href="learn/sketches.css" />
+    <link rel="stylesheet" href="learn/structured-output.css" />
+    <link rel="stylesheet" href="learn/request.css" />
+    <link rel="stylesheet" href="learn/stage.css" />
+    <link rel="stylesheet" href="learn/research.css" />
+    <script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
+    <script>
+      // A module the page could not fetch, as when the connection drops or a phone moves to another network as it
+      // loads, or one that failed as it ran, stops the workbench before it opens. For a module it could not fetch, the
+      // page loads itself again, once a minute at most, with "Opening your workbench…" still showing; when that fails
+      // too, or a module failed as it ran, which loading again would not mend, the page says so and offers to load it
+      // again.
+      let retrying = false;
+      addEventListener("error", (event) => {
+        const main = document.querySelector("main.boot:not(:has(h1))");
+        const unfetched = event.target instanceof HTMLScriptElement;
+        if (retrying || !main || !(unfetched || event instanceof ErrorEvent)) return;
+        try {
+          if (unfetched && !(Date.now() - Number(sessionStorage.getItem("agent-lab-boot-retry")) < 60000)) {
+            sessionStorage.setItem("agent-lab-boot-retry", String(Date.now()));
+            retrying = true;
+            setTimeout(() => location.reload(), 1000);
+            return;
+          }
+        } catch {}
+        main.innerHTML = '<span class="boot-mark" aria-hidden="true"></span><h1>The workbench could not open.</h1>'
+          + "<p>Part of the page did not load. Check the connection, then load the page again.</p>"
+          + '<button class="button primary" type="button">Reload</button>';
+        main.querySelector("button").addEventListener("click", () => location.reload());
+      }, true);
+    </script>
+    <script type="module" src="learn/app.mjs"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-action="skip">Skip to learning content</a>
+    <div id="app">
+      <main id="main" class="boot">
+        <span class="boot-mark" aria-hidden="true"></span>
+        <p>Opening your workbench…</p>
+      </main>
+    </div>
+    <noscript
+      ><p class="noscript">
+        The lessons need JavaScript. You can still read the
+        <a href="https://github.com/fishmingyu/agent-infra-cookbook">chapters and code on GitHub</a>.
+      </p></noscript
+    >
+    <dialog id="search-dialog" aria-labelledby="search-title"></dialog>
+    <dialog id="reset-dialog" aria-labelledby="reset-title"></dialog>
+  </body>
+</html>

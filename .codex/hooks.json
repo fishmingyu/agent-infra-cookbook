@@ -1,0 +1,18 @@
+{
+  "description": "Refuse commits and pull requests that credit a coding agent; see AGENTS.md.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.agents/hooks/no_attribution.py\"",
+            "timeout": 10,
+            "statusMessage": "Checking for agent attribution"
+          }
+        ]
+      }
+    ]
+  }
+}

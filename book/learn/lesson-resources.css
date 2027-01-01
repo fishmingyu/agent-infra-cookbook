@@ -1,0 +1,895 @@
+.lesson-resources {
+  container-type: inline-size;
+  display: grid;
+  gap: 28px;
+  margin: 16px 0 32px;
+}
+.lesson-resources > *, .resource-pair > * { min-width: 0; }
+/* The grid's gap spaces what it holds, so a played figure among them keeps no margin of its own, and the last one
+   stands 32 over the Code card as any figure does. */
+.lesson-resources > .walkthrough, .lesson-resources > .figure-block > .walkthrough { margin-block: 0; }
+/* A line under a figure is plain muted text, half the resources' gap under the figure it speaks of. */
+.resource-note { max-width: var(--measure); margin: -14px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
+.lesson-resources .lesson-diagram { margin: 0; }
+.lesson-resources h2 { margin: 0 0 10px; color: var(--ink); font: 600 var(--text-lg) / 1.3 var(--sans); }
+/* A resource's figure is still or played as any figure is. Two side by side have one height. */
+.lesson-resources .lead-figure { margin-top: 0; }
+.resource-pair > section { display: grid; grid-template-rows: auto 1fr; }
+/* Its rows keep their own height: the shorter of the two ends early, and never spreads its rows apart. */
+.resource-pair .lead-figure { align-content: start; }
+.lesson-resources .tw-head h2 { margin: 0; }
+.resource-parts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--raise);
+  outline: 1px solid transparent;
+}
+.resource-part { min-width: 0; padding: 14px 24px; }
+/* A plain list of parts in columns: the card holds them, a line parts two. */
+.resource-specimen[data-layout="columns"] > .resource-parts { padding: 6px 0; }
+.resource-specimen[data-layout="columns"] .resource-part { padding: 12px 22px; }
+.resource-part + .resource-part { border-inline-start: 1px solid var(--line); }
+.resource-part h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font: 600 var(--text-xs) / 1.4 var(--sans);
+}
+.resource-part h3 .part-mark { color: var(--fig-model); }
+.resource-part p, .resource-terms dl {
+  margin: 0;
+  color: var(--ink);
+  font: 400 var(--text-sm) / 1.45 var(--sans);
+}
+.resource-terms dl { line-height: 1.55; }
+.resource-part p + p { margin-top: 5px; }
+.lesson-resources strong, .lesson-heading .lesson-summary strong { font-weight: 600; color: var(--ink); }
+/* Code in a resource's words is set as in a lesson's other text: the mono face, a step smaller, in ink, on the
+   muted tint, so a lone character in it, as the `-` a report prints, reads as code. */
+:is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code {
+  font: 400 var(--text-xs) / 1 var(--mono);
+  color: var(--ink);
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--stage);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.resource-specimen[data-layout="handoff"] .resource-parts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+}
+.resource-specimen[data-layout="handoff"] .resource-part:first-child {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.resource-specimen[data-layout="handoff"] .resource-part:nth-child(2) { border-inline-start: 0; }
+.resource-part pre {
+  margin: 7px 0;
+  padding: 0;
+  overflow-x: auto;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font: 400 var(--text-sm) / 1.55 var(--mono);
+}
+.resource-part pre code { font: inherit; }
+/* On a phone a line of code wraps, between words where it can, so what changes at its end stays in view: a scroll
+   there shows no bar until it is moved. */
+@media (max-width: 600px) {
+  .resource-part pre { white-space: pre-wrap; overflow-wrap: break-word; }
+}
+.resource-specimen[data-layout="slip"] .resource-parts {
+  width: fit-content;
+  max-width: 100%;
+}
+.resource-specimen[data-layout="slip"] .resource-part:last-child strong { color: var(--warn); }
+/* The table itself is the still figures' table (lead-ins.css). It measures its own width, so a table in a pair keeps
+   its row names a third of it. */
+.resource-comparison { container-type: inline-size; }
+/* A row's name and a term: the name in ink at 600, and the detail its "Name: detail" gives it on a quieter line under
+   it, a size smaller (lesson-resources.mjs, rowName). */
+:is(.resource-table tbody th, .resource-terms dt) .row-detail {
+  display: block; margin-top: 2px; font: 400 var(--text-xs) / 1.45 var(--sans); color: var(--muted);
+}
+:is(.resource-table tbody th, .resource-terms dt) .row-detail strong { font-weight: 500; }
+/* A value and a meaning answer first: the bold span a cell opens with is its lead, a line of its own in ink at 600,
+   and the rest its detail, a step softer (`--detail`, 4.5:1 or more in both themes). Bold later in a cell is 500, so
+   the leads carry the scan (lesson-resources.mjs, cellText). */
+:is(.resource-table, .resource-terms) { --detail: color-mix(in oklab, var(--ink) 30%, var(--muted)); }
+:is(.resource-table td, .resource-terms dd) .cell-lead { display: block; font-weight: 600; color: var(--ink); }
+:is(.resource-table td, .resource-terms dd) .cell-detail { display: block; margin-top: 2px; color: var(--detail); }
+:is(.resource-table tbody td, .resource-terms dd) strong:not(.cell-lead) { font-weight: 500; }
+/* What parted a name from its detail, or a lead from its, is read and copied, never seen: the line break shows it. */
+.cell-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* A total: one in each column, over a stronger rule. */
+.resource-table:has(> tfoot.is-total) > tbody > tr:last-child > :is(th, td) { border-bottom-color: var(--line-strong); }
+.resource-table > tfoot.is-total :is(th, td) { padding-bottom: 4px; border-top: 0; font-weight: 600; color: var(--ink); }
+/* The table's conclusion, what its rows add up to ("Choose", "Limit"), stands under it as a block of its own: its label
+   a small heading over its text at reading size, on a quiet panel. It is the table's last row, so a screen reader
+   meets it in the table. */
+.resource-table > tfoot.is-conclusion td { padding: 16px 0 0; border: 0; }
+.resource-conclusion {
+  display: grid; gap: 4px; padding: 14px 20px 16px; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--stage) 60%, var(--paper));
+}
+.resource-conclusion > b { color: var(--muted); font: 600 var(--text-xs) / 1.4 var(--sans); }
+.resource-conclusion > p {
+  max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
+}
+/* A source, the citation the rows come from, is no conclusion: a small muted line under the last rule (R9C-02). */
+.resource-table > tfoot.is-source td { padding: 10px 0 0; border: 0; }
+.resource-source { max-width: var(--measure); margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.5 var(--sans); }
+.resource-source > b { font-weight: 600; }
+/* On a phone, where the rows stack, a total is one more block between the rules, and the conclusion or the source
+   stands under the last rule. */
+@media (max-width: 600px) {
+  .resource-table.is-stacking > tfoot > tr { border-top: 0; }
+  .resource-table.is-stacking:has(> tfoot.is-total) > tbody > tr:last-child { border-bottom-color: var(--line-strong); }
+  .resource-table.is-stacking > tfoot.is-total > tr { border-bottom: 1px solid var(--line); }
+  .resource-table.is-stacking > tfoot.is-conclusion > tr { padding: 16px 0 0; }
+  .resource-table.is-stacking > tfoot.is-source > tr { padding: 10px 0 0; }
+}
+/* A row's verdict is colored in the column its table names (lesson-resources.mjs, toneColumn): its lead, and any
+   bold of a cell with none. */
+.resource-table tr[data-tone="ok"] td[data-toned] strong { color: var(--ok); }
+.resource-table tr[data-tone="bad"] td[data-toned] strong { color: var(--danger); }
+.resource-table tr[data-tone="quiet"] :is(th, td, strong, .row-detail, .cell-detail) { color: var(--muted); }
+/* A list of terms has a table's rhythm: a term and its meaning side by side, 14 over and under, 24 apart. */
+.resource-terms dl > div {
+  display: grid;
+  grid-template-columns: minmax(130px, var(--name-share, 24%)) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  padding: 14px 0;
+}
+.resource-terms dl > div + div { border-top: 1px solid var(--line); }
+/* Terms are words on the page, between two rules. Their words wrap, so the list never scrolls, and the ring of a link
+   at its edge, as Code Mode's sources are, shows whole. */
+.resource-terms .lead-figure { padding: 0; border-block: 1px solid var(--line); overflow: visible; }
+.resource-terms dt { font-weight: 600; overflow-wrap: anywhere; }
+.resource-terms dd { margin: 0; overflow-wrap: anywhere; }
+/* The paragraph a list of terms or a specimen may open with is set as a lead-in's text, 14 over its rules. */
+:is(.resource-terms, .resource-specimen) > p {
+  max-width: var(--measure); margin: 0 0 14px; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
+}
+.resource-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.resource-pair .resource-terms dl > div { grid-template-columns: minmax(80px, 34%) minmax(0, 1fr); gap: 20px; }
+/* Beside a table with column names, a list of terms starts at the table's first row: its top rule stands level with
+   the rule under the names, and the two halves' rows start on one line. */
+@container (min-width: 711px) {
+  .resource-pair:has(thead) > .resource-terms .lead-figure {
+    margin-top: calc(var(--text-sm) * 1.55 + 10px); border-top-color: var(--line-strong);
+  }
+}
+.resource-replay > summary { width: fit-content; color: var(--accent-ink); cursor: pointer; }
+.resource-replay[open] > summary { margin-bottom: 12px; }
+
+@container (max-width: 710px) {
+  .resource-pair { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}
+@container (max-width: 520px) {
+  .resource-specimen[data-layout] .resource-parts { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
+  .resource-specimen[data-layout] .resource-part + .resource-part {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+  .resource-specimen[data-layout] .resource-part:first-child { display: block; }
+  .resource-terms dl > div, .resource-pair .resource-terms dl > div { grid-template-columns: 1fr; gap: 4px; }
+}
+/* Requests to scale, as the compaction lesson draws them: a still figure on the page, with no frame. A line parts its
+   groups, which have no box of their own. */
+.resource-context { display: grid; gap: 14px; }
+.resource-context .sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
+.resource-context .sf-groups > .sf-group + .sf-group { padding-top: 16px; border-top: 1px solid var(--line); }
+.resource-context > h2 { margin: 0; }
+.resource-context > p {
+  max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
+}
+.resource-context .sf-legend { padding-left: 166px; }
+/* Under groups whose names take the wider column (lead-ins.css), the key starts where their bars do. */
+.resource-context .sf-groups:has(.sf-bar.is-open) + .sf-legend { padding-left: 192px; }
+/* What the sizes are, under the requests: a note, quieter than the text over them. */
+.resource-context > p.lead-note { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--faint); }
+@container (max-width: 560px) {
+  .resource-context .sf-bar-row, .resource-context .sf-bar-row:has(.sf-bar.is-open) {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label note" "bar bar"; gap: 4px 12px;
+  }
+  .resource-context .sf-bar-label { grid-area: label; }
+  .resource-context .sf-bar { grid-area: bar; }
+  .resource-context .sf-bar-note { grid-area: note; }
+  .resource-context .sf-legend, .resource-context .sf-groups:has(.sf-bar.is-open) + .sf-legend { padding-left: 0; }
+}
+/* A paper a table or a list of terms names is a link, as in a lesson's text. */
+:is(.resource-table, .resource-terms) a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Search Indexes' demo: the handbook's chunks in their order, each with the score the chosen index gives it, its rank,
+   and its words marked where the index matched them: the question's words, or the phrases of its concepts. A chunk
+   keeps its place whatever is asked, so the reader's eye stays on a row while its bar and marks change; the context a
+   model wrote stands over every chunk and reads as faint where the index does not read it. */
+.search-demo .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+/* On a small phone (360px) the four indexes' names keep a little less room round them, so the track fits the card. */
+@media (max-width: 380px) { .search-demo .tw-head .player-segmented button { padding-inline: 9px; } }
+/* Each index's tab counts the lesson's questions whose answer it ranks first: beside its name, after a dot, or on a
+   phone, where the four names fill the track, in a line of its own under the name. */
+.search-demo .player-segmented button small { font: inherit; font-variant-numeric: tabular-nums; }
+.search-demo .player-segmented button small::before { content: " · "; }
+@media (max-width: 520px) {
+  .search-demo .player-segmented button { padding-block: 5px; line-height: 1.15; }
+  .search-demo .player-segmented button small { display: block; font-size: var(--text-xs); }
+  .search-demo .player-segmented button small::before { content: none; }
+}
+.sd-ask { display: grid; gap: 10px; padding: 16px 20px 6px; }
+.sd-ask label { font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sd-input {
+  width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); font: 400 var(--text-body) / 1.3 var(--sans);
+}
+.sd-input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.sd-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.sd-presets button {
+  min-height: 30px; padding: 4px 12px; border: 0; border-radius: var(--radius-pill); background: var(--stage);
+  color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); cursor: pointer;
+}
+.sd-presets button:hover { background: var(--stage-hover); color: var(--ink); }
+.sd-presets button[aria-pressed="true"] { background: var(--accent-pale); color: var(--accent-ink); }
+.sd-chunks { display: grid; margin: 0; padding: 6px 20px 12px; list-style: none; }
+.sd-section {
+  padding: 12px 0 4px; color: var(--faint); font: 600 var(--text-xs) / 1.3 var(--sans);
+}
+.sd-chunk {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 200px); align-items: center; gap: 4px 14px;
+  padding: 8px 10px; border-radius: var(--radius); transition: background-color 180ms ease-out;
+}
+.sd-chunk + .sd-chunk { box-shadow: inset 0 1px var(--line); }
+.sd-chunk.is-answer { background: color-mix(in srgb, var(--ok) 7%, transparent); }
+.sd-rank {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill);
+  color: var(--faint); font: 500 var(--text-xs) / 1 var(--mono); transition: background-color 180ms, color 180ms;
+}
+.sd-chunk.is-top .sd-rank { background: var(--accent); color: var(--on-accent); }
+.sd-text { display: grid; gap: 2px; min-width: 0; }
+.sd-context { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); visibility: hidden; }
+.sd-context.is-read { visibility: visible; }
+.sd-line { color: var(--ink); font: 400 var(--text-sm) / 1.45 var(--sans); }
+.sd-w { border-radius: 3px; box-shadow: 0 0 0 1px transparent; transition: background-color 180ms, box-shadow 180ms; }
+.sd-w.is-word { background: var(--accent-pale); }
+.sd-w.is-concept { box-shadow: inset 0 -2px var(--actor-session); }
+/* A concept of a scoring passage the question does not mean, which takes its cosine below 1, is underlined grey. */
+.sd-w.is-other { box-shadow: inset 0 -2px var(--faint); }
+.sd-score { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; }
+.sd-track { height: 8px; border-radius: var(--radius-pill); background: var(--stage); overflow: hidden; }
+.sd-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent);
+  transition: width 320ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.sd-chunk:not(.is-top) .sd-track i { background: color-mix(in srgb, var(--accent) 45%, var(--stage)); }
+.sd-score b { min-width: 6ch; color: var(--ink); font: 500 var(--text-xs) / 1 var(--mono); text-align: right; }
+.sd-score small { grid-column: 1; min-height: 1.3em; color: var(--faint); font: 400 var(--text-xs) / 1.3 var(--mono); }
+.sd-answer {
+  grid-column: 2; justify-self: end; padding: 1px 8px; border-radius: var(--radius-pill); visibility: hidden;
+  background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font: 600 var(--text-xs) / 1.4 var(--sans);
+}
+.sd-chunk.is-answer .sd-answer { visibility: visible; }
+.sd-meta { display: flex; gap: 8px; min-width: 0; align-items: baseline; }
+.sd-id { flex: none; color: var(--faint); font: 400 var(--text-xs) / 1.4 var(--mono); }
+.sd-meta .sd-context { min-width: 0; }
+/* Under Vectors the question's vector stands under it and each passage's beside its name, as the example prints them
+   ("taxi 1, train 1"), so the reader can work out a cosine; the question's line keeps its room under the other three
+   indexes, so the rows do not move as the tab changes. */
+.sd-asked-vector { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); visibility: hidden; }
+.sd-asked-vector b { color: var(--ink); font: 500 var(--text-xs) / 1.4 var(--mono); }
+.sd-vector { display: none; flex: none; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--mono); }
+.sd-term { white-space: nowrap; }
+.search-demo[data-index="vectors"] .sd-asked-vector { visibility: visible; }
+.search-demo[data-index="vectors"] .sd-vector { display: inline; }
+.sd-line-said { min-height: calc(3 * 1.5em); margin: 0; }
+/* On a phone a chunk is read top down at the card's full width: its rank beside its line's name, with the answer
+   mark and the score at the row's end, then the context it is read with, only under the index that reads it (the
+   rows grow when Contextual is chosen, rather than keep that room blank under the other three), or in that place
+   under Vectors the passage's vector, under its name, then its text, and the
+   bar with what the score adds up beside it. The last two columns are fixed, so every bar has one length and the
+   widest sum ("BM25 12 · vec 12") stands whole beside it. */
+@media (max-width: 640px) {
+  .sd-chunk { grid-template-columns: 22px minmax(0, 1fr) 72px 6ch; gap: 3px 8px; padding: 8px 6px; }
+  .sd-text, .sd-meta, .sd-score { display: contents; }
+  .sd-rank { grid-area: 1 / 1; width: 22px; height: 22px; }
+  .sd-id { grid-area: 1 / 2; }
+  .sd-answer { grid-area: 1 / 3; }
+  .sd-score b { grid-area: 1 / 4; }
+  .sd-context { grid-area: 2 / 1 / 3 / -1; }
+  .sd-context:not(.is-read) { display: none; }
+  .sd-vector { grid-area: 2 / 2 / 3 / -1; }
+  .sd-line { grid-area: 3 / 1 / 4 / -1; }
+  .sd-track { grid-area: 4 / 1 / 5 / 3; }
+  .sd-score small { grid-area: 4 / 3 / 5 / -1; justify-self: end; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-track i, .sd-w, .sd-rank, .sd-chunk, .sd-context { transition: none; }
+}
+
+
+/* One assignment, a list and a message. Each line of text also names what the arrows show. */
+.sb-views {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--raise);
+  outline: 1px solid transparent;
+}
+.sb-views > div { padding: 18px 20px 20px; }
+.sb-views > div + div { border-left: 1px solid var(--line); }
+.sb-views h3 { margin: 0 0 4px; font: 600 var(--text-body) / 1.3 var(--sans); }
+.sb-views code { color: var(--muted); font: 400 var(--text-xs) / 1.5 var(--mono); }
+/* A diagram's rules reach only the diagrams, so the figure's motion control keeps its own glyphs. */
+.sb-views > div > svg {
+  display: block;
+  width: min(100%, 304px);
+  height: auto;
+  aspect-ratio: 304 / 92;
+  margin: 16px auto;
+  overflow: visible;
+  font: 600 13px var(--sans);
+  text-anchor: middle;
+}
+.sb-views > div rect { fill: var(--fig-model-pale); stroke: var(--fig-model-line); }
+/* The runtime returns run_swarm's table, so the table is the runtime's gray; violet is Message Board's. */
+.sb-views > div .sb-result rect {
+  fill: color-mix(in srgb, var(--actor-runtime) 9%, var(--surface));
+  stroke: color-mix(in srgb, var(--actor-runtime) 45%, var(--surface));
+}
+:root[data-theme="dark"] .sb-views > div .sb-result rect {
+  fill: color-mix(in srgb, var(--actor-runtime) 22%, var(--surface));
+  stroke: color-mix(in srgb, var(--actor-runtime) 56%, var(--surface));
+}
+.sb-views > div path {
+  fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.sb-views > div text { fill: var(--ink); }
+.sb-views p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
+/* Three columns while each diagram has nearly its own width; then each beside its words, at its own width. */
+@container (width < 960px) {
+  .sb-views { grid-template-columns: minmax(0, 1fr); }
+  .sb-views > div > svg.is-line { aspect-ratio: 304 / 44; }
+  .sb-views > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .sb-views > div { padding: 14px 16px; }
+  .sb-views > div > svg { margin-block: 10px; }
+}
+@container (640px <= width < 960px) {
+  .sb-views > div { display: grid; grid-template-columns: minmax(0, 304px) 1fr; column-gap: 24px; }
+  .sb-views > div > svg { grid-column: 1; grid-row: 1 / 4; align-self: center; }
+  .sb-views p { margin-top: 4px; }
+}
+
+/* Agent Swarm compares finished schedules, then routes for one finding. The tabs and both outcomes of the
+   second clerk’s check reserve their largest height, including when the words wrap on a phone. */
+.swarm-figure {
+  margin-top: 16px; border-radius: var(--radius-card); background: var(--surface);
+  box-shadow: var(--raise); overflow: clip; outline: 1px solid transparent;
+}
+.swarm-figure .code-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 0; height: auto;
+}
+.swarm-figure .code-tabs [role="tab"] {
+  display: grid; place-items: center; align-content: center; min-height: 56px; padding: 8px 4px; line-height: 1.2;
+}
+.swarm-figure .code-tabs [role="tab"] + button { border-left: 1px solid var(--line); }
+/* Only a pointer that hovers shades a tab, and never the chosen one: a tap leaves its hover behind on a touch screen,
+   where the chosen tab would keep the shade over its surface. */
+@media (hover: hover) {
+  .swarm-figure .code-tabs [role="tab"]:not([aria-selected="true"]):hover { background: var(--hover); }
+}
+.swarm-figure .code-tabs [aria-selected="true"] { background: var(--surface); color: var(--accent-ink); }
+.swarm-figure .code-tabs [role="tab"]:focus-visible::after { inset: 3px; }
+.swarm-figure .code-tabs small { color: var(--muted); font-size: var(--text-xs); margin-top: 3px; }
+.swarm-panels, .sr-result { display: grid; }
+.swarm-panels > [role="tabpanel"], .sr-result p { grid-area: 1 / 1; min-width: 0; }
+.swarm-panels > [role="tabpanel"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.swarm-panels > [aria-hidden="true"], .sr-missing { visibility: hidden; }
+.swarm-figure p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
+.sg-caption, .sr-result { padding: 14px 20px; border-top: 1px solid var(--line); background: var(--band); }
+.swarm-figure p b { font-weight: 600; }
+
+/* A Gantt chart. One grid for every row, one scale for every slot count. The vertical rule is the join. */
+.sg-plot { padding: 12px 20px; font: 400 var(--text-xs) / 1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.sg-row {
+  display: grid; align-items: center; grid-template-columns: 86px minmax(0, 1fr) 54px 44px;
+  gap: 16px; color: var(--ink); min-height: 34px;
+}
+.sg-row > :nth-child(3) { text-align: right; }
+.sg-axis, .sg-key, .sg-period, .sg-state { color: var(--muted); }
+.sg-axis > div { position: relative; height: 1.4em; }
+.sg-axis > div > span { position: absolute; transform: translateX(-50%); }
+.sg-axis > div > span.is-under { visibility: hidden; }
+.sg-track {
+  position: relative; height: 100%;
+  background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / 25% 100%;
+  box-shadow: inset -1px 0 var(--line);
+}
+.sg-track::after {
+  content: ""; position: absolute; left: var(--join); inset-block: 0; border-left: 1px dashed var(--accent);
+}
+.sg-track i { position: absolute; height: 16px; top: calc(50% - 11px); border-radius: 4px; }
+.sg-work { background: var(--actor-model-fill); box-shadow: inset 0 0 0 1px var(--fig-model-line); }
+.sg-failed { background: var(--danger-pale); box-shadow: inset 0 0 0 1px var(--danger); }
+/* The parent is a model loop, as the clerks are and as the lead is on the route maps: its bar is the model's blue in a
+   deeper weight, set apart from theirs. */
+.sg-reply { background: var(--fig-model-line); box-shadow: inset 0 0 0 1px var(--actor-model); }
+/* Waiting is a hatch dark enough to read as a texture, not a tint: `line-strong` toward `faint`, a line every 4.5px. */
+.sg-wait {
+  background: repeating-linear-gradient(125deg, color-mix(in oklab, var(--line-strong) 55%, var(--faint)) 0 1px,
+    var(--band) 1px 4.5px);
+}
+.sg-track i.sg-wait { height: 10px; top: calc(50% - 8px); border-radius: 2px; }
+.sg-row:has(.sg-failed) .sg-state { color: var(--danger); }
+.sg-row:has(.sg-reply) { border-top: 1px solid var(--line); }
+.sg-key, .sg-key span { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sg-key { margin-top: 10px; column-gap: 20px; }
+.sg-key i { width: 16px; height: 10px; border-radius: 3px; }
+.sg-plot i.sg-serial { top: calc(50% + 8px); height: 3px; background: var(--wire); }
+.sg-key .sg-join { width: 1px; height: 14px; border-left: 1px dashed var(--accent); }
+
+/* The top and middle nodes stand on one grid in every view. Only the message path takes the accent. */
+[data-swarm="routes"] .code-tabs [role="tab"] { padding-block: 16px; gap: 16px; }
+.sr-map {
+  display: block; position: relative; width: 254px; height: 202px;
+  color: var(--ink); font: 400 var(--text-xs) / 1.3 var(--sans);
+}
+.sr-map > svg { display: block; }
+.sr-map path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; stroke: var(--wire); }
+.sr-map text { text-anchor: middle; fill: var(--muted); }
+[aria-selected="true"] .sr-route { stroke: var(--accent); stroke-width: 2; }
+.sr-break { display: none; }
+.sr-break circle { fill: var(--warn-pale); stroke: var(--warn); }
+.sr-break path { stroke: var(--warn); }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-break { display: inline; }
+.sr-node {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  position: absolute; height: 36px; width: 94px; top: 83px;
+  background: var(--fig-model-pale); border: 1px solid var(--fig-model-line); border-radius: var(--radius);
+  font: 600 var(--text-sm) / 1.2 var(--sans);
+}
+.sr-node .part-mark { color: var(--fig-model); }
+.sr-multi { left: 85px; top: 0; width: 84px; }
+.sr-loop { left: 0; }
+.sr-loop + .sr-loop { left: 160px; }
+.sr-session, .sr-interface { left: 77px; top: 166px; width: 100px; }
+.sr-session { background: var(--fig-store-pale); border-color: var(--fig-store-line); }
+.sr-session .part-mark { color: var(--fig-store); }
+.sr-interface { background: var(--fig-you-pale); border-color: var(--fig-you-line); }
+.sr-interface .part-mark { color: var(--fig-you); }
+.sr-isolated { position: absolute; inset: 174px 0 auto; color: var(--muted); }
+/* An architecture keeps one color from its route map to Letta's charts, in the order both blocks list it: Message
+   Board the violet of the Channel it adds, Metaharness amber, Dynamic Workflows the green of its Script. A route's
+   name opens with a 10px square of it, edged in its deeper shade, as a bar is. */
+:is(.sr-swatch, .sx-col).is-1 { --arch: var(--series-4); }
+:is(.sr-swatch, .sx-col).is-2 { --arch: var(--series-5); }
+:is(.sr-swatch, .sx-col).is-3 { --arch: var(--series-3); }
+.sr-name { display: inline-flex; align-items: center; gap: 8px; }
+.sr-swatch {
+  flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--arch);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--arch) 72%, var(--ink));
+}
+:root[data-theme="dark"] .sr-swatch { box-shadow: none; }
+[data-swarm="routes"] { display: grid; }
+[data-swarm="routes"] label {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px;
+  font-size: var(--text-sm); cursor: pointer;
+}
+[data-swarm="routes"] input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+.sr-description { padding: 4px 20px 16px; max-width: var(--measure); }
+.swarm-panels [id^="routes-panel"] { display: grid; grid-template-rows: 1fr auto; }
+.sr-description b, .sr-result b { display: block; margin-bottom: 3px; }
+.lesson-resources .sr-baseline { margin-top: 8px; }
+.sr-question { margin: 12px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.sr-result .sr-missing b { color: var(--warn); }
+.swarm-figure:has(input:checked) .sr-ready { visibility: hidden; }
+.swarm-figure:has(input:checked) [aria-hidden="false"] .sr-missing { visibility: visible; }
+@container (width < 820px) {
+  [data-swarm="routes"] .code-tabs { position: relative; padding-bottom: 234px; background: var(--surface); }
+  [data-swarm="routes"] .code-tabs [role="tab"] { position: static; padding-block: 8px; background: var(--band); }
+  [data-swarm="routes"] .code-tabs [aria-selected="true"] { background: var(--surface); }
+  [data-swarm="routes"] .code-tabs [role="tab"]:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: -4px;
+  }
+  [data-swarm="routes"] .code-tabs [role="tab"]::after { content: none; }
+  .sr-map { position: absolute; bottom: 16px; left: calc(50% - 127px); pointer-events: none; }
+  [aria-selected="false"] .sr-map { visibility: hidden; }
+}
+@container (width < 560px) {
+  .sg-plot { padding: 8px 12px 12px; }
+  .sg-row { grid-template-columns: 56px minmax(0, 1fr) 38px; gap: 0 10px; min-height: 44px; }
+  .sg-axis { min-height: 30px; }
+  .sg-row > :first-child { align-self: end; }
+  .sg-row > :nth-child(3) { grid-area: 2 / 1; align-self: start; text-align: left; }
+  .sg-row > div, .sg-state { grid-row: 1 / 3; }
+  .sg-row > div { grid-column: 2; }
+  .sg-state { grid-column: 3; }
+  .sg-axis > span:first-child { grid-row: 1 / 3; align-self: center; }
+  .sg-axis > span:nth-child(3) { display: none; }
+  .sg-axis > span:last-child { grid-area: 1 / 3 / 3 / 4; }
+  /* The scale's last number ends on its line, so it keeps the column's gap before End. */
+  .sg-axis > div > span:last-of-type { transform: translateX(-100%); }
+  .sg-key { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+  .sg-key span { gap: 4px; }
+  .sg-key i { width: 10px; }
+  .sg-key .sg-join { margin-inline: 4px 5px; }
+  .swarm-figure .sg-caption, .sr-result, .sr-description, [data-swarm="routes"] label { padding-inline: 14px; }
+}
+
+/* The schedule's replay. One clock: the cursor crosses the shared axis at UNIT_MS a unit (swarm-figures.mjs), a bar
+   shows as far as the cursor has reached it, a row's outcome fades in as its bar ends and the table's line shows once
+   the table is ready. At rest the schedule stands whole, as it does without the replay. */
+.sg-plot.is-running .sg-track::before {
+  content: ""; position: absolute; left: var(--now); inset-block: 0; z-index: 1; border-left: 2px solid var(--ink);
+  transform: translateX(-1px);
+}
+/* The cursor is the reader's time, in `ink`, apart from the table's `accent` line; its time stands on the axis, on
+   its own ground over the tick it passes. */
+.sg-cursor {
+  position: absolute; left: var(--now); top: 0; z-index: 1; transform: translateX(-50%); padding: 0 4px;
+  border-radius: 4px; background: var(--ink); color: var(--paper); font: 600 var(--text-xs) / 1.4 var(--mono);
+  box-shadow: 0 0 0 2px var(--paper); visibility: hidden;
+}
+/* It takes its panel's visibility, so a panel that is not chosen, stacked in the same cell, shows no time. */
+.sg-plot.is-running .sg-cursor { visibility: inherit; }
+/* A clerk that fails works as the others do until it stops; then its bar turns, as its outcome shows. */
+.sg-track i.sg-failed { transition: background var(--motion-fade) ease-out, box-shadow var(--motion-fade) ease-out; }
+.sg-track i.sg-failed.is-failing {
+  background: var(--actor-model-fill); box-shadow: inset 0 0 0 1px var(--fig-model-line);
+}
+/* Under the chart, the summary and every line the replay says stand in one cell, so the row is as tall as the longest
+   and a line that changes never moves the page. */
+.sg-caption { display: grid; }
+.sg-caption > p { grid-area: 1 / 1; }
+.sg-caption > p:not(.is-shown) { visibility: hidden; }
+.sg-event b { margin-right: 4px; font: 600 var(--text-xs) / 1.5 var(--mono); }
+.sg-plot.is-before-join .sg-track::after { opacity: 0; }
+.sg-state { transition: opacity var(--motion-fade) ease-out; }
+.sg-state.is-later { opacity: 0; }
+.sg-clock { margin-top: 4px; min-height: 48px; }
+/* Play's word is set visible on its own (stage.css), which would show through a hidden panel's: a panel not chosen
+   keeps every word of its button hidden, as it keeps the rest of its schedule. */
+.swarm-panels > [aria-hidden="true"] .tw-play > span { visibility: hidden; }
+.sg-clock > span { display: flex; }
+/* The time over how many slots are held, one under the other and to the right as the run's columns are. Named with
+   its row, since the row's first cell, a span too, lays out its button in a line. */
+.sg-clock > .sg-status {
+  grid-column: 3 / 5; display: grid; justify-items: end; color: var(--ink);
+  font: 400 var(--text-xs) / 1.4 var(--mono); white-space: nowrap;
+}
+.sg-busy { color: var(--muted); }
+/* The slider's thumb is 16px: the track starts 8px before the axis's 0 and ends 8px past the run's end, so the
+   thumb's middle stands on the cursor at every time. */
+.sg-scrub .flow-track { margin: 0 0 0 -8px; width: calc(var(--span) + 16px); }
+/* With reduced motion the schedule does not play: its button is hidden with every word in it, since Play's shown
+   word is set visible on its own (stage.css), and the slider still seeks. */
+@media (prefers-reduced-motion: reduce) {
+  .sg-clock .tw-play, .swarm-figure .sg-clock .tw-play > span { visibility: hidden; }
+  .sg-state, .sg-track i.sg-failed { transition: none; }
+}
+@container (width < 560px) {
+  .sg-clock { grid-template-rows: auto auto; row-gap: 2px; }
+  .sg-clock > span { grid-area: 1 / 1 / 2 / 3; }
+  .sg-clock > .sg-status { grid-area: 1 / 2 / 2 / 4; justify-self: end; align-self: center; }
+  .sg-clock > .sg-scrub { grid-area: 2 / 2 / 3 / 3; }
+}
+
+/* A's result on its route. In the selected map receipt 42 rides the route once every 6.4 seconds, three times: A checks
+   the receipt, the result goes under the part that passes it on, which lights while it holds it, and B takes it and
+   moves on; left out, it stops at the cross and B checks the receipt itself. It rides under the parts, as a round
+   trip's request does, so the parts stand over it; it travels at an even pace and turns at the route's corners. */
+.sr-node { z-index: 2; }
+.sr-pill {
+  position: absolute; left: 0; top: 0; z-index: 1; padding: 1px 6px; border-radius: var(--radius-sm);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  font: 600 var(--text-xs) / 1.35 var(--mono); white-space: nowrap; opacity: 0; pointer-events: none;
+  transform: translate(calc(47px - 50%), calc(101px - 50%));
+}
+[aria-selected="true"] .sr-pill { animation: sr-below 6.4s ease-in-out infinite; }
+[aria-selected="true"] .sr-pill.is-lead { animation-name: sr-above; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-post { animation-name: sr-post-lost; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-lead { animation-name: sr-lead-lost; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-script { animation-name: sr-script-lost; }
+[aria-selected="true"] .sr-node.is-a { animation: sr-check 6.4s ease-out infinite; }
+[aria-selected="true"] .sr-node.is-hub { animation: sr-hold 6.4s ease-out infinite; }
+[aria-selected="true"] .sr-node.is-b { animation: sr-got 6.4s ease-out infinite; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-node.is-b { animation-name: sr-recheck; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-post ~ .sr-node.is-hub { animation: none; }
+@keyframes sr-below {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(184px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(184px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  75% { opacity: 1; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+  76%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+}
+@keyframes sr-above {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(18px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(18px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(18px - 50%)); }
+  75% { opacity: 1; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+  76%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+}
+/* Left out: never posted, never relayed, or left out of B's input. It stops on its line just before the cross, clear of
+   it, and turns to the warning's color, the cross's, before it fades, so the cross is never hidden. */
+@keyframes sr-post-lost {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  21% {
+    opacity: 1; transform: translate(calc(47px - 50%), calc(136px - 50%));
+    box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  }
+  24%, 30% {
+    opacity: 1; transform: translate(calc(47px - 50%), calc(136px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+  34%, 100% {
+    opacity: 0; transform: translate(calc(47px - 50%), calc(136px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+}
+@keyframes sr-lead-lost {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(18px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(18px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(18px - 50%)); }
+  67% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(32px - 50%));
+    box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  }
+  70%, 72% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(32px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+  76%, 100% {
+    opacity: 0; transform: translate(calc(207px - 50%), calc(32px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+}
+@keyframes sr-script-lost {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(184px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(184px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  67% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(166px - 50%));
+    box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  }
+  70%, 72% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(166px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+  76%, 100% {
+    opacity: 0; transform: translate(calc(207px - 50%), calc(166px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+}
+/* On the Message Board, left out, B still reads the board: what it gets rides "read" up to it, #42 struck through
+   inside a dashed ring in the warning's color, and B checks the receipt again as it lands. It is never at rest. */
+.sr-pill.is-unread {
+  box-shadow: none; outline: 1px dashed var(--warn); outline-offset: -1px; color: var(--warn);
+  text-decoration: line-through; transform: translate(calc(207px - 50%), calc(184px - 50%));
+}
+[aria-selected="true"] .sr-pill.is-unread { animation-name: none; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-unread { animation-name: sr-post-read; }
+@keyframes sr-post-read {
+  0%, 57% { opacity: 0; transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  58% { opacity: 1; transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  72%, 77% { opacity: 1; transform: translate(calc(207px - 50%), calc(140px - 50%)); }
+  80%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(140px - 50%)); }
+}
+/* A check is a ring in the accent; the part that holds the result rings while it does, and B taking it; B checking
+   again, left without it, rings in the warning's color, the color of "2 checks" under the map, and amber means nothing
+   else in the swarm figures. */
+@keyframes sr-check {
+  0%, 1% { box-shadow: 0 0 0 0 transparent; }
+  4%, 10% { box-shadow: 0 0 0 2px var(--accent); }
+  13%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes sr-hold {
+  0%, 37% { box-shadow: 0 0 0 0 transparent; }
+  39%, 50% { box-shadow: 0 0 0 2px var(--accent); }
+  53%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes sr-got {
+  0%, 74% { box-shadow: 0 0 0 0 transparent; }
+  77%, 88% { box-shadow: 0 0 0 2px var(--accent); }
+  92%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes sr-recheck {
+  0%, 79% { box-shadow: 0 0 0 0 transparent; }
+  82%, 90% { box-shadow: 0 0 0 2px var(--warn); }
+  94%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+/* At rest, and with reduced motion, the result stands on the route's last leg, on its way to B; left out, only the
+   cross shows where it stops. */
+.swarm-figure[data-motion="still"] :is(.sr-pill, .sr-node) { animation: none; }
+.swarm-figure[data-motion="still"] [aria-selected="true"] .sr-pill { opacity: 1; }
+.swarm-figure[data-motion="still"] .sr-pill { transform: translate(calc(207px - 50%), calc(150px - 50%)); }
+.swarm-figure[data-motion="still"] .sr-pill.is-lead { transform: translate(calc(207px - 50%), calc(50px - 50%)); }
+.swarm-figure[data-motion="still"]:has(input:checked) .sr-pill,
+.swarm-figure[data-motion="still"] [aria-selected="true"] .sr-pill.is-unread { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sr-pill, .sr-node { animation: none !important; }
+  [aria-selected="true"] .sr-pill { opacity: 1; transform: translate(calc(207px - 50%), calc(150px - 50%)); }
+  [aria-selected="true"] .sr-pill.is-lead { transform: translate(calc(207px - 50%), calc(50px - 50%)); }
+  .swarm-figure:has(input:checked) .sr-pill, [aria-selected="true"] .sr-pill.is-unread { opacity: 0; }
+}
+.sr-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 12px; }
+.sr-controls .lead-motion { position: static; flex: none; }
+
+/* The three small diagrams on one clock (swarm-figures.mjs, basicsPlan), in reading order, twice: each chip rides its
+   line where its word stands clear of the boxes, lands beside the box it reaches, and fades as that box lights in the
+   accent, as B does on the routes when it takes A's result; the boxes still stand over the chips. The keyframes come
+   with the figure and play `linear`, since their steps hold the easing. A chip is the routes' chip: its word in `mono`
+   on the surface, in a ring of the accent. */
+.sb-views { position: relative; }
+.sb-views .sb-pill rect { fill: var(--surface); stroke: var(--accent); stroke-width: 1.25; }
+.sb-views .sb-pill text { fill: var(--accent-ink); font: 600 11px var(--mono); }
+.sb-views .sb-lit { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.sb-pill { opacity: 0; }
+.sb-views :is(.sb-pill, .sb-lit) { animation: var(--sb-name) var(--sb-cycle) linear infinite; }
+/* At rest, with reduced motion and in print each chip stands on its line, and no box is lit. */
+.sb-views[data-motion="still"] :is(.sb-pill, .sb-lit) { animation: none; }
+.sb-views[data-motion="still"] .sb-pill { opacity: 1; transform: var(--sb-rest); }
+@media (prefers-reduced-motion: reduce) {
+  .sb-views :is(.sb-pill, .sb-lit) { animation: none !important; }
+  .sb-views .sb-pill { opacity: 1; transform: var(--sb-rest); }
+}
+@media print {
+  .sb-views :is(.sb-pill, .sb-lit) { animation: none !important; }
+  .sb-views .sb-pill { opacity: 1; transform: var(--sb-rest); }
+}
+
+/* Letta's results (swarm-figures.mjs): a panel for each model with a bar for each architecture on one scale, its value
+   over it in `mono`, the scale's lines behind the bars and its ticks beside them; under it each model alone and in a
+   swarm on one axis, a hollow mark for one agent and the accent for the swarm, the points the swarm added beside. Each
+   architecture keeps its series color in every panel. A chart stands on the page with no frame, as a still does. */
+.swarm-results { container-type: inline-size; }
+.swarm-results > .resource-source { margin-top: 18px; }
+.sx-figure { display: grid; gap: 16px; margin-top: 18px; max-width: 1049px; }
+.sx-measure, .sx-finding { margin: 0; max-width: var(--measure); font-size: var(--text-sm); }
+.sx-measure { color: var(--muted); }
+.sx-finding strong { font-weight: 600; }
+.sx-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 28px 36px; }
+.sx-panel { display: grid; gap: 8px; align-content: start; }
+.sx-model { margin: 0 0 0 40px; color: var(--muted); font-size: var(--text-sm); }
+.sx-model b { color: var(--ink); font-weight: 600; }
+.sx-plot {
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 16px; align-items: end;
+  height: 168px; margin: 22px 0 0 40px; padding-inline: 10px;
+  background: linear-gradient(to top, var(--line) 1px, transparent 1px) 0 100% / 100% var(--sx-step) repeat-y;
+  box-shadow: inset 0 1px var(--line); border-bottom: 1px solid var(--line-strong);
+}
+.sx-tick {
+  position: absolute; left: -40px; width: 32px; transform: translateY(50%);
+  color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); text-align: right;
+}
+/* A bar is at most 44px wide, its runs in a strip just right of it, the two centered in their third of the panel
+   (`--bw` and `--bl`, its width and left edge): a tint of its architecture's color (`--arch`, by the route maps),
+   edged in a deeper shade of it, with a 2px top at the mean, and the mean printed 6px over its own top, so it is
+   never read as a run's value: centered on the bar, or, a mean in `mono` wider than its bar (`--lw` characters), ending
+   at the bar's right edge, so the strip's dots keep 4.5px from it. Each run is a dot of that shade on a ring of the
+   page in a strip right of the bar, its
+   first column 8px past the bar's edge and each next one 9px along, a dot taking the first where no other stands
+   within 9px of it on the shortest plot (swarm-figures.mjs, runColumns), so no dot covers another. */
+.sx-col {
+  position: relative; height: 100%; --sx-edge: color-mix(in oklab, var(--sx-fill) 72%, var(--ink));
+  --bw: min(44px, 100% - 30px); --bl: calc(50% - (var(--bw) + 31px) / 2);
+}
+.sx-col { --sx-fill: var(--arch); }
+.sx-bar {
+  position: absolute; bottom: 0; left: var(--bl); width: var(--bw); height: var(--v);
+  border-radius: 2px 2px 0 0; background: color-mix(in oklab, var(--sx-fill) 40%, var(--paper));
+  box-shadow: inset 0 2px var(--sx-edge), inset 1px 0 var(--sx-edge), inset -1px 0 var(--sx-edge);
+}
+.sx-run {
+  position: absolute; bottom: var(--r); left: calc(var(--bl) + var(--bw) + 8px + var(--k) * 9px); width: 7px;
+  height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: var(--sx-edge);
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.sx-col b {
+  position: absolute; bottom: calc(var(--v) + 6px);
+  left: min(var(--bl) + var(--bw) / 2, var(--bl) + var(--bw) - var(--lw) * 0.5ch); transform: translateX(-50%);
+  color: var(--ink); font: 600 var(--text-xs) / 1 var(--mono); white-space: nowrap;
+}
+.sx-key { display: flex; gap: 18px; margin: -6px 0 0; color: var(--muted); font-size: var(--text-xs); }
+.sx-key span { display: inline-flex; align-items: center; gap: 6px; }
+.sx-key-bar {
+  width: 14px; height: 10px; border-radius: 2px 2px 0 0;
+  background: color-mix(in oklab, var(--sx-key-edge) 22%, var(--paper));
+  box-shadow: inset 0 2px var(--sx-key-edge), inset 1px 0 var(--sx-key-edge), inset -1px 0 var(--sx-key-edge);
+}
+.sx-key-run { width: 7px; height: 7px; border-radius: 50%; background: var(--sx-key-edge); }
+/* The key names a bar and a run, not an architecture, so it is drawn in the neutral of a chart's words. */
+.sx-key { --sx-key-edge: var(--muted); }
+/* The shade stands at 3.6:1 or more on the light page; the dark page is already 8:1 from the series colors. */
+:root[data-theme="dark"] .sx-col { --sx-edge: var(--sx-fill); }
+:root[data-theme="dark"] .sx-gap { --sx-edge: var(--series-3); }
+.sx-names {
+  display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 16px; margin-left: 40px; padding-inline: 10px;
+  margin-top: -2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.3; text-align: center;
+}
+/* Each model alone and in a swarm: the line runs from the hollow mark to the swarm's, over the scale's lines. */
+.sx-gap-title { margin: 32px 0 6px; font: 600 var(--text-lg) / 1.3 var(--sans); }
+.sx-gap { gap: 10px; }
+.sx-gap-key { display: flex; gap: 18px; margin: 0; color: var(--muted); font-size: var(--text-xs); }
+.sx-gap-key span { display: inline-flex; align-items: center; gap: 6px; }
+.sx-gap-key i { position: static; margin: 0; }
+.sx-gap-row {
+  display: grid; grid-template-columns: 170px minmax(0, 1fr) 232px; gap: 16px; align-items: center; min-height: 36px;
+}
+.sx-gap-model { font-size: var(--text-sm); }
+.sx-gap-track { position: relative; height: 12px; }
+.sx-gap-row:not(.sx-gap-axis) .sx-gap-track::before {
+  content: ""; position: absolute; inset: -12px 0;
+  background: linear-gradient(to right, var(--line-strong) 1px, transparent 1px) 0 0 / 100% 100% no-repeat,
+    linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / var(--sx-step) 100% repeat-x;
+  border-right: 1px solid var(--line);
+}
+.sx-gap { --sx-edge: color-mix(in oklab, var(--series-3) 72%, var(--ink)); }
+.sx-gap-line {
+  position: absolute; top: 50%; left: var(--from); width: calc(var(--to) - var(--from)); height: 2px; margin-top: -1px;
+  background: var(--sx-edge);
+}
+.sx-gap-from, .sx-gap-to {
+  position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+}
+.sx-gap-from { left: var(--from); background: var(--paper); box-shadow: inset 0 0 0 2px var(--muted); }
+.sx-gap-to { left: var(--to); background: var(--sx-edge); }
+.sx-gap-key .sx-gap-from, .sx-gap-key .sx-gap-to { display: inline-block; }
+.sx-gap-value { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--mono); white-space: nowrap; }
+.sx-gap-value b { color: var(--ink); font-weight: 600; }
+.sx-gap-axis { min-height: 0; margin-top: -4px; }
+.sx-gap-axis .sx-gap-track { height: 14px; }
+.sx-gap-axis .sx-gap-track span {
+  position: absolute; top: 0; transform: translateX(-50%);
+  color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono);
+}
+/* Drawn once on the screen: the bars grow from zero a bar after another, each value fading in as its bar lands; a
+   model's line runs from alone to the swarm, whose mark and points show as it arrives. */
+.sx-figure[data-reveal="wait"] .sx-bar { clip-path: inset(100% 0 0 0); }
+.sx-figure[data-reveal="wait"] .sx-gap-line { clip-path: inset(0 100% 0 0); }
+.sx-figure[data-reveal="wait"] :is(.sx-col b, .sx-run, .sx-gap-row .sx-gap-to, .sx-gap-row .sx-gap-value) {
+  opacity: 0;
+}
+.sx-figure[data-reveal="draw"] .sx-bar {
+  clip-path: inset(0 0 0 0); transition: clip-path var(--motion-grow) var(--motion-ease) calc(var(--row) * 120ms);
+}
+/* A bar's runs and its mean show as it lands. */
+.sx-figure[data-reveal="draw"] :is(.sx-col b, .sx-run) {
+  transition: opacity var(--motion-fade) ease-out calc(var(--row) * 120ms + var(--motion-grow) * 0.7);
+}
+.sx-figure[data-reveal="draw"] .sx-gap-line {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path var(--motion-travel) var(--motion-travel-ease) calc(var(--row) * 240ms);
+}
+.sx-figure[data-reveal="draw"] .sx-gap-row :is(.sx-gap-to, .sx-gap-value) {
+  transition: opacity var(--motion-fade) ease-out calc(var(--row) * 240ms + var(--motion-travel) * 0.83);
+}
+@media (prefers-reduced-motion: reduce) { .sx-figure[data-reveal] * { transition: none !important; } }
+@container (width < 560px) {
+  .sx-plot { height: 140px; }
+  .sx-gap-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .sx-gap-row > .sx-gap-track { grid-area: 2 / 1 / 3 / 3; }
+  .sx-gap-row:not(.sx-gap-axis) .sx-gap-track::before { inset: -2px 0; }
+  .sx-gap-axis > span:not(.sx-gap-track) { display: none; }
+  .sx-gap-axis .sx-gap-track span:first-child { transform: none; }
+  .sx-gap-axis .sx-gap-track span:last-child { transform: translateX(-100%); }
+}

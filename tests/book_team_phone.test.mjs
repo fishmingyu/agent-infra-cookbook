@@ -1,0 +1,379 @@
+// The phone layouts of Agent Coordination, of Planning's plan mode and of Agent Teams, flow figures whose panels hold
+// the rows of a Board, of a rule and a workspace, and of each member's Session. At 390px their wide stages would show
+// a panel's rows cut at the card's right edge; a phone stands the panels under the overview, with the same frames.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { MOTION } from "../book/learn/figure-motion.mjs";
+import { flowMarkup, flowMotionPlan, flowState, flowTimeline } from "../book/learn/flow.mjs";
+import { flowRows } from "../book/learn/flow-motion.mjs";
+import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+
+const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+const decode = (text) => text.replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity);
+const ROW = /data-thing="(\w+)"(?: data-of="\w+")?>([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
+const rows = (id, layout) => Object.fromEntries([...flowMarkup(id, layout).matchAll(ROW)].map(([, key, row]) => [key, row.trim()]));
+const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
+const SAID = /<span(?: class="is-added")?>([\s\S]*?)<\/span>(?=<span|<\/span>)/g;
+const saidLines = (row) => [...(row.split('class="flow-said-lines">')[1] ?? "").matchAll(SAID)]
+  .map(([, line]) => decode(line.replace(/<[^>]+>/g, "")));
+// How tall a row stands (tools-walkthrough.css): a row with a name over its lines 30 and 18 a line, and Agent Teams'
+// folded row, with no name, 8 and 18 a line; a card 92, or 60 for a task of Agent Coordination's or Agent Teams',
+// whose owner and status share a line; a row of a table, a line of text or an empty panel's note 34; a table's names
+// 24; a cell 26; a pill 27, and Agent Teams' run slot the 110 of the block it stands in, a teammate's status 20, and
+// the line of what T3 publishes 20; a file's name 19, and a line of it 19 for each line it wraps to, as its style says.
+const heightOf = (row, id) => {
+  if (row.includes("is-folded")) return 8 + 18 * saidLines(row).length;
+  if (row.includes("flow-said-lines")) return 30 + 18 * saidLines(row).length;
+  if (row.startsWith('<span class="team-slot">')) return 110;
+  if (row.startsWith('<span class="team-state">') || row.startsWith('<div class="team-published"')) return 20;
+  if (row.startsWith('<div class="flow-code is-file"')) return 19;
+  const code = row.match(/^<div class="flow-code" style="height:(\d+)px"/);
+  if (code) return Number(code[1]);
+  if (row.includes("is-card")) return ["coordination", "teams"].includes(id) ? 60 : 92;
+  if (row.includes("is-head")) return 24;
+  if (/^<div class="flow-line (is-cells|is-text|is-empty)/.test(row)) return 34;
+  if (row.startsWith('<span class="flow-cell')) return 26;
+  if (row.includes("flow-pill")) return 27;
+  throw new Error(`no height for ${row.slice(0, 80)}`);
+};
+// Each figure's panels, top to bottom, and the names a card gives its lines, which the wide table has over its columns.
+// Coordination's drafts stand over the report, as the run fills them, so the step that starts both drafts shows each
+// worker's draft in the overview with its file in the panel at 360 (R11-UI).
+const FIGURES = { coordination: { panels: ["detailTasks", "detailDrafts", "detailReport", "detailTold"],
+  names: ["owner", "status"] },
+  // Plan mode's files stand first, so that the refusal that leaves report_export.py as it was, and Ada's approval of
+  // plan.md, show the file (R17-C1); the rule's panel stands under them.
+  planning: { panels: ["filesPanel", "rulePanel"], names: ["check", "call"] },
+  teams: { panels: ["detailLead", "detailTasks", "detailChecker", "detailDrafter"],
+    names: ["owner", "status", "needs"] } };
+
+test("on a phone Coordination, Plan mode and Agent Teams stand their panels under the overview, a table's row a card",
+  () => {
+  const phone = { layout: "phone" };
+  for (const [id, { panels, names: cardNames }] of Object.entries(FIGURES)) {
+    const html = flowMarkup(id, phone);
+    const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1).map(Number);
+    // A 360px screen's card leaves its stage 269 wide, a 390px one's 299: the stage stands whole in either.
+    const zoom = stageZoom(299, width, true);
+    assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${id}: ${width}`);
+    // The panels, 328 wide, stand under the overview one under another, and the stage ends with the lowest.
+    const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
+    const box = (part) => boxes.find((each) => each.id === part).box;
+    const overview = boxes.filter((each) => !panels.includes(each.id));
+    const tops = panels.map((part) => box(part)[1]);
+    // Agent Teams' teammates share one place (flow.mjs `shares`), each row of theirs hidden with its Session.
+    const shared = id === "teams" ? ["detailChecker", "detailDrafter"] : [];
+    if (shared.length) {
+      assert.deepEqual(box(shared[0]), box(shared[1]));
+      const of = (key) => (/^(c\d|noChecker)/.test(key) ? shared[0] : /^(d\d|noDrafter)/.test(key) ? shared[1] : null);
+      for (const key of Object.keys(rows(id, phone)).filter(of))
+        assert.ok(html.includes(`data-thing="${key}" data-of="${of(key)}"`), key);
+    }
+    assert.deepEqual(tops, [...tops].sort((a, b) => a - b), id);
+    assert.ok(tops[0] > Math.max(...overview.map(({ box: [, y, , h] }) => y + h)), id);
+    for (const part of panels) assert.deepEqual([box(part)[0], box(part)[2]], [4, 328], id);
+    assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
+    // A row holds what it holds on a desktop: the same words, a card adding the names its columns had over them, and
+    // no line past the row's 33 characters at 15px, or a file's 34 at 13px after its number, which a character under 8
+    // wide stands whole in: so plan.md's first line takes three lines, and Ada and the plan fit one screen.
+    const [desk, small] = [rows(id), rows(id, phone)];
+    const words = (row) => decode(row.replace(/<[^>]+>/g, " ")).split(/\s+/).filter(Boolean);
+    const heights = {};
+    for (const [key, row] of Object.entries(small)) {
+      const names = row.includes("is-card") ? cardNames : [];
+      assert.deepEqual(words(row).filter((word) => !names.includes(word)), words(desk[key]), `${id} ${key}`);
+      for (const line of saidLines(row)) assert.ok(line.length <= 33, `${id} ${key}: ${line}`);
+      const code = row.replace(/<span class="syntax-\w+">([^<]*)<\/span>/g, "$1")
+        .match(/^<div class="flow-code[^>]*><span class="flow-ln">[^<]*<\/span><span>([\s\S]*?)<\/span>/);
+      if (code) for (const line of decode(code[1]).split("\n")) assert.ok(line.length <= 34, `${id} ${key}: ${line}`);
+      heights[key] = heightOf(row, id);
+    }
+    // A table's names stand over its columns on a desktop; on a phone each card names its own.
+    assert.deepEqual(Object.keys(desk).filter((key) => !(key in small)), ["head"]);
+    const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
+    const plan = flowTimeline(id);
+    const at = (to, layout) => {
+      const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+      return flowState(id, stage, to - plan.offsets[stage], { layout });
+    };
+    for (let to = 0; to <= plan.end; to++) {
+      // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands differs.
+      const [wide, after] = [at(to), at(to, "phone")];
+      const frame = ({ caption, hide, off, down, active, about, metrics, tag }) =>
+        [caption, hide.filter((part) => !shared.includes(part)), off, down, active, about, metrics, tag];
+      assert.deepEqual(frame(after), frame(wide), `${id} ${to}`);
+      // The shared place shows the drafter's Session from the step whose answer adds its rows (the 9th) until the
+      // checker's next run starts (the 11th), and the checker's at every other step; the wide layout hides neither.
+      if (shared.length) {
+        assert.deepEqual(after.hide.filter((part) => shared.includes(part)),
+          [to >= 8 && to <= 9 ? "detailChecker" : "detailDrafter"], `${id} ${to}`);
+        assert.ok(!wide.hide.some((part) => shared.includes(part)), `${id} ${to}`);
+      }
+      for (const [key, thing] of Object.entries(after.things)) {
+        assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${id} ${to} ${key}`);
+        const [x, y] = thing.at, half = small[key].startsWith('<div class="flow-line') ? 156 : 0;
+        if (thing.show) assert.ok(x - half >= 0 && x + half <= width && y <= height, `${id} ${to} ${key}`);
+      }
+      if (to === 0) continue;
+      // What a step marks stands in the room the held foot leaves (rowsFocus): at 360x780, under the 56px header and
+      // over a foot of 143 and its 16px fade, and at 390x844. Wherever the reader stood, the page ends with each row
+      // the step marks in that room: one that appears, takes a mark or is lit.
+      const before = at(to - 1, "phone");
+      const span = flowRows(before, after, { boxes, lanes }, heights);
+      const look = (state, key) =>
+        JSON.stringify([state.things[key].show, state.things[key].is, state.active.includes(key)]);
+      const marked = Object.keys(after.things).filter((key) => after.things[key].show
+        && look(before, key) !== look(after, key)
+        && (after.things[key].is || after.active.includes(key) || after.about.includes(key)));
+      for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
+        for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
+          const screen = ([a, b]) => [top + a * scale, top + b * scale];
+          const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
+            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+            brings: span.brings && span.brings.map(screen),
+            shown: span.shown && span.shown.map(screen) }, { above: 56, below });
+          for (const key of marked) {
+            const [, y] = after.things[key].at;
+            const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
+            assert.ok(low >= 56 - 1 && high <= below + 1, `${id} ${to} ${key} from ${top}: ${low}–${high}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("on a phone Plans & Verification's steps stand their panels under the overview, a call and a step each a card",
+  () => {
+  // At 390px the wide stage, 1040 wide, would stand at 0.29. A phone draws its own layout, the same frames on a stage
+  // 336 wide: the Plan's panel, then the calls', under the overview, so the plan the first frame names stands in the
+  // first screen (R15-C1); a call a card with its result's words broken under it, and a step a card with its state
+  // beside its id, so a step's state and the call that changed it fit the room.
+  const id = "plan-steps", phone = { layout: "phone" };
+  const html = flowMarkup(id, phone);
+  const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1)
+    .map(Number);
+  const zoom = stageZoom(299, width, true);
+  assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${width}`);
+  const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
+  const box = (part) => boxes.find((each) => each.id === part).box;
+  const overview = boxes.filter((each) => !["detailCalls", "detailPlan"].includes(each.id));
+  assert.ok(box("detailPlan")[1] > Math.max(...overview.map(({ box: [, y, , h] }) => y + h)));
+  assert.ok(box("detailCalls")[1] > box("detailPlan")[1] + box("detailPlan")[3]);
+  // The page does not scroll as a figure opens: the Plan's three steps end over the foot at 360x780 and 390x844, with
+  // the card's top under the header and the stage 143px down.
+  assert.ok(143 + (box("detailPlan")[1] + box("detailPlan")[3]) * 0.8 <= 780 - 143 - 16);
+  assert.ok(143 + (box("detailPlan")[1] + box("detailPlan")[3]) * zoom <= 844 - 143 - 16);
+  assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height);
+  // A row holds the words it holds on a desktop, a step's card adding the names of its columns; no line of a result
+  // is longer than its card holds, 29 characters at 15px.
+  const [desk, small] = [rows(id), rows(id, phone)];
+  const words = (row) => decode(row.replace(/<[^>]+>/g, " ")).split(/\s+/).filter(Boolean);
+  for (const [key, row] of Object.entries(small)) {
+    const names = row.includes("is-card") ? ["needs", "check"] : [];
+    assert.deepEqual(words(row).filter((word) => !names.includes(word)), words(desk[key]), key);
+    for (const [, line] of row.matchAll(/<span>([^<]*)<\/span>/g))
+      assert.ok(decode(line).length <= 29, `${key}: ${line}`);
+  }
+  assert.deepEqual(Object.keys(desk).filter((key) => !(key in small)), ["callHead", "stepHead"]);
+  // How tall each thing stands (tools-walkthrough.css): a call's card 64, or 82 with its arguments, a step's 66, a
+  // result 36, a cell 26.
+  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
+  assert.match(css, /\[data-flow="plan-steps"\] \.flow-line\.is-card\.is-call \{ display: block; height: 64px;/);
+  assert.match(css, /\[data-flow="plan-steps"\] \.flow-line\.is-card\.is-call\.is-args \{ height: 82px; \}/);
+  const heights = Object.fromEntries(Object.entries(small).map(([key, row]) => [key, row.includes("is-call")
+    ? (row.includes("is-args") ? 82 : 64) : row.includes("is-card") ? 66 : row.includes("is-lines") ? 36
+      : row.includes("is-empty") ? 34 : 26]));
+  const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
+  const plan = flowTimeline(id);
+  const at = (to, layout) => {
+    const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+    return flowState(id, stage, to - plan.offsets[stage], { layout });
+  };
+  for (let to = 0; to <= plan.end; to++) {
+    const [wide, after] = [at(to), at(to, "phone")];
+    const frame = ({ caption, hide, off, down, active, about, metrics, tag }) =>
+      [caption, hide, off, down, active, about, metrics, tag];
+    assert.deepEqual(frame(after), frame(wide), `${to}`);
+    for (const [key, thing] of Object.entries(after.things)) {
+      assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${to} ${key}`);
+      const [x, y] = thing.at;
+      if (thing.show) assert.ok(x >= 0 && x <= width && y <= height, `${to} ${key}`);
+    }
+    if (to === 0) continue;
+    // Wherever the reader stood, the page ends with what the step marks in the room the held foot leaves: a call that
+    // lands, its result and a state that changes, at 360x780 and at 390x844.
+    const before = at(to - 1, "phone");
+    const span = flowRows(before, after, { boxes, lanes }, heights);
+    const look = (state, key) => JSON.stringify([state.things[key].show, state.things[key].is]);
+    const changed = Object.keys(after.things).filter((key) => after.things[key].show
+      && look(before, key) !== look(after, key)
+      && after.things[key].is);
+    if (to < plan.end) assert.ok(changed.length, `${to}: the step marks nothing`);
+    // A 390px screen's card, measured, leaves the stage 314 wide under a foot of 147, more than stageZoom says.
+    for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16], [314 / width, 844 - 147 - 16]]) {
+      for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
+        const screen = ([a, b]) => [top + a * scale, top + b * scale];
+        const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+          brings: span.brings && span.brings.map(screen),
+          shown: span.shown && span.shown.map(screen) }, { above: 56, below });
+        for (const key of changed) {
+          const [, y] = after.things[key].at;
+          const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
+          assert.ok(low >= 56 - 1 && high <= below + 1, `${to} ${key} from ${top}: ${low}–${high}`);
+        }
+      }
+    }
+  }
+});
+
+test("on a phone Tracing stands the host's input and the trace journal under the overview, each frame's rows in view",
+  () => {
+  // At 390px the wide stage, 1040 wide, would stand at 0.29, and its rows about 320px right of the view (R8, item
+  // 10). A phone draws its own layout, the same frames on a stage 336 wide: the host's record of the input, then the
+  // journal, under the overview, so the host and the record it acts on stand together; a span a card, its state beside
+  // its name, then the span it runs under and its process (R15-C1).
+  const id = "tracing", phone = { layout: "phone" };
+  const html = flowMarkup(id, phone);
+  const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1)
+    .map(Number);
+  const zoom = stageZoom(299, width, true);
+  assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${width}`);
+  const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
+  const box = (part) => boxes.find((each) => each.id === part).box;
+  const overview = boxes.filter((each) => !["detailInput", "detailTrace"].includes(each.id));
+  assert.ok(box("detailInput")[1] > Math.max(...overview.map(({ box: [, y, , h] }) => y + h)));
+  assert.ok(box("detailTrace")[1] > box("detailInput")[1] + box("detailInput")[3]);
+  assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height);
+  // A row holds the words it holds on a desktop, a card adding the names of the columns it holds: a span's, and the
+  // input's, which keeps its words, Read one record, with its three cells' names (R17-C1: its table dropped them).
+  const [desk, small] = [rows(id), rows(id, phone)];
+  const words = (row) => decode(row.replace(/<[^>]+>/g, " ")).split(/\s+/).filter(Boolean);
+  for (const [key, row] of Object.entries(small)) {
+    const names = row.includes("is-span") ? ["under", "process"]
+      : row.includes("is-card") ? ["status", "attempts", "replay_safe"] : [];
+    assert.deepEqual(words(row).filter((word) => !names.includes(word)), words(desk[key]), key);
+  }
+  assert.deepEqual(words(small.inRow), ["Read", "one", "record", "status", "attempts", "replay_safe"]);
+  assert.deepEqual(Object.keys(desk).filter((key) => !(key in small)), ["inputHead", "spansHead"]);
+  // Nothing is drawn under 10px at 0.8: a span's name and its values at 15px, the names of its lines and of the
+  // columns at 13px, and each cell's words fit its cell, 4px in from its edges.
+  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
+  const rule = (selector) => css.match(new RegExp(`${selector.replace(/[[\]().*>]/g, "\\$&")} \\{([^}]*)\\}`))[1];
+  assert.match(rule('[data-flow="tracing"] .flow-line.is-card.is-span'),
+    /height: 70px;.*font-size: var\(--text-sm\);/s);
+  assert.match(rule('[data-flow="tracing"] .flow-line.is-span > span > i'),
+    /flex: 0 0 72px; font: 400 var\(--text-xs\)/);
+  assert.match(rule('[data-flow="tracing"][data-layout="phone"] :is(.flow-line.is-cells > span, .flow-cell)'),
+    /padding-inline: 4px;/);
+  assert.match(rule('[data-flow="tracing"] .flow-line.is-card:not(.is-span)'),
+    /grid-template: 32px repeat\(3, 28px\) \/ 100px 1fr;.*height: 120px;/s);
+  // How tall each thing stands: a span's card 70, the input's 120, a cell 26, a table's names 24, a pill 27, any
+  // other line 34.
+  const heights = Object.fromEntries(Object.entries(small).map(([key, row]) => [key, row.includes("is-span") ? 70
+    : row.includes("is-card") ? 120 : row.startsWith('<span class="flow-cell') ? 26 : row.includes("is-head") ? 24
+      : row.includes("flow-pill") ? 27 : 34]));
+  const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
+  const plan = flowTimeline(id);
+  const at = (to, layout) => {
+    const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+    return flowState(id, stage, to - plan.offsets[stage], { layout });
+  };
+  // The page does not scroll as the figure opens: the parent's span, which its first frame saves, ends over the foot
+  // at 360x780 and 390x844, with the card's top under the header and the stage 143px down.
+  const [, first] = at(0, "phone").things.r0.at;
+  assert.ok(143 + (first + 35) * 0.8 <= 780 - 143 - 16 && 143 + (first + 35) * zoom <= 844 - 143 - 16, `${first}`);
+  for (let to = 0; to <= plan.end; to++) {
+    const [wide, after] = [at(to), at(to, "phone")];
+    const frame = ({ caption, hide, off, down, active, about, metrics, tag }) =>
+      [caption, hide, off, down, active, about, metrics, tag];
+    assert.deepEqual(frame(after), frame(wide), `${to}`);
+    for (const [key, thing] of Object.entries(after.things)) {
+      if (!(key in wide.things)) continue;
+      assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${to} ${key}`);
+      const [x, y] = thing.at;
+      if (thing.show) assert.ok(x >= 0 && x <= width && y <= height, `${to} ${key}`);
+    }
+    if (to === 0) continue;
+    // Wherever the reader stood, the page ends with what the step marks and what its sentence names in the room the
+    // held foot leaves, at 360x780 and at 390x844: the row a save lands, a cell that changes, the host's pill and the
+    // replay_safe it reads.
+    const before = at(to - 1, "phone");
+    const span = flowRows(before, after, { boxes, lanes }, heights);
+    const look = (state, key) => JSON.stringify([state.things[key].show, state.things[key].is]);
+    const named = Object.keys(after.things).filter((key) => after.things[key].show && (after.about.includes(key)
+      || (look(before, key) !== look(after, key) && after.things[key].is)));
+    assert.ok(named.length, `${to}: the step marks nothing`);
+    for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16], [314 / width, 844 - 147 - 16]]) {
+      for (const top of [-600, -400, -200, 0, 150, 300]) {
+        const screen = ([a, b]) => [top + a * scale, top + b * scale];
+        const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+          brings: span.brings && span.brings.map(screen),
+          shown: span.shown && span.shown.map(screen) }, { above: 56, below });
+        for (const key of named) {
+          const [, y] = after.things[key].at;
+          const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
+          assert.ok(low >= 56 - 1 && high <= below + 1, `${to} ${key} from ${top}: ${low}–${high}`);
+        }
+      }
+    }
+  }
+});
+
+test("Agent Teams brings each idle notice up the lead's mail line into the Lead, and its run slot cuts no status",
+  () => {
+  // The mail line runs between the teammates, as wide apart from either as a pill of "idle" would need: "idle" in the
+  // 13px mono, 0.6em a character, 6px either side and its 1px border.
+  const half = (4 * 13 * 0.6 + 2 * 6 + 2) / 2;
+  for (const layout of [undefined, "phone"]) {
+    const html = flowMarkup("teams", { layout });
+    const boxes = Object.fromEntries([...html.matchAll(PART)].map(([, part, ...box]) => [part, box.map(Number)]));
+    const laneX = (lane) => Number(html.match(new RegExp(`data-edge="${lane}"\\s+d="M(\\d+) `))[1]);
+    const [call, mail] = [laneX("lead-call"), laneX("lead-mail")];
+    const [checker, drafter, lead, board] = ["checker", "drafter", "lead", "board"].map((part) => boxes[part]);
+    // It passes between the teammates on the mail line, clear of them and of the call line beside it.
+    assert.ok(mail - half > Math.max(call, checker[0] + checker[2]) && mail + half < drafter[0], String(layout));
+    // What rests in the Board, a pill 27 tall, stands over the Board's name, a line of 20 over 5 of padding, so a
+    // pill that leaves it upward or comes down into it never passes over the name.
+    assert.match(html, /class="flow-part is-foot[^"]*" data-part="board"/, String(layout));
+    const plan = flowTimeline("teams");
+    const states = Array.from({ length: plan.end + 1 }, (_, to) => {
+      const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+      return flowState("teams", stage, to - plan.offsets[stage], { layout });
+    });
+    const inBoard = ([x, y]) => x >= board[0] && x <= board[0] + board[2] && y >= board[1] && y <= board[1] + board[3];
+    for (const state of states) for (const thing of Object.values(state.things))
+      if (thing.show && inBoard(thing.at)) assert.ok(thing.at[1] + 27 / 2 <= board[1] + board[3] - 25, String(layout));
+    // No pill stands for a notice: in the step a run ends, the mail line draws up from the Board into the Lead, and
+    // the Lead's Session row the notice is appears as the line lands, in the same step as the slot moves on.
+    assert.ok(!/is-idle/.test(html), String(layout));
+    const mailLine = html.match(/data-edge="lead-mail"\s+d="M(\d+) (\d+)V(\d+)"/).slice(1).map(Number);
+    assert.deepEqual(mailLine, [mail, board[1], lead[1] + lead[3]], String(layout));
+    let carried = 0, moved = 0;
+    for (let to = 1; to <= plan.end; to++) {
+      const motion = flowMotionPlan("teams", to - 1, to, "play", { layout });
+      const row = Object.keys(motion.things).find((key) => /^l\dr0$/.test(key) && motion.things[key].kind === "appear");
+      if (row) {
+        assert.ok(motion.lanes["lead-mail"].draw, `${to} ${row}`);
+        assert.equal(motion.things[row].moment, motion.lanes["lead-mail"].land, `${to} ${row}`);
+        assert.ok(states[to].caption.startsWith("Its run ends"), states[to].caption);
+        carried++;
+      }
+      // Where the run slot goes from one teammate to the other, the status it goes to has faded before the slot is
+      // half way there, and the one it leaves comes once the slot has landed, so neither is seen cut beside it.
+      const { slot } = motion.things;
+      if (slot?.kind !== "travel") continue;
+      const words = Object.entries(motion.things).filter(([key]) => /^(checker|drafter)(Waits|Idle)$/.test(key));
+      for (const [key, { kind, moment }] of words) {
+        if (kind === "leave") assert.ok(moment + MOTION.fade <= slot.depart + slot.duration / 2, `${to} ${key}`);
+        else if (kind === "appear") assert.ok(moment >= slot.land, `${to} ${key}`);
+      }
+      moved++;
+    }
+    assert.deepEqual([carried, moved], [3, 2], String(layout));
+  }
+});

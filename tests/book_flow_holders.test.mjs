@@ -1,0 +1,750 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { plain as plainText } from "../book/learn/text.mjs";
+
+const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const lesson = (id) => course.lessons.find((item) => item.id === id);
+// Every frame of a figure, in order, with the name of its stage.
+const frames = (id) => flowStages(id).flatMap((stage, s) =>
+  [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState(id, s, frame) })));
+const atEnd = (id, name) => frames(id).filter((state) => state.stage === name).at(-1);
+const metric = (state, key) => state.metrics[key].join(" ").trim();
+const box = (figure, part) => figure.replace(/\s+/g, " ")
+  .match(new RegExp(`data-part="${part}"[^>]*left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px`)).slice(1).map(Number);
+const HOLDERS = ["durable", "approvals", "coordination", "trajectory", "budget", "tracing"];
+// The Coding Agents figures follow the same rules, but name the files the lesson changes, as a coding agent does.
+const CODING = ["workspace", "testloop", "commands", "checkpoints"];
+
+test("the figures of state holders say each step in one sentence, and mark a problem and its fix", () => {
+  for (const id of HOLDERS) {
+    const figure = flowMarkup(id);
+    // The numbers to compare stand over the stage; under it stands one sentence, and no row of what changed. Agent
+    // Coordination and Tracing show what the Board, the host and the trace journal hold in panels, as Skills does, so
+    // they have no numbers over their stage.
+    if (["coordination", "tracing"].includes(id)) assert.ok(!figure.includes('class="flow-metrics"'), id);
+    else assert.ok(figure.indexOf('class="flow-metrics"') >= 0
+      && figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
+    assert.ok(!figure.includes("flow-changed") && !figure.includes("What changed"), id);
+    // Every step says what is happening, in one short sentence, and no line of the figure is code to run.
+    for (const { caption } of frames(id)) assert.ok(/^[A-Z`].*[.”]$/.test(caption) && plainText(caption).length <= 72, `${id}: ${caption}`);
+    // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
+    assert.ok(!/player-setting|\.py|journal\.|\(\)/.test(figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "")), id);
+    // The sentence is read out as it changes.
+    assert.ok(figure.includes('data-flow-caption aria-live="polite"'), id);
+  }
+  // A problem is shown before the stage that fixes it, and only where the lesson is about that failure.
+  const tags = (id) => flowStages(id).map((stage) => stage.tag).filter(Boolean);
+  assert.deepEqual(tags("durable"), ["problem", "fix"]);
+  assert.deepEqual(tags("approvals"), ["problem"]);
+  assert.deepEqual(tags("coordination"), ["problem", "fix"]);
+  assert.deepEqual(tags("trajectory"), []);
+  assert.deepEqual(tags("budget"), ["problem", "fix"]);
+  assert.deepEqual(tags("tracing"), ["problem", "fix"]);
+  for (const id of ["workspace", "commands"]) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  // Checkpoints plays an edit that is refused, which saves nothing, and one that lands and is put back: nothing in it
+  // goes wrong, so it tags no stage.
+  assert.deepEqual(tags("checkpoints"), []);
+  assert.ok(!frames("checkpoints").some((state) => state.tag), "checkpoints");
+  // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
+  // failure the run finds.
+  assert.deepEqual(tags("testloop"), ["fix"]);
+  const run = frames("testloop").filter((state) => state.stage === "Run first");
+  assert.deepEqual(run.map((state) => state.tag), ["", "", "", "problem"]);
+  assert.match(run[3].caption, /^One test fails/);
+  for (const id of ["hooks", "safety", "compaction"]) assert.ok(!flowMarkup(id).includes("flow-step-tag"), id);
+});
+
+test("the coding figures say each step in a short sentence, and name no runtime source", () => {
+  for (const id of CODING) {
+    const figure = flowMarkup(id);
+    // No numbers over the stage: the panels show the messages and the files themselves.
+    assert.ok(!figure.includes('class="flow-metrics"'), id);
+    for (const { caption } of frames(id)) assert.ok(/^[A-Z`].*[.”]$/.test(caption) && plainText(caption).length <= 72, `${id}: ${caption}`);
+    // The files are the workspace's own; no path into the runtime, no setting to choose.
+    const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
+    assert.ok(!/player-setting|agent\//.test(drawn), id);
+  }
+  // Old text that occurs twice changes nothing; naming more of line 5 changes that line alone, and line 15 stays.
+  const refused = atEnd("workspace", "Not unique").things;
+  assert.ok(refused.refused.show && refused.refused.is === "is-stopped" && refused.f5.show && !refused.fixed.show);
+  const edited = atEnd("workspace", "Unique").things;
+  assert.ok(edited.fixed.show && !edited.f5.show && edited.f15.show && edited.edited.show);
+  // A test run passes on its exit code, and the model answers after it; a command that runs too long is killed, and
+  // the limit can be raised.
+  const passed = atEnd("testloop", "Run again").things;
+  assert.ok(passed.passed.show && passed.answer.show && passed.fixed.show);
+  assert.equal(atEnd("commands", "Too slow").things.timedOut.is, "is-stopped");
+  assert.ok(atEnd("commands", "A longer limit").things.slowPassed.show);
+  // A restore puts the saved copy back, and the checkpoint keeps it.
+  const restored = atEnd("checkpoints", "Restore").things;
+  assert.ok(restored.f5.show && !restored.fixed.show && restored.copy.show);
+});
+
+test("a worker and the one that replaces it share a place, so one of them is drawn at every frame but the host's", () => {
+  for (const id of HOLDERS) {
+    const figure = flowMarkup(id);
+    if (!figure.includes('data-part="worker-b"')) continue;
+    assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"), id);
+    frames(id).forEach((state, n) => {
+      const drawn = ["worker-a", "worker-b"].filter((part) => !state.hide.includes(part));
+      // In Tracing the place stands empty while the host recovers the input, which no worker runs (R10-E2): as it
+      // decides, and as the child journal holds the input queued again.
+      const host = id === "tracing" && ["The host checks the input", "It started once"]
+        .some((start) => plainText(state.caption).startsWith(start));
+      assert.equal(drawn.length, host ? 0 : 1, `${id} frame ${n}: ${drawn.join(", ")}`);
+    });
+  }
+});
+
+// The journal's panel and the order system's, as tables: the names of their columns, and, at a frame, each row they
+// show, by the text of its first cell, with the cells laid over it (the text of each, its tone, by its column's name).
+function tables(id) {
+  const bodies = Object.fromEntries([...flowMarkup(id).matchAll(/data-thing="([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [m[1], m[2]]));
+  const spans = (body) => [...body.matchAll(/<span>([^<]*)<\/span>/g)].map((m) => m[1]);
+  const heads = Object.fromEntries(Object.entries(bodies).filter(([, body]) => body.includes("is-cells is-head"))
+    .map(([key, body]) => [key, { columns: spans(body), widths: body.match(/grid-template-columns:([^"]+)"/)[1].split(" ").map(parseFloat) }]));
+  return (state) => Object.entries(heads).map(([key, { columns, widths }]) => {
+    const [, top] = state.things[key].at;
+    // A row's cells start at the row's left, 10 in from the panel's padding; a cell stands centered in its column.
+    const left = state.things[key].at[0] - 300 + 10;
+    const centers = widths.map((width, n) => left + widths.slice(0, n).reduce((sum, each) => sum + each, 0) + width / 2);
+    const shown = Object.entries(state.things).filter(([, thing]) => thing.show);
+    const rows = shown.filter(([name]) => bodies[name].includes('class="flow-line is-cells"')
+      && state.things[name].at[1] > top && state.things[name].at[1] < top + 40 * 4)
+      .sort(([, a], [, b]) => a.at[1] - b.at[1]).map(([name, thing]) => {
+        const row = { [columns[0]]: spans(bodies[name])[0] };
+        for (const [cell, { at: [x, y] }] of shown.filter(([other]) => bodies[other].includes("flow-cell"))) {
+          if (y !== thing.at[1]) continue;
+          const text = bodies[cell].match(/>([^<]*)<\/span>/)[1], tone = bodies[cell].match(/flow-cell(?: is-(\w+))?/)[1];
+          row[columns[centers.findIndex((center) => Math.abs(center - x) < 1)]] = tone ? `${text} ${tone}`.trim() : text;
+        }
+        return row;
+      });
+    return { columns, rows };
+  });
+}
+
+// The Session's panel at a frame: each message it shows, top to bottom, as [role, text], its lines joined by spaces.
+function sessionRows(id) {
+  const plain = (html) => html.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const rows = /data-thing="([^"]+)"><div class="flow-line is-said[^"]*">(.*?)<\/div>/g;
+  const said = Object.fromEntries([...flowMarkup(id).matchAll(rows)]
+    .map(([, key, body]) => [key, [body.match(/player-chip[^>]*>([^<]+)</)[1],
+      plain([...body.matchAll(/<span>([^<]*)<\/span>/g)].map(([, line]) => line).join(" "))]]));
+  return (state) => Object.entries(state.things).filter(([key, thing]) => key in said && thing.show)
+    .sort(([, a], [, b]) => a.at[1] - b.at[1]).map(([key]) => said[key]);
+}
+
+test("a crash takes the worker process and its memory, and the journal and the order system keep theirs", () => {
+  const figure = flowMarkup("durable");
+  // One process outline for each worker, in the same place; the journal and the order system stand outside it, and a
+  // panel magnifies each of them beside it.
+  assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"));
+  const [x, , w] = box(figure, "worker-a");
+  for (const part of ["store", "outside"]) assert.ok(box(figure, part)[0] > x + w, part);
+  for (const [panel, part] of [["journal", "store"], ["orders", "outside"]])
+    assert.ok(box(figure, panel)[0] > box(figure, part)[0] + box(figure, part)[2], panel);
+  assert.ok(figure.includes(">Process A<") && figure.includes(">Process B<"));
+  // The write to the order system runs below the journal, not across it. The Session stands over the journal,
+  // outside the process too, and its panel over the journal's; the Loop adds to it along a line of its own.
+  const [, sy, , sh] = box(figure, "store");
+  assert.ok(/data-edge="write"\s+d="M162 300H236"/.test(figure) && 300 > sy + sh);
+  assert.ok(box(figure, "session")[0] > x + w && box(figure, "session")[1] + box(figure, "session")[3] < sy);
+  assert.ok(box(figure, "sessionPanel")[1] + box(figure, "sessionPanel")[3] < box(figure, "journal")[1]);
+  assert.match(figure, /data-edge="add"\s+d="M146 140V52H236"/);
+
+  const run = frames("durable"), table = tables("durable"), session = sessionRows("durable");
+  const journal = (state) => table(state)[0].rows, orders = (state) => table(state)[1].rows;
+  const request = [["user", "Record order #41."]];
+  // The call is saved before it runs: a row with no attempt and no result, and no order yet.
+  const saved = atEnd("durable", "Save the call");
+  assert.deepEqual(journal(saved), [{ call: "record_order(order-41)", replay_safe: "0", attempts: "0" }]);
+  assert.deepEqual([orders(saved), metric(saved, "orders")], [[], "0"]);
+  // Attempt 1 is saved before Tools writes, and the order lands in the order system as the write does.
+  const attempt = run.findIndex((state) => journal(state)[0]?.attempts === "1");
+  const order = run.findIndex((state) => orders(state).length);
+  assert.ok(attempt > 0 && order === attempt + 1 && run[order].active.includes("write"));
+  assert.deepEqual(orders(run[order]), [{ operation_id: "order-41" }]);
+  const wrote = atEnd("durable", "Write");
+  assert.ok(wrote.things.confirmed.show && wrote.things.call.show && metric(wrote, "orders") === "1");
+  // The crash takes the Loop's call and Tools' confirmation; the journal keeps attempt 1 with its result cell empty.
+  const crash = atEnd("durable", "Crash");
+  assert.deepEqual([crash.down, crash.off], [["worker-a"], ["loop", "tools"]]);
+  assert.ok(!crash.things.confirmed.show && !crash.things.call.show);
+  assert.deepEqual(journal(crash), [{ call: "record_order(order-41)", replay_safe: "0", attempts: "1", result: "none" }]);
+  assert.deepEqual(orders(crash), [{ operation_id: "order-41" }]);
+  // The model is told nothing until Process B saves a result, and that result is that the call was interrupted:
+  // its answer is the Session's last row, added in the frame that says it.
+  const told = run.find((state) => session(state).length === 4);
+  assert.equal(told.stage, "Resume");
+  const answers = run.filter((state, n) => /answers: /.test(state.caption));
+  assert.deepEqual(answers.map((state) => session(state).at(-1)),
+    [["assistant", "Interrupted; inspect the backend."], ["assistant", "Recorded order #41."]]);
+  assert.ok(answers.every((state) => !session(run[run.indexOf(state) - 1]).some(([, text]) => text.startsWith(
+    session(state).at(-1)[1]))));
+  const resumed = atEnd("durable", "Resume");
+  assert.deepEqual([resumed.hide, resumed.down], [["worker-a"], []]);
+  assert.deepEqual(journal(resumed)[0], { call: "record_order(order-41)", replay_safe: "0", attempts: "1",
+    result: "error: Interrupted warn" });
+  // Safe to repeat: a second run, on a journal and an order system of its own, starts with neither holding a row; its
+  // call is saved as safe to repeat in a row of its own, never flipped on the row saved before, and it crashes the same
+  // way. Attempt 2 sends the same operation ID, which the order system already holds, so it keeps one row.
+  // Each place starts empty in a frame of its own: the Session, which then holds the request again, and then the
+  // journal and the order system.
+  const replay = run.filter((state) => state.stage === "Safe to repeat");
+  assert.deepEqual(session(replay[0]), request);
+  assert.deepEqual([journal(replay[1]), orders(replay[1]), metric(replay[1], "orders"), session(replay[1])],
+    [[], [], "0", request]);
+  assert.ok(!replay[1].things.safe0.show && !replay[1].things.safe1.show && replay[2].things.row.is === "is-new");
+  // The row lands, and the write with it, while Process A still runs; it stops in a frame of its own (R16-C1).
+  assert.deepEqual([journal(replay[2])[0], orders(replay[2]), session(replay[2]), replay[2].down],
+    [{ call: "record_order(order-41)", replay_safe: "1", attempts: "1", result: "none" },
+      [{ operation_id: "order-41" }], request, []]);
+  assert.deepEqual([journal(replay[3]), orders(replay[3]), replay[3].down, replay[3].off],
+    [journal(replay[2]), orders(replay[2]), ["worker-a"], ["loop", "tools"]]);
+  const last = run.at(-1);
+  assert.deepEqual(journal(last), [{ call: "record_order(order-41)", replay_safe: "1", attempts: "2", result: "recorded: true ok" }]);
+  assert.deepEqual([orders(last), metric(last, "orders")], [[{ operation_id: "order-41" }], "1 ok"]);
+  assert.ok(replay.slice(2).every((state) => orders(state).length === 1), "the replay adds no row");
+  // The Session gets a call only with its result (durable.py: only complete batches enter conversation history), so
+  // across each crash it holds the request alone, and it gets the call and its result in one frame, once the journal
+  // holds the result, along the line from the Loop; the frame after the first crash says so, the Session lit
+  // (R17-C1).
+  const sizes = run.map((state) => session(state).length);
+  assert.deepEqual(sizes, [...Array(10).fill(1), 3, 4, ...Array(8).fill(1), 3, 4]);
+  for (const [n, state] of run.entries()) {
+    if (sizes[n] !== 3 || sizes[n - 1] !== 1) continue;
+    assert.ok(state.active.includes("add") && /\bSession\b/.test(state.caption), state.caption);
+    assert.ok(!["none", undefined].includes(journal(state)[0].result), state.caption);
+    assert.deepEqual(session(state).slice(0, 2), [...request, ["assistant", "Tool call: record_order(order-41)"]]);
+  }
+  const [stops, held] = run.filter((state) => state.stage === "Crash");
+  assert.deepEqual([stops.about, stops.caption], [["worker-a"], "Process A stops before it saves the result."]);
+  assert.deepEqual([held.stage, held.active, held.about, session(held)],
+    ["Crash", ["session"], ["sessionPanel"], request]);
+  // The user's message, so as not to be read as a model request (R18).
+  assert.match(held.caption, /^The Session holds only the user’s message, since the call has no result\.$/);
+  assert.ok(held.things.sNone.show, "the Session says it holds no call yet");
+});
+
+// The examples, run for real: examples/16_durable.py's worker stopped where the figure stops it, its journal read after
+// each crash and each recovery; examples/21_approvals.py with its journal read after each resume and Kim's decision.
+// Each prints its records last, as JSON: each call of durable_calls, with its decision from durable_approvals, the
+// order system's table, and the Session's messages, as the model reads them.
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: new URL("../", import.meta.url), encoding: "utf8",
+      timeout: 60000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+const skip = { skip: python(["--version"]) === null };
+const READ = `
+import json, sqlite3
+from pathlib import Path
+def read(journal, orders, table, column):
+    with sqlite3.connect(journal) as db:
+        decided = {call_id: (decision, actor) for call_id, decision, actor
+                   in db.execute('SELECT call_id, decision, actor FROM durable_approvals')}
+        rows = [{'call': json.loads(call), 'replay_safe': safe, 'attempts': attempts, 'decision': decided.get(call_id),
+                 'result': result and json.loads(json.loads(result)['content'])} for call_id, call, safe, attempts, result
+                in db.execute('SELECT call_id, call, replay_safe, attempts, result FROM durable_calls ORDER BY rowid')]
+        messages = [message for message in (json.loads(row[0]) for row
+                    in db.execute('SELECT message FROM durable_messages ORDER BY seq'))
+                    if message['role'] in ('user', 'assistant', 'tool')]
+    kept = []
+    if Path(orders).exists():
+        with sqlite3.connect(orders) as db:
+            kept = [row[0] for row in db.execute(f'SELECT {column} FROM {table}')]
+    return {'rows': rows, 'orders': kept, 'messages': messages}
+`;
+const DURABLE_RUN = `${READ}
+import subprocess, sys, tempfile
+seen = {}
+with tempfile.TemporaryDirectory() as folder:
+    for policy, point in [('unsafe', 'intent'), ('unsafe', 'effect'), ('safe', 'effect')]:
+        journal, orders = (str(Path(folder) / f'{policy}-{point}{suffix}') for suffix in ('.sqlite', '-backend.sqlite'))
+        worker = [sys.executable, '-m', 'examples.16_durable', '--worker', journal, orders]
+        assert subprocess.run([*worker, point, policy], capture_output=True).returncode == 17
+        seen[f'{policy} {point}'] = read(journal, orders, 'effects', 'operation_id')
+        if point == 'effect':
+            subprocess.run([*worker, 'none', policy], capture_output=True, check=True)
+            seen[f'{policy} resumed'] = read(journal, orders, 'effects', 'operation_id')
+print(json.dumps(seen))
+`;
+const APPROVALS_RUN = `${READ}
+import importlib, tempfile
+from agent.ext.long_running.durable import DurableSession
+example = importlib.import_module('examples.21_approvals')
+seen, resume, resolve = [], example.resume, DurableSession.resolve
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder) / 'approval.sqlite'
+    def reading(step, run):
+        def wrapped(*args):
+            out = run(*args)
+            seen.append([step, read(path, str(path) + '.backend', 'orders', 'id')])
+            return out
+        return wrapped
+    example.resume, DurableSession.resolve = reading('resume', resume), reading('resolve', resolve)
+    example.worker(path)
+    example.worker(path, 'approve')
+print(json.dumps(seen))
+`;
+// A record as the journal's panel shows it: the call by its tool and order, and each cell the panel fills.
+const shown = ({ call, replay_safe, attempts, decision, result }, columns) => Object.fromEntries(Object.entries({
+  call: `${call.function.name}(${JSON.parse(call.function.arguments).operation_id})`,
+  replay_safe: String(replay_safe), decision: decision && (decision[1] ? `${decision[0]} · ${decision[1]}` : decision[0]),
+  attempts: String(attempts), result: result && (result.error ? `error: ${result.error.type}` : `recorded: ${result.recorded}`),
+}).filter(([column, text]) => columns.includes(column) && text));
+// A row of the figure without its tones, and with no result where the cell is the empty one a crash leaves.
+const plain = (row) => Object.fromEntries(Object.entries(row).map(([column, text]) => [column, text.replace(/ (ok|warn)$/, "")])
+  .filter(([column, text]) => !(column === "result" && text === "none")));
+
+test("the Durable Execution figure holds the records examples/16_durable.py writes, at each crash and recovery", skip, () => {
+  const seen = JSON.parse(python(["-c", DURABLE_RUN]).trim().split("\n").at(-1));
+  const run = frames("durable"), table = tables("durable"), session = sessionRows("durable");
+  const columns = table(run[0])[0].columns;
+  const panel = (state) => ({ rows: table(state)[0].rows.map(plain),
+    orders: table(state)[1].rows.map((row) => row.operation_id), messages: session(state) });
+  // A message as the Session's panel shows it: its role, and its text, or the call by its tool and order.
+  const called = ({ function: { name, arguments: args } }) => `${name}(${JSON.parse(args).operation_id})`;
+  const said = ({ role, content, tool_calls: calls }) => [role, calls ? `Tool call: ${calls.map(called)}` : content];
+  const record = (key) => ({ rows: seen[key].rows.map((row) => shown(row, columns)), orders: seen[key].orders,
+    messages: seen[key].messages.map(said) });
+  // The call saved before it runs; attempt 1 with no result once the write has landed; the result Process B saves.
+  assert.deepEqual(panel(atEnd("durable", "Save the call")), record("unsafe intent"));
+  assert.deepEqual(panel(atEnd("durable", "Crash")), record("unsafe effect"));
+  assert.deepEqual(panel(atEnd("durable", "Resume")), record("unsafe resumed"));
+  const replay = run.filter((state) => state.stage === "Safe to repeat");
+  assert.deepEqual(panel(replay[2]), record("safe effect"));
+  assert.deepEqual(panel(replay.at(-1)), record("safe resumed"));
+  // What the example prints: the model's answer after each recovery, one order each time, and the attempts.
+  const printed = python(["-m", "examples.16_durable"]).trim().split("\n");
+  const answer = (state) => session(state).at(-1)[1];
+  assert.equal(printed[0], `unsafe recovery: ${answer(atEnd("durable", "Resume"))} effects=1; attempts=1`);
+  assert.equal(printed[1], `safe recovery: ${answer(run.at(-1))} effects=1; attempts=2`);
+  assert.deepEqual([metric(atEnd("durable", "Resume"), "orders"), metric(run.at(-1), "orders")], ["1", "1 ok"]);
+});
+
+test("the Durable Approvals figure holds the records examples/21_approvals.py writes, before and after Kim decides", skip, () => {
+  const seen = JSON.parse(python(["-c", APPROVALS_RUN]).trim().split("\n").at(-1));
+  const run = frames("approvals"), table = tables("approvals");
+  const columns = table(run[0])[0].columns;
+  const panel = (state) => ({ rows: table(state)[0].rows.map(plain), orders: table(state)[1].rows.map((row) => row.id) });
+  const record = ([, { rows, orders }]) => ({ rows: rows.map((row) => shown(row, columns)), orders });
+  // Process A's resume pauses; Process B's pauses again; Kim's decision is saved; the last resume records order 41.
+  assert.deepEqual(seen.map(([step]) => step), ["resume", "resume", "resolve", "resume"]);
+  assert.deepEqual(panel(atEnd("approvals", "Process stops")), record(seen[0]));
+  assert.deepEqual(panel(atEnd("approvals", "Resume")), record(seen[1]));
+  const decided = run.find((state) => state.active.includes("decide"));
+  assert.deepEqual(panel(decided), record(seen[2]));
+  assert.deepEqual(panel(run.at(-1)), record(seen[3]));
+});
+
+test("Durable approvals plays Durable execution's steps again, with a decision before the attempt", () => {
+  const captions = (id) => Object.fromEntries(flowStages(id).map((stage, s) =>
+    [stage.name, [...Array(stage.frames).keys()].map((frame) => flowState(id, s, frame).caption)]));
+  assert.deepEqual(captions("durable"), {
+    "Save the call": ["The model asks to record order 41.", "The call is saved in the journal before it runs."],
+    Write: ["An attempt is saved before Tools runs it: attempts goes to 1.",
+      "Tools runs the call and writes order-41 to the order system.", "The order system confirms the write to Tools."],
+    Crash: ["Process A stops before it saves the result.",
+      "The Session holds only the user’s message, since the call has no result."],
+    Resume: ["Process B starts on the same journal.", "It reads the call: attempt 1, and no result saved.",
+      "The call is not safe to repeat, so the result saved is Interrupted.",
+      "The call now has its result, and the two go into the Session together.",
+      "The model reads that result and answers: inspect the backend."],
+    "Safe to repeat": ["A second run starts on a new Session, with `record_order` safe to repeat.",
+      "Its journal and order system are new too: neither holds order 41 yet.",
+      "The call is saved as safe to repeat, and attempt 1 writes order-41.",
+      "Process A stops again before its result is saved.",
+      "Process B finds attempt 1 with no result, and saves attempt 2.",
+      "Tools sends order-41 again: an `operation_id` the order system holds.",
+      "So it adds no second row, and confirms the write to Tools.",
+      "The result is saved in the journal: recorded true.",
+      "Again the call and its result go into the Session together.",
+      "The model reads that result and answers: Recorded order #41."],
+  });
+  assert.deepEqual(captions("approvals"), {
+    Ask: ["One reply asks to record orders 41 and 99; each needs Kim’s review.",
+      "Both calls are saved in the journal at once, before either runs.",
+      "Order 41 comes first: its decision is saved as pending.", "Kim is asked to review it in the app.",
+      "The run pauses for Kim; the journal keeps both calls, order 41 pending."],
+    "Process stops": ["Process A exits while Kim is still reviewing order 41."],
+    Resume: ["Process B starts on the same journal and resumes the run.",
+      "It finds order 41 still pending and pauses, without asking Kim again."],
+    // Once approved, the call runs as Durable Execution's does, which the reader has just seen frame by frame: one
+    // frame passes the attempt, the write, its confirmation and the result (R22-C1).
+    Decide: ["Kim approves order 41; the app saves her decision beside its call.",
+      "The app resumes the run, and Process B reads the approval.",
+      "Approved, it runs as in Durable Execution, and order-41 is recorded."],
+    // Order 99 waits because a decision names one call (DurableSession.approve), which the frame says.
+    "A second call": ["Kim’s decision named only order 41, so order 99’s is saved as pending.",
+      "Kim is asked to review order 99.", "The run pauses again, and order 99 waits for Kim."],
+  });
+  // The second figure is the first one with the app where the Session stands, over the journal: the same parts and
+  // lines, and no Session's panel.
+  const parts = (id) => Object.fromEntries(flowParts(id).map(({ part, box: at }) => [part, at]));
+  const [first, second] = [parts("durable"), parts("approvals")];
+  for (const part of ["worker-a", "worker-b", "loop", "tools", "store", "outside"])
+    assert.deepEqual(second[part], first[part], part);
+  assert.deepEqual(second.app.slice(0, 3), first.session.slice(0, 3));
+  assert.deepEqual(Object.keys(second).sort(),
+    [...Object.keys(first).filter((part) => !["session", "sessionPanel"].includes(part)), "app"].sort());
+});
+
+test("the Session gets a call only with its result, which is why the journal is what a new process reads", () => {
+  const terms = lesson("durable").resources.find((block) => block.title === "What each place knows after a crash");
+  const [session, journal] = terms.items.map(([, meaning]) => meaning);
+  assert.match(session, /A reply’s calls are saved here once all have results, so a crash midway leaves none\./);
+  // The call is saved first, before it runs, and then each attempt, which the page names as one start of its tool.
+  assert.match(journal, /It saves the call first, then each \*\*attempt\*\* \(one start of its tool\), then the result\./);
+  const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
+  assert.match(source, /Only complete batches enter conversation history\./);
+  assert.match(source, /reruns only if its tool was replay-safe both at admission and now/);
+});
+
+test("the panels name what durable.py and the examples keep: the journal's columns, the call, the order", () => {
+  const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
+  const columnsOf = (code, name) => code.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${name} \\(([\\s\\S]+?)\\)[;']`))[1]
+    .split(",").map((column) => column.trim().split(/\s+/)[0]);
+  const calls = columnsOf(source, "durable_calls"), approvals = columnsOf(source, "durable_approvals");
+  const [durableJournal, durableOrders] = tables("durable")(frames("durable").at(-1));
+  const [approvalJournal, approvalOrders] = tables("approvals")(frames("approvals").at(-1));
+  // Durable execution's journal shows durable_calls; Durable approvals' puts durable_approvals' decision in its place.
+  assert.deepEqual(durableJournal.columns, ["call", "replay_safe", "attempts", "result"]);
+  assert.deepEqual(approvalJournal.columns, ["call", "decision", "attempts", "result"]);
+  for (const column of durableJournal.columns) assert.ok(calls.includes(column), column);
+  assert.ok(approvals.includes("decision") && approvals.includes("actor"));
+  // The order systems are the examples' own tables: effects in examples/16_durable.py, orders in 21_approvals.py.
+  const example = (name) => readFileSync(new URL(`../examples/${name}.py`, import.meta.url), "utf8");
+  assert.deepEqual(durableOrders.columns, columnsOf(example("16_durable"), "effects"));
+  assert.deepEqual(approvalOrders.columns, columnsOf(example("21_approvals"), "orders"));
+  // The call is record_order with the operation ID the example's model sends.
+  const offline = readFileSync(new URL("../examples/_offline.py", import.meta.url), "utf8");
+  const sent = offline.slice(offline.indexOf("def durable_chat")).match(/reply\(calls=\[\('(\w+)', \{'operation_id': '([\w-]+)'\}\)\]\)/);
+  assert.deepEqual(durableJournal.rows.map((row) => row.call), [`${sent[1]}(${sent[2]})`]);
+  assert.deepEqual(durableOrders.rows, [{ operation_id: sent[2] }]);
+  const ORDERS = example("21_approvals").match(/^ORDERS = \[([^\]]+)\]/m)[1].split(",").map((name) => name.trim().slice(1, -1));
+  assert.deepEqual(approvalJournal.rows.map((row) => row.call), ORDERS.map((name) => `record_order(${name})`));
+  // A decision is saved as pending, then as what the app decided and who: durable.py's values, Kim's name.
+  assert.match(source, /'pending', time\.time\(\)\)\)/);
+  assert.match(source, /return approval\[1\] == 'approved'/);
+  assert.match(example("21_approvals"), /session\.resolve\(request\['id'\], decision == 'approve', 'kim'\)/);
+  assert.deepEqual(approvalJournal.rows.map((row) => row.decision), ["approved · kim ok", "pending warn"]);
+});
+
+test("a pending decision outlives the worker and binds to the call it is for", () => {
+  const run = frames("approvals"), table = tables("approvals");
+  const journal = (state) => table(state)[0].rows, orders = (state) => table(state)[1].rows;
+  // Both calls of the reply reach the journal in one step, as DurableSession.begin saves them, before any decision.
+  const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
+  assert.match(source.slice(source.indexOf("    def begin(")), /^\s+self\._db\.executemany\("INSERT INTO durable_calls/m);
+  const savedAt = run.findIndex((state) => journal(state).length);
+  assert.deepEqual(journal(run[savedAt]), [{ call: "record_order(order-41)", attempts: "0" },
+    { call: "record_order(order-99)", attempts: "0" }]);
+  assert.ok(run[savedAt].active.includes("save"));
+  // Order 41's decision is saved as pending, spending no attempt, and outlives Process A; Process B finds it pending.
+  const stopped = atEnd("approvals", "Process stops"), resumed = atEnd("approvals", "Resume");
+  for (const state of [stopped, resumed]) {
+    assert.deepEqual(journal(state), [{ call: "record_order(order-41)", decision: "pending warn", attempts: "0" },
+      { call: "record_order(order-99)", attempts: "0" }], state.stage);
+    assert.deepEqual([orders(state), metric(state, "waiting"), metric(state, "orders")], [[], "order-41 warn", "0"]);
+  }
+  assert.deepEqual(stopped.down, ["worker-a"]);
+  // Process B's run pauses again on the pending decision, as DurableSession.claim raises Paused; only after Kim's
+  // decision is saved beside the call does the app resume it, and Process B reads the approval.
+  assert.ok(resumed.things.paused.show && resumed.active.includes("read"));
+  const decided = run.findIndex((state) => journal(state)[0]?.decision === "approved · kim ok");
+  assert.ok(run[decided].active.includes("decide") && run[decided].things.paused.show);
+  assert.ok(!run[decided + 1].things.paused.show && run[decided + 1].active.includes("read"));
+  assert.match(run[decided + 1].caption, /resumes the run/);
+  // Nothing is recorded until then: attempt 1 is saved, the order written and its result saved beside the call, in
+  // one frame, as the reader has just seen Durable Execution's do (R22-C1).
+  const orderAt = run.findIndex((state) => orders(state).length);
+  assert.ok(orderAt > decided + 1 && run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
+  assert.deepEqual([journal(run[orderAt - 1])[0].attempts, journal(run[orderAt])[0].attempts], ["0", "1"]);
+  assert.ok(run[orderAt].active.indexOf("save") < run[orderAt].active.indexOf("write"));
+  assert.deepEqual(orders(run[orderAt]), [{ id: "order-41" }]);
+  // Order 99's decision is saved only once order 41's result is, Kim is asked about it, and the run pauses on it.
+  const resultAt = run.findIndex((state) => journal(state)[0]?.result);
+  const decidedAt = run.findIndex((state) => journal(state)[1]?.decision);
+  assert.ok(resultAt === orderAt && decidedAt === resultAt + 1);
+  const asked99 = run.findIndex((state) => state.things.asked99.show);
+  assert.ok(asked99 === decidedAt + 1 && run[asked99].active.includes("ask"));
+  assert.match(run[asked99].caption, /^Kim is asked to review order 99\./);
+  const last = run.at(-1);
+  assert.ok(last.things.paused.show);
+  assert.deepEqual(journal(last), [
+    { call: "record_order(order-41)", decision: "approved · kim ok", attempts: "1", result: "recorded: true ok" },
+    { call: "record_order(order-99)", decision: "pending warn", attempts: "0" }]);
+  assert.deepEqual([metric(last, "orders"), metric(last, "waiting")], ["1", "order-99 warn"]);
+});
+
+test("a thing the Loop or Tools holds rests under the part's name, never over it", () => {
+  // A part named at its top keeps its first 40px for its name: 8 of padding, the mark and the name, and a gap. A
+  // thing is a pill about 24 high, so its center stands at least 12 under that band.
+  for (const id of ["durable", "approvals"]) {
+    const markup = flowMarkup(id);
+    for (const part of ["loop", "tools"]) {
+      const [left, top, width, height] = markup.match(new RegExp(`class="flow-part is-top[^"]*" data-part="${part}"\\s*`
+        + "style=\"left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px\"")).slice(1).map(Number);
+      for (const state of frames(id)) for (const [key, thing] of Object.entries(state.things)) {
+        const [x, y] = thing.at;
+        const inside = x > left && x < left + width && y > top && y < top + height;
+        if (thing.show && inside) assert.ok(y - 12 >= top + 40, `${id} ${state.stage}: ${key} at ${y} covers ${part}'s name`);
+      }
+    }
+  }
+});
+
+test("the board publishes a draft only against its own revision and keeps a refused one with its worker", () => {
+  // The panels hold the Board's rows: at the end of "A stale draft" the report holds Lea's line at revision 1, and
+  // Bo's task runs on while his draft and the refusal stand in Bo.
+  const refused = atEnd("coordination", "A stale draft"), shown = (state) => (key) => state.things[key].show;
+  assert.deepEqual(["rev1", "line1", "introDone", "appendixRunning", "boDraft", "refused"].filter(shown(refused)).length, 6);
+  assert.ok(!["rev0", "rev2", "line2", "appendixDone"].some(shown(refused)));
+  // The refusal is red in itself, so no mark of its own takes the eye from the row it adds to what Bo is told.
+  assert.equal(refused.things.refused.is, "");
+  assert.ok(flowMarkup("coordination").includes('<span class="flow-pill is-result is-refused">refused</span>'));
+  assert.deepEqual(refused.things.boDraft.at, flowState("coordination", 0, 3).things.boDraft.at, "the draft is still Bo's");
+  const done = frames("coordination").at(-1);
+  assert.deepEqual(["rev2", "line1", "line2", "introDone", "appendixDone"].filter(shown(done)).length, 5);
+  assert.ok(!["rev1", "appendixRunning"].some(shown(done)));
+});
+
+test("an outcome check fails a trial whose answer passed its own check", () => {
+  const answered = atEnd("trajectory", "Answer");
+  assert.deepEqual([metric(answered, "answer"), metric(answered, "outcome")], ["passed ok", "—"]);
+  const last = frames("trajectory").at(-1);
+  // The trial's line names the cause its record gives: the failed call's error.
+  assert.deepEqual([metric(last, "outcome"), metric(last, "trial")], ["failed bad", "failed, tool error: OSError bad"]);
+});
+
+test("a lesson with resources shows its flow figure in place of a diagram; subagents compare requests to scale", () => {
+  // The lessons without resources show their figure where a film would stand.
+  for (const id of HOLDERS.filter((id) => lesson(id).resources)) {
+    const markup = lessonResourcesMarkup(lesson(id));
+    assert.ok(markup.includes(`data-flow="${id}"`) && !markup.includes("data-lesson-diagram"), id);
+  }
+  // What reaches Context is the Programmatic Tools lesson's figure, not a disclosure under it.
+  const program = lessonResourcesMarkup(lesson("program"));
+  assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
+  // The figure says what a table beside it would: one call at a time against one program, and the page sets no table
+  // between it and the code, nor after it: the chapter, under Go deeper, sets the program beside Code Mode, which the
+  // figure does not draw.
+  assert.ok(!lesson("program").resources.some((block) => block.kind === "comparison"));
+  assert.equal(program.split("resource-table").length - 1, 0);
+  assert.equal(leadIn("program", "end").split("<table").length - 1, 0);
+  // Subagents: the parent's request, alone or with two children, on one scale and with no window, after the figure
+  // that plays them, so the reader knows which reader the parent waits for. It is the last resource before the code:
+  // Anthropic's research system, set beside this runtime, stands at the lesson's end, after its idea, and names
+  // send_agent, as the notes do.
+  const subagents = lessonResourcesMarkup(lesson("subagents"));
+  assert.ok(!subagents.includes("data-lesson-diagram"));
+  assert.ok(subagents.indexOf('data-flow="subagents"') < subagents.indexOf('class="resource-context"'));
+  assert.equal(lesson("subagents").resources.at(-1).kind, "context");
+  const context = subagents.slice(subagents.indexOf('class="resource-context"'));
+  const research = leadIn("subagents", "end");
+  assert.ok(research.includes("<table") && research.includes("send_agent") && !leadIn("subagents", "before"));
+  assert.ok(lesson("subagents").concepts.some(({ text }) => text.includes("send_agent")));
+  assert.equal(context.split('class="sf-bar-row"').length - 1, 4);
+  assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
+  const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");
+  const sizes = groups.map(({ rows }) => rows.map(([, segments]) => segments.reduce((sum, [, units]) => sum + units, 0)));
+  assert.deepEqual(sizes, [[4800], [1730, 1660, 4060]]);
+  for (const { rows } of groups) for (const [, segments, note] of rows)
+    assert.equal(note, `${segments.reduce((sum, [, units]) => sum + units, 0).toLocaleString("en-US")} tokens`);
+});
+
+test("tool search counts the definitions the model has read as its figure plays, with no bars before it", async () => {
+  // The figure starts in the first screen: no bars of what the definitions cost stand before it, since its count says
+  // as it plays what a request sends: none, the few offered, then the three found.
+  const { leadIn } = await import("../book/learn/lead-ins.mjs");
+  assert.ok(!leadIn("discovery", "before").includes("sf-bar"));
+  const offered = [...new Set(frames("discovery").map((state) => metric(state, "offered")))];
+  assert.deepEqual(offered, ["0 of 100", "1 of 100", "4 of 100"]);
+  assert.ok(flowMarkup("discovery").includes('data-metric="held"'));
+});
+
+test("a metric's box holds every value it takes, so a step that changes it moves nothing", () => {
+  const figure = flowMarkup("approvals");
+  const box = figure.slice(figure.indexOf('data-metric="waiting"'), figure.indexOf('class="flow-stage"'));
+  assert.deepEqual([...box.matchAll(/<i aria-hidden="true">([^<]+)<\/i>/g)].map((m) => m[1]),
+    ["—", "order-41", "order-99"]);
+});
+
+// Where a part's name stands and how large a pill is, at the book's sizes: a name is 15px Lab Sans at 600, under
+// 7.6px a letter, after its mark's 24px tile and a 6px gap; a pill is one line of 13px Lab Mono, 7.5px a letter, with
+// 10px of padding and a 1px border a side, a call's tool icon and gap before it, and 26px tall.
+const NAME = { letter: 7.6, mark: 30, line: 18, tile: 24 };
+const PILL = { letter: 7.5, edges: 22, icon: 19, height: 26 };
+const strip = (markup) => markup.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x").trim();
+function flowParts(id) {
+  const markup = flowMarkup(id).replace(/\s+/g, " ");
+  return [...markup.matchAll(/<div class="flow-part([^"]*)" data-part="([^"]*)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px">(.*?)(?=<span class="flow-held"|<\/div>)/g)]
+    .map(([, cls, part, x, y, w, h, body]) => ({ cls, part, box: [x, y, w, h].map(Number), marked: body.includes("part-mark"),
+      name: partName(body), labelAt: Number(body.match(/^\s*<span style="top:(\d+)px">/)?.[1]) }));
+}
+// A part's name: its marked name, a pane's heading, the label a lesson's part sets, or the words it starts with.
+const partName = (body) => strip(body.match(/<span class="flow-name">([\s\S]*?)<\/span>/)?.[1]
+  ?? body.match(/<h3>([\s\S]*?)<\/h3>/)?.[1] ?? body.match(/^\s*<span style="top:\d+px">([\s\S]*?)<\/span>/)?.[1]
+  ?? body.split("<")[0]);
+// The box a part's name takes: where the lesson's part says, in its corner, at its top or its foot, at its left, or at
+// its middle.
+function nameBox({ cls, box: [x, y, w, h], marked, name, labelAt }) {
+  const width = name.length * NAME.letter + (marked ? NAME.mark : 0), height = marked ? NAME.tile : NAME.line;
+  if (/is-focus/.test(cls)) return [x + (w - width) / 2, y + labelAt - height / 2, width, height];
+  if (/is-frame|is-record|is-pane/.test(cls)) return [x + 9, y + 7, width, height];
+  if (/is-top/.test(cls)) return [x + (w - width) / 2, y + 6, width, height];
+  if (/is-foot/.test(cls)) return [x + (w - width) / 2, y + h - 6 - height, width, height];
+  if (/is-side/.test(cls)) return [x + 17, y + (h - height) / 2, width, height];
+  return [x + (w - width) / 2, y + (h - height) / 2, width, height];
+}
+// A pill is a thing of one line, and the box it takes standing at `at`; any other thing has no size here.
+function pillBox(body, [x, y]) {
+  if (!/^<span class="flow-pill/.test(body.trim())) return null;
+  // A secret and its mask take turns in one place, so the pill is as wide as the longer of the two.
+  // So do a server's name for a tool and the name MCP Client gives it, and call_tool and the call Tools unwraps it into.
+  const secret = body.match(/<span class="flow-secret">([^<]*)<\/span><span class="flow-masked">([^<]*)<\/span>/)
+    ?? body.match(/<span class="flow-raw">([^<]*)<\/span><span\s+class="flow-named">([^<]*)<\/span>/)
+    ?? body.match(/<span class="flow-called">([^<]*)<\/span><span\s+class="flow-unwrapped">([^<]*)<\/span>/);
+  // A pill of lines (`flow-pill-lines`), as Isolation Levels' longest command, is as wide as its longest line, and
+  // 18 taller for each line after the first.
+  const lines = body.match(/<span class="flow-pill-lines">((?:<span>[^<]*<\/span>)+)<\/span>/)?.[1]
+    .match(/<span>[^<]*<\/span>/g).map(strip);
+  const words = lines ? lines.reduce((longest, line) => (line.length > longest.length ? line : longest), "")
+    : secret ? strip(body.replace(secret[0], secret[1].length >= secret[2].length ? secret[1] : secret[2]))
+      : strip(body);
+  const width = words.length * PILL.letter + PILL.edges + (body.includes("is-call") ? PILL.icon : 0);
+  const height = PILL.height + 18 * ((lines?.length ?? 1) - 1);
+  // A pill is placed by its center.
+  return [x - width / 2, y - height / 2, width, height];
+}
+const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+// A pill's width is told to a few pixels, so one that stands within 3 of its part's edge counts as inside it.
+const within = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax >= bx - 3 && ay >= by - 1 && ax + aw <= bx + bw + 3 && ay + ah <= by + bh + 1;
+
+test("in the figures of who holds state a pill at rest always stands inside a part, never on a line or an outline", () => {
+  // A request to review, a decision, a read of the journal, a write and its reply, and a revision the Board hands on:
+  // each travels from the part that sends it into the part that takes it, and rests only there.
+  const wrong = [];
+  for (const id of ["durable", "approvals", "coordination"]) {
+    const parts = flowParts(id);
+    const bodies = Object.fromEntries([...flowMarkup(id).matchAll(/data-thing="([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [m[1], m[2]]));
+    frames(id).forEach((state, n) => {
+      for (const [key, thing] of Object.entries(state.things)) {
+        const box = thing.show && pillBox(bodies[key] ?? "", thing.at);
+        if (!box) continue;
+        const [x, y] = thing.at;
+        const holder = parts.filter(({ box: [px, py, pw, ph], part }) => x > px && x < px + pw && y > py && y < py + ph
+          && !state.hide.includes(part)).sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0];
+        if (!holder) wrong.push(`${id} frame ${n + 1}: ${key} rests in no part`);
+        else if (!within(box, holder.box)) wrong.push(`${id} frame ${n + 1}: ${key} crosses ${holder.part}'s outline`);
+      }
+    });
+  }
+  assert.deepEqual(wrong, []);
+  // What travels between two parts goes along the line it lights: the question along "ask", the decision along
+  // "decide", and the revision Bo reads from the report along "read" into the Board.
+  const lanes = (id) => Object.fromEntries(flowMarkup(id).replace(/\s+/g, " ")
+    .matchAll(/data-edge="([^"]+)"[^>]*d="M(\d+) (\d+)[HV](\d+)"/g).map(([, edge, x, y, end]) => [edge, [x, y, end].map(Number)]));
+  // In Durable approvals the question leaves the journal for the app, where it rests, and the decision goes back.
+  const run = frames("approvals"), ask = lanes("approvals"), app = box(flowMarkup("approvals"), "app");
+  const [, storeTop] = box(flowMarkup("approvals"), "store");
+  const asked = run.find((state) => state.active.includes("ask")), decided = run.find((state) => state.active.includes("decide"));
+  const [ax, ay] = asked.things.asked.at;
+  assert.ok(ax > app[0] && ax < app[0] + app[2] && ay > app[1] && ay < app[1] + app[3]);
+  assert.deepEqual([ask.ask[1], ask.ask[2], ask.decide[1], ask.decide[2]], [storeTop, app[1] + app[3], app[1] + app[3], storeTop]);
+  assert.ok(decided.things.approved41.show && !decided.things.asked.show);
+  // In Agent Coordination each call goes down from its worker into the Board, and each result comes back up: Bo's
+  // read of the report rests in the Board, and the revision it returns in Bo. The app starts Bo's new run but hands
+  // on no revision: nothing rests in it.
+  const coordination = frames("coordination"), parts = Object.fromEntries(flowParts("coordination").map((p) => [p.part, p.box]));
+  const rests = (state, key, part) => { const [x, y] = state.things[key].at, [px, py, pw, ph] = parts[part];
+    return state.things[key].show && x > px && x < px + pw && y > py && y < py + ph; };
+  const read = coordination.findIndex((state) => state.things.readCall.show);
+  assert.ok(coordination[read].active.includes("bo-call") && rests(coordination[read], "readCall", "board"));
+  assert.ok(coordination[read + 1].active.includes("bo-result") && rests(coordination[read + 1], "latest", "bo"));
+  assert.ok(!coordination.some((state) => Object.keys(state.things).some((key) => rests(state, key, "app"))));
+});
+
+test("a pill resting in a part stands inside it and never on the part's name", () => {
+  const ids = course.lessons.map((item) => item.id).filter(hasFlow);
+  assert.ok(ids.length >= 20, ids.join());
+  const wrong = [];
+  for (const id of ids) {
+    const parts = flowParts(id).filter((part) => !/is-divider|is-bare|is-store|is-filesystem/.test(part.cls) && part.name);
+    const bodies = Object.fromEntries([...flowMarkup(id).matchAll(/data-thing="([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [m[1], m[2]]));
+    flowStages(id).forEach((stage, s) => {
+      for (let frame = 0; frame < stage.frames; frame++) {
+        const state = flowState(id, s, frame);
+        for (const [key, thing] of Object.entries(state.things)) {
+          const box = thing.show && pillBox(bodies[key] ?? "", thing.at);
+          if (!box) continue;
+          // The part it rests in is the smallest that holds its middle; one on a line rests in none.
+          const [x, y] = thing.at;
+          const holder = parts.filter(({ box: [px, py, pw, ph], part }) => x > px && x < px + pw && y > py && y < py + ph
+            && !state.hide.includes(part)).sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0];
+          if (!holder) continue;
+          const where = `${id} · ${stage.name} ${frame + 1} · ${key} in ${holder.part}`;
+          if (meets(box, nameBox(holder))) wrong.push(`${where} covers its name`);
+          if (!within(box, holder.box)) wrong.push(`${where} leaves it`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("a line's name between two parts stays in the gap between them, held at 11px on a stage shrunk to its card", () => {
+  // At 1100 pixels a flow figure's card has 763 pixels for its stage; a line's name is scaled back up to 11px on the
+  // screen (LEAST_NAME), so on a shrunk stage it takes more of the stage. A lower-case name in the book's sans is
+  // about 0.42em a letter: "instructions" measured 55px at 11px.
+  // A name that stands for a point between two parts' outlines keeps clear of each by CLEAR on the screen.
+  const ROOM = 763, LETTER = 0.42 * 11, CLEAR = 4;
+  const wrong = [];
+  let points = 0;
+  for (const id of course.lessons.map((item) => item.id).filter(hasFlow)) {
+    const figure = flowMarkup(id);
+    const zoom = Math.min(1, ROOM / Number(figure.match(/<svg class="flow-lines" width="(\d+)"/)[1]));
+    for (const [, edge, x, y, body] of figure.matchAll(
+      /<text class="flow-edge-label[^"]*" data-edge-label="([^"]+)"[^>]*\s+x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([\s\S]*?)<\/text>/g)) {
+      // A name set on several lines is as wide as its longest.
+      const lines = body.split(/<tspan[^>]*>/).map((line) => line.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x"));
+      const name = lines.reduce((long, line) => line.length > long.length ? line : long, "");
+      let gap = null, clear = 0;
+      // A line that runs straight across between two parts has the gap between them.
+      const run = figure.match(new RegExp(`data-edge="${edge}"\\s+d="M(\\d+) (\\d+)H(\\d+)"`));
+      if (run && Math.abs(Number(run[2]) - Number(y)) <= 24) gap = [Number(run[1]), Number(run[3])].sort((a, b) => a - b);
+      // A line that is a point, as the transport between two processes is, names the gap between the parts on its
+      // left and right, at the height of the name's lines: the point stands over the name, a little above it.
+      const point = figure.match(new RegExp(`d="M${x} (\\d+)"`));
+      if (point && Number(y) - Number(point[1]) > 0 && Number(y) - Number(point[1]) <= 40) {
+        const [top, bottom] = [Number(y) - 13, Number(y) + 18 * (lines.length - 1) + 4];
+        const level = flowParts(id).filter(({ cls, box: [, py, , ph] }) => !/is-divider/.test(cls) && py < bottom && py + ph > top);
+        const left = level.filter(({ box: [px, , pw] }) => px + pw <= Number(x)).map(({ box: [px, , pw] }) => px + pw);
+        const right = level.filter(({ box: [px] }) => px >= Number(x)).map(({ box: [px] }) => px);
+        if (left.length && right.length) [gap, clear] = [[Math.max(...left), Math.min(...right)], CLEAR, points++];
+      }
+      if (!gap) continue;
+      const half = (name.length * LETTER + 2 * clear) / zoom / 2;
+      const [from, to] = gap;
+      if (Number(x) - half < from || Number(x) + half > to) wrong.push(`${id} · ${edge} "${name}" needs ${Math.round(half * 2)} of ${to - from}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  // No figure names such a point now: MCP, whose transport was one, names it on the panel of its messages, and in its
+  // first sentence, as the example's server talks over stdio.
+  assert.equal(points, 0);
+  assert.match(flowMarkup("mcp"), /data-part="detailWire"[\s\S]*?Messages over stdio/);
+  assert.match(flowState("mcp", 0, 0).caption, /over stdio|by stdio/);
+});

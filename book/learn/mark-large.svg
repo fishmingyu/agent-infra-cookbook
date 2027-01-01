@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The mark at 48 and over: an open ring with a dot in its opening, and in it one stroke that goes round once,
+       crosses itself at a right angle and ends on two nodes. -->
+  <style>
+    path { fill: none; stroke: #12171b; stroke-linecap: round; stroke-linejoin: round; }
+    circle { fill: #12171b; }
+    @media (prefers-color-scheme: dark) { path { stroke: #e8ecf0; } circle { fill: #e8ecf0; } }
+  </style>
+  <path d="M88.11 28A44 44 0 1 1 68.6 10.12" stroke-width="4.2"/>
+  <circle cx="76.48" cy="14.86" r="3.02"/>
+  <path d="M73.99 31.62L46.06 59.55A13.5 13.5 0 1 1 46.06 40.45L73.99 68.38" stroke-width="3.1"/>
+  <circle cx="73.99" cy="31.62" r="3.7"/>
+  <circle cx="73.99" cy="68.38" r="3.7"/>
+</svg>

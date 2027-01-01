@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1100" viewBox="0 0 1440 1100" role="img" aria-labelledby="title desc">
+<title id="title">A background summary has three owners and two publication commits</title>
+<desc id="desc">A frozen source and its prepared requests enter a durable job. A worker's child owns its model response, while the foreground source keeps growing. Publication commits a source marker and receipt atomically under a task cancellation fence, followed by a separate task completion. A crash between those commits reuses the source receipt without another marker or model call.</desc>
+<defs>
+<marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9" fill="none" stroke="#53647b" stroke-width="1.5"/></marker>
+<style>
+text{font-family:Inter,ui-sans-serif,system-ui,sans-serif;fill:#172b46} .title{font-size:32px;font-weight:730;letter-spacing:-.6px} .sub{font-size:18px;fill:#52637a} .label{font-size:15px;font-weight:700;letter-spacing:1px} .head{font-size:21px;font-weight:700} .body{font-size:17px} .small{font-size:15px;fill:#465970} .code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:16px} .line{fill:none;stroke:#53647b;stroke-width:2;marker-end:url(#arrow)} .lane{stroke:#d5deea;stroke-width:2;stroke-dasharray:5 8} .box{fill:white;stroke:#d4deeb;stroke-width:1.5} .pill{fill:#eef2f7} .blue{fill:#eaf2ff;stroke:#9db9e6} .green{fill:#e8f6ee;stroke:#8abfa3} .purple{fill:#f2edfb;stroke:#b6a1db} .red{fill:#fff0eb;stroke:#c98c77}
+</style>
+</defs>
+<rect width="1440" height="1100" fill="#f6f8fc"/>
+<text x="64" y="59" class="label">DURABLE CONTEXT / BACKGROUND JOBS / COMMIT BOUNDARIES</text>
+<text x="64" y="108" class="title">The summary finished. Which commit is missing?</text>
+<text x="64" y="143" class="sub">Track the source, the job and the paid response independently.</text>
+
+<rect x="64" y="180" width="390" height="66" rx="12" class="blue"/>
+<text x="86" y="208" class="head">Foreground Session</text><text x="86" y="231" class="small">Coordinating thread owns this connection</text>
+<rect x="524" y="180" width="390" height="66" rx="12" class="box"/>
+<text x="546" y="208" class="head">Durable summary job</text><text x="546" y="231" class="small">Scheduler workers own separate task connections</text>
+<rect x="984" y="180" width="390" height="66" rx="12" class="purple"/>
+<text x="1006" y="208" class="head">Child + model evidence</text><text x="1006" y="231" class="small">Physical receipts and usage keep their owners</text>
+<path d="M259 254V665M719 254V665M1179 254V665" class="lane"/>
+
+<rect x="64" y="280" width="390" height="99" rx="12" class="box"/>
+<text x="86" y="311" class="head">1. Freeze complete history</text>
+<text x="86" y="339" class="body">Database + conversation identity</text>
+<text x="86" y="363" class="small">Whole tool batches, notices and typed markers</text>
+<path d="M454 330H516" class="line"/>
+<rect x="524" y="280" width="390" height="99" rx="12" class="box"/>
+<text x="546" y="311" class="head">Save prepared requests</text>
+<text x="546" y="339" class="body">Snapshot, plan, model, window and caps</text>
+<text x="546" y="363" class="small">Eligible prefix → transcript uses durable phases</text>
+
+<rect x="64" y="425" width="390" height="120" rx="12" class="blue"/>
+<text x="86" y="456" class="head">2. Continue foreground work</text>
+<text x="86" y="484" class="body">Answer the current request</text>
+<text x="86" y="510" class="body">Append a fresh notice or whole batch</text>
+<text x="86" y="533" class="small">Worker never receives the live Session</text>
+<rect x="524" y="425" width="390" height="120" rx="12" class="box"/>
+<text x="546" y="456" class="head">Bind the actual child input</text>
+<text x="546" y="484" class="body">Commit its identity in the job store</text>
+<text x="546" y="510" class="body">Then run one frozen summary request</text>
+<text x="546" y="533" class="small">A known refusal can advance to the transcript</text>
+<path d="M914 477H976" class="line"/>
+<rect x="984" y="425" width="390" height="120" rx="12" class="purple"/>
+<text x="1006" y="456" class="head">Capture before parsing</text>
+<text x="1006" y="484" class="body">Exact request + complete raw response</text>
+<text x="1006" y="510" class="body">Link the known logical model step</text>
+<text x="1006" y="533" class="small">An unknown response stays held, with its spend</text>
+
+<path d="M1179 545V582H719V610" class="line"/>
+<rect x="848" y="550" width="266" height="29" rx="5" fill="#f6f8fc"/>
+<text x="861" y="570" class="small">Known output → summary artifact</text>
+<rect x="524" y="619" width="390" height="103" rx="12" class="box"/>
+<text x="546" y="650" class="head">3. Coordinator applies the result</text>
+<text x="546" y="679" class="body">Exact running task + invocation fence</text>
+<text x="546" y="704" class="small">Current guard, same source, same frozen history</text>
+<path d="M524 670H462" class="line"/>
+<rect x="64" y="619" width="390" height="103" rx="12" class="green"/>
+<text x="86" y="650" class="head">Source transaction: one commit</text>
+<text x="86" y="679" class="body">Compaction marker + publication receipt</text>
+<text x="86" y="704" class="small">Keep later entries; record stale/superseded too</text>
+<rect x="984" y="619" width="390" height="103" rx="12" class="box"/>
+<text x="1006" y="650" class="head">Cancellation uses the same fence</text>
+<text x="1006" y="679" class="body">Cancel first → publication is blocked</text>
+<text x="1006" y="704" class="small">Source commits first → its outcome is retained</text>
+
+<path d="M259 722V742H484V801H516" class="line"/>
+<rect x="64" y="758" width="390" height="88" rx="12" class="red"/>
+<text x="86" y="788" class="head">Crash after source commit</text>
+<text x="86" y="815" class="body">The task can still say “running”.</text>
+<text x="86" y="838" class="small">Its completion is a separate transaction.</text>
+<rect x="524" y="758" width="390" height="88" rx="12" class="green"/>
+<text x="546" y="788" class="head">Recover the stopped owner</text>
+<text x="546" y="815" class="body">Verify and collect the source receipt</text>
+<text x="546" y="838" class="small">No new marker. No new model request.</text>
+<path d="M719 846V882" class="line"/>
+<rect x="524" y="890" width="390" height="62" rx="12" class="box"/>
+<text x="546" y="918" class="head">Task transaction: completion</text>
+<text x="546" y="941" class="small">Known source outcome, with actual child reports</text>
+
+<path d="M64 989H1374" stroke="#d4deeb" stroke-width="1.5"/>
+<text x="64" y="1022" class="label">EVIDENCE, NOT AN INFERENCE FROM MATCHING TEXT</text>
+<text x="64" y="1052" class="body">Source identity + history ancestry · Committed child/input binding · Exact request + raw response · Typed publication receipt</text>
+<text x="64" y="1078" class="small">Single host. Stop and join before recovery. Shared accounting and uncertain external effects remain separate contracts.</text>
+</svg>

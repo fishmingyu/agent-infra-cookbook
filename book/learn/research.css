@@ -1,0 +1,362 @@
+.research-case header, .research-case footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.research-case header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 0 0;
+  color: var(--accent-ink);
+  font: 600 var(--text-sm) / 1.3 var(--sans);
+}
+/* Both outcomes share a cell so the chart and the rest of the lesson stay put. */
+.case-results { display: grid; }
+.case-results > div { grid-area: 1 / 1; min-width: 0; }
+.case-results > [aria-hidden="true"] { visibility: hidden; }
+.stage-cases a, .research-case footer a, .research-case header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--accent-ink);
+}
+.research-case a:hover, .stage-cases a:hover { text-decoration: underline; }
+.case-evidence a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-strong);
+}
+.case-evidence a:hover { text-decoration-color: currentColor; }
+.stage-cases { margin: 18px 0 6px; display: grid; gap: 8px; }
+.stage-cases span { color: var(--muted); font-size: var(--text-xs); }
+.stage-cases a { justify-content: space-between; font-weight: 400; }
+.stage-cases .icon, .research-case .icon { flex-shrink: 0; }
+
+.study-chart {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  margin: 0;
+  container-type: inline-size;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  align-content: start;
+}
+.study-chart figcaption { color: var(--muted); }
+.study-name { white-space: nowrap; }
+/* The conditions before the last are the accent's hue in a lighter weight, dark enough to stand 3:1 on the panel
+   (WCAG 1.4.11): the accent 72% into the surface in the light theme, 65% into the panel in the dark one. The last
+   stands out in both: the accent itself in the light theme, and in the dark one a brighter blue, halfway to
+   `accent-ink`, so the finding is the brightest mark. */
+.study-chart { --study-fill: color-mix(in oklab, var(--accent) 72%, var(--surface)); --study-mark: var(--accent); }
+.case-shares { --study-fill: color-mix(in oklab, var(--accent) 72%, var(--surface)); --study-mark: var(--accent); }
+:root[data-theme="dark"] :is(.study-chart, .case-shares) {
+  --study-fill: color-mix(in oklab, var(--accent) 72%, var(--band));
+  --study-mark: color-mix(in oklab, var(--accent-ink) 50%, var(--accent));
+}
+.study-sample {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 160px minmax(0, 1fr) var(--study-value, 54px);
+  gap: 12px;
+  min-height: 32px;
+}
+.study-sample strong { text-align: right; }
+/* A task set's conditions stand under its name, the last of them in the accent, as a chart's last row is. */
+.study-rows { display: grid; gap: 12px; }
+.study-chart .study-rows > p { margin: 0; color: var(--ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
+.study-rows + .study-rows { padding-top: 12px; border-top: 1px solid var(--line); }
+.study-bar { position: relative; isolation: isolate; border-radius: var(--radius-sm); height: 14px; }
+.study-bar i { display: block; height: 100%; border-radius: inherit; background: var(--study-fill); }
+/* The scale's lines rise from the axis through the rows, behind the bars, and meet between rows (half a row's room and
+   half the gap above and under each bar); the line at zero, where every bar starts, is darker. */
+.study-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -15px 0;
+  background: linear-gradient(to right, var(--line-strong) 1px, transparent 1px) 0 0 / 100% 100% no-repeat,
+    linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / var(--study-step, 25%) 100% repeat-x;
+  border-right: 1px solid var(--line);
+}
+.study-axis { min-height: 0; margin-top: -6px; }
+.study-axis > div { position: relative; height: 16px; }
+.study-axis > div::before {
+  content: ""; position: absolute; inset: -6px 0 auto; height: 6px;
+  background: linear-gradient(to right, var(--line-strong) 1px, transparent 1px) 0 0 / 100% 100% no-repeat,
+    linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / var(--study-step, 25%) 100% repeat-x;
+  border-right: 1px solid var(--line);
+}
+.study-axis > div > span {
+  position: absolute; top: 2px; transform: translateX(-50%);
+  color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); white-space: nowrap;
+}
+/* Drawn once on the screen (research.mjs): each bar grows from zero, a row after another, its value showing as it
+   lands; each square lights in order, the count showing with the last; a fact fades in where it stands. */
+.study-chart[data-reveal="wait"] .study-bar i { clip-path: inset(0 100% 0 0); }
+.study-chart[data-reveal="wait"] .study-dots i.hit { background: var(--line); }
+.study-chart[data-reveal="wait"] :is(.study-sample > :is(strong, small), .study-bar em, .study-facts > div,
+  .study-parity, .study-square, .study-interval) { opacity: 0; }
+/* A clip runs to its open end, not to none, which would come at once. */
+.study-chart[data-reveal="draw"] .study-bar i {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path var(--motion-grow) var(--motion-ease) calc(var(--row) * 120ms);
+}
+.study-chart[data-reveal="draw"] .study-dots i.hit {
+  transition: background-color 120ms ease-out calc(var(--row) * 120ms + var(--i) * 6ms);
+}
+.study-chart[data-reveal="draw"] :is(.study-sample > :is(strong, small), .study-bar em) {
+  transition: opacity var(--motion-fade) ease-out calc(var(--row) * 120ms + var(--motion-grow) * 0.7);
+}
+.study-chart[data-reveal="draw"] .study-sample:has(.study-dots) > strong {
+  transition-delay: calc(var(--row) * 120ms + var(--hits) * 6ms);
+}
+.study-chart[data-reveal="draw"] .study-facts > div {
+  transition: opacity var(--motion-fade) ease-out calc(var(--row) * 120ms);
+}
+.study-chart[data-reveal="draw"] :is(.study-parity, .study-square, .study-interval) {
+  transition: opacity var(--motion-fade) ease-out var(--motion-grow);
+}
+@media (prefers-reduced-motion: reduce) { .study-chart[data-reveal] * { transition: none !important; } }
+/* Where a speedup equals the baseline's own speed: a bar that stops short of the line is slower. The line runs through
+   every row, as the scale's lines do, meeting between rows, and down to the axis, where its tick names it. */
+.study-bar b, .study-parity b {
+  position: absolute;
+  top: -15px;
+  bottom: -15px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.study-chart :is(.study-parity, .study-square, .study-interval) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.3 var(--sans);
+}
+.study-parity b { position: static; height: 14px; margin: 0; }
+.study-square i { width: 8px; height: 8px; border-radius: 2px; background: var(--study-fill); }
+/* A row's interval: a 2px line in `ink` from its low end to its high, across the bar's end, with 10px ends, each on a
+   1px ring of the panel, so it reads on the bar and off it. It shows as the row's value does. */
+.study-bar em, .study-interval i {
+  position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--ink);
+  box-shadow: 0 0 0 1px var(--band);
+}
+.study-bar em::before, .study-bar em::after, .study-interval i::before, .study-interval i::after {
+  content: ""; position: absolute; top: -4px; width: 2px; height: 10px; background: var(--ink);
+  box-shadow: 0 0 0 1px var(--band);
+}
+:is(.study-bar em, .study-interval i)::before { left: -1px; }
+:is(.study-bar em, .study-interval i)::after { right: -1px; }
+.study-interval i { position: relative; top: auto; flex: none; width: 16px; margin: 0 1px; }
+/* A change from each set's first row, or what the study gives for each row, stands in a column of its own, headed in
+   each set's name row: `mono` `xs`, the finding's in `ink` and semibold, the others `muted`. */
+.study-chart.has-column .study-sample {
+  grid-template-columns: 160px minmax(0, 1fr) var(--study-value, 54px) var(--study-column);
+}
+/* The column holds its heading, `vs. start` or `Cost`, as well as a value. */
+.study-chart.has-column { --study-column: 64px; }
+.study-chart .study-rows > p.study-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--study-column); gap: 12px;
+}
+.study-head > span + span { color: var(--muted); font-weight: 400; text-align: right; white-space: nowrap; }
+/* Values a study gives on a scale of their own (research.mjs, `column[2]`) each stand after a short bar on a 44px
+   track, 0 to that scale, in the chart's fill and the finding's in its mark, so the column reads as the bars do. */
+.study-chart.has-mini { --study-column: 88px; }
+.study-sample > small:has(.study-mini) { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.study-mini { position: relative; flex: none; width: 44px; height: 8px; border-radius: 2px; background: var(--line); }
+.study-mini i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--study-fill); }
+.study-sample:is(:last-child, :has(+ .study-axis)) .study-mini i { background: var(--study-mark); }
+.study-sample > small { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--mono); text-align: right; }
+.study-sample:is(:last-child, :has(+ .study-axis)) > small { color: var(--ink); font-weight: 600; }
+/* A chart's last condition, the one its finding is about, takes the accent; under bars the axis follows it. */
+.study-sample:is(:last-child, :has(+ .study-axis)) :is(i.hit, .study-bar i) { background: var(--study-mark); }
+/* A row of an architecture is drawn as Letta's bars and the route maps draw it: a tint of its color, 40% into the
+   panel, edged in a deeper shade with a 2px end at the value, the shade 72% of the color in `ink` on the light page and
+   the color itself on the dark one, so the bar stands 3:1 on the panel whichever color it takes. */
+.study-sample.has-arch { --arch-edge: color-mix(in oklab, var(--arch) 72%, var(--ink)); }
+:root[data-theme="dark"] .study-sample.has-arch { --arch-edge: var(--arch); }
+.study-chart .study-sample.has-arch .study-bar i {
+  background: color-mix(in oklab, var(--arch) 40%, var(--band));
+  box-shadow: inset 0 0 0 1px var(--arch-edge), inset -2px 0 var(--arch-edge);
+}
+.study-dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
+.study-dots i { height: 8px; border-radius: 2px; background: var(--line); }
+.study-dots i.hit { background: var(--study-fill); }
+.study-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.study-facts > div { display: grid; align-content: start; gap: 2px; }
+.study-facts > div + div { padding-left: 16px; border-left: 1px solid var(--line); }
+.study-facts strong { color: var(--accent-ink); font: 600 var(--text-xl) / 1.25 var(--sans); }
+
+/* A decision changes a report run on the left. The paper and its conditions stay on the right. */
+.research-case {
+  container-type: inline-size;
+  margin-block: 36px;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.research-case:focus { outline: none; }
+.research-case header a { font-weight: 400; }
+.research-case h2, .stage-checkpoint h2 {
+  margin: 12px 0 18px;
+  font: 600 var(--text-xl) / 1.25 var(--sans);
+  text-wrap: balance;
+}
+.case-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface);
+  box-shadow: var(--raise);
+  border-radius: var(--radius-card);
+  outline: 1px solid transparent;
+}
+.case-example, .case-evidence { padding: 22px; min-width: 0; }
+.case-example { display: grid; grid-template-rows: max-content max-content; align-content: start; gap: 18px; }
+.case-example fieldset { min-width: 0; padding: 0; margin: 0; border: none; }
+.case-example legend { padding: 0; margin-bottom: 6px; font-size: var(--text-body); line-height: 1.5; }
+.case-example label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.case-example label:hover { background: var(--hover); }
+.case-example label:has(input:checked) { background: var(--accent-pale); border-color: var(--accent); }
+.case-example input { margin: 0; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+.case-results { grid-template-columns: minmax(0, 1fr); padding: 16px 0 0; border-top: 1px solid var(--line); }
+.case-outcome { align-self: start; }
+.case-prompt {
+  align-self: center; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted);
+}
+.case-prompt svg { flex: none; }
+.case-prompt p { max-width: 37ch; }
+.case-results p, .case-evidence p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
+.case-path {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+}
+.case-path span {
+  display: grid;
+  place-content: center;
+  align-self: stretch;
+  min-height: 50px;
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  font-size: var(--text-xs);
+  padding: 5px;
+  text-align: center;
+}
+.case-path .icon { color: var(--accent); }
+/* The outcome stands on the ground the steps before it stand on, so its color is never read as a chart's series: a
+   3px rule at its left and a glyph before its words say how it ends, in `ok` with a check where the choice works and
+   in `warn` with a cross where it does not. */
+.case-outcome .case-path > span:last-child {
+  border-left: 3px solid var(--end); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--ink);
+}
+.case-outcome[data-works="true"] { --end: var(--ok); }
+.case-outcome[data-works="false"] { --end: var(--warn); }
+.case-path .case-end { display: inline; padding: 0; min-height: 0; background: none; }
+.case-path .case-end .icon { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; color: var(--end); }
+.case-outcome strong { display: block; margin: 12px 0 3px; }
+/* A result that is a share: each row's part of its whole on one track, 0 to 100%, its count and share in `mono`. */
+.case-shares { display: grid; gap: 6px; margin: 12px 0 0; container-type: inline-size; }
+.case-shares figcaption { color: var(--muted); font-size: var(--text-xs); }
+.case-shares > div {
+  display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  font-size: var(--text-xs);
+}
+.case-share { position: relative; height: 12px; border-radius: var(--radius-sm); background: var(--line); }
+.case-share i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--study-fill); }
+.case-shares > div:last-child .case-share i { background: var(--study-mark); }
+.case-shares b { font: 600 var(--text-xs) / 1.3 var(--mono); }
+/* On a narrow column the track stands under its label, the count beside the label, as a chart's bar does. */
+@container (width < 380px) {
+  .case-shares > div { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .case-share { grid-area: 2 / 1 / 3 / 3; }
+}
+.case-evidence {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  background: var(--band);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  border-left: 1px solid var(--line);
+}
+.case-evidence h3 { margin: 0; font: 600 var(--text-body) / 1.25 var(--sans); }
+.case-evidence p + p, .case-evidence > div { color: var(--muted); }
+.case-evidence > div { font-size: var(--text-xs); }
+.case-evidence .icon { vertical-align: middle; width: 12px; }
+.research-case footer { margin-top: 18px; color: var(--muted); }
+.research-case footer a { max-width: 100%; }
+.stage-checkpoint h2 { font-size: var(--text-lg); margin: 4px 0 10px; }
+.stage-checkpoint p { font-size: var(--text-body); line-height: 1.5; max-width: var(--measure); margin: 0; }
+.stage-checkpoint details { margin-top: 10px; overflow-wrap: anywhere; }
+.stage-checkpoint summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 5px;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.stage-checkpoint summary::-webkit-details-marker { display: none; }
+.stage-checkpoint details[open] .icon { transform: rotate(90deg); }
+.stage-checkpoint details p { margin-top: 8px; font-size: var(--text-sm); }
+.stage-checkpoint details strong { display: block; }
+
+@container (width < 840px) {
+  .case-grid { grid-template-columns: minmax(0, 1fr); }
+  .case-evidence {
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}
+/* A chart with a column of its own stacks its bars sooner than the rest, under 440px, where the column would leave
+   them 126px or less. Side by side and under 480px, its axis names every other of its four steps, so each name stands
+   at least 8px clear of the next; the lines keep all four. */
+@container (440px <= width < 480px) {
+  .study-chart.has-column .study-axis > div > span:nth-child(even):nth-last-child(even) { display: none; }
+}
+@container (width < 440px) {
+  .study-chart.has-column .study-sample { grid-template-columns: 1fr auto var(--study-column); gap: 5px; }
+  .study-chart.has-column .study-sample > div { grid-area: 2 / 1 / 3 / 4; }
+  .study-chart.has-column .study-bar::before { inset: 0; }
+  .study-chart.has-column .study-axis { margin-top: 0; }
+  .study-chart.has-column .study-axis > span { display: none; }
+  .study-chart.has-column .study-axis > div > span:first-child { transform: none; }
+  .study-chart.has-column .study-axis > div > span:last-child { transform: translateX(-100%); }
+}
+@container (width < 385px) {
+  .study-sample { grid-template-columns: 1fr auto; gap: 5px; }
+  .study-sample > div { grid-area: 2 / 1 / 3 / 3; }
+  .study-sample strong { grid-column: 2; }
+  /* A bar stands under its label: the scale's lines stay on the bar, and the axis keeps its ticks. */
+  .study-bar::before { inset: 0; }
+  .study-axis { margin-top: 0; }
+  .study-axis > span { display: none; }
+  /* With no column beside the bars, the ends' ticks stand inside them. */
+  .study-axis > div > span:first-child { transform: none; }
+  .study-axis > div > span:last-child { transform: translateX(-100%); }
+  .study-facts strong { font-size: var(--text-lg); }
+  .study-dots i { height: 6px; }
+  .case-example, .case-evidence { padding: 16px 14px; }
+  .case-path { gap: 2px; }
+  .case-path .icon { width: 12px; }
+  .case-path span { overflow-wrap: anywhere; }
+}
