@@ -3,6 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // The book opens in the language the reader last chose in the top bar, and before a choice in Chinese where the
+      // browser asks for it. An address in zh/ is always Chinese, and ?lang=en, as the Chinese book's EN has it, is a
+      // choice of English. From a disk a folder would open as a list of its files, so the book stays where it is.
+      if (document.documentElement.lang === "en" && location.protocol !== "file:") try {
+        const here = new URL(location.href);
+        if (here.searchParams.get("lang") === "en") {
+          localStorage.setItem("agent-lab-language-v1", '"en"');
+          here.searchParams.delete("lang");
+          history.replaceState(null, "", here);
+        }
+        const chosen = JSON.parse(localStorage.getItem("agent-lab-language-v1")) ?? navigator.language;
+        if (chosen.startsWith("zh")) location.replace("zh/" + location.search + location.hash);
+      } catch {}
+    </script>
     <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
@@ -11,6 +26,9 @@
     <title>The Agent Lab — Agent Infra Cookbook</title>
     <!-- What a link to the book shows where it is shared; share.html, beside this folder, draws the picture. -->
     <link rel="canonical" href="https://fishmingyu.github.io/agent-infra-cookbook/" />
+    <link rel="alternate" hreflang="en" href="https://fishmingyu.github.io/agent-infra-cookbook/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://fishmingyu.github.io/agent-infra-cookbook/zh/" />
+    <link rel="alternate" hreflang="x-default" href="https://fishmingyu.github.io/agent-infra-cookbook/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="The Agent Lab" />
     <meta property="og:locale" content="en_US" />

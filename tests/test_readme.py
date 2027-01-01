@@ -5,6 +5,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGLISH, CHINESE = (ROOT / name for name in ("README.md", "README.zh-CN.md"))
+BOOK = "https://fishmingyu.github.io/agent-infra-cookbook/"
 
 
 def parts(path: Path) -> dict[str, list[str]]:
@@ -15,8 +16,10 @@ def parts(path: Path) -> dict[str, list[str]]:
     prose = re.sub(r"```.*?```", "", text, flags=re.S)
     targets = re.findall(r"\]\(([^)\s]+)\)", prose) + re.findall(r'(?:href|src|srcset)="([^"]+)"', prose)
     return {
-        # The two pages link to each other, and a link inside the page names a heading in its language.
-        "links": sorted(target for target in targets if not target.startswith(("#", "README"))),
+        # The two pages link to each other, and a link inside the page names a heading in its language. Each opens the
+        # book in its own language, and once in the other.
+        "links": sorted(target.replace(f"{BOOK}zh/", BOOK) for target in targets
+                        if not target.startswith(("#", "README"))),
         "code": sorted(re.findall(r"`[^`]+`", prose)),
         "commands": [line.split("  #")[0].rstrip() for kind, body in fences if kind != "text" for line in body.splitlines()],
         # The layout names each file and package, then says what it holds in the page's language.
@@ -31,6 +34,9 @@ def test_both_readmes_hold_the_same_links_commands_and_rows():
     for name in english:
         assert english[name], name
         assert chinese[name] == english[name], name
+    # Of the links to the book, all but one open it in the page's own language.
+    opened = {page: re.findall(rf"{BOOK}(zh/)?", page.read_text(encoding="utf-8")) for page in (ENGLISH, CHINESE)}
+    assert opened[ENGLISH].count("zh/") == 1 and opened[CHINESE].count("") == 1
 
 
 def test_each_readme_links_to_the_other_and_to_its_own_headings():

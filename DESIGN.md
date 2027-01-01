@@ -221,6 +221,18 @@ number and held inside the track: a name is whole on one line or not shown, in e
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
+The book in Chinese is set in the same sizes, weights and colors. Its Latin words, numbers and code stay in Lab Sans and
+Lab Mono, so a part's name looks the same in both books, and its Chinese is in the reader's own system font: a file of
+one would weigh megabytes. Each is named (`--chinese`: PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans SC),
+since a font the browser falls back to by itself comes in one weight. The marks both languages share, “ ”, — and …, are
+the Chinese font's there, at their full width. A heading has no letter spacing, and a heading, a link to go on to and
+a row of a run break at their marks and spaces, inside a word only where a line has no other place. A case's title in
+the home page's narrow column, a step of a case's path and the name over a figure's number break between words too
+(`wordBreaks`). A Chinese character is as wide as two letters, so a figure counts what its rows hold with `textWidth`,
+and a step's sentence has at most 40 characters, a letter counting half: it takes as many lines as the English one. The
+parts keep their English names in the figures, as the code has them, and so does what an example sends or prints;
+everything a figure says about them is in Chinese.
+
 ## Layout
 
 A fixed header and sidebar, then one column. Under 1340px the sidebar narrows to 222px and the column's gutters to
@@ -884,6 +896,7 @@ in the configuration column. Status uses text as well as semantic color.
   that it is optional, when it is, its minutes, and that it is done. Its completion has its room from the start,
   unseen until the lesson is done, so finishing a lesson moves nothing. Where the bar is short, the stage's name
   gives way, ending in an ellipsis with the whole name on hover; the path and the lesson's number keep their width.
+  Before it does, the bar's controls stand closer, on a laptop (1470px and narrower) and on a tablet held upright.
   Where the bar cannot hold the facts beside the breadcrumb (1340px and narrower), they stand on a line of their own
   under the title, `xs`. A phone's bar holds the lesson's number alone, and a small phone's (420px and narrower)
   shows the mark without the name. The lessons before it are not listed: the course is read in order. Under the bar
@@ -909,7 +922,7 @@ in the configuration column. Status uses text as well as semantic color.
   which hangs before the title so a second line starts under its first word; the link's icon rides on the title's
   last word, so a title that wraps never leaves it alone at the line's end. The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
   with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
-  it opens the trace under both lists, and the chevron turns.
+  it opens the trace under both lists, the page goes to it, and the chevron turns.
 - **Research cases.** The opening leads from the course introduction and start button to the runtime map.
   A stage can link to a research question. The chart appears in its lesson beside the study conditions,
   source and date, where the reader has the context to interpret it. A percentage bar starts at zero. Counts use

@@ -777,7 +777,7 @@ const LEAD = {
       {
         title: "A rule reads only the command",
         sub: "What sh then starts, it never sees",
-        text: "Ada’s rule read **sh setup.sh**, not the lines sh ran. So the upload it refused as `curl` would **pass** it worded as `sh -c 'curl …'`.",
+        text: "Ada’s rule read **sh setup.sh**, not the lines sh ran. So the `curl` it refused would **pass** it worded as `sh -c 'curl …'`.",
         note: "[Sandbox](#/lesson/sandbox/0) and [Prompt Injection](#/lesson/injection/0) show what stops it then.",
       },
     ],

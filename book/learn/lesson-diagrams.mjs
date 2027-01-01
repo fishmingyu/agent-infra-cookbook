@@ -3,7 +3,7 @@ import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
-import { afterFonts, emphasis, plain } from "./text.mjs";
+import { afterFonts, emphasis, plain, readingWords } from "./text.mjs";
 import { announceStage, holdFoot, mountTimelineGuides, PHONE_QUERY, playState, positionText, roomFor, stageZoom,
   timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
 
@@ -22,14 +22,14 @@ const planFor = diagram => timelinePlan(diagram.stages.map(stage => ({
 // when the frame's motion is over (motionPlan); `now` is what to say at once, or null to keep what is said.
 export function sentencePlan(frame, mode, evidence) {
   if (mode === "jump" || !evidence) return { now: frame.caption, at: 0 };
-  const cue = frame.during ? frame.during.split(/\s+/).length * 220 : 0;
+  const cue = frame.during ? readingWords(frame.during) * 220 : 0;
   return { now: frame.during ?? null, at: Math.max(evidence, cue) };
 }
 
 // How long Play keeps a frame once its sentence shows: long enough to read it, less the time it has already been read
 // (`shownFor`, in ms), and never less than the figure's frame.
 export const holdFor = (text, frameMs, shownFor = 0) =>
-  Math.max(frameMs, 350 + text.split(/\s+/).length * 230 - shownFor);
+  Math.max(frameMs, 350 + readingWords(text) * 230 - shownFor);
 
 export function lessonDiagramState(id, position) {
   const diagram = lessonDiagrams[id];

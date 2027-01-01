@@ -1,7 +1,10 @@
-"""Build or serve the book: the Agent Lab, a course in the browser. Fail on a broken local link."""
+"""Build or serve the book: the Agent Lab, a course in the browser, in English and in Chinese. Fail on a broken local
+link, and on Chinese whose English the book no longer says."""
 
 import argparse
+from array import array
 import ast
+from collections.abc import Callable
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
@@ -14,10 +17,13 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "book"
 HTML = BOOK / "html"
+CHINESE = BOOK / "zh"
 
 
 def build(out: Path = HTML) -> None:
-    """Write the Agent Lab into out, with its modules versioned together, then check its links."""
+    """Write the Agent Lab into out, and in Chinese into out/zh, with their modules versioned together, then check
+    their links."""
+    files = chinese_words()  # Read first, so a mistake in one of them leaves the book that stands in out.
     if out.exists():
         shutil.rmtree(out)
     (out / "learn").mkdir(parents=True)
@@ -30,9 +36,11 @@ def build(out: Path = HTML) -> None:
     (out / "learn" / "curriculum.json").write_text(json.dumps(course, indent=2, ensure_ascii=False) + "\n",
                                                    encoding="utf-8")
     (out / "llms.txt").write_text(llms_text(course), encoding="utf-8")
+    build_chinese(out, files)
     # Version the interactive assets together so a rebuilt book cannot mix old and new modules; the code a question
     # shows is part of what is versioned.
-    assets = sorted(path for path in (out / "learn").iterdir()
+    sites = [out, out / "zh"]
+    assets = sorted(path for site in sites for path in (site / "learn").iterdir()
                     if path.is_file() and path.suffix in (".mjs", ".css", ".html", ".json"))
     revision = sha256(Path(__file__).read_bytes() + b"".join(
         path.name.encode() + path.read_bytes() for path in assets)).hexdigest()[:12]
@@ -41,14 +49,163 @@ def build(out: Path = HTML) -> None:
         re.compile(r"(\bnew\s+URL\(\s*)([\"'])([^\"'\s?]+\.(?:mjs|css|json|html))\2"),
     ]
     html_assets = re.compile(r"(\b(?:src|href)=)([\"'])([^\"'\s?]+\.(?:mjs|css))\2")
-    for path in [out / "index.html", *sorted((out / "learn").iterdir())]:
-        if path.is_file() and path.suffix in (".html", ".mjs"):
+    for path in [*(site / "index.html" for site in sites), *assets]:
+        if path.suffix in (".html", ".mjs"):
             text = path.read_text(encoding="utf-8")
             for pattern in [*references, *([html_assets] if path.suffix == ".html" else [])]:
                 text = pattern.sub(lambda match: f"{match[1]}{match[2]}{match[3]}?v={revision}{match[2]}", text)
             path.write_text(text, encoding="utf-8")
     print(f"Built the Agent Lab, revision {revision}.", flush=True)
     check(out)
+
+
+def build_chinese(out: Path, files: dict[str, dict[str, str]]) -> None:
+    """Write the Chinese book into out/zh: every file of the English book in out, its words in Chinese where `files`,
+    those of `book/zh`, say them. Raises ValueError for a piece of English they hold and the book does not say."""
+    words = {piece: says for file in files.values() for piece, says in file.items()}
+    english, found = [], set()
+
+    def chinese(text: str) -> str:
+        said, held = in_chinese(text, words)
+        english.append(text)
+        found.update(held)
+        return COUNT_SPACE.sub("\u00a0", MARK_SPACE.sub("", said))
+
+    (out / "zh" / "learn").mkdir(parents=True)
+    for path in [out / "index.html", *(out / "learn").iterdir()]:
+        copy = out / "zh" / path.relative_to(out)
+        if path.name == "curriculum.json":
+            course = chinese_course(json.loads(path.read_text(encoding="utf-8")), chinese)
+            copy.write_text(json.dumps(course, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        elif path.suffix in (".mjs", ".html"):
+            copy.write_text(chinese(path.read_text(encoding="utf-8")), encoding="utf-8")
+        else:
+            shutil.copy2(path, copy)
+    if stale := [(name, piece) for name, file in files.items() for piece in file if piece not in found]:
+        texts = [one_line(text)[0] for text in english]
+        gone = [f"{name}: {piece}" for name, piece in stale if not any(piece in text for text in texts)]
+        inside = [f"{name}: {piece}" for name, piece in stale if any(piece in text for text in texts)]
+        raise ValueError("\n".join([
+            *(["The book no longer says these, so say them anew in book/zh or take them out:", *gone] if gone else []),
+            *(["The book says these only inside a longer piece, so take them out or give the whole of what stands "
+               "there:", *inside] if inside else [])]))
+
+
+# What a lesson's entry holds of its page's own words, apart from its name and the line under it.
+PAGE_WORDS = ("takeaway", "concepts", "resources", "reading", "codeAbout", "exampleAbout", "moreExamples")
+
+
+def chinese_course(course: dict, chinese: Callable[[str], str]) -> dict:
+    """The course in Chinese. The code its lessons show stays as the repository has it, docstrings too. A lesson keeps
+    its English title, which readers search for too, and one that `book/zh` has no file for says its page is in
+    English, and keeps the page's words so, those too that another lesson says in Chinese."""
+    lessons = [course["introduction"], *course["lessons"]]
+    snippets = [lesson.pop("snippets", None) for lesson in lessons]
+    said = json.loads(chinese(json.dumps(course, indent=2, ensure_ascii=False)))
+    for lesson, original, code in zip([said["introduction"], *said["lessons"]], lessons, snippets):
+        lesson["english"] = original["title"]
+        if code is not None:
+            lesson["snippets"] = code
+        if "steps" in lesson:  # Named as `codeSteps` names them: a piece may name the stage in that place alone.
+            lesson["steps"] = dict(zip(lesson["codeSteps"], lesson["steps"].values(), strict=True))
+        if not (CHINESE / f"{lesson['id']}.json").is_file():
+            lesson["inEnglish"] = True
+            lesson.update({name: original[name] for name in PAGE_WORDS if name in original})
+    return said
+
+
+# What a template writes in its place: `${...}`, with the braces it holds.
+EXPRESSION = re.compile(r"\$\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}")
+
+
+def chinese_words() -> dict[str, dict[str, str]]:
+    """Each file of `book/zh`, by its name, with the pieces of the book's English it says and their Chinese: one a
+    lesson, by its id, and the rest for what lessons share, as `site.json` for the page round them. Raises ValueError,
+    naming the file, for one that is not JSON, a piece said in two ways, and prose in straight double quotes, which
+    would end the string it stands in."""
+    files, said = {}, {}
+    for path in sorted(CHINESE.glob("*.json")):
+        try:
+            pairs = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=list)
+        except ValueError as error:
+            raise ValueError(f"{path.name}: {error}") from error
+        for english, chinese in pairs:
+            first, name = said.setdefault(english, (chinese, path.name))
+            if first != chinese:
+                raise ValueError(f"{path.name} and {name} say this in two ways: {english}")
+            if '"' not in english and '"' in EXPRESSION.sub("", chinese):
+                raise ValueError(f"{path.name} holds a straight quote, where “ and ” would stand: {chinese}")
+        files[path.name] = dict(pairs)
+    return files
+
+
+# A Chinese mark holds the space around it: none follows a mark, and none comes before one.
+MARK_SPACE = re.compile(r"(?<=[，。；：？！、）》]) +(?=\S)|(?<=\S) +(?=[，。；：？！、（《])")
+# A number keeps to its line with the word that counts it, as in 第 5 行, 3 条 and 10 MB: the space between them never
+# breaks.
+COUNT_SPACE = re.compile(r"(?<=[\d%}]) (?=[\u3400-\u9fff])|(?<=第) (?=[\d$])|(?<=\d) (?=[KMG]B\b)")
+
+# Where a source breaks a piece of prose: a string joined to the next one with +, or spaces and line ends.
+SEAM = re.compile(r"""(["'`])\s*\+\s*\1|\s+""")
+# What stands before a whole piece, and what after it: the quote that opened it, or after a tag or a `${...}` any.
+OPENS, CLOSES = re.compile(r"""["'`>}] ?(?! )"""), re.compile(r""" ?(["'`<$])""")
+
+
+def one_line(source: str) -> tuple[str, array]:
+    """A source with each piece of prose on one line, however it breaks there, and where in the source each character
+    of that stands."""
+    flat, places, at = [], array("L"), 0
+    for seam in SEAM.finditer(source):
+        flat.append(source[at:seam.start()])
+        places.extend(range(at, seam.start()))
+        if not seam[1]:
+            flat.append(" ")
+            places.append(seam.start())
+        at = seam.end()
+    flat.append(source[at:])
+    places.extend(range(at, len(source)))
+    return "".join(flat), places
+
+
+def in_chinese(source: str, words: dict[str, str]) -> tuple[str, set[str]]:
+    """A file of the book with the pieces of `words` it holds in Chinese, and those pieces.
+
+    A piece is prose as the source writes it, with its `${...}`, its marks and its inline tags, however the source
+    breaks it over lines: spaces and line ends read as one space, and strings joined with + as one string. It counts
+    only where it is whole: a string, or the text between two tags or two `${...}`, so a heading is never found inside
+    a sentence. Of two that start together the longer counts. A piece that holds a double quote, such as
+    `label: "save"`, names a place in the code: it counts wherever it stands, and before the others.
+    """
+    text, places = one_line(source)
+    longest = sorted(words, key=len, reverse=True)
+    spans = []
+    for piece in (piece for piece in longest if '"' in piece):
+        start = text.find(piece)
+        while start >= 0:
+            if all(start >= end or start + len(piece) <= begin for begin, end, _ in spans):
+                spans.append((start, start + len(piece), piece))
+            start = text.find(piece, start + len(piece))
+    by_head = {}
+    for piece in (piece for piece in longest if '"' not in piece):
+        by_head.setdefault(piece[:2], []).append(piece)
+    placed, done = sorted(spans), 0
+    for opening in OPENS.finditer(text):
+        start = opening.end()
+        if start < done:
+            continue
+        for piece in by_head.get(text[start:start + 2], ()):
+            end = start + len(piece)
+            closes = text.startswith(piece, start) and CLOSES.match(text, end)
+            if closes and (opening[0][0] in ">}" or closes[1] in "<$" + opening[0][0]):
+                if all(start >= stop or end <= begin for begin, stop, _ in placed):
+                    spans.append((start, end, piece))
+                    done = end
+                    break
+    translated, at = [], 0
+    for start, end, piece in sorted(spans):
+        translated += [source[at:places[start]], words[piece]]
+        at = places[end - 1] + 1
+    return "".join([*translated, source[at:]]), {piece for _, _, piece in spans}
 
 
 def snippet(reference: str) -> dict:
@@ -237,6 +394,7 @@ def check(out: Path = HTML) -> None:
     if course.get("introduction"):
         lessons = [course["introduction"], *lessons]
     routes = {"/"} | {f"/lesson/{lesson['id']}/{step}" for lesson in lessons for step in range(4)}
+    entries = {(site / "index.html").resolve() for site in (out, out / "zh")}
     failures = []
     checked = 0
     for path, page in pages.items():
@@ -253,7 +411,7 @@ def check(out: Path = HTML) -> None:
             if not target.is_file():
                 failures.append(f"{path.relative_to(out)}: missing {link}")
             elif (parts.fragment and target in pages and unquote(parts.fragment) not in pages[target].ids
-                  and not (target == (out / "index.html").resolve() and parts.fragment in routes)):
+                  and not (target in entries and parts.fragment in routes)):
                 failures.append(f"{path.relative_to(out)}: missing anchor {link}")
     for lesson in lessons:
         for name in (lesson["doc"], lesson["source"]):

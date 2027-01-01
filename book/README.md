@@ -1,9 +1,9 @@
 # The Agent Lab
 
-The entry page is an interactive course in English, in twelve stages, from a model request to an agent that improves
-itself against a fixed evaluator. The [learning path](../docs/learning-path.md) lists its lessons, with the core path
-and the optional deep dives. Each lesson is one page: a figure or a film of a concrete task, the idea to keep and
-further reading.
+The entry page is an interactive course in twelve stages, from a model request to an agent that improves itself
+against a fixed evaluator. It is in English, and [in Chinese](#the-book-in-chinese) under `zh/`. The
+[learning path](../docs/learning-path.md) lists its lessons, with the core path and the optional deep dives. Each
+lesson is one page: a figure or a film of a concrete task, the idea to keep and further reading.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
@@ -54,8 +54,8 @@ ssh -N -o ExitOnForwardFailure=yes -L 18765:127.0.0.1:3000 user@server
 Then open `http://127.0.0.1:18765/` on your computer. A different local port
 avoids a collision with a service already using your computer's port 3000.
 
-The build copies the course into `book/html`, which Git ignores, and versions
-its modules together so a rebuilt book never mixes old and new ones. It then
+The build copies the course into `book/html`, which Git ignores, and the Chinese book into `book/html/zh`, and versions
+their modules together so a rebuilt book never mixes old and new ones. It then
 checks local links, fragments and assets, and that each lesson's chapter and
 source file exist in the checkout.
 
@@ -77,3 +77,15 @@ it again.
 Every other link in the output is relative, so `book/html` can be served from any path.
 The `pages` workflow ([pages.yml](../.github/workflows/pages.yml)) builds it from `main` after
 each merge and publishes it on the repository's GitHub Pages site, under its project path.
+
+## The book in Chinese
+
+There is no second copy of a lesson. [`zh/`](zh) holds the book's Chinese, each file one object of pieces of the
+English source and what the Chinese book says for each, and the build puts them where the pieces stand. A change to a
+figure or to the page reaches both books; a change to a sentence needs its Chinese changed in the same pull request,
+and the build stops and names the sentence until it is. The core lessons and the research cases are in Chinese, and an
+optional lesson is in English under its Chinese name. The
+[maintenance reference](../docs/reference/learning-book.md#the-book-in-chinese) says how a piece is found.
+
+The top bar switches between the two and keeps the reader's page, place and progress. Before a choice, the book opens in
+Chinese where the browser asks for it.

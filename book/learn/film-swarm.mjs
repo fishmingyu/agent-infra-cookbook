@@ -148,7 +148,7 @@ function swarmFilm({ maxRunning = 3 } = {}) {
   f.event("tool", "[4] hardware: error: MaxTurnsExceeded", "A failed clerk is one row of the result. The call itself succeeds.", { line: 6 });
   f.event("session", "commit · assistant + 1 result", "The table is one tool result in the parent’s history, six short rows.", { size: "+2 msgs" });
   requests += 1;
-  f.event("loop", `request #${requests} → parent · 4 messages`, "The parent reads the table, not the receipts.");
+  f.event("loop", `request #${requests} → parent · 3 messages`, "The parent reads the table, not the receipts.");
   f.event("model", `reading the table · t=${t} → ${plan.answer}`, "Reading the table is the parent’s own work. No number of slots shortens it.", {
     tag: "parent",
   });

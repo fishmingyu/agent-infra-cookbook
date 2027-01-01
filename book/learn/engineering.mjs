@@ -33,7 +33,9 @@ const PHONE_SIZE = { caps: 13.5, tab: 13.5 };
 function sansWidth(value, size) {
   let em = 0;
   for (const c of String(value)) {
-    if (c === " ") em += 0.278;
+    // A Chinese character or full-width mark is a whole em wide, which the 0.92 below would narrow.
+    if (/[\u3000-\u9fff\uff00-\uffef]/.test(c)) em += 1 / 0.92;
+    else if (c === " ") em += 0.278;
     else if ("iljI.,:;'|!".includes(c)) em += 0.26;
     else if ("ftr()[]/-".includes(c)) em += 0.36;
     else if ("mwMW".includes(c)) em += 0.88;
@@ -52,7 +54,7 @@ const record = (key, item) => {
 // Colors come from the page theme (scenes.css); the fallbacks are its light values.
 const style = `
   .e-bg{fill:var(--fig-bg,#ffffff)}
-  .e-text{fill:var(--fig-ink,#12171b);font-family:"Lab Sans","Lab Sans Fallback",Arial,sans-serif}
+  .e-text{fill:var(--fig-ink,#12171b);font-family:var(--sans,"Lab Sans","Lab Sans Fallback",Arial,sans-serif)}
   .e-caps{fill:var(--fig-muted,#485461);font-size:${SIZE.caps}px;font-weight:600}
   .e-region{fill:var(--fig-region,#354d65);fill-opacity:.075}
   .e-region.is-outside{fill:var(--fig-outside,#7e4a00);fill-opacity:.1}
@@ -964,16 +966,14 @@ export function engineeringSpec(model) {
 // call leaves for Tools and its result comes back. The message is seen whole for LANDS of each leg, fading in as it
 // leaves and out as it lands, and takes `travelFor` the leg's length at the flight's even pace; the part it reaches
 // lights its outline while it holds the message. The turn is over in under five seconds, so it needs no control to
-// stop it (WCAG 2.2.2), and the map stands as it did before once it is. A map without both of the loop's calls has no
-// lap. Returns its markup and its keyframes, in milliseconds as `turn` gives them.
-export const LAP = [
-  ["request", "client", 360], ["response", "loop", 240], ["execute", "tools", 360], ["result", "loop", 0],
-];
+// stop it (WCAG 2.2.2), and the map stands as it did before once it is. Its legs are the loop's own lines, the active
+// ones, which the map draws in the turn's order: request and response, then execute and result. A map without both of
+// the loop's calls has no lap. Returns its markup and its keyframes, in milliseconds as `turn` gives them.
+const LAP = [["client", 360], ["loop", 240], ["tools", 360], ["loop", 0]];
 export function lapPlan(layout) {
-  const legs = LAP.map(([label, part, hold]) => ({
-    label, part, hold,
-    points: layout.wires.find((w) => w.active && w.label === label)?.points,
-    box: layout.boxes.find((b) => b.id === part),
+  const lines = layout.wires.filter((w) => w.active);
+  const legs = LAP.map(([part, hold], i) => ({
+    part, hold, points: lines[i]?.points, box: layout.boxes.find((b) => b.id === part),
   }));
   if (legs.some((leg) => !leg.points || !leg.box)) return null;
   let at = 0;

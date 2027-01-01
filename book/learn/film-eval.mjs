@@ -24,12 +24,13 @@ const rate = (value) => (value === null ? "-" : value.toFixed(2));
 // A no-break space keeps "trial 1" on one line in its chip.
 const trialTag = (n) => `trial\u00a0${n}`;
 
-// How each outcome is drawn: passes in the "you" green, scored failures in red, errors in gray outside the score.
+// How each outcome is drawn, passes in the "you" green, scored failures in red, errors in gray outside the score; the
+// name its segment shows; and its words in the ledger.
 const LOOK = {
-  passed: ["you", "passed"],
-  failed: ["error", "failed"],
-  budget_exceeded: ["error", "budget"],
-  error: ["runtime", "error"],
+  passed: ["you", "passed", "Passed"],
+  failed: ["error", "failed", "Failed"],
+  budget_exceeded: ["error", "budget", "Turn limit"],
+  error: ["runtime", "error", "Conn. error"],
 };
 
 function evalFilm({ trial3 = "pass" } = {}) {
@@ -54,7 +55,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
   const settle = (n, outcome, label, note, line) => {
     outcomes.push(outcome);
     const [actor, text] = LOOK[outcome];
-    const trial = { ...recorded[n - 1], actor, label: text, pending: false };
+    const trial = { ...recorded[n - 1], actor, label: text, outcome, pending: false };
     recorded[n - 1] = trial;
     if (outcome !== "error") scored.push(trial);
     f.event("runtime", label, note, { tag: label.startsWith("check_answer") ? outcome : trialTag(n), line });
@@ -145,9 +146,9 @@ function evalFilm({ trial3 = "pass" } = {}) {
     title: "Trial ledger",
     code: ["Trial   Outcome       In score", ...Array.from({ length: 3 }, (_, index) => {
       if (!trials[index]) return " ";
-      const { label, pending } = trials[index];
-      const outcome = pending ? "Running" : { passed: "Passed", failed: "Failed", error: "Conn. error", budget: "Turn limit" }[label];
-      return `  ${index + 1}     ${outcome.padEnd(14)}${pending ? "–" : label === "error" ? "No" : "Yes"}`;
+      const { outcome, pending } = trials[index];
+      const words = pending ? "Running" : LOOK[outcome][2];
+      return `  ${index + 1}     ${words.padEnd(14)}${pending ? "–" : outcome === "error" ? "No" : "Yes"}`;
     })],
     line,
   });

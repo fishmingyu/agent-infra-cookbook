@@ -33,7 +33,7 @@
 }
 .case-evidence a:hover { text-decoration-color: currentColor; }
 .stage-cases { margin: 18px 0 6px; display: grid; gap: 8px; }
-.stage-cases span { color: var(--muted); font-size: var(--text-xs); }
+.stage-cases > span { color: var(--muted); font-size: var(--text-xs); }
 .stage-cases a { justify-content: space-between; font-weight: 400; }
 .stage-cases .icon, .research-case .icon { flex-shrink: 0; }
 
@@ -305,6 +305,7 @@
 .case-evidence h3 { margin: 0; font: 600 var(--text-body) / 1.25 var(--sans); }
 .case-evidence p + p, .case-evidence > div { color: var(--muted); }
 .case-evidence > div { font-size: var(--text-xs); }
+.case-date { white-space: nowrap; }
 .case-evidence .icon { vertical-align: middle; width: 12px; }
 .research-case footer { margin-top: 18px; color: var(--muted); }
 .research-case footer a { max-width: 100%; }
