@@ -164,6 +164,12 @@ reference documentation, and a lesson with an authored figure.
 - [x] A copy of the agent's own tool evolved the same way; a lookup of the grader's answers or an edit to its task file fails where the sandbox hides them, and the examples stop where no sandbox can
 - [ ] Islands and novelty in the archive, and evaluation spread over several processes
 
+## [Recursive self-improvement](docs/phase29-recursive-improvement.md)
+
+- [x] `improve_proposer()`: the instructions that rewrite an agent's prompt, improved by the proposer that was kept, each new one tested from the same agent, with the same rounds, on an exam no proposer reads (example 85)
+- [ ] Several runs of each proposer, compared with their spread, so that a live model's luck does not decide
+- [ ] An archive of proposers, and a proposer whose code changes as well as its instructions
+
 ## [Benchmarks](docs/phase25-benchmarks.md)
 
 - [x] `ResolveTask` and `Resolver`: a SWE-bench-shaped task validated before its trials, a patch graded on a fresh copy with the test files reset, and an optional audit of the diff

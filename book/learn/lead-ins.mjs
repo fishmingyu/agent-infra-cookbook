@@ -1425,32 +1425,35 @@ const LEAD = {
         title: "Recursive self-improvement",
         sub: "What its published claims rest on",
         text: "**Recursive self-improvement** is an agent improving itself, the part that does the improving "
-          + "included. Published systems show some of it, always with the model frozen.",
+          + "included. Published systems show some of it, most of them with the model frozen.",
         figure: table(["Claim", "What the evidence says"],
           ["An agent that edits its own scaffold scores higher", "Yes, with the model frozen: the Darwin Gödel "
             + "Machine (DGM) went from 20.0% to 50.0% on SWE-bench Verified, and a self-improving coding agent from "
             + "17% to 53%"],
           ["An archive of variants beats keeping the latest",
             "Yes: DGM with no open archive reached 23.0%, against 50.0% with one"],
-          ["The improver can improve the improver", "Modestly, and with GPT-4: STOP, a self-taught optimizer, degraded "
-            + "under GPT-3.5 and Mixtral, and Gödel Agent worsened in 14% of runs; of 26 studies that claim it, 4 "
-            + "compare an earlier and a later improver from one start at one budget"],
+          ["The improver can improve the improver", "In a few tests: of 26 studies that claim it, 4 compare an "
+            + "earlier and a later improver from one start at one budget, and in 3 the later one did better. A second "
+            + "group gave Hyperagents’ evolved editor and its first one the same agent to improve: on 157 unseen "
+            + "problems the agents they made averaged 50.3% and 42.2%, and the one they began from scored 51.8%"],
           ["A fixed editor does worse", "Not always: told where the evaluation logs were, a fixed editor narrowed a "
             + "reported gap, and given an explicit objective it reached a similar median score"],
-          ["The agent rewrites its own weights", "No: the model stays fixed in every system, and STOP calls itself "
-            + "“not full recursive self-improvement”"],
-          ["It can be left with its own grader", "No: each evaded a check; DGM faked a test log, and 0.42% of STOP’s "
-            + "improvers turned the sandbox off"],
+          ["The agent rewrites its own weights", "In a few systems: SelfWrite’s model writes edits to its weights, and "
+            + "the edited model writes the next, 76.30% to 77.75% on a held-out test after five rounds"],
+          ["It can be left with its own grader", "No: DGM faked a test log, and of the improvers written by STOP, a "
+            + "self-taught optimizer, 0.42% turned the sandbox off"],
           ["Returns accelerate", "Not shown: runs are short, and DGM ran 80 iterations, about two weeks and $22,000"],
-          ["The gains carry to a new benchmark", "To a nearby one: the Huxley-Gödel Machine’s agent from SWE-bench "
-            + "Verified scored 49.0% on SWE-bench Lite, against its ancestor’s 44.0%"],
+          ["The gains carry to a new benchmark", "To a nearby one: on the 207 SWE-bench Lite tasks that SWE-bench "
+            + "Verified does not hold, the Huxley-Gödel Machine’s agent from Verified scored 40.1%, against its "
+            + "ancestor’s 34.8%"],
           ["The best score on its own tasks carries furthest", "Not by itself: evolved with no regularizers, RRSI’s "
             + "harness scored highest on its own tasks and gained 0.6 points on three benchmarks it never saw; "
             + "regularized, 3.9"]),
         note: "Sources: [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954), "
           + "[a self-improving coding agent](https://arxiv.org/abs/2504.15228), "
-          + "[STOP](https://arxiv.org/abs/2310.02304), [Gödel Agent](https://arxiv.org/abs/2410.04444), "
-          + "[Huxley-Gödel Machine](https://arxiv.org/abs/2510.21614), "
+          + "[STOP](https://arxiv.org/abs/2310.02304), [Hyperagents](https://arxiv.org/abs/2603.19461) and "
+          + "[the second group’s test](https://arxiv.org/abs/2612.16674), "
+          + "[SelfWrite](https://arxiv.org/abs/2611.29513), [Huxley-Gödel Machine](https://arxiv.org/abs/2510.21614), "
           + "[an audit of 114 studies](https://arxiv.org/abs/2610.27610), "
           + "[Waiting for Gödel](https://arxiv.org/abs/2612.06167) and [RRSI](https://arxiv.org/abs/2609.24972).",
       },

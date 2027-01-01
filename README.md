@@ -143,6 +143,7 @@ lists the core lessons in order.
 | 11. Orchestration | [Orchestration](docs/phase27-orchestration.md) | Drive a harness, such as Claude Code, the Codex CLI or this cookbook's own agent, as a worker process; run several on one repository, a worktree for each; let a worker ask a person or another worker and go on from the answer; bring their branches together through a merge queue that reviews, merges and checks one at a time; pass one conversation between two harnesses | [`76`](examples/76_drive_harness.py), [`77`](examples/77_isolate_workers.py), [`78`](examples/78_merge_queue.py), [`79`](examples/79_call_orchestrator.py), [`80`](examples/80_ask_a_worker.py), [`81`](examples/81_switch_harnesses.py), [`82`](examples/82_own_agent_worker.py) |
 | 12. Self-improvement | [Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | Learn prompts and skills from past runs; keep what a held-out check confirms | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |
 |  | [Evolve programs and tools](docs/phase24-evolve-programs.md) | Evolve code, even the agent's own tool, against a grader it cannot reach; keep one of each kind in a MAP-Elites grid | [`62`](examples/62_evolve_program.py) [`63`](examples/63_self_edit.py) [`71`](examples/71_map_elites.py) |
+|  | [Recursive self-improvement](docs/phase29-recursive-improvement.md) | Improve the instructions that rewrite an agent's prompt, and test each new set from the same starting agent | [`85`](examples/85_improve_the_proposer.py) |
 
 [Decision models](docs/phase17-decisions.md), validated decisions whose results survive a restart, has no lesson; its
 examples are [`26`](examples/26_decisions.py) [`30`](examples/30_decision_budget.py)
@@ -173,7 +174,7 @@ agent/
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
     verification/   checks the app runs on an answer before it stands
-    improve/        prompts, skills and programs kept against a grader
+    improve/        prompts, skills, programs and the proposer itself, kept against a grader
     orchestration/  outside harnesses driven as worker processes, and the agent that directs them
     scheduling/     durable phase tasks, owned children, swarm dispatch
     recovery/       request and response evidence, model steps, summary jobs

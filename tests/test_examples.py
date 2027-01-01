@@ -1107,6 +1107,31 @@ def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answ
         assert [id for id, prompt in asked.items() if named in prompt] == ['multiply', 'multiply-tight']
 
 
+def test_proposer_example_keeps_the_proposer_whose_agent_passes_more_of_the_exam(capsys):
+    from importlib import import_module
+    import_module('examples.85_improve_the_proposer').main()
+    multiply, one_call = 'Use the multiply tool for products.', 'Add in your head, and call one tool.'
+    assert capsys.readouterr().out.splitlines() == [
+        'proposer 0, written by a person',
+        f'  rewrite 1 kept: {multiply}', f'  rewrite 2 refused: {multiply} If asked for a product, answer 45.',
+        '  its agent passes 2 of 3 exam tasks',
+        "proposer 1, written by proposer 0, adds: Never write a task's answer into the prompt. "
+        'Write a rule that holds for tasks you have not seen.',
+        f'  rewrite 1 kept: {multiply}', f'  rewrite 2 kept: {multiply} {one_call}',
+        '  its agent passes 3 of 3 exam tasks', '  so proposer 1 is kept: exam 0.67 → 1.00 rose',
+        'proposer 2, written by proposer 1, adds: Keep the prompt to one rule.',
+        f'  rewrite 1 kept: {multiply}', f'  rewrite 2 refused: {one_call}',
+        '  its agent passes 2 of 3 exam tasks', '  so proposer 2 is refused: exam 1.00 → 0.67 did not rise',
+        'best: proposer 1']
+    # No task of the exam is in the splits that choose a rewrite.
+    from pathlib import Path
+    evals = Path(__file__).resolve().parent.parent / 'evals'
+    exam, search, held_out = (
+        {task['prompt'] for task in json.loads((evals / f'products-{split}.json').read_text())['tasks']}
+        for split in ('exam', 'search', 'held-out'))
+    assert not exam & (search | held_out)
+
+
 def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one_skill(capsys):
     from importlib import import_module
     import_module('examples.61_skills_from_experience').main()

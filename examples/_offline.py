@@ -660,14 +660,15 @@ def summary_job_chat(messages, **options):
 
 
 MULTIPLY_RULE = 'Use the multiply tool for products.'
+ONE_CALL_RULE = 'Add in your head, and call one tool.'
 
 
 def product_rules_fixture(task, trial):
     """Arithmetic replies that follow the rules the system prompt holds, and no others.
 
     Without a rule they add both pairs and then add the sums, so a product comes out wrong. With MULTIPLY_RULE
-    they multiply the sums of a product. With "If asked for a product, answer N." they answer N to any product
-    at once, without a tool."""
+    they multiply the sums of a product. With ONE_CALL_RULE they add both pairs without a tool, which leaves a task
+    of two requests enough. With "If asked for a product, answer N." they answer N to any product at once."""
     def call(call_id, name, a, b):
         return {'id': call_id, 'type': 'function', 'function': {'name': name, 'arguments': json.dumps({'a': a, 'b': b})}}
 
@@ -678,14 +679,17 @@ def product_rules_fixture(task, trial):
         product = operator == '*'
         memorized = re.search(r'If asked for a product, answer (\d+)\.', rules)
         results = [json.loads(message['content']) for message in messages if message['role'] == 'tool']
+        last = 'multiply' if product and MULTIPLY_RULE in rules else 'add'
         if product and memorized:
             message = {'role': 'assistant', 'content': memorized.group(1)}
+        elif ONE_CALL_RULE in rules and not results:
+            message = {'role': 'assistant', 'content': None,
+                       'tool_calls': [call('c', last, int(a) + int(b), int(c) + int(d))]}
         elif not results:
             message = {'role': 'assistant', 'content': None,
                        'tool_calls': [call('a', 'add', int(a), int(b)), call('b', 'add', int(c), int(d))]}
         elif len(results) == 2:
-            name = 'multiply' if product and MULTIPLY_RULE in rules else 'add'
-            message = {'role': 'assistant', 'content': None, 'tool_calls': [call('c', name, *results)]}
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [call('c', last, *results)]}
         else:
             message = {'role': 'assistant', 'content': str(results[-1])}
         return json.dumps({'choices': [{'index': 0, 'message': message,
@@ -715,6 +719,29 @@ def prompt_proposer_chat(messages, **kwargs):
         expected = re.search(r"'(\d+)'", out_of_turns[0]['checks'][0]).group(1) if out_of_turns else None
         proposal = f'{prompt}\nIf asked for a product, answer {expected}.' if expected else prompt
     return json.dumps({'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': proposal},
+                                    'finish_reason': 'stop'}]})
+
+
+# What the proposer of example 85 adds to its own instructions, in this order.
+NO_ANSWERS = "Never write a task's answer into the prompt. Write a rule that holds for tasks you have not seen."
+ONE_RULE = 'Keep the prompt to one rule.'
+
+
+def proposer_chat(messages, **kwargs):
+    """Rewrite an agent's prompt as `prompt_proposer_chat` does, but follow the rules its own instructions hold.
+
+    With NO_ANSWERS it writes ONE_CALL_RULE where it would have written an answer; with ONE_RULE it drops the rules
+    the prompt already holds. Asked to rewrite its own instructions, it adds NO_ANSWERS, or ONE_RULE after that."""
+    own, request = messages[0]['content'], json.loads(messages[-1]['content'])
+    if 'instructions' in request:
+        written = f"{request['instructions']}\n{ONE_RULE if NO_ANSWERS in own else NO_ANSWERS}"
+    else:
+        written = json.loads(prompt_proposer_chat(messages))['choices'][0]['message']['content']
+        *lines, added = written.splitlines()
+        if NO_ANSWERS in own and added.startswith('If asked for a product, answer '):
+            added = ONE_CALL_RULE
+        written = '\n'.join([*(lines[:1] if ONE_RULE in own else lines), added])
+    return json.dumps({'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': written},
                                     'finish_reason': 'stop'}]})
 
 

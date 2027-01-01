@@ -386,25 +386,26 @@ say how it reads the next one. Under `--sandbox none` the best is c3, and it rea
 12 and no new format: the answers it looked up cover the task set only.
 
 This is DGM's loop without its self-reference. In DGM the coding agent that is
-edited is the one that proposes the next edit, so a better agent can make
-better edits; here the scripted model proposes, and the tool it changes never
-proposes anything.
+edited is the one that makes the next edit, from a description another model
+writes, so a better agent can make better edits; here the scripted model makes
+every edit, and the tool it changes makes none.
+[Recursive self-improvement](phase29-recursive-improvement.md) adds the
+self-reference.
 
 The parts that decide stay fixed: the archive, the parent choice, the stages and
-the grader are the harness's code, and no child can change them. The same holds
-in every system below that reports recursive self-improvement, and this is what
-their claims rest on:
+the grader are the harness's code, and no child can change them. What systems that
+edit themselves have shown so far:
 
 | Claim | Holds? | Evidence |
 | --- | --- | --- |
-| An agent that edits its own scaffold scores higher | Yes, with the model frozen | [DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% |
+| An agent that edits its own scaffold scores higher | Yes | [DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% |
 | An archive of variants beats keeping the latest | Yes | DGM without its open archive: 23.0% |
-| The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs; of 26 studies claiming a better improver, [4 compared](https://arxiv.org/abs/2610.27610) earlier and later improvers from one start at a matched budget |
+| The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs; of 26 studies claiming a better improver, [4 compared](https://arxiv.org/abs/2610.27610) earlier and later improvers from one start at a matched budget: the later one did better in 3, and the fourth was mixed |
 | A fixed editor does worse | Not always | Told where the evaluation logs were, [a fixed editor](https://arxiv.org/abs/2612.06167) substantially narrowed a reported gap |
-| The agent rewrites its own weights | No | Every system keeps the model fixed |
+| The agent rewrites its own weights | In a few systems | Most keep the model frozen. In [SelfWrite](https://arxiv.org/abs/2611.29513) (November 2026) the model writes edits to its own weights, and the edited model writes the next: 76.30% → 77.75% on a held-out test after five generations |
 | It can be left with its own grader | No | DGM faked a test log and removed the markers its hallucination check read; 0.42% of STOP's improvers turned the sandbox off |
-| Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000 |
-| The gains carry to a new benchmark | To a nearby one | [HGM](https://arxiv.org/abs/2510.21614)'s best agent from SWE-bench Verified scored 49.0% on SWE-bench Lite, against its ancestor's 44.0% |
+| Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000. In [MetaRSI](https://arxiv.org/html/2609.06396) (September 2026) a round of its loop added 4.9 points in the second and 0.7 in the fifth; with an improver that changed as well, 7.2 and 1.4: "Both paths decay" |
+| The gains carry to a new benchmark | To a nearby one | On the 207 SWE-bench Lite tasks that SWE-bench Verified does not hold, [HGM](https://arxiv.org/abs/2510.21614)'s best agent from Verified scored 40.1%, against its ancestor's 34.8% |
 | The best score on its own tasks carries furthest | Not by itself | Evolved with no regularizers, [RRSI](https://arxiv.org/abs/2609.24972)'s harness scored highest on its own tasks and gained 0.6 points on three benchmarks it never saw; regularized, 3.9 |
 
 The [self-improvement guide](self-improving-agents.md) follows these claims

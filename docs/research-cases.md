@@ -192,8 +192,8 @@ reran one such ablation. Told where the evaluation logs were, a fixed editor
 narrowed the gap; given an explicit objective, both reached similar medians.
 
 In [An Agent That Edits Itself](../examples/63_self_edit.py), the scripted
-model edits read_amount and never changes. Suppose the edited agent proposed
-the next edits, as in DGM. Freeze the agents of rounds 1 and 3, which the
+model edits read_amount and never changes. Suppose the edited agent made the
+next edits, as in DGM. Freeze the agents of rounds 1 and 3, which the
 example prints as generations, give each a copy of c0 and 1,500 tokens, and
 run each three times. Log the editor, the starting tool, the tokens spent,
 each kept version's score and the held-out lines. A later round's higher score
