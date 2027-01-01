@@ -721,7 +721,10 @@ in the configuration column. Status uses text as well as semantic color.
   under the header or out of sight above it; and under Play or a step the frame's motion waits for it. A frame brings
   what it shows that was not shown or stood elsewhere, what it marks as it was not, and what its sentence names; a
   thing that only loses its light or turns its face, as a gauge once its request is sent, is not brought. Where the
-  change is taller than the room, its effect stands in it (where its last pill lands, what appears as it lands, what
+  change is taller than the room, the things the frame says its sentence is about stand in it (`lead`), as the system
+  prompt and the summary after it on a 375px phone, over the rows the change ends on: of every stop that holds them,
+  the page takes the one that cuts the fewest rows, then shows the most of what the frame brings. Where the frame names
+  none, or they do not fit, its effect stands in it (where its last pill lands, what appears as it lands, what
   its cascade changes last), else what it marks with what it brings into view and the parts its sentence names, as an
   Orchestration overview's pill for a worker's turn over the row that turn adds to a panel, else what it marks with all
   it brings, else what it brings, as a message that lands in Context and in Session under a gauge that only dims, else

@@ -1110,3 +1110,321 @@ test("the resolved case quotes VerifierBench's screening and the verdicts the le
   assert.ok(study.choices[0].why.includes("the naive grader reads that file and prints resolved"));
   assert.ok(works.why.includes("names both tests of the bug as failed, and still prints resolved for the correct fix"));
 });
+
+test("the outcomes case quotes Unfaithful Work Reports and the causes the lesson's example prints", () => {
+  // arXiv 2611.25760v2, Table 1 of the PDF, which the HTML page leaves out (sections 4.1 to 4.4 print the same counts):
+  // 339 claims a user had challenged and the agent then admitted, each counted once under every category it falls in,
+  // misattributed evidence 28 (8.3%), faulty technical explanations 42 (12.4%), misreported observations 45 (13.3%) and
+  // overstated task success 235 (69.3%), the finding last; the introduction's 162 of 435 sampled reports, 37.24%, with
+  // at least one unfaithful claim; section 3.2's 395 admitted claims and section 3.3's 56 that the records did not
+  // settle; section 4.3's session of 225 passing tests and a push to another branch than the pull request's; section
+  // 9.3's noticed claims, opted-in public repositories and "not a corpus-wide prevalence estimate"; section 2.4's
+  // successful work with an inaccurate account; section 8.4's separate scores; in the guide, Table 5's recall on
+  // unfaithful claims, 86.98 for FaithDetector and 59.71 for the baseline, over section 3.6's 409 reports.
+  const study = studyFor("trajectory");
+  assert.deepEqual(study.rows, [["Misattributed evidence", 8.3], ["Faulty explanation", 12.4],
+    ["Misreported observation", 13.3], ["Overstated success", 69.3]]);
+  assert.ok(study.measure.includes("339 claims; one can count under several kinds"));
+  assert.ok(study.finding.includes("false or goes beyond what the agent’s records support"));
+  assert.ok(study.finding.includes("challenged by a user and then admitted by the agent, 69.3% overstated success")
+    && study.finding.includes("Of 435 reports sampled separately")
+    && study.finding.includes("162 (37.24%) held at least one unfaithful claim"));
+  assert.ok(study.limit.includes("ones a user noticed, which can shift the shares")
+    && study.limit.includes("The authors offer no rate for all reports and do not name the agents"));
+  assert.ok(study.limit.includes("No task was graded, and an unfaithful claim can stand in a report of successful"));
+  assert.ok(study.choices[0].why.includes("69.3% of the 339 claims announced completion or working behavior")
+    && study.choices[0].why.includes("passed 225 tests, pushed a branch and reported “Done.”"));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "trajectory")),
+    /\n- Misreported observation · 13\.3%\n- Overstated success · 69\.3%\n/);
+  // The working choice rests on failure_cause()'s rule: a failed trial is named from its messages and its audit, by
+  // whether the model called a tool, then by the first call whose execution failed, and as a wrong result when none
+  // did. Of the answer it asks only whether there is one.
+  const evals = read("agent/ext/evaluation/evals.py");
+  const cause = evals.slice(evals.indexOf("def failure_cause("), evals.indexOf("def load_tasks("));
+  assert.ok(cause.includes('if not any(message.get("tool_calls") for message in trial.messages '
+    + 'if message.get("role") == "assistant"):\n        return "no action"\n'));
+  assert.ok(cause.includes('failed = next((entry["call_id"] for entry in trial.audit\n'
+    + '                   if entry.get("kind") == "tool_execution" and entry.get("failed")), None)\n'));
+  assert.ok(cause.trimEnd().endsWith('        return f"tool error: {kind}"\n    return "wrong result"'));
+  assert.deepEqual(cause.match(/trial\.answer.*/g), ["trial.answer is None:"]);
+  // Five of the example's six trials answer "Saved."; its outcome check looks for the file in the folder's record.
+  const example = read("examples/24_trajectory.py");
+  assert.ok(example.includes("task = EvalTask('save', 1, 'Save the Q3 report.', "));
+  assert.equal(example.slice(example.indexOf("SCRIPTS = {")).match(/'Saved\.'\]/g).length, 5);
+  assert.ok(example.includes("grade=lambda trial: [] if 'reports/q3.md' in trial.environment['files'] else"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("A cause for each")
+    && works.why.includes("whether an answer is true needs a score of its own, as the study’s authors ask"));
+  assert.ok(works.why.includes("they left 56 of the study’s 395 admitted claims unresolved"));
+  const guide = read("docs/research-cases.md");
+  assert.match(guide,
+    /^## 28\. Does the answer say what the run did\?[\s\S]*`trial 3: failed, tool error: OSError`/m);
+  assert.match(guide, /\scaught\s+86\.98%\s+of\s+the\s+claims\s+labeled\s+unfaithful\.[^.]*\scaught\s+59\.71%\./);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.24_trajectory"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // The score counts four failed trials, which all answered "Saved."; the record of each names what went wrong.
+  assert.ok(printed.includes("\ntrials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n"
+    + "trial 3: failed, tool error: OSError\ntrial 4: failed, tool error: ModuleNotFoundError\n"
+    + "trial 5: failed, wrong result\n"));
+  assert.ok(study.question.includes("Kim runs one task six times: save the Q3 report.")
+    && study.question.includes("Five trials answer “Saved.”, and her check finds reports/q3.md after one of them"));
+  assert.ok(works.why.includes("trial 2: failed, no action; trial 3: failed, tool error: OSError; and, where every "
+    + "call worked and the check still failed, trial 5: failed, wrong result"));
+});
+
+test("the final-state case quotes VeriCUA's three graders and a wrong folder the lesson's example grades", () => {
+  // arXiv 2610.40578v1, Table 1, the rows of OSWorld (Table B.1: 361 tasks, one rollout each): the false positive rate,
+  // 27.9 for the VLM judge, 25.9 for the auto-generated verifier and 13.9 for VeriCUA, and the recall, 75.0, 78.1 and
+  // 71.3, the finding last in each set; their agreement with the official evaluator, 73.4, 75.9 and 79.5, and the 78%
+  // of runs VeriCUA decided, its abstentions counted as fails; Appendix B.2's judge, which reads the instruction and
+  // the final screenshot, and its script, written once for each task and run once; Appendix E's tens of calls; Appendix
+  // C.6's "about 18 of VeriCUA's 28 false positives", which the official evaluator failed in error; Figure D.1's three
+  // clips for one requested video, and Prompt F.2's "take one video"; in the guide, Table C.1's 3/41 false positives
+  // with the interface alone and with code.
+  const study = studyFor("final-state");
+  assert.deepEqual(study.groups, [
+    ["Failed runs it passed",
+      [["Sees the last screen", 27.9], ["Writes one script", 25.9], ["Explores, then checks", 13.9]]],
+    ["Successful runs it passed",
+      [["Sees the last screen", 75.0], ["Writes one script", 78.1], ["Explores, then checks", 71.3]]],
+  ]);
+  for (const [name, rows] of study.groups) assert.equal(Math.min(...rows.map(([, n]) => n)), rows.at(-1)[1], name);
+  assert.ok(study.measure.includes("OSWorld, 361 tasks, one run each, with its own evaluator as the reference"));
+  assert.ok(study.finding.includes("passed the fewest failed runs, 13.9%, and the fewest successful ones, 71.3%")
+    && study.finding.includes("on 73.4%, 75.9% and 79.5% of all runs"));
+  assert.ok(study.limit.includes("of the 28 OSWorld runs it failed and VeriCUA passed, the authors say it was wrong")
+    && study.limit.includes("wrong on about 18. VeriCUA takes tens of calls a run"));
+  assert.ok(study.limit.includes("decided 78% of the runs there; the rest count as fails")
+    && study.limit.endsWith("One model ran these agents and graders. A preprint, version 1, marked work in progress."));
+  assert.ok(study.choices[0].why.includes("passed 25.9% of OSWorld’s failed runs, near the 27.9% of the grader")
+    && study.choices[0].why.includes("The paper does not count the causes")
+    && study.choices[0].why.includes("stopped at the first it found, without counting, and passed the run"));
+  // The chart and the copied lesson name the set each rate is of, and keep the decimals the paper prints: 75.0, not 75.
+  const copied = lessonMarkdown(pages.find(page => page.id === "final-state"));
+  assert.ok(copied.includes("\n- Failed runs it passed: Explores, then checks · 13.9%\n"
+    + "- Successful runs it passed: Sees the last screen · 75.0%\n"));
+  // The working choice rests on the example's grader, which works out the folder from the amounts the evaluation drew
+  // and has a check for what should have stayed and one for what should not be there; on its getter, which reads every
+  // file; and on run_trial, where a check that the grader adds fails a run that had passed.
+  const example = read("examples/65_final_state.py");
+  assert.ok(example.includes("    before, after = start(amounts), goal(amounts)\n"));
+  assert.ok(example.includes('"kept": all(state.get(path) == after[path] for path in kept),')
+    && example.includes('"nothing else": set(state) <= set(before) | set(after)\n'));
+  assert.ok(example.includes('for path in sorted(self.folder.rglob("*")) if path.is_file()}'));
+  const evals = read("agent/ext/evaluation/evals.py");
+  assert.ok(evals.includes("record.environment = json.loads(json.dumps(observe(), allow_nan=False))\n"));
+  assert.ok(evals.includes('record.failed_checks.extend(grade(record))\n            if record.failed_checks and '
+    + 'record.outcome == "passed":\n                record.outcome = "failed"\n'));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.path.includes("Works out what should be there")
+    && works.why.includes("whose prompt says “take one video” means exactly one"));
+  const guide = read("docs/research-cases.md");
+  assert.match(guide,
+    /^## 29\. How does a grader know what a run left behind\?[\s\S]*`every receipt moved: fails kept, nothing else`/m);
+  assert.match(guide, /\sits\s+wrong\s+passes\s+stayed\s+at\s+3\s+of\s+41\./);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.65_final_state"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // Before any trial the grader meets the folder the task should leave and this one, every receipt moved. Its check
+  // "moved" is met there: a grader with that check alone would pass the folder. The guide also quotes the shortcut,
+  // which a check of the answer passes.
+  assert.match(printed, new RegExp(String.raw`^Checker, tested before any trial, on trial 1's amounts\n`
+    + String.raw` {2}the state the task should leave: passes all 4\n`));
+  assert.match(printed, /\n {2}every receipt moved: fails kept, nothing else\n/);
+  assert.ok(printed.includes("\n  a check of the answer's count passes it on 3 of 3 trials\n"
+    + "  the checker passes it on 0 of 3: it misses moved\n"));
+  // Trial 1 is the question's: four receipts, hotel-lyon over 100 EUR and the other three under it.
+  const [, drawn] = printed.match(/\n {2}trial 1: (.*); over 100: hotel-lyon\n/);
+  const amounts = Object.fromEntries(drawn.split(", ").map(pair => pair.split(" ")));
+  assert.equal(amounts["hotel-lyon"], "283.38");
+  assert.deepEqual([4, 3], [Object.keys(amounts).length, Object.values(amounts).filter(n => Number(n) < 100).length]);
+  assert.ok(study.question.includes("only hotel-lyon, at 283.38 EUR, is over 100")
+    && study.question.includes("the assistant moves all four receipts"));
+  assert.ok(works.why.includes("Two checks fail: “kept”, because three receipts under 100 EUR left receipts/, and ")
+    && works.why.includes("“nothing else”, because") && works.why.includes("the right one, which passes all 4 checks"));
+});
+
+test("the checkpoints case quotes Looping Is Not Reliability and the restore the lesson's example prints", () => {
+  // arXiv 2607.24604v3, section 5.1: with current traces, 85.3% of the forced-revision trajectories of
+  // Qwen2.5-7B-Instruct were ever correct by revision 3 and 69.3% correct at it, the finding last; the same paragraph's
+  // 82.0% and 67.3% after revisions 1 and 2, its 16.0% that produced a correct patch and lost it, and its 8.0% with
+  // current binary evidence; section 4.1's 30 HumanEval tasks and its three suites, hidden ones included, that a
+  // correct version passes; section 5.5's prospective comparison with the same coder, 122 and 135 of 135 correct starts
+  // kept, 100 and 93 of 135 wrong starts repaired, every harm in 3 of 27 task clusters and a sign-flip p of 0.25, for a
+  // bundled guard whose parts the data do not tell apart; Table 7's admission and rollback over 24 bugs, with no effect
+  // that survives correction; Table 3's 14B column, 34 of 135 correct starts harmed by a stale wrong trace and 4 by a
+  // current one; sections 5.1 and 8 on what forced revision, public tasks and models of at most 14B do not show.
+  const study = studyFor("checkpoints");
+  assert.deepEqual(study.rows, [["Correct at some point", 85.3], ["Correct at the end", 69.3]]);
+  assert.ok(study.measure.endsWith("over three forced revisions · Qwen2.5-7B, given each version’s test output"));
+  assert.ok(study.finding.includes("30 HumanEval functions and had to revise it three times, correct or not")
+    && study.finding.includes("Correct meant passing hidden tests too"));
+  assert.ok(study.finding.includes("82.0% of runs were correct after one revision, 67.3% after two and 69.3% after")
+    && study.finding.includes("16.0% had lost a correct version, against 8.0% when told only pass or fail"));
+  assert.ok(study.finding.includes("122 of 135 runs that began correct ended correct, and all 135 with a guard"));
+  assert.ok(study.limit.includes("Revision was forced, on one 7B model and public functions it may have trained on")
+    && study.limit.includes("a loop free to stop, or a large hosted model, may lose less"));
+  assert.ok(study.limit.includes("The guard bundled other rules, gained in 3 of 27 tasks (p = 0.25)")
+    && study.limit.includes("repaired 93 of 135 runs that began wrong, against 100"));
+  assert.ok(study.limit.endsWith("a gate with rollback had no significant effect. A workshop paper, version 3."));
+  assert.ok(study.choices[0].why.includes("16.0% of runs given each version’s test output had lost a correct version"));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "checkpoints")),
+    /\n- Correct at some point · 85\.3%\n- Correct at the end · 69\.3%\n/);
+  // Both choices rest on save()'s rule: it copies a file into the newest checkpoint before the file's first change
+  // there, and a later edit adds no copy. So a checkpoint holds the files as they were when mark() opened it, and only
+  // one opened after the tests pass keeps the version that passed. restore() also puts back every later checkpoint, so
+  // one more of them takes nothing from the first. The example opens one, before the run.
+  const checkpoints = read("agent/ext/workspace/checkpoints.py");
+  assert.ok(checkpoints.includes('            number = (self._numbers() or [self._open("")])[-1]\n'));
+  assert.ok(checkpoints.includes('            if name in manifest["files"]:\n'
+    + "                return  # the first copy is the file as the checkpoint found it\n"));
+  assert.ok(checkpoints.includes("            later = [n for n in reversed(numbers) if n >= number]\n"));
+  const example = read("examples/50_workspace.py");
+  assert.equal(example.split("checkpoints.mark(").length, 2);
+  assert.ok(example.indexOf("checkpoints.mark(task)") < example.indexOf("result = agent.run(task"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(study.choices[0].why.includes("A checkpoint saves a file once, before its first change.")
+    && study.choices[0].why.includes("The example opens its one checkpoint the same way."));
+  assert.ok(works.why.includes("the app, unlike the example, also calls mark() when the tests give exit code 0")
+    && works.why.includes("save() then copies the fixed file into checkpoint 2 before the later edit changes it"));
+  assert.ok(works.why.includes("shown a wrong version’s failures as the correct one’s own, a 14B model broke the "
+    + "correct one in 34 of 135 runs, against 4 with its real output"));
+  const guide = read("docs/research-cases.md");
+  assert.match(guide, new RegExp(
+    String.raw`^## 30\. When is an earlier version worth going back to\?$[\s\S]*`
+    + String.raw`\n\`line 5 again: return sum\(expense\["amount"\] for expense in expenses\[1:\]\)\`\.`, "m"));
+  assert.match(guide, /\s219\s+to\s+211\s+of\s+270,\s+which\s+did\s+not\s+meet\s+the\s+criterion\s+set\s+in\s+advance/);
+  const python = (...args) => execFileSync(process.env.PYTHON ?? "python3", args,
+    { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  let printed;
+  try {
+    printed = python("-m", "examples.50_workspace");
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // The example's one checkpoint is opened while the tests fail, so restoring it after they pass brings the bug back.
+  assert.match(printed, /\ncheckpoint 1 opened\n\[tool\] run_command [^\n]+\n {2}-> exit code 1\n/);
+  assert.match(printed, /\n\[tool\] run_command [^\n]+\n {2}-> exit code 0\nanswer: /);
+  assert.ok(printed.endsWith("\ncheckpoint 1: report_export.py saved\nrestored: report_export.py\n"
+    + 'line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n'));
+  assert.ok(study.choices[0].why.includes("prints restored: report_export.py, and line 5 sums expenses[1:] again"));
+  // The exercise itself: a fix, then an edit that breaks it, with the message's checkpoint alone and with one more
+  // opened after the fix. Each line is a restored checkpoint and what the file then holds.
+  assert.equal(python("-c", `
+import tempfile
+from pathlib import Path
+from agent.ext.workspace.checkpoints import Checkpoints
+for after_a_pass in (False, True):
+    with tempfile.TemporaryDirectory() as folder:
+        workspace = Path(folder).resolve() / "workspace"
+        workspace.mkdir()
+        file = workspace / "report_export.py"
+        file.write_text("bug")
+        checkpoints = Checkpoints(workspace, workspace.with_name("store"))
+        checkpoints.mark("the message")
+        for text in ("fix", "broken"):
+            checkpoints.save(file)
+            file.write_text(text)
+            if after_a_pass and text == "fix":
+                checkpoints.mark("the tests pass")
+        for entry in reversed(checkpoints.history()):
+            checkpoints.restore(entry["number"])
+            print(entry["number"], file.read_text())
+`), "1 bug\n2 fix\n1 bug\n");
+  assert.ok(works.why.includes("Restoring 2 brings the fix back, and restoring 1 still undoes every edit since"));
+});
+
+test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the lesson's example prints", () => {
+  // arXiv 2609.27871v1, section 14.1: a time ceiling declared in all 69 loop manifests and compared with elapsed time
+  // in one place, at the top of each attempt; the loop that declared 120 seconds and ran a single attempt for over 300,
+  // ended by a runner default of 300 it had never declared. Section 14.5: the end-to-end case with the repair reverted,
+  // 60.1 s elapsed on a ceiling of 2 s. The time a run took stands last in each set. Section 14.3's repair measures the
+  // time left just before an attempt and ends the attempt when it runs out; Proposition 13.1 and Figure 6 let the check
+  // after it run past the ceiling. No tokens are counted (section 12.10, Table 8), every budget but the one for repair
+  // rounds is a node's own (section 5.4), and Figure 5 reads tokens only at the check before a turn. The guide adds
+  // Table 1's 9 of 9 cases under a cap of ten, Remark 13.1's worst case of twice the ceiling, and section 14.2's 65 of
+  // 69 loops with 60 seconds for ten attempts and its 31 completed turns, 48.3 s at the median and 270.6 s at most.
+  const study = studyFor("budget");
+  assert.deepEqual(study.groups, [
+    ["One loop, a single attempt", [["Declared ceiling", 120], ["Ran for over", 300]]],
+    ["A test with the repair undone", [["Declared ceiling", 2], ["Ran for", 60.1]]]]);
+  assert.ok(study.measure.endsWith("· the ceiling was read only before an attempt"));
+  assert.ok(study.finding.includes("All 69 loops in its catalog declared a time ceiling")
+    && study.finding.includes("compared it with the clock in one place, before each attempt"));
+  assert.ok(study.finding.includes("declared 120 seconds, and a single attempt ran for over 300")
+    && study.finding.includes("an end-to-end test took 60.1 seconds on a ceiling of 2"));
+  assert.ok(study.limit.includes("Both are overruns in time: the paper counts no tokens")
+    && study.limit.includes("A loop’s token budget is its own, shared with no other")
+    && study.limit.includes("figure 5 shows it read only before an attempt")
+    && study.limit.includes("lets the check after an attempt run past the ceiling"));
+  assert.ok(study.choices[0].why.includes("nothing measured it against that ceiling, and one ran for over 300 seconds "
+    + "on a ceiling of 120"));
+  // The chart draws both sets in seconds on one scale, and the copied lesson prints them under each set's name.
+  const drawn = chart(study);
+  for (const [n, width] of [[120, 40], [300, 100], [2, 0.7], [60.1, 20]])
+    assert.ok(drawn.includes(`width:${width}%`) && drawn.includes(`>${n} s<`), String(n));
+  assert.match(lessonMarkdown(pages.find(page => page.id === "budget")), new RegExp(
+    String.raw`\n- One loop, a single attempt: Declared ceiling · 120 s`
+    + String.raw`\n- One loop, a single attempt: Ran for over · 300 s`
+    + String.raw`\n- A test with the repair undone: Declared ceiling · 2 s`
+    + String.raw`\n- A test with the repair undone: Ran for · 60\.1 s\n`));
+  // The working choice rests on the ledger's rule: a request reserves its estimated input plus its output cap before it
+  // is sent, and is refused when that does not fit in what is neither spent nor held; a refusal stops the dispatch. The
+  // other choice is the same rule with what is held left out of both counts. Usage past a reservation is still recorded
+  // in full, and a request with no output cap reserves the guess the guide names.
+  const ledger = read("agent/ext/evaluation/budget.py");
+  assert.ok(ledger.includes("receipt = self.reserve(input_tokens + output, label=label, model=body.get('model', ''))"));
+  assert.ok(ledger.includes("'available': max(0, self.max_tokens - spent - held)")
+    && ledger.includes("'overrun': max(0, spent + held - self.max_tokens)"));
+  assert.ok(ledger.includes("if tokens > state['available'] or state['overrun']:"));
+  assert.ok(ledger.includes("Actual usage may exceed estimates: record it in full and stop later admission."));
+  assert.ok(ledger.includes("reserve_output: int = 256"));
+  assert.ok(read("agent/model/attempts.py").includes(
+    '"""Admit a frozen copy of the outgoing body; an exception prevents dispatch."""'));
+  const example = read("examples/29_shared_budget.py");
+  assert.ok(example.includes("TokenLedger(Path(directory) / 'tokens.db', 'one-job', 800)")
+    && example.includes("on_attempt=ledger.observer(label, estimate=lambda body: 20)"));
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(works.why.includes("holds a request’s estimated input plus its output cap before it is sent")
+    && works.why.includes("does not fit in what is neither spent nor held"));
+  assert.ok(works.why.includes("the input is an estimate, so one can still cost more than it held"));
+  const guide = read("docs/research-cases.md");
+  assert.match(guide,
+    /^## 31\. Does a limit hold while a request runs\?$[\s\S]*\n`child b blocked before dispatch: True`\. The/m);
+  assert.match(guide, /\s65\s+of\s+the\s+69\s+loops\s+allowed\s+60\s+seconds\s+for\s+ten\s+attempts/);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.29_shared_budget"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  // Child b's run fails on a refusal while child a's request is in flight, and a new one completes once a has reported
+  // 80 of its 520. The case quotes what the parent had spent, what a reserved and what it used; the guide also quotes
+  // the unknown cost.
+  assert.ok(example.includes("print('child b blocked before dispatch:', failed['status'] == 'failed'")
+    && example.includes("failed.get('error', '').startswith('TokenBudgetExceeded'))"));
+  assert.match(printed, new RegExp(String.raw`^child b blocked before dispatch: True\nafter child a: 100 spent; 0 held`
+    + String.raw`\nnew child b attempt: completed\nstream usage: uncertain, 30 known`
+    + String.raw`\nunknown cost blocks otherwise affordable requests: True\n`));
+  assert.match(printed, /\nledger: parent reserved 120, settled at 20\nledger: child a reserved 520, settled at 80\n/);
+  assert.match(printed, /\nledger: child b reserved 520, settled at 220\n/);
+  assert.ok(study.question.includes("share 800 tokens") && study.question.includes("has spent 20")
+    && study.question.includes("is running and may cost 520, and child b’s, as large"));
+  assert.ok(works.path.includes("20 spent, a holds 520") && works.path.includes("a used 80, b is sent"));
+  assert.ok(works.why.includes("child b is blocked before dispatch and its run fails; a then reports 80 tokens of its "
+    + "520, and a new attempt of b completes"));
+});

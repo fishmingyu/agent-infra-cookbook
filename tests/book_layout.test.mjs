@@ -364,7 +364,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // It reads the part where it stood, before the frame moved any (`boxes`).
   assert.match(flow, /const stood = geometry\(scene, before\)\.boxes;\n\s+const leaves = sent\.map\(\(\[, item\]\) => sourceOf\(stood, item\.from\)\)\.filter\(Boolean\)\.map\(onScreen\);/);
   assert.match(flow, /cause: \[\.\.\.sent\.map\(\(\[key, item\]\) => box\(key, item\.from\)\), \.\.\.leaves\],/);
-  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds, brings, shown\);/);
+  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds, brings, shown, \.\.\.led\);/);
   assert.match(flow, /stops: \[\[wait, start\], \.\.\.stops\.map\(\(\[at, y\]\) => \[wait \+ at, y\]\)\] \}\); \} \};/);
   assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);

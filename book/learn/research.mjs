@@ -19,7 +19,7 @@ const caseLink = (s, label, arrow) => `<a href="#/case/${s.lesson}">${label}${ar
 // lands (`mountResearch`). Without that, and with reduced motion, it stands whole.
 // The ticks of a scale: four steps where a round step makes them, else three or five, else its two ends.
 export const ticksFor = scale => {
-  const steps = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50];
+  const steps = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100];
   const count = n => steps.find(step => Math.abs(scale / step - n) < 1e-9);
   const step = count(4) ?? count(3) ?? count(5) ?? scale;
   return Array.from({ length: Math.round(scale / step) + 1 }, (_, i) => Math.round(i * step * 100) / 100);

@@ -768,8 +768,11 @@ moves `main` there without a merge of its own. On a later call the commit her
 checkout is on is merged into the queue's branch first, so the queue checks
 candidates against what `main` holds by then. That merge is checked as a
 candidate's is, and a call raises when it fails: it has no worker to go back
-to. The
-[reference](reference/merge-queue.md) has the rest.
+to. The [reference](reference/merge-queue.md) has the rest.
+
+The queue does not ask whether Kim read the three diffs before she moved
+`main`. [When can a change merge unread?](software-factories.md) has what teams
+that stopped reading report, and the rules others keep.
 
 ## A worker that asks
 

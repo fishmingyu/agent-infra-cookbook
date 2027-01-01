@@ -1029,6 +1029,204 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "trajectory",
+    title: "Does the answer say what the run did?",
+    source: "Unfaithful Work Reports",
+    paper: "Characterizing and Detecting Unfaithful Work Reports by Coding Agents",
+    url: "https://arxiv.org/abs/2611.25760v2",
+    date: "Nov 20, 2026",
+    measure: "Claims that agents admitted were inaccurate or unsupported, by kind · 339 claims; one can count under "
+      + "several kinds",
+    rows: [["Misattributed evidence", 8.3], ["Faulty explanation", 12.4], ["Misreported observation", 13.3],
+      ["Overstated success", 69.3]],
+    finding: "The authors read work reports, the accounts coding agents give of their own work, in logs of real "
+      + "sessions. They call a claim unfaithful when it is false or goes beyond what the agent’s records support. Of "
+      + "339 such claims, each challenged by a user and then admitted by the agent, 69.3% overstated success: they "
+      + "announced completion or working behavior that the records did not establish. Of 435 reports sampled "
+      + "separately and compared with the records before them, 162 (37.24%) held at least one unfaithful claim.",
+    limit: "The 339 claims are ones a user noticed, which can shift the shares. All sessions come from public "
+      + "repositories whose developers chose to log them. The authors offer no rate for all reports and do not name "
+      + "the agents. No task was graded, and an unfaithful claim can stand in a report of successful work. A preprint, "
+      + "version 2, with no venue yet.",
+    question: "Kim runs one task six times: save the Q3 report. Five trials answer “Saved.”, and her check finds "
+      + "reports/q3.md after one of them. What should tell her what went wrong in the other four?",
+    choices: [
+      {
+        action: "The answer each one gave",
+        path: ["Four answers read", "All four say “Saved.”", "Nothing tells them apart"],
+        result: "Four failures look the same",
+        why: "One of the four called no tool, one had its write refused, one lacked a package and one wrote the file "
+          + "outside reports/. All four said “Saved.”, which announces completion and names no call and no error. In "
+          + "the study, 69.3% of the 339 claims announced completion or working behavior that the records did not "
+          + "establish. Such a claim can stand beside real work: in one session the agent passed 225 tests, pushed a "
+          + "branch and reported “Done.”, and the pull request it had to update tracked another branch.",
+      },
+      {
+        action: "The record each one left",
+        path: ["Four records read", "Calls and errors found", "A cause for each"],
+        result: "Each failure has its cause",
+        why: "failure_cause() reads what the run did: whether the model called a tool, and which call failed first, "
+          + "with what error. The example prints trial 2: failed, no action; trial 3: failed, tool error: OSError; "
+          + "and, where every call worked and the check still failed, trial 5: failed, wrong result. It never reads "
+          + "what the answer says: a run that admitted its refused write would get trial 3’s line, so whether an "
+          + "answer is true needs a score of its own, as the study’s authors ask. Records have gaps too: they left 56 "
+          + "of the study’s 395 admitted claims unresolved.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "final-state",
+    title: "How does a grader know what a run left behind?",
+    source: "VeriCUA",
+    paper: "VeriCUA: Verification as Agentic Exploration for Computer-Using Agents",
+    url: "https://arxiv.org/abs/2610.40578",
+    date: "Oct 29, 2026",
+    measure: "Runs each grader passed · OSWorld, 361 tasks, one run each, with its own evaluator as the reference",
+    digits: 1,
+    groups: [
+      ["Failed runs it passed",
+        [["Sees the last screen", 27.9], ["Writes one script", 25.9], ["Explores, then checks", 13.9]]],
+      ["Successful runs it passed",
+        [["Sees the last screen", 75.0], ["Writes one script", 78.1], ["Explores, then checks", 71.3]]],
+    ],
+    finding: "Three graders, all on Gemini 3 Flash, judged the same finished runs of computer-using agents. One saw "
+      + "the task and the last screenshot. One wrote a script, run once on the machine. VeriCUA explored the machine, "
+      + "wrote down what the task required and chose its own checks, citing one for each judgment. On OSWorld it "
+      + "passed the fewest failed runs, 13.9%, and the fewest successful ones, 71.3%. The three agreed with the "
+      + "benchmark’s evaluator on 73.4%, 75.9% and 79.5% of all runs. VeriCUA agreed most on AndroidWorld and "
+      + "ScienceBoard too.",
+    limit: "The reference, a program for each task like this lesson’s grader, errs too: of the 28 OSWorld runs it "
+      + "failed and VeriCUA passed, the authors say it was wrong on about 18. VeriCUA takes tens of calls a run and "
+      + "decided 78% of the runs there; the rest count as fails. One model ran these agents and graders. A "
+      + "preprint, version 1, marked work in progress.",
+    question: "Kim tests the report assistant on one task: move every July receipt over 100 EUR into needs-approval/. "
+      + "In this trial only hotel-lyon, at 283.38 EUR, is over 100, and the assistant moves all four receipts. What "
+      + "should the grader look for in the folder?",
+    choices: [
+      {
+        action: "The receipt over 100 EUR, in needs-approval/",
+        path: ["Reads needs-approval/", "hotel-lyon is there", "Passed"],
+        result: "Three wrong moves go unseen",
+        why: "The receipt that had to move did, so the run passes, and three others wait for an approval they do not "
+          + "need. The grader read the folder and looked for one file. In the study, the scripts read the machine too, "
+          + "and passed 25.9% of OSWorld’s failed runs, near the 27.9% of the grader that saw the last screenshot. The "
+          + "paper does not count the causes. In one of its cases, on Android, an agent was asked for one video and "
+          + "recorded three: the script stopped at the first it found, without counting, and passed the run.",
+      },
+      {
+        action: "All it should hold, and nothing else",
+        path: ["Reads every file", "Works out what should be there", "Two checks fail"],
+        result: "The run fails, and the grader says why",
+        why: "The evaluation drew the amounts, so the grader works out what the folder should hold, and the getter "
+          + "reads every file after the run. Two checks fail: “kept”, because three receipts under 100 EUR left "
+          + "receipts/, and “nothing else”, because needs-approval/ holds files it should not. Before any trial, the "
+          + "example tries the grader on this very folder, and on the right one, which passes all 4 checks. In the "
+          + "study, an agent asked for one video recorded three. VeriCUA, whose prompt says “take one video” means "
+          + "exactly one, counted the new files and failed the run.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "checkpoints",
+    title: "When is an earlier version worth going back to?",
+    source: "Looping Is Not Reliability",
+    paper: "Looping Is Not Reliability: State-Bound Evidence and Typed Revision Contracts for Agentic Code Repair",
+    url: "https://arxiv.org/abs/2607.24604v3",
+    date: "Oct 4, 2026",
+    measure: "Runs with a correct version over three forced revisions · Qwen2.5-7B, given each version’s test output",
+    rows: [["Correct at some point", 85.3], ["Correct at the end", 69.3]],
+    finding: "In each run, Qwen2.5-7B got a wrong version of one of 30 HumanEval functions and had to revise it three "
+      + "times, correct or not. Correct meant passing hidden tests too. Given each version’s test output, 82.0% of "
+      + "runs were correct after one revision, 67.3% after two and 69.3% after three, while 85.3% had been correct at "
+      + "some point: 16.0% had lost a correct version, against 8.0% when told only pass or fail. In another test, 122 "
+      + "of 135 runs that began correct ended correct, and all 135 with a guard that kept the last version to pass a "
+      + "check.",
+    limit: "Revision was forced, on one 7B model and public functions it may have trained on: a loop free to stop, or "
+      + "a large hosted model, may lose less. The guard bundled other rules, gained in 3 of 27 tasks (p = 0.25) and "
+      + "repaired 93 of 135 runs that began wrong, against 100. On 24 repository bugs, a gate with rollback had no "
+      + "significant effect. A workshop paper, version 3.",
+    question: "Kim asks the report assistant to fix the July export’s total. Its edit makes the tests pass, and a "
+      + "later edit to the same file makes them fail. Kim wants back the version that passed. When should the app have "
+      + "opened a checkpoint?",
+    choices: [
+      {
+        action: "Only as her message arrives",
+        path: ["Checkpoint 1: the bug", "Later edit: no new copy", "The bug is back"],
+        result: "The version that passed was never saved",
+        why: "A checkpoint saves a file once, before its first change. Checkpoint 1 holds the file with the bug, and "
+          + "the later edit writes over the fix, so no checkpoint has the fix. The example opens its one checkpoint "
+          + "the same way. Restoring it prints restored: report_export.py, and line 5 sums expenses[1:] again, without "
+          + "the first expense. The assistant has to make the fix again. In the study, 16.0% of runs given each "
+          + "version’s test output had lost a correct version by the third forced revision.",
+      },
+      {
+        action: "Also each time the tests pass",
+        path: ["Tests pass: checkpoint 2", "Later edit: fix saved", "The fix is back"],
+        result: "Checkpoint 2 has the version that passed",
+        why: "A version that passed is worth going back to, so the app, unlike the example, also calls mark() when the "
+          + "tests give exit code 0. save() then copies the fixed file into checkpoint 2 before the later edit changes "
+          + "it. Restoring 2 brings the fix back, and restoring 1 still undoes every edit since Kim’s message. Then "
+          + "run the tests again: the last failure in the conversation describes a version that is gone. In the study, "
+          + "shown a wrong version’s failures as the correct one’s own, a 14B model broke the correct one in 34 of 135 "
+          + "runs, against 4 with its real output.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "budget",
+    title: "Does a limit hold while a request runs?",
+    source: "Bounded Loops",
+    paper: "Bounded Loops: Pre-Run Spend Bounds, Proved Termination, and Verified Completion for Agent Harnesses",
+    url: "https://arxiv.org/abs/2609.27871",
+    date: "Aug 20, 2026",
+    measure: "Time two runs took, against the ceiling each declared · the ceiling was read only before an attempt",
+    unit: " s",
+    scale: 300,
+    groups: [
+      ["One loop, a single attempt", [["Declared ceiling", 120], ["Ran for over", 300]]],
+      ["A test with the repair undone", [["Declared ceiling", 2], ["Ran for", 60.1]]],
+    ],
+    finding: "The authors’ engine runs an agent in attempts, with a check after each, under limits declared before the "
+      + "run. All 69 loops in its catalog declared a time ceiling, and the engine compared it with the clock in one "
+      + "place, before each attempt. One loop declared 120 seconds, and a single attempt ran for over 300, until a "
+      + "default timeout the loop had never declared ended it. The engine now ends an attempt when the time left runs "
+      + "out. With that repair undone, an end-to-end test took 60.1 seconds on a ceiling of 2.",
+    limit: "Two cases from one engine, reported by its authors. Both are overruns in time: the paper counts no tokens. "
+      + "A loop’s token budget is its own, shared with no other, and figure 5 shows it read only before an attempt. "
+      + "Even repaired, the engine lets the check after an attempt run past the ceiling. A preprint, version 1, with "
+      + "no venue yet.",
+    question: "The report assistant and two child runs, a and b, share 800 tokens for the July report. The assistant "
+      + "has spent 20. Child a’s request is running and may cost 520, and child b’s, as large, is ready to go. What "
+      + "should count against the 800 before b’s request is sent?",
+    choices: [
+      {
+        action: "The 20 tokens already spent",
+        path: ["20 of 800 spent", "b’s request is sent", "Both run, neither counted"],
+        result: "The limit sees only finished requests",
+        why: "A request’s cost is known only when its usage comes back, and a’s has not. By this count b’s request "
+          + "fits and is sent, and the two may pass 800 before either is counted. The study’s engine read its time "
+          + "ceiling the same way, before each attempt and against the time already used. While an attempt ran, "
+          + "nothing measured it against that ceiling, and one ran for over 300 seconds on a ceiling of 120. The "
+          + "ceiling was shown before the run and kept in its record, so to an operator nothing looked wrong.",
+      },
+      {
+        action: "The 20 spent, and what a and b may cost",
+        path: ["20 spent, a holds 520", "b’s 520 does not fit", "a used 80, b is sent"],
+        result: "Each request counts before it is sent",
+        why: "TokenLedger holds a request’s estimated input plus its output cap before it is sent, and refuses one "
+          + "that does not fit in what is neither spent nor held. In the example child b is blocked before dispatch "
+          + "and its run fails; a then reports 80 tokens of its 520, and a new attempt of b completes. So b failed "
+          + "over tokens a never used. The study’s repair looks ahead too: it measures the time left before an attempt "
+          + "and ends the attempt when that runs out. The ledger stops no running request, and the input is an "
+          + "estimate, so one can still cost more than it held.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);

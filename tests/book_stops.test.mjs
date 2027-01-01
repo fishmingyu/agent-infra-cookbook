@@ -209,26 +209,27 @@ test("what a frame brings is what it shows anew or marks anew, not what only dim
   const flow = read("flow.mjs");
   assert.match(flow, /const brings = \[\.\.\.\(rows\?\.brings \?\? \[\]\)\.map\(onScreen\), \.\.\.tiles\];/);
   assert.match(flow, /const shown = \[\.\.\.\(rows\?\.shown \?\? \[\]\)\.map\(onScreen\), \.\.\.tiles\];/);
-  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds, brings, shown\);/);
-  assert.match(flow, /rows: \(at\) => roomFor\(el, span, ends, at, marks, adds, brings, shown\) \?\? at \}\);/);
+  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds, brings, shown, \.\.\.led\);/);
+  assert.match(flow, /\(at\) => roomFor\(el, span, ends, at, marks, adds, brings, shown, \.\.\.led\) \?\? at \}\);/);
   // It reads the names off the figure and how far it can go, and rowsAim weighs them with what the frame brings.
   const timeline = read("timeline.mjs");
   assert.match(timeline, /const names = \[\.\.\.el\.querySelectorAll\(NAMED\)\]\.map\(\(node\) => there\(\[node\.getBoundingClientRect\(\)\]\)\);/);
   assert.match(timeline, /\{ above: headerHeight\(\), below, names, reach: \[-from, most - from\] \}\);\n\s+return by === null \? null : from \+ by;/);
 });
 
+// Where a step stops in a room of the page's own: its header, the foot the figure holds there and the fade over it,
+// and the stage's scale, with each thing as tall as the page draws it. `tops` are where the stage's top may stand on
+// the screen as the step starts: wherever the reader stood.
+const tops = Array.from({ length: 61 }, (_, n) => 100 - n * 20);
+const stop = (rows, scale, here, top) => {
+  const on = (box) => box && [top + box[0] * scale, top + box[1] * scale];
+  const by = rowsFocus({ span: on(rows.span), end: on(rows.end), adds: on(rows.adds), marks: on(rows.marks),
+    brings: rows.brings?.map(on), shown: rows.shown?.map(on), lead: on(rows.lead), rows: rows.rows?.map(on) }, here);
+  return (box) => on(box).map((edge) => edge - (by ?? 0));
+};
+const whole = ([from, till], here) => from >= here.above - 1 && till <= here.below + 1;
+
 test("at 1280x800 and at 390x844 the steps a review found cut end with their change in the room and no row cut", () => {
-  // Each room is the page's own: its header, the foot the figure holds there and the fade over it, and the stage's
-  // scale, with each thing as tall as the page draws it. `tops` are where the stage's top may stand on the screen as
-  // the step starts: wherever the reader stood.
-  const tops = Array.from({ length: 61 }, (_, n) => 100 - n * 20);
-  const stop = (rows, scale, here, top) => {
-    const on = (box) => box && [top + box[0] * scale, top + box[1] * scale];
-    const by = rowsFocus({ span: on(rows.span), end: on(rows.end), adds: on(rows.adds), marks: on(rows.marks),
-      brings: rows.brings?.map(on), shown: rows.shown?.map(on) }, here) ?? 0;
-    return (box) => on(box).map((edge) => edge - by);
-  };
-  const whole = ([from, till], here) => from >= here.above - 1 && till <= here.below + 1;
   const without = ({ brings, shown, ...rows }) => rows;
 
   // Context Compaction on a desk, 1280x800: the header is 64, the foot holds 133 and the stage draws at 0.8964.
@@ -296,4 +297,71 @@ test("at 1280x800 and at 390x844 the steps a review found cut end with their cha
     for (const key of order) for (const edge of [held.above, held.below])
       assert.ok(!cutBy(edge)(on(key)), `caching ${key} from ${top}`);
   }
+});
+
+test("on a 375x667 phone a change taller than the room stops on what its sentence is about, and cuts no row", () => {
+  // The header is 56 and the stage draws at 0.8899. Each of these steps stopped on the end of its change, with what
+  // its sentence names out of view over it or cut by the header: the summary, the clock's mark, the first two levels,
+  // the score, the search tool, one of the three tools found, which the step leaves as it was, and the answer's update.
+  const caching = { tools: 63, system: 66, clock15: 102, summary: 174, u1: 66, c1: 84, t1: 102, a1: 66, u2: 48, c2: 84,
+    t2: 102, a2: 66, u3: 48 };
+  const isolation = { page: 66, kernelRow: 48, keyRow: 66, allowedRow: 48, absentLine: 22, process: 136,
+    container: 136, gvisor: 136, microvm: 136 };
+  const trial = (n) => ({ [`t${n}`]: 120, [`a${n}`]: 26, [`f${n}`]: 26, [`o${n}`]: 26 });
+  const scores = { s1: 103, ...trial(1), ...trial(2), ...trial(3) };
+  const servers = { rowText: 40, rowCatalog: 40, rowArchive: 40, defFind: 133, defCount: 61, defShout: 61, defCall: 97,
+    cachedFind: 27, cachedList: 27, textRunning: 26, catalogRunning: 26, archiveWaiting: 26, noMessages: 32 };
+  const found = ["calendar_cancel", "calendar_create", "calendar_search"];
+  const named = ["run_command", ...found, "expenses_file", "expenses_list", "expenses_check", "travel_book",
+    "travel_change", "travel_cancel", "run_command_offered", "asked"];
+  const tools = { ...Object.fromEntries(named.map((key) => [key, 44])), more: 34, finder: 62, caller: 62, groups: 170,
+    search: 62, runSearch: 27 };
+  const stream = { stream: 68, submitted: 32, working: 32, calling: 50, artifact: 68, asked2: 50, called2: 50,
+    policy2: 104, answered2: 68, question: 50, spawned: 68, receipt: 50, waits: 68, told: 140, said: 46 };
+  for (const [id, sentence, held, tall, lead, seen] of [
+    ["caching", "The summary comes after the system prompt", 186, caching, ["system", "summary"], ["u2", "c2"]],
+    ["caching", "Every request after it reads only the tools", 186, caching, ["tools", "clock15"], ["u1", "c1", "t1"]],
+    ["isolation", "A command can run at four levels", 156, isolation, ["process", "container"], ["gvisor"]],
+    ["eval", "`pass@1`, the chance that one trial passes", 186, scores, ["s1"], []],
+    ["mcp-loading", "The other 102 wait for a search", 156, servers, ["defFind", "defCall"], ["defCount", "defShout"]],
+    ["discovery", "Three tools share a word with the query", 225, tools, found, []],
+    ["remote-agents", "Its answer arrives as an `artifactUpdate`", 211, stream, ["artifact"], ["called2"]],
+  ]) {
+    const [before, after] = stepTo(id, "phone", sentence), box = boxOf(after, tall);
+    const small = { above: 56, below: 667 - held - FOOT_FADE };
+    assert.deepEqual(after.lead, lead);
+    assert.deepEqual(before.lead, [], "a lead is its own frame's");
+    const rows = flowRows(before, after, parts(flowMarkup(id, { layout: "phone" })), tall, "settle");
+    const shown = Object.keys(after.things).filter((key) => after.things[key].show);
+    assert.equal(rows.rows.length, shown.length);
+    let hidden = 0;
+    for (const top of tops) {
+      const at = stop(rows, 0.8899, small, top);
+      for (const key of lead) assert.ok(whole(at(box(key)), small), `${id} ${key} from ${top}`);
+      for (const key of shown) for (const edge of [small.above, small.below])
+        assert.ok(!cutBy(edge)(at(box(key))), `${id} ${key} cut from ${top}`);
+      // Wherever the reader stood, the stop also shows as much as fits of the rows under them.
+      assert.ok(seen.every((key) => whole(at(box(key)), small)), `${id} from ${top}`);
+      hidden += lead.some((key) => !whole(stop({ ...rows, lead: null }, 0.8899, small, top)(box(key)), small)) ? 1 : 0;
+    }
+    assert.ok(hidden > 0, `${id}: the step no longer needs its lead`);
+  }
+  // It comes before the change's effect, where that would fit too.
+  const [first, effect] = [[100, 200], [700, 900]];
+  const split = { span: [-200, 900], end: effect, brings: [effect], lead: first, rows: [first, effect] };
+  assert.deepEqual(rowsAim(split, room).aim, first);
+  assert.deepEqual(rowsAim({ ...split, lead: null }, room).aim, effect);
+  // A lead names things its own frame shows, in either layout.
+  const framesOf = (id, layout) => flowStages(id).flatMap(({ frames }, stage) =>
+    Array.from({ length: frames }, (_, frame) => flowState(id, stage, frame, { layout })));
+  const leads = ["caching", "isolation", "eval", "mcp-loading", "discovery", "remote-agents"]
+    .flatMap((id) => [...framesOf(id, "wide"), ...framesOf(id, "phone")]).filter(({ lead }) => lead.length);
+  assert.equal(leads.length, 2 * 7);
+  for (const { lead, things, caption } of leads) assert.ok(lead.every((key) => things[key]?.show), caption);
+  // A room that holds the whole change takes no notice of it.
+  const [before, after] = stepTo("caching", "phone", "The summary comes after the system prompt");
+  const rows = flowRows(before, after, parts(flowMarkup("caching", { layout: "phone" })), caching, "settle");
+  const large = { above: 56, below: 844 - 186 - FOOT_FADE }, box = boxOf(after, caching)("summary");
+  for (const top of tops)
+    assert.deepEqual(stop(rows, 0.9345, large, top)(box), stop({ ...rows, lead: null }, 0.9345, large, top)(box));
 });

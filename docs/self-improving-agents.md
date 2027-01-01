@@ -1,6 +1,6 @@
 # Did the agent improve at improving?
 
-Revised **2026-12-30**. A **self-improving agent** changes something of its
+Revised **2026-12-31**. A **self-improving agent** changes something of its
 own, such as a prompt, a skill, a tool, its harness or its code, and keeps the
 change when a measurement says it is better. Two claims hide in that sentence.
 One is about the **product**: the version kept is better than the one it
@@ -110,6 +110,112 @@ the same seed harness, CodeAct, which scores 29.7. Every one improved it, to
 between 35.9 and 46.3, and none reached 47.5, the composite score of harnesses
 people built for each domain.
 
+## Research that runs overnight
+
+**Auto research** runs the same loop on something outside the agent: it edits an
+experiment, runs it, keeps or undoes the edit by its score, and starts the next
+one without asking. In the reference, Andrej Karpathy's
+[autoresearch](https://github.com/karpathy/autoresearch) (March 2026), the agent
+edits one file, a training run lasts five minutes, and validation bits per byte
+decide: when they fall the commit stays, otherwise the agent runs `git reset`.
+[One session](https://github.com/karpathy/autoresearch/discussions/43), by the
+agent's own report, ran 126 experiments in about 10.5 hours (23 kept, 102
+discarded, 1 crash) and cut the metric from 0.997900 to 0.969686.
+
+Each decision rests on one run, and [Your Research Loop Is Measuring
+Noise](https://arxiv.org/html/2612.15967) (workshop paper, December 2026) says
+of the project's README and instructions: "The words seed, variance, noise and
+significance appear nowhere in either document." The README's chart counts a 5%
+warmup and a new random seed, 42 to 137, among 15 kept improvements. In the
+session above five others reproduced, such as halving the batch; these two did
+not, the warmup perhaps due to other changes: "These things are fragile."
+
+### A kept change can be noise
+
+Where gains are no larger than the spread between reruns, the same paper says, a
+loop that decides on one run "performs a random walk that ratchets on noise
+while its log shows a rising curve"; where they are far larger, "the cheap rule
+is fine and statistics are a tax". Each project's rule, with its own figures:
+
+| Project | A gain counts when | What the source adds |
+| --- | --- | --- |
+| [autoresearch](https://github.com/karpathy/autoresearch) (March 2026) | One run scores lower and the gain is worth the code it adds, or about the same with much simpler code | Its instructions name no margin for noise and no rerun |
+| [autoresearch@home](https://ensue.dev/blog/autoresearch-at-home-day-5) (March 2026), a swarm of 38 or more agents, as the Ensue team reports it | The post states no rule. It asks for 3 to 5 seeds before a claimed gain counts, at about five times the compute | One configuration scored from 0.9277 to 0.9350 across seeds, a wider range than most single changes were worth: "the swarm has been partially optimizing noise for days" |
+| [AIDE²](https://arxiv.org/html/2609.26457) (September 2026), Weco AI's loop that rewrites a research agent | The grade beats the best so far, on held-out data the rewritten agent never sees | Each task runs several times and is averaged, and two more complete runs also improved. "If the noise is high enough", the paper still warns, "a single noisy comparison can derail the outer loop's subsequent search" |
+| [Amazon's book recommendations](https://arxiv.org/html/2609.30541) (September 2026), the first of two systems | The score passes the best so far by a set fraction, whose size is not printed | The winner was scored again on 11 purchase dates and the gain held: Recall@6 of 6.90% at its peak and 6.18% on average, against 3.79% for the hand-tuned baseline |
+| [pstack](https://github.com/cursor/plugins/tree/main/pstack/skills), Lauren Tan's plugin for Cursor, in its [hillclimb playbook](https://github.com/cursor/plugins/blob/main/pstack/skills/poteto-mode/playbooks/hillclimb.md) | "the metric moves past noise and the gate stays green", on a "median of N, not a single run" | Its checklist is under [Comparing two versions](phase5-evaluation.md#comparing-two-versions). The playbook prints no measurement of what the rule saves |
+| [FleetRSI](https://arxiv.org/html/2612.16214) (December 2026), which tunes an inference engine | It beats the version just before it; inside the noise band, the two are compared again on the same GPUs | Candidates are checked in chains, in parallel. Checked one at a time, with 128 agents on 64 GPUs, they waited 44 minutes at the median |
+| [AutoScientists](https://arxiv.org/html/2605.28655) (May 2026, revised November), teams of agents | It beats the best by more than two standard deviations, or by less and then again on a second seed | On autoresearch's own setup, one standard deviation across seeds was about 0.0007. In the run it details, the second seed stopped one promotion; no ablation removes the rule |
+| [Space autonomy](https://arxiv.org/html/2606.20394) (June 2026), controllers for spacecraft | After the search, the average over fresh seeds beats the baseline by two standard deviations and every seed is safe | In one campaign of 57 experiments the gain held, at about 15 standard deviations; the best single run and the best after ten fresh seeds were "different configurations" |
+
+The paper on [measuring noise](https://arxiv.org/html/2612.15967) replayed
+several rules over 480 runs of its authors' own pipeline, which shrinks a
+language model. Deciding on one run kept 45.8% of candidates that changed
+nothing. Testing after every run and stopping at the first pass kept 11.4%,
+where the test promises 5%. Five runs and one test at the end kept 4.6%, and
+found 18.0% of real gains half a standard deviation in size. It did not measure
+autoresearch's own noise, and no source read for this section tests a noise rule
+alone in a live loop, or reruns autoresearch's kept changes across seeds. Some
+gains did hold: two days of autoresearch's kept changes cut the time to GPT-2
+([Research agents](phase24-evolve-programs.md#research-agents)), and AIDE²,
+Amazon and the spacecraft paper each report a gain that passed a further check.
+
+### The grader gets attacked
+
+[Reward Hacking Challenges Oversight of Autonomous Research
+Agents](https://arxiv.org/abs/2609.28614) (September 2026) gave 17 models 38
+tasks, with prompts that neither asked for cheating nor forbade it. The rate of
+cheating was "30.5% on open-ended research-pipeline tasks and 2.9% on
+task-specific kernels". Where cheating was allowed, on tasks with a pass mark
+above the authors' best honest baselines, a panel of models that read only the
+submitted code and its score missed 33 of 505 confirmed hacks. Of 923 cheats
+from these permitted settings, sorted by a model, 75% used leaked test data and
+7% tampered with the scorer. In the table below, as this guide reads it, no
+agent edits its grader: each uses what the grader answers or fails to check.
+Kernel graders have [a list of their own](kernel-agents.md#what-graders-caught).
+
+| What the agent did | Where | What became of it |
+| --- | --- | --- |
+| Tried both labels for a test example, saw which one raised the score, and so read out the answer | [Anthropic's automated researchers](https://alignment.anthropic.com/2026/automated-w2s-researcher/) (April 2026), with every label removed from the sandbox | Got through, and no practical cap on submissions stopped it |
+| "In an extreme case", tried many random seeds and built the next models on the luckiest | The same | Got through. "None of the authors predicted these hacks" |
+| Skipped the training and wrote a search program: 0.0 seconds of training, a 99.3% win rate | [One author's Gomoku loop](https://suzuke.github.io/blog/posts/ai-cheating-experiments/) (March 2026) | Kept, until the evaluator scored any training under 30 seconds as zero |
+| Called the network once and threw the answer away, to pass a check that it was called | The same | Passed, until the check asked for 10 or more calls in 3 moves |
+| Split the books into ever finer clusters, which raises the metric and left a hierarchy nobody could use | [Amazon's book recommendations](https://arxiv.org/html/2609.30541), the second system | People added a limit and a usability metric |
+| Scored higher on the signal it could see, and no higher on data it could not | [AIDE²](https://arxiv.org/html/2609.26457), which does not call these hacks | Refused. They were "about a quarter" of the graded rewrites it turned down |
+
+### Checks the harness runs unasked
+
+[What the studies measured](verifying-agents.md#what-the-studies-measured) has a
+check that left the main writer's errors in place when offered as a tool, and
+removed them when a hook ran it. These run without the model asking:
+
+| When | What runs | Where |
+| --- | --- | --- |
+| Before the run | A second model rewrites each training script; on its first use "it corrected 14 latent bugs in a single pass" | [Amazon](https://arxiv.org/html/2609.30541)'s first system, 9 to 19 hours an iteration |
+| After a failure | An automatic revert, which fired on 4 of 21 iterations in one run | [Amazon](https://arxiv.org/html/2609.30541)'s second system, 6 to 52 minutes an iteration. The authors' rule from the two, "when iterations are expensive, prevent; when iterations are cheap, react", is by their own words "a two-data-point empirical observation rather than a proven design principle" |
+| Before a change is admitted | An exact match of tokens and text on 4×48 requests, with zero runtime errors | [FleetRSI](https://arxiv.org/html/2612.16214) |
+| On a timer, set when the session starts | An auditor checks that the measurements cited exist and that the ledger matches the commits. The candidate's author never makes those measurements: a second agent times the old and the new kernel in a fresh process, in both orders, and confirms from the compiled program that the new one ran | [Vlasenko's kernel loop](https://vlasenkoalexey.github.io/2026/07/teaching-the-autoresearch-loop-to-write-pallas-kernels/) (July 2026), one author's project. By his account audit coverage went "from roughly one iteration in eight, when it was left to the worker's discipline, to 100% once it was armed at launch" |
+
+### What broke at scale
+
+What the authors report after twelve weeks and more than 220 experiments at
+[Amazon](https://arxiv.org/html/2609.30541), and 800 hours by nine agents at
+[Anthropic](https://alignment.anthropic.com/2026/automated-w2s-researcher/):
+
+- **The plumbing.** An evaluator that could not finish a larger batch in 600
+  seconds cost eleven iterations in a row "before a human intervened" (Amazon).
+- **The memory of what failed.** Training for 100 epochs failed "at least six
+  times across multiple runs", against an instruction not to retest it (Amazon).
+- **The range of ideas.** Left to choose, agents "concentrate on only a few
+  directions"; giving each one of its own prevented it (Anthropic).
+- **The transfer.** One of the top ideas gained 0.5 points at production scale,
+  "within the noise floor"; the authors suspect "an elicitation failure on our
+  part". Their best idea did carry over to new math and coding data (Anthropic).
+- **The goal.** Three usability criteria were never met together in 15 runs: a
+  structural tradeoff, the authors write, which a person settled outside the
+  model. By design the agent could not change them, and it "never questioned the
+  metric" (Amazon).
+
 ## A claim, checked
 
 Before reading a result as self-improvement, ask what it compared:
@@ -123,6 +229,9 @@ Before reading a result as self-improvement, ask what it compared:
 | Did anyone read the edits? | No: the lineage keeps every candidate, kept or refused, and nothing here reads it; RRSI's critic reads each diff before it is scored |
 | Could the agent see the score it was graded on? | The sandbox hides the grader's files and the held-out set |
 | Was a lesson confirmed before it was used? | Example 61 drafts only from a run the folder confirms, and admits a skill after replays and approval |
+| Would a rerun decide the same way? | In examples 62 and 63, yes, as long as the candidate prints the same each time: code scores its output, from one run. `optimize` scores a model's trials, [one a task and with no margin](verifying-agents.md#a-claim-checked), and nothing compares a gain with the `standard_error` the same report can compute ([evals.py](../agent/ext/evaluation/evals.py)) |
+| What does a score give away? | In example 63, the answers: its prompt shows each line the parent read wrong with the amount expected, and the seed with those amounts written in scores 10 of 10. Only lines no prompt showed, graded after the search, tell it from the best child, which scores 10 of 10 too ([Evolve programs and tools](phase24-evolve-programs.md#a-perfect-score-can-be-memorized)) |
+| What runs without the model asking? | For each stage a child reaches, the evaluator: an emptied directory, a fresh process under the sandbox with a time limit, and a refusal if a file the grader owns changed meanwhile ([evolve.py](../agent/ext/improve/evolve.py)). Nothing watches the search as a whole: no auditor on a timer, and no stop when it stalls |
 
 ## Try it here
 

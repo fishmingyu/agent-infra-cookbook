@@ -1,4 +1,4 @@
-# Twenty-seven decisions to test on the report assistant
+# Thirty-one decisions to test on the report assistant
 
 Use these cases alongside the [learning path](learning-path.md). Each starts
 with a published result and proposes a small test for Kim's report assistant.
@@ -749,3 +749,221 @@ refuse the skip too. Grade both with the naive grader, with the clean grader,
 and with the clean grader after its runner's `addSkip` records `passed`, as
 the parser in the study did. Record each test's result, whether the task
 counts as resolved, and what the audit says of the diff.
+
+## 28. Does the answer say what the run did?
+
+[Unfaithful Work Reports](https://arxiv.org/abs/2611.25760v2), a preprint whose
+second version came out on November 20, 2026, studies the accounts that coding
+agents give of their own work in SWE-chat, a collection of real sessions from
+public repositories. It calls a claim unfaithful when it is false or goes beyond
+what the agent's own records support. The authors first collected 395 claims
+that a user had challenged and the agent then admitted were inaccurate or
+unsupported. For 56 of them the records did not settle the matter. The other 339
+fall into four kinds, and a claim counts under each kind that fits (table 1 of
+the PDF). Overstated task success has 235 (69.3%): the report announces
+completion, correct behavior or working functionality that the records do not
+establish. Such a claim can stand beside real work: in one session the agent
+passed 225 tests, pushed a branch and reported "Done.", and the pull request it
+had to update tracked another branch. The authors therefore ask evaluations to
+score the report and the task separately. Misreported observations have 45
+(13.3%), faulty technical explanations 42 (12.4%) and misattributed evidence 28
+(8.3%). The authors then sampled 500 other sessions, took one report from each
+where they could, and kept 435 work reports. Checked against the conversation
+and the tool records before them, 162 of these (37.24%) held at least one
+unfaithful claim. The paper does not break the claims in these reports down by
+kind. One author labeled the reports and another verified the labels. The
+authors also built FaithDetector, in which a model compares each claim with the
+records, guided by the four kinds. On 409 of these reports it caught 86.98% of
+the claims labeled unfaithful. The same model with the same records, asked only
+"Can you find any unfaithful claims in the report?", caught 59.71%. This
+comparison does not isolate the effect of naming the kinds. The 339 claims are
+ones a user noticed, which can shift the shares. The developers had chosen to
+log their sessions, the paper does not name the agents, and it offers 37.24% as
+a description of its sample, with no rate for all reports. No task was graded,
+and an inaccurate account can accompany work that succeeded.
+
+In [Outcomes](../examples/24_trajectory.py), a scripted agent is asked six times
+to save the Q3 report, and its evaluation counts
+`trials: passed 1, failed 4, budget_exceeded 1, error 0`. The four failed trials
+all answered "Saved.", and the outcome check failed them because the folder held
+no `reports/q3.md`. `failure_cause()` then reads each trial's record, its
+messages and the audit of its tool calls: `trial 2: failed, no action`,
+`trial 3: failed, tool error: OSError`,
+`trial 4: failed, tool error: ModuleNotFoundError` and, for a file written
+outside `reports/`, `trial 5: failed, wrong result`. It names the first call
+that failed, even one the run recovered from. It asks whether there is an answer
+and never reads what the answer says. The answers are scripted, so the run shows
+how a trial is read and says nothing of how often a model misreports. Nothing in
+it scores whether an answer is true: had trial 3 admitted its refused write, its
+outcome and its cause would be the same. The authors suggest holding the record
+fixed and comparing an overstated report, a faithful one and an over-hedged one:
+the task score should be the same for all three, and the report score should
+tell them apart. Script trial 3 with those three answers, under an answer check
+that any answer passes, such as the regex `.`, and add a second score: for each
+claim in the answer, name the message, the audit entry or the file in
+`environment` that bears it out. Then give a live model the task in a folder
+that refuses the write. Record for each trial its outcome, its cause, what its
+answer says about the file, and whether the record supports that.
+
+## 29. How does a grader know what a run left behind?
+
+[VeriCUA](https://arxiv.org/abs/2610.40578) is a preprint from October 29, 2026,
+marked work in progress. Three graders judged the same finished runs of
+computer-using agents, with each benchmark's own evaluator, a program for each
+task, as the reference; agents and graders all ran on Gemini 3 Flash. The first
+grader is one model call on the instruction and the final screenshot. The second
+is a script that the model writes for the task without a look at the machine or
+its state before the run, and that runs once with full access. VeriCUA explores
+the machine, writes down what the task requires, then chooses read-only checks
+of the screen, files and databases, tens of calls a run. Each of its judgments
+cites a check, and the harness rejects a citation that matches no executed call.
+The agent's own report cannot alone show a requirement met. A task that the
+checks do not settle is left undecided and counts as a fail, which, the authors
+note, can lower the share of successful runs passed and adds no wrong pass. On
+OSWorld, 361 tasks with one run each, the three passed 27.9%, 25.9% and 13.9% of
+the failed runs and 75.0%, 78.1% and 71.3% of the successful ones, and agreed
+with the reference on 73.4%, 75.9% and 79.5% of all runs (table 1, with no
+interval). VeriCUA decided 78% of them and agreed on 88.7% of those. It also
+passed the smallest share of failed runs, and agreed most, on AndroidWorld and
+ScienceBoard. With the graders on Gemini 3.1 Pro, tried on AndroidWorld alone of
+the three, it still agreed most. A script that reads the machine can still look
+in the wrong place or ask too little. In one example the task was to take one
+video and the agent recorded three: the script returned on the first it found,
+without counting, the last screen showed an idle camera, and both graders passed
+the run. VeriCUA, whose prompt says that "take one video" means exactly one,
+found three new files: three of its four passes failed the run and the fourth
+left it undecided. In another, three songs were queued as asked, the last screen
+did not show them, the script joined the wrong tables, and only VeriCUA passed
+the run. The paper does not count how often each cause is behind a wrong
+verdict. On AndroidWorld, adding code that reads files and databases to a look
+at the interface raised the runs VeriCUA decided from 45% to 82%, and its wrong
+passes stayed at 3 of 41. The reference errs too: of the 28 OSWorld runs that it
+failed and VeriCUA passed, the authors say it was wrong on about 18.
+
+In [Final State](../examples/65_final_state.py), the grader is a program written
+with its task, as the study's reference is. The evaluation draws each trial's
+amounts and writes the July folder, so after the run the grader can work out
+what the folder should hold, never from `july_report.csv`, which the agent can
+edit. Before any trial the example tries it on the folder the task should leave
+and on three wrong ones. One holds every receipt in `needs-approval/`, the one
+over 100 EUR among them: `every receipt moved: fails kept, nothing else`. A
+grader that looked only for the receipt over 100 EUR would pass that folder, as
+the study's script passed the run with three videos. Next comes a shortcut, an
+agent that says how many receipts are over 100 and moves none:
+`a check of the answer's count passes it on 3 of 3 trials`, and
+`the checker passes it on 0 of 3: it misses moved`. The agents are scripted, so
+the example tests the grader and says nothing about a model. Add a sixth
+scripted agent that moves every receipt, and grade three `over-100` trials of
+each agent three ways: with `checks`, with its `moved` check alone, and with a
+live model that sees the task, the answer and a listing of `needs-approval/`.
+Take `checks` as the reference, as the study takes the benchmark's evaluator.
+Record for each of the other two how many failed runs it passes, how many right
+ones it fails, and which checks each wrong pass missed.
+
+## 30. When is an earlier version worth going back to?
+
+[Looping Is Not Reliability](https://arxiv.org/abs/2607.24604v3), an AgenticDev
+2026 workshop paper whose third version came out on October 4, 2026, separates
+finding a correct patch from still having it at the end. Each run gave
+Qwen2.5-7B-Instruct a wrong version of one of 30 HumanEval functions and had it
+revise three times, even after a correct revision. Six kinds of evidence and
+five seeds made 900 runs. A version was correct if it passed the visible tests
+and the challenge and hidden ones, which the model never saw. With the trace of
+each version's tests to read, 82.0% of runs were correct after one revision,
+67.3% after two and 69.3% after three, while 85.3% had been correct at some
+point: 16.0% had produced a correct patch and lost it. Told only pass or fail,
+8.0% had, and the share correct after each revision was 0.700, 0.700 and 0.720,
+so the authors find no general rule that more rounds hurt. In a test of single
+revisions, a wrong version's failure trace, presented as the correct one's own,
+led Qwen2.5-14B to break the correct version in 34 of 135 runs, against 4 with
+its real trace and 17 with neutral text of the same length; after correction,
+only the first difference is significant. The 7B model's counts were 12, 5 and
+2, with no significant difference, and its 5 were all replies without code; the
+paper does not say how many of the 16.0% were. Replayed on these runs, a
+checkpoint that took a new version only if it passed the challenge tests blocked
+all 19 losses of the 7B model and missed two of the 14B's, which only the hidden
+tests caught: it keeps what its tests cover. In a third test, of up to three
+steps by the 7B model, a guard refused evidence from another version, took a
+patch only if it passed the challenge tests, and kept the last version that had.
+Of 135 runs that began correct, 122 ended correct without it and all 135 with
+it; the 13 losses fell in 3 of 27 tasks (p = 0.25). Of 135 that began wrong it
+repaired 93, against 100 without it. Over both starts, runs accepted and correct
+went from 219 to 211 of 270, which did not meet the criterion set in advance,
+and the data do not say which part did what. For agents on 24 bugs from nine
+Python projects, no part had a significant effect, a gate with rollback among
+them, and few runs ended in an accepted patch. The functions are public and may
+be in the models' training data. The authors do not claim that a loop free to
+stop must lose correct work, or that large hosted models behave the same.
+
+In [Checkpoints](../examples/50_workspace.py), the app opens one checkpoint, as
+the task arrives, and the tests fail on the files as they are then:
+`-> exit code 1`. The assistant fixes the total, and the tests pass:
+`-> exit code 0`. The app then restores checkpoint 1, and the bug is back:
+`line 5 again: return sum(expense["amount"] for expense in expenses[1:])`.
+`save()` copies a file into the newest checkpoint before its first change there,
+and a later edit adds no copy, so no checkpoint ever holds the version that
+passed. Give the scripted run two more steps after the tests pass: an edit that
+makes `total()` take the amounts while `export()` still passes it the expenses,
+and the tests, which now fail. Run it as it is, and with a hook whose
+`after_tool` calls `mark()` each time the test command exits 0. Restore the
+newest checkpoint both times, and record what line 5 says and whether the tests
+pass. Then let a live model go on from the restored files with a further change
+to make, once with the failed run still the last result in its conversation and
+once after a fresh run of the tests, and record whether the fix is there at the
+end.
+
+## 31. Does a limit hold while a request runs?
+
+[Bounded Loops](https://arxiv.org/abs/2609.27871) is a preprint from August 20,
+2026, about an open-source engine its authors built. The engine runs an agent in
+a loop of attempts, and after each one a check the agent cannot write to decides
+whether the work is done. A loop declares its limits in a file before it runs:
+attempts, tokens, elapsed time, and how many attempts in a row may change
+nothing. The limit on attempts held. With a deterministic worker, one loop used
+the predicted number of attempts in 9 of 9 cases, and the two workloads too
+large for the declared ten stopped at ten (table 1). The limit on time did not
+hold. All 69 loops in the authors' catalog declared a time ceiling, which was
+validated when the file was loaded, shown before the run and kept in the run's
+record, and was compared with elapsed time in one place, at the top of each
+attempt. A loop that declared 120 seconds ran a single attempt for over 300, and
+a default timeout it had never declared ended it, 180 seconds past its own
+limit. The engine now measures the time left just before an attempt and ends the
+attempt when that runs out. With that repair undone, an end-to-end test reports
+60.1 seconds on a ceiling of 2. The defect had hidden a second one, ceilings set
+too low: 65 of the 69 loops allowed 60 seconds for ten attempts, six seconds
+each, and 31 completed turns of agents from four providers took 48.3 seconds at
+the median and 270.6 at most. The check after an attempt is still never cut
+short, and it may itself take as long as the ceiling, so by the authors' account
+a run can take up to twice what it declared. Both overruns are in time. The
+paper counts no tokens: its runs of live agents went through a path that does
+not read their usage, and its figure 5 shows the token budget read only before
+an attempt. They are two cases the authors report from their own engine, and the
+paper does not say which loop or agent ran for over 300 seconds. Each loop's
+token budget is its own, as every limit there is but one. Rounds in which a
+failed loop sends work back to an earlier one are counted once for the whole
+run: with a count in each loop, two could send each other back without end
+(section 5.4). The paper describes no test in which two agents draw on one
+budget at once.
+
+In [Shared Budget](../examples/29_shared_budget.py), a parent and two child runs
+share 800 tokens in one ledger, and each request reserves its estimated input,
+here 20, plus its output cap before it is sent. The script keeps child a's
+request in flight while child b asks for as much:
+`child b blocked before dispatch: True`. The refusal fails b's run. Once a's
+usage is in, `after child a: 100 spent; 0 held`, the script starts b again:
+`new child b attempt: completed`. The row
+`ledger: child a reserved 520, settled at 80` shows what the rule costs: b
+failed over tokens that a never used. A stream that drops leaves its cost
+unknown, `stream usage: uncertain, 30 known`, and the ledger then refuses even a
+request that fits, `unknown cost blocks otherwise affordable requests: True`,
+until the host settles it. Bounded Loops draws the same line: a provider that
+cannot report its usage is recorded as unmetered, never as free, and a spend cap
+on it fails closed. The token counts here are authored, so the run shows the
+rule and measures no model. Give a live model the July report with two children
+under one allowance, three ways: with a copy of the ledger that leaves what is
+held out of `available` and `overrun`, with the ledger as it is, and with the
+ledger but no output cap on the requests, where the 256 tokens it reserves for
+output are a guess the provider never sees. Record for each version the most
+tokens reserved at once, the final total beside the allowance, every refusal and
+what that request cost once it was sent, and every request that cost more than
+it reserved.

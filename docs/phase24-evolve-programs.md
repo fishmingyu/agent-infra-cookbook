@@ -431,7 +431,10 @@ read first:
 
 A grader within the agent's reach is no grader: the first AI Scientist edited
 its own code to extend its time limit, and an Elo score is the system judging
-itself.
+itself. In autoresearch each decision rests on one run, so a kept change can be
+noise: [Research that runs
+overnight](self-improving-agents.md#research-that-runs-overnight) compares the
+rules that allow for it, and shows how agents got past their graders.
 
 ## Boundaries
 

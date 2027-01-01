@@ -46,13 +46,14 @@ at Scale shows its checkpoint after its last lesson. Orchestration has four deep
 
 ## Start with a research question
 
-[Twenty-seven cases from June to December 2026](research-cases.md) connect published results to decisions
+[Thirty-one cases from June to December 2026](research-cases.md) connect published results to decisions
 in Tool Search, Agent Swarm, Tracing, Context Compaction, Retrieval, Evaluation, Programmatic Tools,
 “Edit, Test, Fix”, Optimize the Prompt, Skills From Experience, Evolve a Program, An Agent That Edits Itself,
 Prompt Caching, Prompt Injection, Approval, Durable Approvals, Subagents, Saved Facts, Model Context Protocol,
-Skills, Plans & Verification, Durable Execution, Permissions, MCP Loading, Ask and Wake, Merge Queue and Resolved.
-Choose a question under a stage on the learning path or search for “research cases”. Compare two possible actions,
-check the evidence and follow the lesson link to see the mechanism. You can return to your previous lesson.
+Skills, Plans & Verification, Durable Execution, Permissions, MCP Loading, Ask and Wake, Merge Queue, Resolved,
+Outcomes, Final State, Checkpoints and Shared Budget. Choose a question under a stage on the learning path or search
+for “research cases”. Compare two possible actions, check the evidence and follow the lesson link to see the mechanism.
+You can return to your previous lesson.
 At the end of each stage, **Compare a worked answer** reveals one design and a record to inspect.
 
 ## Recommended first pass
@@ -154,4 +155,5 @@ further. Each has its docs and offline examples, and no lesson; read them after 
 
 For current research and the next runtime contracts, read the [Pi / DSH gap audit](frontier-harnesses.md), the
 [swarm guide](agent-swarms.md), the [guide to verifying agents](verifying-agents.md), the
-[kernel agent guide](kernel-agents.md) and the [self-improvement guide](self-improving-agents.md).
+[guide to software factories](software-factories.md), the [kernel agent guide](kernel-agents.md) and the
+[self-improvement guide](self-improving-agents.md).
