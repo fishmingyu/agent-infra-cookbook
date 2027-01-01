@@ -6,6 +6,10 @@
 </p>
 
 <p align="center">
+  English · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   Learn how agents work by building one: an agent runtime in Python's standard library, one layer at a time.
 </p>
 

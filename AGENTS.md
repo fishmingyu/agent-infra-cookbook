@@ -99,6 +99,8 @@ A change to behavior or API updates, in the same pull request, the phase doc in
 `docs/`, the reference in `docs/reference/`, `docs/design.md` when a layer,
 contract or extension point changes, and `README.md` when the layout or the
 quickstart changes. Links to code are relative and must resolve.
+`README.zh-CN.md` says in Chinese what `README.md` says, so the two change
+together; `tests/test_readme.py` compares them.
 
 A change to how the book looks follows `DESIGN.md`, which holds its colors, type
 and the rules that keep text from moving a reader's place.

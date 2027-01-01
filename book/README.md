@@ -70,6 +70,10 @@ node --test tests/book_*.test.mjs
 Read the [teaching design](../docs/learning-design.md) and
 [maintenance reference](../docs/reference/learning-book.md) before adding a lesson.
 
-Every link in the output is relative, so `book/html` can be served from any path.
+A link to the book shows a picture where it is shared. [index.html](learn/index.html) names it by its full address,
+since the sites that show it resolve no other, and [share.html](share.html) draws it: its first lines say how to draw
+it again.
+
+Every other link in the output is relative, so `book/html` can be served from any path.
 The `pages` workflow ([pages.yml](../.github/workflows/pages.yml)) builds it from `main` after
 each merge and publishes it on the repository's GitHub Pages site, under its project path.
