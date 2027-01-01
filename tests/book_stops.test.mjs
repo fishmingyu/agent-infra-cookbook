@@ -54,10 +54,20 @@ test("a stop keeps what a frame brings in the room: with what it marks, else alo
   assert.equal(PLACE_GAP, 72);
   assert.deepEqual(rowsAim({ span: [0, 700], brings: [[0, 30], [102, 132], [650, 700]] }, room).aim, [650, 700]);
   assert.deepEqual(rowsAim({ span: [0, 701], brings: [[0, 30], [103, 133], [651, 701]] }, room).aim, [103, 701]);
-  // One place taller than the room is shown from its start, as before: Prompt Caching's request of nine parts.
-  assert.deepEqual(rowsAim({ span: [100, 900], brings: [[100, 400], [406, 900]] }, room),
+  // Where one place alone is taller than the room, the lowest of its things that fit together stand there: the five
+  // lower of these six rows, and the page goes on until the first of them is gone.
+  const list = Array.from({ length: 6 }, (_, n) => [100 + n * 126, 220 + n * 126]);
+  assert.deepEqual(rowsAim({ span: [100, 850], brings: list }, { ...room, below: 715 }),
+    { by: 220 - 56, aim: [226, 850] });
+  // Two places, the lower of them too tall: the same holds for it.
+  assert.deepEqual(rowsAim({ span: [-400, 850], brings: [[-400, -380], ...list] }, { ...room, below: 715 }),
+    { by: 220 - 56, aim: [226, 850] });
+  // Things that overlap, as a row with its tag, are one thing.
+  assert.deepEqual(rowsAim({ span: [100, 1200], brings: [[100, 500], [506, 900], [880, 1200]] }, room),
     { by: 100 - 68, aim: [100, 100] });
+  // With nothing brought, or its lowest thing taller than the room, the span's top shows, as before.
   assert.equal(rowsFocus({ span: [300, 1200] }, room), 300 - 68);
+  assert.equal(rowsFocus({ span: [300, 1200], brings: [[300, 400], [406, 1200]] }, room), 300 - 68);
   // Without anything brought or named, the page stops where it always did.
   const old = ({ span: [top, bottom], end = null, adds = null, marks = null }, { above, below, margin = 12 }) => {
     const [low, high] = [above + margin, below - margin];
@@ -207,7 +217,7 @@ test("what a frame brings is what it shows anew or marks anew, not what only dim
   assert.match(timeline, /\{ above: headerHeight\(\), below, names, reach: \[-from, most - from\] \}\);\n\s+return by === null \? null : from \+ by;/);
 });
 
-test("at 1280x800 and at 390x844 the three steps a review found cut end with their change whole in the room", () => {
+test("at 1280x800 and at 390x844 the steps a review found cut end with their change in the room and no row cut", () => {
   // Each room is the page's own: its header, the foot the figure holds there and the fade over it, and the stage's
   // scale, with each thing as tall as the page draws it. `tops` are where the stage's top may stand on the screen as
   // the step starts: wherever the reader stood.
@@ -270,4 +280,20 @@ test("at 1280x800 and at 390x844 the three steps a review found cut end with the
     left += cutBy(narrow.above)(stop(without(started), 0.9345, narrow, top)(boxOf(workers[1], cells)("t1"))) ? 1 : 0;
   }
   assert.ok(left > 0, "the step no longer needs what it brings to keep the pill whole");
+
+  // Prompt Caching on a phone, 390x844: the foot holds 186 and the stage draws at 0.9345. Its sixth request lights
+  // nine parts, 768px of them over a room of 586, and from the request's top the fade cut the seventh in two. The
+  // page goes on to the last seven, each whole, with the line between the cached parts and the new ones among them.
+  const held = { above: 56, below: 844 - 186 - FOOT_FADE };
+  const caching = stepTo("caching", "phone", "Request 6 starts with all of request 5");
+  const order = ["summary", "u2", "c2", "t2", "a2", "u3", "c3", "r1", "r2"];
+  const request = { summary: 174, u2: 48, c2: 84, t2: 102, a2: 66, u3: 48, c3: 156, r1: 48, r2: 48 };
+  const sent = flowRows(...caching, parts(flowMarkup("caching", { layout: "phone" })), request, "settle");
+  assert.equal(sent.brings.length, order.length);
+  for (const top of tops) {
+    const at = stop(sent, 0.9345, held, top), on = (key) => at(boxOf(caching[1], request)(key));
+    assert.deepEqual(order.filter((key) => whole(on(key), held)), order.slice(2), `caching from ${top}`);
+    for (const key of order) for (const edge of [held.above, held.below])
+      assert.ok(!cutBy(edge)(on(key)), `caching ${key} from ${top}`);
+  }
 });

@@ -713,23 +713,24 @@ in the configuration column. Status uses text as well as semantic color.
   screen's foot, the stage shown says its name beside the clock, in `muted` `xs`, on two lines at most.
   A film, which has no sentence, holds its transport.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
-  page glides there over `travel`, as a view in its card does, as little as it must, never stopping with a tile, a
-  part's name or a thing the frame changes half under the header, nor with a thing it brings half under the foot's
-  fade: it stops short of the name, so the name stands whole, or goes on until it is gone, and stands a thing the
-  fade cuts whole over it, whichever keeps what it aims at in the room, cuts the fewest and then shows the most
-  whole, going no farther for it than what it cuts is tall, so a row that only dims is whole under the header or
-  out of sight above it; and under Play or a step the
-  frame's motion waits for it. A frame brings what it shows that was not shown or stood elsewhere, what it marks as
-  it was not, and what its sentence names; a thing that only loses its light or turns its face, as a gauge once its
-  request is sent, is not brought. Where the change is taller than the room, its effect stands in it (where its last
-  pill lands, what appears as it lands, what its cascade changes last), else what it marks with what it brings into
-  view and the parts its sentence names, as an Orchestration overview's pill for a worker's turn over the row that
-  turn adds to a panel, else what it marks with all it brings, else what it brings, as a message that lands in
-  Context and in Session under a gauge that only dims, else what it marks (the rows it adds, marks or lights), else
-  the lowest of the places it brings things to that fit the room together, where it brings them to more than one,
-  72px or more apart, as the three rows a call adds to Context a screen under the file it wrote, else its top; where
-  the cause and the effect do
-  not fit the room together, the page shows the cause as the pill sets off and goes with it to the effect (a pill
+  page glides there over `travel`, as a view in its card does, as little as it must, never stopping with a tile, over
+  the stage or placed in it, a part's name or a thing the frame changes half under the header, nor with a thing it
+  brings half under the foot's fade: it stops short of the name, so the name stands whole, or goes on until it is
+  gone, and stands a thing the fade cuts whole over it, whichever keeps what it aims at in the room, cuts the fewest
+  and then shows the most whole, going no farther for it than what it cuts is tall, so a row that only dims is whole
+  under the header or out of sight above it; and under Play or a step the frame's motion waits for it. A frame brings
+  what it shows that was not shown or stood elsewhere, what it marks as it was not, and what its sentence names; a
+  thing that only loses its light or turns its face, as a gauge once its request is sent, is not brought. Where the
+  change is taller than the room, its effect stands in it (where its last pill lands, what appears as it lands, what
+  its cascade changes last), else what it marks with what it brings into view and the parts its sentence names, as an
+  Orchestration overview's pill for a worker's turn over the row that turn adds to a panel, else what it marks with all
+  it brings, else what it brings, as a message that lands in Context and in Session under a gauge that only dims, else
+  what it marks (the rows it adds, marks or lights), else
+  the lowest of the places it brings things to that fit the room together, 72px or more apart, as the three rows a call
+  adds to Context a screen under the file it wrote, or, where one place alone is taller than the room, the lowest of
+  its things that fit there together, as the last seven of the nine parts of a request in Prompt Caching on a phone,
+  else its top; where the cause and the effect do not fit the room together, the page shows the cause as the pill sets
+  off and goes with it to the effect (a pill
   that opens where it was put out of sight, as Subagents' and Agent Swarm's children at Tools, sets off there); in a
   flow figure every pill a frame sends, one that travels, comes out of sight or is carried away, is seen to set off
   and to land, as Approval's refusal carried up into Loop while Context's rows wait far below: the page keeps its
