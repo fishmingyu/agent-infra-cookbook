@@ -118,9 +118,9 @@ uv run python -m agent              # 在终端里和 Agent 对话
 |  | [常驻 Agent](docs/phase22-always-on.md) | 到设定时间、收到事件或子 Agent 完成时自动唤醒 | [`57`](examples/57_always_on.py) |
 |  | [运行结果与资源用量](docs/phase16-trajectory.md) | 把一次运行跨进程的各个步骤串成一条 trace | [`36`](examples/36_tracing.py) |
 | 8. 编程 Agent | [编程工作区](docs/phase18-workspace.md) | 在同一个工作区里读文件、运行命令、改文件，改动还可以撤销 | [`50`](examples/50_workspace.py) [`59`](examples/59_workspace_layers.py) [`68`](examples/68_commands.py) |
-| 9. 评估与成本 | [评估](docs/phase5-evaluation.md) | 带版本的任务、重复试验、通过率和用量 | [`09`](examples/09_eval.py) |
+| 9. 评估与成本 | [评估](docs/phase5-evaluation.md) | 带版本的任务、重复试验、通过率和用量 | [`86`](examples/86_repeated_trials.py) [`09`](examples/09_eval.py) |
 |  | [运行结果与资源用量](docs/phase16-trajectory.md) | 给运行结果评分、主 Agent 和子 Agent 共享 token 预算，以及从记录里还原发出的请求 | [`24`](examples/24_trajectory.py) [`29`](examples/29_shared_budget.py) [`33`](examples/33_request_evidence.py) |
-|  | [基准测试](docs/phase25-benchmarks.md) | 给补丁评分，或者给一次运行留下的最终状态评分 | [`64`](examples/64_resolved.py) [`65`](examples/65_final_state.py) |
+|  | [基准测试](docs/phase25-benchmarks.md) | 先用已知对错的 Agent 检验评分器，再给补丁评分，或者给一次运行留下的最终状态评分 | [`87`](examples/87_test_the_grader.py) [`64`](examples/64_resolved.py) [`65`](examples/65_final_state.py) |
 | 10. 验证 | [验收检查](docs/phase28-done-check.md) | 由你的应用定义的检查：每个最终答案都要先通过它，没通过就退回给模型重做 | [`83`](examples/83_done_check.py) |
 | 11. 编排 | [编排](docs/phase27-orchestration.md) | 把 Claude Code、Codex CLI 和本项目的 Agent 这类 harness 当作 worker 进程来驱动；在同一个仓库里并行跑几个，各用各的 worktree；worker 可以向人或别的 worker 提问，得到回答再继续；用合并队列逐个评审、合并、检查它们的分支；同一次对话还能换一个 harness 接着进行 | [`76`](examples/76_drive_harness.py) [`77`](examples/77_isolate_workers.py) [`78`](examples/78_merge_queue.py) [`79`](examples/79_call_orchestrator.py) [`80`](examples/80_ask_a_worker.py) [`81`](examples/81_switch_harnesses.py) [`82`](examples/82_own_agent_worker.py) |
 | 12. 自进化 | [把经验沉淀成提示词和 Skill](docs/phase23-prompts-and-skills.md) | 从过去的运行里总结出提示词和 Skill，再用模型没见过的任务验证，有效的才保留 | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |

@@ -46,7 +46,6 @@ from agent.tools.shell.sandbox import Policy, Sandbox
 
 TEST_FILE = re.compile(r"test.*\.py")  # a file the runner discovers: unittest's default pattern, test*.py
 SKIPPED = "__pycache__"  # bytecode is build output, never part of a patch
-UNGRADED = ({"type": "regex", "value": "^"},)  # the answer is not graded; the patch is
 # The grader's runner: every test file under the directory it starts in, run in one process, and one JSON line at
 # the end with each test's id and how it ended. -I keeps that directory off sys.path until discovery adds it, so
 # json and unittest are the standard library's; -B writes no bytecode.
@@ -217,10 +216,11 @@ class Resolver:
         return self.rejected
 
     def eval_tasks(self) -> list[EvalTask]:
-        """The tasks validation kept, as run_eval takes them; validates first if validate() has not run."""
+        """The tasks validation kept, as run_eval takes them; validates first if validate() has not run. They hold no
+        check of the answer: the patch is graded, by grade()."""
         if self.rejected is None:
             self.validate()
-        return [EvalTask(task.id, task.version, task.issue, UNGRADED, task.max_turns)
+        return [EvalTask(task.id, task.version, task.issue, max_turns=task.max_turns)
                 for task in self.tasks.values() if task.label not in self.rejected]
 
     def prepare(self, task: EvalTask, trial: int) -> None:

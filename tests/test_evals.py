@@ -85,13 +85,30 @@ def test_invalid_task_files_are_rejected(tasks, tmp_path):
 
 
 @pytest.mark.parametrize("expect", [
-    [], [{"type": "equals_typo", "value": "5"}],
+    [{"type": "equals_typo", "value": "5"}],
     [{"type": "equals", "value": "5", "ignore-case": True}],
     [{"type": "contains", "value": ""}], [{"type": "regex", "value": "("}],
 ])
 def test_tasks_constructed_in_code_reject_invalid_checks(expect):
     with pytest.raises(ValueError):
         task(expect=expect)
+
+
+def test_a_task_without_a_check_needs_a_grader_and_then_the_grader_decides(agent):
+    bare = EvalTask("t", 1, "Save the report.")
+    asked = []
+
+    def chat(**kwargs):
+        asked.append(kwargs)
+        return reply("Saved.")
+
+    with pytest.raises(ValueError, match="task t: needs a check in expect, or a grader"):
+        run_eval(agent, [task(id="first"), bare], fixture=lambda task, trial: chat,
+                 prepare=lambda task, trial: asked.append("reset"))
+    assert asked == []  # refused before the first task's request, and before anything is reset
+    outcomes = [run_eval(agent, [bare], fixture=lambda task, trial: chat, grade=lambda trial: missing).tasks[0]
+                .trials[0].outcome for missing in ([], ["no report"])]
+    assert outcomes == ["passed", "failed"]
 
 
 @pytest.mark.parametrize("check, answer, ok", [

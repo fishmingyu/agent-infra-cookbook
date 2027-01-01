@@ -9,6 +9,7 @@ one.
 | Call | Contract |
 | --- | --- |
 | `run_eval(..., prepare=None, observe=None, grade=None)` | `prepare(task, trial)` before each trial; `observe()` after it and its cleanup, as JSON in `Trial.environment`; `grade(record)` returns more failed checks. A grader that raises turns a pass into `error` and keeps any other outcome. |
+| `EvalTask(id, version, prompt, expect=(), max_turns=10)` | `expect` holds checks of the final answer. Without one, `grade` alone decides whether a run that ended with an answer passes; with neither, `run_eval` raises `ValueError` before any trial. |
 | `Trial.audit` | The run's `Run.audit`. Each tool call adds `{"kind": "tool_execution", "call_id", "tool", "failed", "ran"}`, and each ruling of a [done check](verification.md#the-record) `{"kind": "done_check", "check"}`. |
 | `failure_cause(trial) -> str \| None` | None for a pass; else the first that holds: `unscored`, `out of turns`, `out of tokens`, `stopped`, `no action`, `tool error: <type>` (the first failed execution in `Trial.audit`, typed from its result), `unverified` (the run's own done check had failed on the answer it kept), `wrong result`. `format_report` counts them. |
 | `EvalReport.standard_error()` | The standard error of pass@1 with trials clustered by task, `sqrt(Σ (p_t − p̄)² / (T(T − 1)))`; None under two tasks. See [Evaluation](../phase5-evaluation.md#standard-error). |
