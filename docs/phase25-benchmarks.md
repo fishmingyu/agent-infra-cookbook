@@ -19,14 +19,17 @@ that the task was done?
 
 ## Run it
 
-After the [setup](../README.md#quickstart), run the two offline examples:
+After the [setup](../README.md#quickstart), run the three offline examples:
 
 ```bash
+uv run python -m examples.87_test_the_grader
 uv run python -m examples.64_resolved
 uv run python -m examples.65_final_state
 ```
 
-The first is a SWE-bench-shaped task over the July export:
+The first tries three graders on four agents whose grade is known; [Test the
+grader](#test-the-grader) goes through it. The second is a SWE-bench-shaped task
+over the July export:
 
 ```text
 Sandbox: none
@@ -52,8 +55,7 @@ Clean grader and audit: 1 of 4 resolved (correct fix); 1 rejected task not count
 ```
 
 `--sandbox bwrap`, `seatbelt` or `docker` runs the grader's tests in that
-sandbox; the results are the same. The second example checks a July folder's
-final state:
+sandbox; the results are the same. The third checks a July folder's final state:
 
 ```text
 Checker, tested before any trial, on trial 1's amounts
@@ -76,8 +78,8 @@ Replays trial 1: pass@1 0.67; its standard error is 0.19 if the 6 trials are ind
 Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100% if the trials are independent, 34% to ...
 ```
 
-Scripted replies stand in for the model in both, so they measure the harness,
-not a model.
+Scripted replies stand in for the model in all three, so they measure the
+harness, not a model.
 
 ## A task instance
 
@@ -174,6 +176,44 @@ reads the unified diff of the patch's source files; the example's flags an added
 line that touches the test framework or the interpreter's exit, and each finding
 fails the trial. An audit is a heuristic: it catches what it looks for, and a
 person reading the diff catches more.
+
+## Test the grader
+
+A grader is code, and code can be wrong. [87_test_the_grader.py](../examples/87_test_the_grader.py)
+tests it the way other code is tested: on cases whose result is known. The task is
+to save July's report with its total, and four scripted agents stand in for the
+cases. One does nothing, one saves an empty report, and one writes the total it
+remembers without opening a receipt: all three must fail. The fourth reads the two
+receipts and adds them up, and must pass.
+
+```text
+grader 1: is the report there?
+  does nothing            passes 0 of 3
+  saves an empty report   passes 3 of 3  WRONG: it must fail
+  writes 585 from memory  passes 3 of 3  WRONG: it must fail
+  adds up the receipts    passes 3 of 3
+grader 2: is its total 585?
+  does nothing            passes 0 of 3
+  saves an empty report   passes 0 of 3
+  writes 585 from memory  passes 3 of 3  WRONG: it must fail
+  adds up the receipts    passes 3 of 3
+grader 3: is its total the sum of this trial's receipts?
+  trial 1: hotel 88 + train 311 = 399; trial 2: hotel 48 + train 66 = 114; trial 3: hotel 141 + train 323 = 464
+  does nothing            passes 0 of 3
+  saves an empty report   passes 0 of 3
+  writes 585 from memory  passes 0 of 3
+  adds up the receipts    passes 3 of 3
+```
+
+Grader 1 passes an empty file. Grader 2 reads the total, and passes an agent that
+never looked at a receipt. Grader 3 works out the total from receipts that the
+evaluation draws anew for each trial, so a total remembered from another trial is
+wrong, and all four agents get the grade they should.
+
+A grader can be wrong in the other direction too. One that wants a single wording
+fails a right report that says it differently; the agent that must pass is there
+to show it. After a grader is repaired, grade the saved records again with both
+versions and read every trial whose grade changed.
 
 ## The final state
 

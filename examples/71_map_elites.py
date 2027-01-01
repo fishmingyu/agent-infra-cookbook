@@ -1,4 +1,4 @@
-"""MAP-Elites, offline: evolve the route that carries the printed July report past a wall to the mail room.
+"""Keep more than the best, offline: evolve the route that carries the printed July report past a wall to the mail room.
 
 The program is a list of legs, such as 4 squares right then 3 up, and only that list may change. A scripted model
 reads a parent's route and where it ends and extends it toward the mail room, or changes or drops its last leg;
@@ -6,14 +6,14 @@ it never walks into a wall it can see. A grader in this process walks the route 
 close it ends, less a little for each leg. The wall makes the problem deceptive: the closest a route gets without
 going round it is right under the mail room, and every route round it starts by moving away.
 
-Two searches get the same token allowance. One keeps an open archive, every kept route, and draws parents by score
-over one plus children, as Evolve a Program does. The other keeps a MAP-Elites grid: the floor in 2 by 2 blocks,
-one route per block where routes end, the best of each, and parents drawn evenly from the blocks. Each child runs
-in a directory of its own under the sandbox. Both keep routes past the wall's end; they differ in how often they
-draw one as a parent. The searches then run on 100 more seeds with the same allowance, graded in this process from
-the route itself, with the grid's cells chosen four ways: the block where a route ends, the rightmost column it
-reaches, its number of legs, and its code's length. The scripted model stands in for an LLM, so this measures the
-program database, not a model.
+Three searches get the same token allowance. The first always changes the best route it has, as a loop that keeps
+only improvements does. The second keeps an open archive, every route that runs, and draws parents by score over one
+plus children. The third keeps a MAP-Elites grid: the floor in 2 by 2 blocks, one route per block where routes end,
+the best of each, and parents drawn evenly from the blocks. Each child runs in a directory of its own under the
+sandbox. All three find routes past the wall's end; they differ in how often they draw one as a parent. The searches
+then run on 100 more seeds with the same allowance, graded in this process from the route itself, with the grid's
+cells chosen four ways: the block where a route ends, the rightmost column it reaches, its number of legs, and its
+code's length. The scripted model stands in for an LLM, so this measures the program database, not a model.
 """
 
 import ast
@@ -179,6 +179,13 @@ def prompt(parents: list[Candidate]) -> list[dict]:
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": shown}]
 
 
+class BestOnly(Archive):
+    """An archive whose parent is always the best candidate it holds, so a worse one is never changed further."""
+
+    def choose(self, rng: random.Random, k: int = 1) -> list[Candidate]:
+        return [self.best()]
+
+
 class Walked:
     """For the sweep: grade a child from its route in this process, as the stage's grader would grade its output."""
 
@@ -197,9 +204,7 @@ def arrived(children: list[Candidate]) -> Candidate | None:
     return next((c for c in children if c.scores and tuple(c.feedback["floor"]["end"]) == MAIL), None)
 
 
-def search(cell, seed, evaluator, rng, usage, prefix) -> Search:
-    """A search over an open archive when `cell` is None, else over a grid of those cells."""
-    archive = Archive() if cell is None else Elites(cell)
+def search(archive, seed, evaluator, rng, usage, prefix) -> Search:
     return Search(ScriptedClient(scripted_model(random.Random(rng), usage)), "scripted", seed, evaluator, STAGES,
                   prompt, parents=1, archive=archive, rng=rng, max_tokens=60, prefix=prefix)
 
@@ -215,7 +220,7 @@ def ends_of(archive) -> dict[tuple[int, int], int]:
 
 def within(found: Search, allowance: int) -> list[Candidate]:
     """For the sweep: step until the next request, as large as the last, would pass `allowance`, as a TokenLedger
-    would refuse it, but kept in memory, since 500 searches would wait on a file's commits otherwise."""
+    would refuse it, but kept in memory, since 600 searches would wait on a file's commits otherwise."""
     made, spent = [], 0
     while not made or spent + made[-1].tokens <= allowance:
         made.append(found.step())
@@ -259,10 +264,11 @@ def main(rng=2) -> dict:
             seed = evaluator.evaluate(Candidate("c0", PROGRAM), STAGES)
             print(f"Seed c0, no legs: ends at the printer {START}, {distance(START)} squares from the mail room, "
                   f"score {seed.score:.2f}")
-            for name, prefix, cell in (("open archive", "a", None), ("grid", "g", block)):
+            for name, prefix, archive in (("best only", "b", BestOnly()), ("open archive", "a", Archive()),
+                                          ("grid", "g", Elites(block))):
                 usage = []
                 ledger = TokenLedger(Path(directory) / "tokens.db", name, TOKENS)
-                found = search(cell, seed, evaluator, rng, usage, prefix)
+                found = search(archive, seed, evaluator, rng, usage, prefix)
                 children = found.run(ledger=ledger)
                 end = {c.id: c.feedback["floor"]["end"] for c in [seed, *children] if c.scores}
                 there = arrived(children)
@@ -284,8 +290,8 @@ def main(rng=2) -> dict:
                     while at is not None:
                         path.append(at)
                         at = line.get(at.parent)
-                    print("  its line: " + " <- ".join(f"{c.id} ends at {tuple(c.feedback['floor']['end'])}"
-                                                      for c in path))
+                    print("  its line: " + " <- ".join(f"{c.id} ends at {tuple(c.feedback['floor']['end'])}, "
+                                                      f"{c.score:.2f}" for c in path))
                 drawn[name] = {
                     "children": [{"id": c.id, "parent": c.parent, "route": route_of(c.code), "status": c.status,
                                   "stage": c.stage, "end": c.feedback.get("floor", {}).get("end"),
@@ -301,8 +307,9 @@ def main(rng=2) -> dict:
                     if name == "grid" else None,
                 }
             print(f"On {SWEEP} more seeds, {TOKENS:,} tokens each, graded in this process, reached the mail room:")
-            for name, cell in [("open archive", None), *((f"grid by {axis}", cell) for axis, cell in AXES.items())]:
-                reached = sum(arrived(within(search(cell, seed, Walked(), more, [], "s"), TOKENS)) is not None
+            for name, kind, *cell in [("best only", BestOnly), ("open archive", Archive),
+                                      *((f"grid by {axis}", Elites, cell) for axis, cell in AXES.items())]:
+                reached = sum(arrived(within(search(kind(*cell), seed, Walked(), more, [], "s"), TOKENS)) is not None
                               for more in range(1000, 1000 + SWEEP))
                 print(f"  {name}: {reached} of {SWEEP}")
         finally:

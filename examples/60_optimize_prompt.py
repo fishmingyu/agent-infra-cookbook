@@ -5,7 +5,9 @@ The search split holds three arithmetic tasks and the held-out split two. A scri
 the system prompt holds it, and a scripted reflection proposes the rules: "Use the multiply tool for products." is
 kept, and "If asked for a product, answer 45." passes every search task, fails a held-out one and is rejected.
 Every candidate is a line of the lineage. The loop returns the best candidate kept and puts the agent's own prompt
-back; the example then sets the returned one. The trials measure the harness, not a model.
+back; the example then sets the returned one and asks the agent for a product that is not in the search split. With
+`--no-held-out` the memorized answer is kept, so every search task passes and that product comes out as 45. The trials
+measure the harness, not a model.
 """
 
 import argparse
@@ -19,6 +21,7 @@ from examples._offline import product_rules_fixture, prompt_proposer_chat
 
 EVALS = Path(__file__).resolve().parent.parent / "evals"
 START = "Use the arithmetic tools. Return only the final integer."
+PRODUCT = "(1 + 2) * (3 + 4)"  # not in the search split
 
 
 def rate(value):
@@ -56,6 +59,9 @@ def main(argv=None):
     print(f"prompt now: candidate {best.id}")
     for line in agent.system_prompt.splitlines():
         print(f"  {line}")
+    answer = agent.run(f"Compute {PRODUCT}. Return only the final integer.",
+                       client=ScriptedClient(product_rules_fixture(None, None))).content
+    print(f"asked for {PRODUCT}, which is 21, it answers {answer}")
 
 
 if __name__ == "__main__":

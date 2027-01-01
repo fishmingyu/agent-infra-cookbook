@@ -46,14 +46,16 @@ lineage: 3 lines, 2 kept
 prompt now: candidate 1
   Use the arithmetic tools. Return only the final integer.
   Use the multiply tool for products.
+asked for (1 + 2) * (3 + 4), which is 21, it answers 21
 ```
 
 `multiply-tight` allows two requests, too few to call the tools and answer. Its check expects 45, and the
 reflection reads the checks of the tasks it failed, so the second proposal writes that answer into the prompt. It
 passes every search task and fails `multiply-pairs`, which wants 21: the held-out split is what shows that the
-rewrite memorized an answer. With `--no-held-out` the search split decides alone, and candidate 2 is kept.
-`optimize` puts the agent's own prompt back when it returns; the example then sets the candidate it returned, which
-is the prompt it prints last.
+rewrite memorized an answer. With `--no-held-out` the search split decides alone: candidate 2 is kept with every
+task passed, and the last line says that the agent answers 45 where 21 is right. `optimize` puts the agent's own
+prompt back when it returns; the example then sets the candidate it returned, prints that prompt and asks the agent
+for the product.
 
 The second drafts skills from three July report trials and admits one:
 

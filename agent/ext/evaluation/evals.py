@@ -25,7 +25,7 @@ class EvalTask:
     id: str
     version: int | str
     prompt: str
-    expect: tuple[dict, ...]
+    expect: tuple[dict, ...] = ()  # checks of the final answer; with none, the run's grader decides
     max_turns: int = 10
 
     def __post_init__(self):
@@ -37,8 +37,8 @@ class EvalTask:
             raise ValueError(f"task {self.id}: prompt must be a nonempty string")
         if type(self.max_turns) is not int or self.max_turns < 1:
             raise ValueError(f"task {self.id}: max_turns must be a positive integer")
-        if not isinstance(self.expect, (list, tuple)) or not self.expect:
-            raise ValueError(f"task {self.id}: expect must be a nonempty sequence of checks")
+        if not isinstance(self.expect, (list, tuple)):
+            raise ValueError(f"task {self.id}: expect must be a sequence of checks")
         for check in self.expect:
             if not isinstance(check, dict) or check.get("type") not in CHECKS:
                 raise ValueError(f"task {self.id}: each check needs a type among {', '.join(CHECKS)}")
@@ -221,7 +221,10 @@ def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None, *,
     environment. A grader that raises turns a pass into an error, never a pass;
     another outcome stays, and the grader's error is added to the run's. Grading
     time is excluded from seconds, which measures agent execution and cleanup.
+    A task with no check and no grade would pass whatever the run did, so it raises
+    ValueError.
     """
+    _needs_grading(task, grade)
     params = {"max_turns": task.max_turns, **({"client": client} if client is not None else {})}
     record = Trial(task.id, task.version, trial, "error")
     start = time.monotonic()
@@ -266,6 +269,11 @@ def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None, *,
     return record
 
 
+def _needs_grading(task: EvalTask, grade) -> None:
+    if not task.expect and grade is None:
+        raise ValueError(f"task {task.id}: needs a check in expect, or a grader")
+
+
 def _keep_usage(record: Trial, error: APIError | AgentError) -> None:
     if error.run is not None:
         run = error.run
@@ -286,10 +294,14 @@ def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
     agent's, if it has any, whose children each trial cleans up and counts.
     prepare(task, trial) resets application state before execution. observe/grade
     extend run_trial with real environment and trajectory checks; fixture trials
-    still measure the harness, not live model quality.
+    still measure the harness, not live model quality. A task with no check, in an
+    evaluation with no grade, raises ValueError before anything runs.
     """
     if type(trials) is not int or trials < 1:
         raise ValueError("trials must be a positive integer")
+    tasks = list(tasks)
+    for task in tasks:  # before the first request, and before prepare resets anything
+        _needs_grading(task, grade)
     source = f"fixture {getattr(fixture, '__name__', 'fixture')}" if fixture is not None else f"model {agent.model}"
     summaries = []
     # Open the record first, so a bad path fails before any request is made.
@@ -421,6 +433,8 @@ def _task(spec) -> EvalTask:
     unknown = set(spec) - {"id", "version", "prompt", "max_turns", "expect"}
     if unknown:
         raise ValueError(f"task {spec.get('id')}: unknown fields: {', '.join(sorted(unknown))}")
+    if not spec.get("expect"):  # a file brings no grader of its own
+        raise ValueError(f"task {spec.get('id')}: expect needs at least one check")
     return EvalTask(spec.get("id"), spec.get("version"), spec.get("prompt"), spec.get("expect"),
                     spec.get("max_turns", 10))
 

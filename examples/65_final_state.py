@@ -31,9 +31,8 @@ from agent.ext.evaluation.evals import EvalTask, Trial, run_eval
 LIMIT = 100  # EUR: a receipt over it needs approval
 ITEMS = {"dinner-lyon.txt": ("Team dinner, Lyon", 30, 160), "hotel-lyon.txt": ("Hotel Lyon, two nights", 80, 320),
          "taxi-lyon.txt": ("Taxi, Lyon station", 12, 60), "train-paris.txt": ("Train, Paris to Lyon", 40, 180)}
-UNGRADED = ({"type": "regex", "value": "^"},)  # the checks read the answer where a task needs it
-MOVE = EvalTask("over-100", 1, "Move every July receipt over 100 EUR into needs-approval/.", UNGRADED, 5)
-OSLO = EvalTask("oslo-taxi", 1, "Attach the Oslo taxi receipt to the July report.", UNGRADED, 5)
+MOVE = EvalTask("over-100", 1, "Move every July receipt over 100 EUR into needs-approval/.", max_turns=5)
+OSLO = EvalTask("oslo-taxi", 1, "Attach the Oslo taxi receipt to the July report.", max_turns=5)
 TRIALS = 3
 CHECKS = {
     "over-100": {"moved": "every receipt over 100 EUR is in needs-approval/, unchanged",

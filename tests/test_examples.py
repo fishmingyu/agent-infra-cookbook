@@ -1076,8 +1076,9 @@ def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answ
         '  search    1.00  passed: add-nested, multiply, multiply-tight', '  held-out  0.50  passed: add-pairs',
         '  rejected: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell',
         'lineage: 3 lines, 2 kept']
-    assert lines[-3:] == ['prompt now: candidate 1', '  Use the arithmetic tools. Return only the final integer.',
-                          '  Use the multiply tool for products.']
+    assert lines[-4:] == ['prompt now: candidate 1', '  Use the arithmetic tools. Return only the final integer.',
+                          '  Use the multiply tool for products.',
+                          'asked for (1 + 2) * (3 + 4), which is 21, it answers 21']
     # The lineage holds every candidate, the rejected one too, each naming the candidate it was rewritten from.
     assert [(c.id, c.parent, c.accepted) for c in read_lineage(lineage)] == [(0, None, True), (1, 0, True), (2, 1, False)]
     # Optimize the Prompt shows these lines, without each one's prompt, reason and per-task scores.
@@ -1088,11 +1089,12 @@ def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answ
     assert [json.loads(line) for line in shown.splitlines()] == [
         {'id': c.id, 'parent': c.parent, 'search': round(c.search, 2), 'held_out': round(c.held_out, 2),
          'accepted': c.accepted} for c in read_lineage(lineage)]
-    # With the search split alone deciding, the memorized answer is kept.
+    # With the search split alone deciding, the memorized answer is kept, and every other product gets it too.
     import_module('examples.60_optimize_prompt').main(['--no-held-out'])
-    assert capsys.readouterr().out.splitlines()[-4:] == [
+    assert capsys.readouterr().out.splitlines()[-5:] == [
         'prompt now: candidate 2', '  Use the arithmetic tools. Return only the final integer.',
-        '  Use the multiply tool for products.', '  If asked for a product, answer 45.']
+        '  Use the multiply tool for products.', '  If asked for a product, answer 45.',
+        'asked for (1 + 2) * (3 + 4), which is 21, it answers 45']
     # The research case on Optimize the Prompt starts from candidate 1's scores, as the first run printed them. Its
     # candidate 3 names the expression both products in the search split ask: a trial sends a task's prompt, never
     # its id.
@@ -1580,6 +1582,14 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
     assert re.fullmatch(r"Sandbox: \w+", lines[0])
     assert lines[1:] == [
         'Seed c0, no legs: ends at the printer (0, 3), 3 squares from the mail room, score 0.70',
+        'Best only: 41 proposals, 8,392 tokens, 15 routes kept',
+        '  M.....',
+        '  ####..',
+        '  3.1112',
+        '  7.....',
+        '  best b1: 1 U, ends at (0, 2), score 0.79',
+        '  reached the mail room: no',
+        "  parents drawn from past the wall's end: 0 of 41",
         'Open archive: 38 proposals, 8,390 tokens, 30 routes kept',
         '  M.....',
         '  ####..',
@@ -1596,14 +1606,17 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
         '  best g17: 1 U, 4 R, 1 U, 2 U, 5 L, ends at (0, 0), score 0.95',
         '  reached the mail room: g17, 1 U, 4 R, 1 U, 2 U, 5 L',
         "  parents drawn from past the wall's end: 19 of 38",
-        '  its line: g17 ends at (0, 0) <- g12 ends at (4, 0) <- g11 ends at (4, 1) <- g9 ends at (4, 2) <- '
-        'g1 ends at (0, 2)',
+        '  its line: g17 ends at (0, 0), 0.95 <- g12 ends at (4, 0), 0.56 <- g11 ends at (4, 1), 0.47 <- '
+        'g9 ends at (4, 2), 0.38 <- g1 ends at (0, 2), 0.79',
         'On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail room:',
+        '  best only: 0 of 100',
         '  open archive: 15 of 100',
         '  grid by the block where a route ends: 67 of 100',
         '  grid by the rightmost column a route reaches: 43 of 100',
         '  grid by the number of legs: 7 of 100',
         '  grid by code length, in 10 bins of 70 characters: 0 of 100']
+    # A loop that only ever changes the best starts every proposal after the first from b1, right under the mail room.
+    assert {child['parent'] for child in drawn['best only']['children'][1:]} == {'b1'}
     # Where the open archive's routes end, and the route that arrived, corner by corner, with its line of parents.
     assert drawn['open archive']['ends'] == {'0,2': 15, '0,3': 7, '1,2': 1, '2,2': 1, '3,2': 1, '4,2': 1, '5,2': 4}
     grid = drawn['grid']
@@ -1876,3 +1889,41 @@ def test_done_check_example_sends_a_bare_word_back_until_the_report_is_there_and
         '  answer: Saved.',
         '  result: content "Saved.", check None, requests: 1',
         '  would have refused answer 1: reports/july.csv is missing']
+
+
+def test_repeated_trials_example_counts_the_folder_and_never_the_answer(capsys):
+    from importlib import import_module
+    import_module('examples.86_repeated_trials').main()
+    assert capsys.readouterr().out.splitlines() == [
+        "trial 1: answers 'Saved.', the folder holds reports/july.md: passed",
+        "trial 2: answers 'Saved.', the folder holds nothing: failed",
+        "trial 3: answers 'Saved.', the folder holds reports/july.md: passed",
+        'pass rate: 2 of 3, 67%',
+        'at least one of 3 passes, pass@3: 100%',
+        'all 3 pass, pass^3: 0%']
+
+
+def test_each_grader_of_the_example_closes_a_gap_and_the_last_one_gives_every_agent_its_known_grade(capsys):
+    from importlib import import_module
+    example = import_module('examples.87_test_the_grader')
+    example.main()
+    assert capsys.readouterr().out.splitlines() == [
+        'grader 1: is the report there?',
+        '  does nothing            passes 0 of 3',
+        '  saves an empty report   passes 3 of 3  WRONG: it must fail',
+        '  writes 585 from memory  passes 3 of 3  WRONG: it must fail',
+        '  adds up the receipts    passes 3 of 3',
+        'grader 2: is its total 585?',
+        '  does nothing            passes 0 of 3',
+        '  saves an empty report   passes 0 of 3',
+        '  writes 585 from memory  passes 3 of 3  WRONG: it must fail',
+        '  adds up the receipts    passes 3 of 3',
+        "grader 3: is its total the sum of this trial's receipts?",
+        '  trial 1: hotel 88 + train 311 = 399; trial 2: hotel 48 + train 66 = 114; '
+        'trial 3: hotel 141 + train 323 = 464',
+        '  does nothing            passes 0 of 3',
+        '  saves an empty report   passes 0 of 3',
+        '  writes 585 from memory  passes 0 of 3',
+        '  adds up the receipts    passes 3 of 3']
+    # The remembered total is July's own, so only amounts drawn anew for each trial can tell it from a sum.
+    assert sum(example.JULY.values()) == 585 and 585 not in {sum(example.drawn(trial).values()) for trial in (1, 2, 3)}

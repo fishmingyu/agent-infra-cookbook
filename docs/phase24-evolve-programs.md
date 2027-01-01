@@ -269,10 +269,20 @@ printer to the mail room, past a wall. A route scores by how close it ends to
 the mail room, less 0.01 a leg. The closest a route gets without going round the
 wall is just below it, under the mail room, which scores 0.79, and every route
 round it starts by moving away: one at the wall's far end scores about 0.38.
-Both searches get 8,500 tokens, 38 proposals each, from the same scripted model,
-which extends a route toward the mail room when an open direction gets closer:
+Three searches get 8,500 tokens each from the same scripted model, which extends
+a route toward the mail room when an open direction gets closer. The first
+always changes the best route it has, as a loop that keeps only improvements
+does:
 
 ```text
+Best only: 41 proposals, 8,392 tokens, 15 routes kept
+  M.....
+  ####..
+  3.1112
+  7.....
+  best b1: 1 U, ends at (0, 2), score 0.79
+  reached the mail room: no
+  parents drawn from past the wall's end: 0 of 41
 Open archive: 38 proposals, 8,390 tokens, 30 routes kept
   M.....
   ####..
@@ -289,8 +299,9 @@ Grid: 38 proposals, 8,412 tokens, 6 routes kept
   best g17: 1 U, 4 R, 1 U, 2 U, 5 L, ends at (0, 0), score 0.95
   reached the mail room: g17, 1 U, 4 R, 1 U, 2 U, 5 L
   parents drawn from past the wall's end: 19 of 38
-  its line: g17 ends at (0, 0) <- g12 ends at (4, 0) <- g11 ends at (4, 1) <- g9 ends at (4, 2) <- g1 ends at (0, 2)
+  its line: g17 ends at (0, 0), 0.95 <- g12 ends at (4, 0), 0.56 <- g11 ends at (4, 1), 0.47 <- g9 ends at (4, 2), 0.38 <- g1 ends at (0, 2), 0.79
 On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail room:
+  best only: 0 of 100
   open archive: 15 of 100
   grid by the block where a route ends: 67 of 100
   grid by the rightmost column a route reaches: 43 of 100
@@ -298,10 +309,13 @@ On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail r
   grid by code length, in 10 bins of 70 characters: 0 of 100
 ```
 
-A number is how many kept routes end on that square, `+` ten or more. Both
-databases keep routes past the wall's end; the open archive holds five there.
-They differ in the draw:
+A number is how many kept routes end on that square, `+` ten or more. All three
+find routes past the wall's end. They differ in the draw:
 
+- The search that always changes the best finds b1, right under the mail room,
+  with its first proposal, and every later one starts from b1. Each change of it
+  ends farther away or under the wall again, so b1 stays the best, and none of
+  the 100 other seeds gets through either.
 - Weighted by score over one plus children, the open archive took a parent from
   past the wall's end for 3 of its 38 proposals, since the routes under the wall
   score higher.
@@ -309,7 +323,7 @@ They differ in the draw:
   descends from that line, through g9, which scored half what g1 did. g17 ends
   on the mail room in five legs, so it scores 0.95.
 
-Each child of the two traced searches runs in the sandbox. The sweep over 100
+Each child of the three traced searches runs in the sandbox. The sweep over 100
 more seeds grades the route itself in this process, the same walk the stage's
 grader does, and stops each search before the request that would pass its 8,500
 tokens, as a `TokenLedger` would. The scripted model stands in for an LLM, so
@@ -327,6 +341,7 @@ The sweep runs the same grid four ways:
 | The number of legs | 7: every length's best route ends under the wall or at the printer |
 | Code length, in 10 bins of 70 characters | 0: every route is about as long, so the grid is one or two cells |
 | No grid: the open archive | 15 |
+| No grid: always the best | 0 |
 
 An axis that cannot tell the trap from the way out does no better than the
 open archive, and can do worse. Code length is what OpenEvolve's default

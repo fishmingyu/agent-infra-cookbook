@@ -4,9 +4,39 @@ Run versioned tasks against an agent several times, check each final answer,
 and report outcomes, pass rates with their standard error, what kept each
 failed trial from passing, and the usage every run cost.
 
-## Run it
+## One task, three trials
 
-After the [setup](../README.md#quickstart), run the offline example:
+After the [setup](../README.md#quickstart), run one task three times:
+
+```bash
+uv run python -m examples.86_repeated_trials
+```
+
+```text
+trial 1: answers 'Saved.', the folder holds reports/july.md: passed
+trial 2: answers 'Saved.', the folder holds nothing: failed
+trial 3: answers 'Saved.', the folder holds reports/july.md: passed
+pass rate: 2 of 3, 67%
+at least one of 3 passes, pass@3: 100%
+all 3 pass, pass^3: 0%
+```
+
+The task is to save July's report. A model draws each word from several likely
+ones, so one request can end in two ways. Here the replies are scripted to
+differ: in trial 2 no tool is called and the answer is "Saved." all the same. A
+single run would have shown an agent that works or one that does not, whichever
+it happened to be. The share of trials that pass, the pass rate, says how often
+it works; here it says nothing about a model.
+
+Each trial starts from an empty folder and a new session, so none can use what
+another left. When its run is over, a **grader**, a function of the
+application's, looks in the folder and says what is missing. The answer decides
+nothing here, and the grader changes nothing in the run. A check that acts
+inside a run, and can send its answer back, is a [done check](phase28-done-check.md).
+
+## Three tasks from a file
+
+A task can also be checked by its answer alone, and a file can hold several:
 
 ```bash
 uv run python -m examples.09_eval --offline
@@ -83,7 +113,10 @@ that reads the file, or a corpus that ignores it.
 
 Add `"ignore_case": true` to any check. `EvalTask` rejects invalid fields,
 empty check values and invalid regular expressions; `load_tasks()` also rejects
-unknown task fields and duplicate ids before anything runs. The model,
+unknown task fields, duplicate ids and a task without a check before anything
+runs. A task made in code may leave `expect` out when the evaluation has a
+grader, as example 86's does; with neither, `run_eval()` raises `ValueError`
+before anything runs, since its trials would pass whatever a run did. The model,
 tools and system prompt are not part of a task: they come from the `Agent` you
 pass, as they do for sessions.
 
@@ -124,8 +157,8 @@ folder it leaves, as OSWorld and τ-bench grade a final state.
 
 | Outcome | Raised or returned | Counts toward pass rates |
 | --- | --- | --- |
-| `passed` | an answer that passes every check | yes |
-| `failed` | an answer that fails a check, or an `AgentError` such as a refusal, a truncated answer or a request too large for the context window; the report names the reason | yes |
+| `passed` | an answer that passes every check, the task's and the grader's | yes |
+| `failed` | an answer that fails a check, the task's or the grader's, or an `AgentError` such as a refusal, a truncated answer or a request too large for the context window; the report names the reason | yes |
 | `budget_exceeded` | `MaxTurnsExceeded` or `TokenBudgetExceeded`: the turn or token budget ran out before a final answer | yes, as not passed |
 | `error` | an `APIError`: a lost connection, an HTTP error, an unparsable response or missing configuration, such as a token budget that cannot be enforced; or a grader that raised on a passing run | no, reported separately |
 
@@ -334,5 +367,6 @@ it gives no formula, so the one above is the textbook cluster-robust estimate,
 not theirs. It also reads traces to group failures by cause, which
 `failure_cause` does for the records this harness keeps.
 
-Read [evals.py](../agent/ext/evaluation/evals.py) for the runner and
-[09_eval.py](../examples/09_eval.py) for the example.
+Read [evals.py](../agent/ext/evaluation/evals.py) for the runner, and
+[86_repeated_trials.py](../examples/86_repeated_trials.py) and
+[09_eval.py](../examples/09_eval.py) for the examples.
