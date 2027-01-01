@@ -387,6 +387,15 @@ test("however a step is reached, the page shows that step's own change, and not 
   const go = flow.slice(flow.indexOf("  function go(toStage, toFrame, mode"));
   assert.ok(go.indexOf("frame = toFrame;") < go.indexOf("followRows(prior() || before"));
   assert.match(flow, /const earlier = prior\(\);\n {4}if \(earlier\) followRows\(earlier, "jump"\);/);
+  // The held foot marks the number that change is of. Back into the fourth step of An Agent That Edits Itself it
+  // marked Tokens, which the fifth had changed, beside a sentence on the two the fourth changes.
+  assert.match(flow, /const since = prior\(\) \|\| painted;\n {6}tally\.innerHTML = tallyLine\(scene, state,/);
+  const numbers = (from, to) => Object.keys(to.metrics).filter((key) => from.metrics[key][0] !== to.metrics[key][0]);
+  const edits = flowStages("self-edit").flatMap(({ frames: count }, stage) =>
+    Array.from({ length: count }, (_, frame) => flowState("self-edit", stage, frame, { layout: "phone" })));
+  const kept = edits.findIndex(({ caption }) => caption.includes("5 of 10, and the archive keeps it"));
+  assert.deepEqual(numbers(edits[kept - 1], edits[kept]).length, 2);
+  assert.ok(!numbers(edits[kept + 1], edits[kept]).some((key) => numbers(edits[kept - 1], edits[kept]).includes(key)));
   // The two stops differ: what the tenth step changes stands far over the ninth's event.
   const [before, after] = stepTo("stream", "phone", "`data: [DONE]` ends the stream");
   const frames = flowStages("stream").flatMap(({ frames: count }, stage) =>

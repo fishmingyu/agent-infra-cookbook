@@ -483,6 +483,21 @@ def test_input_waiting_behind_an_answer_kept_unverified_is_taken_and_checked_on_
     assert stopped.value.run.check is None  # the ruling was on September's answer, and October's has none
 
 
+def test_a_steering_input_taken_after_a_refusal_leaves_the_ruling_on_the_run(tmp_path):
+    journal = InputJournal(tmp_path / "inputs.db", scope="kim")
+    journal.enqueue("july", TASK)
+
+    def steered():  # Kim types while the check runs
+        journal.enqueue("short", "Keep it short.", mode="steering")
+        return FAILED
+
+    with pytest.raises(APIConnectionError) as stopped:
+        journal.run(agent(say("A1"), APIConnectionError("down"), check=Scripted(steered)))
+    run = stopped.value.run
+    assert outline(run.messages)[-3:] == ["A1", "refused 1", "input"]
+    assert run.check["status"] == "refused"  # the last stored answer is still the one the check refused
+
+
 def test_a_parent_reads_what_the_check_ruled_unless_it_only_observed():
     for result, options, shown in ((FAILED, {"rounds": 1}, "unverified"), (PASSED, {}, "verified"),
                                    (FAILED, {"mode": "observe"}, None)):

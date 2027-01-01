@@ -34,7 +34,7 @@ class Run:
     content: str | None = None  # the final answer
     reasoning: str | None = None
     output: object = None  # the final answer decoded, when the run has an output schema
-    check: dict | None = None  # the done check's ruling on the last answer stored for the current request: its details
+    check: dict | None = None  # the done check's ruling on the last stored answer, until an idle input asks for another
     context_ratio: float = 1.0  # a session run's size of a request: its estimate times this, plus the offset
     context_offset: int = 0
     extension_state: dict = field(default_factory=dict)  # whole per-extension state, committed with tool batches

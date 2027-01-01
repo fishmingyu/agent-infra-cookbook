@@ -680,12 +680,12 @@ in the configuration column. Status uses text as well as semantic color.
   screen says its metrics that change again in its held foot, over the sentence and in line with its words, while the
   page has left their boxes, under the header or past the screen's foot: a tally of short names in `muted`, each with
   its value in `mono` `ink`, the pairs 14px apart and wrapping whole, with no mark between them to end a line
-  (`Parent 1   Stopped clerks 6`), on a phone 6px under the progress line, the value a step changed in `accent-ink` on a 1px ring
-  of the `accent`, so a count a step changes out of view is still read as it changes. A name is at most 14
-  characters, the box's own where that is short. The tally is laid with every line it says in one place, so the foot
-  keeps its height, and shows only while a box's value is off the room, less than 90% of its line showing there, so
-  no number is said twice on the screen, even where the header cuts a box's name alone; a
-  step that changes a metric keeps its box in the room with what the step changes where the two fit together.
+  (`Parent 1   Stopped clerks 6`), on a phone 6px under the progress line, the value the frame changes, however it was
+  reached, in `accent-ink` on a 1px ring of the `accent`, so a count that changes out of view is still read as it
+  changes. A name is at most 14 characters, the box's own where that is short. The tally is laid with every line it says
+  in one place, so the foot keeps its height, and shows only while a box's value is off the room, less than 90% of its
+  line showing there, so no number is said twice on the screen, even where the header cuts a box's name alone; a step
+  that changes a metric keeps its box in the room with what the step changes where the two fit together.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither. A tag is part of its sentence: it stands

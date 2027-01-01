@@ -14046,9 +14046,12 @@ function mountScene(el, id, layout) {
       metric.dataset.tone = tone;
       metric.querySelector("b").textContent = text;
     }
+    // The foot marks the number the frame itself changes, as the page goes to that change (followRows), however the
+    // frame was reached; the first frame, which has none before it, marks what the step changed.
     if (tally) {
+      const since = prior() || painted;
       tally.innerHTML = tallyLine(scene, state, Object.keys(state.metrics)
-        .filter((key) => painted && painted.metrics[key][0] !== state.metrics[key][0]));
+        .filter((key) => since && since.metrics[key][0] !== state.metrics[key][0]));
       tallyCheck();
     }
     painted = state;

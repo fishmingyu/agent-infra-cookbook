@@ -78,10 +78,10 @@ An exception from a `done_check` stops the run before the answer is stored.
 ## The record
 
 Each verdict leaves one record, the verdict's `details` with its `status`. It is
-`Run.check` until the run stores another answer or takes another input, a row
-`{"kind": "done_check", "check": {...}}` in `Run.audit`, the `check` of a
-`{"type": "done_check", "check", "message"}` event, and the `check` of the
-stored notice when there is one. This is a refusal by a `DoneCheck`:
+`Run.check` until the run stores another answer or an input taken at `"idle"`
+asks for one, a row `{"kind": "done_check", "check": {...}}` in `Run.audit`, the
+`check` of a `{"type": "done_check", "check", "message"}` event, and the `check`
+of the stored notice when there is one. This is a refusal by a `DoneCheck`:
 
 ```json
 {"role": "notice",
