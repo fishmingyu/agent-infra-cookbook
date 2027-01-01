@@ -23,7 +23,8 @@ When two rules disagree: what the person asked for comes first, then `AGENTS.md`
   worked out.
 - **G.3 Open on a conflict.** First what goes wrong without the idea, in the running example, so that something has to
   give. Then the idea, as the way out. A mechanism with no problem before it reads as a list of features.
-- **G.4 Everything on the page supports its one point.** An interesting fact that does not goes to "Go deeper", or out.
+- **G.4 Everything on the page supports its one point.** Move an interesting fact that serves another point to
+  "Go deeper", or cut it.
 - **G.5 Do not overclaim.** A smaller exact statement beats a larger loose one. Name the condition it holds under.
 
 ## A course
