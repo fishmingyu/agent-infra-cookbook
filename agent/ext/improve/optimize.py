@@ -39,12 +39,13 @@ def read_lineage(path: str | Path) -> list[Candidate]:
     path = Path(path)
     if not path.exists():
         return []
-    return [Candidate(**json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    lines = path.read_text(encoding="utf-8").split("\n")  # not splitlines(), which also splits at U+2028 in a prompt
+    return [Candidate(**json.loads(line)) for line in lines if line.strip()]
 
 
 def optimize(agent: Agent, search: Sequence[EvalTask], held_out: Sequence[EvalTask], *, lineage: str | Path,
              rounds: int = 3, trials: int = 1, fixture=None, client=None, prepare=None, observe=None,
-             grade=None) -> Candidate:
+             grade=None, instructions: str = REFLECT) -> Candidate:
     """Rewrite the agent's system prompt from its failed search trials, and return the best candidate kept.
 
     Each round sends one request through `client` (the agent's by default) with the current prompt, the search
@@ -54,7 +55,8 @@ def optimize(agent: Agent, search: Sequence[EvalTask], held_out: Sequence[EvalTa
     ValueError. Every candidate, kept or not, is appended to `lineage` as one JSON line before the next round
     starts; ids continue after the highest in the file. The loop stops after `rounds`
     proposals, or once the current prompt fails no search task. `fixture`, `prepare`, `observe` and `grade`
-    go to run_eval; with a fixture the trials measure the harness, not a model. The agent's own prompt is
+    go to run_eval; with a fixture the trials measure the harness, not a model. `instructions` is the system
+    prompt of the request that writes a rewrite, which proposer.py improves in turn. The agent's own prompt is
     put back before this returns."""
     if type(rounds) is not int or rounds < 1:
         raise ValueError("rounds must be a positive integer")
@@ -82,7 +84,7 @@ def optimize(agent: Agent, search: Sequence[EvalTask], held_out: Sequence[EvalTa
         for number in range(start + 1, start + rounds + 1):
             if not failures:
                 break
-            proposal = _propose(agent, client, current.prompt, failures, tried)
+            proposal = _propose(agent, client, instructions, current.prompt, failures, tried)
             if proposal and proposal != current.prompt and proposal not in tried:
                 found, kept = score(proposal)
                 candidate = _candidate(number, current.id, proposal, found, kept)
@@ -101,6 +103,11 @@ def optimize(agent: Agent, search: Sequence[EvalTask], held_out: Sequence[EvalTa
         agent.system_prompt = original
 
 
+def rose(rate: float | None, before: float | None) -> bool:
+    """Whether a pass rate went up. One that could not be scored never did, and equal counts can differ by a bit."""
+    return None not in (rate, before) and rate > before + 1e-9
+
+
 def _gate(candidate: Candidate, current: Candidate, checked: bool) -> tuple[bool, str]:
     """Keep a candidate only if every task could be scored, the search split rose and the held-out split did not
     fall. A task left unscored, every trial of it an API error, would drop out of a split's mean."""
@@ -108,12 +115,12 @@ def _gate(candidate: Candidate, current: Candidate, checked: bool) -> tuple[bool
     if unscored:
         return False, f"not every task could be scored: {', '.join(unscored)}"
     search = f"search {_rate(current.search)} → {_rate(candidate.search)}"
-    if candidate.search is None or current.search is None or candidate.search <= current.search:
+    if not rose(candidate.search, current.search):
         return False, f"{search} did not rise"
     if not checked:
         return True, f"{search} rose; no held-out split"
     held_out = f"held-out {_rate(current.held_out)} → {_rate(candidate.held_out)}"
-    if candidate.held_out is None or current.held_out is None or candidate.held_out < current.held_out:
+    if None in (candidate.held_out, current.held_out) or rose(current.held_out, candidate.held_out):
         return False, f"{search} rose; {held_out} fell"
     return True, f"{search} rose; {held_out} did not fall"
 
@@ -135,12 +142,12 @@ def _failures(report: EvalReport, tasks: list[EvalTask]) -> list[dict]:
             for summary in report.tasks for trial in summary.trials if trial.outcome in ("failed", "budget_exceeded")]
 
 
-def _propose(agent: Agent, client, prompt: str, failures: list[dict], tried: list[str]) -> str:
+def _propose(agent: Agent, client, instructions: str, prompt: str, failures: list[dict], tried: list[str]) -> str:
     """One reflection request; the reply's text is the proposed prompt, stripped."""
     request = json.dumps({"system_prompt": prompt, "failed": failures, "not_kept": tried}, ensure_ascii=False,
                          indent=1)
     reflector = Agent(model=agent.model, client=client if client is not None else agent.client,
-                      system_prompt=REFLECT, compact_at=None)
+                      system_prompt=instructions, compact_at=None)
     return (reflector.run(request, max_turns=1).content or "").strip()
 
 

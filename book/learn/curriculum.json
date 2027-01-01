@@ -6694,13 +6694,13 @@
         ],
         "Reflect": [
           "failures, tried = _failures(found, search), []",
-          "proposal = _propose(agent, client, current.prompt, failures, tried)"
+          "proposal = _propose(agent, client, instructions, current.prompt, failures, tried)"
         ],
         "Keep": [
           "found, kept = score(proposal)",
           "accepted, reason = _gate(candidate, current, bool(held_out))",
           [
-            "if candidate.search is None or current.search is None",
+            "if not rose(candidate.search, current.search):",
             2
           ],
           "return True, f\"{search} rose; {held_out} did not fall\"",
@@ -6710,12 +6710,12 @@
           ]
         ],
         "Overfit": [
-          "proposal = _propose(agent, client, current.prompt, failures, tried)",
+          "proposal = _propose(agent, client, instructions, current.prompt, failures, tried)",
           "found, kept = score(proposal)"
         ],
         "Reject": [
           [
-            "if candidate.held_out is None or current.held_out is None",
+            "if None in (candidate.held_out, current.held_out)",
             2
           ],
           "tried.append(proposal)",
@@ -7651,7 +7651,7 @@
         },
         {
           "title": "Not yet recursive",
-          "text": "In DGM the agent that is edited proposes the next edit, so a better agent can make better edits. Here the tool that changes never proposes: DGM’s loop, **without its self-reference**."
+          "text": "In DGM the agent that is edited makes the next edit, from a description another model writes, so a better agent can make better edits. Here the tool that changes makes none: DGM’s loop, **without its self-reference**."
         }
       ],
       "source": "agent/ext/improve/evolve.py",
@@ -7723,6 +7723,12 @@
       ],
       "project": "Let the agent improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
       "referenceLabel": "Evolve programs and tools",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.85_improve_the_proposer",
+          "note": "The instructions that rewrite an agent’s prompt are improved in turn"
+        }
+      ],
       "codeFolds": [
         [
           "child = Candidate(f\"{self.prefix}{self.number}\"",

@@ -367,7 +367,7 @@ export const studies = [
       + "26 claimed that the procedure making improvements got better, not only its product.",
     limit: "The audit reads what papers report, not whether the systems work. Only 22% of the 90 examined two "
       + "or more runs of the full loop.",
-    question: "In DGM, the agent that is edited proposes the next edit. Say round 3’s agent proposed c8, "
+    question: "In DGM, the agent that is edited makes the next edit. Say round 3’s agent made c8, "
       + "at 10 of 10. How would you show it edits better than round 1’s?",
     choices: [
       {

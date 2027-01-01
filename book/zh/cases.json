@@ -89,7 +89,7 @@
   "Same start, same budget": "起点和预算都相同",
   "The authors coded 114 studies, 90 of which call their systems recursively self-improving. 26 claimed that the procedure making improvements got better, not only its product.": "作者逐项标注了 114 项研究，其中 90 项说自己的系统能递归自我改进。有 26 项声称，变好的不只是产物，做改进的方法本身也变好了。",
   "The audit reads what papers report, not whether the systems work. Only 22% of the 90 examined two or more runs of the full loop.": "这次审查只看论文报告了什么，不验证系统是否有效。那 90 项里，把整套循环从头到尾跑过至少两次来考察的，只有 22%。",
-  "In DGM, the agent that is edited proposes the next edit. Say round 3’s agent proposed c8, at 10 of 10. How would you show it edits better than round 1’s?": "在 DGM（Darwin Gödel Machine）里，被改过的 Agent 会自己提出下一次修改。假设第 3 轮的 Agent 提出了候选 c8，得分 10/10。怎样证明它比第 1 轮的更会改？",
+  "In DGM, the agent that is edited makes the next edit. Say round 3’s agent made c8, at 10 of 10. How would you show it edits better than round 1’s?": "在 DGM（Darwin Gödel Machine）里，下一次修改由被改过的 Agent 自己来做。假设第 3 轮的 Agent 做出了候选 c8，得分 10/10。怎样证明它比第 1 轮的更会改？",
   "Compare each round’s best": "比较每一轮的最好成绩",
   "Round 1: 8/10": "第 1 轮：8/10",
   "Round 3: 10/10": "第 3 轮：10/10",

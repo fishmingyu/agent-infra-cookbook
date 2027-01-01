@@ -1,6 +1,6 @@
 # Did the agent improve at improving?
 
-Revised **2026-12-31**. A **self-improving agent** changes something of its
+Revised **2027-01-01**. A **self-improving agent** changes something of its
 own, such as a prompt, a skill, a tool, its harness or its code, and keeps the
 change when a measurement says it is better. Two claims hide in that sentence.
 One is about the **product**: the version kept is better than the one it
@@ -33,8 +33,9 @@ between the versions compared.
 
 [Waiting for Gödel](https://arxiv.org/abs/2612.06167) (December 2026) names
 what a procedure claim has to measure: **editor advantage**, the difference in
-the gains two editors achieve on a fixed target. It reran a published ablation
-in which a self-improving system had beaten a copy whose editor was fixed.
+the gains two editors achieve on a fixed target. It reran an ablation from
+[Hyperagents](https://arxiv.org/abs/2603.19461), in which a self-improving
+system had beaten a copy whose editor was fixed.
 With the original prompt, the gap reappeared. Told the path of the evaluation
 logs, the fixed editor substantially narrowed it, and given an explicit
 objective, the two reached similar median scores. Pointed to information
@@ -42,6 +43,34 @@ already in its environment, the fixed editor recovered much of what had looked
 like a better improver. In the paper's own experiments, evolved editors did
 not consistently make better edits than the editors they started from, even
 when selected for editor advantage.
+
+Others did show one. Of the audit's four comparisons, three favored the later
+improver, in [MetaRSI](https://arxiv.org/abs/2609.06396),
+[Sivia](https://arxiv.org/abs/2609.33386) and
+[MASS](https://arxiv.org/abs/2610.12176), and the fourth, in
+[STOP](https://arxiv.org/abs/2310.02304), was mixed. MetaRSI (September 2026)
+improved one system under one budget twice: its original improver added 4.9
+points, averaged over four benchmarks, and the revised one 7.2.
+
+One result has been checked by a second group. Version 2 of Hyperagents
+(November 2026) moved the parts of an evolved agent, one at a time, to a field
+it had not seen, grading olympiad mathematics. After 50 iterations from the
+same starting agent, the evolved editor alone had raised accuracy by 0.620 and
+the first editor by 0.0, medians of 5 runs. That agent scored 0.0 because its
+answers were not in the required format. In December 2026
+[the second group](https://arxiv.org/abs/2612.16674) repaired the format first
+and ran both editors from the repaired agent, for one edit at a time. On 157
+unseen problems the evolved editor's agents averaged 50.3% and the first
+editor's 42.2%, and the agent they all began from scored 51.8%. So the evolved
+editor was the better one, but one edit did not help on average: 6 of its 14
+agents beat their start, and none of the first editor's 14. Over two
+generations both editors helped. On 156 other problems the average rose from
+54.1% to 61.7% with the evolved editor, and to 58.9% with the first.
+
+Nor does an advantage have to last. In
+[Improving the Improver](https://arxiv.org/html/2612.14010) (December 2026)
+"evolved creators can surpass the initial one, but their gains are not
+sustained across generations".
 
 ## Regularize what evolves
 
@@ -222,11 +251,11 @@ Before reading a result as self-improvement, ask what it compared:
 
 | Question | In this cookbook |
 | --- | --- |
-| Which claim: the product or the procedure? | Example 63 improves a tool; its editor never changes, DGM's loop without its self-reference |
+| Which claim: the product or the procedure? | Examples 60 to 63 improve a product, and what writes their changes stays fixed. Example 85 is about the procedure: the proposer rewrites itself ([Recursive self-improvement](phase29-recursive-improvement.md)) |
 | Were the final tasks unused for selection? | Examples 62 and 63 grade the winner once, after the search; example 60's held-out split rejects candidates, so it selects too |
-| Same start, same budget? | Example 62 compares evolution and independent sampling at 6,000 tokens each |
+| Same start, same budget? | Example 62 compares evolution and independent sampling at 6,000 tokens each; example 85 gives every proposer the same agent and two rounds |
 | How many reruns? | Each example runs one seeded search; a study should report several, and their spread |
-| Did anyone read the edits? | No: the lineage keeps every candidate, kept or refused, and nothing here reads it; RRSI's critic reads each diff before it is scored |
+| Did anyone read the edits? | No: the lineage keeps every candidate, kept or refused, and nothing here checks it for cheating. Example 85's proposer reads its own rewrites, only to write better instructions. RRSI's critic reads each diff before it is scored |
 | Could the agent see the score it was graded on? | The sandbox hides the grader's files and the held-out set |
 | Was a lesson confirmed before it was used? | Example 61 drafts only from a run the folder confirms, and admits a skill after replays and approval |
 | Would a rerun decide the same way? | In examples 62 and 63, yes, as long as the candidate prints the same each time: code scores its output, from one run. `optimize` scores a model's trials, [one a task and with no margin](verifying-agents.md#a-claim-checked), and nothing compares a gain with the `standard_error` the same report can compute ([evals.py](../agent/ext/evaluation/evals.py)) |
@@ -246,5 +275,6 @@ Three research cases put these questions to the examples:
 
 [Prompts and skills](phase23-prompts-and-skills.md) runs the loops of the
 first two, [Evolve programs and tools](phase24-evolve-programs.md) the third,
+[Recursive self-improvement](phase29-recursive-improvement.md) gives its editor a test,
 and [the kernel guide](kernel-agents.md) follows the same graders where they
 were attacked hardest.

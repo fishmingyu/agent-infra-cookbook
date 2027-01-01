@@ -377,8 +377,8 @@ test("each round spends its own allowance, and the page says what a candidate is
     frames.map((state) => state.caption), events("self-edit").events.map((e) => [e.label, e.note]),
     events("self-edit").phases.map((phase) => [phase.title, phase.takeaway]), researchCase(lesson, () => "")]);
   assert.doesNotMatch(seen, /\b[Cc]hild(ren)?\b|\b[Gg]eneration/);
-  // The claims of recursive self-improvement stand under Go deeper, after its idea, the term defined first; two
-  // of them do not hold.
+  // The claims of recursive self-improvement stand under Go deeper, after its idea, the term defined first; one of
+  // them does not hold.
   assert.ok(!lesson.resources.some((item) => item.kind === "comparison"));
   const claims = leadSections("self-edit").find((section) => section.title === "Recursive self-improvement");
   assert.match(claims.text, /^\*\*Recursive self-improvement\*\* is an agent improving itself/);
@@ -390,7 +390,7 @@ test("each round spends its own allowance, and the page says what a candidate is
   assert.equal(table.length, 9);
   assert.ok(table.some(([claim, says]) => claim === "A fixed editor does worse" && says.startsWith("Not always:")));
   assert.deepEqual(table.filter(([, says]) => says.startsWith("No:")).map(([claim]) => claim),
-    ["The agent rewrites its own weights", "It can be left with its own grader"]);
+    ["It can be left with its own grader"]);
 });
 
 test("each stage of the code card marks the code its frames run", () => {

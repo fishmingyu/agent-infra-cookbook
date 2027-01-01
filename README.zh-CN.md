@@ -125,6 +125,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 | 11. 编排 | [编排](docs/phase27-orchestration.md) | 把 Claude Code、Codex CLI 和本项目的 Agent 这类 harness 当作 worker 进程来驱动；在同一个仓库里并行跑几个，各用各的 worktree；worker 可以向人或别的 worker 提问，得到回答再继续；用合并队列逐个评审、合并、检查它们的分支；同一次对话还能换一个 harness 接着进行 | [`76`](examples/76_drive_harness.py) [`77`](examples/77_isolate_workers.py) [`78`](examples/78_merge_queue.py) [`79`](examples/79_call_orchestrator.py) [`80`](examples/80_ask_a_worker.py) [`81`](examples/81_switch_harnesses.py) [`82`](examples/82_own_agent_worker.py) |
 | 12. 自进化 | [把经验沉淀成提示词和 Skill](docs/phase23-prompts-and-skills.md) | 从过去的运行里总结出提示词和 Skill，再用模型没见过的任务验证，有效的才保留 | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |
 |  | [程序与工具的进化](docs/phase24-evolve-programs.md) | 让代码不断进化，连 Agent 自己的工具也能改，但碰不到评分器；再用 MAP-Elites 网格给每一类保留最好的一个 | [`62`](examples/62_evolve_program.py) [`63`](examples/63_self_edit.py) [`71`](examples/71_map_elites.py) |
+|  | [递归自我改进](docs/phase29-recursive-improvement.md) | 改提示词要照着一份说明来做，这份说明也能改进：每份新说明都从同一个 Agent 起步，考得更好才留下 | [`85`](examples/85_improve_the_proposer.py) |
 
 还有一章不在表里：[决策模型](docs/phase17-decisions.md)讲怎样让模型在给定的选项里做判断，结果经过校验，重启后也不会丢；示例是 [`26`](examples/26_decisions.py) [`30`](examples/30_decision_budget.py) [`35`](examples/35_decision_results.py)。它没有对应的课，和其他[课程没有讲到的运行时部分](docs/learning-path.md#runtime-the-course-does-not-teach)一起列在学习路径里。
 
@@ -150,7 +151,7 @@ agent/
     workspace/      检查点，以及暂存改动的覆盖层
     evaluation/     任务与试验、编程基准测试、预算、模型路由
     verification/   最终答案生效之前，由应用定义的检查
-    improve/        经评分器确认才保留的提示词、Skill 和程序
+    improve/        经评分器确认才保留的提示词、Skill、程序，以及提出改动的那一方
     orchestration/  作为 worker 进程来驱动的外部 harness，以及指挥它们的 Agent
     scheduling/     持久化的分步任务、有明确父级的子 Agent、Agent 集群的任务派发
     recovery/       请求与响应的存档、模型步骤、摘要任务

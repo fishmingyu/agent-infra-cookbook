@@ -101,8 +101,9 @@ splits with `run_eval`, then rounds of:
 
 The loop stops after `rounds` proposals, or when the kept prompt fails no search task. It returns the best
 candidate kept and puts the agent's own prompt back: whether to use the new one is the caller's choice. A proposal
-that is empty, unchanged or tried before is written as rejected without being scored. A task id in both splits
-raises `ValueError` before anything runs, since the reflection would read that task's checks.
+that is blank, unchanged or tried before is written as rejected without being scored, and a reply with no text at all
+stops the loop with an `AgentError`. A task id in both splits raises `ValueError` before anything runs, since the
+reflection would read that task's checks.
 
 Pass rates are pass@1 averaged over a split's tasks, as `EvalReport.pass_at(1)` gives them, so a budget that runs
 out counts as a failure and an API error is left out, as [Evaluation](phase5-evaluation.md#outcomes) scores them.
@@ -183,7 +184,7 @@ catalog = Catalog(tools, installed("skills"))
 
 | Call | Contract |
 | --- | --- |
-| `optimize(agent, search, held_out, *, lineage, rounds=3, trials=1, fixture=None, client=None, prepare=None, observe=None, grade=None)` | Returns the best kept `Candidate`. `rounds` below 1, an empty search split or a task in both splits raise `ValueError`; an empty held-out split lets the search split decide alone. The lineage file is opened before any request, so a bad path fails first. |
+| `optimize(agent, search, held_out, *, lineage, rounds=3, trials=1, fixture=None, client=None, prepare=None, observe=None, grade=None, instructions=REFLECT)` | Returns the best kept `Candidate`. `instructions` is the system prompt of the request that writes a rewrite. `rounds` below 1, an empty search split or a task in both splits raise `ValueError`; an empty held-out split lets the search split decide alone. The lineage file is opened before any request, so a bad path fails first. |
 | `Candidate(id, parent, prompt, search, held_out, accepted, reason, scores)` | One line of the lineage; `search` and `held_out` are None when nothing could be scored. |
 | `read_lineage(path)` | Every candidate in the file, in order; none for a missing file. |
 | `draft_skill(trial, staging, *, grade, model, client)` | The staged `Skill`, or `None` for a trial that did not pass, was not observed or fails `grade`. An invalid, oversized or duplicate draft raises `ValueError`. |
@@ -230,7 +231,8 @@ All pages were read on 2026-11-26. The numbers are their authors'; none of them 
   it is safe on every task; that is why a person approves it.
 - `admit` moves the directory once approved; nothing watches `root`, and a running Catalog keeps the skills it was
   built with.
-- Neither function edits code, tools or the evaluation itself.
+- Neither function edits code, tools or the evaluation itself. The instructions that write the rewrites stay as they
+  are too; [Recursive self-improvement](phase29-recursive-improvement.md) lets them change.
 
 Read [optimize.py](../agent/ext/improve/optimize.py), [experience.py](../agent/ext/improve/experience.py) and the
 examples [60_optimize_prompt.py](../examples/60_optimize_prompt.py) and

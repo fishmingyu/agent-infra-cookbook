@@ -44,7 +44,7 @@ agent/
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
     verification/   checks the app runs on an answer before it stands
-    improve/        prompts, skills and programs kept against a grader
+    improve/        prompts, skills, programs and the proposer itself, kept against a grader
     orchestration/  outside harnesses driven as worker processes
     scheduling/     durable phase tasks, owned children, swarm dispatch
     recovery/       request and response evidence, model steps, summary jobs
