@@ -9,9 +9,10 @@ summary, the `keep` messages stored just before the marker, and everything after
 it. Earlier messages stay in the session for the record but are not sent again.
 
 The kept messages are the latest whole turns that fit the keep budget. When the
-current turn alone is larger, the cut falls inside it at an assistant message:
-the view then repeats that turn's request after the summary, so the model still
-sees what it is working on, followed by the turn's latest batches.
+current turn alone is larger, the cut falls inside it at an assistant message,
+or at the mark a done check put before one: the view then repeats that turn's
+request after the summary, so the model still sees what it is working on,
+followed by the turn's latest batches.
 
 A summary made in the background is stored after the messages that arrived while
 it was made. Its marker keeps them too and counts them as `added`: they are sent
@@ -31,7 +32,7 @@ from typing import Callable
 
 from agent.model.extract import content_text, extract_response
 from agent.messages import (BYTES_PER_TOKEN, conversation_items, estimate_tokens, is_request,
-                            json_size as _json_size, model_messages, truncate_middle)
+                            json_size as _json_size, marks_answer, model_messages, truncate_middle)
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
@@ -97,9 +98,14 @@ def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
         if request is not None:  # stored sessions always have one; see session._validate_marker
             head.append(_shortened(request, request_tokens))
         kept = _fitted(kept, keep_tokens)
-    elif kept and not any(is_request(item) for item in kept[1:]) and estimate_tokens(kept) > keep_tokens:
+    elif kept and not any(is_request(item) for item in kept[1:]) and _sent_tokens(kept) > keep_tokens:
         kept = [_shortened(kept[0], request_tokens), *kept[1:]]  # a single kept turn over the budget
     return [*head, *kept, *added, *items[last + 1:]], len(head)
+
+
+def _sent_tokens(messages: list[dict]) -> int:
+    """The size of stored `messages` as a request holds them, without records such as a done check's."""
+    return estimate_tokens(model_messages(messages))
 
 
 def _shortened(message: dict, tokens: int) -> dict:
@@ -112,7 +118,7 @@ def _shortened(message: dict, tokens: int) -> dict:
 
 def _fitted(messages: list[dict], tokens: int) -> list[dict]:
     """Shorten tool results toward the token budget without separating calls from results."""
-    if estimate_tokens(messages) <= tokens:
+    if _sent_tokens(messages) <= tokens:
         return messages
     results = {id(message) for message in messages
                if message["role"] == "tool" and isinstance(message.get("content"), str)}
@@ -120,7 +126,7 @@ def _fitted(messages: list[dict], tokens: int) -> list[dict]:
         return messages
     # Everything but the results' text, including their own fields and room for the omission marker.
     fixed = sum(_json_size({**message, "content": ""} if id(message) in results else message)
-                for message in messages)
+                for message in model_messages(messages))
     each = max(256, (tokens * BYTES_PER_TOKEN - fixed) // len(results) - 48)
     return [{**message, "content": truncate_middle(message["content"], each)} if id(message) in results
             else message for message in messages]
@@ -134,6 +140,7 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None,
     When no whole turn fits, an answered conversation is summarized entirely; an
     unfinished one is cut inside its current turn at the earliest assistant message
     whose remainder fits, or at its last batch, so a tool call stays with its results.
+    The mark a done check puts before an answer stays with it too.
     answered may preserve the canonical history's state when a synthetic summary hides its last answer.
     Branch-summary context does not turn an answered request into unfinished work.
     """
@@ -142,7 +149,7 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None,
         return 0
     tail = [0] * (len(view) + 1)
     for index in range(len(view) - 1, -1, -1):
-        tail[index] = tail[index + 1] + estimate_tokens([view[index]])
+        tail[index] = tail[index + 1] + _sent_tokens([view[index]])
     users = [i for i in range(synthetic, len(view)) if is_request(view[i])]
     fitting = [i for i in users if tail[i] <= keep_tokens]
     if answered is None:
@@ -154,7 +161,9 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None,
         split = len(view)
     else:
         turn_start = users[-1] if users else synthetic - 1
-        cuts = [i for i in range(max(turn_start + 1, synthetic), len(view)) if view[i]["role"] == "assistant"]
+        first = max(turn_start + 1, synthetic)
+        cuts = [i for i in range(first, len(view)) if view[i]["role"] == "assistant"]
+        cuts = [i - 1 if i > first and marks_answer(view[i - 1]) else i for i in cuts]  # a mark stays with its answer
         fitting_cuts = [i for i in cuts if tail[i] <= keep_tokens]
         split = fitting_cuts[0] if fitting_cuts else cuts[-1] if cuts else turn_start
     return split if split > synthetic else 0
@@ -306,8 +315,8 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
         note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
         room_for_parts = (int(limit / ratio) * BYTES_PER_TOKEN - fixed - head_size - _json_size(note)
                           - 4 * (len(parts) - omitted + 2))
-        if floors[omitted] > room_for_parts:  # one would be cut under MIN_KEPT_TOKENS: leave out another
-            continue
+        if floors[omitted] > room_for_parts or omitted and marks_answer(rest[omitted - 1]):
+            continue  # one would be cut under MIN_KEPT_TOKENS, or an answer lose its mark: leave out another
         shortened = shortened_parts(parts[omitted:], room_for_parts, lengths[omitted:])
         if shortened is None:
             continue
@@ -377,7 +386,7 @@ def marker_from_summary(items: list[dict], plan: CompactionPlan, raw: str,
     if not summary:
         return None, result["usage"]
     marker = {"role": "compaction", "summary": summary, "keep": len(plan.view) - plan.split}
-    if estimate_tokens(model_view([*items, marker], window)) >= estimate_tokens(plan.view):
+    if estimate_tokens(model_view([*items, marker], window)) >= _sent_tokens(plan.view):
         return None, result["usage"]
     return marker, result["usage"]
 

@@ -218,8 +218,8 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
     core = [page for page in numbered if page['path'] != 'deep-dive']
     minutes = round(sum(page['minutes'] for page in pages if page['path'] != 'deep-dive'), -1)
     assert numbers[pages[-1]['id']][:2] == f"{len(numbered):02}"
-    assert f"one course of {len(numbered)} lessons in eleven stages, read in order and numbered 01 to {len(numbered)}." \
-        in guide
+    assert (f"one course of {len(numbered)} lessons in twelve stages, "
+            f"read in order and numbered 01 to {len(numbered)}.") in guide
     assert f"**Core lessons:** {len(core)} lessons, the introduction and {len(core) - 1} more, about {minutes}" in guide
     assert f"**Optional deep dives:** {len(numbered) - len(core)} lessons" in guide
     for position, lesson in enumerate(pages):
@@ -230,6 +230,12 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
             assert 'unit' in unit and 'parent' not in unit and unit['group'] == lesson['group'] \
                 and unit['path'] == lesson['path']
             assert all(page.get('parent') == unit['id'] for page in pages[pages.index(unit) + 1:position])
+    # The design page's table of the lessons with resources gives each the same number.
+    design = (ROOT / "docs" / "learning-design.md").read_text(encoding="utf-8")
+    titles = {page['title'].lower(): numbers[page['id']] for page in pages}
+    rows = re.findall(r"^\| (\d\d(?:-[a-z])?) · ([^|]+) \|", design, flags=re.M)
+    assert len(rows) > 20 and [(titles[name.lower()], name) for _, name in rows] == rows
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for the book's contract tests")
 def test_the_book_s_figures_and_films_keep_the_runtime_contracts():

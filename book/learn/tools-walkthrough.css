@@ -1834,14 +1834,19 @@
 /* Evaluation, Outcomes, Shared budget, Skills from experience and Workspace layers magnify what their examples keep:
    rows 600 wide, 10px in from either side of a panel, and on a phone 292; a wide panel under the overview holds rows
    312 wide (`is-narrow`), and so do the rules between them. A row's name stands in 92px, room for failed_checks. */
-.flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="budget"], [data-flow="experience"],
-  [data-flow="layers"]) .flow-stage { --row-width: 600px; }
-.flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="budget"], [data-flow="experience"],
-  [data-flow="layers"])[data-layout="phone"] .flow-stage { --row-width: 292px; }
+.flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="done-check"], [data-flow="budget"],
+  [data-flow="experience"], [data-flow="layers"]) .flow-stage { --row-width: 600px; }
+.flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="done-check"], [data-flow="budget"],
+  [data-flow="experience"], [data-flow="layers"])[data-layout="phone"] .flow-stage { --row-width: 292px; }
 .flow:is([data-flow="eval"], [data-flow="experience"]):not([data-layout="phone"])
   :is(.flow-line.is-narrow, [data-rules-for="admitPanel"]) { --row-width: 312px; }
-.flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="budget"], [data-flow="experience"])
-  .flow-line.is-wire .flow-source { flex-basis: 92px; }
+.flow:is([data-flow="eval"], [data-flow="trajectory"], [data-flow="done-check"], [data-flow="budget"],
+  [data-flow="experience"]) .flow-line.is-wire .flow-source { flex-basis: 92px; }
+/* Done Check's workspace, under the overview on a wide stage, 312 wide, the report's lines with no rules between. */
+.flow[data-flow="done-check"]:not([data-layout="phone"]) .flow-diff {
+  --row-width: 312px;
+}
+.flow[data-flow="done-check"] [data-rules-for="folderPanel"] { display: none; }
 /* The trials and the ledger's rows: Durable's table, and on a phone its cards; a failure's cell in the danger tone,
    filled while it is marked. */
 .flow:is([data-flow="eval"], [data-flow="budget"]) .flow-line.is-cells {
@@ -1915,11 +1920,12 @@
 }
 .flow-code.is-file.is-two .flow-tag { grid-column: 2; margin: 0; }
 .flow[data-flow="experience"] [data-rules-for="draftsPanel"] { display: none; }
-.flow[data-flow="experience"] .flow-thing.is-stopped .flow-code {
+.flow:is([data-flow="experience"], [data-flow="done-check"]) .flow-thing.is-stopped .flow-code {
   background: var(--danger-pale); color: var(--danger);
 }
 .flow[data-flow="experience"] .flow-code .flow-tag.is-bad { color: var(--danger); }
-.flow[data-flow="experience"] .flow-thing.is-stopped .flow-code :is(.flow-ln, .flow-tag) { color: var(--danger); }
+.flow:is([data-flow="experience"], [data-flow="done-check"]) .flow-thing.is-stopped .flow-code
+  :is(.flow-ln, .flow-tag) { color: var(--danger); }
 .flow[data-flow="layers"] .flow-thing.is-new .flow-diff .flow-code:not(.is-add, .is-file) { background: transparent; }
 .flow[data-flow="layers"] .flow-thing.is-new .flow-code.is-file { background: var(--sunken); }
 .flow[data-flow="layers"] .flow-thing.is-new .flow-code.is-del .flow-ln { color: var(--danger); }

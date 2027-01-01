@@ -1062,7 +1062,8 @@ function showMapStage(figure, stage, { instant = false, reveal = false } = {}) {
     const parts = [...drawn.querySelectorAll(".e-block.is-new, .e-block.is-changed")]
       .map((node) => node.getBoundingClientRect());
     drawn.replaceWith(old);
-    const line = figure.querySelector(".map-stage-line").getBoundingClientRect();
+    // The line read out is empty for a moment, so the sentence is measured on the copy that holds its room.
+    const line = figure.querySelector(`[data-line-of="${stage || ""}"]`).getBoundingClientRect();
     const by = mapInView({ map: viewport.getBoundingClientRect(), parts, line },
       { header: headerHeight(), screen: innerHeight });
     if (by !== null) {

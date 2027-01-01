@@ -48,6 +48,12 @@ export const checkpointAnswers = {
       + "and pass afterward. PASS_TO_PASS tests must pass both times.",
     evidence: "A refused write leaves the folder empty. Reject a task if a listed FAIL_TO_PASS test already passes.",
   },
+  verification: {
+    answer: "The Loop hands each final answer to the done check before it saves it. Kim’s command reads the workspace: "
+      + "if it fails, the answer goes back with the line it printed, while a round is left. If it cannot run, the "
+      + "answer is kept under a notice, and the result’s check says could_not_run.",
+    evidence: "Look at the result’s check: verified, unverified or could_not_run, with the exit code behind it.",
+  },
   orchestration: {
     answer: "Commit a completed turn only if every changed file belongs to its task. Failed, interrupted and exited "
       + "turns give no answer. For an unknown turn, confirm the old process is gone before resuming. "

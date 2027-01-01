@@ -266,6 +266,18 @@ def test_a_tool_error_cut_to_its_size_limit_is_named_without_its_type():
     assert failure_cause(trial) == "tool error"
 
 
+@pytest.mark.parametrize("statuses, acted, cause", [
+    (["refused", "unverified"], True, "unverified"), (["refused", "verified"], True, "wrong result"),
+    (["could_not_run"], True, "wrong result"), (["observed"], True, "wrong result"),
+    (["unverified", "verified"], True, "wrong result"), (["unverified"], False, "no action"),
+])
+def test_a_wrong_answer_its_own_done_check_had_failed_is_named_unverified(statuses, acted, cause):
+    calls = [{"role": "assistant", "content": None, "tool_calls": [{"id": "c0"}]}] if acted else []
+    trial = Trial("t", 1, 1, "failed", answer="Saved.", messages=calls,
+                  audit=[{"kind": "done_check", "check": {"status": status}} for status in statuses])
+    assert failure_cause(trial) == cause
+
+
 def test_a_task_file_may_carry_a_canary_that_never_reaches_a_task(tmp_path):
     path = tmp_path / "tasks.json"
     spec = {"id": "a", "version": 1, "prompt": "P", "expect": [{"type": "equals", "value": "x"}]}

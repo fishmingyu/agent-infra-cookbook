@@ -374,7 +374,7 @@ const ORDER = [
 export const PART_LESSONS = {
   interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "evolve", "resolved", "final-state"],
   multi: ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents", "harness", "workers", "integrate", "ask", "switch"],
-  loop: ["loop", "planning", "testloop", "steering"],
+  loop: ["loop", "planning", "testloop", "steering", "done-check"],
   context: ["system", "compaction", "skills", "caching", "injection", "experience"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
   client: ["request", "stream", "output", "budget", "retries"],
@@ -413,6 +413,8 @@ export const STAGE_CHANGES = {
   evaluation: { line: "Many runs from outside, scored by what they did and held to one budget.", adds: [],
     changes: [["interface", "trials, graders and a score"],
       ["client", "each request reserved in one token budget that every run shares"]] },
+  verification: { line: "No new part: a check the app runs decides whether an answer stands.", adds: [],
+    changes: [["loop", "a check of the app’s own on every answer, before it is saved"]] },
   orchestration: { line: "No new part: harnesses such as Claude Code run as workers the app starts and reads.",
     adds: [], changes: [["multi", "each worker on a branch of its own"],
       ["multi", "a worker that stops to ask a question and goes on from the answer"],
@@ -1137,7 +1139,8 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done
     <div class="map-stage-line" style="--key-inset:${keyInset(left, wide)}"><p aria-live="polite" data-stage-line>${
       said(stage)}</p>${
       // Every stage's line, laid unseen under the one shown, so the row is as tall as the longest and nothing moves.
-      [null, ...stages.map((group) => group.id)].map((id) => `<p aria-hidden="true">${said(id)}</p>`).join("")}</div>` : "";
+      [null, ...stages.map((group) => group.id)].map((id) =>
+        `<p aria-hidden="true" data-line-of="${esc(id ?? "")}">${said(id)}</p>`).join("")}</div>` : "";
   return `<figure class="runtime-map${phone ? " is-phone" : ""}"${
     stage ? ` data-stage="${esc(stage)}"` : ""}>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">

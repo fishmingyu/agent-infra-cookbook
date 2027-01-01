@@ -1198,6 +1198,23 @@ const LEAD = {
           + "follows **trial 3**." },
     ],
   },
+  "done-check": {
+    before: [
+      {
+        title: "An answer is the model’s word",
+        sub: "A check of the app’s own says whether the work is there",
+        text: "A reply with no tool call ends the run, so “Saved.” ends a run that saved nothing. A **done check** is "
+          + "a command of the app’s own, run on each answer before it is saved: exit code **0** lets the answer stand, "
+          + "**1** sends it back.",
+        figure: doc("python3 -B checks/check_report.py", ["reports/july.csv is missing", "listed"],
+          ["exit code 1", "body"]),
+        note: "Kim’s script, run before the agent starts. It looks for July’s report in the workspace, and for the "
+          + "header on its first line.",
+      },
+      { text: "The figure plays three runs of `examples/83_done_check.py`. Each answer checked is a **round**, and Kim "
+          + "allows **three**." },
+    ],
+  },
   // Resolved, at its end, after its idea: five public coding benchmarks, what went wrong with how each graded and
   // what fixed it, as their sources report them. docs/reference/benchmarks.md has the dates and the rest.
   resolved: {

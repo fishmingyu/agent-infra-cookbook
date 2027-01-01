@@ -25,7 +25,7 @@ export const ticksFor = scale => {
   return Array.from({ length: Math.round(scale / step) + 1 }, (_, i) => Math.round(i * step * 100) / 100);
 };
 export function chart(study) {
-  const { measure, outOf, square, facts, scale = 100, parity, change, column, series, interval } = study;
+  const { measure, outOf, square, facts, scale = 100, parity, change, column, series, interval, floors = [] } = study;
   const share = n => scale === 100 ? n : Math.round(n / scale * 1000) / 10;
   let row = 0;
   // A column of its own beside the values: where the finding is a change, each row after its set's first prints its
@@ -33,14 +33,16 @@ export function chart(study) {
   // scale of their own (`column[2]`), as the asks a remembered yes costs, each with a short bar on it, so a difference
   // the choices turn on shows as the bars do. Where a row has an interval, it is
   // drawn across the bar and said after the value, for a screen reader. A row of an architecture takes its color, as
-  // the route maps and Letta's charts draw it.
+  // the route maps and Letta's charts draw it. A value known only as a floor (`floors`, by row), as a run ended after
+  // 300 seconds, draws a bar whose end points on.
   const head = change ?? column?.[0];
   const sample = ([label, n, range], i, [[, base]]) => {
     const index = row++;
     const graph = outOf
       ? `<div aria-hidden="true" class="study-dots">${Array.from({ length: outOf }, (_, i) =>
         i < n ? `<i class="hit" style="--i:${i}"></i>` : '<i></i>').join("")}</div>`
-      : `<div aria-hidden="true" class="study-bar"><i style="width:${share(n)}%"></i>${range ? `<em style="left:${
+      : `<div aria-hidden="true" class="study-bar"><i${floors.includes(index) ? ' class="is-floor"' : ""}${
+        ` style="width:${share(n)}%"`}></i>${range ? `<em style="left:${
         share(range[0])}%;width:${Math.round((share(range[1]) - share(range[0])) * 10) / 10}%"></em>` : ""}${
         parity ? `<b style="left:${share(parity[0])}%"></b>` : ""}</div>`;
     const style = [`--row:${index}`, ...outOf ? [`--hits:${n}`] : [],

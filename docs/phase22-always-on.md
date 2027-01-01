@@ -82,7 +82,7 @@ runner.stop()
 | `clock` | `time.monotonic` | The schedule's time; a test passes one it moves by hand |
 | `on_run` | `None` | Called with each run's record, from the thread that ran it |
 | `max_events` | 20 | The most events one turn takes |
-| other options | | Join every run, such as `client`, `max_turns`, `approve` or `context`; the session and cancel event are set here |
+| other options | | Join every run, such as `client`, `max_turns`, `approve`, `context` or `done_check`; the session and cancel event are set here |
 
 A `task` that is empty, an `every` that is not a positive number and a
 `max_events` under one are refused, since each would fail without a word.
@@ -150,7 +150,16 @@ before each model call, and a finished task wakes an idle one with a new run
 - `status`: `completed`, `failed`, `cancelled` or `skipped`;
 - `answer` and `error`;
 - `result`, the run's `AgentResult`, or the `Run` of an error that stopped it;
+- `finished`, the `AgentResult` of an earlier turn that this wake
+  [finished first](#always-on-and-durable-execution), or `None`;
 - `started` and `ended`.
+
+A [done check](phase28-done-check.md), the application's own check of a final
+answer, leaves its ruling in `result.check`. It rules on every turn's answer,
+that of a tick that finds nothing new included, and a check that fails there
+spends all its rounds on each quiet tick. Let its command pass while nothing is
+due, or [wrap the check](phase28-done-check.md#an-answer-that-claims-nothing)
+in a function that lets such an answer through.
 
 A failed run does not stop the runner: its record keeps the error, and the next
 wake resumes the session, which still holds what that run stored. A run that
@@ -184,10 +193,11 @@ in the process. What it runs is a normal session run, so it combines with
   runner on the same session. Its first turn sees the whole history, so the
   task is not stored twice.
 - A turn can also leave its batch unfinished while the runner runs, as one
-  paused for approval does. The next wake finishes that batch with
-  `agent.resume` before it stores anything. If the batch still cannot finish,
-  the wake is recorded as failed, and its events go back to the front of the
-  queue for the wake after it.
+  paused for approval does. The next wake finishes that batch, and the turn with
+  it, with `agent.resume` before it stores anything, and keeps that turn's
+  result as `finished` in its own record. If the batch still cannot finish, the
+  wake is recorded as failed, and its events go back to the front of the queue
+  for the wake after it.
 - An event put but not yet stored is lost with the process. A source that must
   not lose one keeps it until `on_run` receives the record of the run that
   stored it. Or it admits the event to a journal of its own first, as the
@@ -270,7 +280,8 @@ keeps outlives a turn that ends. For Persistent mode the docs say there is "no
 separate goal to manage", and neither they nor the instructions name a second
 judge of completion: the model doing the work is told to send a final answer
 "when you are done working and have met and verified all active goals and tasks
-of the user". Nothing in this chapter sleeps inside a run.
+of the user". Here a done check can be that second judge, of each turn's answer.
+Nothing in this chapter sleeps inside a run.
 
 ## Boundaries
 

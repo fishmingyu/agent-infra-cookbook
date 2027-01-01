@@ -49,12 +49,15 @@ shows that text with the error.
 
 ### The run, and the error that stops it
 
-A run's record is a `Run`: `messages`, `usage`, `models`, `content`,
-`reasoning` and, with an output schema, `output`, with `turns` and `model`
-derived from `models`. The loop fills it in as the run goes, and returns it
-when the model answers. Any exception, including one from a request hook, or
-`KeyboardInterrupt` that stops the run carries the same object as
-`error.run`; the exception itself says only why the run stopped.
+A run's record is a `Run`: `messages`, `usage`, `models`, `content` and
+`reasoning`, then `output` when the run has an output schema and `check` when it
+has a [done check](verification.md), a callable of the application's that rules
+on each final answer. `turns` and `model` are derived from `models`. The loop
+fills the record in as the run goes, and returns it once an answer stands: one
+that matches the output schema and that the done check did not send back. Any
+exception, including one from a request hook, or `KeyboardInterrupt` that stops
+the run carries the same object as `error.run`; the exception itself says only
+why the run stopped.
 
 - `error.run.messages` is the completed history, excluding the failed response.
   Passing it to `run_agent()` preserves the results of tools already executed.
@@ -74,13 +77,22 @@ when the model answers. Any exception, including one from a request hook, or
   last permitted turn), plus usage retained in an error's `partial` response. A
   request with neither a usable response nor partial usage, such as a connection
   or HTTP error or an unparsable body, adds no entry.
+- `run.check` is the done check's latest ruling on an answer that was stored: its
+  `status`, such as `"verified"`, and its details. It is None when no check ruled,
+  when the check only observed, and again once a later answer is sent back for its
+  shape or an input taken at `"idle"` asks for another answer. On an `error.run`
+  the status can be `"refused"`, when the run stopped after it had sent an answer
+  back.
 
 `max_turns` counts model requests, not tool executions. `MaxTurnsExceeded`
 subclasses `AgentError`. Tools requested on the last permitted turn are not
 executed, and that assistant message is excluded from the exception's history.
-The exception retains those calls in `pending_calls` for diagnostics.
-`max_turns` below 1 raises `ValueError`, since the loop would make no request.
-Multiple-choice requests (`n` other than 1) are unsupported.
+The exception retains those calls in `pending_calls` for diagnostics. An answer
+that is sent back on that turn raises it too, with no pending calls, once the
+answer and the notice that says why are stored. `DoneCheck`, the done check that
+runs a command, sends none back there: an answer that fails is kept as
+`"unverified"`. `max_turns` below 1 raises `ValueError`, since the loop would
+make no request. Multiple-choice requests (`n` other than 1) are unsupported.
 
 `Agent` runs return an `AgentResult`, a `Run` that also records the session's
 summary requests in `compaction_usage` (the usage of each, in order) and whether one
@@ -133,18 +145,31 @@ refer to it.
   refused again raises. Session runs use it to compact first, at the
   window the error reports when it states one, and keep within it for the rest of the run;
   otherwise at the smaller of the refused request's model's window and the last answering model's.
+- `done_check(view)` rules on each final answer, after the output schema if the
+  run has one, and before the answer is stored. Its `AnswerView` holds the answer
+  as `content` and decoded as `output`, the conversation stored before it as
+  `history`, the run's `audit` so far, whether this is the `last_turn`, and the
+  run's `context`. It returns a
+  [`Verdict`](verification.md#what-a-check-gets-and-returns). An answer ruled
+  `"refused"` is stored with the verdict's notice after it, and the loop requests
+  again within `max_turns`. One ruled `"unverified"` or `"could_not_run"` is kept,
+  with the notice stored before it as its mark. An exception from the callback, or
+  Ctrl+C while it runs, stops the run with nothing of the answer stored. An
+  `Agent` passes its own `done_check` unless the run is given one, which may be
+  None.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
   under its own role and sent as a user message, so compaction does not take it
   for a request.
 - `inputs(phase)` supplies admitted user work. The loop polls it with `"request"`
-  before an ordinary request, after pending tool recovery, and with `"idle"` after
-  a valid final answer commits. It returns at most one input, steering first and
-  follow-up only at idle. A selected input is stored before dispatch and yields
-  an `input` event. It shares the same `max_turns`; no idle poll runs after the
-  last allowed response. See the [durable input journal](interactive-inputs.md)
-  for selection, history acknowledgment, cancellation and restart.
+  before an ordinary request, after pending tool recovery, and with `"idle"` once
+  an answer that stands is stored, never after one that was sent back. It returns
+  at most one input, steering first and follow-up only at idle. A selected input
+  is stored before dispatch and yields an `input` event. It shares the same
+  `max_turns`; no idle poll runs after the last allowed response. See the
+  [durable input journal](interactive-inputs.md) for selection, history
+  acknowledgment, cancellation and restart.
 - `continuing(run)` returns True to finish a request prepared before a restart:
   that turn skips input selection, the inbox and the route decision.
 - `on_response(run)` is called after each response arrives, and after a failed
@@ -191,9 +216,12 @@ when the run starts. Reference chains reach their terminal schema. Non-finite
 numbers are refused. Integers may be written as `36.0`; `true` is not `1`,
 including inside `enum` and `const` containers.
 
-A matching answer finishes the run with the decoded value in `output`. One that
-does not is recorded, followed by a `notice` starting `[Output check] ` with the
-first difference, and the loop requests again. A streaming run then yields
+A matching answer goes on to the run's done check, if it has one, which reads the
+decoded value in `view.output`. Once the answer stands, it finishes the run with
+that value in `output`. One that does not match never reaches the done check. It
+is recorded, followed by a `notice` starting `[Output check] ` with the first
+difference, which the notice's `output_rejected` field holds as well, and the
+loop requests again. A streaming run then yields
 `{"type": "output_rejected", "message": <the notice>}`, so a display can mark
 the text it showed as not the answer before the next one streams. If that was
 the last permitted turn, `MaxTurnsExceeded` is raised after both are recorded,
@@ -240,8 +268,9 @@ keeps that tool's context: a subagent's child runs with the context of the run
 whose call spawned it, unless `Subagents(..., context=...)` sets one. An
 exception from `before_request` propagates and stops the run before that
 request; `error.run` keeps the responses and completed batches already recorded.
-A subagent copies that run's `turns`, usage and messages into its final record
-even when a hook, API failure or cancellation stops it. Streaming and synchronous runs call the hooks at
+A subagent copies that run's `turns`, usage, messages and the status of its
+`check`, if it has one, into its final record even when a hook, API failure or
+cancellation stops it. Streaming and synchronous runs call the hooks at
 the same points. See [Context engineering](../phase6-context-engineering.md) for examples.
 
 ## Streaming
@@ -305,6 +334,7 @@ read-only: they can refer to messages and calls still used by the loop.
 | `tool_call` | `call` | A call with validated structure has been announced; execution has not started |
 | `tool_result` | `message` | The complete batch has executed and `on_messages` has returned |
 | `output_rejected` | `message` | The final answer failed the output schema; `message` is the stored `[Output check]` notice, and the text shown before it was not the answer |
+| `done_check` | `check`, `message` | A done check has ruled on a final answer, and the answer is stored; `check` holds the ruling's `status` and details, and `message` the notice stored with the answer, or None after a pass or an observation. With the status `"refused"`, the text shown before it was not the answer |
 | `input` | `message` | A user input from `inputs(phase)` has been stored and joins the next request |
 | `compacting` | None | The session runtime is about to send an automatic summary request, or to wait for one made while running: before a request, after one refused as too large, or after the run; it is not emitted when there is nothing to summarize, nor when a summary starts in the background |
 | `done` | `result` | Successful completion; the Agent wrapper has also finished any automatic compaction |
@@ -419,7 +449,9 @@ it makes itself, as a program's, this run's `before_tool` hooks. These guards be
 to the thread executing that run. A background nested call is refused before
 executor checks or inherited hooks run; a child run can establish its own guards
 and audit in that worker. Hook observations belong on this Run, not on exceptions or shared
-hook instances. Audit entries are not automatically sent to the model or persisted
+hook instances. A [done check](verification.md#the-record) adds
+`{"kind": "done_check", "check": ...}` for each answer it ruled on, also when it
+only observed. Audit entries are not automatically sent to the model or persisted
 in conversation sessions. The evaluation harness can retain them in trial records.
 
 ## Ordered extensions

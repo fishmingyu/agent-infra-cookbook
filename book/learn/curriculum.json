@@ -65,6 +65,13 @@
       "checkpoint": "The agent says it saved the report. What would prove it? How would you check that a benchmark catches a broken export?"
     },
     {
+      "id": "verification",
+      "label": "Verification",
+      "description": "Let a check the app runs decide when a run is done, and send a failing answer back to the model with what the check printed.",
+      "milestone": "When the assistant answers that it saved July’s report, Kim’s own check has run on the file, and the result says whether it passed.",
+      "checkpoint": "The assistant answers that the report is saved. What lets the runtime refuse that answer, and what if the check itself cannot run?"
+    },
+    {
       "id": "orchestration",
       "label": "Orchestration",
       "description": "Run harnesses, whole agents such as the Codex CLI, as workers the app drives.",
@@ -322,6 +329,10 @@
         {
           "title": "A cap on requests",
           "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded. In later lessons a turn is one message of yours and the run that answers it, not one request."
+        },
+        {
+          "title": "The model says when it is done",
+          "text": "An answer **ends the run, whether or not the work is finished**. In [Done Check](#/lesson/done-check/0), the app’s own check runs on each answer before it stands."
         }
       ],
       "source": "agent/loop.py",
@@ -374,6 +385,10 @@
       "codeFolds": [
         [
           "if turn < self.max_turns and (yield from self._inputs(run, \"idle\")):",
+          4
+        ],
+        [
+          "if turn == self.max_turns:",
           4
         ]
       ],
@@ -681,7 +696,7 @@
       "short": "Structured Output",
       "summary": "Make the model’s answer match a schema, so the app can read it.",
       "minutes": 6,
-      "takeaway": "A schema in the request asks for a shape. The runtime still **checks every answer** with `parse_output` and **sends a wrong one back** as a notice. An answer of the right shape can still hold a wrong value.",
+      "takeaway": "A schema in the request asks for a shape. The runtime still **checks every answer** with `parse_output` and **sends a wrong one back** as a notice. An answer of the right shape can still hold a wrong value, or claim work that was not done; [Done Check](#/lesson/done-check/0) looks at the work.",
       "concepts": [],
       "source": "agent/model/output.py",
       "code": [
@@ -1557,6 +1572,10 @@
         {
           "title": "A run can hand its hooks a value",
           "text": "The app passes `context=` with each run, such as who the user is, and a hook reads it as `request.context`. It is never stored in the Session."
+        },
+        {
+          "title": "No hook at the answer",
+          "text": "None of the three places is **the end of a run**. What checks the work behind an answer is an argument of its own, `done_check`, which [Done Check](#/lesson/done-check/0) adds."
         }
       ],
       "source": "agent/loop.py",
@@ -4974,7 +4993,7 @@
         },
         {
           "title": "The model decides when",
-          "text": "Nothing in the loop waits for a test run that passes: the model chooses when to answer. In the example, the scripted model checks the **last exit code** before it writes its answer."
+          "text": "Nothing in the loop waits for a test run that passes: the model chooses when to answer. In the example, the scripted model checks the **last exit code** before it writes its answer. In [Done Check](#/lesson/done-check/0) the runtime runs the app’s own check on each answer, whatever the model ran before."
         }
       ],
       "source": "agent/tools/shell/command.py",
@@ -5928,6 +5947,139 @@
       ],
       "project": "Give the report job one allowance that the assistant and its workers all draw on.",
       "referenceLabel": "API reference · Shared model budget"
+    },
+    {
+      "id": "done-check",
+      "group": "verification",
+      "title": "Done Check",
+      "short": "Done Check",
+      "summary": "The app’s own check runs on every answer and sends a failing one back to the model.",
+      "resources": [
+        {
+          "kind": "flow",
+          "note": "The app passes its check to the run as `done_check`. The check’s folder stands **outside the workspace**, so no tool of the agent’s can write in it."
+        },
+        {
+          "kind": "comparison",
+          "title": "What becomes of an answer",
+          "columns": [
+            "Kim’s check",
+            "The answer",
+            "The answer’s status"
+          ],
+          "rows": [
+            [
+              "Passes: exit code 0",
+              "**Kept.** The run ends.",
+              "**`verified`**"
+            ],
+            [
+              "Fails: exit code 1, with a round and a request left",
+              "**Sent back.** A notice holds the last lines the check printed.",
+              "**`refused`.** The run goes on, and the next answer is checked."
+            ],
+            [
+              "Fails: exit code 1, in the last round or on the run’s last request",
+              "**Kept, under a notice.** It says what failed.",
+              "**`unverified`**"
+            ],
+            [
+              "Cannot run: missing, timed out, or any other exit code",
+              "**Kept, under a notice.** Another answer would not repair the check.",
+              "**`could_not_run`**"
+            ]
+          ]
+        }
+      ],
+      "minutes": 9,
+      "takeaway": "“Saved.” is the model’s **claim** that the work is done. The app’s check **runs on every answer, whether or not the model asks**, and the answer’s status comes back beside it, in `result.check`. Read it: an answer kept without a pass **looks the same** as one that passed.",
+      "concepts": [
+        {
+          "title": "Offered or run",
+          "text": "A check the model **may call** is a check it may skip. One the runtime **runs** sees every answer, on the run’s last request too."
+        },
+        {
+          "title": "It reads the files",
+          "text": "Kim’s script looks at the files and **never at the answer’s words**. A report with its header and no rows is verified, whatever the answer says of it. A question back to Kim is refused, since no report is there yet."
+        },
+        {
+          "title": "See it fail first",
+          "text": "A check that passes before any work is done **says nothing when it passes afterwards**. Run it once before the run, and **read why it fails**: here no report is there yet, but a script that crashes ends with 1 too."
+        },
+        {
+          "title": "Observe, then enforce",
+          "text": "In **observe mode** the check runs on every answer and only records what it found, in the run’s audit. Read the answers it would have sent back, and **enforce once you agree** with it."
+        }
+      ],
+      "source": "agent/ext/verification/gate.py",
+      "code": [
+        "agent/loop.py::Loop._done",
+        "agent/ext/verification/gate.py::DoneCheck.__call__"
+      ],
+      "codeSteps": {
+        "The answer": [
+          "verdict = self.done_check(view)",
+          "found, number = self.examine(), next_round(answer.history)"
+        ],
+        "Sent back": [
+          "self._commit(run, [response.message, *told] if refused else [*told, response.message])",
+          "again = number < self.rounds and not answer.last_turn"
+        ],
+        "Checked again": [
+          [
+            "if found[\"result\"] == \"passed\":",
+            2
+          ]
+        ],
+        "Never fixed": [
+          "self._commit(run, [response.message, *told] if refused else [*told, response.message])",
+          "status = \"could_not_run\" if found[\"result\"] != \"failed\" else \"refused\" if again else \"unverified\""
+        ],
+        "Check missing": [
+          "status = \"could_not_run\" if found[\"result\"] != \"failed\" else \"refused\" if again else \"unverified\""
+        ]
+      },
+      "doc": "docs/phase28-done-check.md",
+      "guide": {
+        "doc": "docs/verifying-agents.md",
+        "title": "Who decides the work is done?",
+        "note": "Checks, judges and reviewers, and how often each is wrong"
+      },
+      "example": "uv run python -m examples.83_done_check",
+      "exampleAbout": "Offline: Kim’s check runs on each answer. “Saved.” is sent back, and the next answer passes. When the model never writes the file, its third answer is kept as unverified.",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a hook may hold the stop",
+          "note": "Hooks reference",
+          "href": "https://code.claude.com/docs/en/hooks"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: a blocked stop continues",
+          "note": "Hooks",
+          "href": "https://learn.chatgpt.com/docs/hooks"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: a grader with a rubric",
+          "note": "Define outcomes",
+          "href": "https://platform.claude.com/docs/en/managed-agents/define-outcomes"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: tasks decide whether answers stand",
+          "note": "@earendil-works/pi-durable",
+          "href": "https://github.com/earendil-works/pi/blob/65caf26a5a1b7304253c767b6c214742d8b68a92/packages/durable/README.md"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "loop",
+        "trajectory"
+      ],
+      "project": "Let Kim’s check decide whether the July report is done.",
+      "referenceLabel": "Done checks"
     },
     {
       "id": "harness",

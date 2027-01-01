@@ -2,16 +2,18 @@
 
 Revised **2026-12-31**. In [the agent loop](phase3-agent-loop.md) a run ends
 when the model answers without calling a tool, so the model decides that its
-work is done. A **check the harness runs** is a command or test that the runtime
-starts, whether or not the model asks. A **gate** is a check whose failure
-blocks the answer, the commit or the pull request. A **judge**, or
-**evaluator**, is a model asked whether the work meets stated criteria. A
-**reviewer** is a second agent, started without the author's conversation, that
-reads the work or runs it. Each returns a **verdict**: pass, fail or cannot
-tell. The evidence supports three statements. A check helps most when it runs by
-itself: in one study a check of a paper's numbers removed every planted error
-when it ran at each edit, and left as many as no check when it was only offered
-to the main writer as a tool ([PaperAnchor](https://arxiv.org/html/2611.39561)).
+work is done, unless the application gives the run a
+[done check](phase28-done-check.md) that rules on the answer first. A **check
+the harness runs** is a command or test that the runtime starts, whether or not
+the model asks. A **gate** is a check whose failure blocks the answer, the
+commit or the pull request. A **judge**, or **evaluator**, is a model asked
+whether the work meets stated criteria. A **reviewer** is a second agent,
+started without the author's conversation, that reads the work or runs it. Each
+returns a **verdict**: pass, fail or cannot tell. The evidence supports three
+statements. A check helps most when it runs by itself: in one study a check of a
+paper's numbers removed every planted error when it ran at each edit, and left
+about as many as no check when it was only offered to the main writer as a tool
+([PaperAnchor](https://arxiv.org/html/2611.39561)).
 A model's claim to be done is weak evidence: on one benchmark such claims ran
 28.7 to 37.9 points ahead of the evaluator
 ([SpecHarness](https://arxiv.org/abs/2609.29921)). And whatever checks the work
@@ -231,22 +233,22 @@ Before trusting the word "verified", ask what was checked, by whom and on what:
 
 | Question | In this cookbook |
 | --- | --- |
-| Did the harness run the check, or was the model asked to? | A plan step counts only when the application's verifier returns exactly `True` ([Plans and verification](phase10-planning.md); [research case 21](research-cases.md#21-when-does-a-step-count-as-done) varies the verifier). In [Edit, Test, Fix](phase18-workspace.md) the model runs the tests, and nothing in the loop waits for a run that passes |
-| Was the answer checked before it was returned? | Nothing yet beyond its shape: a run ends on the first reply with no tool call unless more input is queued, and only an answer that fails the output schema is sent back ([loop.py](../agent/loop.py)) |
+| Did the harness run the check, or was the model asked to? | A plan step counts only when the application's verifier returns exactly `True` ([Plans and verification](phase10-planning.md); [research case 21](research-cases.md#21-when-does-a-step-count-as-done) varies the verifier). A run's [done check](phase28-done-check.md), when the application gives it one, runs on every final answer, asked for or not. [Edit, Test, Fix](phase18-workspace.md) gives its run none: the model runs the tests, and nothing in the loop waits for a run that passes |
+| Was the answer checked before it was returned? | Yes, when the application gives the run a [done check](phase28-done-check.md): it rules before the answer is stored, and `result.check` holds the ruling. Without one a run ends on the first reply with no tool call unless more input is queued, and only an answer that fails the output schema is sent back ([loop.py](../agent/loop.py)) |
 | Who gave the verdict, and what had it seen? | The merge queue's reviewer starts in a new session with the task's prompt and "nothing of what the owner said or tried"; only the first word of its answer is read, and the check then runs on the merged files ([Orchestration](phase27-orchestration.md), [example 78](../examples/78_merge_queue.py)) |
-| Which state of the files does the pass belong to? | In the [merge queue](phase27-orchestration.md#git-is-the-record), to a commit: a merge is committed only after its check passed on it. The queue itself keeps no file, so the check's output and the verdict are not stored with the commit. Nothing yet ties a test run inside a coding run to the files it ran on |
-| Has the check been seen to fail? | For graders, yes: [Benchmarks](phase25-benchmarks.md) runs the tests without a fix, the gold patch three times, an agent that does nothing and one that takes a shortcut, and [Evolve programs](phase24-evolve-programs.md) breaks its grader and fixes it. Nothing yet asks it of a check that gates a run: the queue only requires that its check passes before the first merge |
-| How often is the gate wrong, in each direction? | Nothing yet for finished work: no check of it runs in an observe mode or has its wrong passes and wrong blocks counted. One routing policy is measured in one direction: [Decision models](phase17-decisions.md) counts its wrong accepted answers over labeled cases, which are authored fixtures in the example |
-| Could the work reach its own check? | The queue stops a branch that edits the check, "when the check is not among its task's paths". A sandbox that can hide a path hides the grader's files from a candidate, and the benchmark grader drops every change to a test file |
-| What ends the loop? | A count: the queue's `tries` (2), a plan's `max_revisions` (3), a run's `max_turns`. No goal is kept, so nothing starts another run toward one |
-| Was the expectation written before the work? | For a plan and the queue, yes: the application fixes the steps, the verifier and the check before the run. Nothing yet launches a built product or records what a run expects before it acts |
+| Which state of the files does the pass belong to? | In the [merge queue](phase27-orchestration.md#git-is-the-record), to a commit: a merge is committed only after its check passed on it. The queue itself keeps no file, so the check's output and the verdict are not stored with the commit. A [done check](phase28-done-check.md) runs on the files as they are when the answer arrives and records no hash of them, so nothing yet ties its pass, or a test run inside a coding run, to the files it ran on |
+| Has the check been seen to fail? | For graders, yes: [Benchmarks](phase25-benchmarks.md) runs the tests without a fix, the gold patch three times, an agent that does nothing and one that takes a shortcut, and [Evolve programs](phase24-evolve-programs.md) breaks its grader and fixes it. A done check can be run by itself before the work starts, with [`examine()`](phase28-done-check.md#set-it-up), to see it fail. Nothing yet requires that of a check that gates a run: the queue only requires that its check passes before the first merge |
+| How often is the gate wrong, in each direction? | For finished work, a done check in [observe mode](phase28-done-check.md#observe-before-you-enforce) records what it finds on each answer and sends none back. Nothing yet counts its wrong passes and wrong blocks. One routing policy is measured in one direction: [Decision models](phase17-decisions.md) counts its wrong accepted answers over labeled cases, which are authored fixtures in the example |
+| Could the work reach its own check? | The queue stops a branch that edits the check, "when the check is not among its task's paths". A sandbox that can hide a path hides the grader's files from a candidate, and the benchmark grader drops every change to a test file. A [done check's](phase28-done-check.md#the-model-cannot-reach-the-check) files are out of reach when the application keeps them outside the folder that the agent's tools write in |
+| What ends the loop? | A count: the queue's `tries` (2), a plan's `max_revisions` (3), a done check's [`rounds`](phase28-done-check.md#rounds-end-the-loop) (3), after which a failing answer is kept as `unverified`, and a run's `max_turns`. No goal is kept, so nothing starts another run toward one |
+| Was the expectation written before the work? | For a plan, the queue and a done check, yes: the application fixes the steps, the verifier and the check before the run. Nothing yet launches a built product or records what a run expects before it acts |
 | Did a repeated correction become a check? | Nothing yet: [research case 7](research-cases.md#7-which-rule-belongs-in-the-program) compares a prompt reminder with a check by hand |
 | When was a trial graded, and on what? | After it ended: [Evaluation](phase5-evaluation.md) checks each final answer, and [Outcomes](phase16-trajectory.md) grades a run by what it changed |
 | On how many runs did a keep decision rest? | One by default: the prompt optimizer's `trials` is 1. It keeps a candidate whose search score rises and whose held-out score does not fall, with no margin for noise ([optimize.py](../agent/ext/improve/optimize.py)) |
 
 ## Try it here
 
-Five research cases put these questions to the examples:
+Six research cases put these questions to the examples:
 
 - On Plans & Verification,
   [When does a step count as done?](research-cases.md#21-when-does-a-step-count-as-done)
@@ -258,9 +260,13 @@ Five research cases put these questions to the examples:
   [Is a reviewer's approval enough to merge?](research-cases.md#26-is-a-reviewers-approval-enough-to-merge)
 - On Resolved,
   [What counts as a pass?](research-cases.md#27-what-counts-as-a-pass)
+- On Done Check,
+  [Who should start the check?](research-cases.md#32-who-should-start-the-check)
 
-Three of the examples run a check that the model cannot skip, all offline:
+Four of the examples run a check that the model cannot skip, all offline:
 
+- `uv run python -m examples.83_done_check` offers a check as a tool, which the
+  model never calls; then the runtime runs it on every final answer.
 - `uv run python -m examples.18_planning` holds a comparison back until the
   steps it needs have passed the application's verifier.
 - `uv run python -m examples.78_merge_queue` merges three branches that each

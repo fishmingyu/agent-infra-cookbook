@@ -1187,9 +1187,10 @@ export const studies = [
     unit: " s",
     scale: 300,
     groups: [
-      ["One loop, a single attempt", [["Declared ceiling", 120], ["Ran for over", 300]]],
-      ["A test with the repair undone", [["Declared ceiling", 2], ["Ran for", 60.1]]],
+      ["One loop, a single attempt · over 2.5 times its ceiling", [["Declared ceiling", 120], ["Ran for over", 300]]],
+      ["A test with the repair undone · 30 times its ceiling", [["Declared ceiling", 2], ["Ran for", 60.1]]],
     ],
+    floors: [1],
     finding: "The authors’ engine runs an agent in attempts, with a check after each, under limits declared before the "
       + "run. All 69 loops in its catalog declared a time ceiling, and the engine compared it with the clock in one "
       + "place, before each attempt. One loop declared 120 seconds, and a single attempt ran for over 300, until a "
@@ -1223,6 +1224,54 @@ export const studies = [
           + "over tokens a never used. The study’s repair looks ahead too: it measures the time left before an attempt "
           + "and ends the attempt when that runs out. The ledger stops no running request, and the input is an "
           + "estimate, so one can still cost more than it held.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "done-check",
+    title: "Who should start the check?",
+    source: "PaperAnchor",
+    paper: "PaperAnchor: Trust the Writing Agent, Recompute Its Numbers",
+    url: "https://arxiv.org/abs/2611.39561v2",
+    date: "Dec 2, 2026",
+    measure: "Wrong numbers left in a paper, of up to six planted · means over 24 papers that Sonnet 5.5 revised",
+    unit: "",
+    scale: 4,
+    digits: 2,
+    rows: [["No check", 3.08], ["A command it may run", 2.96], ["Edits refused at random", 2.71],
+      ["An audit at the end", 0.12], ["Runs after each edit", 0]],
+    finding: "Claude Sonnet 5.5 revised 24 draft papers, each seeded with up to six wrong numbers. A check could "
+      + "compute the right ones from the raw data. With the rules and the check’s command in its prompt, the writer "
+      + "left 2.96 of them in a paper, against 3.08 with no check. Run by a hook after each edit, the same check left "
+      + "none. Refusing edits at random, with no check behind it, left 2.71, so being stopped was not what helped.",
+    limit: "The hook ran at each edit, not at the answer. At the session’s end the study tried an audit by Opus 5.5, "
+      + "which sent its flags back to the writer: it left 0.12, and turned 14 correct numbers wrong, 13 of them over "
+      + "one disputed count in one paper. Offered the command, Haiku 5.5 left about one error in seven and Opus, on "
+      + "eight of the papers, none. One model family in one harness. A preprint, version 2.",
+    question: "Kim has a script that says whether reports/july.csv is there and starts with its header. Asked to save "
+      + "July’s report, the assistant answers “Saved.” and has written nothing. Where should the app have put the "
+      + "script?",
+    choices: [
+      {
+        action: "Among the tools, for the model to call",
+        path: ["The model answers “Saved.”", "check_report: 0 calls", "The run ends"],
+        result: "Kim gets “Saved.” and no file",
+        why: "A tool runs when the model calls it, and a model that thinks it is done has no reason to. In the "
+          + "example the script is the tool check_report, whose description says “Call it before you answer.” The "
+          + "model answers at once: calls to check_report: 0, reports/july.csv exists: False. In the study the writer "
+          + "had the command and the rules in its prompt, and left almost as many errors as with no check. Two other "
+          + "writers left fewer, and the authors did not record whether those had run it.",
+      },
+      {
+        action: "At each answer, run by the runtime",
+        path: ["“Saved.” is refused", "The model writes the file", "Round 2 passes"],
+        result: "Kim gets a file her script has passed",
+        why: "The runtime runs the script on each answer before it is saved, so nothing rests on the model’s asking. "
+          + "In the example “Saved.” goes back with the line the script printed, reports/july.csv is missing. The "
+          + "model writes the file, and its next answer is verified in round 2 of 3, after three requests in all. In "
+          + "the study a message that named the line and the right value was enough: refusing the edit as well also "
+          + "left none, and took more than twice the turns. So let the script say what is wrong.",
         works: true,
       },
     ],

@@ -68,6 +68,7 @@ class _Child:
     cancel: threading.Event = field(default_factory=threading.Event)
     status: str = "running"  # then completed, failed or cancelled
     answer: str | None = None
+    check: str | None = None  # what a done check ruled on its last answer
     error: str | None = None
     turns: int = 0
     usage: list = field(default_factory=list)
@@ -90,9 +91,10 @@ class _Child:
         return "cancelling" if self.cancel.is_set() else "waiting" if self.asking else "running"
 
     def report(self) -> dict:
-        """What the parent model sees: the status, the answer or error, and any message it never read."""
+        """What the parent model sees: the status, the answer or error, what a done check ruled on it, and
+        any message it never read."""
         shown = {"id": self.id, "agent": self.name, "status": self.shown(), "answer": self.answer,
-                 "error": self.error, "unread": self.unread or None}
+                 "check": self.check, "error": self.error, "unread": self.unread or None}
         return {key: value for key, value in shown.items() if value is not None}
 
     def record(self) -> dict:
@@ -374,7 +376,7 @@ class Subagents:
             lost = [text for request_id, text in child.taken if request_id not in stored]
             child.open, child.unread, child.queued = False, lost + child.queued, []
             if ran is not None:
-                child.turns = ran.turns
+                child.turns, child.check = ran.turns, ran.check and ran.check["status"]
                 child.usage, child.compaction_usage = list(ran.usage), list(ran.compaction_usage)
                 child.messages = list(ran.messages)
             record = child.record()

@@ -153,6 +153,9 @@ reach current guards and approval; existing tool checkpoints reuse committed
 results and report `Interrupted` for unsafe attempts with no saved result.
 Changed tool feedback creates a different history point for the next request.
 External effects still need backend idempotency or reconciliation.
+A replayed final answer goes to the current
+[done check](verification.md#when-a-run-stops-during-the-check) before it is
+stored, also when the earlier invocation had begun to check it.
 
 A model retry grant does not settle a lost token reservation. Current admission
 can deny it until the budget's exact uncertain revision is reconciled. Reusing

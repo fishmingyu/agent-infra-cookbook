@@ -87,7 +87,9 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("always-on")).id, "tracing");
   assert.equal(nextLesson(lessons, lesson("tracing")).id, "workspace");
   assert.equal(lesson("tracing").group, "long-running");
-  assert.equal(nextLesson(lessons, lesson("budget")).id, "harness");
+  // Verification stands between Evaluation and Cost, which grades a run from outside, and Orchestration.
+  assert.equal(nextLesson(lessons, lesson("budget")).id, "done-check");
+  assert.equal(nextLesson(lessons, lesson("done-check")).id, "harness");
   assert.equal(nextLesson(lessons, lesson("harness")).id, "workers");
   assert.equal(nextLesson(lessons, lesson("workers")).id, "integrate");
   assert.equal(nextLesson(lessons, lesson("integrate")).id, "ask");
@@ -208,9 +210,9 @@ test("the introduction counts once in progress, including saved completions", ()
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 
-test("the eleven stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
+test("the twelve stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
   const { lessons, groups } = curriculum;
-  assert.equal(groups.length, 11);
+  assert.equal(groups.length, 12);
   assert.equal(curriculum.introduction.group, groups[0].id);
   assert.deepEqual(
     [...new Set(lessons.map((lesson) => lesson.group))],
@@ -358,8 +360,8 @@ test("the hooks figure keeps the request on screen at Model Client, and shows wh
      "capabilities", "sandbox", "injection", "isolation", "discovery", "mcp-loading", "async", "subagents", "swarm",
      "coordination", "teams", "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "tracing",
      "workspace", "testloop",
-     "commands", "checkpoints", "layers", "eval", "trajectory", "resolved", "final-state", "budget", "harness", "workers",
-     "integrate", "ask", "switch", "optimize", "experience", "evolve", "self-edit"]);
+     "commands", "checkpoints", "layers", "eval", "trajectory", "resolved", "final-state", "budget", "done-check",
+     "harness", "workers", "integrate", "ask", "switch", "optimize", "experience", "evolve", "self-edit"]);
   const figure = flowMarkup("hooks");
   // Parts are named, and the hook names the three places the loop calls it as agent/loop.py's Hook names its
   // methods, each in the hook where its line reaches it; nothing else drawn is code, and there is no setting to choose.

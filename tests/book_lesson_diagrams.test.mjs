@@ -17,7 +17,8 @@ test("lessons with resources render their readings and diagrams", () => {
   assert.deepEqual(readings.map(lesson => lesson.id),
     ["messages", "system", "loop", "retries", "caching", "indexes", "isolation", "mcp-loading", "program", "async", "subagents", "swarm", "handoffs",
       "coordination", "teams", "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
-      "final-state", "harness", "workers", "integrate", "ask", "switch", "optimize", "experience", "evolve", "self-edit"]);
+      "final-state", "done-check", "harness", "workers", "integrate", "ask", "switch", "optimize", "experience",
+      "evolve", "self-edit"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure, a diagram or a flow, says it all has nothing static beside it.

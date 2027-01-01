@@ -275,6 +275,10 @@ sandbox mounted it with overlayfs, as bubblewrap's `--overlay-src` and
 `--overlay` options do from release 0.11, with whiteouts in the kernel's form,
 a character device, rather than this manifest's list. This runtime does not.
 
+The command of a [done check](verification.md) reads the workspace as well, so
+the check of an agent that writes to a layer has to
+[call `commit()` first](../phase28-done-check.md#an-answer-that-claims-nothing).
+
 ## Example and tests
 
 [50_workspace.py](../../examples/50_workspace.py) runs the whole path offline,

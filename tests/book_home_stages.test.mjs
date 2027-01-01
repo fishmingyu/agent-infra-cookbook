@@ -63,7 +63,7 @@ test("the map at a stage shows the parts, lines and tabs up to it, in the places
   // A line to a part not yet drawn is not drawn either: Loop to Tools is the only "execute" before Extensions,
   // which adds Tools to the MCP Client and the MCP Client to its servers.
   const executes = (stage) => (lines(stage).match(/>execute</g) || []).length;
-  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
+  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
   // The key under the map has the same cells at every stage, so choosing one never moves it: only which of them are
   // seen changes.
   const cells = (stage) => [...renderRuntimeMap(pages, { groups: curriculum.groups, stage })
@@ -119,8 +119,9 @@ test("the stage control names every stage, presses the one shown, and the line u
   assert.equal(stageLine(null), "");
   const whole = renderRuntimeMap(pages, { groups: curriculum.groups })
     .match(/<p aria-live="polite" data-stage-line>([\s\S]*?)<\/p>/)[1];
-  assert.match(whole, /^<span class="map-line-n is-end" aria-hidden="true"><\/span><span>The whole runtime, as the course’s 11 stages build it\./);
-  assert.ok(whole.endsWith(`<span>${wholeLine(11)}</span>`));
+  assert.ok(whole.startsWith('<span class="map-line-n is-end" aria-hidden="true"></span>'
+    + "<span>The whole runtime, as the course’s 12 stages build it."));
+  assert.ok(whole.endsWith(`<span>${wholeLine(12)}</span>`));
   assert.deepEqual([...whole.matchAll(/<span class="map-line-change"><svg class="map-key-icon"[\s\S]*?<\/svg><span><b>([^<]+)<\/b>/g)]
     .map(([, lead]) => lead), ["A stage", "A part it changes", "A lesson number"]);
   for (const stage of stages) assert.ok(/^[A-Z].{20,90}\.$/.test(stageLine(stage)) && !stageLine(stage).includes("<"), stage);
@@ -334,6 +335,13 @@ test("on a phone a tapped stage brings its map into view under the header, with 
   assert.match(app, /if \(reveal && figure\.classList\.contains\("is-phone"\)\) \{/);
   assert.match(app, new RegExp(String.raw`mapInView\(\{ map: viewport\.getBoundingClientRect\(\), parts, line \},\s+`
     + String.raw`\{ header: headerHeight\(\), screen: innerHeight \}\)`));
+  // The sentence measured is the chosen stage's own, off the copy that holds its room, which starts where it does: the
+  // cell is as tall as the longest stage's, and the line read out is empty as the stage is chosen.
+  assert.ok(app.includes('figure.querySelector(`[data-line-of="${stage || ""}"]`).getBoundingClientRect()'));
+  assert.match(readFileSync(new URL("../book/learn/scenes.css", import.meta.url), "utf8"),
+    /\.map-stage-line \{\n {2}display: grid;\n {2}align-items: start;/);
+  assert.deepEqual([...renderRuntimeMap(pages, { groups: curriculum.groups }).matchAll(/data-line-of="([^"]*)"/g)]
+    .map(([, stage]) => stage), ["", ...curriculum.groups.map(({ id }) => id).filter((id) => id in STAGE_CHANGES)]);
   // On a phone the stage's sentence stands right under the map (scenes.css), and comes into view with what the stage
   // changes where both fit the room: Coding Agents' Internet / File System at the map's foot, then the sentence.
   const line = (map, top, bottom) => ({ top: map + top, bottom: map + bottom });

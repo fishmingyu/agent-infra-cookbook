@@ -555,8 +555,9 @@ test("the subagents case quotes Lost in Delegation and the notice the lesson's e
   assert.match(lessonMarkdown(pages.find(page => page.id === "subagents")), /\n- One agent searching · 75%\n/);
   // The parent model sees a child's report: its status and its answer, or its error; its tool results stay in its
   // own history, as the example prints for agent-1.
-  assert.ok(read("agent/ext/agents/subagents.py").includes(
-    '"""What the parent model sees: the status, the answer or error, and any message it never read."""'));
+  const seen = read("agent/ext/agents/subagents.py").replace(/\s+/g, " ");
+  assert.ok(seen.includes('"""What the parent model sees: the status, the answer or error, what a done check ruled '
+    + 'on it, and any message it never read."""'));
   const works = study.choices.find(choice => choice.works);
   assert.ok(works.path.includes("The refusal is its own tool result") && works.why.includes("64% and 66% delegated"));
   assert.match(read("docs/research-cases.md"),
@@ -1137,15 +1138,18 @@ test("the outcomes case quotes Unfaithful Work Reports and the causes the lesson
   assert.match(lessonMarkdown(pages.find(page => page.id === "trajectory")),
     /\n- Misreported observation · 13\.3%\n- Overstated success · 69\.3%\n/);
   // The working choice rests on failure_cause()'s rule: a failed trial is named from its messages and its audit, by
-  // whether the model called a tool, then by the first call whose execution failed, and as a wrong result when none
-  // did. Of the answer it asks only whether there is one.
+  // whether the model called a tool, then by the first call whose execution failed, then as unverified when a done
+  // check of the run's own had failed on the answer, which no trial of the example has, and as a wrong result when
+  // none of these holds. Of the answer it asks only whether there is one.
   const evals = read("agent/ext/evaluation/evals.py");
   const cause = evals.slice(evals.indexOf("def failure_cause("), evals.indexOf("def load_tasks("));
   assert.ok(cause.includes('if not any(message.get("tool_calls") for message in trial.messages '
     + 'if message.get("role") == "assistant"):\n        return "no action"\n'));
   assert.ok(cause.includes('failed = next((entry["call_id"] for entry in trial.audit\n'
     + '                   if entry.get("kind") == "tool_execution" and entry.get("failed")), None)\n'));
-  assert.ok(cause.trimEnd().endsWith('        return f"tool error: {kind}"\n    return "wrong result"'));
+  assert.ok(cause.includes('        return f"tool error: {kind}"\n    rulings = '
+    + '[entry["check"]["status"] for entry in trial.audit if entry.get("kind") == "done_check"]\n'));
+  assert.ok(cause.trimEnd().endsWith('return "unverified" if rulings[-1:] == ["unverified"] else "wrong result"'));
   assert.deepEqual(cause.match(/trial\.answer.*/g), ["trial.answer is None:"]);
   // Five of the example's six trials answer "Saved."; its outcome check looks for the file in the folder's record.
   const example = read("examples/24_trajectory.py");
@@ -1358,8 +1362,8 @@ test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the
   // 69 loops with 60 seconds for ten attempts and its 31 completed turns, 48.3 s at the median and 270.6 s at most.
   const study = studyFor("budget");
   assert.deepEqual(study.groups, [
-    ["One loop, a single attempt", [["Declared ceiling", 120], ["Ran for over", 300]]],
-    ["A test with the repair undone", [["Declared ceiling", 2], ["Ran for", 60.1]]]]);
+    ["One loop, a single attempt · over 2.5 times its ceiling", [["Declared ceiling", 120], ["Ran for over", 300]]],
+    ["A test with the repair undone · 30 times its ceiling", [["Declared ceiling", 2], ["Ran for", 60.1]]]]);
   assert.ok(study.measure.endsWith("· the ceiling was read only before an attempt"));
   assert.ok(study.finding.includes("All 69 loops in its catalog declared a time ceiling")
     && study.finding.includes("compared it with the clock in one place, before each attempt"));
@@ -1375,11 +1379,21 @@ test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the
   const drawn = chart(study);
   for (const [n, width] of [[120, 40], [300, 100], [2, 0.7], [60.1, 20]])
     assert.ok(drawn.includes(`width:${width}%`) && drawn.includes(`>${n} s<`), String(n));
+  // Each set's name says how far over its own ceiling the run went, which the bars on one scale do not show; the
+  // attempt the default timeout ended at over 300 seconds draws a bar that points on, and 2 of 300 a bar that shows.
+  for (const [name, [[, limit], [, ran]]] of study.groups)
+    assert.ok(name.endsWith(` ${Number((ran / limit).toPrecision(2))} times its ceiling`), name);
+  assert.equal((drawn.match(/is-floor/g) ?? []).length, 1);
+  assert.ok(drawn.includes('<i class="is-floor" style="width:100%"></i>'));
+  const css = read("book/learn/research.css");
+  assert.match(css, /\.study-bar i \{ display: block; min-width: 3px;/);
+  assert.match(css, /\.study-bar i\[style="width:0%"\] \{ min-width: 0; \}/);
+  assert.ok(chart(studyFor("done-check")).includes('<i style="width:0%"></i>'));
   assert.match(lessonMarkdown(pages.find(page => page.id === "budget")), new RegExp(
-    String.raw`\n- One loop, a single attempt: Declared ceiling · 120 s`
-    + String.raw`\n- One loop, a single attempt: Ran for over · 300 s`
-    + String.raw`\n- A test with the repair undone: Declared ceiling · 2 s`
-    + String.raw`\n- A test with the repair undone: Ran for · 60\.1 s\n`));
+    String.raw`\n- One loop, a single attempt · over 2\.5 times its ceiling: Declared ceiling · 120 s`
+    + String.raw`\n- One loop, a single attempt · over 2\.5 times its ceiling: Ran for over · 300 s`
+    + String.raw`\n- A test with the repair undone · 30 times its ceiling: Declared ceiling · 2 s`
+    + String.raw`\n- A test with the repair undone · 30 times its ceiling: Ran for · 60\.1 s\n`));
   // The working choice rests on the ledger's rule: a request reserves its estimated input plus its output cap before it
   // is sent, and is refused when that does not fit in what is neither spent nor held; a refusal stops the dispatch. The
   // other choice is the same rule with what is held left out of both counts. Usage past a reservation is still recorded
@@ -1427,4 +1441,56 @@ test("the budget case quotes Bounded Loops' overrun ceilings and the refusal the
   assert.ok(works.path.includes("20 spent, a holds 520") && works.path.includes("a used 80, b is sent"));
   assert.ok(works.why.includes("child b is blocked before dispatch and its run fails; a then reports 80 tokens of its "
     + "520, and a new attempt of b completes"));
+});
+
+test("the done check case quotes PaperAnchor's placements and the example's two places for one script", () => {
+  // arXiv 2611.39561v2, Table 5: 24 papers and 138 planted errors an arm, up to six in a paper, revised by Claude
+  // Sonnet 5.5 (section 4); planted errors left in a paper, means: 3.08 with no check, 2.96 with the rules and the
+  // command in the prompt, 2.71 with edits refused at random, 0.12 after an audit by Opus at the session's end, 0.00
+  // with feedback after each edit, which is the finding and stands last, and 0.00 behind the blocking gate. The audit
+  // turned 14 correct numbers wrong, 13 of them over one disputed count; the gate took 19.9 turns a paper and feedback
+  // 8.7.
+  // Section 5.4: an offered check left about one in seven with Haiku and none with Opus, and whether they called it
+  // was not recorded.
+  const study = studyFor("done-check");
+  assert.deepEqual(study.rows, [["No check", 3.08], ["A command it may run", 2.96], ["Edits refused at random", 2.71],
+    ["An audit at the end", 0.12], ["Runs after each edit", 0]]);
+  assert.ok(study.measure.includes("of up to six planted · means over 24 papers"));
+  assert.ok(study.finding.includes("left 2.96 of them in a paper, against 3.08 with no check")
+    && study.finding.includes("Refusing edits at random, with no check behind it, left 2.71"));
+  assert.ok(study.limit.startsWith("The hook ran at each edit, not at the answer.")
+    && study.limit.includes("it left 0.12, and turned 14 correct numbers wrong, 13 of them over one disputed count")
+    && study.limit.includes("Haiku 5.5 left about one error in seven and Opus, on eight of the papers, none"));
+  assert.ok(study.choices[0].why.includes("the authors did not record whether those had run it"));
+  // The chart keeps the two decimals the paper prints, a mean of none included.
+  const drawn = chart(study);
+  for (const shown of ["3.08", "2.96", "2.71", "0.12", "0.00"]) assert.ok(drawn.includes(`>${shown}<`), shown);
+  assert.match(lessonMarkdown(pages.find(page => page.id === "done-check")),
+    /\n- An audit at the end · 0\.12\n- Runs after each edit · 0\.00\n/);
+  // Both choices rest on the example, where one script is a tool in the first run and the done check in the second.
+  const example = read("examples/83_done_check.py");
+  assert.ok(example.includes('offered = Tool("check_report", "Check July\'s report. Call it before you answer.",')
+    && example.includes('sys.exit("reports/july.csv is missing")'));
+  const guide = read("docs/research-cases.md");
+  assert.match(guide, /^## 32\. Who should start the check\?$/m);
+  assert.match(guide, /\s19\.9\s+turns\s+a\s+paper\s+against\s+the\s+hook's\s+8\.7\./);
+  let printed;
+  try {
+    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.83_done_check"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  const [offered, run] = printed.split(/^\d\. .*\n/m).slice(1);
+  const counted = "calls to check_report: 0, reports/july.csv exists: False";
+  const refused = "check 1 of 3: refused: reports/july.csv is missing";
+  const ended = 'check "verified" in round 2 of 3, requests: 3';
+  assert.equal(offered, `  answer: Saved.\n  ${counted}\n`);
+  assert.ok(run.includes(`\n  ${refused}\n`) && run.includes(ended));
+  for (const line of [counted, refused, ended]) assert.ok(guide.includes(`\`${line}\``), line);
+  const works = study.choices.find(choice => choice.works);
+  assert.ok(study.choices[0].why.includes(counted));
+  assert.ok(works.why.includes("the line the script printed, reports/july.csv is missing")
+    && works.why.includes("verified in round 2 of 3, after three requests in all"));
 });

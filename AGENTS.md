@@ -43,6 +43,7 @@ agent/
     long_running/   durable tools and approvals, steering, plans, always-on agents, tracing
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
+    verification/   checks the app runs on an answer before it stands
     improve/        prompts, skills and programs kept against a grader
     orchestration/  outside harnesses driven as worker processes
     scheduling/     durable phase tasks, owned children, swarm dispatch

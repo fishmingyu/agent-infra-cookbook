@@ -231,11 +231,15 @@ that holds, and the report's last line counts them:
 | `stopped` | an `AgentError`, such as a refusal, ended the run without an answer |
 | `no action` | the run answered without calling any tool |
 | `tool error: <type>` | the first call whose execution failed, by the type of its error, such as `ModuleNotFoundError` |
-| `wrong result` | the run acted, its tools worked, and a check failed |
+| `unverified` | the run acted, its tools worked, and its own [done check](phase28-done-check.md) had failed on the answer it kept |
+| `wrong result` | the run acted, its tools worked, and a check of the trial failed |
 
 A tool error is read from `Trial.audit`, where each call's execution says
 whether it failed, and its type from that call's result; a result cut to its
-size limit leaves `tool error` without a type. In the example, `add-nested`
+size limit leaves `tool error` without a type. A done check is one the agent
+was given, and it rules on an answer before the trial does. Its rulings are in
+the same audit, and the last one decides: a done check that could not run, or
+that only observes, leaves `wrong result`. In the example, `add-nested`
 trial 2 and both `multiply` failures added and answered wrongly, the tight
 task ran out of turns three times, and the lost connection is unscored.
 [Outcomes and resource evidence](phase16-trajectory.md#which-failure-was-it) tells apart, that way,

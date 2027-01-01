@@ -1,8 +1,8 @@
 """An agent runtime built from the standard library, in layers that only call down.
 
     cli                     python -m agent
-    ext/                    subagents, evaluation, memory, async and durable tools, skills, plans,
-                            retrieval, programs, coordination, capabilities, budgets
+    ext/                    subagents, evaluation, done checks, memory, async and durable tools, skills,
+                            plans, retrieval, programs, coordination, capabilities, budgets
     runtime                 Agent: the loop, a session and context control
     loop                    request, run tool calls, feed results back
     model/  tools/  mcp/  context/
@@ -36,7 +36,8 @@ from agent.tools.shell.command import command_tool
 from agent.tools.shell.sandbox import Policy, Sandbox, choose
 from agent.tools.web import BlockedAddressError, get_json, get_text, private_addresses_allowed
 from agent.context import JSONSession, Session, SQLiteSession
-from agent.loop import Extension, ExtensionView, RequestView, Hook, Request, RouteView, Run, run_agent, stream_agent
+from agent.loop import (AnswerView, Extension, ExtensionView, RequestView, Hook, Request, RouteView, Run, Verdict,
+                        run_agent, stream_agent)
 from agent.runtime import Agent, AgentResult
 
 __all__ = [
@@ -47,6 +48,7 @@ __all__ = [
     "Agent",
     "AgentError",
     "AgentResult",
+    "AnswerView",
     "AuthenticationError",
     "BlockedAddressError",
     "Cancelled",
@@ -75,6 +77,7 @@ __all__ = [
     "StreamAccumulator",
     "Tool",
     "ToolRegistry",
+    "Verdict",
     "chat",
     "chat_stream",
     "choose",

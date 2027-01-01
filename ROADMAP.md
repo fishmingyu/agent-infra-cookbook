@@ -170,6 +170,13 @@ reference documentation, and a lesson with an authored figure.
 - [x] A run graded by the final state it leaves, with an infeasible task, null baselines and parameters drawn per trial (example 65)
 - [ ] A web task graded by its server's database, and a held-out task set that is refreshed
 
+## [Done checks](docs/phase28-done-check.md)
+
+- [x] `done_check` on an `Agent` or on one run: a function of the application's that rules on every final answer before it is stored; a refused one goes back with the reason, and the ruling is on `Run.check`, in `Run.audit` and in an event
+- [x] `DoneCheck`: a command in a sandbox whose exit code is the ruling, with a cap on rounds, a check that could not run told apart from one that failed, and an observe mode that only records (example 83)
+- [x] The ruling beside the answer in a subagent's report, a teammate's idle notice, a swarm's row, a durable submission and an always-on agent's record of a wake, and as a trial's failure cause
+- [ ] The ruling in a child journal's record and an A2A reply, checks that take over 120 seconds, a second try for one that could not run, a way for the model to say a task cannot be done, and a trace span and a CLI option for the check
+
 ## [Orchestration](docs/phase27-orchestration.md)
 
 - [x] `drive()` and `Worker`: an outside harness, Claude Code or the Codex CLI, run as one process for each turn, with its events, its own session id resumed, an interrupt, and a log in which a turn with no recorded end is unknown (example 76)

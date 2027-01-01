@@ -25,7 +25,7 @@ from agent.context.publication import CompactionPublications
 from agent.errors import Paused
 from agent.ext.scale.skills import CALL_TOOL
 from agent.loop import ToolCheckpoint
-from agent.messages import CONFIGURATION_ROLES, check_tool_calls, conversation_items
+from agent.messages import CHECK, check_tool_calls, conversation_items, marks_answer
 from agent.model.extract import content_text
 
 
@@ -100,6 +100,7 @@ class DurableSession(Session, ToolCheckpoint):
                 CREATE TABLE IF NOT EXISTS durable_inputs (
                     request_id TEXT PRIMARY KEY, prompt TEXT NOT NULL, answer TEXT);
                 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_input ON durable_inputs ((1)) WHERE answer IS NULL;
+                CREATE TABLE IF NOT EXISTS durable_marks (request_id TEXT PRIMARY KEY, status TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS durable_batches (
                     id TEXT PRIMARY KEY, message TEXT NOT NULL, tools TEXT NOT NULL,
                     published INTEGER NOT NULL DEFAULT 0);
@@ -161,13 +162,17 @@ class DurableSession(Session, ToolCheckpoint):
                 self._db.execute("UPDATE durable_batches SET published = 1 WHERE id = ?", (pending["id"],))
                 self._db.execute("UPDATE durable_approvals SET decision = 'retired', resolved = ? "
                                  "WHERE batch_id = ? AND decision = 'pending'", (time.time(), pending["id"]))
-            last = next((item for item in reversed(items) if item["role"] not in CONFIGURATION_ROLES), None)
-            if last and last["role"] == "assistant" and not last.get("tool_calls"):
+            stored = conversation_items(items)
+            if stored and stored[-1]["role"] == "assistant" and not stored[-1].get("tool_calls"):
+                if len(stored) > 1 and marks_answer(stored[-2]):  # a done check did not pass the answer
+                    self._db.execute("INSERT INTO durable_marks SELECT request_id, ? FROM durable_inputs "
+                                     "WHERE answer IS NULL", (stored[-2][CHECK]["status"],))
                 self._db.execute("UPDATE durable_inputs SET answer = ? WHERE answer IS NULL",
-                                 (_json(content_text(last["content"])),))
+                                 (_json(content_text(stored[-1]["content"])),))
 
     def submit(self, request_id: str, prompt: str) -> dict:
-        """Admit a user input once; return {request_id, status, answer} on both first and repeated submission.
+        """Admit a user input once; return {request_id, status, answer} on both first and repeated submission,
+        with `check` as in submission().
 
         Conflicting content under an existing id, or a second unfinished input, raises ValueError.
         request_id deduplicates admission only; it is not an external-tool idempotency key.
@@ -175,13 +180,11 @@ class DurableSession(Session, ToolCheckpoint):
         if (not isinstance(request_id, str) or not request_id.strip()
                 or not isinstance(prompt, str) or not prompt.strip()):
             raise ValueError("request_id and prompt must be nonempty text")
-        row = self._db.execute("SELECT prompt, answer FROM durable_inputs WHERE request_id = ?",
-                               (request_id,)).fetchone()
-        if row is not None:
-            if row[0] != prompt:
+        admitted = self.submission(request_id)
+        if admitted is not None:
+            if admitted.pop("prompt") != prompt:
                 raise ValueError("request_id already admitted different content")
-            return {"request_id": request_id, "status": "pending" if row[1] is None else "completed",
-                    "answer": _read(row[1]) if row[1] is not None else None}
+            return admitted
         if self._db.execute("SELECT 1 FROM durable_inputs WHERE answer IS NULL").fetchone() is not None:
             raise ValueError("resume the unfinished input before submitting another")
         user = {"role": "user", "content": prompt}
@@ -205,13 +208,16 @@ class DurableSession(Session, ToolCheckpoint):
 
         Return {request_id, prompt, status, answer}, or None for an unknown id. A caller can distinguish a
         committed answer from an interrupted activation without identifying conversation entries by text.
+        "completed" says that the input was answered. When a done check did not pass the answer, `check` is
+        "unverified" or "could_not_run"; an answer that passed and one nothing checked have no `check`.
         """
-        row = self._db.execute('SELECT prompt, answer FROM durable_inputs WHERE request_id = ?',
+        row = self._db.execute('SELECT prompt, answer, durable_marks.status FROM durable_inputs '
+                               'LEFT JOIN durable_marks USING (request_id) WHERE request_id = ?',
                                (request_id,)).fetchone()
         if row is None:
             return None
         return {'request_id': request_id, 'prompt': row[0], 'status': 'pending' if row[1] is None else 'completed',
-                'answer': _read(row[1]) if row[1] is not None else None}
+                'answer': _read(row[1]) if row[1] is not None else None, **({'check': row[2]} if row[2] else {})}
 
     def compaction_identity(self) -> dict:
         """Allocate/read the persistent source identity without changing inputs, tools or conversation history."""

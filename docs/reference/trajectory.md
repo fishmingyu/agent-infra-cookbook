@@ -9,8 +9,8 @@ one.
 | Call | Contract |
 | --- | --- |
 | `run_eval(..., prepare=None, observe=None, grade=None)` | `prepare(task, trial)` before each trial; `observe()` after it and its cleanup, as JSON in `Trial.environment`; `grade(record)` returns more failed checks. A grader that raises turns a pass into `error` and keeps any other outcome. |
-| `Trial.audit` | The run's `Run.audit`. Each tool call adds `{"kind": "tool_execution", "call_id", "tool", "failed", "ran"}`. |
-| `failure_cause(trial) -> str \| None` | None for a pass; else the first that holds: `unscored`, `out of turns`, `out of tokens`, `stopped`, `no action`, `tool error: <type>` (the first failed execution in `Trial.audit`, typed from its result), `wrong result`. `format_report` counts them. |
+| `Trial.audit` | The run's `Run.audit`. Each tool call adds `{"kind": "tool_execution", "call_id", "tool", "failed", "ran"}`, and each ruling of a [done check](verification.md#the-record) `{"kind": "done_check", "check"}`. |
+| `failure_cause(trial) -> str \| None` | None for a pass; else the first that holds: `unscored`, `out of turns`, `out of tokens`, `stopped`, `no action`, `tool error: <type>` (the first failed execution in `Trial.audit`, typed from its result), `unverified` (the run's own done check had failed on the answer it kept), `wrong result`. `format_report` counts them. |
 | `EvalReport.standard_error()` | The standard error of pass@1 with trials clustered by task, `sqrt(Σ (p_t − p̄)² / (T(T − 1)))`; None under two tasks. See [Evaluation](../phase5-evaluation.md#standard-error). |
 | `Trace()` | Adds `{"kind": "request_preparation", "model", "prefix_sha256", "tools", "estimated_input"}` per model request, without prompt or argument text. Place it after hooks that change the request. |
 | `Budget(max_tokens, *, reserve_output=256)` | Adds `{"kind": "budget", "model", "reported_spent", "estimated_input", "reserved_output"}`. Raises `TokenBudgetExceeded` (evaluation: `budget_exceeded`) or `ConfigError` (evaluation: `error`). |

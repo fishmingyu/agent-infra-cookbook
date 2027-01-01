@@ -1,9 +1,11 @@
 # The user changed direction. When may that input run?
 
 Steering changes the current work at the next request boundary. A follow-up
-waits until the assistant has produced a valid final answer and no steering is
-waiting. Neither mode interrupts a tool batch or injects tokens into a response.
-Both are user inputs, distinct from background notices and branch notes.
+waits until the assistant has given an answer that stands, one that matches the
+run's output schema and that no [done check](verification.md) sent back, and no
+steering is waiting. Neither mode interrupts a tool batch or injects tokens into
+a response. Both are user inputs, distinct from background notices and branch
+notes.
 
 Compare the queue, the two gates and the stored conversation:
 
@@ -51,7 +53,7 @@ write to the conversation.
 ## When a request takes an input
 
 The loop's optional `inputs(phase)` callback is called with `request` before an
-ordinary request, and with `idle` after a valid answer has been saved. At
+ordinary request, and with `idle` once an answer that stands has been saved. At
 `request` the journal selects one steering input; at `idle` it selects steering
 first, otherwise one follow-up. A selected input gets a request of its own
 before another is selected, and a recovered tool batch finishes before either
@@ -121,7 +123,7 @@ the completed Run. Unknown usage is never converted to zero.
 The words differ between products, so compare where an input is delivered, not
 what it is called. Here [`InputJournal._select`](../../agent/ext/long_running/inputs.py)
 takes at most one input at a boundary: steering only before a request, steering
-first and then the oldest follow-up after a final answer.
+first and then the oldest follow-up after an answer that stands.
 [`Loop._inputs`](../../agent/loop.py) records it in history before the request
 that carries it.
 
