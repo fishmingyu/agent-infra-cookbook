@@ -12,6 +12,7 @@ import { plain } from "../book/learn/text.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = curriculum.lessons.find((item) => item.id === "caching");
+const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
 const n = (value) => value.toLocaleString("en-US");
 // Every frame of the figure, each with the request its panel shows: the parts in order down the panel, and how the
 // cache read each.
@@ -29,7 +30,7 @@ const read = run.filter((state, at) => state.metrics.cached[0] !== "—"
 const cachedOf = (state) => state.parts.slice(0, state.looks.filter((look) => look === "is-cached").length);
 
 test("a request is read from the cache as one run of parts from its start, and the metric says how much", () => {
-  assert.deepEqual(flowStages("caching").map((stage) => stage.name), ["Append", "A clock", "Compact"]);
+  assert.deepEqual(flowStages("caching").map((stage) => stage.name), ["Append", "A clock", "At the end", "Compact"]);
   assert.equal(read.length, CACHE_READS.length);
   for (const state of read) {
     const first = state.looks.findIndex((look) => look !== "is-cached");
@@ -77,11 +78,37 @@ test("a clock in the system prompt stops the cache after the tool definitions, i
   // Before the provider answers, the request shows the change and says nothing yet of the cache.
   const unread = clock.find((state) => state.metrics.cached[0] === "—");
   assert.deepEqual(unread.looks.slice(0, 2), ["", "is-changed"]);
-  assert.ok(flowMarkup("caching").includes('<span class="flow-hit is-clock">09:41:11</span>'));
+  // Each time is marked in its own row, at the top and at a message's end: `warn` where the part changed, `ok` where
+  // it is new.
+  const row = (key) => flowMarkup("caching").split(`data-thing="${key}"`)[1].split("data-thing=")[0];
+  for (const [key, time] of [["clock11", "09:41:11"], ["t1at", "09:41:11"], ["u2at", "09:41:15"]])
+    assert.ok(row(key).includes(`<span class="flow-hit is-clock">${time}</span>`), key);
+  for (const [state, tone] of [["is-changed", "--warn"], ["is-new", "--ok"]])
+    assert.match(css, new RegExp(`\\[data-flow="caching"\\] \\.flow-thing\\.${state} \\.flow-hit\\.is-clock \\{`
+      + `[^}]*box-shadow: 0 0 0 1px var\\(${tone}\\); color: var\\(${tone}\\);`));
   // The specimen's clock is the first request's, and it stands at the top of the system prompt.
   const specimen = lesson.resources.find((block) => block.kind === "specimen");
   assert.equal(specimen.parts[1].lines[0], `**${JULY_PARTS.clock7[1][0]}**`);
   assert.deepEqual(specimen.parts[1].lines.slice(1), specimen.parts[0].lines);
+});
+
+test("a clock at the end of each new message keeps the prefix: no earlier time changes", () => {
+  const end = read.filter((state) => state.stage === "At the end");
+  assert.deepEqual(end.map((state) => state.parts), JULY_REQUESTS.end);
+  assert.equal(cachedOf(end[0]).length, 0);
+  end.slice(1).forEach((state, i) => assert.deepEqual(cachedOf(state), end[i].parts));
+  // The system prompt is the stable one, each new user and tool message ends with the time, four seconds on, and a
+  // message is the one the clockless conversation sends, with the time after it.
+  assert.ok(JULY_REQUESTS.end.every((parts) => parts[1] === "system"));
+  const stamped = JULY_REQUESTS.end.at(-1).filter((key) => key.endsWith("at"));
+  assert.deepEqual(stamped.map((key) => JULY_PARTS[key][1].at(-1).match(/09:41:(\d\d)\.$/)[1]), ["07", "11", "15"]);
+  for (const key of stamped)
+    assert.deepEqual([JULY_PARTS[key][0], JULY_PARTS[key][1].slice(0, -1)], JULY_PARTS[key.slice(0, 2)].slice(0, 2));
+  // The code card shows the hook that writes it, lit in this stage, and the table says what an appended clock costs.
+  assert.ok(lesson.code.includes("examples/55_prompt_cache.py::EndClock"));
+  assert.equal(lesson.codeSteps["At the end"].length, 2);
+  const table = lesson.resources.find((block) => block.kind === "comparison");
+  assert.match(table.rows[0][0], /^Append a message, a clock at its end or not$/);
 });
 
 test("after a compaction the cache starts again from the summary; the summary request itself reads from it", () => {
@@ -113,11 +140,11 @@ test("after a compaction the cache starts again from the summary; the summary re
 });
 
 test("the film's requests report what the figure draws, and its bar brackets exactly the cached part", () => {
-  const figured = [...REPORTED.nothing.slice(0, 3), ...REPORTED.clock.slice(0, 3), SUMMARY,
+  const figured = [...REPORTED.nothing.slice(0, 3), ...REPORTED.clock.slice(0, 3), ...REPORTED.end.slice(0, 3), SUMMARY,
     ...REPORTED.history.slice(4)];
   assert.deepEqual(CACHE_READS.map(([, sent, cached]) => [sent, cached]),
     figured.map(([prompt, hit]) => [n(prompt), n(hit)]));
-  for (const change of ["nothing", "clock", "history"]) {
+  for (const change of ["nothing", "clock", "end", "history"]) {
     const run = events("caching", { change }).events;
     const requests = run.filter((e) => /^(request \d|summary request) /.test(e.label));
     for (const e of requests) {
@@ -137,11 +164,18 @@ test("the film's clock gives every request a new system prompt, and only appends
   const prompts = clock.map((e) => e.bars.request[1].label);
   assert.equal(new Set(prompts).size, prompts.length);
   assert.equal(prompts[0], "system · 09:41:07");
-  const appended = events("caching", { change: "nothing" }).events.filter((e) => e.label.startsWith("request "));
-  appended.slice(1).forEach((e, i) => {
-    const before = appended[i].bars.request.reduce((sum, s) => sum + s.size, 0);
-    assert.ok(e.label.endsWith(`· ${n(before)} cached`), e.label);
-  });
+  for (const change of ["nothing", "end"]) {
+    const appended = events("caching", { change }).events.filter((e) => e.label.startsWith("request "));
+    appended.slice(1).forEach((e, i) => {
+      const before = appended[i].bars.request.reduce((sum, s) => sum + s.size, 0);
+      assert.ok(e.label.endsWith(`· ${n(before)} cached`), e.label);
+    });
+  }
+  // With the time at the end, each question and each result carries a time of its own, and keeps it.
+  const times = (e) => e.bars.request.map((s) => s.label.match(/09:41:\d\d$/)?.[0]).filter(Boolean);
+  const stamped = events("caching", { change: "end" }).events.filter((e) => e.label.startsWith("request ")).map(times);
+  assert.deepEqual(stamped.at(-1), ["07", "11", "15", "19", "23", "27", "31"].map((s) => `09:41:${s}`));
+  stamped.slice(1).forEach((now, i) => assert.deepEqual(now.slice(0, stamped[i].length), stamped[i]));
   // After the marker is stored, the cache holds the tools and the system prompt, not the summary or the kept turn.
   const history = events("caching").events;
   const marker = history.find((e) => e.actor === "session");

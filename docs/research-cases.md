@@ -216,10 +216,11 @@ system prompt leaves only the tool definitions cached, 1,046 tokens of every
 request, while the July report comes out the same. Add a check to the example
 that fails when a request reads less from the cache than the whole of the
 request before it: compare the second request's `cached_tokens` with the first
-request's prompt tokens. Run it on the stable prompt and on the timed one, then
-move the time into the newest user message and run it again. Record every
-request's prompt and cached tokens in each version, and the report each one
-writes.
+request's prompt tokens. Run it on the stable prompt, on the one with the time
+at its top, and on the one with the time at the end of each new message. Then
+write the time in a `before_request` hook instead, which puts it in one request
+only, and run the check again. Record every request's prompt and cached tokens
+in each version, and the report each one writes.
 
 ## 14. What keeps a planted command from sending files out?
 

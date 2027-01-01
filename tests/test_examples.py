@@ -935,17 +935,25 @@ def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_
         'A stable system prompt',
         '  request 1  1,185 tokens      0 cached', '  request 2  1,576 tokens  1,185 cached',
         '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
-        '  request 5  2,161 tokens  2,112 cached', '  request 6  2,354 tokens  2,161 cached', report,
+        '  request 5  2,161 tokens  2,112 cached', '  request 6  2,354 tokens  2,161 cached',
+        '  uncached   2,354 tokens in all', report,
         'The time at the top of the system prompt',
         '  request 1  1,199 tokens      0 cached', '  request 2  1,590 tokens  1,046 cached',
         '  request 3  1,635 tokens  1,046 cached', '  request 4  2,126 tokens  1,046 cached',
-        '  request 5  2,175 tokens  1,046 cached', '  request 6  2,368 tokens  1,046 cached', report,
+        '  request 5  2,175 tokens  1,046 cached', '  request 6  2,368 tokens  1,046 cached',
+        '  uncached   5,863 tokens in all', report,
+        'The time at the end of each new message',
+        '  request 1  1,200 tokens      0 cached', '  request 2  1,606 tokens  1,200 cached',
+        '  request 3  1,666 tokens  1,606 cached', '  request 4  2,172 tokens  1,666 cached',
+        '  request 5  2,236 tokens  2,172 cached', '  request 6  2,459 tokens  2,236 cached',
+        '  uncached   2,459 tokens in all', report,
         'A conversation that compacts',
         '  request 1  1,185 tokens      0 cached', '  request 2  1,576 tokens  1,185 cached',
         '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
         '  summary    1,788 tokens  1,606 cached',
-        '  request 5  1,845 tokens  1,163 cached', '  request 6  2,038 tokens  1,845 cached', report]
-    # Prompt Caching plays these requests in its flow figure, one a frame: the first three of the first two
+        '  request 5  1,845 tokens  1,163 cached', '  request 6  2,038 tokens  1,845 cached',
+        '  uncached   3,169 tokens in all', report]
+    # Prompt Caching plays these requests in its flow figure, one a frame: the first three of the first three
     # conversations, and the summary request with the two after it. tests/book_caching.test.mjs and
     # tests/book_context_examples.test.mjs hold the figure to them, part by part.
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())

@@ -415,11 +415,11 @@ export const studies = [
         action: "Compare cached tokens on two requests",
         path: ["Request 2", "1,046 of 1,590 cached", "Time in the last message"],
         shares: ["Request 2’s tokens read from the cache", [["Time on top", 1046, 1590],
-          ["Time in the last message", 1185, 1576]]],
+          ["Time in the last message", 1200, 1606]]],
         result: "The miss shows in the counts",
         why: "Only the usage counts show it: request 2 read 1,046 of 1,590 tokens from the cache with the time on "
-          + "top, against 1,185 of 1,576 without it. Thirteen of the paper’s defects put a value that changes on "
-          + "every request in the cached start.",
+          + "top, against 1,200 of 1,606 with it at the end of the last message. Thirteen of the paper’s defects put "
+          + "a value that changes on every request in the cached start.",
         works: true,
       },
     ],

@@ -176,6 +176,48 @@ task gives `-`: there is nothing to cluster over, however many trials it has.
 for 8 tasks of 3 rollouts each: a mean of 0.46 with a standard error of about
 0.11 "when rollouts are clustered by task".
 
+## Comparing two versions
+
+Is the new prompt better than the old one? Each side's pass rate would come out
+a little different on another run, so the question is whether the difference is
+larger than that. Two published sets of rules say how to find out:
+[Pi's documentation evals](https://github.com/earendil-works/pi/blob/65caf26a5a1b7304253c767b6c214742d8b68a92/packages/evals/README.md),
+which run Pi's agent with and without its own documentation, and
+[pstack's benchmark checklist](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/benchmark-checklist/SKILL.md),
+written for speed measurements. Both were read on 2026-12-31.
+
+- **Alternate the sides.** pstack runs A, B, A, B, so that warmup, caches "and
+  drift favor neither"; Pi alternates their order by run number "to reduce order
+  bias".
+- **Run each side more than once.** pstack asks for at least 5 runs a side. Pi
+  runs one unless told otherwise, and says "One repetition cannot establish
+  stability."
+- **Count a pair only when both sides have a score.** In Pi one pair without
+  them withholds the headline pass rates of its whole set.
+- **Show the spread beside the difference.** "A gap smaller than the run-to-run
+  variation is no measurable difference" (pstack).
+
+`run_eval` runs one agent, so the application alternates. Here `agents` holds
+the two and `tasks` what both are asked:
+
+```python
+pairs = []
+for number in range(5):
+    order = ("old", "new") if number % 2 == 0 else ("new", "old")
+    pairs.append({name: run_eval(agents[name], tasks, record=f"{name}.jsonl") for name in order})
+
+def finished(report):
+    return not any(task.count("error") for task in report.tasks)
+
+scored = [pair for pair in pairs if all(finished(report) for report in pair.values())]
+rates = {name: [pair[name].pass_at(1) for pair in scored] for name in agents}
+```
+
+A pair in which either side has an `error` is left out: `pass_at(1)` drops that
+trial, so the side that lost a connection would be averaged over fewer tasks
+than the other. Then compare the medians of the rates that are left, and print
+both ranges.
+
 ## Failures by trace
 
 A score counts the trials that did not pass and says nothing of why.

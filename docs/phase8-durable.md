@@ -120,6 +120,23 @@ code is re-run: the conversation and the tool journal are the saved state, and a
 restart continues the loop from them. Temporal retries activities by default, so
 they, like replay-safe tools here, run at least once.
 
+Codex does a third thing when its background server is shut down and started
+again, for an update, say. Version 0.180.0
+[closes the interrupted turn](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/app-server/src/request_processors/daemon_continuation.rs)
+in the saved history and tries once to start a new one, which is told: "The
+server restarted and interrupted the previous turn. Continue the unfinished work
+from the saved conversation. Check the current state before repeating actions
+that may already have completed." It replays no call; the model has to find out
+what an interrupted one did. Nothing starts when the permissions or the
+environment are no longer the ones saved. The list of running work is written
+during the shutdown, so after a crash there is none, and nothing starts.
+
+OpenAI's [guide to persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning#manage-a-deadline-across-requests)
+gives an application whose function changes an external system the order this
+journal keeps for every call:
+"Before running the function, record the operation and its `call_id` in durable
+storage. Save the result there when the function completes."
+
 The original validated response is reused, its replay fields included; recovery
 does not ask the model to generate those calls again. Each resume has a new
 budget of model requests. This journal does not save the usage and model

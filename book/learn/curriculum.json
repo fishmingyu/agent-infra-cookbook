@@ -857,7 +857,7 @@
       },
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.55_prompt_cache",
-      "exampleAbout": "Offline: the report assistant answers Ada’s three July questions in three conversations, and the third is the figure’s. Its request 4 sends 2,112 tokens, past 70% of the 3,000-token window, so the run compacts; request 5 sends 1,845, where the first conversation’s sends 2,161. The cached column is the next lesson’s.",
+      "exampleAbout": "Offline: the report assistant answers Ada’s three July questions in four conversations, and the last is the figure’s. Its request 4 sends 2,112 tokens, past 70% of the 3,000-token window, so the run compacts; request 5 sends 1,845, where the first conversation’s sends 2,161. The cached column is the next lesson’s.",
       "reading": [
         {
           "source": "Pi",
@@ -895,7 +895,7 @@
         {
           "kind": "specimen",
           "title": "One system prompt, with and without a clock",
-          "text": "A provider keeps **the prompt cache**: what earlier requests began with. It reads a request from it only as far as the request matches an earlier one, so a change near the start costs the most. It charges less for the tokens it reads from the cache, and answers sooner. In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
+          "text": "A provider keeps **the prompt cache**: what earlier requests began with. It reads a request from it only as far as the request matches an earlier one, so a change near the start costs the most. It charges less for the tokens it reads from the cache, and answers sooner. In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its four conversations puts the time at the top of the system prompt, and another at the end of each new message.",
           "parts": [
             {
               "label": "Stable: the same in every request",
@@ -918,7 +918,7 @@
         },
         {
           "kind": "flow",
-          "note": "The third conversation’s first four requests are the first’s, so the figure picks it up where it compacts. Its Agent has the option `summarize_with_prefix`, so its summary request starts as request 4 did and ends with the instruction to summarize. Without it, the summary request is a new prompt: the older turns as plain text, under a system prompt that asks for a summary. Then the prompt cache has nothing to match."
+          "note": "The last conversation’s first four requests are the first’s, so the figure picks it up where it compacts. Its Agent has the option `summarize_with_prefix`, so its summary request starts as request 4 did and ends with the instruction to summarize. Without it, the summary request is a new prompt: the older turns as plain text, under a system prompt that asks for a summary. Then the prompt cache has nothing to match."
         },
         {
           "kind": "comparison",
@@ -929,7 +929,7 @@
           ],
           "rows": [
             [
-              "Append a message",
+              "Append a message, a clock at its end or not",
               "**Only the new message.** The rest comes from the cache."
             ],
             [
@@ -959,6 +959,10 @@
           "text": "Claude Code sends what changed **as text in the next message** and leaves its system prompt as it was. OpenAI’s advice is the same: append, and put a timestamp at the end."
         },
         {
+          "title": "A clock in every request",
+          "text": "Anthropic told an agent that time matters and added the elapsed time, `[elapsed 252s]`, to the end of the newest message in every request. Its Claude Opus 5.5 then took **47% less time** on the typical task of DRACO, a research benchmark, at **60% lower cost**, and its average score was **4.1 points of 100** lower. On two other benchmarks it took 14% and 7% less time."
+        },
+        {
           "title": "One order for tools",
           "text": "The tool definitions come first, so a list in **another order** misses the whole cache. Codex once did, listing MCP tools in no fixed order."
         },
@@ -970,9 +974,10 @@
       "source": "agent/context/compaction.py",
       "code": [
         "agent/context/compaction.py::prefix_summary_request",
-        "examples/55_prompt_cache.py::cached_prefix"
+        "examples/55_prompt_cache.py::cached_prefix",
+        "examples/55_prompt_cache.py::EndClock"
       ],
-      "codeAbout": "`prefix_summary_request` is the runtime’s. `cached_prefix` is the example’s stand-in for a provider’s cache: it counts the tokens of the longest start a request shares with an earlier one, which a real provider does on its side.",
+      "codeAbout": "`prefix_summary_request` is the runtime’s. `cached_prefix` is the example’s stand-in for a provider’s cache: it counts the tokens of the longest start a request shares with an earlier one, which a real provider does on its side. `EndClock` is the example’s hook for the time at the end: it stamps each result before the runtime records it, and the example stamps each question with it.",
       "codeSteps": {
         "Append": [
           "return best if best >= MINIMUM else 0",
@@ -987,13 +992,17 @@
             2
           ]
         ],
+        "At the end": [
+          "return f\"{text}\\n\\n{next(self.time)}\"",
+          "return {**message, \"content\": self.stamp(message[\"content\"])}"
+        ],
         "Compact": [
           "return [*messages, {\"role\": \"user\", \"content\": PREFIX_INSTRUCTION}]"
         ]
       },
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.55_prompt_cache",
-      "exampleAbout": "Offline: the report assistant answers Ada’s three July questions three times: with a stable system prompt, with the time at its top, and in a conversation that compacts. For each request it prints the tokens sent and how many of them a simulated provider read from its cache.",
+      "exampleAbout": "Offline: the report assistant answers Ada’s three July questions four times: with a stable system prompt, with the time at its top, with the time at the end of each new message, and in a conversation that compacts. For each request it prints the tokens sent and how many of them a simulated provider read from its cache, then what no cache covered: 5,863 tokens with the time at the top, 2,459 with it at the end.",
       "reading": [
         {
           "source": "Claude Code",
@@ -1012,6 +1021,12 @@
           "title": "Claude API: what invalidates the cache",
           "note": "Prompt caching",
           "href": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: show the model elapsed time",
+          "note": "Optimizing for cost and intelligence",
+          "href": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#show-the-model-elapsed-time"
         }
       ],
       "path": "deep-dive",
@@ -4242,6 +4257,18 @@
           "title": "LangGraph: saved task results on resume",
           "note": "Functional API overview",
           "href": "https://docs.langchain.com/oss/python/langgraph/functional-api"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: a planned restart, a new turn",
+          "note": "daemon_continuation.rs",
+          "href": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/app-server/src/request_processors/daemon_continuation.rs"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: record a call before running it",
+          "note": "Persistent reasoning",
+          "href": "https://developers.openai.com/api/docs/guides/persistent-reasoning#manage-a-deadline-across-requests"
         }
       ],
       "path": "deep-dive",
