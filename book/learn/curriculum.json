@@ -4095,9 +4095,9 @@
         },
         {
           "source": "Codex",
-          "title": "Codex: say what done means",
+          "title": "Codex: a goal says what done means",
           "note": "Long-running work",
-          "href": "https://learn.chatgpt.com/docs/long-running-work"
+          "href": "https://learn.chatgpt.com/docs/long-running-work#define-what-done-means"
         },
         {
           "source": "Claude Code",
@@ -4722,6 +4722,12 @@
           "title": "LangSmith: runs sent to a busy thread",
           "note": "Double texting",
           "href": "https://docs.langchain.com/langsmith/double-texting"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: one turn that sleeps between checks",
+          "note": "Long-running work",
+          "href": "https://learn.chatgpt.com/docs/long-running-work?surface=app#use-persistent-mode"
         }
       ],
       "path": "deep-dive",
