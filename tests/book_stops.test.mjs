@@ -299,7 +299,7 @@ test("at 1280x800 and at 390x844 the steps a review found cut end with their cha
   }
 });
 
-test("on a 375x667 phone a change taller than the room stops on what its sentence is about, and cuts no row", () => {
+test("on a phone a step stops on what its sentence is about, with its change where both fit, and cuts no row", () => {
   // The header is 56 and the stage draws at 0.8899. Each of these steps stopped on the end of its change, with what
   // its sentence names out of view over it or cut by the header: the summary, the clock's mark, the first two levels,
   // the score, the search tool, one of the three tools found, which the step leaves as it was, and the answer's update.
@@ -346,11 +346,14 @@ test("on a 375x667 phone a change taller than the room stops on what its sentenc
     }
     assert.ok(hidden > 0, `${id}: the step no longer needs its lead`);
   }
-  // It comes before the change's effect, where that would fit too.
+  // It comes before the change's effect, where that would fit too, and stands with the change where the two fit.
   const [first, effect] = [[100, 200], [700, 900]];
   const split = { span: [-200, 900], end: effect, brings: [effect], lead: first, rows: [first, effect] };
   assert.deepEqual(rowsAim(split, room).aim, first);
   assert.deepEqual(rowsAim({ ...split, lead: null }, room).aim, effect);
+  const near = { span: [300, 500], brings: [[300, 500]], lead: [40, 90], rows: [[40, 90], [96, 290], [300, 500]] };
+  assert.deepEqual(rowsAim(near, room), { by: 40 - 68, aim: [40, 500] });
+  assert.equal(rowsFocus({ ...near, lead: null }, room), null);
   // A lead names things its own frame shows, in either layout.
   const framesOf = (id, layout) => flowStages(id).flatMap(({ frames }, stage) =>
     Array.from({ length: frames }, (_, frame) => flowState(id, stage, frame, { layout })));
@@ -358,10 +361,51 @@ test("on a 375x667 phone a change taller than the room stops on what its sentenc
     .flatMap((id) => [...framesOf(id, "wide"), ...framesOf(id, "phone")]).filter(({ lead }) => lead.length);
   assert.equal(leads.length, 2 * 7);
   for (const { lead, things, caption } of leads) assert.ok(lead.every((key) => things[key]?.show), caption);
-  // A room that holds the whole change takes no notice of it.
+  // At 390x844 the room holds the summary's change, and stopped with the system prompt, which the step leaves as it
+  // was, 9px under the header. It holds both now, and cuts no row.
   const [before, after] = stepTo("caching", "phone", "The summary comes after the system prompt");
   const rows = flowRows(before, after, parts(flowMarkup("caching", { layout: "phone" })), caching, "settle");
-  const large = { above: 56, below: 844 - 186 - FOOT_FADE }, box = boxOf(after, caching)("summary");
-  for (const top of tops)
-    assert.deepEqual(stop(rows, 0.9345, large, top)(box), stop({ ...rows, lead: null }, 0.9345, large, top)(box));
+  const large = { above: 56, below: 844 - 186 - FOOT_FADE }, box = boxOf(after, caching);
+  const shown = Object.keys(caching).filter((key) => after.things[key].show);
+  const cut = (stopped, keys) => keys.some((key) => [large.above, large.below].some((edge) =>
+    cutBy(edge)(stopped(box(key)))));
+  for (const top of tops) {
+    const at = stop(rows, 0.9345, large, top);
+    for (const key of ["system", "summary"]) assert.ok(whole(at(box(key)), large), `${key} from ${top}`);
+    assert.ok(!cut(at, shown), `a row cut from ${top}`);
+  }
+  assert.ok(tops.some((top) => cut(stop({ ...rows, lead: null }, 0.9345, large, top), ["system"])));
+});
+
+test("however a step is reached, the page shows that step's own change, and not what a step back undid", () => {
+  // Back into Streaming's ninth step on a phone, the page stood on the parts the tenth had lit, 800px over the event
+  // the ninth's sentence names. It goes where Next into the step goes: to the change from the frame before it. The
+  // first frame has none before it, and shows what the step changes.
+  const flow = read("flow.mjs");
+  assert.match(flow, /const rows = follows \? followRows\(prior\(\) \|\| before, mode, own\) : \{ wait: 0 \};/);
+  // `prior` reads the frame the step has reached, so the step sets it first; the slider's release asks the same.
+  const go = flow.slice(flow.indexOf("  function go(toStage, toFrame, mode"));
+  assert.ok(go.indexOf("frame = toFrame;") < go.indexOf("followRows(prior() || before"));
+  assert.match(flow, /const earlier = prior\(\);\n {4}if \(earlier\) followRows\(earlier, "jump"\);/);
+  // The held foot marks the number that change is of. Back into the fourth step of An Agent That Edits Itself it
+  // marked Tokens, which the fifth had changed, beside a sentence on the two the fourth changes.
+  assert.match(flow, /const since = prior\(\) \|\| painted;\n {6}tally\.innerHTML = tallyLine\(scene, state,/);
+  const numbers = (from, to) => Object.keys(to.metrics).filter((key) => from.metrics[key][0] !== to.metrics[key][0]);
+  const edits = flowStages("self-edit").flatMap(({ frames: count }, stage) =>
+    Array.from({ length: count }, (_, frame) => flowState("self-edit", stage, frame, { layout: "phone" })));
+  const kept = edits.findIndex(({ caption }) => caption.includes("5 of 10, and the archive keeps it"));
+  assert.deepEqual(numbers(edits[kept - 1], edits[kept]).length, 2);
+  assert.ok(!numbers(edits[kept + 1], edits[kept]).some((key) => numbers(edits[kept - 1], edits[kept]).includes(key)));
+  // The two stops differ: what the tenth step changes stands far over the ninth's event.
+  const [before, after] = stepTo("stream", "phone", "`data: [DONE]` ends the stream");
+  const frames = flowStages("stream").flatMap(({ frames: count }, stage) =>
+    Array.from({ length: count }, (_, frame) => flowState("stream", stage, frame, { layout: "phone" })));
+  const undone = frames[frames.findIndex((state) => state.caption === after.caption) + 1];
+  const place = parts(flowMarkup("stream", { layout: "phone" }));
+  const each = Object.fromEntries(Object.keys(after.things).map((key) => [key, 40]));
+  const small = { above: 56, below: 667 - 186 - FOOT_FADE };
+  const event = (from) =>
+    stop(flowRows(from, after, place, each, "jump"), 0.8899, small, 100)(boxOf(after, each)("done"));
+  assert.ok(whole(event(before), small));
+  assert.ok(!whole(event(undone), small));
 });

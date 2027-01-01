@@ -565,9 +565,12 @@ CLI does not offer `git=True`.
 
 ## Docker
 
-`choose("docker")` runs commands in one long-lived container per policy,
-started on the first command and stopped by `sandbox.close()`, as the OpenAI
-Agents SDK keeps a container for a session (LangChain keeps a shell in one).
+`choose("docker")` runs commands in one long-lived container, started on the
+first command and stopped by `sandbox.close()`, as the OpenAI Agents SDK keeps a
+container for a session (LangChain keeps a shell in one). A command under
+another policy stops that container, with whatever still runs in it, and starts
+the next. Commands that run at the same time under two policies, such as an
+agent's and its [done check](verification.md)'s, need a sandbox object each.
 The workspace is mounted at the same path: read-only, or writable with its
 protected paths read-only. The root is read-only with a fresh `/tmp`; capabilities are dropped,
 privileges cannot be raised, processes and memory are limited, commands run

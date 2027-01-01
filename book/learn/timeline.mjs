@@ -323,11 +323,12 @@ export function holdFoot(el) {
 
 // Where the page goes so that what a frame changes, `span`, its top and bottom on the screen, stands in the room a held
 // foot leaves: from `above`, the header's foot, to `below`, the top of the held foot and its fade, `margin` in from
-// each. Null where it already does; else how far the page scrolls, as little as it must. Where the span is taller than
-// the room, the things the frame says its sentence is about (`lead`, their top and bottom) stand in it, as the system
-// prompt and the summary after it on a small phone, over the rows the change ends on: of every stop that holds them,
-// the one that cuts the fewest of the things the stage shows (`rows`), then shows the most of what the frame brings.
-// Where it names none, or they do not fit, the frame's effect (`end`: where its pills land, what its cascade changes
+// each. Null where it already does; else how far the page scrolls, as little as it must. The things the frame says its
+// sentence is about (`lead`, their top and bottom) stand there with it, as the system prompt the frame leaves as it was
+// over the summary it brings, and alone where the two do not fit together, over the rows the change ends on: of every
+// stop that holds them, the one that cuts the fewest of the things the stage shows (`rows`), then shows the most of
+// what the frame brings. Where it names none, or they do not fit, and the span is taller than the room, the frame's
+// effect (`end`: where its pills land, what its cascade changes
 // last) does, with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; where that is
 // taller too, what the frame marks with what it brings into view unmarked and the parts it names (`adds`), as an
 // Orchestration overview's pill for a worker's turn over the row the turn adds to a panel; then what it marks (`marks`:
@@ -365,9 +366,11 @@ export function rowsAim({ span: [top, bottom], end = null, adds = null, marks = 
   const fits = (target) => target && target[1] - target[0] <= high - low;
   const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
   const brought = each.length ? extentOf(each) : null;
-  let aim = [[top, bottom], lead, end, adds, marks && brought && extentOf([marks, brought]), brought, marks].find(fits);
+  const led = lead && [extentOf([[top, bottom], lead]), lead].find(fits);
+  const both = marks && brought && extentOf([marks, brought]);
+  let aim = led || [[top, bottom], end, adds, both, brought, marks].find(fits);
   const lowest = (runs) => runs.map(([from]) => [from, runs[runs.length - 1][1]]).find(fits);
-  const led = lead && aim === lead, whole = led ? rows : shown ?? each;
+  const whole = led ? rows : shown ?? each;
   aim ??= lowest(places(each)) ?? lowest(places(each, -1));
   const by = aim ? into(aim) : top >= low && top <= low + 1 ? null : Math.round(top - low);
   aim ??= [top, top];

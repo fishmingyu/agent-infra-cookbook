@@ -166,13 +166,15 @@ class AlwaysOn:
     def _run(self, events: list[Event]) -> dict:
         number = len(self.runs) + 1
         record = {"run": number, "woke": [{"source": e.source, "text": e.text, "at": e.at} for e in events],
-                  "status": "skipped", "answer": None, "error": None, "result": None, "started": self.clock()}
+                  "status": "skipped", "answer": None, "error": None, "result": None, "finished": None,
+                  "started": self.clock()}
         try:
             if isinstance(self.session, ToolCheckpoint) and self.session.pending() is not None:
                 # A turn left its tool batch unfinished, as one paused for approval does, and nothing may be stored
                 # in front of it: finish it first. Until it can be finished, this wake's events wait for the next.
                 try:
-                    self.agent.resume(self.session, cancel=self._cancel, inbox=self.inbox, **self.options)
+                    record["finished"] = self.agent.resume(self.session, cancel=self._cancel, inbox=self.inbox,
+                                                           **self.options)
                 except BaseException:
                     with self._cond:
                         self._events[:0] = events

@@ -27,7 +27,7 @@
   <a href="https://fishmingyu.github.io/agent-infra-cookbook/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/lab-home-dark.webp">
-      <img alt="The Agent Lab home page: the runtime map with its parts, and the eleven stages of the course" src="docs/assets/readme/lab-home-light.webp" width="880">
+      <img alt="The Agent Lab home page: the runtime map with its parts, and the twelve stages of the course" src="docs/assets/readme/lab-home-light.webp" width="880">
     </picture>
   </a>
 </p>
@@ -85,7 +85,7 @@ every option.
 ## The Agent Lab
 
 [The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/) is the course built on this code: interactive
-lessons in eleven stages, from one model request to an agent that improves itself; the
+lessons in twelve stages, from one model request to an agent that improves itself; the
 [learning path](docs/learning-path.md) splits them into a core path and optional deep dives. Each lesson has a figure
 you can play, the code behind it and an example to run, and each stage ends with a checkpoint that applies its idea
 to one report assistant. The lessons need no API key.
@@ -97,7 +97,7 @@ then read its JSON body, the response and the stream of events. To build and ser
 ## Chapters by stage
 
 Each chapter's file name keeps a phase number, which records the order the code was built in; the book teaches the
-same code in eleven stages. Each row below names a chapter that teaches part of a stage, what it builds and the examples
+same code in twelve stages. Each row below names a chapter that teaches part of a stage, what it builds and the examples
 it runs, so a chapter can appear in more than one stage. For a first read, the [learning path](docs/learning-path.md)
 lists the core lessons in order.
 
@@ -134,8 +134,9 @@ lists the core lessons in order.
 | 9. Evaluation and cost | [Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | [`09`](examples/09_eval.py) |
 |  | [Outcomes and resource evidence](docs/phase16-trajectory.md) | Grades, shared budgets and rebuilt requests | [`24`](examples/24_trajectory.py) [`29`](examples/29_shared_budget.py) [`33`](examples/33_request_evidence.py) |
 |  | [Benchmarks](docs/phase25-benchmarks.md) | Grade a patch, or the final state a run leaves | [`64`](examples/64_resolved.py) [`65`](examples/65_final_state.py) |
-| 10. Orchestration | [Orchestration](docs/phase27-orchestration.md) | Drive a harness, such as Claude Code, the Codex CLI or this cookbook's own agent, as a worker process; run several on one repository, a worktree for each; let a worker ask a person or another worker and go on from the answer; bring their branches together through a merge queue that reviews, merges and checks one at a time; pass one conversation between two harnesses | [`76`](examples/76_drive_harness.py), [`77`](examples/77_isolate_workers.py), [`78`](examples/78_merge_queue.py), [`79`](examples/79_call_orchestrator.py), [`80`](examples/80_ask_a_worker.py), [`81`](examples/81_switch_harnesses.py), [`82`](examples/82_own_agent_worker.py) |
-| 11. Self-improvement | [Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | Learn prompts and skills from past runs; keep what a held-out check confirms | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |
+| 10. Verification | [Done checks](docs/phase28-done-check.md) | A check of the application's own that the runtime runs on every final answer, and that sends a failing one back | [`83`](examples/83_done_check.py) |
+| 11. Orchestration | [Orchestration](docs/phase27-orchestration.md) | Drive a harness, such as Claude Code, the Codex CLI or this cookbook's own agent, as a worker process; run several on one repository, a worktree for each; let a worker ask a person or another worker and go on from the answer; bring their branches together through a merge queue that reviews, merges and checks one at a time; pass one conversation between two harnesses | [`76`](examples/76_drive_harness.py), [`77`](examples/77_isolate_workers.py), [`78`](examples/78_merge_queue.py), [`79`](examples/79_call_orchestrator.py), [`80`](examples/80_ask_a_worker.py), [`81`](examples/81_switch_harnesses.py), [`82`](examples/82_own_agent_worker.py) |
+| 12. Self-improvement | [Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | Learn prompts and skills from past runs; keep what a held-out check confirms | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |
 |  | [Evolve programs and tools](docs/phase24-evolve-programs.md) | Evolve code, even the agent's own tool, against a grader it cannot reach; keep one of each kind in a MAP-Elites grid | [`62`](examples/62_evolve_program.py) [`63`](examples/63_self_edit.py) [`71`](examples/71_map_elites.py) |
 
 [Decision models](docs/phase17-decisions.md), validated decisions whose results survive a restart, has no lesson; its
@@ -166,6 +167,7 @@ agent/
     long_running/   durable tools and approvals, steering, plans, always-on agents, tracing
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
+    verification/   checks the app runs on an answer before it stands
     improve/        prompts, skills and programs kept against a grader
     orchestration/  outside harnesses driven as worker processes, and the agent that directs them
     scheduling/     durable phase tasks, owned children, swarm dispatch

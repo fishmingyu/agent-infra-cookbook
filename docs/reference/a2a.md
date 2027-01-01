@@ -12,7 +12,7 @@ approve=None, token=None, public_url=None)`
 
 | Option | Meaning |
 | --- | --- |
-| `agent` | The `Agent` that runs each task; its hooks run, with one more that reports each tool call |
+| `agent` | The `Agent` that runs each task; its hooks run, with one more that reports each tool call. Its own [done check](verification.md), if it has one, rules on each answer, and the task does not say what it ruled |
 | `name`, `description`, `version` | The card's fields of the same names |
 | `skills` | The card's skills, each `{"id", "name", "description", "tags"}` and optionally `examples`; a skill without one of the four raises `ValueError` |
 | `host`, `port` | Where to listen; port 0 picks a free one. `url` gives the base URL |
@@ -101,7 +101,7 @@ from `url + "/.well-known/agent-card.json"` when it is made.
 | `stream(text, *, context_id=None, task_id=None)` | `SendStreamingMessage`: an iterator of stream responses |
 | `get_task(id, *, history_length=None)`, `cancel_task(id)` | `GetTask` and `CancelTask`: the task |
 | `subscribe(id)` | `SubscribeToTask`: an iterator of stream responses |
-| `run(prompt, *, cancel=None, inputs=None, **unused)` | one task, waited for, as `Subagents` runs a child; see below |
+| `run(prompt, *, cancel=None, inputs=None, done_check=None, **unused)` | one task, waited for, as `Subagents` runs a child; see below |
 
 Every request carries `A2A-Version: 1.0`, `headers`, and the bearer token from
 `token_env_var` when one is named; an unset variable raises `A2AError`. A token is
@@ -124,6 +124,11 @@ sends `CancelTask` and raises `Cancelled`. A task that ends failed, rejected or
 needing a sign-in, or an error the agent answers, as `A2AError`, raises `AgentError`;
 `error.run` holds the run so far. A task
 that asks for input ends the run with its question as the answer.
+
+Options for a local run, such as `session` or `max_turns`, are ignored, except
+that a `done_check` raises `ConfigError` before anything is sent: give the check
+to the agent where it runs. A remote child of `Subagents(..., done_check=...)` is
+reported `failed` with that error.
 
 `artifact_text(task)`, `message_text(message)` and `part_text(part)` read the text
 out of A2A objects: text as it is, data as JSON, a file as a placeholder with its

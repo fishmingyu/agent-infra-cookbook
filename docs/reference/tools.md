@@ -130,7 +130,9 @@ in (0, 1), since the conversation started or was last compacted, measured as
 compaction measures a request, output cap included. It keeps nothing between
 requests and works beside the hook or the extension. The mark is soft: where the
 correction of the size estimate moves across it, the reminder is skipped or
-comes again, and the model's answer takes a turn of the run; see
+comes again, and where the notice a [done check](verification.md) stored before
+an answer is what crosses it, the reminder is skipped. The model's answer takes a
+turn of the run; see
 [Save before compaction](../phase6-context-engineering.md#save-before-compaction).
 The version-1 JSON file holds `scopes`, a `next_id` counter shared by the
 scopes and, once a fact is forgotten, `forgotten`: the ids each scope forgot.

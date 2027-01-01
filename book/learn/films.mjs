@@ -26,6 +26,7 @@ import { film as resolvedFilm } from "./film-resolved.mjs";
 import { film as finalStateFilm } from "./film-final-state.mjs";
 import { film as isolationFilm } from "./film-isolation.mjs";
 import { film as layersFilm } from "./film-layers.mjs";
+import { film as doneCheckFilm } from "./film-done-check.mjs";
 import { film as harnessFilm } from "./film-harness.mjs";
 import { film as workersFilm } from "./film-workers.mjs";
 import { film as askFilm } from "./film-ask.mjs";
@@ -66,6 +67,7 @@ export const films = Object.fromEntries(
     "final-state": finalStateFilm,
     isolation: isolationFilm,
     layers: layersFilm,
+    "done-check": doneCheckFilm,
     harness: harnessFilm,
     workers: workersFilm,
     ask: askFilm,

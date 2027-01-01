@@ -162,10 +162,21 @@ Its `status` is what the teammate does next: `idle`, `stopped` after a shutdown,
 or `waiting` when a message arrived during the run's last request, so another
 run follows at once.
 
+With `Team(..., done_check=check)` a [done check](phase28-done-check.md), the
+application's own, rules on each teammate's answer before it stands. The notice
+then gives the ruling as well, as in `"check": "unverified"`.
+
 `team.run(lead, prompt, session=...)` runs the lead in the calling thread. When
 the lead's run ends, it waits, asking about teammates' calls, until mail reaches
 the lead or no teammate has work left. Mail starts the lead's next run on its
 Session, the way a message wakes a teammate.
+
+Some of these answers claim nothing yet: the checker's first one waits for T1
+and T2, and twice the lead says that it waits for the team. A done check would
+rule on them too, on the lead's with `team.run(..., done_check=check)`.
+[Wrap the check](phase28-done-check.md#an-answer-that-claims-nothing) in a
+function that lets such an answer through: for the lead, while `team.members()`
+shows a teammate that is running, waiting or stopping.
 
 ### The task list is the Board
 

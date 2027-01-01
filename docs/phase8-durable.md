@@ -62,6 +62,12 @@ reusing it with different content raises `ValueError`. This version accepts one
 unfinished input at a time. Opening the database executes nothing. Call `resume()`
 explicitly to continue it, passing current identity and approval again.
 
+`completed` means answered. When a [done check](phase28-done-check.md), the
+application's own check of a final answer, did not pass the answer that was
+kept, the admission also has a `check`: `unverified` or `could_not_run`. There
+is none after a pass, without a check, or with one that only observes. Pass a
+`done_check` that is not the agent's own to `resume()` again.
+
 `resume()` wires the session and its `ToolCheckpoint` into the ordinary `Agent`.
 Use it rather than `Agent.run()` to retain submission deduplication and checkpoint
 wiring. The application reconstructs the agent and trusted handlers after restart.
@@ -78,7 +84,8 @@ Configuration, credentials, callable objects and run context are not serialized.
    next call starts. Results already stored are immutable.
 5. The assistant and all tool results enter conversation history in one transaction
    with checkpoint publication. A final answer settles admission in its own
-   history transaction. `Run.messages` extends only after storage succeeds.
+   history transaction; one that a check sends back leaves the input pending.
+   `Run.messages` extends only after storage succeeds.
 
 A partial batch lives only in the journal. `get_items()` always returns complete
 conversation batches. Ctrl+C preserves already checked results, including a result
@@ -139,7 +146,9 @@ storage. Save the result there when the function completes."
 
 The original validated response is reused, its replay fields included; recovery
 does not ask the model to generate those calls again. Each resume has a new
-budget of model requests. This journal does not save the usage and model
+budget of model requests, while the rounds of a
+[done check](phase28-done-check.md#a-stop-a-cancel-and-a-restart) go on from
+the stored conversation. This journal does not save the usage and model
 counters of an earlier process's `Run`. An incomplete model request can be
 repeated from the stored conversation, but generation attempts and their
 partial streams are not durable tasks here.
@@ -172,11 +181,11 @@ result” should wait for it. A background notice cannot tell the two apart.
 
 The [input journal](reference/interactive-inputs.md) saves both kinds of input
 before it hands either to the loop. A steering input joins before an ordinary
-request; a follow-up joins after a valid final answer, and steering that waits
-goes first. A typed entry in the stored history confirms each selection, so a
-failed save, or a restart after the save and before the acknowledgment, cannot
-drop an input or deliver it twice. The tool batch in progress is always saved
-whole first.
+request; a follow-up joins after a final answer that no check sent back, and
+steering that waits goes first. A typed entry in the stored history confirms
+each selection, so a failed save, or a restart after the save and before the
+acknowledgment, cannot drop an input or deliver it twice. The tool batch in
+progress is always saved whole first.
 
 Run:
 
@@ -238,9 +247,9 @@ ownership of children and rebuilding model attempts are separate work.
 
 [Persistent child admission and outcomes](reference/children.md) combine this
 session with a journal of children and their inputs, and a parent outbox.
-`submission(request_id)` reads a completed input without admitting or running
-anything. Owned trees of descendants and rebuilding failed model attempts are
-handled apart from it.
+`submission(request_id)` reads a completed input, its `check` included, without
+admitting or running anything. Owned trees of descendants and rebuilding failed
+model attempts are handled apart from it.
 
 ### The model answered, then history storage failed
 

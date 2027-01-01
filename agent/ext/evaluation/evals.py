@@ -142,7 +142,8 @@ def failure_cause(trial: Trial) -> str | None:
     "out of tokens" (a budget stopped the run; run_trial records turns only for the turn budget), "stopped" (an
     agent error such as a refusal ended the run without an answer), "no action" (the run answered without
     calling a tool), "tool error: <type>" (the first call whose execution failed, by its error's type, such as
-    ModuleNotFoundError), and "wrong result" (the run acted, its tools worked, and a check failed).
+    ModuleNotFoundError), "unverified" (the run acted, its tools worked, and its own done check failed on the
+    answer it kept), and "wrong result" (the run acted, its tools worked, and only the trial's check failed).
     """
     if trial.outcome == "passed":
         return None
@@ -164,7 +165,8 @@ def failure_cause(trial: Trial) -> str | None:
         except (TypeError, ValueError, KeyError):  # a result cut to its size limit keeps no readable type
             return "tool error"
         return f"tool error: {kind}"
-    return "wrong result"
+    rulings = [entry["check"]["status"] for entry in trial.audit if entry.get("kind") == "done_check"]
+    return "unverified" if rulings[-1:] == ["unverified"] else "wrong result"
 
 
 def load_tasks(path: str | Path) -> list[EvalTask]:

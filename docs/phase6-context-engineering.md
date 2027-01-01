@@ -264,6 +264,11 @@ result, pass `AsyncTools(..., filter_result=...)`, which runs before the result
 is kept or delivered. A task still running cannot change a request already sent,
 and its call has passed the request's tool guard and approval first.
 
+A [done check](phase28-done-check.md) is a command of the application's own
+that rules on a final answer. When the answer does not pass, what the command
+printed reaches the model in a notice. No tool hook sees it, so the command
+should print no secret.
+
 ## Pass the run's context
 
 `run(prompt, context=...)` hands one object to every hook, as `request.context`,
@@ -331,6 +336,10 @@ into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
 checked. Reference chains are followed; a missing target or a reference-only
 cycle stops the run before it starts. Non-finite numbers are refused, and
 `enum` and `const` distinguish booleans from numbers inside containers too.
+
+An answer that matches has the right shape, which says nothing about the work
+behind it. A [done check](phase28-done-check.md) rules on that, once the shape
+is right.
 
 ## Keep facts between conversations
 
@@ -476,8 +485,12 @@ The mark is soft. One addition that takes a conversation past both marks at
 once, such as a long tool result, is compacted before any request carries the
 reminder, so leave room between `at` and `compact_at`. And the request before
 is measured with the newest correction: where the provider's reported tokens
-move it across the mark, the reminder is skipped, or comes a second time. The model may also save
-nothing, or the wrong thing; with `needs_approval` each save still asks first.
+move it across the mark, the reminder is skipped, or comes a second time. The
+notice a done check stores before an answer that is kept without a pass counts
+as sent with the request before, so when that notice is what crosses the mark,
+the reminder is skipped until a compaction has shrunk the conversation. The
+model may also save nothing, or the wrong thing; with `needs_approval` each save
+still asks first.
 OpenClaw runs the same kind of flush once a conversation crosses a soft threshold
 below its compaction threshold, 4,000 tokens below by default, as a silent turn
 of its own rather than a line at the end of the next request. That turn works on
@@ -542,6 +555,7 @@ summarize one conversation's older turns for that same conversation.
 | A tool call refused, a tool result rewritten | the history, as the result of that call | `before_tool`, `after_tool` |
 | Notices from outside the conversation | the history | `Agent(inbox=...)` |
 | A notice about an answer that does not match the schema | the history | `output_schema` |
+| A notice about an answer that did not pass the done check | the history | `done_check` |
 | Facts saved with `remember` | every later conversation of their scope | `Memory` |
 | A reminder to save facts before a compaction | one request | `Memory.flush_reminder` |
 | Summaries of older turns | the history, as a marker | compaction |

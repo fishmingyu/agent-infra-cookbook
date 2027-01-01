@@ -243,10 +243,11 @@ class _FlushReminder(Hook):
     grows until a compaction shrinks it, so that happens once between compactions, in whichever run it falls, and
     nothing is kept between requests. The mark is soft: the request before is measured with the newest correction,
     so where the provider's reported tokens move the correction across the mark, the reminder is skipped or comes
-    again. One addition that crosses both marks at once is compacted before any request carries it. The reminder
-    is part of this request only and goes last, so the prefix a provider caches stays as it was. A window that is
-    unknown, or a recovery request, which sends nothing, gets none. The model's answer to it takes a turn: a save
-    on a run's last allowed turn ends the run with MaxTurnsExceeded.
+    again. The notice a done check stores before an answer counts as sent with the request before, so the reminder
+    is skipped when that notice is what crosses the mark. One addition that crosses both marks at once is compacted
+    before any request carries it. The reminder is part of this request only and goes last, so the prefix a provider
+    caches stays as it was. A window that is unknown, or a recovery request, which sends nothing, gets none. The
+    model's answer to it takes a turn: a save on a run's last allowed turn ends the run with MaxTurnsExceeded.
     """
 
     def __init__(self, at: float):

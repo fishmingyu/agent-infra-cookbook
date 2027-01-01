@@ -72,7 +72,12 @@
 .study-chart .study-rows > p { margin: 0; color: var(--ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
 .study-rows + .study-rows { padding-top: 12px; border-top: 1px solid var(--line); }
 .study-bar { position: relative; isolation: isolate; border-radius: var(--radius-sm); height: 14px; }
-.study-bar i { display: block; height: 100%; border-radius: inherit; background: var(--study-fill); }
+/* A value over zero draws a bar of 3px at least, so it is not taken for the line at zero. */
+.study-bar i { display: block; min-width: 3px; height: 100%; border-radius: inherit; background: var(--study-fill); }
+.study-bar i[style="width:0%"] { min-width: 0; }
+/* A value known only as a floor ends in a point: the true one is farther on. */
+.study-bar i.is-floor { mask: conic-gradient(from -135deg at right, #000 90deg, #0000 0) right / 7px 100% no-repeat,
+  linear-gradient(#000 0 0) left / calc(100% - 7px) 100% no-repeat; }
 /* The scale's lines rise from the axis through the rows, behind the bars, and meet between rows (half a row's room and
    half the gap above and under each bar); the line at zero, where every bar starts, is darker. */
 .study-bar::before {

@@ -680,12 +680,12 @@ in the configuration column. Status uses text as well as semantic color.
   screen says its metrics that change again in its held foot, over the sentence and in line with its words, while the
   page has left their boxes, under the header or past the screen's foot: a tally of short names in `muted`, each with
   its value in `mono` `ink`, the pairs 14px apart and wrapping whole, with no mark between them to end a line
-  (`Parent 1   Stopped clerks 6`), on a phone 6px under the progress line, the value a step changed in `accent-ink` on a 1px ring
-  of the `accent`, so a count a step changes out of view is still read as it changes. A name is at most 14
-  characters, the box's own where that is short. The tally is laid with every line it says in one place, so the foot
-  keeps its height, and shows only while a box's value is off the room, less than 90% of its line showing there, so
-  no number is said twice on the screen, even where the header cuts a box's name alone; a
-  step that changes a metric keeps its box in the room with what the step changes where the two fit together.
+  (`Parent 1   Stopped clerks 6`), on a phone 6px under the progress line, the value the frame changes, however it was
+  reached, in `accent-ink` on a 1px ring of the `accent`, so a count that changes out of view is still read as it
+  changes. A name is at most 14 characters, the box's own where that is short. The tally is laid with every line it says
+  in one place, so the foot keeps its height, and shows only while a box's value is off the room, less than 90% of its
+  line showing there, so no number is said twice on the screen, even where the header cuts a box's name alone; a step
+  that changes a metric keeps its box in the room with what the step changes where the two fit together.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither. A tag is part of its sentence: it stands
@@ -718,13 +718,16 @@ in the configuration column. Status uses text as well as semantic color.
   brings half under the foot's fade: it stops short of the name, so the name stands whole, or goes on until it is
   gone, and stands a thing the fade cuts whole over it, whichever keeps what it aims at in the room, cuts the fewest
   and then shows the most whole, going no farther for it than what it cuts is tall, so a row that only dims is whole
-  under the header or out of sight above it; and under Play or a step the frame's motion waits for it. A frame brings
+  under the header or out of sight above it; and under Play or a step the frame's motion waits for it. It is the
+  frame's own change, from the frame before it, whether Next, Previous or a seek reached it, so the page shows what
+  the sentence says and not what a step back undid. A frame brings
   what it shows that was not shown or stood elsewhere, what it marks as it was not, and what its sentence names; a
-  thing that only loses its light or turns its face, as a gauge once its request is sent, is not brought. Where the
-  change is taller than the room, the things the frame says its sentence is about stand in it (`lead`), as the system
-  prompt and the summary after it on a 375px phone, over the rows the change ends on: of every stop that holds them,
-  the page takes the one that cuts the fewest rows, then shows the most of what the frame brings. Where the frame names
-  none, or they do not fit, its effect stands in it (where its last pill lands, what appears as it lands, what
+  thing that only loses its light or turns its face, as a gauge once its request is sent, is not brought. The things
+  the frame says its sentence is about (`lead`) stand in the room with its change, as the system prompt, which the
+  step leaves as it was, over the summary it brings on a phone, and alone where the two do not fit together, over the
+  rows the change ends on: of every stop that holds them, the page takes the one that cuts the fewest rows, then shows
+  the most of what the frame brings. Where the frame names none, or they do not fit, and the change is taller than the
+  room, its effect stands in it (where its last pill lands, what appears as it lands, what
   its cascade changes last), else what it marks with what it brings into view and the parts its sentence names, as an
   Orchestration overview's pill for a worker's turn over the row that turn adds to a panel, else what it marks with all
   it brings, else what it brings, as a message that lands in Context and in Session under a gauge that only dims, else
@@ -760,7 +763,8 @@ in the configuration column. Status uses text as well as semantic color.
   Durable approvals stand their tables under a narrower overview, on a stage a 360px screen shows whole, so nothing
   scrolls sideways and a step's row and what saves it fit the room together. Durable execution stands the Session's
   panel over the overview there, so the call and the result the Loop adds to it fit the room with the Loop; the
-  result keeps its mark in the journal until the journal next changes, as Subagents' rows do. Steering and
+  result keeps its mark in the journal until the journal next changes, as Subagents' rows do. Done Check does too, with
+  the workspace's panel and the check's under the overview. Steering and
   Always-on Agents do the same, each message broken at its spaces onto lines as wide as the panel, never shrunk, and Steering stands its input
   journal over Context there, so an input's state and the message it adds fit the room together. Subagents and Agent
   Swarm stand the panels that magnify Subagents under the overview, so a child's pill and its rows fit the room
@@ -919,7 +923,10 @@ in the configuration column. Status uses text as well as semantic color.
   column that holds about 23 characters of the sans at the chart's size, fewer where m and w crowd in, so a new name is measured on the page before it is kept. Where a finding is a change, each row after its set's first
   prints its change from it (`+3.4`, `−0.6`) in a column of its own, headed `vs. start` in each set's name row, in
   `mono` `xs`: the finding's in `ink` and semibold, the others `muted`. What a study gives for each row beside its
-  value, as Letta's costs, stands in that column too, under its own heading (`Cost`), never in the row's name. A row
+  value, as Letta's costs, stands in that column too, under its own heading (`Cost`), never in the row's name. Where
+  the finding is a ratio within a set and the sets share a scale, as two runs that each passed their own ceiling, the
+  set's name says it ("30 times its ceiling"), since the bars do not. A value over zero draws a bar of 3px at least,
+  and one known only as a floor, as a run ended after 300 seconds, a bar whose end points on. A row
   that is one of the architectures a lesson's figures color takes that color, as Agent Swarm's case does from its
   route maps: a tint of it, 40% into the panel, edged in its deeper shade with a 2px end at the value, as Letta's bars
   are drawn, so it stands 3:1 on the panel. Where the paper prints an interval for a

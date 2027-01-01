@@ -729,11 +729,13 @@ DOCKER_LABEL = "agent-infra-cookbook"
 
 
 class Docker(Sandbox):
-    """One long-lived container per policy; each command runs in it with docker exec.
+    """One long-lived container; each command runs in it with docker exec.
 
     As in the OpenAI Agents SDK, the container is started once instead of for
-    every command. The workspace is mounted at the same path, as LangChain does,
-    so absolute paths agree. The root file system is read-only, capabilities are
+    every command. A command under another policy stops it, with whatever still
+    runs there, and starts the next, so commands that run at the same time under
+    two policies need an object each. The workspace is mounted at the same path,
+    as LangChain does, so absolute paths agree. The root file system is read-only, capabilities are
     dropped, and the network is off unless the policy allows it. The image must
     provide /bin/sh and timeout: the timeout is enforced inside the container,
     since killing docker exec does not stop the process it started. A container

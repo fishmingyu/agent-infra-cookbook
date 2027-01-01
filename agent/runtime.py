@@ -25,8 +25,8 @@ from agent.context.session import RATIO_LIMITS, Session, checked_report
 from agent.context.control import ControlCheckpoint, check_control_state
 from agent.errors import (APIError, APIStatusError, AgentError, Cancelled, ConfigError,
                           ContextLimitExceeded, MaxTurnsExceeded)
-from agent.loop import Hook, Loop, Request, Run, ToolCheckpoint, finish, with_done
-from agent.messages import model_messages
+from agent.loop import AnswerView, Hook, Loop, Request, Run, ToolCheckpoint, Verdict, finish, with_done
+from agent.messages import is_request, marks_answer, model_messages, sends_back
 from agent.model.client import (DEFAULT_MODEL, Client, ModelClient, ModelLimits, chat_body, client_limits,
                                 origin_client, read_limits)
 from agent.model.extract import extract_response
@@ -84,6 +84,7 @@ class Agent:
         compact_on_switch: bool = False,
         extensions=(),
         confirm_extension_removal: Callable | None = None,
+        done_check: Callable[[AnswerView], Verdict] | None = None,
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
@@ -92,6 +93,8 @@ class Agent:
         `inbox()` returns entries that arrived from outside the conversation, such
         as `Subagents.finished`; they are stored before each model request.
         `hooks` change each request and tool call of every run; see `Hook`.
+        `done_check(view)` rules on each run's final answer before it is stored, as
+        agent.ext.verification.gate.DoneCheck does by running a command.
 
         With `compact_while_running`, reaching `compact_at` starts the summary on
         another thread instead of waiting for it: requests keep going with the
@@ -136,6 +139,7 @@ class Agent:
         self._model_switch = None
         self.extensions = list(extensions)
         self.confirm_extension_removal = confirm_extension_removal
+        self.done_check = done_check
         self._summary_jobs: dict[str, dict] = {}
 
         self.summarize_with_prefix = summarize_with_prefix
@@ -201,8 +205,8 @@ class Agent:
         request got no answer, a note saying so is stored before the input.
         `compact_after_run=False` skips the final compaction check; checks before
         model requests still follow `compact_at`. `options` are those of `Loop`,
-        such as `context` for the hooks and tools; a `client` or `hooks` there
-        replaces the agent's for this run. Transient summaries use that client;
+        such as `context` for the hooks and tools; a `client`, `hooks` or `done_check`
+        there replaces the agent's for this run. Transient summaries use that client;
         a durable summary driver uses its host's separately bound clients.
         """
         return finish(self._start({"role": "user", "content": prompt}, session, compact_after_run, stream=False,
@@ -360,7 +364,8 @@ class Agent:
                     history=session.get_items if session is not None else None,
                     on_assembly=control.assembled if control is not None else None,
                     request_size=control.final_size if control is not None else None,
-                    inbox=options.pop('inbox', self.inbox), hooks=hooks, **options)
+                    inbox=options.pop('inbox', self.inbox), hooks=hooks,
+                    done_check=options.pop("done_check", self.done_check), **options)
         owner = copy(self)
         owner.route = loop.route
         if control is not None:
@@ -1181,8 +1186,9 @@ class _ContextControl:
         since = view[len(sent):cut]
         messages = prefix_summary_request([*repeated, *since])
         definitions = estimate_tokens(request.get("tools", []))
-        if since and self.last_tokens is not None:  # reported for that request and the reply after it
-            tokens = self.last_tokens + self._calibrated(estimate_tokens([*since[1:], messages[-1]]))
+        if since and self.last_tokens is not None:  # for that request and the reply after it, with its mark if any
+            reply = next((index for index, message in enumerate(since) if message["role"] == "assistant"), 0)
+            tokens = self.last_tokens + self._calibrated(estimate_tokens([*since[reply + 1:], messages[-1]]))
         elif not since and self.last_prompt is not None:  # its share of that request's reported tokens
             share = (estimate_tokens(repeated) + definitions) / (estimate_tokens(request["messages"]) + definitions)
             tokens = int(self.last_prompt * share) + self._calibrated(estimate_tokens(messages[-1:]))
@@ -1353,6 +1359,7 @@ class _ContextControl:
         with the model's ratio to the estimate of what they count. A report without input tokens or too far below
         the estimate leaves the earlier one in place, and with it the base for later sizes. Total tokens alone
         give a report, and a ratio only for a model that has none. A small request leaves the ratio as it was.
+        A done check's mark is stored before that reply but was in no request yet, so its estimate is added.
         A control record's response from before a restart counts as the latest, since this Run never saw it."""
         if len(run.usage) > self.responses:
             self.responses = len(run.usage)
@@ -1380,6 +1387,8 @@ class _ContextControl:
             self.ratio = max(RATIO_LIMITS[0], min(counted, RATIO_LIMITS[1] * estimated) / estimated)
             self.ratios.update({self.request_model: self.ratio, **({answered: self.ratio} if answered else {})})
         self.last_tokens = _reported_tokens(usage)
+        if covered > 1 and marks_answer(items[covered - 2]):
+            self.last_tokens += self._calibrated(estimate_tokens(model_messages(items[covered - 2:covered - 1])))
         self.last_prompt = prompt if type(prompt) is int and prompt > 0 else None
         system = self.system_prompt
         if self.sent is not None:
@@ -1506,9 +1515,11 @@ def _check_resumable(session: Session) -> None:
 
 
 def _new_request(session: Session, user: dict) -> list[dict]:
-    """Prepend an unanswered-request note when the last message of the conversation is a request."""
-    stored = [item for item in session.get_items() if item["role"] in ("user", "input", "assistant", "tool")]
-    if stored and stored[-1]["role"] in ("user", "input"):
+    """Prepend an unanswered-request note when the last message of the conversation is a request, or the notice
+    that sent an answer back."""
+    last = next((item for item in reversed(session.get_items())
+                 if item["role"] in ("user", "input", "assistant", "tool") or sends_back(item)), None)
+    if last is not None and (is_request(last) or sends_back(last)):
         return [{"role": "user", "content": UNANSWERED}, user]
     return [user]
 

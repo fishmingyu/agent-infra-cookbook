@@ -4390,6 +4390,234 @@ const trajectoryScene = (layout) => {
 };
 const trajectory = { ...trajectoryScene("wide"), layouts: { phone: trajectoryScene("phone") } };
 
+// Done Check (agent/ext/verification/gate.py, as examples/83_done_check.py runs it). Kim's own check, a command, runs
+// on each final answer before the Loop saves it. The figure plays three of the example's runs: the second, whose
+// "Saved." is refused with the line the check printed, so the model writes the file and its next answer is verified;
+// the fourth, whose model never writes it, so its third answer is kept under a mark; and the fifth, whose check cannot
+// run. The overview is Outcomes' with the Done Check where the evaluation stood: there the folder is read after the
+// run, here before the answer is saved. The panels are the Session, each answer as the check rules on it, one row that
+// fills as the exit code and the ruling land, and the folder Kim's check reads.
+export const CHECK_RUN = {
+  prompt: "Save July's report to reports/july.csv.",
+  claim: "Saved.",
+  printed: "reports/july.csv is missing",
+  refused: "[Done check] Your answer was not accepted: …",
+  fix: "Fix what it reports, then answer again.",
+  call: 'write_file {"path": "reports/july.csv", …}',
+  written: "Created reports/july.csv: 4 lines.",
+  report: ["receipt,item,amount_eur", "taxi-lyon.txt,Taxi,23.50", "train-paris.txt,Train,96.00",
+    "hotel-lyon.txt,Hotel,180.00"],
+  answer: "Saved reports/july.csv with 3 rows.",
+  unverified: "[Done check] The answer that follows is unverified: …",
+  unchecked: "[Done check] The answer that follows is unchecked: …",
+  notFound: "/bin/sh: 1: checks/july.sh: not found",
+  rounds: 3,
+};
+const CHECK_SESSION = {
+  u: { role: "user", lines: [CHECK_RUN.prompt] },
+  a1: { role: "assistant", lines: [CHECK_RUN.claim] },
+  n1: { role: "notice", lines: [CHECK_RUN.refused, `| ${CHECK_RUN.printed}`, CHECK_RUN.fix] },
+  c1: { role: "assistant", lines: [CHECK_RUN.call] },
+  t1: { role: "tool", lines: [CHECK_RUN.written] },
+  a2: { role: "assistant", lines: [CHECK_RUN.answer] },
+  // The run whose model writes nothing: each refusal, cut before the line that tells the model what to do next, then
+  // the mark and the answer it stands over.
+  s1: { role: "assistant", lines: [CHECK_RUN.claim] },
+  r1: { role: "notice", lines: [CHECK_RUN.refused, `| ${CHECK_RUN.printed} …`] },
+  s2: { role: "assistant", lines: [CHECK_RUN.claim] },
+  r2: { role: "notice", lines: [CHECK_RUN.refused, `| ${CHECK_RUN.printed} …`] },
+  m3: { role: "notice", lines: [CHECK_RUN.unverified, `| ${CHECK_RUN.printed}`] },
+  s3: { role: "assistant", lines: [CHECK_RUN.claim] },
+  // The run whose check cannot run.
+  m0: { role: "notice", lines: [CHECK_RUN.unchecked, `| ${CHECK_RUN.notFound}`] },
+  s0: { role: "assistant", lines: [CHECK_RUN.claim] },
+};
+// An answer's row, at each step of its check: the answer, then the exit code with what the check printed, then the
+// ruling, whose count no line breaks. A line that has not landed keeps its room.
+const ROUND_OF = (n) => `round\u00a0${n}\u00a0of\u00a0${CHECK_RUN.rounds}`;
+const CHECK_RULED = {
+  one: [CHECK_RUN.claim, `exit code 1: ${CHECK_RUN.printed}`, [`refused, ${ROUND_OF(1)}`, "bad"]],
+  two: [CHECK_RUN.answer, "exit code 0", [`verified, ${ROUND_OF(2)}`, "ok"]],
+  three: [CHECK_RUN.claim, `exit code 1: ${CHECK_RUN.printed}`, [`refused, ${ROUND_OF(2)}`, "bad"]],
+  four: [CHECK_RUN.claim, `exit code 1: ${CHECK_RUN.printed}`, [`unverified, ${ROUND_OF(3)}`, "warn"]],
+  five: [CHECK_RUN.claim, `exit code 127: ${CHECK_RUN.notFound}`, [`could_not_run, ${ROUND_OF(1)}`, "warn"]],
+};
+const doneCheckScene = (layout) => {
+  const phone = layout === "phone", chars = phone ? PHONE_CHARS : WIDE_CHARS;
+  const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
+  const blank = (spec) => wrapAt(chars.from, spec).map(() => " ");
+  const ruled = Object.fromEntries(Object.entries(CHECK_RULED).flatMap(([key, lines], n) => {
+    const from = `answer ${[1, 2, 2, 3, 1][n]}`;
+    return [1, 2, 3].map((shown) => [`${key}${shown}`,
+      { from, lines: lines.flatMap((spec, line) => (line < shown ? [spec] : blank(spec))) }]);
+  }));
+  const said = rowSet({ ...CHECK_SESSION, ...ruled }, chars);
+  const sized = (keys) => keys.map((key) => [key, said.height(key)]);
+  // The Session's panel holds one run at a time, in the room of the longest; so does the panel of the verdicts. Wide,
+  // they stand at the right, and the workspace's panel under the overview. On a phone the Session's stands over the
+  // overview and the other two under it, the workspace's first, so a step's rows stand beside the parts that act.
+  const sessionTop = phone ? 0 : 20;
+  const runs = [["u", "a1", "n1", "c1", "t1", "a2"], ["u", "s1", "r1", "s2", "r2", "m3", "s3"], ["u", "m0", "s0"]]
+    .map((keys) => pileRows(x, sessionTop + 40, sized(keys)));
+  const sessionBox = [px, sessionTop, pw, Math.max(...runs.map(({ end }) => end)) + 12 - sessionTop];
+  const grid = phone ? { ...OVERVIEW.phone, top: sessionBox[1] + sessionBox[3] + 20 } : OVERVIEW.wide;
+  const [client, session, loop, check, tools, folder] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]]
+    .map(([column, row]) => placeOf(grid, column, row));
+  // The folder Kim's check reads: the report's name, missing or there, over its lines.
+  const name = "reports/july.csv", fileLines = CHECK_RUN.report.map((line, n) => fileLine(n + 1, line, chars.code));
+  const fileHeight = 19 + fileLines.reduce((sum, { height }) => sum + height, 0);
+  const folderTop = folder[1] + folder[3] + (phone ? 16 : 24);
+  const folderBox = [phone ? px : 20, folderTop, phone ? pw : 332, 40 + fileHeight + 12];
+  const fileX = folderBox[0] + folderBox[2] / 2;
+  const checkTop = (phone ? folderBox[1] + folderBox[3] : sessionBox[1] + sessionBox[3]) + 16;
+  const rulings = [["one3", "two3"], ["one3", "three3", "four3"], ["five3"]]
+    .map((keys) => pileRows(x, checkTop + 40, sized(keys)));
+  const checkBox = [px, checkTop, pw, Math.max(...rulings.map(({ end }) => end)) + 12 - checkTop];
+  const steps = (places) => Object.fromEntries(Object.entries(places).flatMap(([key, at]) =>
+    [1, 2, 3].map((n) => [key.replace(/3$/, `${n}`), at])));
+  const places = { ...steps(rulings[2].places), ...steps(rulings[1].places), ...steps(rulings[0].places),
+    ...Object.assign({}, ...runs.map((run) => run.places)),
+    absent: [fileX, folderTop + 40 + 19 / 2], file: [fileX, folderTop + 40 + fileHeight / 2] };
+  const [fx, fy, fw] = folder, [kx, ky, kw, kh] = check, [sx, sy, , sh] = session, [lx, ly] = loop;
+  const saveAt = (client[1] + client[3] + ly) / 2;
+  const asks = ["loop", "request", "client", "reply"];
+  const ALL_RULED = Object.keys(CHECK_RULED).flatMap((key) => [1, 2, 3].map((n) => `${key}${n}`));
+  // A ruling as it stands after a step: the row with that much of it, in place of the row with less.
+  const at = (key, n, is = "is-new") =>
+    ({ ...(n > 1 ? { [`${key}${n - 1}`]: gone } : {}), [`${key}${n}`]: showing(is) });
+  const cleared = alike([...Object.keys(CHECK_SESSION).filter((key) => key !== "u"), ...ALL_RULED], gone);
+  return {
+    title: "“Saved.”, Checked Before It Stands",
+    timeline: true,
+    detail: true,
+    frameMs: 2300,
+    // The first run's rows stand as outlines where they land until they do (`comingRows`), so no panel waits empty.
+    coming: ["a1", "n1", "c1", "t1", "a2", "one1", "two1", "one3", "three3", "s1", "r1", "s2", "r2"],
+    size: [phone ? 336 : 1040, checkBox[1] + checkBox[3]],
+    mirrors: { sessionPanel: "session", checkPanel: "check", folderPanel: "folder" },
+    metrics: [
+      { id: "check", label: "Done check", start: "—" },
+      { id: "round", label: "Round", start: "—" },
+      { id: "requests", label: "Requests", start: "0" },
+    ],
+    parts: [
+      { id: "client", label: "Model Client", box: client, kind: "node", as: "client" },
+      { id: "session", label: "Session", box: session, kind: "node", as: "session" },
+      { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
+      { id: "check", label: "Done Check", box: check, kind: "node", family: "yours" },
+      { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },
+      { id: "folder", label: "Workspace", box: folder, kind: "node", outside: true },
+      { id: "sessionPanel", label: "Session", box: sessionBox, kind: "record", as: "session" },
+      { id: "folderPanel", label: "Workspace", box: folderBox, kind: "record" },
+      { id: "checkPanel", label: "Kim’s Check on Each Answer", box: checkBox, kind: "record" },
+    ],
+    focus: [],
+    gates: [],
+    lanes: [
+      // The request's name stands over the corner where `save` turns beside it.
+      ...pairDown(client, loop, ["reply", "reply"], ["request", "request"]).map((lane) =>
+        (lane.id === "request" ? { ...lane, labelAt: [client[0] + 102, saveAt - 8] } : lane)),
+      ...pairAcross(loop, check, ["answer", "answer"], ["verdict", "verdict"]),
+      ...pairDown(loop, tools, ["call", "call"], ["result", "result"]),
+      { id: "write", y: tools[1] + 22, from: tools[0] + tools[2], to: fx, label: "write",
+        labelAt: [(tools[0] + tools[2] + fx) / 2, tools[1] + 14] },
+      // The tools write in the folder beside them, and the check over it reads it.
+      { id: "read", x: kx + kw / 2, from: fy, to: ky + kh, label: "read",
+        labelAt: [kx + kw / 2 + 24, (fy + ky + kh) / 2 + 4] },
+      // The Loop saves each message to the Session: up from its top, right of the request's name, and into the Session
+      // from under it, as in Evaluation.
+      { id: "save", d: `M${lx + 126} ${ly}V${saveAt}H${sx + 66}V${sy + sh}`, label: "save",
+        labelAt: [(lx + 126 + sx + 66) / 2 + 4, saveAt - 6] },
+    ],
+    things: {
+      ...said.html,
+      absent: `<div class="flow-diff">${fileHead(name, "missing", false)}</div>`,
+      file: `<div class="flow-diff">${fileHead(name, "4 lines", false)}${
+        fileLines.map(({ html }) => html).join("")}</div>`,
+    },
+    stages: markOnce([
+      {
+        name: "The answer",
+        frames: [
+          { caption: "Kim asks for July’s report; `reports/july.csv` does not exist yet.", ...unseen(places),
+            u: { at: places.u, ...showing() }, absent: { at: places.absent, show: true, is: "" },
+            active: ["loop", "save", "session", "folder"] },
+          { caption: "The model answers “Saved.”, though it has written nothing.", tag: "problem", ...at("one", 1),
+            active: [...asks, "answer", "check"], metrics: { requests: "1" } },
+          { caption: "Kim’s check reads the workspace before the answer is saved: exit code 1.",
+            ...at("one", 2, "is-stopped"), absent: { is: "is-stopped" }, active: ["folder", "read", "check"],
+            metrics: { round: "1 of 3" } },
+        ],
+      },
+      {
+        name: "Sent back",
+        tag: "fix",
+        frames: [
+          { caption: "So the answer is refused: the run goes on, and Kim gets nothing yet.", absent: { is: "" },
+            ...at("one", 3, "is-stopped"), active: ["check", "verdict", "loop"],
+            metrics: { check: ["refused", "bad"] } },
+          { caption: "The Loop saves it with a notice that holds the line the check printed.", one3: { is: "" },
+            a1: showing(), n1: showing(), active: ["loop", "save", "session"] },
+          { caption: "Request 2 carries the refusal, and the model calls `write_file`.", last: ["c1"],
+            c1: showing(), active: ["session", ...asks, "save"], metrics: { requests: "2" } },
+          { caption: "Tools creates the report: its header and three rows.", last: ["t1"], absent: gone,
+            file: showing(), t1: showing(),
+            active: ["loop", "call", "tools", "write", "folder", "result", "save", "session"] },
+        ],
+      },
+      {
+        name: "Checked again",
+        tag: "fix",
+        frames: [
+          { caption: "The model answers again, and the check runs on the new answer too.", ...at("two", 1),
+            active: [...asks, "answer", "check"], metrics: { requests: "3", check: "—" } },
+          { caption: "The check finds the file and its header, and exits with 0.", ...at("two", 2),
+            active: ["folder", "read", "check"], metrics: { round: "2 of 3" } },
+          { caption: "So the answer is verified, in round 2 of 3.", ...at("two", 3),
+            active: ["check", "verdict", "loop"], metrics: { check: ["verified", "ok"] } },
+          { caption: "The Loop saves it and the run ends: Kim reads it.", two3: { is: "" }, a2: showing(),
+            active: ["loop", "save", "session"] },
+        ],
+      },
+      {
+        name: "Never fixed",
+        frames: [
+          // The figure is cleared first, as at its start. The two rounds sent back again play as one step, in the
+          // verdicts, and the Session's rows follow them unmarked.
+          { caption: "Now a model that answers “Saved.” each time and never writes the file.", ...cleared,
+            file: gone, absent: { show: true, is: "" }, active: ["loop", "save", "session", "folder"],
+            metrics: { requests: "0", round: "—", check: "—" } },
+          { caption: "Its first two answers fail the check, and each goes back.",
+            last: ["one3", "three3", "s1", "r1", "s2", "r2"], ...at("one", 3, "is-stopped"), one2: gone,
+            ...at("three", 3, "is-stopped"), three2: gone, s1: showing(""), r1: showing(""), s2: showing(""),
+            r2: showing(""), active: ["loop", "answer", "check", "folder", "read", "verdict", "save", "session"],
+            metrics: { requests: "2", round: "2 of 3", check: ["refused", "bad"] } },
+          { caption: "Its third answer fails too, and no round is left to send it back.", last: ["four3"],
+            one3: { is: "" }, three3: { is: "" }, ...at("four", 3, "is-stopped"), four2: gone,
+            active: [...asks, "answer", "check", "folder", "read", "verdict"],
+            metrics: { requests: "3", round: "3 of 3", check: ["unverified", "warn"] } },
+          { caption: "So it is kept, under a notice that says it is unverified.", four3: { is: "" },
+            m3: showing(), s3: showing(), active: ["loop", "save", "session"] },
+        ],
+      },
+      {
+        name: "Check missing",
+        frames: [
+          { caption: "Now the command itself is missing, so the shell exits with 127.", first: ["three3", "four3"],
+            ...cleared, ...at("five", 2, "is-stopped"), five1: gone, active: [...asks, "answer", "check"],
+            metrics: { requests: "1", round: "1 of 3", check: "—" } },
+          { caption: "Nothing was checked, which is not a pass: the check could not run.",
+            ...at("five", 3, "is-stopped"), active: ["check", "verdict", "loop"],
+            metrics: { check: ["could not run", "warn"] } },
+          { caption: "So the answer is kept under a notice that says it is unchecked.", five3: { is: "" },
+            m0: showing(), s0: showing(), active: ["loop", "save", "session"] },
+        ],
+      },
+    ]),
+  };
+};
+const doneCheck = { ...doneCheckScene("wide"), layouts: { phone: doneCheckScene("phone") } };
+
 // Shared budget (agent/ext/evaluation/budget.py, as examples/29_shared_budget.py runs it). One 800-token allowance in a
 // ledger that no run holds: a request reserves its estimated input, 20, plus its output cap there before it is sent,
 // and is marked active as it goes out (Reservation.start), after which only a known cost settles it. Child b is
@@ -13116,8 +13344,8 @@ const switchFlow = { ...switchScene(switchLayout(ORCH_WIDE)),
 const FLOWS = { hooks, safety, mcp, capabilities, planning: planMode, "plan-steps": planSteps, sandbox, injection,
   isolation, output, sessions, branches, compaction, caching, retrieval, memory: facts, skills, discovery, durable,
   approvals, coordination, trajectory, budget, tracing, workspace, testloop, commands, checkpoints, optimize,
-  experience, eval: evalFlow, layers, "final-state": finalState, evolve, steering, "always-on": alwaysOn,
-  "self-edit": selfEdit, revisions,
+  experience, eval: evalFlow, "done-check": doneCheck, layers, "final-state": finalState, evolve, steering,
+  "always-on": alwaysOn, "self-edit": selfEdit, revisions,
   subagents: subagentsFlow, swarm: swarmFlow, async: asyncTools, "mcp-loading": mcpLoading, retries,
   "remote-agents": remoteAgents, teams, resolved, messages: history, system: systemPrompt, tools: toolsFlow,
   loop: loopFlow, stream: streaming, harness: harnessFlow, workers: workersFlow, integrate: integrateFlow, ask: askFlow,
@@ -13818,9 +14046,12 @@ function mountScene(el, id, layout) {
       metric.dataset.tone = tone;
       metric.querySelector("b").textContent = text;
     }
+    // The foot marks the number the frame itself changes, as the page goes to that change (followRows), however the
+    // frame was reached; the first frame, which has none before it, marks what the step changed.
     if (tally) {
+      const since = prior() || painted;
       tally.innerHTML = tallyLine(scene, state, Object.keys(state.metrics)
-        .filter((key) => painted && painted.metrics[key][0] !== state.metrics[key][0]));
+        .filter((key) => since && since.metrics[key][0] !== state.metrics[key][0]));
       tallyCheck();
     }
     painted = state;
@@ -13909,7 +14140,7 @@ function mountScene(el, id, layout) {
     paint();
     stopPan();
     const along = follows ? follow(mode) : 0;
-    const rows = follows ? followRows(before, mode, own) : { wait: 0 };
+    const rows = follows ? followRows(prior() || before, mode, own) : { wait: 0 };
     const wait = Math.max(along, rows.wait);
     rows.pan?.(wait);
     const paced = rows.hasten ? hastenPlan(own, rows.hasten) : rows.enter ? enterPlan(own, rows.enter) : own;
@@ -13936,8 +14167,13 @@ function mountScene(el, id, layout) {
   // stands far from where that sets off, it glides there first, and the frame waits for it: it returns how long. The
   // figure opens on its first frame's subject at once ("open"), and every move is at once under reduced motion.
   let stopPan = () => {};
-  const prior = () => timeline ? position() > 0 && timelineFrame(plan, position() - 1)
-    : frame > 0 && { stage, frame: frame - 1 };
+  // The state of the frame before the one shown, whose change that one is; the first frame of a figure, or of a
+  // place, has none.
+  const prior = () => {
+    const at = timeline ? position() > 0 && timelineFrame(plan, position() - 1)
+      : frame > 0 && { stage, frame: frame - 1 };
+    return at && stateFor(scene, at.stage, at.frame);
+  };
   function follow(mode) {
     stopPan();
     if (viewport.scrollWidth <= viewport.clientWidth + 1) return 0;
@@ -13945,14 +14181,13 @@ function mountScene(el, id, layout) {
     const scale = box.width / scene.size[0];
     const widths = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
       .map((node) => [node.dataset.thing, node.getBoundingClientRect().width / scale]));
-    const from = prior();
-    const earlier = from && stateFor(scene, from.stage, from.frame);
-    const own = from && planFlowMotion(earlier, current, { ...moving(scene, earlier, current), start: frame === 0 });
+    const earlier = prior();
+    const own = earlier && planFlowMotion(earlier, current, { ...moving(scene, earlier, current), start: frame === 0 });
     const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
     const shown = [(viewport.scrollLeft - origin) / scale, (viewport.scrollLeft + viewport.clientWidth - origin) / scale];
     const here = geometry(scene, current);
     const focus = own ? flowFocus(own, current, here, widths, shown) : flowSubject(current, here, widths);
-    if (!focus && from) return 0;
+    if (!focus && earlier) return 0;
     const at = (x) => origin + x * scale;
     // Rows that name themselves keep their names pinned at the left edge (tools-walkthrough.css), so what the frame
     // acts on keeps right of them, and needs no part's name of its own in view.
@@ -13966,7 +14201,7 @@ function mountScene(el, id, layout) {
     const instant = mode === "open" || motion.reduced.matches;
     // The first frame, however the figure comes back to it (its stage, Home, Replay), stands where the figure opens:
     // on its subject as seen from the stage's left edge, or at that edge where it names none (flowOpening).
-    if (!from) {
+    if (!earlier) {
       const left = flowOpening(screen, room);
       if (Math.abs(left - viewport.scrollLeft) >= 1)
         viewport.scrollTo({ left, behavior: instant ? "instant" : "smooth" });
@@ -13999,8 +14234,10 @@ function mountScene(el, id, layout) {
   // `own`, its plan) is seen to set off and to land: the page keeps its trip in the room with what the frame changes
   // where they fit together, and else stands where the whole trip shows, or where it sets off, as it opens, goes with
   // it to where it lands, and once it has arrived on to what the frame changes, arriving as the last of that lands
-  // (pagePath). It returns how long the frame
-  // waits, and, for a page that goes with what travels, `pan`, which starts it once the frame's wait is known.
+  // (pagePath). What a frame changes is its own change, from the frame before it (`before`), whether a step on, a step
+  // back or a seek reached it, since its sentence says that and not what a step back undid; the first frame, which has
+  // none, shows what the step changes. It returns how long the frame waits, and, for a page that goes with what
+  // travels, `pan`, which starts it once the frame's wait is known.
   let stopRows = () => {};
   function followRows(before, mode, own = null) {
     stopRows();
@@ -14050,14 +14287,15 @@ function mountScene(el, id, layout) {
           stops: [[wait, start], ...stops.map(([at, y]) => [wait + at, y])] }); } };
       }
     }
-    // A number the frame changes stands in the room with what the frame changes where the two fit together, so its
-    // tile shows the change where the reader reads it; where they do not, the held foot's tally says it (tallyMarkup).
+    // A number the frame changes stands in the room with what the frame changes, and with what its sentence is about,
+    // where they fit together, so its tile shows the change where the reader reads it; where they do not, the held
+    // foot's tally says it (tallyMarkup).
     const changed = tileRow ? [...tileRow.querySelectorAll("[data-metric]")].filter(({ dataset: { metric } }) =>
       before.metrics[metric][0] !== current.metrics[metric][0]).map((node) => node.getBoundingClientRect()) : [];
     if (changed.length && roomFor(el, changed, [], to ?? scrollY) !== null) {
-      const both = roomFor(el, [...span, ...changed]) ?? scrollY;
-      if (roomFor(el, span, [], both) === null && roomFor(el, changed, [], both) === null)
-        to = Math.abs(both - scrollY) < 1 ? null : both;
+      const both = roomFor(el, [...span, ...changed], [], scrollY, [], [], [], null, ...led) ?? scrollY;
+      const kept = [span, changed, ...led.length ? [[led[0]]] : []];
+      if (kept.every((boxes) => roomFor(el, boxes, [], both) === null)) to = Math.abs(both - scrollY) < 1 ? null : both;
     }
     // The lines the frame draws first, where the page will not show them as it stands after the glide, as a phone's
     // request and reply drawn high over the panel its row lands in, play within UNSEEN (flow-motion.mjs `hastenPlan`),
@@ -14242,8 +14480,8 @@ function mountScene(el, id, layout) {
   el.addEventListener("change", (event) => {
     if (!timeline || !event.target.matches('input[type="range"]')) return;
     follow("jump");
-    const from = prior();
-    if (from) followRows(stateFor(scene, from.stage, from.frame), "jump");
+    const earlier = prior();
+    if (earlier) followRows(earlier, "jump");
   });
   el.addEventListener("keydown", (event) => {
     if (event.target.matches("input")) {

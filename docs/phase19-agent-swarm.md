@@ -117,6 +117,13 @@ A row holds the child's answer, or `error:` and what stopped it. A failed child
 is one row; the call itself succeeds, and the parent decides what to do about
 the row.
 
+With `Subagents(..., done_check=check)` the runtime holds each child's answer to
+a [done check](phase28-done-check.md), the application's own. The row of an
+answer that did not pass says so first, as in
+`[1] travel: (check: unverified) 3 receipts, 898.20 EUR`, or with
+`(check: could_not_run)`; a pass changes nothing in the row. One check rules on
+every item, so it must be one that a single item can pass.
+
 ## Two ways to start subagents
 
 Both tools use the same `Subagents` and share its `max_running` limit.

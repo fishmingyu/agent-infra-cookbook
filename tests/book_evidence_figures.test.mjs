@@ -19,7 +19,7 @@ const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = (id) => course.lessons.find((item) => item.id === id);
-const FIGURES = ["eval", "trajectory", "budget", "experience", "layers", "optimize"];
+const FIGURES = ["eval", "trajectory", "budget", "done-check", "experience", "layers", "optimize"];
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
 function python(args) {
@@ -373,7 +373,8 @@ test("on a phone each figure keeps its frames, its panels under its overview, an
       .map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
     // The panels stand under the overview, 312 wide, one under another, and the stage ends with the lowest. A panel
     // that takes another's place in a stage of its own, as Evaluation's scores take the Session's, stands in its box.
-    const panels = boxes.filter(({ id: part }) => /Panel$/.test(part));
+    const over = id === "done-check" ? ["sessionPanel"] : [];  // stands over the overview, as Durable Execution's
+    const panels = boxes.filter(({ id: part }) => /Panel$/.test(part) && !over.includes(part));
     const overview = boxes.filter((box) => !panels.includes(box));
     const low = Math.max(...overview.map(({ box: [, y, , h] }) => y + h));
     const places = panels.filter(({ box }, n) => !panels.slice(0, n).some((other) => other.box.join() === box.join()));

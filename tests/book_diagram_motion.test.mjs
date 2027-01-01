@@ -787,7 +787,7 @@ test("a film's sentence opens with a capital or a name from the code, marks ever
 });
 
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
-  assert.equal(flowIds.length, 56);
+  assert.equal(flowIds.length, 57);
   let travels = 0, shifts = 0;
   // The part a point stands in, the innermost, as the figure draws its parts in `state`, where a frame may move one
   // (Structured Output's panels).

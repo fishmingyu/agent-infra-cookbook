@@ -1,4 +1,4 @@
-# Thirty-one decisions to test on the report assistant
+# Thirty-two decisions to test on the report assistant
 
 Use these cases alongside the [learning path](learning-path.md). Each starts
 with a published result and proposes a small test for Kim's report assistant.
@@ -967,3 +967,42 @@ output are a guess the provider never sees. Record for each version the most
 tokens reserved at once, the final total beside the allowance, every refusal and
 what that request cost once it was sent, and every request that cost more than
 it reserved.
+
+## 32. Who should start the check?
+
+[PaperAnchor](https://arxiv.org/abs/2611.39561v2) is a preprint by two authors,
+version 2 from December 2, 2026. It checks the numbers in papers that coding
+agents write. For every number the agent also writes a recipe, a few lines of
+Python that return the value from the raw data, and the check reruns it. One
+study keeps the check the same and moves it. Claude Sonnet 5.5 revised 24
+drafts, three for each of eight repositories, which were seeded with 138 wrong
+numbers, up to six in a paper (table 5). With no check, 3.08 were left in a
+paper on average. With the rules and the check's command in the prompt, 2.96
+were. Run by a hook after each edit, the check left none in any of the 24
+papers. A gate that refused the edit left none either, at 19.9 turns a paper
+against the hook's 8.7. A placebo that refused edits at random, as often as the
+gate and with a generic message, left 2.71, so being stopped is not what removed
+the errors. An audit of the finished paper by Claude Opus 5.5, whose flags went
+back to the writer, left 0.12. It also turned 14 correct numbers wrong, 13 of
+them over one disputed count in one paper. Offered the command, Claude Haiku 5.5
+left about one error in seven, and Opus, tried on eight of the papers, none. The
+authors did not record whether those two ran it, and had no arm without it for
+them, so they cannot tell the offer from the writer. The writers are one model family in one harness, and each
+planted error sat on a number that already had a working recipe, which the
+authors call the favorable case.
+
+In [Done Check](../examples/83_done_check.py), one script stands in both places.
+As the tool `check_report`, whose description says to call it before answering,
+it is never called: `calls to check_report: 0, reports/july.csv exists: False`.
+As the run's done check it runs on each answer, and
+`check 1 of 3: refused: reports/july.csv is missing` sends "Saved." back. The
+model writes the file, and the run ends with
+`check "verified" in round 2 of 3, requests: 3`. The replies are scripted, so
+the run shows the two places and measures no model. Give a live model the July
+report from the same starting files three ways: with the script as a tool, with
+it as the done check, and with it run after each `write_file`, as in the study.
+Use a fault the model can miss, such as a receipt left out, and let the script
+name it. Record for each version whether the script ran at all, what it found
+the last time it ran, whether a second check that the model never sees passes
+the saved report, and the requests and tokens it took. Count the runs in which
+the script never ran before you compare the costs.

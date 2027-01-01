@@ -17,7 +17,7 @@ from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_ch
 
 from agent.errors import (APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded,
                           ExtractionError, MaxTurnsExceeded)
-from agent.messages import estimate_tokens, model_messages, notice
+from agent.messages import CHECK, OUTPUT_REJECTED, estimate_tokens, model_messages, notice, plain_json
 from agent.model.client import Client, ModelClient, ModelLimits, client_limits
 from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
@@ -34,6 +34,7 @@ class Run:
     content: str | None = None  # the final answer
     reasoning: str | None = None
     output: object = None  # the final answer decoded, when the run has an output schema
+    check: dict | None = None  # the done check's ruling on the last stored answer, until an idle input asks for another
     context_ratio: float = 1.0  # a session run's size of a request: its estimate times this, plus the offset
     context_offset: int = 0
     extension_state: dict = field(default_factory=dict)  # whole per-extension state, committed with tool batches
@@ -131,6 +132,53 @@ class RequestView:
     def of(cls, request):
         return cls(request.system, _readonly(request.chat_messages()), _readonly(request.tools.definitions()),
                    request.model, _readonly(request.params), request.limits)
+
+
+@dataclass(frozen=True)
+class AnswerView:
+    """A final answer as `done_check` sees it, before it is stored; containers are read-only snapshots."""
+
+    content: str
+    output: object  # the answer decoded, when the run has an output schema
+    history: tuple  # the stored conversation before this answer, never compacted away
+    audit: tuple  # the run's audit so far, such as each tool execution
+    last_turn: bool  # no request can follow this answer, so sending it back is no use
+    context: object = None  # what the caller passed as the run's `context`
+
+    def __post_init__(self):
+        for name in ("output", "history", "audit", "context"):
+            object.__setattr__(self, name, _readonly(getattr(self, name)))
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """What `done_check` rules on a final answer.
+
+        "verified"       the check passed
+        "refused"        it failed: the answer is sent back with `notice`, and the model answers again
+        "unverified"     it failed, and the answer is kept all the same
+        "could_not_run"  it found out nothing about the answer, which is kept; never a pass
+        "observed"       it only records: the run goes on as if nothing had looked at the answer
+
+    `notice` is what the model is told: what to fix in a refused answer, or what is wrong with one that is kept,
+    which it reads when the conversation goes on. Those three need one; a pass and an observation take none. The
+    status and `details`, JSON values, become the audit's record of the answer, and `Run.check` unless the check
+    only observed. Details may hold parts of the view: they are copied as plain JSON.
+    """
+
+    status: str
+    notice: str | None = None
+    details: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if self.status not in VERDICTS:
+            raise ValueError(f"a verdict is one of {', '.join(VERDICTS)}")  # a misspelt "refused" would let it stand
+        if bool(self.notice) == (self.status in ("verified", "observed")):  # else an answer would be kept unmarked
+            raise ValueError("refused, unverified and could_not_run need a notice; verified and observed take none")
+        try:
+            object.__setattr__(self, "details", plain_json(self.details))
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"a verdict's details must be JSON values: {error}") from error
 
 
 class Extension:
@@ -380,6 +428,8 @@ class Loop:
                          large (ContextLimitExceeded): it returns smaller messages
                          to send that request once more, such as a compacted
                          view, or None to let the error stop the run
+        done_check(view) rule on a final answer, an AnswerView, before it is stored: it returns a Verdict, and a
+                         refused answer is sent back with the verdict's notice, within `max_turns`
         on_messages(b)   persist each completed batch before it enters Run.messages; errors propagate
         continuing(run) True to finish a previously prepared request before selecting inputs or draining inbox
         on_response(run) persist received usage/model metadata before response checks or tool dispatch
@@ -389,7 +439,7 @@ class Loop:
                          without it, the client is asked and an unreachable list means unknown limits
         route, on_model, extensions, history, on_assembly, request_size, on_request
                          choose the model and assemble each request; the Runtime hooks section of
-                         docs/reference/agent-loop.md describes all eighteen
+                         docs/reference/agent-loop.md describes all nineteen
 
     Requests go through `client`: by default a `Client` that reads the environment,
     or a `ScriptedClient` for offline runs. `params` join the request body, such
@@ -401,6 +451,7 @@ class Loop:
                  approve: Callable[[dict], bool] | None = None, cancel=None, hooks: Iterable[Hook] = (),
                  context=None, output_schema: dict | None = None, prepare: Callable | None = None,
                  recheck: Callable | None = None, overflow: Callable | None = None,
+                 done_check: Callable[[AnswerView], Verdict] | None = None,
                  inbox: Callable[[], list[dict]] | None = None,
                  inputs: Callable[[str], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None,
@@ -423,7 +474,7 @@ class Loop:
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
         self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
-        self.overflow = overflow
+        self.overflow, self.done_check = overflow, done_check
         self.continuing, self.on_response, self.on_history = continuing, on_response, on_history
         self.inputs = inputs
         self.checkpoint = checkpoint
@@ -454,9 +505,12 @@ class Loop:
                 if not calls:
                     if not (yield from self._output(run, response, turn)):
                         continue  # the answer did not match the schema, and the model was told why
-                    self._commit(run, [response.message])
+                    if self.done_check is None:
+                        self._commit(run, [response.message])
+                    elif not (yield from self._done(run, response, turn)):
+                        continue  # the application's check refused the answer, and the model was told why
                     if turn < self.max_turns and (yield from self._inputs(run, "idle")):
-                        run.output = None
+                        run.output = run.check = None
                         input_ready = True
                         continue
                     run.content, run.reasoning = response.content, response.reasoning
@@ -553,13 +607,39 @@ class Loop:
         try:
             run.output = parse_output(response.content, self.output_schema)
         except ValueError as error:  # the model answered, but not as asked: say what is wrong
-            sent_back = notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}")
+            sent_back = {**notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}"), OUTPUT_REJECTED: str(error)}
             self._commit(run, [response.message, sent_back])
+            run.check = None  # what stood here was the ruling on an earlier answer
             yield {"type": "output_rejected", "message": sent_back}  # the text so far was not it
             if turn == self.max_turns:
                 raise MaxTurnsExceeded(self.max_turns) from error
             return False
         return True
+
+    def _done(self, run: Run, response: Response, turn: int) -> Generator[dict, None, bool]:
+        """Ask `done_check` about an answer, then store it; False when it is refused and the model must answer again.
+
+        The check runs before anything is stored, and until then the run says nothing of the answer: one that an
+        error in the check stops resumes before it. A refused answer is followed by the notice that says why. One
+        that stands comes last, after what the model is told of it, since a conversation that ends with an answer is
+        an answered one for `resume`, durable inputs and compaction.
+        """
+        output, run.output = run.output, None
+        history = self.pipeline.history() if self.pipeline.history is not None else run.messages
+        last_turn = turn == self.max_turns
+        view = AnswerView(response.content, output, tuple(history), tuple(run.audit), last_turn, self.context)
+        with cancellation(self.cancel):  # a command the check runs stops with the run
+            verdict = self.done_check(view)
+        refused, check = verdict.status == "refused", {**verdict.details, "status": verdict.status}
+        run.audit.append({"kind": "done_check", "check": check})
+        told = [{**notice(verdict.notice), CHECK: check}] if verdict.notice else []
+        self._commit(run, [response.message, *told] if refused else [*told, response.message])
+        run.output = None if refused else output
+        run.check = None if verdict.status == "observed" else check
+        yield {"type": "done_check", "check": check, "message": told[0] if told else None}
+        if refused and last_turn:
+            raise MaxTurnsExceeded(self.max_turns)
+        return not refused
 
     def _inputs(self, run: Run, phase: str) -> Generator[dict, None, bool]:
         """Commit an input selection before sending it; durable callbacks retain unacknowledged selections."""
@@ -802,6 +882,9 @@ def stream_agent(messages: list[dict], model: str, tools: ToolRegistry, **option
         {"type": "reasoning" | "content" | "refusal", "text": ...}   pieces as they arrive
         {"type": "tool_call", "call": ...}       a complete call, before it runs
         {"type": "tool_result", "message": ...}  the tool message it produced
+        {"type": "output_rejected", "message": ...}  the answer did not match the schema: its text was not the answer
+        {"type": "done_check", "check": ..., "message": ...}  the ruling; on "refused" the text was not the answer
+        {"type": "input", "message": ...}        a steering or follow-up input that joined the run
         {"type": "done", "result": Run}          last
 
     Options are checked on this call; requests start when you iterate. Close
@@ -843,6 +926,7 @@ def _check_response(response: Response) -> None:
 
 OUTPUT_CHECK = "[Output check] "  # starts each notice about an answer that does not match the output schema
 ANSWER_AGAIN = "Answer again with only the JSON."
+VERDICTS = ("verified", "refused", "unverified", "could_not_run", "observed")
 INTERRUPTED = "the user interrupted the run on purpose while this call was running; it may have partially executed"
 AT_APPROVAL = "the user interrupted the run on purpose at this call's approval prompt; it did not run"
 NOT_STARTED = "the user interrupted the run on purpose before this call started; it did not run"

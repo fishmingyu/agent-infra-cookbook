@@ -75,11 +75,14 @@ is its `inbox`, which the loop reads before each request.
 - `on_finish(record)`, called from the child's thread when it stops;
 - `approve(id, call)` and `on_ask(id, call)` for the children's approvals
   ([below](#approve-a-childs-calls));
-- run options for the children, such as a `client` or `temperature`.
+- run options for the children, such as a `client`, a `temperature` or a
+  `done_check`, the application's own check of
+  [every final answer](phase28-done-check.md) before it is stored.
 
-These options are shared by every child. It sets each child's session and
-cancel event itself, and rejects them as options. An offline evaluation's
-fixture scripts the parent's runs only.
+These options are shared by every child; a `done_check` for one kind of child
+goes on its `Agent` instead. `Subagents` sets each child's session and cancel
+event itself, and rejects them as options. An offline evaluation's fixture
+scripts the parent's runs only.
 
 `close(wait=5)` cancels the children still running and waits up to `wait`
 seconds for each, or until each stops when `wait` is `None`. It returns the
@@ -112,13 +115,21 @@ or a message to a child that takes no more, returns a tool error the model can
 read. The next section says how the three tools in the middle let the parent go
 on without waiting.
 
+A child that has stopped also shows, as `check`, what its
+[done check](phase28-done-check.md#whoever-reads-the-answer-reads-the-ruling)
+ruled on its last answer: `verified`; `unverified`, for an answer that was kept
+although the check failed; `could_not_run`; or `refused`, when the child stopped
+before it answered again. There is no `check` without a done check, or with one
+that only observes.
+
 A child that stops without being waited for is reported before the parent's
 next model request: a notice,
 `{"role": "notice", "content": "[Subagent finished] {\"id\": ..., \"status\": ..., \"answer\": ...}"}`,
 joins the history and the session like any batch, and reaches the model as a
 user message. Each child is reported once, by `wait_agent` or by a notice. If
 the parent's run has already ended, the next run's first request carries it,
-after the new request.
+after the new request. The notice has the fields `wait_agent` returns, `check`
+among them.
 
 The notice's answer and error are bounded as a tool result is, to 100,000 bytes
 once escaped in JSON, and a lone surrogate, which UTF-8 cannot hold, is replaced
@@ -194,6 +205,11 @@ child's thread as the child stops, with its record, so code outside the loop
 can wake the parent. An [always-on runner](phase22-always-on.md) does that,
 running a turn of the parent as soon as a child finishes.
 
+A done check on the parent also rules on an answer it gives while its children
+work, which claims nothing yet. To leave such an answer alone, the application
+[wraps the check](phase28-done-check.md#an-answer-that-claims-nothing) in a
+function that asks `subagents.running()` first.
+
 The design follows two accounts. LangChain's
 [Agents Are Going Async](https://www.langchain.com/blog/agents-are-going-async)
 (2026-11-05) gives the orchestrator five tools: to start, check, update, cancel
@@ -236,8 +252,12 @@ child's loop checks it before each model request and each tool call, as
 `run_command` in progress is killed at once, but a model request in progress
 finishes first, which can take up to the client's timeout, 120 seconds by
 default. Until the child stops, its status reads `cancelling`, and an answer
-that request brings still counts, as `completed`. The CLI's exit waits five
-seconds for each child and then leaves it: its thread ends with the process.
+that request brings still counts, as `completed`. A
+[`DoneCheck`](phase28-done-check.md#a-stop-a-cancel-and-a-restart), which runs
+a command, starts none for a cancelled child and kills one that is running, so
+that answer is reported with `"check": "could_not_run"`. The CLI's exit waits
+five seconds for each child and then leaves it: its thread ends with the
+process.
 
 `stop(id)` asks one child to stop without waiting for it, and `cancel_all()`
 asks every running child. Both leave the children to be reported as usual, so
@@ -335,7 +355,8 @@ of each activation, a run of one input.
   run in order, and each run resumes the child's `DurableSession`.
 - An outcome and its entry in the parent's outbox are saved in one transaction.
   The journal counts the report as delivered only once the parent's session has
-  stored the notice, which carries the outbox id.
+  stored the notice, which carries the outbox id. The notice holds the answer
+  alone: if a done check did not pass it, only the child's own session says so.
 - A tool effect that is not safe to repeat and whose result is unknown stays
   uncertain until the host settles it.
 

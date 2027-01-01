@@ -349,7 +349,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // The figure scrolls as a frame begins, smoothly, and at once under reduced motion; it opens on its first frame's
   // subject at once; dragging the slider follows once, to the frame it is let go at.
   const flow = read("flow.mjs");
-  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const along = follows \? follow\(mode\) : 0;\n {4}const rows = follows \? followRows\(before, mode, own\) : \{ wait: 0 \};\n {4}const wait = Math\.max\(along, rows\.wait\);\n {4}rows\.pan\?\.\(wait\);/);
+  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const along = follows \? follow\(mode\) : 0;\n {4}const rows = follows \? followRows\(prior\(\) \|\| before, mode, own\) : \{ wait: 0 \};\n {4}const wait = Math\.max\(along, rows\.wait\);\n {4}rows\.pan\?\.\(wait\);/);
   // A tall figure's page keeps the trip of every thing the frame sends on its way, one that travels, comes out of
   // sight or is carried away, in the room with what the frame changes where they fit together, and else stands where
   // it sets off as it opens, goes with it to where it lands and then on to what the frame changes (pagePath).
@@ -370,7 +370,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
   assert.match(flow, /if \(!opening\) return;\n[^\n]+\n\s+const heights = rowHeights\(\);\n\s+rule\(current\);\n\s+outline\(heights\);\n[^\n]+\n\s+follow\("open"\);/);
   assert.match(flow, /seek\(timelineSeek\(plan, Number\(event\.target\.value\)\), \{ follows: false \}\);/);
-  assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const from = prior\(\);\n\s+if \(from\) followRows\(stateFor\(scene, from\.stage, from\.frame\), "jump"\);/);
+  assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const earlier = prior\(\);\n\s+if \(earlier\) followRows\(earlier, "jump"\);/);
 });
 
 // The page of a tall figure on a phone, as roomFor finds it: the room from the header's foot at 56 to the held foot's
@@ -1102,7 +1102,7 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
   }
   for (const id of ["compaction", "retrieval"]) assert.equal(flowFocusAt(id, null, 0), null, id);
   const source = read("flow.mjs");
-  assert.match(source, /if \(!from\) \{\n\s+const left = flowOpening\(screen, room\);\n\s+if \(Math\.abs\(left - viewport\.scrollLeft\) >= 1\)\n\s+viewport\.scrollTo/);
+  assert.match(source, /if \(!earlier\) \{\n\s+const left = flowOpening\(screen, room\);\n\s+if \(Math\.abs\(left - viewport\.scrollLeft\) >= 1\)\n\s+viewport\.scrollTo/);
   // A figure taller than the screen first comes into view on its first frame's subject (flowSubjectRows): armed at
   // its first fit only where it names one and stands under the header, it looks once, where the page comes to rest
   // with its top at the header, and goes only down, as a step's change would; a step first ends it (R16-C1).

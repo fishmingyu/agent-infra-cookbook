@@ -1142,10 +1142,12 @@ def test_a_harness_that_other_code_collected_still_ends_its_turn_with_its_exit_c
     log = tmp_path / "log.jsonl"
 
     def collect(event):  # as code elsewhere in the program that waits for its children would
+        (tmp_path / "go").touch()  # the harness runs until now, so the driver has not collected it before this does
         os.waitpid(read_turns(log)[0].pid, 0)
 
-    turn = drive(Shell("echo '{\"type\": \"turn.started\"}'; echo oops >&2; exit 3"), "go", cwd=tmp_path,
-                 on_event=collect, log=log)
+    turn = drive(Shell("echo '{\"type\": \"turn.started\"}'; "
+                       "i=0; while [ ! -e go ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done; "
+                       "echo oops >&2; exit 3"), "go", cwd=tmp_path, on_event=collect, log=log)
     assert (turn.status, turn.exit_code) == ("exited", None)  # its exit code, 3, went to the code that collected it
     assert turn.error == ("shell exited with an exit code that other code collected and no final event; "
                           "its stderr ends: oops")
