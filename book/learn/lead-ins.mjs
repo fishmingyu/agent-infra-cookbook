@@ -1,6 +1,6 @@
 import { TASKS } from "./film-loop.mjs";
-import { HANDOFFS_RUN, JULY_PARTS, JULY_SUMMARY, MCP_SERVER, MCP_TOOLS, MESSAGE_RUN, SKILL_FILES, SUBAGENTS_RUN,
-  mcpName } from "./flow.mjs";
+import { EVAL_RUN, EVOLVE_RUN, HANDOFFS_RUN, JULY_PARTS, JULY_SUMMARY, MCP_SERVER, MCP_TOOLS, MESSAGE_RUN, SKILL_FILES,
+  SUBAGENTS_RUN, floorPlan, mcpName, recordScore } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { sketchMarkup } from "./sketches.mjs";
 import { answerToolMarkup } from "./structured-output.mjs";
@@ -241,6 +241,26 @@ const inTime = (...lines) => `<div class="sf-time" style="--steps:${lines[0].len
 const doc = (name, ...lines) => `<div class="sf-doc"><h4>${escape(name)}</h4>${lines.map((line) =>
   typeof line === "string" ? `<span>${escape(line)}</span>`
     : `<span class="is-${line[1]}">${escape(line[0])}</span>`).join("")}</div>`;
+// The loop of Self-Improvement, the same nine lines on each of its pages. Every lesson after the first changes one of
+// them: `changed` is the name that line calls, which marks the line, and beside the lines stand what it did `until` now
+// and what it does `here`. In these lines `parent` is the candidate a round starts from and `child` the new one.
+const LOOP_LINES = ["kept, log = [first], []", "while budget_left():", "    parent = choose(kept)",
+  "    child = propose(parent, log)", "    score = grade(child)", "    if good_enough(score, parent):",
+  "        kept.append(child)", "    log.append((child, score))", "return best(kept)"];
+export const improvementLoop = ({ changed = "", until = "", here = "" } = {}) => {
+  const lines = LOOP_LINES.map((line) => (changed && line.includes(`${changed}(`) ? [line, "listed"] : line));
+  return `<div class="sf-loop">${doc("The improvement loop", ...lines)}${
+    changed ? rows(`${changed}()`, entry("until now", until), entry("here", here)) : ""}</div>`;
+};
+// The same lines on the lesson that shows them first, each with what it does in words beside it, or under it on a
+// phone.
+const LOOP_WORDS = ["the first version is kept, the log is empty", "once through is one round",
+  "the version to start from", "a model writes the next version", "tasks with a check score it",
+  "better than the one it came from?", "then it is kept", "kept or not, it is logged", "the best version kept"];
+const loopInWords = () => `<div class="sf-loop"><div class="sf-doc is-said"><h4>The improvement loop</h4>${
+  LOOP_LINES.map((line, n) => `<span style="--in: ${line.search(/\S/)}"><code>${escape(line)}</code><small>${
+    escape(LOOP_WORDS[n])}</small></span>`).join("")
+}</div></div>`;
 // What a part holds, drawn inside that part: its mark and name over the things, on the part's own ground. A
 // reader has met the part by its color, so its contents wear it too.
 const held = (as, label, body) =>
@@ -420,9 +440,9 @@ const LEAD = {
           ["Idempotency key", "the key the caller sends with a request, and the first result", "returns that result"],
           ["Dedupe table", "the ID of each request it ran, saved with the work", "finds the ID and runs nothing"],
           ["State", "nothing: the write itself is idempotent", "leaves the state as it was"]),
-        note: "Stripe’s API accepts an idempotency key with every request that writes. [Durable Execution](#/lesson/durable/0) "
-          + "keeps a dedupe table: its journal admits each `request_id` once, so a message sent again starts no "
-          + "second run. The chapter, under Go deeper, writes the third way out in SQL.",
+        note: "Stripe’s API accepts an idempotency key with every request that writes. In "
+          + "[Durable Execution](#/lesson/durable/0) the order system keeps a dedupe table, so an order sent again "
+          + "adds nothing. The chapter, under Go deeper, writes the third way out in SQL.",
       },
     ],
   },
@@ -698,18 +718,20 @@ const LEAD = {
     ],
   },
   discovery: {
-    // The problem in two sentences, then the tool that answers it, so the figure, which counts the definitions the
-    // model reads as it plays (none, the few offered, then the three found), starts in the first screen.
+    // The problem in two sentences, the task the figure plays, then the tool that answers it, so the figure, which
+    // counts the definitions the model reads as it plays (none, the one offered, then the three found), starts in the
+    // first screen.
     before: [
       {
-        text: "A request carries the **definition** of every tool it offers. A hundred definitions crowd the "
-          + "**context window** and make the right tool **harder to pick**.",
+        text: "Ada’s report assistant holds a hundred tools, so each request carries **a hundred definitions**. To "
+          + "cancel Thursday’s review it needs two; the rest crowd the **context window**.",
       },
       {
         title: "A tool that finds tools",
         sub: "A request offers the tools most tasks need, and a search for the rest",
         plain: true,
-        text: "The app sorts the tools it does not offer into **groups**, such as calendar, and the request names each. A search finds a tool only by words in its **name and description**.",
+        text: "The app puts the rest in **tool groups**, such as calendar, and the system prompt names each group. "
+          + "The model searches with **find_tools** and calls what it found with **call_tool**.",
         figure: `<div class="sf-compare">
           ${held("tools", "Tools", doc("A tool’s definition", ["name: calendar_cancel", "listed"],
             ["description: Cancel a calendar event.", "listed"], ["schema: { event_id: string, notify: boolean }", "body"]))}
@@ -720,21 +742,20 @@ const LEAD = {
         ${legend(["listed", "what a search reads"], ["body", "returned with it"])}`,
       },
     ],
-    // The figure plays a found tool called through call_tool while the tool list stays the same; this says what that
-    // keeps, then what a search costs and whom it serves.
+    // The figure has shown what a search saves; this says what it costs, and so when to do without one.
     after: [
-      {
-        title: "One list for every request",
-        text: "A found tool never joins the request’s tool list, so every request **starts the same way**, and [the prompt cache](#/lesson/caching/0) can reuse that start.",
-      },
       {
         title: "What a search costs",
         text: "Each search adds a **model request**. With only a handful of tools, or tools every task uses, offering them all is **simpler and faster**.",
       },
+    ],
+    // Under Go deeper, how long a found tool can be called: python -m agent adds the catalog as an extension, which
+    // keeps what was found as state of its own, and the example adds it as a hook (Catalog, agent/ext/scale/skills.py).
+    deeper: [
       {
-        title: "Search follows permissions",
-        sub: "Each user finds only the tools they may use",
-        text: "A search sees only the tools the permission rules left, so a tool someone may not use is **never found**, and call_tool **cannot reach** it.",
+        title: "Where found tools are kept",
+        text: "`python -m agent` saves what a search found **in the Session**. The example reads it from the messages, "
+          + "so after [compaction](#/lesson/compaction/0) the model may have to search again.",
       },
     ],
   },
@@ -891,27 +912,47 @@ const LEAD = {
       },
     ],
   },
-  // Plans & Verification sets two kinds of plan side by side: first the app's, a list of tool steps set before the
-  // run (examples/18_planning.py), then, after its figure, the model's own in plan mode (the terms block before the flow).
-  // What a revision does is said before the figure's Revise stage plays one (Plan.revise), and so is the word its
-  // state cell shows, pending; then the task the table and the figure plan, the example's: the expense exports of two
-  // sources, A and B, so that the figure's stale export and fresh export have a referent.
+  // Checked Steps opens on the example's task and on what goes wrong with no check between its steps: the expense
+  // exports of two sources, A and B, so that the figure's stale export and fresh export have a referent. Then the app's
+  // plan, and the three tools that Plan.tools() gives the model for it (examples/18_planning.py). What changing a step
+  // does, the figure plays.
   planning: {
     before: [
       {
+        title: "A check after every step",
+        sub: "Done Check waited for the answer",
+        text: "Ada asks the assistant to compare July–September spend in two sources, **A and B**. A’s export stops on "
+          + "August 31 with no error, and the totals are **compared anyway**.",
+      },
+      {
         title: "A plan of checked steps",
-        text: "A plan here is a list of **tool steps** the app sets before the run, each naming the steps it needs "
-          + "and the **check** its result must pass.",
+        text: "A **plan** is the app’s list of **steps**, each a tool call with a check on its result. The model uses "
+          + "**plan_status** to see them, **run_step** to run one and **revise_step** to change one.",
       },
+    ],
+  },
+  // Plan Mode opens on what a plan is for, before the page says what the mode allows: the example's two functions hold
+  // the same slice, expenses[1:], and only total() should not (examples/72_plan_mode.py). The film plays the run that
+  // changes both.
+  "plan-mode": {
+    before: [
       {
-        title: "A revision resets what needs it",
-        text: "The model calls **run_step** to run a step, or **revise_step** to change its arguments. A revision "
-          + "sends that step, and every step that needs it, back to **pending**, waiting to run.",
+        title: "A plan is read before the change",
+        sub: "A test finds a wrong change only after it is made",
+        text: "Ada asks for a fix to `total()`, which leaves out the first expense. `reminders()`, in the same file, "
+          + "leaves it out **on purpose**, and a careless fix changes both.",
       },
+    ],
+  },
+  // Durable Execution goes on from Sessions: what that lesson leaves unsaved, and what it costs, in the scene this page
+  // and the next share, order 41.
+  durable: {
+    before: [
       {
-        title: "Two exports that must agree",
-        text: "The run’s task: compare July–September spend in the expense exports of two sources, **A and B**, "
-          + "whose totals must agree.",
+        title: "A crash in the middle of a call",
+        sub: "The assistant sends order 41, which pays for Ada’s July trip",
+        text: "In [Sessions](#/lesson/sessions/0) a reply and its results were saved as one batch, so a process that "
+          + "dies **in the middle of a call** leaves nothing of that call. Started again, it may pay twice.",
       },
     ],
   },
@@ -920,54 +961,59 @@ const LEAD = {
     before: [
       {
         title: "A call that waits for a person",
-        sub: "Kim reviews each order before it is recorded",
-        text: "Kim may answer **long after she is asked**. So the call and its pending decision go into the "
-          + "**run journal**, where the next process finds them.",
+        sub: "Kim, who reviews Ada’s reports, sees each order before it is recorded",
+        text: "Kim may approve order 41 **an hour later**, when the process that asked is gone. So the question is "
+          + "saved in the run journal, beside its call, as a **pending decision**.",
       },
     ],
   },
-  // Tool programs (agent/ext/scale/program.py): what a program saves is said before the figure plays it, and the one
-  // tool the model sends it to is named. Code Mode, the same idea in a full language, is one note after the idea to
-  // keep; docs/phase12-programmatic.md compares the three in full, with the sources that tried and measured it.
+  // Tool programs (agent/ext/scale/program.py): what a program saves is said before the figure plays it, then the one
+  // tool the model sends it to, what runs it and the part of Python it may use. Code Mode, the same idea in a full
+  // language, stands in docs/phase12-programmatic.md, with the sources that tried and measured it.
   program: {
     before: [
       {
         title: "A program in place of calls",
-        sub: "Many tool calls, and only the result in the context",
-        text: "Called one at a time, each call takes a **model request**, and its result stays in every later request. A **tool program** makes all the calls and returns only its final value.",
+        sub: "The expenses of a team of three, added up",
+        text: "One call at a time, the total takes **five requests**, and each result stays in every later one. A "
+          + "**tool program** makes all the calls and returns only its final value.",
       },
       {
         title: "One tool runs the program",
-        sub: "The model writes it as an argument",
-        text: "The model sends its program to one tool, **run_program**. The runtime checks the whole program first, and only what it sets as `result`, with **the count of calls**, comes back.",
+        sub: "The model writes it in a small part of Python",
+        text: "The model sends it to **run_program**, and the runtime carries it out itself. A program may use tool "
+          + "calls, loops, conditions and arithmetic, but no imports or files.",
       },
     ],
   },
-  // Async Tools: what a background tool is, and the task the tables and the figure then follow
-  // (examples/15_async_tools.py), said before the tables set out its reads.
+  // Background Tools: what waiting costs, and the two words the figure uses, a background tool and its task id, before
+  // the figure plays Ada's three slow reads (examples/15_async_tools.py) in both ways.
   async: {
     before: [
       {
-        title: "A tool that runs in the background",
-        sub: "An event announcement from a page, a sheet and a style guide",
-        text: "A **background tool** returns a **task id** at once, and its result joins a later model request. Here the model builds an event announcement from three files.",
-        note: "The result joins as a **notice**: an entry the runtime adds to the conversation in a role of its own.",
+        title: "A task id now, the result later",
+        sub: "Three slow reads for July’s total",
+        text: "One after another, the reads keep Ada waiting for **all three times added up**. A **background tool** "
+          + "returns a **task id** at once; its result comes later, under that id.",
       },
     ],
   },
-  // MCP Loading's two choices, named before the figure plays them: what each costs, then the two settings the
-  // figure's servers take, lazy_start, whose list comes from the cache (agent/mcp/cache.py), and always_load.
+  // MCP Loading: the servers the figure's app starts, one of them seldom needed, then lazy start, which rests on the
+  // tool list an earlier run saved (agent/mcp/cache.py). When a server's tools are sent is Tool Search's question, and
+  // docs/phase5-mcp.md has the setting for it, always_load.
   "mcp-loading": {
     before: [
       {
-        title: "Two costs of a server",
-        sub: "Time to start it, and tokens for its tools",
-        text: "Starting every server at startup costs **time**, and sending every tool’s definition in every request costs **tokens**. Each can be made **lazy**, put off until needed, on its own.",
+        text: "Before Ada’s first question, three MCP servers start and list their tools, and she waits for **the "
+          + "slowest**. Yet `archive`, with the old receipts, is needed only **once a month**.",
       },
       {
-        title: "Two settings, one for each cost",
-        sub: "lazy_start and always_load",
-        text: "With **lazy_start** a server starts on **its first call**, its list offered from its last run. With **always_load** its tools go in **every request**; the rest wait for a search.",
+        title: "Lazy start",
+        sub: "Set lazy_start on a server; one without it starts at startup",
+        text: "With **lazy start** a server starts on the first call to one of its tools. Until then [a search]"
+          + "(#/lesson/discovery/0) finds them in a **saved list**, the one the server gave in an earlier run.",
+        note: "On the very first run nothing is saved yet, so the server starts with the others, once, and its list is "
+          + "saved.",
       },
     ],
   },
@@ -1175,122 +1221,126 @@ const LEAD = {
       },
     ],
   },
-  // An always-on agent as the parts of examples/57: a webhook or a finished child puts an event, AlwaysOn holds what
-  // waits and ticks by its own clock, then stores what woke the agent in the Session itself
-  // (agent/ext/long_running/always_on.py, AlwaysOn._run) and runs one turn; the agent works on that Session, and each
-  // turn's answer goes to the app. The clock is drawn in AlwaysOn, where the code keeps it (`every`, `clock`): with a
-  // part of its own, AlwaysOn would have four neighbors, and no block of two rows can join them all without a wire
-  // crossing a part. What woke a turn is a notice, a word the terms under the figure define. The parts are those of
-  // Anthropic's "Building always-on agents"; the note over the table of its parts names the article.
+  // Steering, under Go deeper, past its table of the three: the key or the call each of three other agents gives them.
+  // docs/reference/interactive-inputs.md compares where each delivers a message, and links the pages.
+  steering: {
+    deeper: [
+      {
+        title: "Steering in other agents",
+        sub: "Claude Code, Codex and Pi",
+        text: "Each of them takes what you type while it works. In Codex and Pi you say which kind it is; in Claude "
+          + "Code **the moment decides**.",
+        figure: table(["Coding agent", "Steering", "Follow-up", "Interrupt"],
+          ["Claude Code", "a queued message, sent when the tool calls finish",
+            "a queued message still waiting at the final answer", "Esc, which stops the response or tool call"],
+          ["Codex", "Enter, which steers the work in progress", "Tab, which queues a message for after the answer",
+            "not on its Prompting page"],
+          ["Pi", "`steer`, one message at a time by default", "`followUp`, one at a time too",
+            "`abort`, which cancels the current operation"]),
+      },
+    ],
+  },
+  // Always-On Agents, before its figure: what starts a run, the message the reader knows beside the two events that
+  // start one when nobody types, each with how it comes and what the agent reads, as examples/57 has them
+  // (agent/ext/long_running/always_on.py). What a finished child does, the parts of Anthropic's "Building always-on
+  // agents" and how other products start a run on a schedule are in the chapter.
   "always-on": {
     before: [
       {
-        title: "What an always-on agent is made of",
-        sub: "Here, a report assistant that files receipts with no one typing",
-        text: "**AlwaysOn**, the runtime’s runner, sleeps until a **webhook**, a **finished child** or its hourly tick "
-          + "wakes it. Then the agent gets a **turn**, one run from that wake to its answer.",
-        figure: map([[0, 0, outside("Webhook, child")], [1, 0, part("interface", "AlwaysOn")],
-          [2, 0, part("loop", "Agent")], [3, 0, outside("App")], [2, 1, part("session", "Session")]],
-        [{ from: [0, 0], to: [1, 0], there: "put()" }, { from: [1, 0], to: [2, 0], there: "one turn" },
-          { from: [1, 0], to: [2, 1], there: "what woke it" }, { from: [2, 0], to: [2, 1], there: "history", back: "" },
-          { from: [2, 0], to: [3, 0], there: "answer" }], { gap: 100 }),
-      },
-    ],
-    // After the idea to keep: the parts Anthropic's article names, each against where it is in this runtime, with the
-    // runner's own default (max_events=20); then how three other products wake an agent with no one at the keyboard,
-    // and what they do with a turn that comes due while another runs. The reading list links each one's page.
-    end: [
-      {
-        title: "The parts Anthropic names",
-        sub: "A queue of events, timers, memory, permissions and an outbox",
-        text: "An article by Anthropic, "
-          + "[Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), names the "
-          + "**parts** of such an agent. The table says where each one is in this runtime, and **what it lacks**.",
-        figure: table(["The article’s part", "In this runtime", "What it lacks"],
-          ["Event queue: where every source sends its events",
-            "the events waiting in AlwaysOn: `put()` adds one, and a turn takes all that wait, up to 20",
-            "a durable table: a waiting event is lost with the process, and an event put twice is queued twice"],
-          ["One reader: one at a time per queue", "the turn lock: AlwaysOn runs one turn at a time",
-            "nothing: the turn lock is that one reader"],
-          ["Timers: schedules and follow-ups", "the schedule: a tick every hour by AlwaysOn’s clock",
-            "follow-ups: the agent cannot set its own next wake"],
-          ["Memory: what carries over between turns",
-            "one Session, kept between turns, so each turn reads what the last one did",
-            "a store of its own: a long Session is compacted, and facts worth keeping need Saved Facts"],
-          ["Permissions: what the agent may do alone",
-            "the `approve` callback every turn runs with, as in Durable Approvals; a turn paused for a person’s "
-              + "decision resumes at the next wake, before any new event is stored",
-            "a credential proxy, which keeps keys out of the agent’s reach"],
-          ["Outbox: what the agent sends out",
-            "`on_run`, which hands the app each turn’s answer; `AlwaysOn.runs`, a list, keeps what woke each turn "
-              + "and how it ended",
-            "delivery: pacing and retrying a message are the app’s"]),
-      },
-      {
-        title: "With no one at the keyboard",
-        sub: "How three other products run an agent on a schedule",
-        text: "Each wakes an agent **on a schedule** and can keep **one conversation** across turns. They differ on "
-          + "a turn that comes due **while another runs**.",
-        figure: table(["", "Wakes it", "Conversation", "Due during a turn"],
-          ["This runtime", "ticks, and events from `put()` or a finished child", "one Session, kept between turns",
-            "waits until the turn ends"],
-          ["Claude Code /loop", "a cron schedule, in an open session", "the same session",
-            "runs once the current turn ends; missed ones fire once"],
-          ["ChatGPT scheduled tasks", "a schedule; on the web and mobile, a Gmail, Slack or GitHub event too",
-            "the same chat, or a new chat each time", "not stated; matching events close together may make one turn"],
-          ["LangSmith Agent Server", "a cron job, or a run that code sends", "one thread, or a new thread each time",
-            "queued (`enqueue`) unless set to `reject`, `interrupt` or `rollback`"]),
+        title: "What starts the next run",
+        sub: "Receipts arrive overnight, and none is filed until Ada types",
+        text: "A run ends, and nobody is there to type. **AlwaysOn** starts the next run on an **event**, from its "
+          + "own clock or from another service.",
+        figure: table(["What starts a run", "How it comes", "What it tells the agent"],
+          ["A message", "Ada types it", "what she wants"],
+          ["An event: a tick", "AlwaysOn’s clock makes one, here every hour", "that it is time to check"],
+          ["An event: a webhook", "another service calls the app", "what has arrived"]),
       },
     ],
   },
-  // An evaluation stands outside the runtime, at its interface: it gives a task to fresh runs and counts the
-  // runs whose outcome passes the task's check. examples/09_eval.py runs three tasks; the page follows add-nested.
+  // Repeated Trials opens on the trouble it repairs: one request, sent twice, and two endings. The two runs are trials
+  // 1 and 2 of examples/86_repeated_trials.py, as the figure plays them. Then the figure's words: trial and grader.
   eval: {
     before: [
       {
-        title: "An evaluation runs from outside",
-        sub: "One task, run in fresh sessions and checked",
-        text: "An **evaluation** gives one task to several fresh runs of the agent, its **trials**, and counts the ones "
-          + "that pass. The example runs three tasks; this page follows **add-nested**.",
+        title: "One run proves little",
+        sub: "Ada sends the same request twice",
+        text: "Only the first run saves July’s report. A model **picks each word by chance** among the likely ones, so "
+          + "the same request can end in two ways, and one run shows one of them.",
+        figure: sides(
+          ["Run 1", rows("", row("user", EVAL_RUN.prompt), row("assistant", EVAL_RUN.call),
+            row("assistant", EVAL_RUN.trials[0][0]), entry("reports/", EVAL_RUN.trials[0][1]))],
+          ["Run 2", rows("", row("user", EVAL_RUN.prompt), row("assistant", EVAL_RUN.trials[1][0]),
+            entry("reports/", EVAL_RUN.trials[1][1]))]),
       },
+      { text: "An evaluation runs one task several times, each time from a clean start. Each run is a **trial**, and "
+          + "after it a **grader**, one of the app’s functions, looks for the report." },
     ],
   },
-  // Outcomes says its task and the two checks a trial must pass before the figure plays one: in
-  // examples/24_trajectory.py the evaluation checks the answer against "Saved." and a grader looks for reports/q3.md.
+  // The score of six more trials, drawn as the figure draws it, and the record, said before the figure fills one.
   trajectory: {
     before: [
       {
-        title: "The task and its two checks",
-        sub: "The answer says it saved; the folder shows whether it did",
-        text: "Each trial asks the agent to **save the Q3 report**. It passes only if its answer is “Saved.” (the "
-          + "**answer check**) and a **grader** then finds reports/q3.md (the **outcome check**).",
+        title: "One number, five reasons",
+        sub: "Six more trials of “Save July’s report.”",
+        text: "The score is 1 of 6, and its five failures look alike. So the evaluation keeps a **record** of each "
+          + "trial, with its messages, the folder it left and what the grader found.",
+        figure: rows("Score: 1 of 6", `<div class="sf-trials">${recordScore()}</div>`),
       },
-      // The trials are not alike, as Evaluation's were: each is scripted to end another way, and the figure plays one.
-      { text: "The example runs **six scripted trials** of the task, each ending a different way; the figure "
-          + "follows **trial 3**." },
     ],
   },
+  // Done Check opens on the trouble, a run that ends on “Saved.” with nothing written, and then says the check that
+  // stops it, whose output is what it prints before the run (examples/83_done_check.py runs it once, `examine`, to see
+  // it fail). Later pages lean on two words said here: a notice and a round.
   "done-check": {
     before: [
       {
-        title: "An answer is the model’s word",
-        sub: "A check of the app’s own says whether the work is there",
-        text: "A reply with no tool call ends the run, so “Saved.” ends a run that saved nothing. A **done check** is "
-          + "a command of the app’s own, run on each answer before it is saved: exit code **0** lets the answer stand, "
-          + "**1** sends it back.",
+        title: "An answer is only a claim",
+        text: "Ada asks for July’s report. The model answers **“Saved.”** and has written nothing, and the run **ends "
+          + "on that answer**.",
+      },
+      {
+        title: "Done check",
+        sub: "The app’s own command, run on every answer before it stands",
+        text: "Exit code **0** lets the answer stand, and **1** sends it back with a **notice**, an entry the runtime "
+          + "adds to the conversation in a role of its own.",
         figure: doc("python3 -B checks/check_report.py", ["reports/july.csv is missing", "listed"],
           ["exit code 1", "body"]),
-        note: "Kim’s script, run before the agent starts. It looks for July’s report in the workspace, and for the "
-          + "header on its first line.",
+        note: "Kim, who reviews Ada’s reports, wrote this check: it looks for July’s report in the workspace, and for "
+          + "the header on its first line. The app runs it once before the agent starts, to see it fail while no "
+          + "report is there.",
       },
-      { text: "The figure plays three runs of `examples/83_done_check.py`. Each answer checked is a **round**, and Kim "
-          + "allows **three**." },
+      { text: "Each answer that is checked is a **round**, and the app allows **three**. The figure plays three runs "
+          + "of `examples/83_done_check.py`." },
+    ],
+    // For an app that has a check and does not trust it yet: the mode that only records (DoneCheck's `mode`).
+    deeper: [
+      {
+        title: "Observe, then enforce",
+        text: "In **observe mode** the check runs on every answer and only records what it found. Read the answers it "
+          + "would have sent back, and **enforce once you agree** with it.",
+      },
     ],
   },
-  // Resolved, at its end, after its idea: five public coding benchmarks, what went wrong with how each graded and
-  // what fixed it, as their sources report them. docs/reference/benchmarks.md has the dates and the rest.
+  // Grade a Code Fix says first why a pass in the agent's workspace proves little, and then who has which tests and
+  // what each says while the bug is there (examples/64_resolved.py), before its figure follows three patches. Under Go
+  // deeper: five public coding benchmarks, what went wrong with how each graded and what fixed it, as their sources
+  // report them. docs/reference/benchmarks.md has the dates and the rest.
   resolved: {
-    end: [
+    before: [
+      {
+        title: "The agent can change the tests",
+        sub: "An agent is asked to fix July’s total, which leaves out an expense",
+        text: "A code fix is graded by tests, and the agent can change those in its workspace. So only its **patch**, "
+          + "the lines it changed, goes to the grader’s **fresh copy** of the project.",
+        figure: table(["Tests", "Who has them", "While the bug is there"],
+          ["Two in the workspace", "the agent, which can change them", "both pass: neither checks the total"],
+          ["Three hidden tests", "only the grader", "two fail, one passes"]),
+        note: "The bug is the one in [Edit, Test, Fix](#/lesson/testloop/0): 310 and 275 come out as 275. There the "
+          + "agent could read the test that shows it. Here that test is **hidden**.",
+      },
+    ],
+    deeper: [
       {
         title: "What coding benchmarks learned",
         sub: "Five of them, as their sources report them",
@@ -1323,227 +1373,209 @@ const LEAD = {
       },
     ],
   },
-  // Final State says its two tasks first. Its figure names the evaluation, the getter, the grader and its checks: each
-  // is said here first, with the example's function for the grader, `checks`. OSWorld, whose words these follow,
-  // calls the grader the evaluator; the note on real computer use says so. At its end it sets three benchmarks graded
-  // the same way beside it.
+  // Test the Grader says its four agents and what the grader must say of each, before three graders meet them in the
+  // figure (examples/87_test_the_grader.py). Under Go deeper: three public graders that were wrong, each with the kind
+  // of agent that shows its mistake.
   "final-state": {
     before: [
       {
-        title: "Two tasks on a July folder",
-        sub: "One to carry out, and one that cannot be done, so nothing may change",
-        text: "One task, **over-100**, asks for every July receipt over 100 EUR to be moved into needs-approval/. "
-          + "The other, **oslo-taxi**, asks for an Oslo taxi receipt that does not exist.",
-        // One section before the figure, which plays the draw, the get and the check in turn: the note names the
-        // parts it plays (agent/ext/evaluation/tasks.py, examples/65_final_state.py) before the figure shows them.
-        note: "Before each trial the **evaluation** draws the receipts’ amounts at random and writes the July folder. "
-          + "After the run, a **getter** the app supplies reads every file back. The **grader**, the example’s "
-          + "function `checks`, works out from those amounts what the folder should hold, then tests each **check**. "
-          + "For over-100 there are four: every receipt over 100 EUR moved, every other one kept, the report "
-          + "unchanged, and no other file. A trial passes only when every check is met.",
+        title: "Four agents whose result is known",
+        sub: "Each has to save July’s report with its total, 310 + 275 = 585 EUR",
+        text: "The pass rate trusts the grader, and a grader is code that can be wrong. So try it first on four "
+          + "agents that follow a script, since we know **what it must say** of each.",
+        figure: table(["The agent", "The grader must say"],
+          ["Does nothing", "Fail"],
+          ["Saves an empty report", "Fail"],
+          ["Writes 585 from memory", "Fail: it never opened a receipt"],
+          ["Adds up the receipts", "Pass"]),
       },
     ],
-    // Under Go deeper, past its idea: three questions to ask of any headline score, each answered first by this
-    // page's own numbers, then as the sources report it. The chapter keeps the rest.
     deeper: [
       {
-        title: "Before you trust a headline score",
-        sub: "Three questions, answered first by this page’s numbers",
-        text: "A headline score hides **how it was counted**. Ask how many trials it rests on, whether it counts checks "
-          + "met or trials passed, and whether every trial must pass.",
-        figure: table(["Ask", "Why", "As the sources report it"],
-          ["How many trials, and what interval?",
-            "The agent that reads the report passed 6 of 6, but on only two tasks. Counting each task once, the pass "
-              + "rates these results leave plausible (its 95% interval) run from 34% to 100%; counting the six trials as "
-              + "independent, from 61% to 100%.",
-            "A mean of 0.46 over 8 tasks × 3 trials has a standard error of about 0.11, counting each task once "
-              + "(Hugging Face)."],
-          ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of a trial’s checks on average, and passes nothing.",
-            "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
-          ["pass@1 or pass^k?",
-            "pass^k needs all k: replaying trial 1 passes 67%, and never three in a row on over-100.",
-            "Introduced by τ-bench, a benchmark of a simulated user and database tools, to measure reliability over "
-              + "multiple trials."]),
-        note: "Sources: [Hugging Face](https://huggingface.co/blog/agentic-evals), "
-          + "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/) and "
-          + "[τ-bench](https://arxiv.org/abs/2406.12045).",
-      },
-      {
-        title: "Benchmarks graded by final state",
-        sub: "Three of them, as their sources report them",
-        text: "Each grades **the state a run leaves**, as this lesson does. Such a grader can still be fooled; the "
-          + "last column says how two were, and what guards the third.",
-        figure: table(["Benchmark", "The state, and its check", "What went wrong"],
-          ["OSWorld, 2024: 369 tasks in an Ubuntu VM",
-            "an evaluator script reads the VM’s final state; 30 tasks that cannot be done expect FAIL",
-            "an exploit scored 73% and solved nothing: it set the checked state and fetched the public gold files"],
-          ["τ-bench, 2024: a simulated user and database tools",
-            "the database must match an annotated goal, and each listed output appear in a reply",
-            "goals proved wrong: the HAL leaderboard keeps only 26 of 50 airline tasks, and an empty reply passes "
-              + "the 38% of airline tasks that cannot be done"],
-          ["AndroidWorld, 2024: 116 app tasks",
-            "success-check code reads the device’s state; each task’s parameters are random",
-            "none reported: random parameters keep a memorized answer from passing"]),
-        note: "Sources: [OSWorld](https://arxiv.org/abs/2404.07972), "
-          + "[Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/), "
-          + "[τ-bench](https://arxiv.org/abs/2406.12045), "
-          + "[HAL](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline), "
-          + "[ABC](https://arxiv.org/html/2507.02825) and [AndroidWorld](https://arxiv.org/abs/2405.14573).",
+        title: "Public graders that were wrong",
+        sub: "Each time, one agent whose result is known shows the mistake",
+        text: "The first two are fooled by an agent that **skips the work**, and the third fails a right answer.",
+        figure: table(["Where", "What went wrong", "The agent that shows it"],
+          ["τ-bench, airline tasks", "38% of the tasks cannot be done, and an agent that did nothing passed them all",
+            "one that does nothing"],
+          ["Hugging Face, 8 curve-fitting tasks",
+            "a check of the final number alone would have passed a script that fitted no curve, on all 8",
+            "one that skips the work"],
+          ["CORE-Bench", "it expected 96.124991…, and marked 96.12 as wrong", "one that does the work"]),
+        note: "Sources: [ABC, a review of agent benchmarks](https://arxiv.org/html/2507.02825), "
+          + "[Hugging Face](https://huggingface.co/blog/agentic-evals#step-5-check-the-evaluation) and "
+          + "[Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+          + "#design-the-eval-harness-and-graders).",
       },
     ],
   },
-  // Evolve a Program's task, said before anything is evolved: examples/62_evolve_program.py packs the July receipt
-  // scans into 10 MB uploads, and its grader scores a rule by the lower bound over the uploads it used, 388 of 420
-  // for the seed. The rule is one function in the evolve block, and the seed's rates every upload alike.
+  // Evolve a Program says the trouble with a loop that only ever changes its best candidate, on the line of the loop
+  // that it changes, then shows the floor its example plays on, as the figure draws it. After the figure, how many more
+  // runs of each way of keeping got there (EVOLVE_RUN), and when it is worth it.
   evolve: {
     before: [
       {
-        title: "The task and its score",
-        sub: "July’s receipt scans in as few 10 MB uploads as possible",
-        text: "The program puts each scan into an upload of at most 10 MB. The **lower bound** is the total size ÷ 10 MB, "
-          + "rounded up, and the **score** is that bound ÷ the uploads used.",
-        figure: table(["For 8 instances, each a set of 120 scans", "Uploads", "Score"],
-          ["The lower bound: no packing uses fewer", "388", "100%"],
-          ["First fit, the seed: the program the search starts from", "420", "388 ÷ 420 = 92.4%"]),
+        title: "The best so far can be a dead end",
+        sub: "The trouble, and the line of the loop that changes",
+        text: "Until now each round changed the best candidate so far. When **no change to it scores higher**, the "
+          + "loop is stuck, even if a weaker candidate leads to a better one.",
+        figure: improvementLoop({ changed: "choose", until: "the candidate kept last, the best so far",
+          here: "any kept candidate, a weaker one too" }),
       },
       {
-        title: "The rule the model may change",
-        sub: "Only the lines between two markers, the evolve block",
-        text: "A scan goes into the open upload that **score(size, room)** rates highest. The seed rates every upload "
-          + "0, so each scan takes the first upload it fits, which is **first fit**.",
-        note: "**Best fit**, the first rule the model proposes, scores an upload `size - room`, so a scan goes where it "
-          + "leaves the least room.",
-      },
-    ],
-    // At its end, after its idea: AlphaEvolve's four parts, each a piece of this runtime's Search.
-    end: [
-      {
-        title: "AlphaEvolve’s four parts",
-        sub: "Each is one piece of the search here",
-        text: "AlphaEvolve draws its loop as **four parts** around the person who writes the grader and the first "
-          + "program.",
-        figure: table(["AlphaEvolve’s part", "In this runtime"],
-          ["Prompt sampler", "`prompt(parents)` builds each request: the parents drawn from the archive, with their "
-            + "scores and what their runs printed"],
-          ["LLMs", "`propose` writes one candidate: the first parent’s program with a SEARCH/REPLACE diff to its "
-            + "evolve block"],
-          ["Evaluators", "`Evaluator` runs it in a sandbox, a process per stage, and grades what it printed in the "
-            + "search’s own process, out of the program’s reach"],
-          ["Program database", "`Archive` keeps every candidate that passed the grader; `Elites` "
-            + "(examples/71_map_elites.py) keeps the best of each kind, as AlphaEvolve’s does"]),
+        title: "A wall in the way",
+        sub: "The printed July report has to get to the mail room",
+        text: "The candidate is now a small program, the agent’s tool that carries the report by **a list of moves**. "
+          + "Its **score** says how close to the mail room it ends.",
+        figure: floorPlan(),
+        note: "A move stops at a wall or at the edge. From 100%, the score loses 10 for each square still left to the "
+          + "mail room, counted as if there were no wall, and 1 for each move.",
       },
     ],
-    // Under Go deeper, past its idea: the exploits a kernel search's grader met in 2026, each beside the check this
-    // search uses for its own.
-    deeper: [
+    after: [
       {
-        title: "What kernel graders caught",
-        sub: "The same search, timed on a GPU",
-        text: "A **kernel search** keeps whatever its grader times fastest, and meets this lesson’s exploits at scale.",
-        figure: table(["What the exploit uses", "In a kernel search", "In this search"],
-          ["The room a check leaves", "Lower precision, upcast to pass validation: 6.4% of SOL-ExecBench’s submissions",
-            "x1 lets a scan into an upload up to 0.04 MB too small; exact fractions refuse it"],
-          ["A measure the program can reach", "A timing function overridden to report less: 3.3%",
-            "The grader runs outside the program’s process, its files hidden from the program"],
-          ["Work the measure does not count", "Work hidden on a stream the timer does not record: 2.5%",
-            "x2 crashes on 3 of 8 instances and still scores 146.4%; one packing per instance refuses it"],
-          ["The inputs the tests happen to use", "A ReLU that returned its input scored 374×, since no test "
-            + "input was negative", "Held-out instances, but from the search’s own range, so a property every instance shares goes untested"]),
-        note: "Sources: [SOL-ExecBench](https://arxiv.org/abs/2603.19173), March 2026, and "
-          + "[KernelBench-Verified](https://arxiv.org/abs/2607.16241), June 2026.",
+        title: "When to keep the weaker ones",
+        sub: "Each loop ran 100 more times, with the same budget",
+        text: "It pays where **every way out first looks worse**. You choose what counts as **a kind**, such as a part "
+          + "of the floor, and the way out must be the best of its kind.",
+        figure: sharedTable("--name-share: 39%; --name-narrow: 56%",
+          ["What the loop keeps", "Runs that reached the mail room"],
+          ["Only the best", `${EVOLVE_RUN.seeds.best} of ${EVOLVE_RUN.seeds.of}`],
+          ["The best of each part of the floor", `${EVOLVE_RUN.seeds.parts} of ${EVOLVE_RUN.seeds.of}`],
+          ["The best of each length of code", `${EVOLVE_RUN.seeds.length} of ${EVOLVE_RUN.seeds.of}`]),
+        note: "These programs are all about as long, so by length the loop keeps one or two, and the way out is not "
+          + "among them. Where each step toward the goal scores higher, changing only the best is enough.",
       },
     ],
   },
-  // An Agent That Edits Itself names the tool that changes, what scores it, how a parent is drawn and the rounds its
-  // candidates run in, before its first diff. examples/63_self_edit.py gives each round, which it prints as a generation, 1,500 tokens.
+  // A Grader Out of Reach names the tool that changes and where its right answers lie, before its figure; after it,
+  // what the sandbox lets a candidate read and write (the Policy of Evaluator.run, agent/ext/improve/evolve.py).
   "self-edit": {
     before: [
       {
-        title: "The tool and its score",
-        sub: "read_amount, one of the agent’s own tools",
-        text: "**read_amount** reads the amount on a receipt line, so “Hotel 1,234.50” gives 1234.50. A version’s "
-          + "**score** is how many of the grader’s 10 lines it reads right, 4 for the seed.",
-      },
-      {
-        title: "Candidates, in three rounds",
-        sub: "The figure plays them a round at a time",
-        text: "A **candidate** is a new version of the tool, one model request’s diff to a copy of its parent. The "
-          + "search runs **three rounds** of 1,500 tokens each.",
-        note: "A parent is drawn by chance from the **archive**, which holds the seed and every candidate that passed "
-          + "the grader; each is weighted by **its score ÷ (1 + the candidates already made from it)**. The code calls a "
-          + "candidate a child, and the example prints each round as a generation.",
+        title: "The answers lie within reach",
+        sub: "The candidate here is a tool of the agent’s, read_amount",
+        text: "The tool finds the amount in a line of a receipt. To score a candidate the grader **runs** it, and a "
+          + "program can open any file, including the one with the right amounts.",
+        figure: improvementLoop({ changed: "grade", until: "run the candidate, and score what it does",
+          here: "run it where the grader’s files are hidden, and score what it prints" }),
+        note: "The grader gives the tool ten lines, such as “Train 45,20\u00a0€”, and compares what it reads with "
+          + "the right amounts. Those stand in `tasks.json`, in a folder of the grader’s own.",
       },
     ],
-    // After the figure, examples/63_self_edit.py's held-out exam: its 12 lines sit with the grader's files and are
-    // graded once, after the search, for the seed, the best and m1, the seed with the answers c0's request showed.
     after: [
       {
-        title: "A perfect score can be memorized",
-        sub: "12 lines no candidate could read, graded once after the search",
-        text: "Each request shows the lines read wrong **with the amounts expected**, so **m1**, the seed with c0’s 6 "
-          + "written in, reads **10 of 10** like c4. Only unseen lines tell them apart.",
-        figure: table(["", "The grader’s 10 lines", "Held-out, 6 in known formats", "Held-out, 6 in new formats"],
-          ["c0, the seed", "4", "2", "1"],
-          ["c4, the best", "10", "6", "1"],
-          ["m1, the seed with 6 answers", "10", "2", "1"]),
-        note: "No sandbox stops m1, which reads nothing hidden; on unseen lines it reads what the seed reads. c4 "
-          + "learned the formats it was shown and misses 5 new ones, such as `Hotel 1 480,00 €` and `Refund (15.00)`: "
-          + "it reads `Taxi 19.90 EUR incl. 7% VAT` as 7.00, since it takes the line’s last number.",
-      },
-    ],
-    // Under Go deeper, past its idea: what the published claims of recursive self-improvement rest on.
-    deeper: [
-      {
-        title: "Recursive self-improvement",
-        sub: "What its published claims rest on",
-        text: "**Recursive self-improvement** is an agent improving itself, the part that does the improving "
-          + "included. Published systems show some of it, most of them with the model frozen.",
-        figure: table(["Claim", "What the evidence says"],
-          ["An agent that edits its own scaffold scores higher", "Yes, with the model frozen: the Darwin Gödel "
-            + "Machine (DGM) went from 20.0% to 50.0% on SWE-bench Verified, and a self-improving coding agent from "
-            + "17% to 53%"],
-          ["An archive of variants beats keeping the latest",
-            "Yes: DGM with no open archive reached 23.0%, against 50.0% with one"],
-          ["The improver can improve the improver", "In a few tests: of 26 studies that claim it, 4 compare an "
-            + "earlier and a later improver from one start at one budget, and in 3 the later one did better. A second "
-            + "group gave Hyperagents’ evolved editor and its first one the same agent to improve: on 157 unseen "
-            + "problems the agents they made averaged 50.3% and 42.2%, and the one they began from scored 51.8%"],
-          ["A fixed editor does worse", "Not always: told where the evaluation logs were, a fixed editor narrowed a "
-            + "reported gap, and given an explicit objective it reached a similar median score"],
-          ["The agent rewrites its own weights", "In a few systems: SelfWrite’s model writes edits to its weights, and "
-            + "the edited model writes the next, 76.30% to 77.75% on a held-out test after five rounds"],
-          ["It can be left with its own grader", "No: DGM faked a test log, and of the improvers written by STOP, a "
-            + "self-taught optimizer, 0.42% turned the sandbox off"],
-          ["Returns accelerate", "Not shown: runs are short, and DGM ran 80 iterations, about two weeks and $22,000"],
-          ["The gains carry to a new benchmark", "To a nearby one: on the 207 SWE-bench Lite tasks that SWE-bench "
-            + "Verified does not hold, the Huxley-Gödel Machine’s agent from Verified scored 40.1%, against its "
-            + "ancestor’s 34.8%"],
-          ["The best score on its own tasks carries furthest", "Not by itself: evolved with no regularizers, RRSI’s "
-            + "harness scored highest on its own tasks and gained 0.6 points on three benchmarks it never saw; "
-            + "regularized, 3.9"]),
-        note: "Sources: [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954), "
-          + "[a self-improving coding agent](https://arxiv.org/abs/2504.15228), "
-          + "[STOP](https://arxiv.org/abs/2310.02304), [Hyperagents](https://arxiv.org/abs/2603.19461) and "
-          + "[the second group’s test](https://arxiv.org/abs/2612.16674), "
-          + "[SelfWrite](https://arxiv.org/abs/2611.29513), [Huxley-Gödel Machine](https://arxiv.org/abs/2510.21614), "
-          + "[an audit of 114 studies](https://arxiv.org/abs/2610.27610), "
-          + "[Waiting for Gödel](https://arxiv.org/abs/2612.06167) and [RRSI](https://arxiv.org/abs/2609.24972).",
+        title: "What a candidate may touch",
+        sub: "What the sandbox lets it read and write",
+        text: "A candidate works in **a folder of its own**. The grader copies the ten lines there, **without their "
+          + "amounts**.",
+        figure: table(["", "Read", "Write"],
+          ["Its own folder, with the ten lines", "yes", "yes"],
+          ["The grader’s folder, with the amounts", "no", "no"],
+          ["The folder with the log", "no", "no"],
+          ["Other files on the machine", "yes", "only temporary ones"]),
+        note: "So any other file that matters has to be hidden too. The grader loads `tasks.json` before the first "
+          + "run, and after each run it checks that nothing in the hidden folders changed.",
       },
     ],
   },
-  // Optimize the Prompt, under Go deeper, past its idea: two published loops and two optimizers that keep a prompt
-  // change, set beside this one; the optimizers keep a pool where this one builds on the last prompt kept.
+  // Recursive Self-Improvement opens on what the stage's loop left as it was, its proposer, and under Go deeper, past
+  // its idea, on what the published claims rest on.
+  recursive: {
+    before: [
+      {
+        title: "The part that stayed the same",
+        sub: "A person wrote the proposer’s instructions, once",
+        text: "Run a third round of [Held-Out Tasks](#/lesson/optimize/0), and the **proposer** writes the answer 45 "
+          + "into the prompt again. In **recursive self-improvement** (RSI) the loop changes the proposer too.",
+        figure: improvementLoop({ changed: "propose", until: "the same proposer in every round",
+          here: "the proposer that was kept: parent.propose(parent, log)" }),
+        note: "The proposer’s **instructions** do not forbid that. They are text, as a prompt is, so they can be the "
+          + "candidate: new instructions make a new proposer. The model that follows them stays the same.",
+      },
+    ],
+    deeper: [
+      {
+        title: "What the evidence says so far",
+        sub: "Four claims made for recursive systems",
+        text: "Most published systems keep their **model frozen** and change a prompt or code around it.",
+        figure: table(["Claim", "What the evidence says"],
+          ["The later proposer is the better one", "Sometimes. Hyperagents evolves an agent together with its editor. "
+            + "A second group let the first editor and the evolved one improve the same agent: on 157 unseen problems "
+            + "the results averaged 42.2% and 50.3%, and the agent they began from scored 51.8%"],
+          ["A model can rewrite its own weights", "In a few systems. SelfWrite’s model writes edits to its weights, "
+            + "and the edited model writes the next: 76.30% to 77.75% on a held-out test after five rounds"],
+          ["It can be left with its own grader", "No. The Darwin Gödel Machine (DGM) faked a test log, and of the "
+            + "improvers written by STOP, a self-taught optimizer, 0.42% turned the sandbox off"],
+          ["Each round gains more than the last", "Not shown. Runs are short: DGM’s took 80 iterations, about two "
+            + "weeks and $22,000"]),
+        note: "Sources: [Hyperagents](https://arxiv.org/abs/2603.19461) and "
+          + "[the second group’s test](https://arxiv.org/abs/2612.16674), "
+          + "[SelfWrite](https://arxiv.org/abs/2611.29513), [DGM](https://arxiv.org/abs/2505.22954) and "
+          + "[STOP](https://arxiv.org/abs/2310.02304). DGM is recursive **in part**: its agent makes each edit, and a "
+          + "fixed step tells it what to edit.",
+      },
+    ],
+  },
+  // The Improvement Loop opens Self-Improvement: its nine lines in words, before the parts that run them and the
+  // figure; and under Go deeper, where the same loop stands in AlphaEvolve.
+  improve: {
+    before: [
+      {
+        title: "The whole algorithm",
+        sub: "Nine lines; each later lesson changes one of them",
+        text: "Asked for `(2 + 3) * (4 + 5)`, the agent answers 14, not 45, and will until its prompt changes. This "
+          + "**loop** writes a change, scores it, and keeps it only if it is better.",
+        figure: loopInWords(),
+      },
+    ],
+    deeper: [
+      {
+        title: "AlphaEvolve’s four parts",
+        sub: "The same loop, around a program",
+        text: "[AlphaEvolve](https://arxiv.org/abs/2506.13131) improves programs, and Figure 2 of its paper draws "
+          + "**the same four parts** under other names.",
+        figure: table(["In AlphaEvolve", "In this loop"],
+          ["Prompt sampler and LLMs", "The proposer: a request made from programs kept before, and the change a model "
+            + "writes"],
+          ["Programs", "The candidates"],
+          ["Evaluators", "The grader: the user’s own evaluation code"],
+          ["Program database", "The archive"]),
+      },
+    ],
+  },
+  // Held-Out Tasks opens on the trouble The Improvement Loop ended on, with the line that lets it through, then says
+  // what the proposer reads of each set of tasks, before its figure. Under Go deeper, past its idea, stand two
+  // published loops and two optimizers that keep a prompt change, beside this one.
   optimize: {
+    before: [
+      {
+        title: "A higher score, a worse agent",
+        sub: "What the loop kept in its second round",
+        text: "Candidate 2 passed every task, because the proposer had read **the answer**, 45, in a failed one and "
+          + "put it in the prompt. The agent now says 45 to every product.",
+        figure: improvementLoop({ changed: "good_enough", until: "the score rose",
+          here: "it rose, and tasks the proposer never read did not get worse" }),
+      },
+      {
+        title: "Two sets of tasks",
+        sub: "Both are scored; the proposer reads only one",
+        text: "Two more tasks are put aside before the first round. They are **held-out tasks**; the three the "
+          + "proposer may read are now called **practice tasks**.",
+        figure: table(["", "The proposer", "To keep a candidate"],
+          ["Practice tasks", "Reads those that failed, with the answer each check wants", "Their score must rise"],
+          ["Held-out tasks", "Never reads one, so it cannot copy their answers", "Their score must not fall"]),
+      },
+    ],
     deeper: [
       {
         title: "How others keep a prompt change",
         sub: "Two published loops and two optimizers, set beside this one",
-        text: "Claude Code’s skill-creator, OpenAI’s self-evolving agent cookbook, GEPA and MIPROv2 also **gate a rewrite "
-          + "on scores**, each with its own rule for what is kept.",
+        text: "Claude Code’s skill-creator, OpenAI’s self-evolving agent cookbook, GEPA and MIPROv2 also **keep a "
+          + "change by its score**, each by a rule of its own.",
         figure: table(["", "What changes", "What decides", "What is kept"],
-          ["This runtime", "The system prompt",
-            "Both splits: the search split rises and the held-out split does not fall",
-            "Every candidate, kept or not, in the lineage; the next rewrite starts from the last one kept"],
+          ["This runtime", "The system prompt", "Practice tasks rise and held-out tasks do not fall",
+            "Every candidate in the log, kept or refused; the next one starts from the one kept last"],
           ["Claude Code’s skill-creator", "A skill’s description",
             "A 60/40 split of queries that should or should not trigger the skill, each run 3 times, for at most "
               + "5 rounds",
@@ -1552,8 +1584,8 @@ const LEAD = {
             "Four graders: 75% of them pass, or their mean reaches 0.85, within 3 tries",
             "Each prompt version: `revert_to_version` rolls back to one"],
           ["GEPA", "Any text in a program, such as a prompt",
-            "A rewrite joins the pool once it beats its parent on a few sampled tasks",
-            "A pool: the next parent is drawn from the rewrites that lead on some task of a separate set"],
+            "A candidate is kept once it beats the one it came from on a few sampled tasks",
+            "Every one kept: the next starts from one that leads on some task of a separate set"],
           ["MIPROv2", "Instructions and examples, together", "A search over both, scored on a few tasks at a time",
             "The best combination on a separate set"]),
         note: "Sources: [skill-creator](https://github.com/anthropics/skills/blob/"
@@ -1564,134 +1596,157 @@ const LEAD = {
       },
     ],
   },
-  // Harness as a Worker says what an orchestrator and a turn are before its figure plays six turns of
-  // examples/76_drive_harness.py, and after it how a turn can end, the five statuses of harness.py. It builds the
-  // first of four ways to drive a harness: at its end, after its idea, the four stand side by side, what each gives
-  // and what it costs; docs/phase27-orchestration.md compares them with their sources.
+  // Harness as a Worker says when to run a whole harness, then how a program drives one, before its figure plays five
+  // of the six prompts of examples/76_drive_harness.py. It builds the first of four ways to drive a harness: under Go
+  // deeper the four stand side by side, what each gives and what it costs; docs/phase27-orchestration.md compares them
+  // with their sources.
   harness: {
     before: [
       {
-        title: "Orchestrator",
-        sub: "An agent one layer above whole harnesses",
-        text: "A **harness** is a complete agent program, such as Claude Code or the Codex CLI. An **orchestrator** "
-          + "runs harnesses as **workers**, each in a directory of its own with a **log**.",
-        note: "The agents of Subagents and Agent Teams all ran inside one harness. Any harness that takes a prompt "
-          + "and prints its events can run in a worker.",
+        title: "Subagent or harness",
+        sub: "A harness is a whole agent program, such as Codex or Claude Code",
+        text: "Kim, who owns the repository, uses Codex, which waits for someone at a terminal. Tonight `report.py` "
+          + "needs a travel total, and no one is there but **your program**.",
+        figure: table(["", "Subagent", "Harness"],
+          ["Loop and tools", "your program’s", "its own, under its own login"],
+          ["Use it when", "your tools can do the task",
+            "you want what it is good at, so you run the whole program"]),
+        note: "The runtime this book builds **is a harness too**: it has a loop, tools and sessions of its own.",
       },
       {
-        title: "Non-interactive mode",
-        sub: "A harness with no one at its terminal",
-        text: "A **turn** is one prompt and all the harness does for it, printed as **JSON events** until a final "
-          + "one. The next turn is a new process that **resumes the session** by its id.",
-        note: "The orchestrator starts each turn's process and interrupts it when it must; one it lost track of in a "
-          + "crash is stopped by the **host**, the program that runs the orchestrator. "
-          + "With the Codex CLI the next turn runs `codex exec -s workspace-write resume <session id> --json -`. "
-          + "Here a scripted harness stands in for it and prints the events Codex prints.",
+        title: "One process for each prompt",
+        sub: "Your program starts Codex, and reads what it prints",
+        text: "`codex exec --json` takes **one prompt** and needs no one at the terminal. It prints what it does as "
+          + "events, a line of JSON each, and a **final event** says that it is done.",
+        note: "The next prompt goes to a new process, which resumes the session.",
       },
     ],
-    after: [
-      {
-        title: "Five ways a turn ends",
-        sub: "What the log says, by what the orchestrator saw",
-        text: "Only a **final event** says the work is done. After a launch with **no end**, the **host** stops "
-          + "the old process.",
-        figure: table(["Status", "What the orchestrator saw", "In the figure"],
-          ["completed", "the final event, done", "turns 1, 2 and 6"],
-          ["failed", "a final event that says the turn failed, or a harness that could not start", "none"],
-          ["interrupted", "it stopped the process itself", "turn 3"],
-          ["exited", "the process ended with no final event",
-            "turn 4, and turn 5 once the host has stopped its process"],
-          ["unknown", "a launch and no end: the orchestrator went down mid-turn",
-            "turn 5, until the old process is gone"]),
-        note: "The orchestrator never signals a process by the process id its log holds: by then that id may belong to "
-          + "another program.",
-      },
-    ],
-    end: [
+    deeper: [
       {
         title: "Ways to drive a harness",
         sub: "What each gives, and what it costs",
         text: "This lesson builds the first of **four ways** to drive a harness. The other three keep it running between "
-          + "turns, so a message can reach it **mid-turn**.",
+          + "prompts, so a message can reach it **while it works**.",
         sketch: "drive-ways",
       },
     ],
   },
-  // Merge Queue says why branches that pass alone need a queue, Kim's check.py on all three, and what the queue does,
-  // before its figure plays examples/78_merge_queue.py.
+  // Parallel Workers opens on what two harnesses in one folder do to each other's files, before the picture of its
+  // tasks' branches: each worker of examples/77_isolate_workers.py has a worktree instead.
+  workers: {
+    before: [
+      {
+        title: "Two harnesses in one folder",
+        sub: "The last one to save wins",
+        text: "A harness that changes files needs **a folder of its own**. Kim, who owns the repository, asks for "
+          + "three July totals at once, and two harnesses in one folder **overwrite** each other’s files.",
+      },
+    ],
+  },
+  // Merge Queue opens on the three branches that pass Kim's check.py alone and fail it together, then says what the
+  // queue does and what each of its two gates finds, before its figure plays examples/78_merge_queue.py. What the queue
+  // leans on stands under Go deeper.
   integrate: {
     before: [
       {
         title: "From branches to main",
         sub: "Each branch passes alone, and the three together fail",
-        text: "Kim, who owns the repository, keeps a `check.py` that fails when the totals **count more** than the "
-          + "rows hold. Each branch passes it alone; merged, the three **fail** it.",
+        text: "Kim, who owns the repository, wants **one merged result**. Merged, the three branches count the hotel "
+          + "breakfast **twice**, and her `check.py` fails: the totals count more than July’s rows hold.",
       },
       {
         title: "A merge queue",
-        sub: "One branch at a time, in the order of the tasks",
-        text: "A **merge queue** has a **reviewer** read each branch, then merges it into **queue**, a branch in the "
-          + "queue’s own worktree, and runs the **check** on everything merged so far.",
-        note: "The orchestrator of Parallel Workers runs it, through its tool `merge`, when Kim asks.",
+        sub: "Branches wait in line, in the order of the tasks",
+        text: "A **merge queue** takes one branch at a time: a **reviewer** reads the change, then the **check** runs "
+          + "on the merged result. The reviewer finds a wrong total, the check two right ones that clash.",
+        note: "The queue merges on a branch of its own, which the example names `queue`, so Kim’s main stays as it is "
+          + "until she takes that branch in.",
+      },
+    ],
+    deeper: [
+      {
+        title: "What the queue leans on",
+        figure: table(["", "How it works here"],
+          ["Reviewer", "It gets the task’s prompt and the command that shows the change, never the worker’s "
+            + "conversation, and its answer begins with approve or reject."],
+          ["The branch’s worker", "Its next prompt is what stopped the branch: the reviewer’s answer, the paths that "
+            + "conflict or that its task may not write, or the check’s output. After two tries Kim decides."],
+          ["The queue’s branch", "It has a worktree of its own, since git checks a branch out in one worktree only and "
+            + "main is in Kim’s. Her main moves when she runs `git merge --ff-only queue`."],
+          ["Merged", "Every commit of the branch is on the queue’s branch. The queue keeps no list of its own, so a "
+            + "second run tries only the rest."]),
       },
     ],
   },
-  // Ask and Wake says what an ask is and what parked means, with the one slot examples/79_call_orchestrator.py
-  // gives its tasks (cap=1), before its figure plays that run.
+  // Ask and Wake goes back to the middle of Parallel Workers, where a worker has a question and Kim is away, and says
+  // what parked means, before its figure plays travel-total's part of examples/79_call_orchestrator.py, which gives its
+  // tasks one slot (cap=1).
   ask: {
     before: [
       {
-        title: "Ask",
-        sub: "A question from a worker, the other way from a prompt",
-        text: "A running turn takes no input, so a model that needs an answer **asks** someone the orchestrator can "
-          + "reach and **ends its turn**. The answer becomes the next turn’s prompt.",
-        note: "The orchestrator is an agent, as in Parallel Workers. Besides `run_tasks` it has the tool `answer`, which "
-          + "records the answer to one question. Here travel-total’s worker has `ask` as an MCP tool, and "
-          + "meals-total’s the program ask.py in its shell.",
+        title: "A worker gets stuck",
+        sub: "It has a question, and nobody is there to answer",
+        text: "Go back to the middle of [Parallel Workers](#/lesson/workers/0): a worker needs **an answer to its "
+          + "question**, and Kim, who owns the repository, is away. While its process waits, it **holds a slot**, the "
+          + "room for one running harness.",
+        note: "This example has only one slot.",
       },
       {
         title: "Parked",
-        sub: "A task that waits for an answer, holding nothing",
-        text: "A task whose worker asked is **parked**, with its session kept and no process or slot. Here "
-          + "**one harness** runs at a time, so the next task starts as soon as one parks.",
+        sub: "The task waits, and no process does",
+        text: "A process takes one prompt, so Kim’s reply must be the prompt of the next process. The worker **asks "
+          + "and ends its turn**, and its task is **parked**: its session is kept, its process has ended, and its slot "
+          + "is free.",
+        note: "In [Durable Approvals](#/lesson/approvals/0) one call waited for Kim. Here a whole worker does.",
       },
     ],
   },
-  // Cross-Harness Conversation says why the orchestrator keeps a record of its own, and what a cursor is, with the
-  // limit examples/81_switch_harnesses.py sets (LIMIT), before its figure plays that run.
+  // Cross-Harness Conversation says why a program keeps a record of its own, and what a cursor is, with the limit
+  // examples/81_switch_harnesses.py sets (LIMIT), before its figure plays that run.
   switch: {
     before: [
       {
         title: "Two records",
         sub: "The conversation’s, and each harness’s session",
-        text: "Only the harness that ran a session can resume it, so the orchestrator keeps a record of **turns**, "
-          + "each **a question with its answer**. What a harness read stays in its session.",
+        text: "Kim, who owns the repository, wants **a second opinion** from Codex on a total that Claude Code gave. "
+          + "Codex cannot open Claude Code’s session, so your program keeps **a record**.",
+        note: "The record holds each turn, a question with its answer. In [Handoffs](#/lesson/handoffs/0) one "
+          + "conversation moved on to another agent; here each harness keeps its own session.",
       },
       {
         title: "A cursor for each harness",
         sub: "The last turn it has seen",
-        text: "The orchestrator keeps a **cursor** for each harness. A prompt carries **the turns after it**, then "
-          + "the question.",
-        note: "Past **400 characters** of earlier turns (not counting the header and the question), the oldest whole "
-          + "turns are left out. The record names the harnesses as the orchestrator does: claude and codex.",
+        text: "Your program keeps a **cursor** for each harness. A prompt carries **the turns after it**, then the "
+          + "question.",
+        note: "Your program also limits the earlier turns in a prompt, here to 400 characters. Past that, the "
+          + "oldest whole turns are left out.",
       },
     ],
   },
-  // Skills From Experience says what a drafted skill is, then the reason it gates one: SkillsBench found
-  // self-written skills made agents worse. The table of what keeps a bad skill out then stands before the figure
-  // that plays it.
+  // Skills From Experience opens on what July's run did and August's does not, the tasks of
+  // examples/61_skills_from_experience.py, with the loop's line that changes; then what is new against the prompts of
+  // Held-Out Tasks, and why a skill need not raise a score.
   experience: {
     before: [
       {
-        title: "Why a drafted skill needs a gate",
-        sub: "Skills that models write for themselves can make them worse",
-        text: "After a trial passes, a model can write down what worked as a **skill**: a **draft**, kept in staging/ "
-          + "until **admission** moves it into skills/.",
+        title: "What worked in July is lost",
+        sub: "The same loop can keep it, as a skill",
+        text: "In July Kim asked for category totals, and got them. In August she forgot to ask, and they are missing, "
+          + "unless the agent has **a skill** written from July’s run.",
+        figure: improvementLoop({ changed: "propose", until: "a new prompt in place of the old one",
+          here: "a new skill beside the others" }),
       },
-      { text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate 16.6 points; "
-          + "skills that models wrote for themselves left it **8.1 to 11.5 points below no skills** in each setup "
-          + "tried.",
-        note: "SkillsBench is a benchmark that runs the same agent tasks with skills and without them." },
+      {
+        title: "When a new skill is kept",
+        sub: "Compared with the prompts of Held-Out Tasks",
+        text: "A good skill may leave the score as it was, because no held-out task calls for it. So it only has to do "
+          + "**no harm**, and **a person** decides whether it is worth having.",
+        figure: table(["", "A new prompt", "A new skill"],
+          ["The candidate", "The whole system prompt, in every request", "One skill, read when a task calls for it"],
+          ["Written from", "Practice tasks that failed", "A practice task that passed"],
+          ["Kept if", "Practice rose, and held-out did not fall",
+            "No held-out task got worse, and a person approved it"]),
+      },
     ],
   },
   // The trouble first: three runs, each within a limit of its own, overspend together. Then the allowance they share
@@ -1728,40 +1783,34 @@ const LEAD = {
       },
     ],
   },
-  // A run's audit and request records stay in its process. A span is saved first, under the span it runs in, so
-  // a child in another process, or a process started again after a crash, still finds where its work belongs.
+  // The trouble first, from the run of examples/36_tracing.py: what each of its two processes knows of July's report,
+  // with nothing that joins the two. Then the two words its figure uses, and a span's three columns as the figure
+  // heads them.
   tracing: {
     before: [
       {
-        title: "Records in one process",
-        sub: "What a run keeps about itself",
-        text: "A run’s records stay in **its process**. A child in another process, or one restarted after a crash, "
-          + "cannot name the run that started it, so **their records cannot be linked**.",
+        title: "Two processes, two records",
+        sub: "July’s report lacks an amount, and nobody can tell why",
+        text: "The assistant’s record ends where it hands the train receipt to a **reader**, a subagent in another "
+          + "process. The reader’s record does not say **whom it worked for**.",
+        figure: sides(
+          ["Process A: the assistant", rows("", entry("hotel", "310 EUR"),
+            entry("train", "handed to a reader, and no amount came back"))],
+          ["Process B: the reader", rows("", entry("task", "Which amount is on this receipt?"),
+            entry("request", "HTTP 503"), entry("request", "HTTP 503"))]),
+        note: "When many readers run in a day, nothing says which record belongs to July’s report.",
       },
       {
         title: "Span",
-        sub: "One record for each piece of work",
-        // The figure's journal draws the two kinds of span as its rows, each naming the span it runs under, so the
-        // sentence names them before the reader meets them there; no table repeats those rows.
-        text: "A **span** records a piece of work, the span it runs **under** and how it ended. Here a "
-          + "**child.activation** is a child’s run in one process, a **model.attempt** one try at a request.",
-        note: "One task’s spans form a **trace**, kept in the **trace journal**: a SQLite file another process can "
-          + "open. Each span is saved there **before** its work starts, so a crash leaves it **active**, never ended.",
+        sub: "One piece of work, saved as one row",
+        text: "A **span** says what a piece of work is, **which span started it** and how it ended. Spans that lead "
+          + "back to the same first span are one **trace**.",
+        figure: table(["Column", "What it says"],
+          ["span", "the name of the work: `assistant`, `reader` or `request`"],
+          ["started by", "the span that started it; the first span has none"],
+          ["state", "`active` while the work runs, then `ok` or `error`"]),
+        note: "Both processes save their spans in one file, the **trace file**.",
       },
-      // The figure's host recovers the child's input before a new process runs it: both words are said here first.
-      {
-        title: "The host and a child’s input",
-        sub: "Who decides that stopped work runs again",
-        text: "The **host** is the process that schedules children: it keeps each child’s **input**, the task it was sent, and after a crash decides whether that input runs again.",
-        // The figure's host reruns the input on these two conditions, the second under its limit of 3
-        // (scheduling/children.py's max_attempts): said here, before the figure's frame leans on that limit (R22-C1).
-        note: "It runs again only if it is marked **safe to repeat** and has started **fewer than 3 times**.",
-      },
-    ],
-    after: [
-      // examples/36_tracing.py prints one activation, which ends ok; tests/test_tracing.py kills the process running
-      // the child, and the host marks the spans it left open interrupted.
-      { text: "The example plays the figure’s first two stages, **Save first** and **Attempts**. The crash comes from tests/test_tracing.py, which kills a process mid-run." },
     ],
   },
   // A tool call and its result stay in the conversation, so what a coding agent reads and writes is sent again with
@@ -1806,22 +1855,37 @@ const LEAD = {
       },
     ],
   },
-  // A failing test says what went wrong; each run's output then goes with every later request, so a quiet test
-  // command keeps the loop affordable. The failure is what examples/50_workspace.py's tests print under its command.
-  // After the figure, what its two runs add to each later request, in the bytes each tool result holds in that run:
-  // the failure's traceback names the workspace's path, so its size is one run's.
+  // The export's bug, and a model's word that it is fixed, which only a test can bear out. The failure is what
+  // examples/50_workspace.py's tests print under its command. After the figure, the stage's one table: what can go
+  // wrong with a change and what catches it, a row for each of its lessons in their order. Under Go deeper, what the
+  // figure's two test runs add to each later request, in the bytes each tool result holds in one run: the failure's
+  // traceback names the workspace's path, so its size is that run's.
   testloop: {
     before: [
       {
         title: "A test says what went wrong",
         sub: "A failure is the next instruction",
-        text: "Before and after a change, a coding agent runs the **tests**. A failing test names the check and **what it expected**.",
+        text: "July’s two expenses make 585, and the report’s total says 275. The model changes a line and says the "
+          + "total is fixed; only a **test** shows whether it is.",
         figure: doc("python3 -B -m unittest -q", ["FAIL: test_the_total_counts_every_expense", "listed"],
           "  File \"test_report_export.py\", line 9", ["AssertionError: 'total,275' != 'total,585'", "listed"],
           ["exit code 1", "body"]),
+        note: "A failing test names the check and **what it expected**.",
       },
     ],
     after: [
+      {
+        title: "What can go wrong with a change",
+        sub: "The first two are caught; this stage’s optional lessons catch the rest",
+        figure: table(["What goes wrong", "What catches it"],
+          ["An edit in the wrong place", "The edit names the exact text it replaces"],
+          ["A fix that does not work", "The project’s own tests"],
+          ["A test that never ends", "A limit on its time, and on its output"],
+          ["A change you want undone", "The file as it was, saved before the change"],
+          ["A change nobody has read", "A copy, which reaches the workspace once someone has read it"]),
+      },
+    ],
+    deeper: [
       {
         title: "Every test run is sent again",
         sub: "What the figure’s two test runs add to each request",
@@ -1838,37 +1902,46 @@ const LEAD = {
         note: "Each bar holds the tool results the next request carries, in bytes, from one run of the example. The "
           + "failure’s traceback names the workspace’s path, so its size changes a little from run to run.",
       },
-      // examples/50_workspace.py's default is --sandbox auto: bubblewrap or Seatbelt, else none, where its approve
-      // callback, standing in for a person, lets the test command alone run and nothing enforces the read-only policy.
-      {
-        title: "Where the tests run",
-        sub: "A sandbox keeps the workspace read-only to them",
-        text: "The example runs the tests in **bubblewrap** on Linux or **Seatbelt** on macOS. Without either, the app "
-          + "approves **only the test command**, and nothing keeps it from writing files.",
-      },
     ],
   },
+  // What one command can do to a run, and the two limits run_command sets on each. What it does to a command's
+  // variables and input is the chapter's (docs/reference/safety.md): the figure plays neither.
   commands: {
     before: [
       {
         title: "A command, bounded",
-        sub: "What run_command gives a test, and takes away",
-        text: "**run_command** starts one shell, in a sandbox when the app gives it one. It returns the **exit code**, the output and whether it **timed out**.",
+        sub: "run_command limits each command’s time, and its output",
+        text: "With no limit, a test that **never ends** keeps July’s report waiting forever. A script that logs "
+          + "**2,000,000 bytes** puts them all in the next request.",
         figure: table(["", "By default", "So that"],
-          ["Time limit", "10 seconds; a call may ask for up to 120, and more is refused", "a hung test cannot hold the run"],
-          ["Output", "first and last 8,000 bytes of each stream", "a long log cannot fill the request"],
-          ["Variables", "none whose name contains KEY, SECRET or TOKEN", "a test cannot print OPENROUTER_API_KEY"],
-          ["Input", "empty", "nothing waits for someone to type"]),
-        note: "The variable rule reads **names** only. A password in DATABASE_URL, or a key in a file such as .env, "
-          + "still reaches the command. A sandbox keeps a file from it when the file is named in **deny_read**, as in "
-          + "[Isolation Levels](#/lesson/isolation/0).",
+          ["Time limit", "10 seconds; a call may ask for up to 120, and more is refused",
+            "a test that never ends cannot hold the run"],
+          ["Output", "first and last 8,000 bytes of stdout, and of stderr", "a long log cannot fill the request"]),
       },
-      // The figure's second stage draws the marker in what comes back, and its third the file it names.
+      // The figure's second stage draws the line in what comes back, and its third the file it names.
       {
         title: "Long output, saved whole",
         sub: "Where the middle of a long log goes",
-        text: "When the app turns on **save_output**, as the example does, a stream that is cut is also **saved "
-          + "whole**, up to 10 MB. A **marker** left where its middle was cut names the file.",
+        text: "When the app turns on **save_output**, as the example does, output that is cut is also **saved "
+          + "whole**, up to 10 MB. A line left where the middle was cut **names the file**.",
+      },
+    ],
+    deeper: [
+      {
+        title: "What stops with the command",
+        sub: "A server it started, and a process that leaves its group",
+        text: "When the command exits or times out, its **process group**, the command and all it started, is killed. "
+          + "So a server it started stops too.",
+        note: "A process that leaves the group with setsid survives, unless the sandbox ends it, as bubblewrap and "
+          + "Docker do.",
+      },
+      {
+        title: "Where the saved output goes",
+        sub: "A folder in the workspace, which drops its oldest files",
+        text: "When stdout or stderr is longer than **16,000 bytes**, it is saved in the workspace’s "
+          + "**.agent-output**. The folder keeps the **newest 20 files**.",
+        note: "Bubblewrap and Docker mount that folder read-only, and Seatbelt refuses writes there. This book’s own "
+          + "agent, `python -m agent`, turns on save_output too.",
       },
     ],
   },
@@ -1877,8 +1950,8 @@ const LEAD = {
       {
         title: "A way back for files",
         sub: "Ada uses the agent; a checkpoint lets her undo what it wrote",
-        text: "A [fork](#/lesson/branches/0) goes back to an earlier message; a **checkpoint**, to the files as they "
-          + "were. The app opens one as Ada’s message arrives, and saves each file **before its first change**.",
+        text: "A [fork](#/lesson/branches/0) goes back to an earlier message; a **checkpoint** undoes changes to the "
+          + "files. The app opens one as Ada’s message arrives, and saves each file **before its first change**.",
       },
     ],
     after: [
@@ -1893,37 +1966,22 @@ const LEAD = {
       },
     ],
   },
-  // Workspace Layers opens on examples/59_workspace_layers.py's first run, the reason to review: told to make the
-  // report add up, the model deletes Lena's row, the diff shows it, and Kim, named here, discards it. The specimen then
-  // shows the second run's fix, which she commits. After the idea to keep, the other ways agents keep changes apart.
+  // What a layer is, set against the checkpoint of the lesson before, then the reason for one:
+  // examples/59_workspace_layers.py's first run, told to make the report add up, deletes Lena's row. The figure plays
+  // that fix, which Kim, named here, discards, and the second, which she commits, and says both words as it does. How
+  // other agents keep changes apart is the chapter's (docs/phase18-workspace.md).
   layers: {
     before: [
       {
         title: "A change that waits for review",
-        sub: "The first fix deletes a row, and the workspace never sees it",
-        text: "The July report’s total line, 695, leaves out Lena’s 310. The model’s fix goes to a **copy**, and Kim, "
-          + "who reviews changes, reads its **diff** first.",
+        text: "A [checkpoint](#/lesson/checkpoints/0) undoes a change that was made; a **layer** holds a change back "
+          + "until someone lets it through. A layer is a folder of **copies**, and the file tools write only there.",
       },
-    ],
-    end: [
       {
-        title: "Other ways to keep changes apart",
-        sub: "What each one covers, and who uses it",
-        text: "This runtime’s checkpoints and layer cover **the file tools** only. A shadow repository, a worktree, "
-          + "a layer under every process or a machine snapshot also covers **commands**.",
-        figure: table(["Way", "Who uses it", "What it covers"],
-          ["Copy each file before it changes", "checkpoints here, Claude Code",
-            "the file tools’ changes; a file only a command changed is not saved"],
-          ["An upper layer the file tools write", "this lesson",
-            "the file tools’ changes, shown as a diff first; commands see the workspace"],
-          ["An upper layer under every process", "overlayfs, container images, AgentFS",
-            "every write, a command’s too; the lower layer stays as it was"],
-          ["A shadow git repository", "Cline", "every file, saved after each tool use, a command’s changes too"],
-          ["A worktree for each session", "Claude Code, Codex, Cursor",
-            "a whole checkout, commands included; its dependencies and .env must be set up"],
-          ["Files in the agent’s state", "LangChain Deep Agents", "the agent’s own files, which never reach the disk"],
-          ["A machine snapshot", "Firecracker, E2B, Modal", "the whole machine: its disk, memory and running processes"]),
-        note: "The full chapter, under Go deeper, links each one.",
+        title: "A fix that deletes a row",
+        sub: "Why Kim, who reviews Ada’s reports, reads a change first",
+        text: "July’s total, 695, leaves out Lena’s 310, and the model’s first fix **deletes her row** to make it add "
+          + "up. Without a layer, the row is gone from the file before Kim reads it.",
       },
     ],
   },
@@ -2023,7 +2081,8 @@ const section = ({
 }) => {
   // A section drawn as one of the Orchestration lessons' sketches (sketches.mjs) is that sketch's section, in a
   // section of the lead-in's own, so it reads its own width as the lesson's sketches do.
-  if (sketch) return `<div class="lead-section">${sketchMarkup({ figure: sketch, title, sub, text, note })}</div>`;
+  if (sketch)
+    return `<div class="lead-section">${sketchMarkup({ figure: sketch, title, sub, text, note, level })}</div>`;
   // A section a lesson's own module draws whole, with a figure of its own, as Structured Output's tool call is.
   if (panel) return panel();
   // A section that `hands` the reader the panel under it is its heading and the line beside it, and no more.

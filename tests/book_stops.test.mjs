@@ -190,21 +190,21 @@ test("what a frame brings is what it shows anew or marks anew, not what only dim
   assert.deepEqual(landed.marks, [60, 508]);
   // What it changes and still shows holds those too: all four.
   assert.deepEqual(landed.shown, ["summary", "u3", "eu3", "window"].map(boxOf(desk[1], drawn)));
-  // Self-edit on a phone: the ten task rows turn to candidate c6's face, and only the three it now passes, with what
-  // it said, take a mark.
-  const round = stepTo("self-edit", "phone", "Round 2 ends with `c6`");
-  const turned = Object.keys(round[1].things).filter((key) => /^t\d$/.test(key)
-    && round[0].things[key].is !== round[1].things[key].is);
-  assert.equal(turned.length, 10);
-  const tall = Object.fromEntries(Object.keys(round[1].things).map((key) => [key, 24]));
-  const brought = flowRows(...round, parts(flowMarkup("self-edit", { layout: "phone" })), tall, "settle").brings;
-  assert.deepEqual(brought, ["t6", "t7", "t8", "said"].map(boxOf(round[1], tall)));
+  // A Grader Out of Reach on a phone: five of the ten lines change, as candidate 2 reads four of them in another way
+  // and the fifth loses its mark. The three it now has right take a mark; its name, its change and its score are new.
+  const run = stepTo("self-edit", "phone", "Candidate 2 takes the last number on a line");
+  const turned = Object.keys(run[1].things).filter((key) => /^t\d$/.test(key)
+    && run[0].things[key].is !== run[1].things[key].is);
+  assert.deepEqual(turned, ["t3", "t4", "t6", "t7", "t8"]);
+  const tall = Object.fromEntries(Object.keys(run[1].things).map((key) => [key, 24]));
+  const brought = flowRows(...run, parts(flowMarkup("self-edit", { layout: "phone" })), tall, "settle").brings;
+  assert.deepEqual(brought, ["w2", "d2", "t6", "t7", "t8", "v2"].map(boxOf(run[1], tall)));
   // Harness as a Worker on a phone: the row the sentence names is brought as it loses its new mark.
-  const restart = stepTo("harness", "phone", "The old process may still be running");
-  assert.ok(restart[1].about.includes("unknown5") && restart[1].things.unknown5.is === "");
-  const each = Object.fromEntries(Object.keys(restart[1].things).map((key) => [key, 26]));
-  const named = flowRows(...restart, parts(flowMarkup("harness", { layout: "phone" })), each, "settle").brings;
-  assert.deepEqual(named, ["unknown5", "refusal"].map(boxOf(restart[1], each)));
+  const killed = stepTo("harness", "phone", "Your program is killed");
+  assert.ok(killed[1].about.includes("process") && killed[1].things.process.is === "");
+  const each = Object.fromEntries(Object.keys(killed[1].things).map((key) => [key, 26]));
+  const named = flowRows(...killed, parts(flowMarkup("harness", { layout: "phone" })), each, "settle").brings;
+  assert.deepEqual(named, ["process", "killed"].map(boxOf(killed[1], each)));
   // The page passes them on, each a box of its own, with the tiles the frame names.
   const flow = read("flow.mjs");
   assert.match(flow, /const brings = \[\.\.\.\(rows\?\.brings \?\? \[\]\)\.map\(onScreen\), \.\.\.tiles\];/);
@@ -302,15 +302,13 @@ test("at 1280x800 and at 390x844 the steps a review found cut end with their cha
 test("on a phone a step stops on what its sentence is about, with its change where both fit, and cuts no row", () => {
   // The header is 56 and the stage draws at 0.8899. Each of these steps stopped on the end of its change, with what
   // its sentence names out of view over it or cut by the header: the summary, the clock's mark, the first two levels,
-  // the score, the search tool, and one of the three tools found, which the step leaves as it was.
+  // the saved tool a search finds, and one of the three tools found, which the step leaves as it was.
   const caching = { tools: 63, system: 66, clock15: 102, summary: 174, u1: 66, c1: 84, t1: 102, a1: 66, u2: 48, c2: 84,
     t2: 102, a2: 66, u3: 48 };
   const isolation = { page: 66, kernelRow: 48, keyRow: 66, allowedRow: 48, absentLine: 22, process: 136,
     container: 136, gvisor: 136, microvm: 136 };
-  const trial = (n) => ({ [`t${n}`]: 120, [`a${n}`]: 26, [`f${n}`]: 26, [`o${n}`]: 26 });
-  const scores = { s1: 103, ...trial(1), ...trial(2), ...trial(3) };
-  const servers = { rowText: 40, rowCatalog: 40, rowArchive: 40, defFind: 133, defCount: 61, defShout: 61, defCall: 97,
-    cachedFind: 27, cachedList: 27, textRunning: 26, catalogRunning: 26, archiveWaiting: 26, noMessages: 32 };
+  const servers = { rowText: 32, rowCatalog: 32, rowArchive: 32, savedFind: 27, savedList: 27, textRunning: 26,
+    catalogRunning: 26, archiveWaiting: 26, cUser: 48, cFind: 66, cMatches: 102 };
   const found = ["calendar_cancel", "calendar_create", "calendar_search"];
   const named = ["run_command", ...found, "expenses_file", "expenses_list", "expenses_check", "travel_book",
     "travel_change", "travel_cancel", "run_command_offered", "asked"];
@@ -320,8 +318,7 @@ test("on a phone a step stops on what its sentence is about, with its change whe
     ["caching", "The summary comes after the system prompt", 186, caching, ["system", "summary"], ["u2", "c2"]],
     ["caching", "Every request after it reads only the tools", 186, caching, ["tools", "clock15"], ["u1", "c1", "t1"]],
     ["isolation", "A command can run at four levels", 156, isolation, ["process", "container"], ["gvisor"]],
-    ["eval", "`pass@1`, the chance that one trial passes", 186, scores, ["s1"], []],
-    ["mcp-loading", "The other 102 wait for a search", 156, servers, ["defFind", "defCall"], ["defCount", "defShout"]],
+    ["mcp-loading", "As in Tool Search, a search of the saved", 156, servers, ["savedFind"], ["savedList", "cUser"]],
     ["discovery", "Three tools share a word with the query", 225, tools, found, []],
   ]) {
     const [before, after] = stepTo(id, "phone", sentence), box = boxOf(after, tall);
@@ -354,9 +351,9 @@ test("on a phone a step stops on what its sentence is about, with its change whe
   // A lead names things its own frame shows, in either layout.
   const framesOf = (id, layout) => flowStages(id).flatMap(({ frames }, stage) =>
     Array.from({ length: frames }, (_, frame) => flowState(id, stage, frame, { layout })));
-  const leads = ["caching", "isolation", "eval", "mcp-loading", "discovery"]
+  const leads = ["caching", "isolation", "mcp-loading", "discovery"]
     .flatMap((id) => [...framesOf(id, "wide"), ...framesOf(id, "phone")]).filter(({ lead }) => lead.length);
-  assert.equal(leads.length, 2 * 6);
+  assert.equal(leads.length, 2 * 5);
   for (const { lead, things, caption } of leads) assert.ok(lead.every((key) => things[key]?.show), caption);
   // At 390x844 the room holds the summary's change, and stopped with the system prompt, which the step leaves as it
   // was, 9px under the header. It holds both now, and cuts no row.
@@ -384,15 +381,17 @@ test("however a step is reached, the page shows that step's own change, and not 
   const go = flow.slice(flow.indexOf("  function go(toStage, toFrame, mode"));
   assert.ok(go.indexOf("frame = toFrame;") < go.indexOf("followRows(prior() || before"));
   assert.match(flow, /const earlier = prior\(\);\n {4}if \(earlier\) followRows\(earlier, "jump"\);/);
-  // The held foot marks the number that change is of. Back into the fourth step of An Agent That Edits Itself it
-  // marked Tokens, which the fifth had changed, beside a sentence on the two the fourth changes.
+  // The held foot marks the number that change is of. Back into a step, it marked a number that the next step had
+  // changed, beside a sentence on the two this one changes, as Done Check's eighth step does and its ninth changes a
+  // third.
   assert.match(flow, /const since = prior\(\) \|\| painted;\n {6}tally\.innerHTML = tallyLine\(scene, state,/);
   const numbers = (from, to) => Object.keys(to.metrics).filter((key) => from.metrics[key][0] !== to.metrics[key][0]);
-  const edits = flowStages("self-edit").flatMap(({ frames: count }, stage) =>
-    Array.from({ length: count }, (_, frame) => flowState("self-edit", stage, frame, { layout: "phone" })));
-  const kept = edits.findIndex(({ caption }) => caption.includes("5 of 10, and the archive keeps it"));
-  assert.deepEqual(numbers(edits[kept - 1], edits[kept]).length, 2);
-  assert.ok(!numbers(edits[kept + 1], edits[kept]).some((key) => numbers(edits[kept - 1], edits[kept]).includes(key)));
+  const checks = flowStages("done-check").flatMap(({ frames: count }, stage) =>
+    Array.from({ length: count }, (_, frame) => flowState("done-check", stage, frame, { layout: "phone" })));
+  const again = checks.findIndex(({ caption }) => caption.startsWith("The model answers again, and the check runs"));
+  const own = numbers(checks[again - 1], checks[again]), later = numbers(checks[again + 1], checks[again]);
+  assert.deepEqual([own.length, later.length], [2, 1]);
+  assert.ok(!own.includes(later[0]));
   // The two stops differ: what the tenth step changes stands far over the ninth's event.
   const [before, after] = stepTo("stream", "phone", "`data: [DONE]` ends the stream");
   const frames = flowStages("stream").flatMap(({ frames: count }, stage) =>

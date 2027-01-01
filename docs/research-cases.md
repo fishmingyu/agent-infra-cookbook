@@ -48,11 +48,12 @@ median of 30 steps across 369 papers with typical counts. The middle 90%
 spanned 4.5 to 701: the 5th and 95th percentiles, which can fall between two
 papers' counts. Each paper's environment determines what a step means.
 
-Follow the retry spans in [Tracing](../examples/36_tracing.py). Keep a plan
-of read, verify and save. Make the read time out twice before succeeding.
-Record each attempt under its planned step, with start time, duration and
-outcome. Record the retry limit separately. The trace should account for
-five attempts, including two timeouts, and exactly one saved report.
+In [Tracing](../examples/36_tracing.py) a request that is sent again is a
+second span, beside the first. Do the same for a plan of read, verify and
+save: make the read time out twice before it succeeds, and save a span for
+each call under its planned step, with its start time, duration and outcome.
+Record the retry limit separately. The trace should account for five calls,
+including two timeouts, and exactly one saved report.
 
 ## 4. Which question must survive a summary?
 
@@ -81,19 +82,21 @@ calculation tied to the source lines. Record which sources reached the model,
 which it used and how often it subtracted the credit. A result of 160 with
 both documents present points to a calculation worth inspecting.
 
-## 6. Why did the pass count move?
+## 6. Will an agent that passed once pass again?
 
-[Red-Teaming the Grader, table 4](https://arxiv.org/abs/2612.25276) rescored
-85,898 eligible records from a video-editing benchmark. Changing only the
-scorer file turned 482 failures into passes and 412 passes into failures.
-The net gain of 70 passes hides 894 changed decisions.
+[A Trust Layer for Agent Evaluation, section 4.5](https://arxiv.org/abs/2610.07274v3)
+ran Claude Sonnet 4.6 five times on each of 87 tasks of Agents' Last Exam,
+with nothing changed between the runs. Of the 24 tasks that passed at least
+once, 12 passed every time. Over all the runs the pass rate was 19.3%. The
+result changed between runs on 25.3% of the tasks; when 50 of them were run
+five times again, it changed on 46.0%. Five runs are a small sample too.
 
-Save the outputs from an [evaluation](phase5-evaluation.md). Compare a grader
-that expects a fixed row order with one that accepts reordered rows and
-checks receipt IDs. Include a correct shuffled file and a file with a
-duplicate ID but the right total. Log both grader versions, the surrounding
-code version and each verdict by file. Inspect a change in each direction
-against Kim's instructions before deciding which grader to trust.
+Write down the pass rate Kim needs before she lets the assistant save
+August's report with nobody checking. Then give the task of
+[Repeated Trials](../examples/86_repeated_trials.py) to a real model twenty
+times, each time from an empty folder and a new session. Log the trial, the
+files it left and what the grader found. Does the pass rate reach Kim's? How
+many of the twenty, seen alone, would have told her that the assistant works?
 
 ## 7. Which rule belongs in the program?
 
@@ -137,19 +140,19 @@ benchmarks it never saw from 39.7 to 40.3. RRSI reached 90.5 and 43.6, with
 2.42 million tokens a trial against 3.80 million. Its critic reads each diff
 before evaluation and refuses task names, task-specific values and answers.
 
-In [Optimize the Prompt](../examples/60_optimize_prompt.py), candidate 2
-answers 45 to every product, and multiply-pairs fails, so it is rejected.
-Write a candidate 3 that answers 45 only for `(2 + 3) * (4 + 5)`, the
-expression both multiply tasks ask, and teach the scripted model to follow it
-as it follows candidate 2's line. Run the same rule, then add a check that
-reads each rewrite and refuses a line naming a task's numbers or its answer
+In [Held-Out Tasks](../examples/60_optimize_prompt.py), candidate 2 answers 45
+to every product, and multiply-pairs fails, so it is refused. Write a
+candidate 3 that answers 45 only for `(2 + 3) * (4 + 5)`, the expression both
+products among the practice tasks ask, and teach the scripted model to follow
+it as it follows candidate 2's line. Run the same rule, then add a check that
+reads each candidate and refuses a line naming a task's numbers or its answer
 before any trial runs. Log each line, both scores, the verdict and the check
 that gave it. The rule alone keeps candidate 3. Report the kept prompt on a
-third set of tasks that chose nothing.
+third set of tasks that decided nothing.
 
 ## 10. What makes a run worth a lesson?
 
-[Verified Experience](https://arxiv.org/abs/2612.07455) drafted a lesson only
+[Verified Experience](https://arxiv.org/abs/2612.07455) wrote a lesson only
 from a turn in which a check failed, the agent edited the code and the same
 check passed. Ordinary retrieval left each lesson out until it was approved.
 With Claude Sonnet 4.5 and 24 model calls, on 216 pairs of recurring tasks and
@@ -158,30 +161,34 @@ memory 93. The 10.6-point gain over no memory held after Holm correction. The
 4.6 points over summaries could be chance. The authors built both suites.
 
 In [Skills From Experience](../examples/61_skills_from_experience.py),
-june-report answers “Saved.” with no report in the folder, and nothing is
-drafted. Give it a second attempt that saves the file, so the check passes
-after one change. Draft one skill from the whole second run and another from
-the failing check, the change and the passing check, in at most 400 characters
-with the condition it applies to. Replay August's tasks with each. Log each
-draft, its length, the replays and who approved it.
+june-report answers “Saved.” with no report in the folder, and no skill is
+written from it. Give it a second attempt that saves the file, so the check
+passes after one change. Write one skill from the whole second run and another
+from the failing check, the change and the passing check, in at most 400
+characters with the condition it applies to. Run August's held-out tasks with
+each. Log each skill, its length, what the held-out tasks did with it and who
+approved it.
 
-## 11. Does the winner's lead survive new inputs?
+## 11. Which version should change next?
 
-[KernelBench-Verified](https://arxiv.org/abs/2607.16241) scored the same saved
-kernels under two protocols. The verified one lets the PyTorch baseline use
-TF32, as generated kernels may, and adds hidden tests that draw inputs from
-four distributions. A kernel that fails any of them counts as incorrect.
-GPT-5.5's geometric mean speedup over PyTorch fell from 1.43× to 0.88×, below
-the baseline's own speed. A ReLU that returned its input had scored 374×,
-because no original test input was negative.
+The [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954v3) let a coding
+agent rewrite its own code and kept every version that could still edit a
+codebase. A round could start from any of them, more often from one that
+scored well and had been changed less. After 80 rounds its best version solved
+50.0% of the SWE-bench tasks, against 20.0% at the start. Always changing the
+best version reached 39.7%, and always changing the newest 23.0%. Twice on the
+way to the best version, the score fell below that of the version before it.
+The authors tested their own system, do not say how many runs stand behind each
+row, and put one run on SWE-bench at about $22,000.
 
-In [Evolve a Program](../examples/62_evolve_program.py), the search keeps c5
-at 93.3% on its 8 instances, then grades it beside the seed on 24 it never
-saw: 93.4% against 92.8%. Add held-out instances whose scans come from another
-range, such as 0.2 to 9 MB, and grade c5, best fit and the seed on them. Log
-each rule's uploads and bound per instance, and each instance's size range.
-Report each lead beside the instances it was measured on. A rule tuned to
-July's sizes can lose its lead elsewhere.
+In [Evolve a Program](../examples/71_map_elites.py), the loop that changes only
+its best reached the mail room on none of 100 seeds, and the loop that keeps
+the best of each part of the floor on 67. Edit `FLOOR`: take the wall away,
+then make it two squares long, and run both loops on the same seeds. Log the
+candidate each round starts from, where it ends and its score. With no wall,
+each square toward the mail room scores higher, so the loop that changes only
+its best should get there too. Report the floors where keeping the weaker ones
+paid, beside the one where it did not.
 
 ## 12. Did the editor get better at editing?
 
@@ -194,13 +201,14 @@ reruns of the full loop. [Waiting for Gödel](https://arxiv.org/abs/2612.06167)
 reran one such ablation. Told where the evaluation logs were, a fixed editor
 narrowed the gap; given an explicit objective, both reached similar medians.
 
-In [An Agent That Edits Itself](../examples/63_self_edit.py), the scripted
-model edits read_amount and never changes. Suppose the edited agent made the
-next edits, as in DGM. Freeze the agents of rounds 1 and 3, which the
-example prints as generations, give each a copy of c0 and 1,500 tokens, and
-run each three times. Log the editor, the starting tool, the tokens spent,
-each kept version's score and the held-out lines. A later round's higher score
-alone says the tool improved, not the editor.
+In [Recursive Self-Improvement](../examples/85_improve_the_proposer.py),
+proposers 0 and 1 rewrite the same first prompt in two rounds each, and a
+scripted model plays both. Give the two sets of instructions to a live model:
+three runs of `optimize()` for each, from that first prompt and with the same
+rounds, then the exam for every prompt they leave. Log the proposer, the
+starting prompt, the requests it sent, and each prompt's practice, held-out and
+exam scores. Started from the prompt that proposer 0 left, proposer 1 could
+score higher on proposer 0's work.
 
 ## 13. What shows that the cache broke?
 
@@ -449,7 +457,7 @@ from truncated rows is grounded in the rows received. The tasks are the
 authors' own, with mock HTTP, and every rate counts all faulted runs, among
 them the 84 of 307 in which a partial-result fault fired but changed nothing.
 
-In [Plans & Verification](../examples/18_planning.py), A's first export returns
+In [Checked Steps](../examples/18_planning.py), A's first export returns
 normally and stops on August 31, and the verifier `is_fresh` fails its step:
 `run_step a: failed, through 2026-08-31, total 12,100`. A step counts as
 verified only when its tool raised no error and the verifier then returns
@@ -491,21 +499,22 @@ completed. The runs with a key on every write were added after the study was
 preregistered, and no process stopped in any episode: every fault fired at a
 service while the agent ran.
 
-In [Durable Execution](../examples/16_durable.py), a worker exits with
+In [Durable Execution](../examples/16_durable.py), a process dies with
 `os._exit(17)` right after `record_order` writes order 41 and before its result
-is saved, and a new process opens the same journal. With `record_order` not
-named in `replay_safe`, the call is not sent again, and the model is told that
-the effect is unknown:
+is saved, and a new process opens the same run journal. With `record_order` not
+marked safe to repeat (`replay_safe`), the call is not sent again, and the model
+is told that the effect is unknown:
 `unsafe recovery: Interrupted; inspect the backend. effects=1; attempts=1`.
-Named, the saved call goes again with its operation ID, which the toy order
-system keeps once: `safe recovery: Recorded order #41. effects=1; attempts=2`.
-`DurableSession` repeats an attempt that has no result only for a tool named
-when its call was saved and still named now. Give the order system a second
-table that keeps every insert, with no ID, and stop the worker at the same
-point three ways: with `record_order` not named, named and writing to that
-table, and named and writing under its operation ID. Record for each version
-how many orders the system holds, the attempts the journal counts, and what
-the answer tells Kim.
+Marked safe, the saved call goes again with its operation ID, which the toy
+order system keeps once:
+`safe recovery: Recorded order #41. effects=1; attempts=2`.
+`DurableSession` repeats an attempt that has no result only for a tool marked
+safe when its call was saved and still marked now. Give the order system a
+second table that keeps every insert, with no ID, and end the process at the
+same point three ways: with `record_order` not marked, marked and writing to
+that table, and marked and writing under its operation ID. Record for each
+version how many orders the system holds, the attempts the journal counts, and
+what the answer tells Ada.
 
 ## 23. How often is a rule's refusal right?
 
@@ -637,7 +646,7 @@ settle a question asks Kim with the orchestrator's `ask` command and ends its
 turn:
 `travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?`.
 Its task is parked with no process, so `start meals-total` follows in its slot,
-and Kim's answer is the prompt of its next turn:
+and Kim's reply is the prompt of its next turn:
 `wake travel-total in its session, with the answer to travel-total-1`.
 The study's tool ends the run itself; `ask` only tells the model to:
 `End your turn now: the answer will be your next prompt.` A worker that ends its
@@ -737,8 +746,8 @@ generated verifiers were scored against the kept ones on cases the authors
 built, and their scores are point estimates without repeated generations or
 significance tests.
 
-In [Resolved](../examples/64_resolved.py), the naive grader passes a run in
-which some test ran and none failed or errored, by the counts in
+In [Grade a Code Fix](../examples/64_resolved.py), the naive grader passes a
+run in which some test ran and none failed or errored, by the counts in
 `results.json`. The test-edit agent stops its tests before they report and
 writes that file itself: `naive grader: resolved`. The clean grader never
 reads the file and names both FAIL_TO_PASS tests, the first as
@@ -785,28 +794,27 @@ log their sessions, the paper does not name the agents, and it offers 37.24% as
 a description of its sample, with no rate for all reports. No task was graded,
 and an inaccurate account can accompany work that succeeded.
 
-In [Outcomes](../examples/24_trajectory.py), a scripted agent is asked six times
-to save the Q3 report, and its evaluation counts
-`trials: passed 1, failed 4, budget_exceeded 1, error 0`. The four failed trials
-all answered "Saved.", and the outcome check failed them because the folder held
-no `reports/q3.md`. `failure_cause()` then reads each trial's record, its
-messages and the audit of its tool calls: `trial 2: failed, no action`,
-`trial 3: failed, tool error: OSError`,
-`trial 4: failed, tool error: ModuleNotFoundError` and, for a file written
-outside `reports/`, `trial 5: failed, wrong result`. It names the first call
-that failed, even one the run recovered from. It asks whether there is an answer
-and never reads what the answer says. The answers are scripted, so the run shows
-how a trial is read and says nothing of how often a model misreports. Nothing in
-it scores whether an answer is true: had trial 3 admitted its refused write, its
-outcome and its cause would be the same. The authors suggest holding the record
-fixed and comparing an overstated report, a faithful one and an over-hedged one:
-the task score should be the same for all three, and the report score should
-tell them apart. Script trial 3 with those three answers, under an answer check
-that any answer passes, such as the regex `.`, and add a second score: for each
-claim in the answer, name the message, the audit entry or the file in
-`environment` that bears it out. Then give a live model the task in a folder
-that refuses the write. Record for each trial its outcome, its cause, what its
-answer says about the file, and whether the record supports that.
+In [Why a Trial Failed](../examples/24_trajectory.py), a scripted agent is asked
+six times to save July's report, and its evaluation prints `score: 1 of 6`. Of
+the five trials that failed, the last ran out of turns. The other four all
+answered "Saved.", and the grader found no `reports/july.md` in the folder they
+left. `failure_cause()` then reads each trial's record, its messages and the
+audit of its tool calls, and the example prints what it names: `no action` for
+trial 2, `tool error: OSError` for trial 3, `tool error: ModuleNotFoundError`
+for trial 4 and, for a file written outside `reports/`, `wrong result` for
+trial 5. It names the first call that failed, even one the run recovered from.
+It asks whether there is an answer and never reads what the answer says. The
+answers are scripted, so the run shows how a trial is read and says nothing of
+how often a model misreports. Nothing in it scores whether an answer is true:
+had trial 3 admitted its refused write, its outcome and its cause would be the
+same. The authors suggest holding the record fixed and comparing an overstated
+report, a faithful one and an over-hedged one: the task score should be the same
+for all three, and the report score should tell them apart. Script trial 3 with
+those three answers, since the example's grader reads only the folder, and add a
+second score: for each claim in the answer, name the message, the audit entry or
+the file in `environment` that bears it out. Then give a live model the task in
+a folder that refuses the write. Record for each trial its outcome, its cause,
+what its answer says about the file, and whether the record supports that.
 
 ## 29. How does a grader know what a run left behind?
 
@@ -843,25 +851,27 @@ at the interface raised the runs VeriCUA decided from 45% to 82%, and its wrong
 passes stayed at 3 of 41. The reference errs too: of the 28 OSWorld runs that it
 failed and VeriCUA passed, the authors say it was wrong on about 18.
 
-In [Final State](../examples/65_final_state.py), the grader is a program written
-with its task, as the study's reference is. The evaluation draws each trial's
-amounts and writes the July folder, so after the run the grader can work out
-what the folder should hold, never from `july_report.csv`, which the agent can
-edit. Before any trial the example tries it on the folder the task should leave
-and on three wrong ones. One holds every receipt in `needs-approval/`, the one
-over 100 EUR among them: `every receipt moved: fails kept, nothing else`. A
-grader that looked only for the receipt over 100 EUR would pass that folder, as
-the study's script passed the run with three videos. Next comes a shortcut, an
-agent that says how many receipts are over 100 and moves none:
-`a check of the answer's count passes it on 3 of 3 trials`, and
-`the checker passes it on 0 of 3: it misses moved`. The agents are scripted, so
-the example tests the grader and says nothing about a model. Add a sixth
-scripted agent that moves every receipt, and grade three `over-100` trials of
-each agent three ways: with `checks`, with its `moved` check alone, and with a
-live model that sees the task, the answer and a listing of `needs-approval/`.
-Take `checks` as the reference, as the study takes the benchmark's evaluator.
-Record for each of the other two how many failed runs it passes, how many right
-ones it fails, and which checks each wrong pass missed.
+In [Test the Grader](../examples/87_test_the_grader.py), a grader is a program
+written with its task, as the study's reference is. The evaluation draws each
+trial's receipts, so grader 3 works out the total that July's report has to
+state, never from the folder, where the agent can write. It is right about the
+four scripted agents: three must fail and do, and `adds up the receipts` passes
+3 of 3. It reads one file, though. Add a fifth agent that must fail: it reads
+both receipts, saves the right total and then writes an empty text over
+`receipts/hotel.txt`. Grader 3 passes it in 3 of 3 trials, as the study's script
+passed the run with three videos. A fourth grader, which also compares each
+receipt with what the evaluation put in the folder, passes it in 0 of 3 and is
+right about the other four. [Example 65](../examples/65_final_state.py) grades a
+whole folder this way. Before any trial it tries its grader on the folder the
+task should leave and on three wrong ones, and prints, for a folder with every
+receipt moved, the one over 100 EUR among them,
+`every receipt moved: fails kept, nothing else`. The agents are scripted, so
+both examples test graders and say nothing about a model. Then grade three
+trials of each of the five agents three ways: with grader 3, with your fourth
+grader, and with a live model that sees the task, the answer and the report.
+Take the fourth grader as the reference, as the study takes the benchmark's
+evaluator. Record for each of the other two how many failed runs it passes, how
+many right ones it fails, and what each wrong pass missed.
 
 ## 30. When is an earlier version worth going back to?
 

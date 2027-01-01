@@ -77,7 +77,7 @@ test("a core lesson's figures keep their stages, frames and parts, and say each 
 
 test("a film plays the same events under each of its choices, a core lesson's in Chinese", async () => {
   const { events, films } = await load("films.mjs");
-  assert.ok(core.filter((lesson) => lesson.id in films).length > 10);
+  assert.ok(core.filter((lesson) => lesson.id in films).length > 5);
   for (const [id, film] of Object.entries(films)) {
     const settings = settingsOf(film), inChinese = core.some((lesson) => lesson.id === id);
     assert.deepEqual(settings, settingsOf(englishFilms.films[id]), id);

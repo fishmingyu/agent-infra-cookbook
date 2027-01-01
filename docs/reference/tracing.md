@@ -133,14 +133,29 @@ Run the [always-offline example](../../examples/36_tracing.py):
 uv run python -m examples.36_tracing
 ```
 
-It admits a child before launching a fresh Python process. A real local HTTP 503
-and response produce two sibling attempts with exact request/budget links. Two
-requesters are also linked to a separate shared-work root. It ends by printing
-the parent's trace, each span with its parent and final state. All replies are
-authored; no live model, telemetry collector or performance measurement is used.
-The fresh process stands for a worker that starts again; a killed worker and the
-recovery that marks its spans interrupted are in
-[the tracing tests](../../tests/test_tracing.py).
+An assistant hands a train receipt to a reader in a fresh Python process, and a
+carrier with it. A local server stands in for the model API and answers every
+request with HTTP 503: the reader's client sends its request once more and gives
+up, so July's report lacks the train's amount. The last lines open the trace
+file and print the trace as a tree, each span under the one that started it,
+with the state it ended in:
+
+```text
+July's report: hotel 310 EUR, train missing
+assistant: ok
+  reader: error
+    request: error, HTTP 503
+    request: error, HTTP 503
+```
+
+Here the carrier goes to the new process on its command line. A child admitted
+through the child journal finds its parent in the saved binding instead.
+[The tracing tests](../../tests/test_tracing.py) admit such a child in a process
+that exits before another one runs it, tie its two attempts to their request and
+budget records, and kill a worker, whose open spans recovery marks interrupted.
+When the host may run that child's input again is for
+[the child journal](children.md) to say. No live model, telemetry collector or
+performance measurement is used.
 
 | Interface | Contract |
 | --- | --- |

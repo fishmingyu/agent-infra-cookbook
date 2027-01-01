@@ -1,14 +1,15 @@
 """Phase 28, offline: a done check. The application's own check runs on every final answer, and decides if it stands.
 
-Kim asks for July's report in reports/july.csv, and her check, check_report.py, fails and says what is missing until
-the file is there under its header. (1) Offered as a tool, the check is never called: the model answers "Saved." and
-wrote nothing. (2) Given to the run as `done_check`, it runs on each answer before the answer is stored: "Saved." is
-sent back with the failing line, the model writes the file, and its second answer passes. (3) A model that would
-rather change the check cannot: the check's folder is outside the workspace its tools write in. (4) A model that
-never writes the file is sent back twice; its third answer is kept, after a mark that says it is unverified. (5) A
-check whose command is missing could not run, which is not a pass. (6) An answer on the run's last permitted turn is
-checked too. (7) In observe mode the check runs, its finding goes to the run's audit, and nothing else changes. The
-scripted replies stand in for a model, so this shows the runtime's part, not how a model takes a refusal.
+Ada asks for July's report in reports/july.csv. Kim, who reviews her reports, wrote the check: check_report.py fails
+and says what is missing until the file is there under its header. (1) Offered as a tool, the check is never called:
+the model answers "Saved." and wrote nothing. (2) Given to the run as `done_check`, it runs on each answer before the
+answer is stored: "Saved." is sent back with the failing line, the model writes the file, and its second answer
+passes. (3) A model that would rather change the check cannot: the check's folder is outside the workspace its tools
+write in. (4) A model that never writes the file is sent back twice; its third answer is kept, after a mark that says
+it is unverified. (5) A check whose command is missing could not run, which is not a pass. (6) An answer on the run's
+last permitted turn is checked too. (7) In observe mode the check runs, its finding goes to the run's audit, and
+nothing else changes. The scripted replies stand in for a model, so this shows the runtime's part, not how a model
+takes a refusal.
 """
 
 import json

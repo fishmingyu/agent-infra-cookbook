@@ -35,7 +35,7 @@ function filmSettings(id) {
   return [{}, ...controls.flatMap((control) => control.options.map((option) => ({ [control.key]: option.value })))];
 }
 
-// A lesson's flow figures: its own, and any other its resources name, as Plans & Verification names its steps'.
+// A lesson's flow figures: its own, and any other its resources name.
 const flowsOf = (lesson) => [...hasFlow(lesson.id) ? [lesson.id] : [],
   ...(lesson.resources ?? []).flatMap((block) => block.kind === "flow" && block.figure ? [block.figure] : [])];
 
@@ -149,14 +149,12 @@ test("every summary is one plain sentence with its stop, short enough for one li
 // A comparison table that compares in words, rather than in counts, opens each cell with its answer: a bold lead of one
 // to four words, which the page sets on a line of its own, then at most one short sentence under it, of about 14 words
 // and never more than 16. A row's name may be written "Name: detail", and its detail stands on a muted line under it.
-// A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates (Search Indexes',
-// Evaluation's trials, Final State's five agents) is not worded: its bold marks the best value or the verdict.
+// A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates, such as Search
+// Indexes', is not worded: its bold marks the best value or the verdict.
 const WORDED = {
-  resolved: ["Two drafts of the task, two graders and a diff audit"],
-  evolve: ["A loose grader, and the hardened one"],
   isolation: ["What each level shares with the machine"],
-  async: ["Inputs for the announcement", "Three ways to run the reads"],
-  optimize: ["What may change, and what decides"],
+  async: ["Three ways to run the reads"],
+  improve: ["Four parts"],
   retries: ["What the client sends again"],
   durable: ["What each place knows after a crash", "What the next process can do"],
   caching: ["What a change costs"],
@@ -164,12 +162,12 @@ const WORDED = {
   "agent-messages": ["Ways to reach another agent"],
   coordination: ["Ways to reach another agent"],
   teams: ["Swarm or team"],
-  planning: ["The plan for July–September", "Plan mode lets the model write only its plan"],
+  planning: ["The plan for July–September"],
+  "plan-mode": ["Plan mode lets the model write only its plan"],
   steering: ["Steering, follow-up and interrupt"],
-  "always-on": ["What wakes the agent, and what stops it"],
-  layers: ["The words of a layer"],
-  trajectory: ["What counts as a save, and what is kept", "Six trials of one task, told apart by their records"],
-  experience: ["What keeps a bad skill out"],
+  eval: ["Three questions, three answers"],
+  trajectory: ["Six trials, and what each one needs"],
+  recursive: ["Three things people call self-improvement"],
 };
 
 test("a worded table's cell opens with a lead of one to four words, and at most one short sentence follows it", () => {

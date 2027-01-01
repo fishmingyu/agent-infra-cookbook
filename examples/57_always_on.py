@@ -1,23 +1,23 @@
-"""Phase 22, offline: an always-on report assistant woken by a schedule tick, a finished child and a new receipt.
+"""Phase 22, offline: an always-on report assistant that a clock and a webhook start, with nobody typing.
 
-No one types. The July report assistant runs under AlwaysOn with an hourly schedule. The 09:00 tick wakes it: it
-starts a reader on the overnight receipts and sleeps again. At 09:20 the reader finishes, which wakes the assistant
-with the reader's report, and it files the receipts. While it files them, at 09:30, a receipt arrives through a
-webhook: that event waits for the next turn, which starts as soon as this one ends. The 10:00 tick finds nothing
-new. Each turn is printed with what woke it. Scripted replies stand in for the models, and a clock the example moves
-stands in for the hours, so the run takes a fraction of a second and prints the same lines every time.
+Three receipts came in overnight and lie in a folder. The July report assistant runs under AlwaysOn with an hourly
+schedule. The 09:00 tick starts run 1: the assistant reads the folder and files the three. At 09:20, while it files
+them, a fourth receipt arrives through a webhook. Runs go one at a time, so that event waits, and it starts run 2 as
+soon as run 1 ends. The 10:00 tick starts run 3: the folder holds the same three receipts, and the session says that
+they are filed. Each run is printed with what woke it. Scripted replies stand in for the model, and a clock the
+example moves stands in for the hours, so the run takes a fraction of a second and prints the same lines every time.
 """
 
 import json
-import threading
+import re
 
 from agent import Agent, JSONSession, ScriptedClient, Tool
 from agent.ext.long_running.always_on import AlwaysOn
-from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
 
 TASK = "Keep the July expense report up to date: file every new receipt under its category."
-OVERNIGHT = [("Hotel Lumen", "travel", 412.00), ("Taxi Rapide", "travel", 23.00), ("Bistro Lyon", "meals", 38.50)]
-WEBHOOK = ("Rail Nord", "travel", 86.50)
+OVERNIGHT = ["Hotel Lumen: travel 412.00 EUR", "Taxi Rapide: travel 23.00 EUR", "Bistro Lyon: meals 38.50 EUR"]
+WEBHOOK = "Rail Nord: travel 86.50 EUR"
+RECEIPT = re.compile(r"(\w+ \w+): (\w+) ([\d.]+) EUR")
 
 
 class Clock:
@@ -46,87 +46,56 @@ def reply(content=None, calls=()) -> str:
                        "finish_reason": "tool_calls" if calls else "stop"}]})
 
 
+def assistant(messages, **kwargs):
+    """Files each receipt that the newest message names, unless an earlier result says it is filed."""
+    newest = messages[-1]["content"]
+    filed = [m["content"] for m in messages if m["role"] == "tool" and m["content"].startswith("filed ")]
+    if newest in filed:
+        batch = len(messages) - 1 - max(i for i, m in enumerate(messages) if m["role"] != "tool")
+        return reply(f"Filed {batch} receipt{'s' if batch > 1 else ''}.")
+    if "scheduled check" in newest:  # a tick says only that it is time, so look in the folder
+        return reply(calls=[("read_folder", {})])
+    new = [{"vendor": vendor, "category": category, "amount": float(amount)}
+           for vendor, category, amount in RECEIPT.findall(newest) if f"filed {vendor} under {category}" not in filed]
+    return reply(calls=[("file_receipt", receipt) for receipt in new]) if new else reply(
+        "Nothing new since the last check.")
+
+
 def main():
     clock = Clock(8)
-    report: list[tuple[str, str, float]] = []
-    release, finished = threading.Event(), threading.Event()
-    runner = None
+    report: list[tuple[str, float]] = []
 
-    def read_inbox() -> list[dict]:
-        release.wait(10)  # the reader takes until 09:20
-        return [{"vendor": vendor, "category": category, "amount": amount} for vendor, category, amount in OVERNIGHT]
+    def read_folder() -> str:
+        return "\n".join(OVERNIGHT)
 
     def file_receipt(vendor: str, category: str, amount: float) -> str:
-        report.append((vendor, category, amount))
-        if vendor == OVERNIGHT[0][0]:  # a receipt comes in while the assistant files the first one
-            clock.at(9 + 30 / 60)
-            runner.put("receipts", "Receipt from {}: {} {:.2f} EUR.".format(*WEBHOOK))
-            print(f"  {hhmm(clock())} a receipt arrives by webhook; it waits for the next turn")
+        report.append((category, amount))
+        if len(report) == 1:  # a webhook's handler calls put() from the web server's thread; here, during run 1
+            clock.at(9 + 20 / 60)
+            runner.put("webhook", f"Receipt from {WEBHOOK}.")
+            print(f"  {hhmm(clock())} a webhook brings a fourth receipt; it waits for the next run")
         return f"filed {vendor} under {category}"
 
-    def reader(messages, **kwargs):
-        if messages[-1]["role"] != "tool":
-            return reply(calls=[("read_inbox", {})])
-        rows = json.loads(messages[-1]["content"])
-        return reply(json.dumps(rows))
-
-    def assistant(messages, **kwargs):
-        """Reads the newest wake or report and files what it brings."""
-        news = [m["content"] for m in messages if m["role"] == "user"][-1]
-        if messages[-1]["role"] == "tool":
-            if messages[-1]["content"].startswith('{"id": "agent-1"'):
-                return reply("A reader is on the overnight receipts.")
-            filed = len(messages) - 1 - max(i for i, m in enumerate(messages) if m["role"] != "tool")
-            return reply(f"Filed {filed} receipt{'s' if filed > 1 else ''}.")
-        if news.startswith(NOTIFICATION):
-            rows = json.loads(json.loads(news[len(NOTIFICATION):])["answer"])
-            return reply(calls=[("file_receipt", row) for row in rows])
-        if "Receipt from" in news:
-            vendor, category, amount = WEBHOOK
-            return reply(calls=[("file_receipt", {"vendor": vendor, "category": category, "amount": amount})])
-        if len([m for m in messages if m["role"] == "assistant"]) == 0:
-            task = "Read the receipts that came in overnight."
-            return reply(calls=[("spawn_agent", {"agent": "reader", "task": task})])
-        return reply("Nothing new since the last check.")
-
-    readers = Agent(model="offline", client=ScriptedClient(reader), compact_at=None,
-                    tools=[Tool("read_inbox", "Read the receipts in the mailbox", {}, read_inbox)])
-    subagents = Subagents([Subagent("reader", "reads the receipts that came in", readers)])
+    folder = Tool("read_folder", "Read the receipts in the folder", {}, read_folder)
     filing = Tool("file_receipt", "File a receipt in the July report", {"type": "object", "properties": {
         "vendor": {"type": "string"}, "category": {"type": "string"}, "amount": {"type": "number"}},
         "required": ["vendor", "category", "amount"]}, file_receipt)
-    agent = Agent(model="offline", client=ScriptedClient(assistant), tools=[filing, *subagents.tools()],
-                  inbox=subagents.finished, compact_at=None)
+    agent = Agent(model="offline", client=ScriptedClient(assistant), tools=[folder, filing], compact_at=None)
 
     def on_run(record: dict) -> None:
         woke = ", ".join(event["source"] for event in record["woke"])
-        print(f"  turn {record['run']}, woken by {woke}: {record['answer']}")
+        print(f"  run {record['run']}, woken by {woke}: {record['answer']}")
 
     runner = AlwaysOn(agent, JSONSession(), TASK, every=3600, clock=clock, on_run=on_run)
-    # The finished child's report reaches the agent through its inbox, so the event carries no text.
-    subagents.on_finish = lambda record: (runner.put("child"), finished.set())
-    try:
-        print(f"{hhmm(clock())} asleep; the first tick is at 09:00")
-        clock.at(9)
+    print(f"{hhmm(clock())} receipts in the folder: {len(OVERNIGHT)}, filed: {len(report)}; the first tick is at 09:00")
+    for hour in (9, 10):
+        clock.at(hour)
         print(f"{hhmm(clock())} the tick is due")
-        runner.step()
-        print(f"  {runner.status}; the reader is {subagents.statuses()[0]['status']}")
-        clock.at(9 + 20 / 60)
-        print(f"{hhmm(clock())} the reader finishes")
-        release.set()  # on_finish puts an event on the runner, which wait() hears
-        finished.wait(10)
-        runner.wait(10)  # a host's own loop sleeps here; serve() is this loop on a thread of its own
-        runner.step()
-        runner.step()  # the receipt that arrived during the last turn
-        print(f"  {runner.status}; events waiting: {len(runner.pending())}")
-        clock.at(10)
-        print(f"{hhmm(clock())} the tick is due")
-        runner.step()
-        runner.stop()
-    finally:
-        subagents.close()
+        while runner.wait(0):  # serve() is this loop on a thread of its own, sleeping until a run is due
+            runner.step()
+    runner.stop()
     totals = {}
-    for _, category, amount in report:
+    for category, amount in report:
         totals[category] = totals.get(category, 0) + amount
     print("July report:", ", ".join(f"{category} {total:.2f} EUR" for category, total in totals.items()),
           f"({len(report)} receipts)")

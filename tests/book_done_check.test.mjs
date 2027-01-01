@@ -8,6 +8,8 @@ import test from "node:test";
 
 import { events } from "../book/learn/films.mjs";
 import { CHECK_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
+import { studies } from "../book/learn/studies.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -15,14 +17,18 @@ const lesson = JSON.parse(read("book/learn/curriculum.json")).lessons.find((item
 const frames = flowStages("done-check").flatMap((stage, s) =>
   [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("done-check", s, frame) })));
 
-// The example's own models, command and check, run as the example runs them, and what each session then holds.
+// The example's own models, command and check, run as the example runs them, and what each session then holds. Then a
+// model that asks Ada a question, under the check alone and under an app's function that lets a question stand.
 const SCRIPT = `import json, runpy
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from agent import Agent, JSONSession, Policy, choose, file_tools
+from agent import Agent, JSONSession, Policy, Verdict, choose, file_tools
 from agent.ext.verification.gate import DoneCheck
 ns, sandbox = runpy.run_module("examples.83_done_check"), choose()
-def run(model, command=ns["COMMAND"]):
+ns["asks"] = lambda messages: ns["answer"]("Which currency should the report use?")
+def may_ask(check):
+    return lambda answer: Verdict("observed") if answer.content.endswith("?") else check(answer)
+def run(model, command=ns["COMMAND"], wrap=lambda check: check):
     with TemporaryDirectory() as directory:
         folder = Path(directory)
         for name in ("checks", "work"):
@@ -30,11 +36,12 @@ def run(model, command=ns["COMMAND"]):
         (folder / "checks/check_report.py").write_text(ns["CHECK_REPORT"], encoding="utf-8")
         session = JSONSession()
         result = Agent(model="scripted", tools=file_tools(folder / "work"), client=ns["scripted"](ns[model])).run(
-            ns["TASK"], session=session, done_check=DoneCheck(command, sandbox, Policy(folder)))
+            ns["TASK"], session=session, done_check=wrap(DoneCheck(command, sandbox, Policy(folder))))
         report = folder / "work/reports/july.csv"
         return {"items": session.get_items(), "check": result.check, "requests": result.turns,
                 "report": report.read_text(encoding="utf-8").splitlines() if report.exists() else None}
-print(json.dumps([run("fixes"), run("says_saved"), run("says_saved", "checks/july.sh")]))
+print(json.dumps([run("fixes"), run("says_saved"), run("says_saved", "checks/july.sh"), run("asks"),
+                  run("asks", wrap=may_ask)]))
 sandbox.close()`;
 
 test("the done check figure's rows are what the example's sessions hold and how its check ruled", (t) => {
@@ -46,7 +53,7 @@ test("the done check figure's rows are what the example's sessions hold and how 
     if (error.code === "ENOENT") return t.skip("python3 is not installed");
     throw error;
   }
-  const [fixed, never, missing] = JSON.parse(out);
+  const [fixed, never, missing, asked, allowed] = JSON.parse(out);
   // The refused answer, the notice behind it with what the check printed, the write, its result and the next answer.
   const [user, claim, refusal, call, result, answer] = fixed.items;
   assert.equal(fixed.items.length, 6);
@@ -78,6 +85,31 @@ test("the done check figure's rows are what the example's sessions hold and how 
   for (const line of [CHECK_RUN.notFound, shown(missing.items[1])[1]]) {
     assert.match(line, /checks\/july\.sh: .*not found/i);
   }
+  // A question back to Ada, as the page's note says: the check fails it like any answer, and an app's own function
+  // around the check lets it stand, unchecked.
+  assert.deepEqual([asked.items.map((item) => item.role), asked.check.status],
+    [["user", "assistant", "notice", "assistant", "notice", "notice", "assistant"], "unverified"]);
+  assert.deepEqual([allowed.items.map((item) => item.role), allowed.check], [["user", "assistant"], null]);
+  const question = lesson.concepts.find((note) => note.title === "A question back to Ada").text;
+  assert.match(question, /^The check fails \*\*a question\*\* like any other answer.*\*\*a function of its own\*\*/);
+});
+
+test("Ada asks for the report and reads the answer, and Kim, who reviews her reports, wrote the check", () => {
+  // The page opens on the run that ends on a claim, then says the check and the notice that stop it.
+  const [claim, check, rounds] = leadSections("done-check");
+  assert.match(claim.text, /^Ada asks for July’s report\. .*\*\*“Saved\.”\*\*.*\*\*ends on that answer\*\*\.$/);
+  assert.match(check.text, /a \*\*notice\*\*, an entry the runtime adds to the conversation in a role of its own\.$/);
+  assert.match(check.note, /^Kim, who reviews Ada’s reports, wrote this check/);
+  assert.match(rounds.text, /is a \*\*round\*\*, and the app allows \*\*three\*\*\./);
+  assert.equal(CHECK_RUN.rounds, 3);
+  // The example says the same of both, and so do the case, the figure and the Run trace.
+  assert.match(read("examples/83_done_check.py"),
+    /^Ada asks for July's report in reports\/july\.csv\. Kim, who reviews her reports, wrote the check/m);
+  assert.match(studies.find((study) => study.lesson === "done-check").question, /^Ada asks the assistant/);
+  const said = [...frames.map((state) => state.caption), ...["tool", "fixed", "never", "missing", "observes"]
+    .flatMap((place) => events("done-check", { check: place }).events.map((event) => event.note))];
+  assert.ok(said.some((text) => /^Ada asks/.test(text)) && said.some((text) => /Ada reads/.test(text)));
+  for (const text of said) assert.doesNotMatch(text, /Kim (asks|reads|gets|is told)|Kim’s (request|app)/, text);
 });
 
 test("the figure stores an answer only once its check has ruled, and its counters follow the three runs", () => {

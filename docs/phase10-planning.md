@@ -1,15 +1,16 @@
 # Plans and verification
 
-A step's dependents run only once it is verified, and revising a step resets
-only that step and the steps that depend on it.
+A step runs only after the steps it needs have passed the application's check.
+In plan mode the model writes the plan itself, and a person reads it before the
+first change.
 
 ## The question
 
-Source A returns stale content while source B is valid. A comparison depends on
-both. Decide whether a tool that returns normally has done enough, and what
-changes when A is revised. Before that, decide who writes the plan: the model can
-draft it in plan mode, where it may read everything and change nothing but the
-plan.
+Ada asks to compare July to September spend in two sources. A's export stops on
+August 31 and raises no error, B's is whole, and the comparison needs both.
+Decide whether a tool that returns normally has done enough, and what runs again
+when A's step is changed. Then decide who writes the plan: the model can draft
+one in plan mode, where it may read everything and change nothing but the plan.
 
 ## Run it offline
 
@@ -36,10 +37,10 @@ answer: A and B agree: July to September spend was $18,240.
 ```
 
 A's handler returned normally, yet its step failed: the export stops in August.
-The comparison is refused before its tool runs. Revising A resets A and the
-comparison and leaves B verified, so B is not read again.
+The comparison is refused before its tool runs. Changing A's step resets it and
+the comparison and leaves B verified, so B is not read again.
 
-The second example lets the model write the plan first:
+In the second example the model writes the plan:
 
 ```bash
 uv run python -m examples.72_plan_mode
@@ -65,6 +66,30 @@ The next turn runs in build mode on the same session, and the same edit goes
 through.
 
 ## How it works
+
+### Make dependencies explicit
+
+The plan is fixed when it is made: each step names a tool, its arguments and the
+ids of the steps it needs, and the steps form a graph without loops. Unknown
+tools, unknown dependencies and loops are refused before any tool runs.
+
+### Keep failure status authoritative
+
+`ToolRegistry.perform()` reports whether the tool failed apart from the text the
+model is shown, which may be cut to its limit. Cutting an error short cannot
+turn a failed tool into verified evidence.
+
+Anthropic's
+[Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)
+keeps a list of features under the same rule: each starts as failing, and an
+agent marks one passing only after testing it.
+
+### Changing a step resets what needs it
+
+Changing a step's arguments resets that step and every step that needs it;
+verified work that does not need it stays. Changing a step undoes no external
+effect, so a step that may run again should use a tool that only reads, or one
+that is safe to repeat.
 
 ### Plan mode is one permission rule
 
@@ -97,50 +122,26 @@ plan mode until the person switches agents
 draws it as one rule that build mode lifts. Telling the model its mode, as
 OpenCode does, saves the call a refusal would otherwise teach it with.
 
-A plan written this way is text the person reads. The `Plan` class below takes
+A plan written this way is text the person reads. The `Plan` class above takes
 steps the application writes, and decides when each is done.
-
-### Make dependencies explicit
-
-The plan is fixed when it is made: each step names a tool, its arguments and the
-ids of the steps it needs, and the steps form a graph without loops. Unknown
-tools, unknown dependencies and loops are refused before any tool runs.
-
-### Keep failure status authoritative
-
-`ToolRegistry.perform()` reports whether the tool failed apart from the text the
-model is shown, which may be cut to its limit. Cutting an error short cannot
-turn a failed tool into verified evidence.
-
-Anthropic's
-[Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)
-keeps a list of features under the same rule: each starts as failing, and an
-agent marks one passing only after testing it.
-
-### Replanning has consequences
-
-Revising a step's arguments resets that step and every step that depends on it;
-verified work that does not depend on it stays. Revising undoes no external
-effect, so a step that may run again should use a tool that only reads, or one
-that is safe to repeat.
 
 ## Connect it
 
 ```python
 plan = Plan(steps, tools, verify=check_actual_result)
 agent = Agent(tools=plan.tools())
-# run_step requires verified prerequisites.
-# revise_step invalidates the step and its descendants.
+# plan_status lists the steps, and run_step runs one whose needs are verified.
+# revise_step changes one's arguments and resets it and every step that needs it.
 ```
 
 `Plan(steps, tools, verify=..., max_revisions=3)` checks the steps when it is
 made.
 
-- `execute(id)` runs a pending step whose prerequisites are verified, through
-  the registry. The steps that need it may run only when the verifier returns
-  exactly `True`.
-- `revise(id, arguments)` spends one of the revisions and resets the step and
-  the steps that depend on it.
+- `execute(id)` runs a pending step, once the steps it needs are verified,
+  through the registry. The steps that need it may run only when the verifier
+  returns exactly `True`.
+- `revise(id, arguments)` changes a step's arguments and resets it and the steps
+  that need it. A plan allows `max_revisions` changes.
 - `snapshot()` returns a copy of the plan's state.
 
 Read the [implementation](../agent/ext/long_running/planning.py) and

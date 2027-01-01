@@ -642,7 +642,7 @@ class Loop:
         return not refused
 
     def _inputs(self, run: Run, phase: str) -> Generator[dict, None, bool]:
-        """Commit an input selection before sending it; durable callbacks retain unacknowledged selections."""
+        """Store the input that may join at this phase, before a request sends it; True when there was one."""
         if self.inputs is None:
             return False
         self._stop_if_cancelled("before selecting a user input")

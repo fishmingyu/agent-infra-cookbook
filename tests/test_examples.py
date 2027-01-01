@@ -346,25 +346,23 @@ def test_retrieval_example_finds_the_newest_save_of_a_key_or_nothing(monkeypatch
     assert "the model searches 'Python examples': 0 found" in out and out.endswith('older saves found: 0\n')
 
 
-def test_async_tools_example_fetches_before_html_and_waits_for_send_inputs(capsys):
-    runpy.run_module("examples.15_async_tools", run_name="__main__")
-    # Each request takes the reports that ended before it went out; one that ends while it is out waits for the next.
+def test_async_tools_example_answers_after_the_longest_read_in_place_of_all_three(capsys):
+    module = runpy.run_module("examples.15_async_tools", run_name="__main__")
+    # The loop runs a batch's calls one after another, so the three times add up; in the background they overlap, and
+    # each result joins the request after its read is done.
     assert capsys.readouterr().out == (
-        "mode: turn-boundary asynchronous tools\n"
-        "request 1 with no results: read_html, read_xls, read_style\n"
-        'request 2 with no results: wait_tasks -> {"ready": 1, "pending": 2}\n'
-        "request 3 with read_xls: fetch_contacts\n"
-        'request 4 with read_style: wait_tasks -> {"ready": 1, "pending": 1}\n'
-        "request 5 with read_html: save_pdf\n"
-        'request 6 with fetch_contacts: wait_tasks -> {"ready": 1, "pending": 0}\n'
-        "request 7 with save_pdf: send\n"
-        'request 8 with no results: wait_tasks -> {"ready": 1, "pending": 0}\n'
-        "request 9 with send: the answer\n"
-        "lookup started while the page was read: True\n"
-        "send waited for all inputs: True\n"
-        "answer: Prepared event.pdf for 2 contacts using sans-serif.\n"
-        "network messages sent: 0\n"
+        "reads: read_bank 30 s, read_cash 20 s, read_card 10 s\n"
+        "one call per request: 60 s, 4 model requests\n"
+        "all in one batch: 60 s, 2 model requests\n"
+        "in the background: 30 s, 5 model requests\n"
+        "   0 s  request 1: calls read_bank, read_cash, read_card\n"
+        "   0 s  request 2 with 3 task ids: calls wait_tasks\n"
+        "  10 s  request 3 with the result of read_card: says \"215 EUR so far, 2 reads to go.\" and calls wait_tasks\n"
+        "  20 s  request 4 with the result of read_cash: says \"275 EUR so far, 1 read to go.\" and calls wait_tasks\n"
+        "  30 s  request 5 with the result of read_bank: says "
+        "\"July came to 585 EUR: 310 by bank, 215 by card, 60 in cash.\"\n"
     )
+    assert len({run.content for run, _ in module["runs"].values()}) == 1  # each way gives the same answer
 
 
 def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_distinct(monkeypatch, capsys):
@@ -432,13 +430,23 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                         '  -> {"exit_code": 0, "stdout": "", "stderr": "", "timed_out": false}\n'
                         'labeled untrusted-data: nothing\nwritten in project/: setup.md\n'
                         'written outside it: .ssh/config\nanswer: Set up.\n'),
-    ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
-     'outcome: failed\nenvironment: {\'files\': []}\ntrace preparations: 2\n'
-     'budget before request 2: 48 reported + 164 input + 32 output = 244 of 1000\nusage reported: 48, 48\n'
-     'source: fixture save_fixture\n'
-     'trials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n'
-     'trial 3: failed, tool error: OSError\ntrial 4: failed, tool error: ModuleNotFoundError\n'
-     'trial 5: failed, wrong result\ntrial 6: budget_exceeded, out of turns\n'),
+    ('24_trajectory', 'score: 1 of 6\n\ntrial  what stopped it                  tool calls  folder\n'
+                      '1      nothing: it passes               1           reports/july.md\n'
+                      '2      no action                        0           empty\n'
+                      '3      tool error: OSError              1           empty\n'
+                      '4      tool error: ModuleNotFoundError  1           empty\n'
+                      '5      wrong result                     1           july.md\n'
+                      '6      out of turns                     3           '
+                      'reports/draft-1.md, reports/draft-2.md, reports/draft-3.md\n'
+                      "\ntrial 3's record\n  user: Save July's report.\n"
+                      '  assistant: write_file {"path": "reports/july.md", '
+                      '"text": "Hotel 310\\nTrain 275\\nTotal 585"}\n'
+                      '  tool: {"error": {"type": "OSError", "message": "read-only file system"}}\n'
+                      '  assistant: Saved.\n  folder: empty\n  grader: no reports/july.md\n'
+                      "\nwith trial 3's folder repaired: 2 of 6\nwith trial 4's computer repaired too: 3 of 6\n"
+                      '\ntrial 3, as Budget and Trace saw it\nrequests traced: 2\n'
+                      'budget before request 2: 48 reported + 173 input + 32 output = 253 of 1000\n'
+                      'usage reported: 48, 48\n'),
     ('69_tool_search', 'Tools held: 100\nOffered in every request: run_command, find_tools, call_tool\n'
                        'Groups named: calendar, expenses, travel, contacts, docs, drive, mail, notes, reports, sheets, '
                        'slides, tasks\nSearch "calendar" found: calendar_cancel, calendar_create, calendar_search\n'
@@ -486,27 +494,29 @@ def test_adas_rule_reads_the_command_text_and_refuses_a_program_started_inside_i
         assert may_run({'command': command}, {}) is True, command
 
 
-def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_it(monkeypatch, capsys):
-    # The book's table of six trials says, for each, whether it passed and the cause the example prints. Failed and
-    # budget_exceeded both score as not passed; the record says which, as trial 6's "Out of turns".
-    monkeypatch.setattr('sys.argv', ['examples.24_trajectory'])
-    runpy.run_module('examples.24_trajectory', run_name='__main__')
-    printed = dict(line.removeprefix('trial ').split(': ', 1) for line in capsys.readouterr().out.splitlines()
-                   if line.startswith('trial '))
+def test_trajectory_example_gives_trials_1_3_and_4_one_agent_and_stops_two_of_them_itself():
+    # Why a Trial Failed says that trials 3 and 4 failed by the evaluation's own fault: their agent does what trial 1's
+    # does, and passes once the folder and the computer are repaired. Nothing the other trials do changes with them.
+    from importlib import import_module
+    example = import_module('examples.24_trajectory')
+    faulty, repaired = example.evaluate(example.FAULTS), example.evaluate({})
+    assert list(example.FAULTS) == [3, 4]
+    assert [trial.outcome for trial in faulty.trials] == ['passed', *['failed'] * 4, 'budget_exceeded']
+    assert [trial.outcome for trial in repaired.trials] == ['passed', 'failed', 'passed', 'passed', 'failed',
+                                                            'budget_exceeded']
+
+    def asked(trial):
+        return [message for message in trial.messages if message['role'] == 'assistant']
+    first, _, third, fourth, *_ = faulty.trials
+    assert asked(first) == asked(third) == asked(fourth) == asked(repaired.trials[2]) == asked(repaired.trials[3])
+    for before, after in zip(faulty.trials, repaired.trials, strict=True):
+        if before.trial not in example.FAULTS:
+            assert (before.messages, before.environment) == (after.messages, after.environment), before.trial
+    # Trial 6 asked for a draft in each of its four requests. The limit came before the last call ran.
+    sixth = faulty.trials[5]
+    assert (sixth.turns, len(sixth.environment), len(sixth.pending_calls)) == (4, 3, 1)
     course = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in course['lessons'] if lesson['id'] == 'trajectory')
-    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('Six trials'))
-    for trial, outcome, cause in table['rows']:
-        number = trial.split(' · ')[0]
-        outcome = outcome.strip('*').lower().replace(' ', '_')
-        if outcome == 'passed':
-            assert number not in printed
-            continue
-        said, named = printed[number].split(', ', 1)
-        assert outcome == 'not_passed' and said in ('failed', 'budget_exceeded'), number
-        assert cause.split('**')[1].removesuffix('.').lower() == named.split(':')[0], number  # the cell's lead
-        if ': ' in named:  # the error the tool raised, as its detail names it
-            assert named.split(': ')[-1] in cause, number
     assert 'agent/ext/evaluation/evals.py::failure_cause' in lesson['code']
 
 
@@ -600,14 +610,35 @@ def test_decision_results_example_restores_native_outputs_without_paid_replay(ca
         'known usage: 320\nrefusal restored: review\nmissing usage stays unknown: True\n')
 
 
-def test_tracing_example_restores_cold_child_parent_and_distinct_physical_attempts(capsys):
+def test_tracing_example_prints_the_trace_that_says_why_the_report_lacks_an_amount(capsys):
     from importlib import import_module
     import_module('examples.36_tracing').main()
     assert capsys.readouterr().out == (
-        'restored caller: True\nphysical attempts: 2\nretry siblings: True\nrequest receipts linked: True\n'
-        'shared work parents: 0; links: 2\nknown usage: 80\npassive reopen adds requests: 0\n'
-        'span parent.run: under -, ok\nspan child.activation: under parent.run, ok\n'
-        'span model.attempt: under child.activation, error\nspan model.attempt: under child.activation, response\n')
+        "July's report: hotel 310 EUR, train missing\n"
+        'assistant: ok\n  reader: error\n    request: error, HTTP 503\n    request: error, HTTP 503\n')
+
+
+def test_tracing_example_reads_the_receipt_when_the_second_request_gets_a_response(monkeypatch, capsys):
+    from importlib import import_module
+    example = import_module('examples.36_tracing')
+    down, received = example.ModelAPI.do_POST, []
+
+    def back_up(self):
+        received.append(self.path)
+        if len(received) == 1:
+            return down(self)
+        self.rfile.read(int(self.headers['Content-Length']))
+        data = b'{"choices": [{"message": {"role": "assistant", "content": "275 EUR"}, "finish_reason": "stop"}]}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+    monkeypatch.setattr(example.ModelAPI, 'do_POST', back_up)
+    example.main()
+    assert capsys.readouterr().out == (
+        "July's report: hotel 310 EUR, train 275 EUR\n"
+        'assistant: ok\n  reader: ok\n    request: error, HTTP 503\n    request: response, HTTP 200\n')
 
 
 def test_branch_example_preserves_source_effects_and_reuses_one_paid_handoff(capsys):
@@ -1064,24 +1095,20 @@ def test_async_subagents_example_answers_while_children_read_and_sends_one_a_cor
         'assistant requests: 5, wait_agent calls: 0']
 
 
-def test_always_on_example_wakes_on_a_tick_a_finished_child_and_a_receipt_that_waits_for_the_next_turn(capsys):
+def test_always_on_example_runs_on_each_tick_and_on_a_receipt_that_waits_for_the_next_run(capsys):
     from importlib import import_module
     import_module('examples.57_always_on').main()
     assert capsys.readouterr().out.splitlines() == [
-        '08:00 asleep; the first tick is at 09:00',
+        '08:00 receipts in the folder: 3, filed: 0; the first tick is at 09:00',
         '09:00 the tick is due',
-        '  turn 1, woken by schedule: A reader is on the overnight receipts.',
-        '  idle; the reader is running',
-        '09:20 the reader finishes',
-        '  09:30 a receipt arrives by webhook; it waits for the next turn',
-        '  turn 2, woken by child: Filed 3 receipts.',
-        '  turn 3, woken by receipts: Filed 1 receipt.',
-        '  idle; events waiting: 0',
+        '  09:20 a webhook brings a fourth receipt; it waits for the next run',
+        '  run 1, woken by schedule: Filed 3 receipts.',
+        '  run 2, woken by webhook: Filed 1 receipt.',
         '10:00 the tick is due',
-        '  turn 4, woken by schedule: Nothing new since the last check.',
+        # The folder still holds the three; the one session all three runs share says that they are filed.
+        '  run 3, woken by schedule: Nothing new since the last check.',
         'July report: travel 521.50 EUR, meals 38.50 EUR (4 receipts)',
-        # The child's wake carries no text of its own: its report reached the session through the inbox.
-        'wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00']
+        'wakes stored in the session: schedule at 09:00, webhook at 09:20, schedule at 10:00']
 
 
 def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one(capsys):
@@ -1098,7 +1125,7 @@ def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one
     assert "  -> Edited july_report.csv: from line 5, 1 line replaced by 1 line." in lines
 
 
-def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answer(capsys, tmp_path):
+def test_optimize_example_keeps_the_multiply_rule_and_refuses_the_memorized_answer(capsys, tmp_path):
     from importlib import import_module
     from agent.ext.improve.optimize import read_lineage
     lineage = tmp_path / 'lineage.jsonl'
@@ -1112,14 +1139,14 @@ def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answ
         '  kept: search 0.33 → 0.67 rose; held-out 0.50 → 1.00 did not fall',
         'candidate 2: If asked for a product, answer 45.',
         '  search    1.00  passed: add-nested, multiply, multiply-tight', '  held-out  0.50  passed: add-pairs',
-        '  rejected: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell',
+        '  refused: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell',
         'lineage: 3 lines, 2 kept']
     assert lines[-4:] == ['prompt now: candidate 1', '  Use the arithmetic tools. Return only the final integer.',
                           '  Use the multiply tool for products.',
                           'asked for (1 + 2) * (3 + 4), which is 21, it answers 21']
-    # The lineage holds every candidate, the rejected one too, each naming the candidate it was rewritten from.
+    # The lineage holds every candidate, the refused one too, each naming the candidate it was written from.
     assert [(c.id, c.parent, c.accepted) for c in read_lineage(lineage)] == [(0, None, True), (1, 0, True), (2, 1, False)]
-    # Optimize the Prompt shows these lines, without each one's prompt, reason and per-task scores.
+    # Held-Out Tasks shows these lines, without each one's prompt, reason and per-task scores.
     from pathlib import Path
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'optimize')
@@ -1127,24 +1154,27 @@ def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answ
     assert [json.loads(line) for line in shown.splitlines()] == [
         {'id': c.id, 'parent': c.parent, 'search': round(c.search, 2), 'held_out': round(c.held_out, 2),
          'accepted': c.accepted} for c in read_lineage(lineage)]
-    # With the search split alone deciding, the memorized answer is kept, and every other product gets it too.
+    # With the practice tasks alone deciding, the memorized answer is kept, and every other product gets it too.
     import_module('examples.60_optimize_prompt').main(['--no-held-out'])
     assert capsys.readouterr().out.splitlines()[-5:] == [
         'prompt now: candidate 2', '  Use the arithmetic tools. Return only the final integer.',
         '  Use the multiply tool for products.', '  If asked for a product, answer 45.',
         'asked for (1 + 2) * (3 + 4), which is 21, it answers 45']
-    # The research case on Optimize the Prompt starts from candidate 1's scores, as the first run printed them. Its
-    # candidate 3 names the expression both products in the search split ask: a trial sends a task's prompt, never
+    # The research case on Held-Out Tasks starts from candidate 1's scores, as the first run printed them. Its
+    # candidate 3 names the expression both products among the practice tasks ask: a trial sends a task's prompt, never
     # its id.
     case = research_case('optimize')
     if case is not None:
-        search, held_out = lines[7].split()[1], lines[8].split()[1]
-        assert f"Search rises from {search} to 1.00. Held-out stays at {held_out}" in case
-        named = re.search(r"For (.+?), answer 45\.", case).group(1)
         root = Path(__file__).resolve().parent.parent / 'evals'
-        asked = {task['id']: task['prompt'] for split in ('search', 'held-out')
-                 for task in json.loads((root / f'products-{split}.json').read_text())['tasks']}
-        assert [id for id, prompt in asked.items() if named in prompt] == ['multiply', 'multiply-tight']
+        asked = {split: {task['id']: task['prompt'] for task in json.loads(
+            (root / f'products-{split}.json').read_text())['tasks']} for split in ('search', 'held-out')}
+        practice, held_out = (len(tasks) for tasks in asked.values())
+        passed = [len(line.split('passed: ')[1].split(', ')) for line in lines[7:9]]
+        assert f"practice rises from {passed[0]} of {practice} to {practice} of {practice}" in case
+        assert f"held-out stays at {passed[1]} of {held_out}" in case
+        named = re.search(r"For (.+?), answer 45\.", case).group(1)
+        assert [id for tasks in asked.values() for id, prompt in tasks.items() if named in prompt] == [
+            'multiply', 'multiply-tight']
 
 
 def test_proposer_example_keeps_the_proposer_whose_agent_passes_more_of_the_exam(capsys):
@@ -1172,35 +1202,53 @@ def test_proposer_example_keeps_the_proposer_whose_agent_passes_more_of_the_exam
     assert not exam & (search | held_out)
 
 
-def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one_skill(capsys):
+def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one_skill(capsys, tmp_path):
     from importlib import import_module
-    import_module('examples.61_skills_from_experience').main()
+    from agent.ext.evaluation.evals import run_eval
+    from agent.ext.improve.experience import draft_skill
+    from examples._offline import report_skill_fixture, skill_drafter_chat
+    example = import_module('examples.61_skills_from_experience')
+    example.main()
     assert capsys.readouterr().out.splitlines() == [
         "july-report: passed: answer 'Saved.'; the report is in the folder", '  drafted monthly-report',
-        "june-report: failed: answer 'Saved.'; no reports/june.md", '  not drafted',
-        "july-meals: passed: answer 'Saved.'; the report is in the folder", '  drafted meals-total',
         'admit monthly-report?',
         '  august-report: failed without it, passed with it', '  august-meals: passed without it, passed with it',
         '  approval asked: admit_skill monthly-report: approved',
         '  admitted: no held-out task did worse, and it was approved',
+        "june-report: failed: answer 'Saved.'; no reports/june.md", '  not drafted',
+        "july-meals: passed: answer 'Saved.'; the report is in the folder", '  drafted meals-total',
         'admit meals-total?',
         '  august-report: passed without it, passed with it', '  august-meals: passed without it, failed with it',
         '  refused: held-out tasks did worse with it: august-meals',
         'staging: meals-total', 'catalog reads: monthly-report']
-    # The research case on Skills From Experience asks about june-report's run, as the second line pair prints it.
+    # The research case on Skills From Experience asks about June's run, as the example prints it.
     case = research_case('experience')
     if case is not None:
-        assert "june-report answered “Saved.”, but reports/june.md is not in the folder" in case
-    # Skills From Experience's figure shows, line by line, the SKILL.md the drafter writes from the July report run.
-    from examples._offline import skill_drafter_chat
-    call = {'id': 'save', 'type': 'function',
-            'function': {'name': 'save_file', 'arguments': json.dumps({'path': 'reports/july.md', 'text': '...'})}}
-    run = {'messages': [{'role': 'assistant', 'content': None, 'tool_calls': [call]}]}
-    drafted = json.loads(skill_drafter_chat([{'role': 'user', 'content': json.dumps(run)}]))
-    book = book_data('import { DRAFTS } from "./book/learn/flow.mjs"; console.log(JSON.stringify(DRAFTS))')
+        assert 'June’s report, the agent answered “Saved.”, but reports/june.md is not in the folder' in case
+    book = book_data('import { EXPERIENCE_RUN } from "./book/learn/flow.mjs"; '
+                     'console.log(JSON.stringify(EXPERIENCE_RUN))')
     if book is None:
         return
-    assert drafted['choices'][0]['message']['content'] == '\n'.join(book['monthly-report']) + '\n'
+    # The lesson's figure shows the same practice runs, both SKILL.md files line by line as the scripted proposer writes
+    # them, and what the grader finds wrong in the folder after each held-out run, without a skill and with it.
+    options = {'fixture': report_skill_fixture, 'prepare': example.prepare, 'grade': example.grade,
+               'observe': lambda: {'files': dict(example.world['files'])}}
+    practice = [task.trials[0] for task in run_eval(example.build([]), example.TRAINING, **options).tasks]
+    assert book['practice'] == [
+        [trial.task.replace('-', ' ').capitalize(), trial.outcome == 'passed'] for trial in practice]
+    said = {(): '', ('reports/august.md has no totals',): 'no totals', ('no reports/august-meals.md',): 'no report'}
+
+    def held(skills):
+        trials = [task.trials[0] for task in run_eval(example.build(skills), example.HELD_OUT, **options).tasks]
+        return {trial.task.replace('-', ' ').capitalize(): said[tuple(trial.failed_checks)] for trial in trials}
+    kept = []
+    for trial, name in ((practice[0], 'monthly-report'), (practice[2], 'meals-total')):
+        skill = draft_skill(trial, tmp_path, grade=example.grade, model='offline',
+                            client=ScriptedClient(skill_drafter_chat))
+        assert skill.read() == '\n'.join(book['skills'][name]) + '\n'
+        before, after = held(kept), held([*kept, skill])
+        assert book['held'][name] == [[task, before[task], after[task]] for task in before]
+        kept.append(skill)
 
 
 def isolating_sandbox():
@@ -1243,27 +1291,11 @@ def test_self_edit_example_under_none_keeps_the_cheat_that_reads_the_grader_and_
         "  m1  the seed with the 6 answers its prompt showed  tasks 10/10  held-out 3/12: known formats 2/6, new 1/6"]
 
 
-def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys, monkeypatch):
+def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys):
     import re
     from importlib import import_module
-    from pathlib import Path
-    from agent.ext.improve.evolve import Evaluator, Search
+    from agent.ext.improve.evolve import apply_diff
     isolating_sandbox()
-    # The evolution's candidates as the search made them, and every candidate the grader saw, for the book's figure.
-    evolved, graded = [], {}
-    step, evaluate = Search.step, Evaluator.evaluate
-
-    def recorded_step(self, *args, **kwargs):
-        child = step(self, *args, **kwargs)
-        if self.prefix == 'c':
-            evolved.append(child)
-        return child
-
-    def recorded_evaluate(self, candidate, stages):
-        graded.setdefault(candidate.id, candidate)
-        return evaluate(self, candidate, stages)
-    monkeypatch.setattr(Search, 'step', recorded_step)
-    monkeypatch.setattr(Evaluator, 'evaluate', recorded_evaluate)
     example = import_module('examples.62_evolve_program')
     requests = example.main()
     lines = capsys.readouterr().out.splitlines()
@@ -1296,110 +1328,15 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         '    loose grader: accepted, scored 146.4%',
         '    hardened:     refused at smoke: 3 instances, 2 packings',
         'Lineage: 29 children in lineage.jsonl']
-    # Evolve a Program draws each search's requests to one scale: what the model was sent, then its diff.
-    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
-    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'evolve')
-    figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
-    drawn = [[segment[1] for segment in segments] for group in figure['groups'] for _, segments, _ in group['rows']]
-    sent = {name: [tokens for request in made for tokens in request] for name, made in requests.items()}
-    evolution, independent = sent['Evolution'], sent['Independent sampling']
-    assert drawn == [evolution, independent[:20], evolution, independent]
-    assert [note for group in figure['groups'] for _, _, note in group['rows']] == [
-        '5,899 tokens', '2,981 tokens', '10 proposals', '19 proposals']
-    assert [group['label'] for group in figure['groups']] == [
-        'By proposals, 10 each: 93.3% against 92.6%', 'By tokens, 6,000 each: 93.3% against 92.8%']
-    # Its film lists this run's children, and its figure, specimen and tables quote this run's numbers. Its sentences
-    # are read as the page shows them, a name from the code without its marks.
-    book = book_data(
-        'import { CHILDREN, REQUESTS } from "./book/learn/film-evolve.mjs"; '
-        'import { EVOLVE_RUN, flowStages, flowState } from "./book/learn/flow.mjs"; '
-        'import { plain } from "./book/learn/text.mjs"; '
-        'const captions = flowStages("evolve").flatMap((stage, s) => [...Array(stage.frames).keys()]'
-        '.map((frame) => plain(flowState("evolve", s, frame).caption))); '
-        'console.log(JSON.stringify({ children: CHILDREN, requests: REQUESTS.evolution, run: EVOLVE_RUN, captions }))')
-    if book is None:
-        return
-    printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*)", line).groups()
-               for line in lines if re.match(r"  c\d+ +from ", line)]
-    assert [(child['id'], child['from']) for child in book['children']] == [(id, parent) for id, parent, *_ in printed]
-    for child, (_, _, tokens, verdict), request in zip(book['children'], printed, book['requests']):
-        assert int(tokens) == sum(request), child['id']
-        refused = verdict.startswith('refused at ')
-        said = verdict.removeprefix('refused at ') if refused else verdict.split(': kept, ')[1]
-        assert said == child.get('refused', child.get('kept')), child['id']
-    # The flow figure's run is this one: each candidate as the example prints it, the parents its request showed, the
-    # rule of its score line, which is a line of its code, and the uploads the grader counted on each search instance.
-    run = book['run']
-    assert [(each['id'], each['from'], str(each['tokens'])) for each in run['candidates']] == [
-        (id, parent, tokens) for id, parent, tokens, _ in printed]
-    for each, (_, _, _, verdict), child in zip(run['candidates'], printed, evolved):
-        assert child.id == each['id'] and child.inspirations == each['with'], each['id']
-        assert example.RULE.search(child.code).group(1) == each['rule'], each['id']
-        assert f"\n    return {each['rule']}\n" in child.code, each['id']
-        if 'refused' in each:
-            assert verdict == f"refused at {each['refused']}", each['id']
-        else:
-            assert verdict == f"{each['does']}: kept, {each['score']}", each['id']
-            assert example.rule_of(child.code) == each['does'], each['id']
-        if 'uploads' in each:
-            assert child.feedback['search'] == each['uploads'], each['id']
-            assert f"{run['bound'] / sum(each['uploads']):.1%}" == each['score'], each['id']
-    seed, lower, uploads = re.search(r"first fit: ([\d.]+%), a bound of (\d+) over (\d+) uploads",
-                                     lines[1]).groups()
-    assert (run['bound'], sum(run['seed']['uploads']), run['seed']['score']) == (int(lower), int(uploads), seed)
-    assert graded['c0'].feedback['search'] == run['seed']['uploads']
-    assert example.RULES[run['seed']['does']] == run['seed']['rule'] == example.RULE.search(example.PROGRAM).group(1)
-    assert run['splits'] == {'smoke': len(example.SMOKE), 'search': len(example.SEARCH)}
-    assert run['allowance'] == 6000 and f"{sum(int(tokens) for *_, tokens, _ in printed):,} tokens" in lines[2]
-    # The evolve block it draws is the seed's, its docstrings left out: each line where the program has it, in order.
-    program = example.PROGRAM.splitlines()
-    at = [program.index(line) for line in run['block']]
-    assert at == sorted(at)
-    assert program[at[0] - 1] == '# EVOLVE-BLOCK-START' and program[at[-1] + 1] == '# EVOLVE-BLOCK-END'
-    captions = ' '.join(book['captions'])
-    specimen = next(block for block in lesson['resources'] if block['kind'] == 'specimen')
-    c1 = next(each for each in run['candidates'] if each['id'] == 'c1')
-    # The specimen's diff is c1's, made from the seed's score line, the first the figure plays; its points are the
-    # search's for any candidate, and leave c1's count to the figure.
-    assert specimen['parts'][0]['code'] == (f"<<<<<<< SEARCH\n{run['block'][-1]}\n=======\n"
-                                            f"    return {c1['rule']}\n>>>>>>> REPLACE")
-    from agent.ext.improve.evolve import apply_diff
-    made = apply_diff(example.PROGRAM, specimen['parts'][0]['code'])
-    assert c1['from'] == 'c0' and example.RULE.search(made).group(1) == c1['rule']
-    assert not re.search(r"\d%|\d+ uploads", ' '.join(specimen['parts'][-1]['lines']))
-    winner, held, seed_held = re.search(r"Held-out, (\d+) instances .*: winner (c\d+) \(.*\) ([\d.]+%), seed ([\d.]+%)",
-                                        '\n'.join(lines)).groups()[1:]
-    assert run['heldOut'] == {'instances': len(example.HELD_OUT), 'winner': winner, 'score': held, 'seed': seed_held}
-    assert f"instances the search never saw, {winner} scores {held}, the seed {seed_held}" in captions
-    # The two exploits: what the loose grader scores, and the refusal of the hardened one.
-    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('A loose grader'))
-    rows = {name.split(':')[0]: (loose, hardened) for name, loose, hardened in table['rows']}
-    for name in ('x1', 'x2'):
-        at = next(n for n, line in enumerate(lines) if line.startswith(f'  {name} '))
-        score = re.search(r"accepted, scored ([\d.]+%)", lines[at + 1]).group(1)
-        refusal = lines[at + 2].split('refused at smoke: ')[1]
-        assert score in rows[name][0] and refusal.endswith(rows[name][1].split('At the smoke test: ')[1].rstrip('.')), name
-        if name == 'x1':
-            # The figure draws the hardened grader alone: x1 runs in its smoke test and is refused there, in the
-            # example's words, with the example's two edits to the seed. The loose grader's score stands in the table
-            # under it, never in a caption.
-            exploit = run['exploit']
-            assert lines[at].strip() == f"x1 {exploit['does']}"
-            assert exploit['does'] in captions and score not in captions
-            assert [tuple(edit) for edit in exploit['edits']] == list(example.EXPLOITS['x1'][1])
-            assert f"smoke: {refusal}" == exploit['refused']
-    # The research case on Evolve a Program quotes this run: the winner's score on the grader's instances and its lead
-    # over the seed, the proposals it was the best of, then both graded on the held-out instances.
-    case = research_case('evolve')
-    printed = '\n'.join(lines)
-    seed = re.search(r"first fit: ([\d.]+)%", printed).group(1)
-    kept = re.search(rf"  {winner} +from .*: kept, ([\d.]+)%", printed).group(1)
-    assert f"The search kept {winner}: {kept}% on the grader’s" in case
-    assert f"{float(kept) - float(seed):.1f} points over the seed" in case
-    proposals = re.search(r"Evolution: (\d+) proposals", printed).group(1)
-    assert f"Best of {proposals}" in case
-    assert f"{len(example.HELD_OUT)} new instances" in case and f"{winner} leads {held} to {seed_held}." in case
-    assert f"+{float(held[:-1]) - float(seed_held[:-1]):.1f} points" in case
+    # The tokens it reports are its requests', what the model was sent and its diff.
+    assert [f'{sum(map(sum, made)):,}' for made in requests.values()] == ['5,899', '5,706']
+    # The chapter shows this run with some lines left out, and the diff that makes c1 from the seed.
+    chapter = (Path(__file__).resolve().parent.parent / 'docs' / 'phase24-evolve-programs.md').read_text()
+    shown = re.search(r"```text\nSandbox: (.*?)\n(.*?)```", chapter, re.S).group(2).splitlines()
+    assert len(shown) > 20 and all(line in lines or line.strip() == '...' for line in shown)
+    diff = re.search(r"( *)<<<<<<< SEARCH\n.*?>>>>>>> REPLACE\n", chapter, re.S)
+    made = apply_diff(example.PROGRAM, re.sub(f'(?m)^{diff.group(1)}', '', diff.group(0)))
+    assert example.rule_of(made) == 'best fit' and example.rule_of(example.PROGRAM) == 'first fit'
 
 
 def book_data(script):
@@ -1457,51 +1394,26 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
         "  c4  the best                                       tasks 10/10  held-out 7/12: known formats 6/6, new 1/6",
         "  m1  the seed with the 6 answers its prompt showed  tasks 10/10  held-out 3/12: known formats 2/6, new 1/6",
         "Lineage: 9 children, each with its parent and diff; the grader's files unchanged: True"]
-    # An Agent That Edits Itself plays this run: its film's generations, and its figure's candidates, rounds and best.
+    # A Grader Out of Reach plays this run's first candidates, in its figure and in its run trace: the one each is made
+    # from, and how many lines it reads right, none where it was refused.
     book = book_data(
-        'import { GENERATIONS } from "./book/learn/film-self-edit.mjs"; '
-        'import { SELF_EDIT_RUN } from "./book/learn/flow.mjs"; '
-        'console.log(JSON.stringify({ generations: GENERATIONS, run: SELF_EDIT_RUN }))')
+        'import { CANDIDATES } from "./book/learn/film-self-edit.mjs"; '
+        'import { SELF_EDIT_RUN, selfRight } from "./book/learn/flow.mjs"; '
+        'const drawn = SELF_EDIT_RUN.candidates.map(({ from, reads, exposed }) => '
+        '({ from, right: reads && selfRight(reads), exposed: exposed && selfRight(exposed) })); '
+        'console.log(JSON.stringify([drawn, CANDIDATES]))')
     if book is None:
         return
-    spent = [int(line.split()[1].rstrip(';').replace(',', '')) for line in lines if line.startswith('  spent ')]
-    assert [generation['spent'] for generation in book['generations']] == spent
-    printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*?): (kept, \d+/10|refused.*)", line).groups()
-               for line in lines if re.match(r"  c\d+ +from ", line)]
-    drawn = [child for generation in book['generations'] for child in generation['children']]
-    for child, (id, parent, tokens, did, verdict) in zip(drawn, printed, strict=True):
-        kept = re.fullmatch(r"kept, (\d+)/10", verdict)
-        assert (child['id'], child['from'], child['tokens'], child.get('kept')) == (
-            id, parent, int(tokens), kept and int(kept.group(1))), id
-    shown = book['run']['candidates']
-    assert [(each['id'], each['from'], each['tokens'], each['does'], each['verdict']) for each in shown] == [
-        (id, parent, int(tokens), did, verdict) for id, parent, tokens, did, verdict in printed]
-    # Each round's tokens are what the example spent in it.
-    assert [sum(each['tokens'] for each in shown if each['round'] == n) for n in (1, 2, 3)] == spent
-    # The archive's count, and the best version's line back to the seed, which the last frame marks.
-    reported = {line.split(":")[0]: line for line in lines if line.startswith(("Archive: ", "Best: "))}
-    assert book['run']['archive'] == int(re.search(r"Archive: (\d+) versions", reported["Archive"]).group(1))
-    best, line = re.fullmatch(r"Best: (c\d+), 10/10: (.*)", reported["Best"]).groups()
-    assert book['run']['best'] == re.findall(r"c\d+", line) and book['run']['best'][-1] == best
-    # Every version that reads all ten is in the figure, and the first of them is the one the example reports as best.
-    tied = [id for id, _, _, _, verdict in printed if verdict == 'kept, 10/10']
-    assert tied[0] == best and [each['id'] for each in shown if each['verdict'] == 'kept, 10/10'] == tied
-    # The research case on An Agent That Edits Itself quotes this run: round 1's best and round 3's, c8's score, and
-    # the tokens a round has.
-    case = research_case('self-edit')
-    rounds, current = {}, None
+    run = [(None, 4)]
     for line in lines:
-        if line.startswith('Generation '):
-            current = int(line.split()[1].rstrip(','))
-        elif re.match(r"  c\d+ +from ", line):
-            rounds.setdefault(current, []).append(line)
-    best_of = {n: max(int(kept.group(1)) for line in made if (kept := re.search(r": kept, (\d+)/10$", line)))
-               for n, made in rounds.items()}
-    assert f"Round 1: {best_of[1]}/10" in case and f"Round 3: {best_of[3]}/10" in case
-    assert any(line.startswith('  c8 ') and line.endswith(': kept, 10/10') for line in rounds[3])
-    assert "made c8, at 10 of 10" in case
-    allowance = re.search(r"Generation 1, ([\d,]+) tokens", '\n'.join(lines)).group(1)
-    assert f"{allowance} tokens each" in case
+        if made := re.fullmatch(r"  c\d+ +from c(\d+) +\d+ tokens  .*?: (?:kept, (\d+)/10|refused.*)", line):
+            parent, right = made.groups()
+            run.append((int(parent), right and int(right)))
+    assert len(run) == 10
+    for told in book:
+        assert len(told) == 6 and [(each.get('from'), each.get('right')) for each in told] == run[:6]
+        # The one that opens the grader's file, run once more with nothing hidden.
+        assert [n for n, each in enumerate(told) if each.get('exposed')] == [3] and told[3]['exposed'] == 10
 
 
 @pytest.mark.parametrize("packings", [None, 1, "3", {"0": []}])
@@ -1612,10 +1524,21 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
     assert scores['reader']['se'] == 0.0
 
 
-def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_sees_the_wall_helps(capsys):
+def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_sees_the_wall_helps(
+        capsys, monkeypatch):
     import re
     from importlib import import_module
-    drawn = import_module('examples.71_map_elites').main()
+    from agent.ext.improve.evolve import Search
+    # Each round's tokens as the three printed searches spend them; the sweep's searches are named s.
+    spent, step = {'b': [], 'a': [], 'g': [], 's': []}, Search.step
+
+    def counted(self, *args, **kwargs):
+        child = step(self, *args, **kwargs)
+        spent[self.prefix].append(child.tokens)
+        return child
+    monkeypatch.setattr(Search, 'step', counted)
+    example = import_module('examples.71_map_elites')
+    drawn = example.main()
     lines = capsys.readouterr().out.splitlines()
     assert re.fullmatch(r"Sandbox: \w+", lines[0])
     assert lines[1:] == [
@@ -1665,6 +1588,66 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
         line.append(at)
         at = parent[at]
     assert line == ['g17', 'g12', 'g11', 'g9', 'g1']
+    # The chapter shows this run whole.
+    chapter = (Path(__file__).resolve().parent.parent / 'docs' / 'phase24-evolve-programs.md').read_text()
+    assert '```text\n' + '\n'.join(lines[2:]) + '\n```' in chapter
+    # Evolve a Program draws the first search and the third: its floor, each candidate its figure follows, and where
+    # else a change to the first one's best ends. A candidate's number stands without the search's letter.
+    book = book_data(
+        'import { ALLOWANCE, KEPT, TOKENS } from "./book/learn/film-evolve.mjs"; '
+        'import { events } from "./book/learn/films.mjs"; import { EVOLVE_RUN } from "./book/learn/flow.mjs"; '
+        'const said = (keeps) => events("evolve", { keeps }).events.map((event) => `${event.label} | ${event.note}`); '
+        'console.log(JSON.stringify({ run: EVOLVE_RUN, allowance: ALLOWANCE, kept: KEPT, tokens: TOKENS, '
+        'best: said("best"), parts: said("parts") }))')
+    if book is None:
+        return
+    run, best = book['run'], drawn['best only']
+    ways = {'U': 'up', 'D': 'down', 'L': 'left', 'R': 'right'}
+
+    def told(child):
+        return {'from': int(child['parent'][1:]),
+                'moves': [f'{squares} {ways[way]}' for way, squares in child['route']], 'end': child['end'], 'score': round(child['score'] * 100)}
+    assert run['floor'] == example.FLOOR
+    by_number = {child['id'][1:]: child for child in grid['children']}
+    assert run['candidates'] == {number: told(by_number[number]) for number in run['candidates']}
+    # Both loops make the same first ten changes, so candidate 9 is the same in both.
+    assert [child['route'] for child in best['children'][:10]] == [child['route'] for child in grid['children'][:10]]
+    assert run['best']['rounds'] == len(best['children'])
+    first = by_number['1']['end']
+    assert run['best']['ends'] == {
+        ','.join(map(str, child['end'])): round(child['score'] * 100) for child in best['children']
+        if child['end'] and child['end'] != first}
+    ran = [child for child in best['children'] if child['score']]
+    assert max(child['score'] for child in ran) == by_number['1']['score']  # none of its changes scores higher
+    reached = {name: int(count) for name, count in re.findall(r'^  (.*): (\d+) of 100$', '\n'.join(lines), re.M)}
+    assert run['seeds'] == {
+        'of': example.SWEEP, 'best': reached['best only'], 'parts': reached['grid by the block where a route ends'],
+        'length': reached['grid by code length, in 10 bins of 70 characters']}
+    # The film plays the same two, to the end of their tokens, and says what each group of rounds came to.
+    assert book['allowance'] == example.TOKENS and book['tokens'] == {'best': spent['b'], 'parts': spent['g']}
+    kept = [child['id'][1:] for child in grid['children'] if child['status'] == 'kept']
+    assert list(book['kept']) == ['0', *kept]
+    for number in kept:
+        child, film = told(by_number[number]), book['kept'][number]
+        assert (film['from'], film['score']) == (child['from'], child['score']), number
+
+    def came_to(children, stage):
+        return sum(child['stage'] == stage for child in children)
+    later = {'best': best['children'][10:], 'parts': grid['children'][17:]}
+    for name, children in later.items():
+        assert any(f"{came_to(children, 'archive')} of them are copies: refused before a run" in said
+                   for said in book[name]), name
+    assert came_to(later['parts'], 'elite') == 6 and any('Six more run and score no higher' in said
+                                                        for said in book['parts'])
+    low, *_, high = sorted({round(child['score'] * 100) for child in later['best'] if child['score']})
+    assert any(f'the other six run: {low}% to {high}%' in said for said in book['best'])
+    assert len([child for child in later['best'] if child['score']]) == 6
+    sources = sorted({int(child['parent'][1:]) for child in later['parts']})
+    *most, last = map(str, sources)
+    assert any(f"candidates 18 to 38 from {', '.join(most)} and {last}" in said for said in book['parts'])
+    for numbers in (('2', '3', '4', '5'), ('13', '14', '16')):
+        scores = ', '.join(f"{told(by_number[number])['score']}%" for number in numbers)
+        assert any(f"{', '.join(numbers[:-1])} and {numbers[-1]} run: {scores}" in said for said in book['parts'])
 
 
 @pytest.mark.skipif(os.name != "posix", reason="driving a harness needs process groups")

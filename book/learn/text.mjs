@@ -96,10 +96,10 @@ export function afterFonts(refit) {
   if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(refit);
 }
 
-// A character the book's fonts lack, as the ↳ of Tracing's spans, is drawn in the first font of its stack the system
-// has that holds it. The first time one is laid out the browser asks the system for each family the stack names, one
-// at a time, and a switch to Tracing waited 20ms at 1x CPU on them in one frame. Asked once while the book is idle,
-// the answers are kept, and no page waits on them.
+// A character the book's fonts lack, as ↳, is drawn in the first font of its stack the system has that holds it. The
+// first time one is laid out the browser asks the system for each family the stack names, one at a time, and a switch
+// to a page that held one waited 20ms at 1x CPU on them in one frame. Asked once while the book is idle, the answers
+// are kept, and no page waits on them.
 export function askFallbacks() {
   const probe = document.createElement("span");
   probe.setAttribute("aria-hidden", "true");

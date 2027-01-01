@@ -1,18 +1,18 @@
 # Done checks
 
-A final answer is the model's word that the work is done. A done check is a
-command of the application's own that the runtime runs on each final answer,
-before that answer stands.
+A final answer is only a claim that the work is done. A done check is a command
+of the application's own that the runtime runs on each final answer, before that
+answer stands.
 
 ## The question
 
-Kim asks the report assistant to save July's report to `reports/july.csv`. The
+Ada asks the report assistant to save July's report to `reports/july.csv`. The
 model answers "Saved." and has written nothing. In
 [the agent loop](phase3-agent-loop.md) that answer ends the run: the first
-reply without a tool call is the final one, whatever the files say. Kim has a
-script, `check_report.py`, that looks at the file and says what is wrong with
-it. Who runs the script, what happens to an answer it fails, and what does Kim
-get when the model never gets it right?
+reply without a tool call is the final one, whatever the files say. Kim, who
+reviews Ada's reports, has a script, `check_report.py`, that looks at the file
+and says what is wrong with it. Who runs the script, what happens to an answer it
+fails, and what does Ada get when the model never gets it right?
 
 The runtime already holds back one kind of answer. One that does not match its
 [output schema](phase6-context-engineering.md#ask-for-structured-output) is
@@ -90,7 +90,7 @@ The other five parts are the ways this can go on:
   would have refused answer 1: reports/july.csv is missing
 ```
 
-In part 4 the third answer comes back to Kim all the same, with the word
+In part 4 the third answer comes back to Ada all the same, with the word
 "unverified" beside it. Scripted replies stand in for the model, so the example
 shows what the runtime does with an answer, not how a live model takes a
 refusal.
@@ -236,11 +236,12 @@ sent back. Once they are the ones you would have sent back yourself, enforce.
 
 ### An answer that claims nothing
 
-Some answers do not say that the work is done. A team's lead ends its run to
-wait for mail, a parent answers while its background children work, and an
-[always-on agent](phase22-always-on.md) finds nothing new. A done check rules
-on each of them and spends its rounds there. Only the application knows which
-answers claim something, so it wraps the check:
+Some answers do not say that the work is done. A model asks the user a question
+back, a team's lead ends its run to wait for mail, a parent answers while its
+background children work, and an [always-on agent](phase22-always-on.md) finds
+nothing new. A done check rules on each of them and spends its rounds there. Only
+the application knows which answers claim something, so it wraps the check. This
+one waits for a team:
 
 ```python
 from agent import Verdict

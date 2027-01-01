@@ -50,7 +50,7 @@
   "Only some of its tools": "只用其中一部分工具",
   "The app need not offer every tool a server lists: **enabled_tools** keeps only the ones it names, and **disabled_tools** leaves out the ones it names, each by the server’s own name, such as word_count.": "服务器列出的工具，应用不必全都提供：**enabled_tools** 里写了哪些，就只留哪些；**disabled_tools** 里写了哪些，就去掉哪些。两处写的都是服务器自己的工具名，例如 word_count。",
   "Loaded when needed": "用到时再加载",
-  "A server can start on **its first call**, and its tools can wait for **a search**, as [MCP Loading](#/lesson/mcp-loading/0) shows.": "服务器可以等到**第一次调用**时才启动，工具也可以等**搜索到了**才交给模型，见 [MCP 加载方式](#/lesson/mcp-loading/0)那一课。",
+  "A server can start on **its first call**, as [MCP Loading](#/lesson/mcp-loading/0) shows, and its tools can wait for **a search**, as [Tool Search](#/lesson/discovery/0) shows.": "服务器可以等到**第一次调用**时才启动，见 [MCP 加载方式](#/lesson/mcp-loading/0)那一课；它的工具也可以等**搜索到了**才交给模型，见[工具搜索](#/lesson/discovery/0)那一课。",
   "Claude Code: servers per user or project": "Claude Code：按用户或按项目配置服务器",
   "Codex: which MCP features it supports": "Codex：支持 MCP 的哪些功能",
   "LangChain: a server’s tools become agent tools": "LangChain：把服务器的工具变成 Agent 的工具",

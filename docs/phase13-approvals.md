@@ -1,12 +1,14 @@
 # Durable approvals
 
-Persist the pending decision and bind it to the exact operation it authorizes.
+A question to a person is saved beside the call it is about, so the answer can
+reach a later process.
 
 ## The question
 
-A call that records an order needs approval. It is saved, then the worker waits
-for a reviewer and restarts. Compare an approval of those exact arguments with a
-later proposal that changes them.
+Kim, who reviews Ada's reports, looks at every order before it is recorded. She
+may approve order 41 an hour later, when the process that asked is gone. Compare
+her approval of that exact call with a later call to the same tool with other
+arguments.
 
 ## Run it offline
 
@@ -25,13 +27,16 @@ paused: order-99 waits for a decision; attempts: order-41 1, order-99 0
 orders recorded: order-41
 ```
 
-One response asks to record orders 41 and 99. The first worker pauses at order
-41 and spends no attempt. A second worker opens the journal again, as a second
-process would, resumes the run, finds the decision still pending and pauses
-again, without asking Kim a second time. Kim approves order 41, and that worker resumes once more
-and records it. Given a database path and a decision, the example runs one
-worker, so two commands make the two processes real. Then it pauses again, since order 99
-is another call and waits for a decision of its own.
+One reply asks to record orders 41 and 99. Process A pauses at order 41 and
+spends no attempt. Process B opens the run journal again, resumes the run, finds
+the decision still pending and pauses again, without asking Kim a second time.
+Kim approves order 41, and Process B resumes once more and records it. Then the
+run pauses again, since order 99 is another call and waits for a decision of its
+own.
+
+Without arguments the example plays both processes in one. Given a database path
+and `wait`, `approve` or `reject`, it plays one of them, so two commands make the
+two processes real.
 
 ## How it works
 
@@ -43,12 +48,13 @@ spending the attempt budget.
 
 The attempt is counted before guards and approval run. A process that dies
 between the two leaves no request: on restart the call is settled as
-`Interrupted`, unless its tool is replay-safe, and it never runs unapproved.
+`Interrupted`, unless its tool is marked safe to repeat, and it never runs
+unapproved.
 
 LangGraph's [interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) also save a paused graph's state
 with a checkpointer and wait until the caller resumes it with a value.
 
-A paused call costs nothing while it waits: the worker can exit, and no request
+A paused run costs nothing while it waits: the process can exit, and no request
 is sent. An agent can also wait for a person inside an open turn and keep
 looking, and each look sends a request. A
 [Codex user's report](https://github.com/openai/codex/issues/70177) (22 December

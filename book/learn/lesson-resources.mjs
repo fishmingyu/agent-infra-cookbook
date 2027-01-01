@@ -85,8 +85,8 @@ const longestLine = (block, at) => Math.max(textWidth(plain(block.columns[at])),
 // columns of sentences a phrase takes at most 26%; beside values that are all a few words (`compactValues`), or one
 // column, which have room to spare, up to 40%, so "Both, then a reranker takes the top 150 to 20" no longer leaves
 // "20" on a line of its own beside columns three-quarters empty (R9C-02). Beside a verdict and one column of
-// sentences (`verdictColumn`) it takes up to 40% too, where that column keeps what its longest line needs, so
-// Trajectory's trials stand on one line beside their records. The value columns share the rest equally
+// sentences (`verdictColumn`) it takes up to 40% too, where that column keeps what its longest line needs, so a
+// long name stands on one line beside its grounds. The value columns share the rest equally
 // (`table-layout: fixed`), so alternatives set side by side always compare at one width; a verdict alone takes less
 // (`verdictShare`).
 export function nameShare(block) {
@@ -216,7 +216,7 @@ function resource(block, id, share = 0) {
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
         : lessonDiagramMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // The lesson's parts, with the state each holds, played as a flow figure, and a note under it as a diagram has.
-    // A lesson that plays two names its other by `figure`, as Plans & Verification names its plan's steps.
+    // A lesson that plays two names its other by `figure`.
     case "flow":
       return flowMarkup(block.figure ?? id)
         + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
@@ -259,8 +259,7 @@ export const hasTrace = (lesson) => Boolean(lesson.resources) && lesson.id in fi
 
 export function mountLessonResources(root, id) {
   const primary = root.querySelector(".lesson-resources");
-  // A lesson may play a diagram and a flow, or two flows, as Plans & Verification plays its plan's steps, then plan
-  // mode: each runs alone, under the name it was drawn with.
+  // A lesson may play a diagram and a flow, or two flows: each runs alone, under the name it was drawn with.
   const diagram = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
   const flows = [...primary.querySelectorAll(".flow")].map((figure) => mountFlow(figure, figure.dataset.flow));
   let replayed = null;

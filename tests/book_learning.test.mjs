@@ -33,11 +33,12 @@ test("search finds a lesson by its stage and by the headings it is read under, t
   const memory = find("memory");
   assert.ok(memory.indexOf("memory") < memory.indexOf("messages"), memory.join(" "));
   assert.deepEqual(memory.slice(0, 4).sort(), ["indexes", "memory", "retrieval", "revisions"]);
-  // A stage's name finds every lesson in it: "self" finds the four of Self-Improvement, not only the one named so.
+  // A stage's name finds every lesson in it: "self" finds the six of Self-Improvement, not only the one named so.
   const self = curriculum.lessons.filter((lesson) => lesson.group === "self-improvement").map((lesson) => lesson.id);
   assert.equal(curriculum.groups.find((group) => group.id === "self-improvement").label, "Self-Improvement");
-  assert.equal(self.length, 4);
-  assert.deepEqual(find("self-improvement"), self);
+  assert.equal(self.length, 6);
+  // The one whose title holds the words comes first, then the rest in the order of the course.
+  assert.deepEqual(find("self-improvement"), ["recursive", ...self.filter((id) => id !== "recursive")]);
   for (const id of self) assert.ok(find("self").includes(id), id);
   // A heading inside a lesson finds it, after the lessons whose own title or summary holds the words.
   const tracing = leadSections("tracing").find((section) => section.title === "Span");
@@ -54,57 +55,34 @@ test("search finds a lesson by its stage and by the headings it is read under, t
   assert.deepEqual(find("zzqx"), []);
 });
 
+// The course in order, a row for each stage: its core lessons, then its deep dives. Self-Improvement ends on a core
+// lesson, which every one before it in the stage prepares.
+const COURSE = {
+  basics: ["messages", "system", "tools", "loop", "stream", "retries", "output"],
+  context: ["sessions", "compaction", "caching", "branches", "retrieval", "indexes", "revisions", "memory"],
+  extensions: ["hooks", "skills", "mcp"],
+  safety: ["safety", "capabilities", "sandbox", "injection", "isolation"],
+  coding: ["workspace", "testloop", "commands", "checkpoints", "layers"],
+  verification: ["done-check", "planning", "plan-mode"],
+  "long-running": ["durable", "approvals", "steering", "always-on"],
+  "tools-at-scale": ["discovery", "mcp-loading", "program", "async"],
+  "multi-agent": ["subagents", "handoffs", "agent-messages", "coordination"],
+  "many-agents": ["swarm", "teams", "architectures", "budget"],
+  orchestration: ["remote-agents", "harness", "switch", "workers", "ask", "integrate"],
+  evaluation: ["eval", "trajectory", "final-state", "resolved", "tracing"],
+  "self-improvement": ["improve", "optimize", "experience", "evolve", "self-edit", "recursive"],
+};
+
 test("the course is one line: the next lesson is the next in order, deep dives included", () => {
-  const lessons = curriculum.lessons;
-  const lesson = (id) => lessons.find((item) => item.id === id);
-  // A stage's deep dives come after its core lessons, so Prompt Caching follows Context Compaction, and Branches it.
-  assert.equal(nextLesson(lessons, lesson("sessions")).id, "compaction");
-  assert.equal(nextLesson(lessons, lesson("compaction")).id, "caching");
-  assert.equal(nextLesson(lessons, lesson("caching")).id, "branches");
-  assert.equal(nextLesson(lessons, lesson("loop")).id, "stream");
-  assert.equal(nextLesson(lessons, lesson("stream")).id, "retries");
-  assert.equal(nextLesson(lessons, lesson("retries")).id, "output");
-  // Safety's core ends on Prompt Injection, after the Safety Controls unit, and its deep dive, Isolation Levels,
-  // follows. Tools at Scale has only deep dives; they stand between Safety and subagents.
-  assert.equal(nextLesson(lessons, lesson("sandbox")).id, "injection");
-  assert.equal(nextLesson(lessons, lesson("injection")).id, "isolation");
-  assert.equal(nextLesson(lessons, lesson("isolation")).id, "discovery");
-  // Tools on Demand: Tool Search, then MCP Loading, its second part.
-  assert.equal(nextLesson(lessons, lesson("discovery")).id, "mcp-loading");
-  assert.equal(nextLesson(lessons, lesson("mcp-loading")).id, "program");
-  assert.equal(nextLesson(lessons, lesson("async")).id, "subagents");
-  // Multi-Agent: four ways for one agent to reach another, each told apart by what passes between them, then the two
-  // arrangements made of them, a swarm and a team, and then what its deep dives add: how a finding travels between
-  // workers, one budget for all of them, and an agent in another process.
-  assert.equal(nextLesson(lessons, lesson("subagents")).id, "handoffs");
-  assert.equal(nextLesson(lessons, lesson("handoffs")).id, "agent-messages");
-  assert.equal(nextLesson(lessons, lesson("agent-messages")).id, "coordination");
-  assert.equal(nextLesson(lessons, lesson("coordination")).id, "swarm");
-  assert.equal(nextLesson(lessons, lesson("swarm")).id, "teams");
-  assert.equal(nextLesson(lessons, lesson("teams")).id, "architectures");
-  assert.equal(nextLesson(lessons, lesson("architectures")).id, "budget");
-  assert.equal(nextLesson(lessons, lesson("budget")).id, "remote-agents");
-  assert.equal(nextLesson(lessons, lesson("remote-agents")).id, "planning");
-  // Long-running work's deep dives follow Planning and end on Tracing, which needs Durable Execution; Coding Agents
-  // comes before Evaluation: its two core lessons, then its deep dives.
-  assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");
-  assert.equal(nextLesson(lessons, lesson("approvals")).id, "steering");
-  assert.equal(nextLesson(lessons, lesson("steering")).id, "always-on");
-  assert.equal(nextLesson(lessons, lesson("always-on")).id, "tracing");
-  assert.equal(nextLesson(lessons, lesson("tracing")).id, "workspace");
-  assert.equal(lesson("tracing").group, "long-running");
-  // Verification stands between Evaluation, which grades a run from outside, and Orchestration.
-  assert.equal(nextLesson(lessons, lesson("final-state")).id, "done-check");
-  assert.equal(nextLesson(lessons, lesson("done-check")).id, "harness");
-  assert.equal(nextLesson(lessons, lesson("harness")).id, "workers");
-  assert.equal(nextLesson(lessons, lesson("workers")).id, "integrate");
-  assert.equal(nextLesson(lessons, lesson("integrate")).id, "ask");
-  assert.equal(nextLesson(lessons, lesson("ask")).id, "switch");
-  assert.equal(nextLesson(lessons, lesson("switch")).id, "optimize");
-  assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
-  assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "layers");
-  assert.equal(nextLesson(lessons, lesson("layers")).id, "eval");
-  assert.equal(nextLesson(lessons, lessons.at(-1)), undefined);
+  const { groups, lessons } = curriculum;
+  assert.deepEqual(groups.map((group) => group.id), Object.keys(COURSE));
+  for (const [stage, ids] of Object.entries(COURSE)) {
+    assert.deepEqual(lessons.filter((lesson) => lesson.group === stage).map((lesson) => lesson.id), ids, stage);
+  }
+  const order = Object.values(COURSE).flat();
+  for (const [at, id] of order.entries()) {
+    assert.equal(nextLesson(lessons, lessons.find((lesson) => lesson.id === id))?.id, order[at + 1], id);
+  }
 });
 
 test("every lesson's page has a body: a panel of its own, its resources, a flow figure or a film", () => {
@@ -223,9 +201,9 @@ test("the introduction counts once in progress, including saved completions", ()
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 
-test("the twelve stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
+test("the thirteen stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
   const { lessons, groups } = curriculum;
-  assert.equal(groups.length, 12);
+  assert.equal(groups.length, 13);
   assert.equal(curriculum.introduction.group, groups[0].id);
   assert.deepEqual(
     [...new Set(lessons.map((lesson) => lesson.group))],
@@ -277,9 +255,10 @@ test("every lesson names one to five pages from elsewhere: whose it is, its poin
   // documentation, which Handoffs reads for the handoff that is a tool, and www.anthropic.com one article: how the
   // agent behind Claude's Research runs subagents in parallel and what that costs, which Agent Swarm reads.
   // huggingface.co holds one post: how an agentic evaluation is built, its grader checked and its rollouts clustered,
-  // which Evaluation reads. blog.cloudflare.com holds the post that named Code Mode, which Programmatic Tools reads.
+  // which the lessons of Evaluation read. blog.cloudflare.com holds the post that named Code Mode, which Programmatic
+  // Tools reads.
   // claude.com holds Anthropic's article on the parts around the loop that keep an agent on, which Always-On Agents
-  // reads and sets beside this runtime.
+  // reads and its chapter sets beside this runtime.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com",
     "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com",
     "huggingface.co", "blog.cloudflare.com", "claude.com",
@@ -368,14 +347,13 @@ test("the runtime map links every question", () => {
 
 test("the hooks figure keeps the request on screen at Model Client, and shows what the hook does to it at each place", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
-    ["messages", "system", "tools", "loop", "stream", "retries", "output", "sessions", "compaction", "caching", "branches", "retrieval", "revisions",
-     "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "injection", "isolation", "discovery", "mcp-loading", "async", "subagents",
-     "handoffs", "agent-messages", "coordination", "swarm", "teams", "budget", "remote-agents",
-     "planning", "durable", "approvals", "steering", "always-on", "tracing",
-     "workspace", "testloop",
-     "commands", "checkpoints", "layers", "eval", "trajectory", "resolved", "final-state", "done-check",
-     "harness", "workers", "integrate", "ask", "switch", "optimize", "experience", "evolve", "self-edit"]);
+    ["messages", "system", "tools", "loop", "stream", "retries", "output", "sessions", "compaction", "caching",
+     "branches", "retrieval", "revisions", "memory", "hooks", "skills", "mcp", "safety", "capabilities", "sandbox",
+     "injection", "isolation", "workspace", "testloop", "commands", "checkpoints", "layers", "done-check", "planning",
+     "plan-mode", "durable", "approvals", "steering", "always-on", "discovery", "mcp-loading", "async", "subagents",
+     "handoffs", "agent-messages", "coordination", "swarm", "teams", "budget", "remote-agents", "harness", "switch",
+     "workers", "ask", "integrate", "eval", "trajectory", "final-state", "resolved", "tracing", "improve", "optimize",
+     "experience", "evolve", "self-edit", "recursive"]);
   const figure = flowMarkup("hooks");
   // Parts are named, and the hook names the three places the loop calls it as agent/loop.py's Hook names its
   // methods, each in the hook where its line reaches it; nothing else drawn is code, and there is no setting to choose.

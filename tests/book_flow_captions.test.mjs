@@ -6,7 +6,7 @@ import { flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 // Structured Output's page draws figures of its own (structured-output.mjs); its older flow is registered, not shown.
-// A lesson may play a second flow, named by its block's `figure`, as Plans & Verification plays its plan's steps.
+// A lesson may play a second flow, named by its block's `figure`.
 const SHOWN = course.lessons.flatMap((lesson) => [lesson.id, ...(lesson.resources ?? [])
   .flatMap((block) => block.kind === "flow" && block.figure ? [block.figure] : [])])
   .filter((id) => hasFlow(id) && id !== "output");

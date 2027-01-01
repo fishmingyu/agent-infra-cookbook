@@ -38,7 +38,7 @@ const written = ({ role, content, tool_calls: calls }) => [role, calls ? `Tool c
 }).join(", ")}` : content];
 
 const LESSONS = ["subagents", "swarm", "handoffs", "agent-messages", "coordination", "teams", "remote-agents",
-  "planning", "durable", "approvals", "steering", "always-on"];
+  "planning", "plan-mode", "durable", "approvals", "steering", "always-on"];
 
 test("the text these lessons show uses the book's apostrophe and spelling, and a film's counts read as English", () => {
   const skipped = new Set(["code", "codeSteps", "example", "href", "source", "doc", "id"]);
@@ -687,7 +687,8 @@ print(json.dumps([context.session.get_items() for context in found["server"].con
   assert.ok(!entry.resources.some(block => block.title === table.title));
 });
 
-test("the Plans & Verification figure plays examples/18_planning.py: A fails, the comparison is refused, B stands", skip, () => {
+test("the Checked Steps figure plays examples/18_planning.py: A fails, the comparison is refused, B stands", skip,
+  () => {
   const printed = python(["-m", "examples.18_planning"]);
   const code = readFileSync(new URL("examples/18_planning.py", root), "utf8");
   // The calls' panel holds each call and its result as the example prints them, in the order the model makes them; a
@@ -705,16 +706,23 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
     ["compare", "a, b", "totals agree"]]);
   assert.equal(`answer: ${PLAN_STEPS.answer}`, lines(printed).find(line => line.startsWith("answer: ")));
   // The task, and what A and B are, are said before the table and the figure, as the example's run asks (R17-C1).
-  // The exports are named there too, so the figure's stale export and fresh export have a referent (R18).
-  const task = leadSections("planning").find((section) => section.title === "Two exports that must agree");
-  assert.match(task.text,
-    /compare July–September spend in the expense exports of two sources, \*\*A and B\*\*, whose totals must agree\.$/);
+  // The exports are named there too, so the figure's stale export and fresh export have a referent (R18), and what
+  // goes wrong with no check between the steps: A's export stops early, raises no error, and is compared anyway.
+  const [task, tools] = leadSections("planning");
+  assert.match(task.text, /^Ada asks the assistant to compare July–September spend in two sources, \*\*A and B\*\*\. /);
+  assert.match(task.text, /A’s export stops on August 31 with no error, and the totals are \*\*compared anyway\*\*\.$/);
   assert.match(code, /\.run\(\n\s+"Compare July to September spend in sources A and B\."\)/);
+  // The model learns the steps from a tool of the plan's own, which the example's scripted model never calls.
+  const planTools = readFileSync(new URL("agent/ext/long_running/planning.py", root), "utf8");
+  for (const name of ["plan_status", "run_step", "revise_step"])
+    assert.ok(tools.text.includes(`**${name}**`) && planTools.includes(`Tool('${name}'`), name);
+  assert.ok(!printed.includes("plan_status") && !code.includes('"plan_status"'));
+  assert.match(course.lessons.find((item) => item.id === "planning").exampleAbout, /skips `plan_status`/);
   // A's date is said where it shows: the result of a's read, after the frame that runs it.
-  const second = flowState("plan-steps", 0, 1).caption;
-  assert.ok(!second.includes("2026-08-31") && flowState("plan-steps", 0, 2).caption.includes("2026-08-31"), second);
+  const second = flowState("planning", 0, 1).caption;
+  assert.ok(!second.includes("2026-08-31") && flowState("planning", 0, 2).caption.includes("2026-08-31"), second);
   // The figure draws them as they are, the result's words whole on a wide stage.
-  const figure = flowMarkup("plan-steps", { layout: undefined });
+  const figure = flowMarkup("planning", { layout: undefined });
   const words = (key) => figure.split(`data-thing="${key}">`)[1].split('<div class="flow-thing"')[0]
     .split('<div class="flow-foot')[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   PLAN_STEPS.calls.forEach(([call, result, , args], n) =>
@@ -729,8 +737,8 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
   PLAN_STEPS.steps.forEach(([id, needs, check]) => assert.equal(words(id), `${id} ${needs} ${check}`));
   // Frame by frame: each call lands, then its result comes back, in the example's order; each state a step takes is
   // the verification history the example prints, and only revise_step puts a step back to pending.
-  const all = flowStages("plan-steps").flatMap((stage, s) =>
-    [...Array(stage.frames).keys()].map(frame => ({ stage: stage.name, ...flowState("plan-steps", s, frame) })));
+  const all = flowStages("planning").flatMap((stage, s) =>
+    [...Array(stage.frames).keys()].map(frame => ({ stage: stage.name, ...flowState("planning", s, frame) })));
   const appears = (key) => all.findIndex(state => state.things[key].show);
   const calls = PLAN_STEPS.calls.map((_, n) => appears(`call${n}`));
   assert.deepEqual(calls, [...calls].sort((x, y) => x - y));
@@ -746,7 +754,14 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
     lines(printed).find(line => line.startsWith("verification")));
   const reset = all.findIndex((state, n) => n && state.things.aPending.show && !all[n - 1].things.aPending.show);
   assert.equal(reset, calls[3]);
-  // Compare, refused before it ran, was pending already: the revision lights its row and leaves its state unmarked,
+  // What the refusal prevents is said right after it, over the two totals the example's compare would have read: A's
+  // runs through August, B's through September.
+  const without = all[appears("result2") + 1];
+  assert.equal(without.caption, "Without a check, A’s two months would be compared with B’s three.");
+  assert.deepEqual(Object.keys(without.things).filter((key) => without.things[key].is === "is-new"),
+    ["result0", "result1"]);
+  assert.match(code, /\("A", False\): \("2026-08-31", 12100\), .*\("B", False\): \("2026-09-30", 18240\)/);
+  // Compare, refused before it ran, was pending already: changing step a lights its row and leaves its state unmarked,
   // as the caption says it is reset with a (R18).
   const { aPending, comparePending, bVerified } = all[reset].things;
   assert.ok(aPending.is === "is-new" && comparePending.show && comparePending.is === "" && bVerified.show);
@@ -762,15 +777,15 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
   assert.deepEqual(all.at(-1).about, ["answer"]);
 });
 
-test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py: its rule, each call and the files", skip, () => {
+test("the Plan Mode figure plays examples/72_plan_mode.py: its rule, each call and the files", skip, () => {
   const printed = python(["-m", "examples.72_plan_mode"]);
   const code = readFileSync(new URL("examples/72_plan_mode.py", root), "utf8");
-  const figure = flowMarkup("planning");
+  const figure = flowMarkup("plan-mode");
   // A thing's words, as the figure draws them.
   const words = (key) => figure.split(`data-thing="${key}">`)[1].split('<div class="flow-thing"')[0]
     .split('<div class="flow-foot')[0].replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
-  const states = flowStages("planning").flatMap((stage, s) =>
-    [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("planning", s, frame) })));
+  const states = flowStages("plan-mode").flatMap((stage, s) =>
+    [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("plan-mode", s, frame) })));
   const atEnd = (name) => states.filter((state) => state.stage === name).at(-1);
   // The rule's rows are plan_mode's: plan's four tools and their checks, and build's entry for every tool.
   const plan = code.match(/rules = \{"plan": \{([\s\S]*?)\},/)[1];
@@ -819,23 +834,28 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py: its 
   assert.ok(states.some((state) => /starts the next run in build mode, on the same Session\./.test(plain(state.caption))));
   assert.match(code, /result = agent\.run\(task, session=session, context=\{"mode": mode/);
   assert.match(printed, /^build +read_file plan\.md: allowed$/m);
-  // The lesson marks the example's rule at each stage the flow plays.
-  const lesson = course.lessons.find((item) => item.id === "planning");
-  assert.deepEqual(lesson.resources.map((block) => [block.kind, block.figure]),
-    [["comparison", undefined], ["flow", "plan-steps"], ["terms", undefined], ["flow", undefined]]);
-  // Two kinds of plan, each said before its figure: the app's list of checked steps above the table, and, between the
-  // two figures, the model's own plan.md, which the one rule keeps to itself until a person approves. The subtitle
-  // says a step runs once the steps it needs pass, and that in plan mode the model writes, not the mode (R17-C1); it
-  // never says the model's plan is verified.
-  assert.match(leadSections("planning")[0].text, /\*\*tool steps\*\* the app sets before the run/);
-  const twoModes = lesson.resources.find((block) => block.kind === "terms");
+  // The lesson marks the example's rule at each stage the flow plays. Checked Steps holds the app's plan, a list of
+  // checked steps over its table; Plan Mode the model's own, plan.md, which one rule keeps to itself until a person
+  // approves. It never says that the model's plan is verified.
+  const [checked, modes] = ["planning", "plan-mode"].map((id) => course.lessons.find((item) => item.id === id));
+  assert.deepEqual([checked, modes].map((lesson) => lesson.resources.map((block) => block.kind)),
+    [["comparison", "flow"], ["terms", "flow"]]);
+  assert.match(leadSections("planning")[1].text, /^A \*\*plan\*\* is the app’s list of \*\*steps\*\*/);
+  const twoModes = modes.resources.find((block) => block.kind === "terms");
   assert.match(twoModes.text, /the plan is \*\*the model’s own\*\*/);
   assert.deepEqual(twoModes.items.map(([name]) => name), ["Plan mode", "Build mode"]);
-  assert.match(lesson.summary,
-    /^Steps run once the steps they need pass; in plan mode the model writes only its plan\.$/);
-  for (const stage of [...flowStages("plan-steps"), ...flowStages("planning")])
-    assert.ok(stage.name in lesson.codeSteps, stage.name);
-  assert.ok(lesson.code.includes("examples/72_plan_mode.py::plan_mode"));
+  // The mode is a rule of Permissions, a lesson the reader has had, and the figure's part has that lesson's name.
+  assert.ok(twoModes.text.includes("[Permissions](#/lesson/capabilities/0)"));
+  assert.ok(figure.includes(">Permissions<") && figure.includes(">The Rule in Permissions<"));
+  // The page opens on what a plan is for: both functions of the example's module hold the slice, and only total()
+  // should not, as the plan's two lines say.
+  const [opening] = leadSections("plan-mode");
+  assert.match(opening.text, /fix to `total\(\)`.*`reminders\(\)`, in the same file, leaves it out \*\*on purpose\*\*/);
+  assert.equal(module.filter((line) => line.includes("expenses[1:]")).length, 2);
+  assert.match(written[1], /^2\. Leave reminders\(\) as it is: it skips the first expense on purpose\.$/);
+  for (const lesson of [checked, modes])
+    for (const stage of flowStages(lesson.id)) assert.ok(stage.name in lesson.codeSteps, `${lesson.id}: ${stage.name}`);
+  assert.ok(modes.code.includes("examples/72_plan_mode.py::plan_mode"));
 });
 
 test("the Shared State figure plays examples/22_coordination.py: each read, each write and the report", skip, () => {

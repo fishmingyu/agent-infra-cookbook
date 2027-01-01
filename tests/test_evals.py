@@ -255,7 +255,7 @@ def test_each_failure_is_named_by_what_its_record_shows(agent):
     trials = {
         "passed": [reply(calls=[{"a": 2, "b": 3}]), reply("5")],
         "no action": [reply("5 is saved")],  # passes the answer check; the grader below finds nothing saved
-        "tool error: ModuleNotFoundError": [call("save", {"path": "q3.pdf"}), reply("Saved.")],
+        "tool error: ModuleNotFoundError": [call("save", {"path": "july.pdf"}), reply("Saved.")],
         "wrong result": [reply(calls=[{"a": 2, "b": 4}]), reply("6")],
         "out of turns": [reply(calls=[{"a": 2, "b": 3}])] * 3,
         "unscored": [APIConnectionError("offline")],

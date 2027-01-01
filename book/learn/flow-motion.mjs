@@ -173,9 +173,9 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, stoo
   // thing sets off with the line it rides, from the part the line leaves to the part it reaches, as Sessions' call
   // comes back from Model Client along the reply once the request has reached it; one that rides none sets off once
   // the lines and things that land in the part it leaves, or in the part its panel magnifies, have landed there, as
-  // Capabilities' writes leave the process once the script has reached it and Final State's receipts move once the
-  // line into July has, and before the lines after them. Each waits only on what comes before it, so
-  // nothing waits on itself; things that leave one place together set off a little apart, so each is seen.
+  // Capabilities' writes leave the process once the script has reached it, and before the lines after them. Each
+  // waits only on what comes before it, so nothing waits on itself; things that leave one place together set off a
+  // little apart, so each is seen.
   const chain = [...lit].sort((a, b) => after.active.indexOf(a.id) - after.active.indexOf(b.id));
   const inner = point => holders(boxes, point)[0];
   // The part a thing sets off from, where it stood.
@@ -392,10 +392,10 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
 // the frame names (`about`): `span`, from its top to its bottom; `end`, where the things it changes stand after it,
 // with the parts it names, its effect, or null; `marks`, where those of them it marks stand (a class, as a new row's,
 // or lit or named), or null; `adds`, where those it marks stand with those it brings into view unmarked, as a
-// worker's pill for its turn, and the parts it names, as Final State's july/ over the files Tools moves in it, or
-// null; and `brings`, each thing it brings, its top and bottom: one it shows that was not shown or stood elsewhere,
-// that takes a look (an `is-` class) or the step's light it did not have, or that it names, and not one that only
-// changes face or loses its light, as a gauge does once its request is sent, or null; and `shown`, each thing it
+// worker's pill for its turn, and the parts it names, or null; and `brings`, each thing it brings, its top and
+// bottom: one it shows that was not shown or stood elsewhere, that takes a look (an `is-` class) or the step's light
+// it did not have, or that it names, and not one that only changes face or loses its light, as a gauge does once its
+// request is sent, or null; and `shown`, each thing it
 // changes that shows once it has, those it brings among them, or null. Where the frame says which things its sentence
 // is about (`lead`), `lead` is their top and bottom, and `rows` each thing the stage shows then. Null where nothing
 // changes. A thing put out

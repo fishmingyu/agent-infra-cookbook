@@ -17,7 +17,7 @@ import { ALLOWED, COMMANDS, KERNEL, ORDER, PAGE } from "./film-isolation.mjs";
 // A flow figure: a few parts of the runtime, the lines between them, and the things that travel those lines.
 // It plays one run in stages. In each stage a thing moves, is changed or is stopped, so the reader sees what a
 // part does to what passes it. The figure names parts and shows payloads; it carries no code and no sentences,
-// except where code is the payload, as Evolve a Program's evolve block is.
+// except where code is the payload, as the tool An Agent That Edits Itself changes is.
 // It takes the film's place in the lessons listed in FLOWS.
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
@@ -870,22 +870,23 @@ export const TOOL_SEARCH = { held: HELD, total: 100,
   query: "calendar", found: FOUND.map(([name]) => name), called: ["calendar_search", "calendar_cancel"] };
 // What the example prints at its end, the definitions no request and no result carried: the hundred but the one
 // offered and the three found. Tools lists it under its rows on the last step, where a phone's view ends, with the
-// count the metric over the figure gives, which by then stands out of view.
+// count the one metric over the figure gives, which by then stands out of view.
 const SENT = NEEDED.length + FOUND.length;
 const NEVER_SENT = `Definitions sent: ${SENT} of ${TOOL_SEARCH.total}; never sent: ${TOOL_SEARCH.total - SENT}`;
 // Context, as the example's result keeps it: [key, role, the message's lines]. The system prompt is cut after its
-// first two groups, and the search's result after its first match, calendar_cancel's definition, where
-// calendar_create's follows; a mark stands for the rest. A call reads "Tool call:", its name and the arguments the
-// model sent. A row on either layout holds 33 characters, so a line longer than that folds (`foldSaid`) the same way
-// on both; the tool a call_tool call names is marked as the runtime unwraps it.
+// first two groups. The search's result gives its first match, calendar_cancel's definition, whole, and the other two
+// by their names; a mark stands for the rest of each, and for the result's first field, which lists the three names
+// once more. A call reads "Tool call:", its name and the arguments the model sent. A row on either layout holds 33
+// characters, so a line longer than that folds (`foldSaid`) the same way on both; the tool a call_tool call names is
+// marked as the runtime unwraps it.
 export const DISCOVERY_CONTEXT = [
   ["groups", "system", ["More tools are not offered yet. find_tools searches them; these are their groups:",
     "- calendar: Search, create and cancel events.", "- expenses: File and check expense reports.", "…"]],
   ["asked", "user", ["Cancel Thursday’s design review."]],
   ["search", "assistant", ['Tool call: find_tools {"query": "calendar"}']],
-  ["found", "tool", ['{"activated": ["calendar_cancel", "calendar_create", "calendar_search"], "matches": [{"name": '
-    + '"calendar_cancel", "description": "Cancel a calendar event.", "parameters": {"type": "object", "properties": '
-    + '{"event_id": {"type": "string"}, "notify": {"type": "boolean"}}}}, …]}']],
+  ["found", "tool", ['{…, "matches": [{"name": "calendar_cancel", "description": "Cancel a calendar event.", '
+    + '"parameters": {"type": "object", "properties": {"event_id": {"type": "string"}, '
+    + '"notify": {"type": "boolean"}}}}, {"name": "calendar_create", …}, {"name": "calendar_search", …}]}']],
   ["use", "assistant", ['Tool call: call_tool {"name": "calendar_search", "arguments": {"query": "design review"}}']],
   ["ran", "tool", ['[{"id": "evt-41", "title": "Design review", "day": "Thursday"}]']],
   ["cancel", "assistant",
@@ -975,20 +976,17 @@ const discoveryThings = (g) => {
   };
 };
 const discoveryScene = (g) => ({
-  title: "Cancel Thursday’s Review With Two of a Hundred Tools",
+  title: "Cancel Thursday’s Review: 4 of 100 Definitions Sent",
   // The figure ends in bare text, the rows of its lists, so a line stands over the step's sentence.
   footRule: true,
   timeline: true,
   detail: true,
   frameMs: 1800,
   size: g.size,
-  // A request carries the definition of every tool it offers, and the messages its Context holds: the search's
-  // result carries the definitions of the three it found. The count goes up as the request that carries them does.
-  metrics: [
-    { id: "held", label: "Tools the runtime holds", start: "100" },
-    { id: "offered", label: "Definitions sent to the model", start: "0 of 100" },
-    { id: "list", label: "The tools a request offers", start: "—" },
-  ],
+  // One number, the one the lesson is about. A request carries the definition of every tool it offers, and the
+  // messages its Context holds: the search's result carries the definitions of the three it found. The count goes up
+  // as the request that carries them does.
+  metrics: [{ id: "offered", label: "Definitions sent to the model", start: "0 of 100" }],
   parts: [
     { id: "offered", label: "Tools the request offers", box: g.box.offered, kind: "record" },
     { id: "held", label: "Tools", box: g.box.held, kind: "record", as: "tools" },
@@ -1017,7 +1015,7 @@ const discoveryScene = (g) => ({
           active: ["held", "offered", "finder", "caller", ...NEEDED.map(([name]) => `${name}_offered`)],
           finder: { show: true, is: "is-new" }, caller: { show: true, is: "is-new" }, noneOffered: { show: false },
           ...Object.fromEntries(NEEDED.map(([name], row) => [`${name}_offered`, { ...g.offered(row), is: "is-new" }])),
-          metrics: { list: "3 tools", offered: "1 of 100" } },
+          metrics: { offered: "1 of 100" } },
         { caption: "The system prompt names the groups of the rest, none of their tools.",
           active: ["said", "groups"], finder: { is: "" }, caller: { is: "" },
           ...Object.fromEntries(NEEDED.map(([name]) => [`${name}_offered`, { is: "" }])),
@@ -1041,7 +1039,7 @@ const discoveryScene = (g) => ({
           active: ["held", "runSearch", ...HELD.map(([name]) => name)], lingerMs: 1000 },
         { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)],
           lead: FOUND.map(([name]) => name), ...others },
-        { caption: "The result names all three, and carries their definitions.", active: ["said", "found"],
+        { caption: "The result carries the definitions of all three.", active: ["said", "found"],
           search: { is: "" }, runSearch: { show: false }, found: { show: true, is: "is-new" } },
       ],
     },
@@ -1049,8 +1047,8 @@ const discoveryScene = (g) => ({
       name: "Call what was found",
       frames: [
         // The three found are in Context, the search's result; the request's list of tools is the same three.
-        { caption: "The next request offers no new tool; the three found are only text.",
-          active: ["offered", "found"], metrics: { list: "the same 3 tools", offered: "4 of 100" } },
+        { caption: "The next request carries those three as text, and offers no new tool.",
+          active: ["offered", "found"], metrics: { offered: "4 of 100" } },
         { caption: "The model calls `calendar_search` through `call_tool`.", active: ["said", "use"],
           found: { is: "" }, use: { show: true, is: "is-new" } },
         { caption: "The runtime unwraps `call_tool` and runs `calendar_search` by name.",
@@ -1068,9 +1066,6 @@ const discoveryScene = (g) => ({
           ...each(["cancelled", "answer"], { show: true, is: "is-new" }) },
         { caption: "Of 100 definitions, 4 were sent, and 96 never were.",
           active: ["held"], ...each(["cancelled", "answer"], { is: "" }), neverSent: { show: true, is: "is-new" } },
-        // The two it called light in Tools' list, beside the row that counts what was sent.
-        { caption: "The model called 2 of them: `calendar_search` and `calendar_cancel`.", neverSent: { is: "" },
-          active: ["held", "calendar_search", "calendar_cancel"] },
       ],
     },
   ],
@@ -1195,12 +1190,13 @@ const ledgerRests = (top, { inner: [ix, iw] }) =>
 // Steering and Always-on Agents draw their parts as Skills does: a small overview at the left, and two panels that
 // magnify parts of it with what they hold in the lesson's example, a row appearing as the line into its part lands
 // (`mirrors`). A row is a message as the example has it, its role chip (a notice's in the runtime's gray) or a name,
-// then its text, broken at spaces to the room the row leaves it, in characters, which the book's monospace makes
-// exact: at --text-sm a character is 9 wide. A row is 18 a line, with 8 over and under it, so a row of one line is as
-// tall as Skills' rows; rows stand 6 apart, the first 41 under the panel's top (`stackIn`). Each figure has a phone
-// layout with the same frames (`layouts.phone`), as Durable execution has: a narrower overview on a stage 336 wide,
-// the panels under it, their rows 292 wide in the same type, 6 over and under each line, broken at 19 characters, or
-// 13 beside the time at a row's end. Durable execution's Session holds its messages in the same rows on a desktop.
+// then its text, its own line ends kept and each line broken at spaces to the room the row leaves it, in characters,
+// which the book's monospace makes exact: at --text-sm a character is 9 wide. A row is 18 a line, with 8 over and
+// under it, so a row of one line is as tall as Skills' rows; rows stand 6 apart, the first 41 under the panel's top
+// (`stackIn`). Each figure has a phone layout with the same frames (`layouts.phone`), as Durable execution has: a
+// narrower overview on a stage 336 wide, the panels under it, their rows 292 wide in the same type, 6 over and under
+// each line, broken at 19 characters, or 13 beside the time at a row's end. Durable execution's Session holds its
+// messages in the same rows on a desktop.
 const ROWS_WIDE = { x: 710, chars: 52, tagged: 46, pad: 8, first: 41 };
 const ROWS_PHONE = { x: 168, chars: 19, tagged: 13, pad: 6, first: 41 };
 const ROW_GAP = 6, ROW_LINE = 18;
@@ -1214,7 +1210,7 @@ const rowHead = (head) => head === "notice" ? `<span class="player-chip actor-ru
   : ROLE_ACTOR[head] ? chip(head) : `<span class="flow-source">${escape(head)}</span>`;
 // A row in a layout: its markup and its height. `tag` stands at its end, as the time an event arrived.
 const panelRow = (head, text, rows, { tag = "", kind = "" } = {}) => {
-  const lines = breakWords(text, tag ? rows.tagged : rows.chars);
+  const lines = String(text).split("\n").flatMap((line) => breakWords(line, tag ? rows.tagged : rows.chars));
   return { height: 2 * rows.pad + ROW_LINE * lines.length,
     html: `<div class="flow-line is-said${kind ? ` is-${kind}` : ""}">${rowHead(head)}<span class="flow-said-lines">${
       lines.map((line) => `<span>${escape(line)}</span>`).join("")}</span>${
@@ -1234,14 +1230,17 @@ const panelFor = ([x, top, width], heights, rows) => [x, top, width,
   rows.first + Math.max(...heights.map((stack) => stack.reduce((sum, h) => sum + h + ROW_GAP, -ROW_GAP))) + 12];
 
 // Durable execution (agent/ext/long_running/durable.py, examples/16_durable.py). The example runs one crash twice,
-// with record_order not safe to repeat and then safe to repeat, and both runs stop the worker just after its write
+// with record_order not safe to repeat and then safe to repeat, and both runs stop the process just after its write
 // lands. DurableSession.begin saves the call before it runs, a row of durable_calls with no attempt and no result;
 // claim saves attempt 1 before the tool runs; the order system's table keeps the order under its operation_id; the
-// worker stops before record saves the result. The next worker reads attempt 1 with no result: not safe to repeat,
+// process dies before record saves the result. The next process reads attempt 1 with no result: not safe to repeat,
 // claim saves the result as Interrupted and the model answers "Interrupted; inspect the backend.". Safe to repeat,
 // claim saves attempt 2 and the tool runs again with the same operation_id, which the table already holds, so it adds
 // no row; the result is saved and the model answers "Recorded order #41.". The Session gets the call only once it has
 // its result (Only complete batches enter conversation history), so across each crash it holds the request alone.
+// The first run plays whole, and the second only what differs: it opens on the crash, which the reader has seen. Two
+// processes act in turn, so which one runs is a number of the figure's own (the metric `process`): it stands over the
+// stage, and in the held foot's tally while a phone's view is down at the journal or the order system.
 // The journal's rows, the table and the Session's messages are the ones the example writes;
 // tests/book_flow_holders.test.mjs runs it and compares.
 const DURABLE_COLUMNS = [["call", 214], ["replay_safe", 104], ["attempts", 84], ["result", 178]];
@@ -1291,13 +1290,16 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
   const [ix, iw] = at.inner, lx = ix + iw - 16;
   return {
     title: "Order 41 Across a Crash",
-    subtitle: "Process A stops after the write lands, and Process B finds an attempt with no result",
+    subtitle: "Process A dies in the middle of the call, and Process B decides whether to run it again",
     timeline: true,
     detail: true,
     frameMs: 1800,
     size: [width, panels.orders[1] + 124],
     mirrors: { journal: "store", orders: "outside", sessionPanel: "session" },
-    metrics: [{ id: "orders", label: "Orders in the order system", start: "0" }],
+    metrics: [
+      { id: "process", label: "Process", start: "A" },
+      { id: "orders", label: "Orders in the order system", start: "0" },
+    ],
     parts: [
       { id: "session", label: "Session", box, kind: "store", family: "data", as: "session" },
       ...ledgerParts(top, panels, at),
@@ -1338,8 +1340,8 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
         name: "Save the call",
         hide: BEFORE_CRASH,
         frames: [
-          { caption: "The model asks to record order 41.", ...startHidden({ row: journal.rowAt(),
-            safe0: cell("replay_safe"), safe1: cell("replay_safe"),
+          { caption: "The model asks for order 41, which pays for Ada’s July trip.", ...startHidden({
+            row: journal.rowAt(), safe0: cell("replay_safe"), safe1: cell("replay_safe"),
             tried0: cell("attempts"), tried1: cell("attempts"), tried2: cell("attempts"),
             none: cell("result"), interrupted: cell("result"), recorded: cell("result"),
             order: orders.rowAt(), confirmed: rests.tools,
@@ -1353,7 +1355,7 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
             call: { at: rests.loop, show: true, is: "" }, active: ["loop"] },
           // The journal gets the call along the line that saves it, and its row appears as the line lands: no attempt
           // yet, and no result. The Loop keeps the call in memory, which the crash takes.
-          { caption: "The call is saved in the journal before it runs.", noCalls: { show: false },
+          { caption: "Before the call runs, Process A saves it in the run journal.", noCalls: { show: false },
             row: { show: true, is: "is-new" }, safe0: { show: true }, tried0: { show: true },
             active: ["save", "store"] },
         ],
@@ -1362,13 +1364,11 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
         name: "Write",
         hide: BEFORE_CRASH,
         frames: [
-          { caption: "An attempt is saved before Tools runs it: attempts goes to 1.", row: { is: "" },
+          { caption: "Then it saves attempt 1, just before the tool starts.", row: { is: "" },
             tried0: { show: false }, tried1: { show: true, is: "is-new" }, active: ["save-again", "store"] },
-          { caption: "Tools runs the call and writes order-41 to the order system.", tried1: { is: "" },
+          { caption: "Tools runs the call and writes order 41 to the order system.", tried1: { is: "" },
             noOrders: { show: false }, order: { show: true, is: "is-new" },
             active: ["call", "tools", "write", "outside"], metrics: { orders: "1" } },
-          { caption: "The order system confirms the write to Tools.", order: { is: "" }, confirmed: { show: true },
-            active: ["confirm", "tools"] },
         ],
       },
       {
@@ -1379,11 +1379,11 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
         off: ["loop", "tools"],
         frames: [
           // The result cell stays empty: the journal holds attempt 1 and no result.
-          { caption: "Process A stops before it saves the result.", about: ["worker-a"], call: { show: false },
-            confirmed: { show: false }, none: { show: true }, active: [] },
+          { caption: "Process A dies before it saves the result.", about: ["worker-a"], call: { show: false },
+            order: { is: "" }, none: { show: true }, active: [], metrics: { process: ["A died", "bad"] } },
           // And the Session the user's message alone, as it did before the call was saved: a call goes in only with
           // its result. The Session lights, and a phone's view goes up to its panel.
-          { caption: "The Session holds only the user’s message, since the call has no result.",
+          { caption: "The Session holds the user’s message, and nothing of the call.",
             about: ["sessionPanel"], active: ["session"] },
         ],
       },
@@ -1392,63 +1392,54 @@ const durableScene = ({ width, at, panel: [px, pw], gap, rows, phone }) => {
         hide: AFTER_CRASH,
         // Process B stands first; only then does it read, so nothing moves in a process that is not there yet.
         frames: [
-          { caption: "Process B starts on the same journal.", about: ["worker-b"], active: [] },
+          { caption: "Process B starts in its place and opens the same run journal.", about: ["worker-b"], active: [],
+            metrics: { process: "B" } },
           // What it reads is the row's attempt and its empty result, which a phone's view stands on.
-          { caption: "It reads the call: attempt 1, and no result saved.", about: ["tried1", "none"],
-            active: ["row", "read", "loop"] },
-          { caption: "The call is not safe to repeat, so the result saved is Interrupted.", none: { show: false },
-            interrupted: { show: true, is: "is-new" }, active: ["save", "store"] },
+          { caption: "It finds attempt 1 and no result: the order may have gone out, or not.",
+            about: ["tried1", "none"], active: ["row", "read", "loop"] },
+          // The fix starts here: a call that may have run is not run again, and the model is told so.
+          { caption: "So Process B does not run the call again: its result says Interrupted.", tag: "fix",
+            none: { show: false }, interrupted: { show: true, is: "is-new" }, active: ["save", "store"] },
           // The call and its result arrive in the Session's panel as the line into the Session lands. The result
           // keeps its mark in the journal until the journal next changes, as Subagents' rows do: cleared here, it
           // would take a phone's view away from the Session's rows to a panel that changes in nothing else.
-          { caption: "The call now has its result, and the two go into the Session together.",
+          { caption: "Now the call has a result, and both go into the Session together.",
             sNone: { show: false }, sCall: { show: true, is: "is-new" },
             sInterrupted: { show: true, is: "is-new" }, active: ["loop", "add", "session"] },
-          { caption: "The model reads that result and answers: inspect the backend.", sCall: { is: "" },
+          { caption: "The model reads it and asks for a look at the order system.", sCall: { is: "" },
             sInterrupted: { is: "" }, sTold: { show: true, is: "is-new" }, active: ["loop", "add", "session"] },
         ],
       },
       {
         name: "Safe to repeat",
-        tag: "fix",
-        hide: BEFORE_CRASH,
+        hide: AFTER_CRASH,
         // The example's second run, on a Session, a journal and an order system of their own: record_order is safe to
-        // repeat from the start, and the call is saved so (DurableSession.begin fixes it then), its row a new one.
-        // Process A saves attempt 1, writes order-41 and stops, as the first run did; Process B finds attempt 1 with
-        // no result. Each place starts anew in a frame of its own, the Session first, so what a frame empties fits a
-        // phone's view; the first frame names what makes this run differ, the tool now safe to repeat, which the
-        // journal shows once the call is saved (R20-C1).
+        // repeat from the start, and the call is saved so (DurableSession.begin fixes it then). It opens on its crash,
+        // the one the first run played: Process A dead, attempt 1 with no result, order 41 written and the Session at
+        // the user's message. The one thing that differs is marked, replay_safe 1, and a phone's view, too short for
+        // the Session's panel and the journal's, stands on the journal's row (`lead`).
         frames: [
-          { caption: "A second run starts on a new Session, with `record_order` safe to repeat.",
-            sTold: { show: false }, sCall: { show: false }, sInterrupted: { show: false }, sNone: { show: true },
-            call: { show: true }, active: ["loop"] },
-          { caption: "Its journal and order system are new too: neither holds order 41 yet.", row: { show: false },
-            safe0: { show: false }, tried1: { show: false }, interrupted: { show: false }, order: { show: false },
-            noCalls: { show: true }, noOrders: { show: true }, active: ["store", "outside"], metrics: { orders: "0" } },
-          // The first run's save, attempt and write in one frame, as the reader has seen them; the stop in its own.
-          { caption: "The call is saved as safe to repeat, and attempt 1 writes order-41.",
-            noCalls: { show: false }, row: { show: true, is: "is-new" }, safe1: { show: true, is: "is-new" },
-            tried1: { show: true }, none: { show: true }, noOrders: { show: false },
-            order: { show: true, is: "is-new" },
-            active: ["save", "store", "call", "tools", "write", "outside"], metrics: { orders: "1" } },
-          { caption: "Process A stops again before its result is saved.", about: ["worker-a"],
-            down: ["worker-a"], off: ["loop", "tools"], call: { show: false }, row: { is: "" }, safe1: { is: "" },
-            order: { is: "" }, active: [] },
-          { caption: "Process B finds attempt 1 with no result, and saves attempt 2.", hide: AFTER_CRASH, down: [],
-            off: [], tried1: { show: false }, tried2: { show: true, is: "is-new" },
-            active: ["row", "read", "loop", "save", "store"] },
-          { caption: "Tools sends order-41 again: an `operation_id` the order system holds.", tried2: { is: "" },
-            active: ["call", "tools", "write", "outside", "order"] },
-          { caption: "So it adds no second row, and confirms the write to Tools.", confirmed: { show: true },
-            active: ["confirm", "tools"], metrics: { orders: ["1", "ok"] } },
-          { caption: "The result is saved in the journal: recorded true.", confirmed: { show: false },
+          { caption: "A second run has the same crash, but its tool is marked safe to repeat.",
+            hide: BEFORE_CRASH, down: ["worker-a"], off: ["loop", "tools"], about: ["safe1"], lead: ["row"], active: [],
+            sCall: { show: false }, sInterrupted: { show: false }, sTold: { show: false }, sNone: { show: true },
+            safe0: { show: false }, safe1: { show: true, is: "is-new" }, interrupted: { show: false },
+            none: { show: true }, metrics: { process: ["A died", "bad"] } },
+          { caption: "Process B finds attempt 1 with no result, but this call may run again.", hide: AFTER_CRASH,
+            down: [], off: [], safe1: { is: "" }, about: ["tried1", "none"],
+            active: ["row", "read", "loop"], metrics: { process: "B" } },
+          { caption: "It saves attempt 2 and sends order 41 again under the same operation ID.",
+            tried1: { show: false }, tried2: { show: true, is: "is-new" },
+            active: ["save", "store", "call", "tools", "write", "outside"] },
+          { caption: "The order system has that operation ID already, so it adds nothing.", tag: "fix",
+            tried2: { is: "" }, confirmed: { show: true }, active: ["order", "confirm", "tools"],
+            metrics: { orders: ["1", "ok"] } },
+          { caption: "Process B saves the result in the run journal.", confirmed: { show: false },
             none: { show: false }, recorded: { show: true, is: "is-new" },
             active: ["result", "loop", "save", "store"] },
-          { caption: "Again the call and its result go into the Session together.",
-            sNone: { show: false }, sCall: { show: true, is: "is-new" }, sRecorded: { show: true, is: "is-new" },
+          // The call and its result go in together, as they did in the first run, here with the answer.
+          { caption: "The model reads it and answers that order 41 is recorded.", sNone: { show: false },
+            sCall: { show: true }, sRecorded: { show: true }, sDone: { show: true, is: "is-new" },
             active: ["loop", "add", "session"] },
-          { caption: "The model reads that result and answers: Recorded order #41.", sCall: { is: "" },
-            sRecorded: { is: "" }, sDone: { show: true, is: "is-new" }, active: ["loop", "add", "session"] },
         ],
       },
     ],
@@ -1463,8 +1454,9 @@ const durable = { ...durableScene(DURABLE_WIDE), layouts: { phone: durableScene(
 // exits. The next process resumes the run, finds the same decision pending and pauses again, without asking Kim
 // again. The app saves Kim's decision with the call it is for (DurableSession.resolve, a trusted host's call) and
 // resumes the run: attempt 1 is saved, the order is recorded and its result saved. Only then does order 99, saved
-// since the start, get a decision of its own, pending. The question leaves the journal along "ask" and rests in the app; the decision
-// comes back along "decide". tests/book_flow_holders.test.mjs runs the example, reads its journal and compares.
+// since the start, get a decision of its own, pending: one frame, since each of its steps has just played for order
+// 41. The question leaves the journal along "ask" and rests in the app; the decision comes back along "decide".
+// tests/book_flow_holders.test.mjs runs the example, reads its journal and compares.
 const APPROVAL_COLUMNS = [["call", 214], ["decision", 146], ["attempts", 78], ["result", 142]];
 const APPROVAL_ROWS = { calls: ["record_order(order-41)", "record_order(order-99)"], order: "order-41",
   approved: "approved · kim" };
@@ -1547,10 +1539,10 @@ const approvalsScene = ({ size, at, panels }) => {
             metrics: { waiting: ["order-41", "warn"] } },
           { caption: "Kim is asked to review it in the app.", pending41: { is: "" }, asked: { show: true },
             active: ["row41", "ask", "app"] },
-          // Pausing is what DurableSession.claim raises (Paused): the run ends there, and the journal holds its place.
-          { caption: "The run pauses for Kim; the journal keeps both calls, order 41 pending.", calls: { show: false },
-            paused: { show: true },
-            active: ["loop"] },
+          // DurableSession.approve raises Paused once the question is saved, and it reaches the app that called
+          // session.resume, in place of an answer: the run ends there, and the journal holds its place.
+          { caption: "The run pauses: the app gets `Paused` in place of an answer.", calls: { show: false },
+            paused: { show: true }, active: ["loop"] },
         ],
       },
       {
@@ -1596,14 +1588,15 @@ const approvalsScene = ({ size, at, panels }) => {
         name: "A second call",
         hide: AFTER_CRASH,
         frames: [
-          // Why order 99 waits too: an approval names one call and its arguments (DurableSession.approve).
-          { caption: "Kim’s decision named only order 41, so order 99’s is saved as pending.", recorded41: { is: "" },
-            tried41again: { is: "" }, order: { is: "" }, pending99: { show: true, is: "is-new" },
-            active: ["save-again", "store"], metrics: { waiting: ["order-99", "warn"] } },
-          // As with order 41, the question rests in the app, where Kim reviews, and the run pauses on it.
-          { caption: "Kim is asked to review order 99.", pending99: { is: "" }, asked99: { show: true },
-            active: ["row99", "ask", "app"] },
-          { caption: "The run pauses again, and order 99 waits for Kim.", paused: { show: true }, active: ["loop"] },
+          // Why order 99 waits too: an approval names one call and its arguments (DurableSession.approve). Its decision
+          // is saved as pending, Kim is asked and the run pauses, as order 41's played in three frames. A phone's view
+          // holds order 99, from the app to its row (`lead`), and not the order system far under it, whose row only
+          // loses its mark.
+          { caption: "A decision names one call, so the run pauses again, now for order 99.",
+            recorded41: { is: "" }, tried41again: { is: "" }, order: { is: "" },
+            pending99: { show: true, is: "is-new" }, asked99: { show: true }, paused: { show: true },
+            active: ["save-again", "store", "ask", "app", "loop"], lead: ["asked99", "row99"],
+            metrics: { waiting: ["order-99", "warn"] } },
         ],
       },
     ],
@@ -1611,47 +1604,27 @@ const approvalsScene = ({ size, at, panels }) => {
 };
 const approvals = { ...approvalsScene(APPROVALS_WIDE), layouts: { phone: approvalsScene(APPROVALS_PHONE) } };
 
-// Steering (agent/loop.py, agent/ext/long_running/inputs.py), as examples/38_interactive_inputs.py runs it. What you
-// type, the app saves in the input journal, a row of its admitted_inputs table for each, queued. Request 1 asks for
-// both sources; its reply calls read_a and read_b, one batch, and while read_a runs you steer, then queue a
-// follow-up. The Loop takes an input only at a boundary (Loop._inputs): before a request, a steering input, once the
-// batch is added whole; after a final answer, a steering input or a follow-up. The journal selects one, which the Loop
-// adds to the history, so request 2 sends the steering last, after both tool results; the next boundary finds it
-// there and marks it delivered. The follow-up waits for request 2's answer, and request 3 sends it. With nothing
-// queued, the run ends. The first input, which the example delivered before it stopped and reopened the journal, is
-// delivered already. Every message and row is the example's: tests/book_steering.test.mjs runs it and compares.
+// Steering (agent/loop.py), as examples/38_interactive_inputs.py runs it. Request 1 asks for both sources; its reply
+// calls read_a and read_b, one batch, and while read_a runs you type two messages, which the App holds until the Loop
+// takes them, one at a time (Loop._inputs): a steering message before a request, once the batch is added whole, and a
+// follow-up after an answer. So request 2 sends the steering last, after both tool results, and request 3 sends the
+// follow-up after request 2's answer. The example keeps what you type in a journal on disk (inputs.py), and stops and
+// reopens it before request 1: the figure leaves that to the chapter, and draws the three requests. Every message is
+// the example's: tests/book_steering.test.mjs runs it and compares.
 export const STEERING_RUN = {
-  inputs: [["root", "follow_up", "Read both sources"], ["steer", "steering", "Keep the answer brief"],
-    ["follow", "follow_up", "Summarize the answer"]],
+  // What you type while read_a runs, each by its mode.
+  inputs: [["steering", "Keep the answer brief"], ["follow-up", "Summarize the answer"]],
   // The messages request 3 sends, then its answer: request 1 sends the first of them, and request 2 the first five.
   context: [["user", "Read both sources"], ["assistant", "Tool calls: read_a, read_b"], ["tool", "A"], ["tool", "B"],
     ["user", "Keep the answer brief"], ["assistant", "Brief answer: A + B"], ["user", "Summarize the answer"],
     ["assistant", "Summary: A + B"]],
   sent: [1, 5, 7],
 };
-// The first column is the id the app gives an input (enqueue's request_id), named so that it is not read as a request.
-const JOURNAL_COLUMNS = [["id", 90], ["mode", 110], ["prompt", 280], ["state", 100]];
-// On a phone a row of the journal is a card, as Durable execution's are, with a column of names 72 wide, so that a
-// prompt stands whole beside its name in the type of the wide table's cells.
-const INPUT_NAME = 72;
-const inputCardsIn = (columns, top, row = PHONE_ROW) => {
-  const cards = cardsIn(columns, top, row);
-  const width = row.width - 2 * CARD.pad - INPUT_NAME, x = row.x - row.width / 2 + CARD.pad + INPUT_NAME + width / 2;
-  return { ...cards, cell: (column, text, tone) => tableCell({ width }, text, tone),
-    cellAt: (column, index) => [x, cards.cellAt(column, index)[1]] };
-};
-// A row of the journal with its id, mode and prompt; its state is a cell laid over it. On a phone, a card.
-const inputRow = (records, values) => records === inputCardsIn
-  ? `<div class="flow-line is-card"><b>${escape(values[0])}</b>${JOURNAL_COLUMNS.slice(1).map(([name], i) =>
-    `<span>${escape(name)}</span><span class="flow-value">${escape(values[i + 1] ?? "")}</span>`).join("")}</div>`
-  : `<div class="flow-line is-cells" style="${gridOf(JOURNAL_COLUMNS)}">${JOURNAL_COLUMNS.map((_, i) =>
-    `<span>${escape(values[i] ?? "")}</span>`).join("")}</div>`;
 // Where the overview's parts stand, and its lines, in each layout: the Loop between the Model Client and Tools, as in
-// every figure of the loop; Context beside the Loop; the input journal under Context, which the app saves to and the
-// Loop takes from at a boundary, its line coming in under the Loop.
-const STEER_WIDE = { width: 1040, rows: ROWS_WIDE, row: LEDGER_ROW, records: tableIn, guides: true,
+// every figure of the loop; Context beside the Loop, and the App under Context, its line coming in under the Loop.
+const STEER_WIDE = { width: 1040, rows: ROWS_WIDE, guides: true,
   parts: { model: [20, 30, 132, 44], loop: [20, 140, 132, 44], tools: [20, 360, 132, 44],
-    context: [220, 140, 132, 44], journal: [220, 260, 132, 64], app: [220, 420, 132, 44] },
+    context: [220, 140, 132, 44], app: [220, 270, 132, 44] },
   panels: { at: [400, 620], top: 20 },
   lanes: [
     { id: "request", x: 70, from: 140, to: 74, label: "request", labelAt: [36, 111] },
@@ -1661,178 +1634,124 @@ const STEER_WIDE = { width: 1040, rows: ROWS_WIDE, row: LEDGER_ROW, records: tab
     { id: "add", y: 152, from: 152, to: 220, label: "add", labelAt: [186, 145] },
     { id: "use", y: 172, from: 220, to: 152, label: "use", labelAt: [186, 189] },
     { id: "input", d: "M220 292H136V184", label: "input", labelAt: [178, 285] },
-    { id: "queue", x: 286, from: 420, to: 324, label: "queue", labelAt: [314, 372] },
   ] };
-const STEER_PHONE = { width: 336, rows: ROWS_PHONE, row: PHONE_ROW, records: inputCardsIn, guides: false,
-  parts: { model: [12, 12, 132, 40], loop: [12, 100, 132, 40], tools: [12, 236, 132, 40],
-    context: [204, 100, 120, 40], journal: [204, 168, 120, 56], app: [204, 268, 120, 40] },
-  panels: { at: [12, 312], top: 324 }, journalFirst: true,
+const STEER_PHONE = { width: 336, rows: ROWS_PHONE, guides: false,
+  parts: { model: [12, 12, 132, 40], loop: [12, 100, 132, 40], tools: [12, 212, 132, 40],
+    context: [204, 100, 120, 40], app: [204, 160, 120, 40] },
+  panels: { at: [12, 312], top: 266 }, inputsFirst: true,
   lanes: [
     { id: "request", x: 56, from: 100, to: 52, label: "request", labelAt: [30, 80] },
     { id: "response", x: 80, from: 52, to: 100, label: "response", labelAt: [108, 80] },
-    { id: "call", x: 56, from: 140, to: 236, label: "call", labelAt: [36, 218] },
-    { id: "result", x: 80, from: 236, to: 140, label: "result", labelAt: [104, 218] },
+    { id: "call", x: 56, from: 140, to: 212, label: "call", labelAt: [36, 200] },
+    { id: "result", x: 80, from: 212, to: 140, label: "result", labelAt: [104, 200] },
     { id: "add", y: 112, from: 144, to: 204, label: "add", labelAt: [174, 105] },
     { id: "use", y: 128, from: 204, to: 144, label: "use", labelAt: [174, 145] },
-    { id: "input", d: "M204 196H124V140", label: "input", labelAt: [164, 189] },
-    { id: "queue", x: 264, from: 268, to: 224, label: "queue", labelAt: [292, 250] },
+    { id: "input", d: "M204 180H124V140", label: "input", labelAt: [164, 173] },
   ] };
 const steeringScene = (layout) => {
   const { parts: p, rows } = layout;
   const said = STEERING_RUN.context.map(([role, text]) => panelRow(role, text, rows));
+  const typed = STEERING_RUN.inputs.map(([mode, text]) => panelRow(mode, text, rows));
   // The panels stand one under the other, 14 apart, the first at `panels.top`: on a wide stage Context's over the
-  // journal's, and on a phone the journal's first, so that a step that changes both shows them together. The
-  // journal's holds three rows, under its column names on a wide stage and as cards on a phone, 16 over its edge.
-  const [x, panelWidth] = layout.panels.at;
-  const contextHeight = panelFor([x, 0, panelWidth], [said.map((row) => row.height)], rows)[3];
-  const journalHeight = (layout.records === inputCardsIn ? CARD.first + 2 * (CARD.height + CARD.gap) + CARD.height / 2
-    : LEDGER_ROW.first + 2 * LEDGER_ROW.pitch + 17) + 16;
-  const [first, second] = layout.journalFirst ? [journalHeight, contextHeight] : [contextHeight, journalHeight];
-  const [contextTop, top] = layout.journalFirst ? [layout.panels.top + first + 14, layout.panels.top]
-    : [layout.panels.top, layout.panels.top + first + 14];
-  const context = [x, contextTop, panelWidth, contextHeight];
-  const journal = layout.records(JOURNAL_COLUMNS, top, layout.row);
-  const journalBox = [x, top, panelWidth, journalHeight];
-  const lowest = layout.panels.top + first + 14 + second;
-  const inContext = stackIn(context[1], said.map((row) => row.height), rows);
-  const state = (row) => journal.cellAt("state", row);
-  const edge = ([x, y, w, h]) => [x + w, y, y + h];
-  const guides = (part, [px, py, , ph]) => {
-    const [right, a, b] = edge(part);
-    return { d: `M${right} ${a}L${px} ${py}M${right} ${b}L${px} ${py + ph}`, plain: true };
-  };
-  // A boundary: the Loop asks the journal for an input, and what it is given goes to Context. The input's state cell
-  // marks which one it was.
-  const takes = ["journal", "input", "loop", "add", "context", "detailContext", "detailJournal"];
+  // App's, and on a phone the App's first, so that a step that changes both shows them together.
+  const [x, width] = layout.panels.at;
+  const heights = (list) => list.map((row) => row.height);
+  const panel = (list, top) => panelFor([x, top, width], [heights(list)], rows);
+  const [upper, lower] = layout.inputsFirst ? [typed, said] : [said, typed];
+  const first = panel(upper, layout.panels.top), second = panel(lower, first[1] + first[3] + 14);
+  const [inputsBox, contextBox] = layout.inputsFirst ? [first, second] : [second, first];
+  const inContext = stackIn(contextBox[1], heights(said), rows);
+  const inApp = stackIn(inputsBox[1], heights(typed), rows);
+  const guides = ([left, top, w, h], [px, py, , ph]) =>
+    ({ d: `M${left + w} ${top}L${px} ${py}M${left + w} ${top + h}L${px} ${py + ph}`, plain: true });
+  // The Loop takes an input from the App and adds it to Context.
+  const takes = ["app", "detailInputs", "input", "loop", "add", "context", "detailContext"];
   // A request: Context's rows so far, each lit, go to the model, the newest last.
   const sends = (count) => ["context", "use", "loop", "request", "model", "detailContext",
     ...said.slice(0, count).map((_, i) => `c${i}`)];
   const answers = ["model", "response", "loop", "add", "context", "detailContext"];
   return {
-    title: "Two Inputs Typed While the Expense Sources Are Read",
+    title: "Two Inputs Typed During One Run",
     timeline: true,
-    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
-    coming: true,
+    // Context's rows stand as outlines where they land until they do (`comingRows`); the App's panel says when no input
+    // waits.
+    coming: said.map((_, i) => `c${i}`),
     detail: true,
     frameMs: 2200,
-    size: [layout.width, lowest],
-    mirrors: { detailContext: "context", detailJournal: "journal" },
+    size: [layout.width, second[1] + second[3]],
+    mirrors: { detailContext: "context", detailInputs: "app" },
     metrics: [
       { id: "requests", label: "Requests sent", start: "0" },
-      { id: "queued", label: "Inputs queued", start: "0" },
+      { id: "waiting", label: "Inputs waiting", start: "0" },
     ],
     parts: [
       { id: "model", label: "Model Client", box: p.model, kind: "node", as: "client" },
       { id: "loop", label: "Loop", box: p.loop, kind: "node", as: "loop" },
       { id: "tools", label: "Tools", box: p.tools, kind: "node", as: "tools" },
       { id: "context", label: "Context", box: p.context, kind: "node", as: "context" },
-      { id: "journal", label: "Input Journal", box: p.journal, kind: "store", family: "data" },
       { id: "app", label: "App", box: p.app, kind: "node", as: "interface" },
-      { id: "detailContext", label: "Context", box: context, kind: "record", as: "context" },
-      { id: "detailJournal", label: "Input Journal", box: journalBox, kind: "record" },
+      { id: "detailContext", label: "Context", box: contextBox, kind: "record", as: "context" },
+      { id: "detailInputs", label: "Inputs in the App", box: inputsBox, kind: "record" },
     ],
     focus: [],
     gates: [],
-    lanes: [...layout.lanes,
-      ...layout.guides ? [guides(p.context, context), guides(p.journal, journalBox)] : []],
+    lanes: [...layout.lanes, ...layout.guides ? [guides(p.context, contextBox), guides(p.app, inputsBox)] : []],
     things: {
-      ...journal.head && { head: journal.head },
-      ...Object.fromEntries(STEERING_RUN.inputs.map((values, i) => [`j${i}`, inputRow(layout.records, values)])),
-      queued0: journal.cell("state", "queued", "warn"),
-      selected0: journal.cell("state", "selected"),
-      done0: journal.cell("state", "delivered", "ok"),
-      queued1: journal.cell("state", "queued", "warn"),
-      selected1: journal.cell("state", "selected"),
-      done1: journal.cell("state", "delivered", "ok"),
-      queued2: journal.cell("state", "queued", "warn"),
-      selected2: journal.cell("state", "selected"),
-      done2: journal.cell("state", "delivered", "ok"),
+      noInput: EMPTY("No input waits"),
+      ...Object.fromEntries(typed.map((row, i) => [`i${i}`, row.html])),
       ...Object.fromEntries(said.map((row, i) => [`c${i}`, row.html])),
     },
     stages: [
       {
-        // The first input arrives before any run, so it has a stage of its own, not "While it works" (R22-C1).
-        name: "First input",
+        name: "First request",
         frames: [
-          // enqueue saves the first input queued, in the mode an input takes unless it asks for another. A follow-up
-          // is selected only when no run is in progress (InputJournal._select's idle phase), and none is: the journal
-          // selects it, and it is saved in the Session. Each input goes from selected to delivered once the journal
-          // next finds it saved: root when the example reopens the journal, the steering and the follow-up later.
-          { caption: "You type “Read both sources”: saved as root, a follow-up by default.",
-            ...startHidden({ j1: journal.rowAt(1), j2: journal.rowAt(2), queued1: state(1), selected1: state(1),
-              done1: state(1), queued2: state(2), selected2: state(2), done2: state(2), selected0: state(0),
-              done0: state(0), ...Object.fromEntries(inContext.map((at, i) => [`c${i}`, at])) }),
-            ...journal.head && { head: { at: journal.headAt, show: true } },
-            j0: { at: journal.rowAt(0), show: true }, queued0: { at: state(0), show: true },
-            active: ["app", "queue", "journal", "detailJournal"], about: ["j0"], metrics: { queued: "1" } },
-          { caption: "A follow-up waits only while a run is in progress; none is: selected.",
-            queued0: { show: false }, selected0: { show: true, is: "is-new" }, c0: { show: true, is: "is-new" },
-            active: takes, metrics: { queued: "0" } },
-          // The example closes the run's stream here and opens the journal again from its file, as after a restart;
-          // reopened, the journal finds root in the Session and marks it delivered (InputJournal._reconcile), and
-          // request 1 sends it. In a run that goes on, an input is so marked at the journal's next selection (R23-C1).
-          { caption: "The example stops here and reopens its journal, as after a restart.",
-            j0: { is: "is-new" }, selected0: { is: "" }, c0: { is: "" }, active: ["journal", "detailJournal"] },
-          { caption: "The journal finds it saved, so it is delivered: request 1 sends it.", selected0: { show: false },
-            j0: { is: "" },
-            done0: { show: true, is: "is-new" }, c0: { is: "" }, active: sends(STEERING_RUN.sent[0]),
-            metrics: { requests: "1" } },
+          { caption: "Request 1 sends what you asked: Read both sources.",
+            ...startHidden({ ...Object.fromEntries(inContext.map((at, i) => [`c${i}`, at])),
+              ...Object.fromEntries(inApp.map((at, i) => [`i${i}`, at])) }),
+            c0: { at: inContext[0], show: true }, noInput: { at: [rows.x, inputsBox[1] + rows.first + 17], show: true },
+            active: sends(STEERING_RUN.sent[0]), metrics: { requests: "1" } },
+          { caption: "The model calls `read_a` and `read_b`: one batch of two calls.", c1: { show: true, is: "is-new" },
+            active: answers },
         ],
       },
       {
         name: "While it works",
         frames: [
-          { caption: "The model calls `read_a` and `read_b`: one batch of two calls.", done0: { is: "" },
-            c1: { show: true, is: "is-new" },
-            active: answers },
-          { caption: "Tools runs `read_a`, the first call of the batch.", c1: { is: "" },
+          { caption: "While `read_a` runs, you type “Keep the answer brief”: it has to wait.", tag: "problem",
+            c1: { is: "" }, noInput: { show: false }, i0: { show: true, is: "is-new" },
+            active: ["loop", "call", "tools", "app", "detailInputs"], metrics: { waiting: "1" } },
+          { caption: "You type a follow-up too, for after the answer: “Summarize the answer”.", tag: "",
+            i0: { is: "" }, i1: { show: true, is: "is-new" }, active: ["tools", "app", "detailInputs"],
+            metrics: { waiting: "2" } },
+          { caption: "Nothing may come between a call and its result, so `read_b` runs next.", i1: { is: "" },
             active: ["loop", "call", "tools"] },
-          // What you type is saved as the line from the app lands: the row, and its state, queued.
-          { caption: "You steer while it runs: the app saves your message, queued.",
-            j1: { show: true, is: "is-new" }, queued1: { show: true, is: "is-new" },
-            active: ["tools", "app", "queue", "journal", "detailJournal"], metrics: { queued: "1" } },
-          { caption: "You queue a follow-up too, for after the answer.", j1: { is: "" }, queued1: { is: "" },
-            j2: { show: true, is: "is-new" }, queued2: { show: true, is: "is-new" },
-            active: ["tools", "app", "queue", "journal", "detailJournal"], metrics: { queued: "2" } },
+          { caption: "Both results come back, and the batch is added whole.",
+            c2: { show: true, is: "is-new" }, c3: { show: true, is: "is-new" },
+            active: ["tools", "result", "loop", "add", "context", "detailContext"] },
         ],
       },
       {
         name: "Next request",
         frames: [
-          { caption: "Tools runs `read_b` next: nothing joins in the middle of a batch.", j2: { is: "" },
-            queued2: { is: "" }, active: ["loop", "call", "tools"] },
-          { caption: "Both results come back, and the batch is added whole.",
-            c2: { show: true, is: "is-new" }, c3: { show: true, is: "is-new" },
-            active: ["tools", "result", "loop", "add", "context", "detailContext"] },
-          // Selected is the journal's word for an input given to the Loop and not yet seen in the history.
-          { caption: "Only now does the journal give the Loop your steering.", c2: { is: "" }, c3: { is: "" },
-            queued1: { show: false }, selected1: { show: true, is: "is-new" }, c4: { show: true, is: "is-new" },
-            active: takes, metrics: { queued: "1" } },
-          { caption: "Request 2 sends it last, after both tool results.", selected1: { is: "" }, c4: { is: "" },
+          { caption: "The batch is whole, so now your steering message joins Context.", tag: "fix",
+            c2: { is: "" }, c3: { is: "" }, i0: { show: false }, c4: { show: true, is: "is-new" },
+            active: takes, metrics: { waiting: "1" } },
+          { caption: "Request 2 sends it last, after both tool results.", tag: "", c4: { is: "" },
             active: sends(STEERING_RUN.sent[1]), metrics: { requests: "2" } },
           { caption: "The model answers briefly, as you asked: Brief answer: A + B.",
             c5: { show: true, is: "is-new" }, active: answers },
-          // The Loop saved the steering in the Session before request 2; the journal finds it there at the next
-          // boundary, after the answer, and marks it so (InputJournal._reconcile). It ends this stage, about the
-          // steering, not the follow-up's (R22-C1).
-          { caption: "After that answer, the journal finds your steering saved: delivered.", c5: { is: "" },
-            selected1: { show: false }, done1: { show: true, is: "is-new" },
-            active: ["journal", "detailJournal", "j1", "c4"] },
         ],
       },
       {
         name: "Follow-up",
         frames: [
-          { caption: "With no steering waiting, it gives the Loop the follow-up.", done1: { is: "" },
-            queued2: { show: false }, selected2: { show: true, is: "is-new" }, c6: { show: true, is: "is-new" },
-            active: takes, metrics: { queued: "0" } },
-          { caption: "Request 3 sends it, after the answer it asks about.", selected2: { is: "" }, c6: { is: "" },
+          { caption: "The follow-up waited for that answer, and now it joins Context.", c5: { is: "" },
+            i1: { show: false }, noInput: { show: true }, c6: { show: true, is: "is-new" },
+            active: takes, metrics: { waiting: "0" } },
+          { caption: "Request 3 sends it, after the answer it asks about.", c6: { is: "" },
             active: sends(STEERING_RUN.sent[2]), metrics: { requests: "3" } },
           { caption: "The model answers the follow-up: Summary: A + B.", c7: { show: true, is: "is-new" },
             active: answers },
-          { caption: "Nothing is queued, so the run ends; each input went once.", c7: { is: "" },
-            selected2: { show: false }, done2: { show: true, is: "is-new" },
-            active: ["journal", "detailJournal", "j2"] },
         ],
       },
     ],
@@ -1840,87 +1759,82 @@ const steeringScene = (layout) => {
 };
 const steering = { ...steeringScene(STEER_WIDE), layouts: { phone: steeringScene(STEER_PHONE) } };
 
-// Always-on agents (agent/ext/long_running/always_on.py), as examples/57_always_on.py runs it, on the parts the lesson
-// opens with: what wakes the runner, AlwaysOn, the Agent on its Session, and the App each answer goes to; and the
-// agent's inbox, where a finished child's answer waits. The 09:00 tick is due: AlwaysOn makes a schedule event, and
-// turn 1 stores the app's task, then the tick as a wake notice, and starts a reader. At 09:20 the reader finishes: its
-// answer waits in the inbox, and its event, put() with no text, wakes AlwaysOn, which stores no wake notice for it,
-// only what the inbox holds. At 09:30, while turn 2 files the three receipts, a receipt arrives by webhook: its event
-// waits until turn 2 answers, and turn 3 stores it as a notice. The 10:00 tick wakes turn 4, which finds nothing
-// new. Time is the clock's readout over the stage. The Session panel shows the turn that runs, each turn before it as
-// a row of its own that says how many entries it stored and what woke it. Every entry is the example's:
-// tests/book_always_on.test.mjs runs it and compares.
+// Always-on agents (agent/ext/long_running/always_on.py), as examples/57_always_on.py runs it: three receipts lie in a
+// folder at 08:00, and nobody types. At 09:00 AlwaysOn's clock makes an event, a tick, which starts run 1: the Session
+// gets the task, then the tick as a wake notice, and the agent reads the folder and files the three. At 09:20, while it
+// files them, a webhook puts a fourth receipt: its event waits in AlwaysOn until run 1 answers, and starts run 2. The
+// 10:00 tick starts run 3: the folder holds the same three, and the Session, which all three runs share, says that they
+// are filed. The overview is what starts a run over what runs: the webhook beside AlwaysOn, the Agent beside its
+// Session, and under them the folder the agent reads and the App each answer goes to. Time is the clock's readout over
+// the stage. The Session panel shows the run that goes on, each run before it as a row of its own that says how many
+// entries it stored and how many receipts it filed. Every entry is the example's: tests/book_always_on.test.mjs runs it
+// and compares.
 const ALWAYS_ON_TASK = "Keep the July expense report up to date: file every new receipt under its category.";
+const ALWAYS_ON_FOLDER = ["Hotel Lumen: travel 412.00 EUR", "Taxi Rapide: travel 23.00 EUR",
+  "Bistro Lyon: meals 38.50 EUR"].join("\n");
 export const ALWAYS_ON_RUN = {
   task: ALWAYS_ON_TASK,
-  // What each turn stores, in order, and what woke it, with the event that woke it: its source, text and time.
-  turns: [
-    { event: ["schedule", "It is time for the scheduled check.", "09:00"], entries: [
+  folder: "3 receipts",
+  // What each run stores, in order, the event that started it, by its source, text and time, and how many it filed.
+  runs: [
+    { event: ["schedule", "It is time for the scheduled check.", "09:00"], filed: 3, entries: [
       ["user", ALWAYS_ON_TASK],
       ["notice", "[Wake] schedule: It is time for the scheduled check."],
-      ["assistant", "Tool call: spawn_agent(reader)"],
-      ["tool", '{"id": "agent-1", "status": "running"}'], ["assistant", "A reader is on the overnight receipts."]] },
-    // A child's event has no text (None), which its row says in words: what the turn stores is the child's answer in
-    // the inbox, cut here to its id and, of each receipt its answer lists, the vendor.
-    { event: ["child", null, "09:20"], entries: [
-      ["notice", '[Subagent finished] {"id": "agent-1", …, "answer": "[{\\"vendor\\": \\"Hotel Lumen\\", …}, '
-        + '{\\"vendor\\": \\"Taxi Rapide\\", …}, {\\"vendor\\": \\"Bistro Lyon\\", …}]"}'],
-      ["assistant", "Tool calls: file_receipt for Hotel Lumen, Taxi Rapide, Bistro Lyon"],
-      ["tool", "filed Hotel Lumen under travel"], ["tool", "filed Taxi Rapide under travel"],
-      ["tool", "filed Bistro Lyon under meals"], ["assistant", "Filed 3 receipts."]] },
-    { event: ["receipts", "Receipt from Rail Nord: travel 86.50 EUR.", "09:30"], entries: [
-      ["notice", "[Wake] receipts: Receipt from Rail Nord: travel 86.50 EUR."],
+      ["assistant", "Tool call: read_folder()"], ["tool", ALWAYS_ON_FOLDER],
+      ["assistant", "Tool calls: file_receipt × 3"], ["tool", "filed Hotel Lumen under travel"],
+      ["tool", "filed Taxi Rapide under travel"], ["tool", "filed Bistro Lyon under meals"],
+      ["assistant", "Filed 3 receipts."]] },
+    { event: ["webhook", "Receipt from Rail Nord: travel 86.50 EUR.", "09:20"], filed: 1, entries: [
+      ["notice", "[Wake] webhook: Receipt from Rail Nord: travel 86.50 EUR."],
       ["assistant", "Tool call: file_receipt(Rail Nord)"], ["tool", "filed Rail Nord under travel"],
       ["assistant", "Filed 1 receipt."]] },
-    { event: ["schedule", "It is time for the scheduled check.", "10:00"], entries: [
+    { event: ["schedule", "It is time for the scheduled check.", "10:00"], filed: 0, entries: [
       ["notice", "[Wake] schedule: It is time for the scheduled check."],
+      ["assistant", "Tool call: read_folder()"], ["tool", ALWAYS_ON_FOLDER],
       ["assistant", "Nothing new since the last check."]] },
   ],
-  child: "agent-1",
 };
-const turnRow = (n, rows) => {
-  const { entries, event: [source] } = ALWAYS_ON_RUN.turns[n];
-  return panelRow(`turn ${n + 1}`, `${entries.length} entries, woken by ${source}`, rows, { kind: "folded" });
+const runRow = (n, rows) => {
+  const { entries, filed } = ALWAYS_ON_RUN.runs[n];
+  return panelRow(`run ${n + 1}`, `${entries.length} entries, ${filed} receipt${filed === 1 ? "" : "s"} filed`, rows,
+    { kind: "folded" });
 };
-// The overview: what wakes the runner at the top, a child's answer line down into the inbox and its put() line across
-// into AlwaysOn; the inbox read into AlwaysOn; AlwaysOn's line down into the Session, what woke the agent, and the one
-// turn it runs, round to the Agent; the Agent beside its Session, and the App under it, where each answer goes.
+// The overview: the webhook's put() line across into AlwaysOn; AlwaysOn's line down into the Session, the event that
+// starts a run, and the run, round to the Agent; the Agent beside its Session, over the folder it reads, its answer
+// round under the Session to the App.
 const AWAKE_WIDE = { width: 1040, rows: ROWS_WIDE, guides: true,
-  parts: { child: [20, 20, 132, 44], inbox: [20, 110, 132, 72], alwayson: [220, 110, 132, 44],
-    agent: [20, 290, 132, 44], session: [220, 280, 132, 64], app: [20, 420, 132, 44] },
+  parts: { webhook: [20, 20, 132, 44], alwayson: [220, 20, 132, 44], agent: [20, 190, 132, 44],
+    session: [220, 180, 132, 64], folder: [20, 346, 132, 72], app: [220, 360, 132, 44] },
   panels: { events: [400, 20, 620], session: [400, 14, 620] },
   lanes: [
-    { id: "done", x: 86, from: 64, to: 110, label: "answer", labelAt: [118, 91] },
-    { id: "put", d: "M152 42H286V110", label: "put()", labelAt: [219, 34] },
-    { id: "read", y: 132, from: 152, to: 220, label: "read", labelAt: [186, 125] },
-    { id: "woke", x: 286, from: 154, to: 280, label: ["what", "woke it"], labelAt: [318, 206] },
-    { id: "turn", d: "M240 154V236H120V290", label: "one turn", labelAt: [180, 229] },
-    { id: "history", y: 302, from: 220, to: 152, label: "history", labelAt: [186, 295] },
-    { id: "save", y: 322, from: 152, to: 220, label: "save", labelAt: [186, 339] },
-    { id: "answer", x: 86, from: 334, to: 420, label: "answer", labelAt: [120, 381] },
+    { id: "put", y: 42, from: 152, to: 220, label: "put()", labelAt: [186, 34] },
+    { id: "event", x: 286, from: 64, to: 180, label: "event", labelAt: [312, 126] },
+    { id: "run", d: "M240 64V127H86V190", label: "run", labelAt: [163, 120] },
+    { id: "history", y: 202, from: 220, to: 152, label: "history", labelAt: [186, 195] },
+    { id: "save", y: 222, from: 152, to: 220, label: "save", labelAt: [186, 239] },
+    { id: "read", x: 60, from: 346, to: 234, label: "read", labelAt: [38, 294] },
+    { id: "answer", d: "M112 234V302H286V360", label: "answer", labelAt: [199, 295] },
   ] };
 const AWAKE_PHONE = { width: 336, rows: ROWS_PHONE, guides: false,
-  parts: { child: [12, 12, 120, 40], inbox: [12, 96, 120, 72], alwayson: [204, 96, 120, 40],
-    agent: [12, 256, 120, 40], session: [204, 248, 120, 56], app: [12, 360, 120, 40] },
-  panels: { events: [12, 416, 312], session: [12, 16, 312] },
+  parts: { webhook: [12, 12, 120, 40], alwayson: [204, 12, 120, 40], agent: [12, 136, 120, 40],
+    session: [204, 128, 120, 56], folder: [12, 252, 120, 72], app: [204, 268, 120, 40] },
+  panels: { events: [12, 340, 312], session: [12, 16, 312] },
   lanes: [
-    { id: "done", x: 72, from: 52, to: 96, label: "answer", labelAt: [102, 78] },
-    { id: "put", d: "M132 32H264V96", label: "put()", labelAt: [198, 25] },
-    { id: "read", y: 118, from: 132, to: 204, label: "read", labelAt: [168, 111] },
-    { id: "woke", x: 264, from: 136, to: 248, label: ["what", "woke it"], labelAt: [298, 186] },
-    { id: "turn", d: "M224 136V212H100V256", label: "one turn", labelAt: [162, 205] },
-    { id: "history", y: 268, from: 204, to: 132, label: "history", labelAt: [168, 261] },
-    { id: "save", y: 286, from: 132, to: 204, label: "save", labelAt: [168, 302] },
-    { id: "answer", x: 72, from: 296, to: 360, label: "answer", labelAt: [104, 330] },
+    { id: "put", y: 32, from: 132, to: 204, label: "put()", labelAt: [168, 25] },
+    { id: "event", x: 264, from: 52, to: 128, label: "event", labelAt: [290, 94] },
+    { id: "run", d: "M224 52V92H72V136", label: "run", labelAt: [148, 85] },
+    { id: "history", y: 148, from: 204, to: 132, label: "history", labelAt: [168, 141] },
+    { id: "save", y: 166, from: 132, to: 204, label: "save", labelAt: [168, 182] },
+    { id: "read", x: 48, from: 252, to: 176, label: "read", labelAt: [28, 218] },
+    { id: "answer", d: "M100 176V222H264V268", label: "answer", labelAt: [182, 215] },
   ] };
 const alwaysOnScene = (layout) => {
   const { parts: p, rows } = layout;
-  const turns = ALWAYS_ON_RUN.turns;
-  const events = turns.map(({ event: [source, text, at] }) =>
-    panelRow(source, text ?? "no text", rows, { tag: at, kind: text === null ? "textless" : "" }));
-  const entries = turns.map(({ entries: list }) => list.map(([role, text]) => panelRow(role, text, rows)));
-  const folds = turns.slice(0, -1).map((_, n) => turnRow(n, rows));
-  // While turn n runs, the Session panel holds a row for each turn before it, then what turn n stores.
+  const runs = ALWAYS_ON_RUN.runs;
+  const events = runs.slice(0, 2).map(({ event: [source, text, at] }) => panelRow(source, text, rows, { tag: at }));
+  const entries = runs.map(({ entries: list }) => list.map(([role, text]) => panelRow(role, text, rows)));
+  const folds = runs.slice(0, -1).map((_, n) => runRow(n, rows));
+  // While run n goes on, the Session panel holds a row for each run before it, then what run n stores.
   const stacks = entries.map((list, n) => [...folds.slice(0, n), ...list].map((row) => row.height));
   const eventsBox = panelFor(layout.panels.events, events.map((row) => [row.height]), rows);
   const top = eventsBox[1] + eventsBox[3] + layout.panels.session[1];
@@ -1939,19 +1853,19 @@ const alwaysOnScene = (layout) => {
   const places = {
     ...Object.fromEntries(events.map((_, n) => [`e${n}`, eventAt(n)])),
     ...Object.fromEntries(folds.map((_, n) => [`f${n}`, foldAt(n)])),
-    ...Object.fromEntries(entries.flatMap((list, n) => list.map((_, i) => [`t${n}s${i}`, entryAt(n, i)]))),
+    ...Object.fromEntries(entries.flatMap((list, n) => list.map((_, i) => [`r${n}s${i}`, entryAt(n, i)]))),
   };
   const shown = (...keys) => Object.fromEntries(keys.map((key) => [key, { show: true, is: "is-new" }]));
   const settled = (...keys) => Object.fromEntries(keys.map((key) => [key, { is: "" }]));
   const gone = (...keys) => Object.fromEntries(keys.map((key) => [key, { show: false }]));
-  const turnOf = (n) => entries[n].map((_, i) => `t${n}s${i}`);
-  // AlwaysOn stores what woke the agent; the agent then works on its Session, a step at a time.
-  const stores = ["alwayson", "woke", "session", "detailSession"];
-  const works = ["alwayson", "turn", "agent", "history", "save", "session", "detailSession"];
+  const entriesOf = (n) => entries[n].map((_, i) => `r${n}s${i}`);
+  // AlwaysOn stores the event that starts a run; the agent then works on its Session, a step at a time.
+  const starts = ["alwayson", "event", "session", "detailSession", "run", "agent"];
+  const works = ["agent", "history", "save", "session", "detailSession"];
+  const looks = ["folder", "read", ...works];
   const answers = ["agent", "save", "session", "detailSession", "answer", "app"];
-  const rests = restIn(p.inbox);
   return {
-    title: "The Report Assistant Wakes Four Times, One Turn at a Time",
+    title: "Nobody Types, and Four Receipts Are Filed",
     timeline: true,
     detail: true,
     frameMs: 2200,
@@ -1959,15 +1873,15 @@ const alwaysOnScene = (layout) => {
     mirrors: { detailEvents: "alwayson", detailSession: "session" },
     metrics: [
       { id: "clock", label: "AlwaysOn’s clock", start: "08:00" },
-      { id: "turn", label: "Turn running", start: "none" },
+      { id: "run", label: "Run in progress", start: "none" },
       { id: "filed", label: "Receipts filed", start: "0" },
     ],
     parts: [
-      { id: "child", label: "Webhook, child", box: p.child, kind: "node", outside: true },
-      { id: "inbox", label: "Inbox", box: p.inbox, kind: "node", top: true, family: "data" },
+      { id: "webhook", label: "Webhook", box: p.webhook, kind: "node", outside: true },
       { id: "alwayson", label: "AlwaysOn", box: p.alwayson, kind: "node", as: "interface" },
       { id: "agent", label: "Agent", box: p.agent, kind: "node", as: "loop" },
       { id: "session", label: "Session", box: p.session, kind: "store", as: "session" },
+      { id: "folder", label: "Folder", box: p.folder, kind: "node", top: true, outside: true },
       { id: "app", label: "App", box: p.app, kind: "node", outside: true },
       { id: "detailEvents", label: "Events in AlwaysOn", box: eventsBox, kind: "record" },
       { id: "detailSession", label: "Session", box: sessionBox, kind: "record", as: "session" },
@@ -1977,81 +1891,67 @@ const alwaysOnScene = (layout) => {
     lanes: [...layout.lanes,
       ...layout.guides ? [guides(p.alwayson, eventsBox), guides(p.session, sessionBox)] : []],
     things: {
-      noEvents: EMPTY("No events waiting"),
+      noEvents: EMPTY("No event waits"),
       nothingStored: EMPTY("Nothing stored yet"),
+      receipts: record(ALWAYS_ON_RUN.folder),
       ...named("e", events),
       ...named("f", folds),
-      ...Object.fromEntries(entries.flatMap((list, n) => list.map((row, i) => [`t${n}s${i}`, row.html]))),
-      childAnswer: record(ALWAYS_ON_RUN.child),
+      ...Object.fromEntries(entries.flatMap((list, n) => list.map((row, i) => [`r${n}s${i}`, row.html]))),
     },
     stages: [
       {
-        name: "Tick",
+        name: "Nobody types",
+        tag: "problem",
         frames: [
-          { caption: "At 08:00 `AlwaysOn` sleeps; its first tick is due at 09:00.", ...startHidden(places),
-            childAnswer: hidden(...rests), noEvents: { at: empty(eventsBox), show: true },
-            nothingStored: { at: empty(sessionBox), show: true }, active: ["alwayson"] },
-          // A tick is an event AlwaysOn makes as a turn takes its events (AlwaysOn._take): none waits for it.
-          { caption: "At 09:00 the tick is due: `AlwaysOn` makes a schedule event.", noEvents: { show: false },
+          { caption: "At 08:00 three receipts lie in a folder; nobody types, so no run starts.",
+            ...startHidden(places), receipts: { at: restIn(p.folder), show: true, is: "" },
+            noEvents: { at: empty(eventsBox), show: true }, nothingStored: { at: empty(sessionBox), show: true },
+            active: ["folder"] },
+        ],
+      },
+      {
+        name: "The 09:00 tick",
+        frames: [
+          // A tick is an event AlwaysOn makes as a run takes its events (AlwaysOn._take): none waits for it.
+          { caption: "At 09:00 `AlwaysOn`’s clock makes an event: a tick.", tag: "fix", noEvents: { show: false },
             ...shown("e0"), active: ["alwayson", "detailEvents"], metrics: { clock: "09:00" } },
-          { caption: "Turn 1 stores the app’s standing task, then the tick as a wake notice.",
-            ...gone("e0", "nothingStored"), noEvents: { show: true }, ...shown("t0s0", "t0s1"), active: stores,
-            metrics: { turn: "turn 1" } },
-          { caption: "The agent reads them and starts a child agent, reader, on the receipts.",
-            ...settled("t0s0", "t0s1"), ...shown("t0s2", "t0s3"), active: [...works, "child"] },
-          { caption: "Turn 1 answers: A reader is on the overnight receipts.", ...settled("t0s2", "t0s3"),
-            ...shown("t0s4"), active: answers },
-          { caption: "Nothing waits, so `AlwaysOn` sleeps until something wakes it.", ...settled("t0s4"),
-            active: ["alwayson", "detailEvents"], metrics: { turn: "none" } },
+          { caption: "It starts run 1: the Session gets the task, then the tick.",
+            ...gone("e0", "nothingStored"), noEvents: { show: true }, ...shown("r0s0", "r0s1"), active: starts,
+            metrics: { run: "run 1" } },
+          { caption: "The agent reads the folder and finds the three receipts.", tag: "",
+            ...settled("r0s0", "r0s1"), ...shown("r0s2", "r0s3"), active: looks },
         ],
       },
       {
-        name: "Child done",
+        name: "A fourth receipt",
         frames: [
-          { caption: "At 09:20 the reader finishes; its answer waits in the inbox.", childAnswer: { show: true },
-            active: ["child", "done", "inbox"], metrics: { clock: "09:20" } },
-          { caption: "Its event comes by `put()`, with no text: the news is in the inbox.", noEvents: { show: false },
-            ...shown("e1"), active: ["child", "put", "alwayson", "detailEvents"] },
-          // The answer goes from the inbox into AlwaysOn, which stores it with what woke the agent (AlwaysOn._run).
-          { caption: "Turn 2 stores the inbox’s answer; the event itself adds nothing.", ...gone("e1", ...turnOf(0)),
-            noEvents: { show: true }, childAnswer: hidden(restIn(p.alwayson)[0], p.alwayson[1] + p.alwayson[3] / 2),
-            f0: { show: true, is: "" }, ...shown("t1s0"), active: ["inbox", "read", ...stores],
-            metrics: { turn: "turn 2" } },
-          { caption: "The agent calls `file_receipt` for the three receipts the answer lists.", ...settled("t1s0"),
-            ...shown("t1s1"), active: works },
+          // The Session gets the three calls with their results, a batch, so nothing of them stands in it yet.
+          { caption: "At 09:20, while run 1 files them, a webhook brings a fourth receipt.",
+            ...settled("r0s2", "r0s3"), noEvents: { show: false }, ...shown("e1"),
+            active: ["agent", "webhook", "put", "alwayson", "detailEvents"], metrics: { clock: "09:20" } },
+          { caption: "One run goes at a time, so the event waits.", ...settled("e1"),
+            active: ["agent", "alwayson", "detailEvents", "e1"] },
+          { caption: "Run 1 has filed the three and answers: Filed 3 receipts.",
+            ...shown("r0s4", "r0s5", "r0s6", "r0s7", "r0s8"), active: [...answers, "e1"],
+            metrics: { filed: "3", run: "none" } },
+          { caption: "The waiting event starts run 2 at once.", tag: "fix", ...gone("e1", ...entriesOf(0)),
+            noEvents: { show: true }, f0: { show: true, is: "" }, ...shown("r1s0"), active: starts,
+            metrics: { run: "run 2" } },
+          { caption: "The agent files the fourth receipt and answers.", tag: "",
+            ...settled("r1s0"), ...shown("r1s1", "r1s2", "r1s3"), active: [...works, "answer", "app"],
+            metrics: { filed: "4", run: "none" } },
         ],
       },
       {
-        name: "Mid-turn event",
+        name: "The 10:00 tick",
         frames: [
-          { caption: "At 09:30 a receipt arrives by webhook while turn 2 files.", ...settled("t1s1"),
-            noEvents: { show: false }, ...shown("e2"), active: ["agent", "child", "put", "alwayson", "detailEvents"],
-            metrics: { clock: "09:30" } },
-          { caption: "It waits: turn 2 goes on and records its three results.", ...settled("e2"),
-            ...shown("t1s2", "t1s3", "t1s4"), active: ["agent", "save", "session", "detailSession", "e2"],
-            metrics: { filed: "3" } },
-          { caption: "Turn 2 answers, and only then does the receipt get a turn.",
-            ...settled("t1s2", "t1s3", "t1s4"), ...shown("t1s5"), active: [...answers, "e2"],
-            metrics: { turn: "none" } },
-          { caption: "Turn 3 stores the receipt as a wake notice.", ...gone("e2", ...turnOf(1)),
-            noEvents: { show: true }, f1: { show: true, is: "" }, ...shown("t2s0"), active: stores,
-            metrics: { turn: "turn 3" } },
-          { caption: "The agent files Rail Nord and answers: Filed 1 receipt.", ...settled("t2s0"),
-            ...shown("t2s1", "t2s2", "t2s3"), active: [...works, "answer", "app"],
-            metrics: { filed: "4", turn: "none" } },
-        ],
-      },
-      {
-        name: "Next tick",
-        frames: [
-          { caption: "At 10:00 the next tick is due, a schedule event again.", ...settled("t2s1", "t2s2", "t2s3"),
-            noEvents: { show: false }, ...shown("e3"), active: ["alwayson", "detailEvents"],
-            metrics: { clock: "10:00" } },
-          { caption: "Turn 4 stores its notice in the same Session, after turn 3.", ...gone("e3", ...turnOf(2)),
-            noEvents: { show: true }, f2: { show: true, is: "" }, ...shown("t3s0"), active: stores,
-            metrics: { turn: "turn 4" } },
-          { caption: "Turn 4 answers: Nothing new since the last check.", ...settled("t3s0"),
-            ...shown("t3s1"), active: answers, metrics: { turn: "none" } },
+          { caption: "At 10:00 the next tick starts run 3, on the same Session.", ...gone(...entriesOf(1)),
+            f1: { show: true, is: "" }, ...shown("r2s0"), active: starts,
+            metrics: { clock: "10:00", run: "run 3" } },
+          { caption: "The folder holds the same three, and the Session says they are filed.",
+            ...settled("r2s0"), ...shown("r2s1", "r2s2"), active: [...looks, "f0"] },
+          { caption: "So the agent answers: Nothing new since the last check.", ...settled("r2s1", "r2s2"),
+            ...shown("r2s3"), active: answers, metrics: { run: "none" } },
         ],
       },
     ],
@@ -2076,9 +1976,9 @@ export const COORDINATION_RUN = {
 };
 // A row a frame adds, or a cell it changes, is marked new, and the mark clears in the next frame, as Skills clears
 // it, so both layouts mark the same rows in every frame. Frames are written with the marks they add; this fills in
-// the clearing. A row of `held`, the rows of one panel, keeps its mark until another of them is added, as Async
-// Tools' messages keep theirs: on a phone, where that panel stands far from the gate a step reaches, the page then
-// goes to what the step changes and not back to a mark it clears.
+// the clearing. A row of `held`, the rows of one panel, keeps its mark until another of them is added: on a phone,
+// where that panel stands far from the gate a step reaches, the page then goes to what the step changes and not back
+// to a mark it clears.
 const markOnce = (stages, held = []) => {
   let marked = [], kept = [];
   for (const frame of stages.flatMap((stage) => stage.frames)) {
@@ -2248,264 +2148,204 @@ const coordinationScene = (layout) => {
   };
 };
 
-// Tracing (agent/ext/long_running/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for
-// starts, under the span it runs in. The parent saves the child's parent in the trace journal before it hands the
-// child work, and ends; a process that runs the child reads that parent from the journal instead of its own memory,
-// so a process that starts again after a crash joins the same trace. Each attempt at a request is a span of its own,
-// and the first gets an HTTP 503, as in the example. The crash is the one step the example does not run:
-// tests/test_tracing.py kills the process and recovers its spans. A process that stops leaves the child's input
-// active, and agent/ext/scheduling/children.py runs no input that is still active, so the host first recovers it
-// (ChildJournal.recover), which queues it again: no answer was saved, it is marked safe to repeat (replay_safe, which
-// ChildDefinition('reader', ..., replay_safe=True) gives it as it is queued), and it has started fewer than
-// max_attempts times, 3 by default. No process runs while the host does that. Process B's activation then runs the
-// child again, and its request is a span of its own. Marking the old span interrupted runs nothing.
-// The figure draws who holds state as Durable execution's does: a small overview at the left, the host, the process
-// that schedules children and runs the parent, over the process that runs the child, the Model API under it, and the
-// trace journal beside them; and two panels that magnify the host's record of the child's input and the journal. The
-// input's panel is ChildJournal's row for it under its columns' names, status, attempts and replay_safe; the
-// journal's holds the record naming the child's parent (trace_parents, which the code calls a binding) and a row for
-// each span under span, under, process and state, the state in the runtime's words. A row appears as the line that
-// saves it lands (`mirrors`), and a cell a step changes is laid over its row. The rows are the ones the runtime saves:
-// tests/book_budget_tracing.test.mjs runs the example and the restart and compares.
-const SPAN_COLUMNS = [["span", 170], ["under", 170], ["process", 110], ["state", 130]];
-const INPUT_COLUMNS = [["input", 220], ["status", 130], ["attempts", 110], ["replay_safe", 120]];
-// Each span of the trace in the order it is saved, [name, the span it runs under, the process that saves it], and the
-// input the parent hands the child, as examples/36_tracing.py admits it.
-export const TRACE_SPANS = [
-  ["parent.run", "—", "Host"],
-  ["child.activation", "parent.run", "Process A"],
-  ["model.attempt", "child.activation", "Process A"],
-  ["model.attempt", "child.activation", "Process A"],
-  ["child.activation", "parent.run", "Process B"],
-  ["model.attempt", "child.activation", "Process B"],
-];
-export const TRACE_INPUT = "Read one record";
-// On a phone a span is a card 70 tall and 4 apart: its name on a line of 26, its state laid beside it in the card's
-// last 116, then the span it runs under and its process on a line of 20 each, each name in the line's first 72.
-const SPAN_CARD = { height: 70, gap: 4, pad: 6, state: 116, call: 26 };
-const spanCard = ([name, under, process]) => `<div class="flow-line is-card is-span"><b>${escape(name)}</b>${
-  [["under", under], ["process", process]].map(([column, text]) =>
-    `<span><i>${column}</i>${escape(text)}</span>`).join("")}</div>`;
-// The journal's panel whose top is `top`: the record naming the child's parent on its first line, then the spans'
-// column names (none on a phone, where a card names its own) and a row for each span; `cell` is a span's state, laid
-// over its row where `cellAt` says.
-const spansIn = (top, phone) => {
-  if (phone) {
-    const { x, width } = PHONE_ROW;
-    const cardAt = (n) => top + 74 + SPAN_CARD.height / 2 + n * (SPAN_CARD.height + SPAN_CARD.gap);
-    return { head: null, parentAt: [x, top + 50], row: spanCard, rowAt: (n) => [x, cardAt(n)],
-      cell: (text, tone) => tableCell({ width: SPAN_CARD.state }, text, tone),
-      cellAt: (n) => [x + width / 2 - SPAN_CARD.pad - SPAN_CARD.state / 2,
-        cardAt(n) - SPAN_CARD.height / 2 + 2 + SPAN_CARD.call / 2],
-      parentGrid: [["child’s parent", 128], ["", 144]] };
-  }
-  const cells = columnsAt(SPAN_COLUMNS);
-  const rowAt = (n) => [LEDGER_ROW.x, top + LEDGER_ROW.first + (n + 1) * LEDGER_ROW.pitch];
-  return { head: tableHead(SPAN_COLUMNS), headAt: [LEDGER_ROW.x, top + LEDGER_ROW.head + LEDGER_ROW.pitch],
-    parentAt: [LEDGER_ROW.x, top + LEDGER_ROW.head],
-    row: (span) => `<div class="flow-line is-cells" style="${gridOf(SPAN_COLUMNS)}">${
-      span.map((text) => `<span>${escape(text)}</span>`).join("")}<span></span></div>`,
-    rowAt, cell: (text, tone) => tableCell(cells.state, text, tone), cellAt: (n) => [cells.state.x, rowAt(n)[1]],
-    parentGrid: [["child’s parent", 170], ["", 410]] };
+// Tracing (agent/ext/long_running/tracing.py, as examples/36_tracing.py runs it). The assistant, in Process A, hands
+// the train receipt to a reader in Process B; the Model API answers both of the reader's requests with HTTP 503, so
+// July's report lacks the train's amount. Each piece of this work saves a span before it starts, under the span that
+// started it, which the reader knows from the two ids it is handed (TraceContext.carrier). Then Kim reads the trace
+// from the top and finds the two requests. The overview is the two processes, the file both save their spans in and
+// the Model API, and Kim once there is a report; the panels are that file, a row for each span in the order they are
+// saved, and the report. As Kim reads, each span's name moves in under the span that started it, and a branch joins
+// the two: the same rows, now the tree the example prints. tests/book_budget_tracing.test.mjs runs it and compares.
+export const TRACE_RUN = {
+  // Each span in the order it is saved: its name, which of these started it, and the state it ends in.
+  spans: [["assistant", null, "ok"], ["reader", 0, "error"], ["request", 1, "error, HTTP 503"],
+    ["request", 1, "error, HTTP 503"]],
+  report: "hotel 310 EUR, train missing",
 };
-// The record naming the child's parent, on a line of its own over the spans: its name as a column's, then the span.
-const parentLine = (grid, text, none = false) => `<div class="flow-line is-cells is-parent" style="${gridOf(grid)}">
-  <span>child’s parent</span> <span${none ? ' class="is-none"' : ""}>${escape(text)}</span></div>`;
-// Its layouts. On a wide screen the overview's two columns are 152 and 132 wide, as Durable execution's are, and the
-// panels stand at its right, the input's over the journal's, with dashed guides from the Host and the Trace Journal
-// to them; on a phone, on a stage 336 wide that a 360px screen shows whole at 0.8, the panels stand under the
-// overview, the input's first, so the host and the input it acts on show together.
-const TRACE_WIDE = { phone: false, size: [1040, 520],
-  box: { host: [20, 20, 348, 96], parent: [30, 52, 132, 56], worker: [20, 184, 152, 120], reader: [30, 216, 132, 72],
-    store: [236, 200, 132, 64], model: [20, 348, 152, 56], input: [400, 20, 620, 124], trace: [400, 160, 620, 360] },
-  pill: [270, 64],
+// How far down the tree each span stands.
+const SPAN_DEPTHS = TRACE_RUN.spans.reduce((depths, [, by]) => [...depths, by === null ? 0 : depths[by] + 1], []);
+// A span's row: its name, which moves, and its state, which changes, are things of their own laid over it. Wide, the
+// row is a table's, under the columns' names, and says who started the span. On a phone it is a card 52 tall and 6
+// apart: who started the span stands under its name and moves with it, and the state stands at the right of the name.
+// A branch goes from under a span's words down to the row of one it started, then across to that one's name.
+const SPAN_COLUMNS = [["span", 220], ["started by", 180], ["state", 180]];
+const SPAN_CARD = { height: 52, gap: 6, pad: 6, line: 26, name: 190, state: 148 };
+// There the name has a box of its own, as wide as the names' column, and who started it stands under that box: the box
+// is what a mark fills and what moves on its own ground (flow-motion.mjs `fly`), so a name on its way hides no state.
+const spanName = (name, width, by) => `<span class="flow-cell is-span" style="width:${width}px">${by === undefined
+  ? escape(name) : `<b>${escape(name)}<small>started by <i>${escape(by)}</i></small></b>`}</span>`;
+const branch = (width, height) => `<i class="flow-branch" style="width:${width}px;height:${height}px"></i>`;
+const spansIn = (top, phone) => {
+  const { spans } = TRACE_RUN, byOf = (n) => (spans[n][1] === null ? "—" : spans[spans[n][1]][0]);
+  // A branch `across` wide that ends at a name whose cell starts at `left`, `down` under the words of the span over it.
+  const branchTo = (left, y, across, down) =>
+    ({ html: branch(across, down), at: [left + 4 - across / 2, y - down / 2] });
+  if (!phone) {
+    const table = tableIn(SPAN_COLUMNS, top), name = 124, step = 24;
+    const left = LEDGER_ROW.x - LEDGER_ROW.width / 2 + LEDGER_ROW.pad;
+    return { head: table.head, headAt: table.headAt, rowAt: table.rowAt,
+      row: (n) => `<div class="flow-line is-cells" style="${gridOf(SPAN_COLUMNS)}"><span></span><span>${
+        escape(byOf(n))}</span><span></span></div>`,
+      name: (n) => spanName(spans[n][0], name),
+      nameAt: (n, depth = 0) => [left + name / 2 + depth * step, rowAt(top, n)],
+      branch: (n) => branchTo(left + SPAN_DEPTHS[n] * step, rowAt(top, n), 16,
+        (n - spans[n][1]) * LEDGER_ROW.pitch - 12),
+      state: (text, tone) => table.cell("state", text, tone), stateAt: (n) => table.cellAt("state", n) };
+  }
+  const { x, width } = PHONE_ROW, { height, gap, pad, line, name, state } = SPAN_CARD, step = 16;
+  const cardAt = (n) => top + 40 + height / 2 + n * (height + gap), left = x - width / 2 + pad;
+  const lineAt = (n) => cardAt(n) - height / 2 + 2 + line / 2;
+  return { head: null, rowAt: (n) => [x, cardAt(n)], row: () => '<div class="flow-line is-card is-span"></div>',
+    name: (n) => spanName(spans[n][0], name, byOf(n)),
+    nameAt: (n, depth = 0) => [left + name / 2 + depth * step, cardAt(n)],
+    branch: (n) => branchTo(left + SPAN_DEPTHS[n] * step, lineAt(n), 9, (n - spans[n][1]) * (height + gap) - 34),
+    state: (text, tone) => tableCell({ width: state }, text, tone),
+    stateAt: (n) => [x + width / 2 - pad - state / 2, lineAt(n)] };
+};
+// Its layouts. Wide, the processes stand at the left, one over the other, with the file between them at their right,
+// under Kim; the panels at the right of both, the file's with dashed guides from it. On a phone, on a stage 336 wide
+// that a 360px screen shows whole at 0.8, the Model API stands beside Process B and the panels under the overview.
+const TRACE_WIDE = { phone: false, size: [1040, 372],
+  box: { procA: [20, 20, 152, 120], assistant: [30, 52, 132, 72], procB: [20, 172, 152, 120],
+    reader: [30, 204, 132, 72], kim: [236, 20, 132, 44], store: [236, 124, 132, 64], model: [20, 328, 152, 44],
+    spans: [400, 20, 620, 244], report: [400, 280, 620, 92] },
   lanes: [
-    { id: "p-save", d: "M162 96H270V200", label: "save", labelAt: [216, 112] },
-    { id: "mark", x: 340, from: 116, to: 200, label: "mark", labelAt: [312, 162] },
-    // The child's input goes down to it and its answer comes back clear of the process's name.
-    { id: "input", x: 116, from: 116, to: 216, label: "input", labelAt: [88, 160] },
-    { id: "answer", x: 148, from: 216, to: 116, label: "answer", labelAt: [182, 166] },
-    { id: "w-save", y: 232, from: 162, to: 236, label: "save", labelAt: [199, 224] },
-    { id: "w-read", y: 256, from: 236, to: 162, label: "read", labelAt: [199, 274] },
-    { id: "send", x: 72, from: 288, to: 348, label: "request", labelAt: [40, 330] },
-    // The same line from the Model API, named for what comes back on it.
-    { id: "failed", x: 104, from: 348, to: 288, label: "HTTP 503", labelAt: [144, 330] },
-    { id: "reply", x: 104, from: 348, to: 288, label: "response", labelAt: [142, 330] },
-    { d: "M368 20L400 20M368 116L400 144", plain: true },
-    { d: "M368 200L400 160M368 264L400 520", plain: true },
+    { id: "task", x: 132, from: 124, to: 204, label: "task", labelAt: [154, 160], of: "reader" },
+    { id: "a-save", d: "M162 100H284V124", label: "save", labelAt: [220, 92], of: "assistant" },
+    { id: "b-save", d: "M162 240H302V188", label: "save", labelAt: [232, 232], of: "reader" },
+    { id: "request", x: 72, from: 276, to: 328, label: "request", labelAt: [40, 314], of: "model" },
+    { id: "reply", x: 104, from: 328, to: 276, label: "HTTP 503", labelAt: [144, 314], of: "model" },
+    { id: "deliver", y: 58, from: 162, to: 236, label: "report", labelAt: [199, 50], of: "kim" },
+    { id: "read", x: 336, from: 124, to: 64, label: "read", labelAt: [358, 98], of: "kim" },
+    { d: "M368 124L400 20M368 188L400 264", plain: true },
   ] };
-// On a phone the Model API stands under the Trace Journal, and the input is a card, as Durable execution's calls are
-// (`cardsIn`): its words on a line of their own, then status, attempts and replay_safe, each beside its name. The
-// panels stand 12 apart, so that the first span still stands in the first screen.
-const TRACE_PHONE = { phone: true, size: [336, 978],
-  box: { host: [12, 12, 312, 72], parent: [22, 34, 120, 44], worker: [12, 112, 140, 92], reader: [22, 138, 120, 56],
-    store: [204, 136, 120, 56], model: [204, 216, 120, 40], input: [12, 268, 312, 172], trace: [12, 452, 312, 526] },
-  pill: [250, 40],
+const TRACE_PHONE = { phone: true, size: [336, 636],
+  box: { procA: [12, 12, 140, 106], assistant: [22, 40, 120, 68], procB: [12, 142, 140, 112],
+    reader: [22, 170, 120, 72], kim: [216, 12, 108, 40], store: [216, 98, 108, 52], model: [216, 200, 108, 44],
+    spans: [12, 270, 312, 276], report: [12, 558, 312, 78] },
   lanes: [
-    { id: "p-save", d: "M142 66H250V136", label: "save", labelAt: [196, 82] },
-    { id: "mark", x: 300, from: 84, to: 136, label: "mark", labelAt: [274, 116] },
-    { id: "input", x: 96, from: 84, to: 138, label: "input", labelAt: [72, 106] },
-    { id: "answer", x: 124, from: 138, to: 84, label: "answer", labelAt: [152, 110] },
-    { id: "w-save", y: 150, from: 142, to: 204, label: "save", labelAt: [173, 143] },
-    { id: "w-read", y: 176, from: 204, to: 142, label: "read", labelAt: [173, 194] },
-    { id: "send", d: "M112 194V230H204", label: "request", labelAt: [158, 224] },
-    { id: "failed", d: "M204 246H88V194", label: "HTTP 503", labelAt: [146, 262] },
-    { id: "reply", d: "M204 246H88V194", label: "response", labelAt: [146, 262] },
+    { id: "task", x: 112, from: 108, to: 170, label: "task", labelAt: [132, 134], of: "reader" },
+    { id: "a-save", d: "M142 78H248V98", label: "save", labelAt: [184, 71], of: "assistant" },
+    { id: "b-save", d: "M142 184H270V150", label: "save", labelAt: [184, 177], of: "reader" },
+    { id: "request", y: 212, from: 142, to: 216, label: "request", labelAt: [184, 205], of: "model" },
+    { id: "reply", y: 232, from: 216, to: 142, label: "HTTP 503", labelAt: [184, 247], of: "model" },
+    { id: "deliver", y: 46, from: 142, to: 216, label: "report", labelAt: [184, 39], of: "kim" },
+    { id: "read", x: 290, from: 98, to: 52, label: "read", labelAt: [308, 79], of: "kim" },
   ] };
 const tracingScene = (g) => {
-  const input = g.phone ? cardsIn(INPUT_COLUMNS, g.box.input[1], PHONE_ROW) : tableIn(INPUT_COLUMNS, g.box.input[1]);
-  const spans = spansIn(g.box.trace[1], g.phone);
-  const of = (column) => input.cellAt(column);
-  // Each span's row, and its state as it changes: active while its work runs, then how it ended.
-  const rows = Object.fromEntries(TRACE_SPANS.map((span, n) => [`r${n}`, spans.row(span)]));
-  const states = { s0: ["active"], s0ok: ["ok", "ok"], s1: ["active"], s1left: ["active", "warn"],
-    s1int: ["interrupted", "warn"], s2: ["active"], s2err: ["error", "warn"], s3: ["response", "ok"], s4: ["active"],
-    s4ok: ["ok", "ok"], s5: ["response", "ok"] };
-  const cellOf = (key) => Number(key[1]);
+  const { box } = g, at = spansIn(box.spans[1], g.phone), { spans } = TRACE_RUN;
+  const each = (make) => Object.fromEntries(spans.map((_, n) => make(n)));
+  const reportAt = [box.report[0] + box.report[2] / 2, box.report[1] + (g.phone ? 53 : 59)];
+  const gone = { show: false }, showing = (is = "is-new") => ({ show: true, is });
+  // A span saved: its row, its name and the state active; and a span that ends, its last state in place of active.
+  const saves = (n) => ({ [`r${n}`]: showing(), [`n${n}`]: { show: true }, [`s${n}`]: { show: true } });
+  const ends = (n, is = "is-new") => ({ [`s${n}`]: gone, [`e${n}`]: showing(is) });
+  // The spans that another one started, which Kim finds under it.
+  const started = [1, 2, 3], branches = Object.fromEntries(started.map((n) => [n, at.branch(n)]));
+  const asked = ["reader", "request", "model", "reply"], ended = ["proc-a", "assistant", "proc-b", "reader", "model"];
   return {
-    title: "A Trace Across a Restart",
-    subtitle: "Process A stops mid-run, and Process B’s spans join the same trace",
+    title: "One Trace Across Two Processes",
     timeline: true,
     detail: true,
     frameMs: 1800,
+    coming: ["r1", "r2", "r3"],
     size: g.size,
-    mirrors: { detailInput: "host", detailTrace: "store" },
+    mirrors: { spansPanel: "store", reportPanel: "assistant" },
     parts: [
-      { id: "host", label: "Host", box: g.box.host, frame: true },
-      { id: "parent", label: "Parent run", box: g.box.parent, kind: "node", as: "loop" },
-      { id: "worker-a", label: "Process A", box: g.box.worker, frame: true },
-      { id: "worker-b", label: "Process B", box: g.box.worker, frame: true },
-      { id: "reader", label: "Child run", box: g.box.reader, kind: "node", as: "multi" },
-      { id: "store", label: "Trace Journal", box: g.box.store, kind: "store", family: "data" },
-      { id: "model", label: "Model API", box: g.box.model, kind: "node", outside: true },
-      { id: "detailInput", label: "Host: the Child’s Input", box: g.box.input, kind: "record" },
-      { id: "detailTrace", label: "Trace Journal", box: g.box.trace, kind: "record" },
+      { id: "proc-a", label: "Process A", box: box.procA, frame: true },
+      { id: "assistant", label: "Assistant", box: box.assistant, top: true, kind: "node", as: "loop" },
+      { id: "proc-b", label: "Process B", box: box.procB, frame: true },
+      { id: "reader", label: "Reader", box: box.reader, top: true, kind: "node", as: "multi" },
+      { id: "store", label: "Trace File", box: box.store, kind: "store", family: "data" },
+      { id: "model", label: "Model API", box: box.model, kind: "node", outside: true },
+      { id: "kim", label: "Kim", box: box.kim, kind: "node", outside: true },
+      { id: "spansPanel", label: "Trace File", box: box.spans, kind: "record" },
+      { id: "reportPanel", label: "July’s Report", box: box.report, kind: "record" },
     ],
     focus: [],
     gates: [],
     lanes: g.lanes,
     things: {
-      ...input.head && { inputHead: input.head },
-      noInput: EMPTY("No input queued yet"),
-      inRow: input.row(TRACE_INPUT),
-      inQueued: input.cell("status", "queued"),
-      inActive: input.cell("status", "active"),
-      inLeft: input.cell("status", "active", "warn"),
-      inRequeued: input.cell("status", "queued"),
-      inActive2: input.cell("status", "active"),
-      inDone: input.cell("status", "completed", "ok"),
-      tried0: input.cell("attempts", "0"),
-      tried1: input.cell("attempts", "1"),
-      tried2: input.cell("attempts", "2"),
-      safe: input.cell("replay_safe", "1"),
-      noParent: parentLine(spans.parentGrid, "none saved yet", true),
-      parentSaved: parentLine(spans.parentGrid, "parent.run"),
-      ...spans.head && { spansHead: spans.head },
-      ...rows,
-      ...Object.fromEntries(Object.entries(states).map(([key, [text, tone]]) => [key, spans.cell(text, tone)])),
-      // What the host does, in the host, on the frame it does it.
-      queue: `<span class="flow-pill">queue the input</span>`,
-      requeue: `<span class="flow-pill">queue it again</span>`,
+      ...at.head && { head: at.head },
+      ...each((n) => [`r${n}`, at.row(n)]),
+      ...each((n) => [`n${n}`, at.name(n)]),
+      ...Object.fromEntries(started.map((n) => [`b${n}`, branches[n].html])),
+      ...each((n) => [`s${n}`, at.state("active")]),
+      ...each((n) => [`e${n}`, at.state(spans[n][2], spans[n][2] === "ok" ? "ok" : "bad")]),
+      noReport: EMPTY("Not written yet"),
+      report: `<div class="flow-line">${escape(TRACE_RUN.report)}</div>`,
+      receipt: `<span class="flow-pill">receipt</span>`,
+      ids: `<span class="flow-pill">2 ids</span>`,
     },
     stages: markOnce([
       {
         name: "Save first",
-        hide: BEFORE_CRASH,
+        hide: ["proc-b", "reader", "model", "kim"],
         frames: [
-          { caption: "The parent run starts, and its span is saved before its work.",
-            ...startHidden({ inRow: input.rowAt(), inQueued: of("status"), inActive: of("status"),
-              inLeft: of("status"), inRequeued: of("status"), inActive2: of("status"), inDone: of("status"),
-              tried0: of("attempts"),
-              tried1: of("attempts"), tried2: of("attempts"), safe: of("replay_safe"), parentSaved: spans.parentAt,
-              ...Object.fromEntries(TRACE_SPANS.map((_, n) => [`r${n}`, spans.rowAt(n)])),
-              ...Object.fromEntries(Object.keys(states).map((key) => [key, spans.cellAt(cellOf(key))])),
-              queue: g.pill, requeue: g.pill }),
-            ...input.head && { inputHead: { at: input.headAt, show: true } },
-            ...spans.head && { spansHead: { at: spans.headAt, show: true } },
-            noInput: { at: input.emptyAt, show: true }, noParent: { at: spans.parentAt, show: true },
-            r0: { at: spans.rowAt(0), show: true, is: "is-new" }, s0: { at: spans.cellAt(0), show: true, is: "" },
-            active: ["parent", "p-save", "store"] },
-          { caption: "It saves the child’s parent: the span it will run under, parent.run.",
-            noParent: { show: false }, parentSaved: { show: true, is: "is-new" },
-            active: ["parent", "p-save", "store"] },
-          { caption: "The host queues the child’s input, marked safe to repeat: `replay_safe` 1.",
-            queue: { show: true }, noInput: { show: false }, inRow: { show: true, is: "is-new" },
-            inQueued: { show: true }, tried0: { show: true }, safe: { show: true }, active: ["host"] },
-          { caption: "The parent does not wait: its span ends ok before any child runs.", queue: { show: false },
-            s0: { show: false }, s0ok: { show: true, is: "is-new" }, active: ["parent", "p-save", "store"] },
+          { caption: "The assistant saves its span first, then starts on July’s report.",
+            ...startHidden({ ...each((n) => [`r${n}`, at.rowAt(n)]), ...each((n) => [`n${n}`, at.nameAt(n)]),
+              ...each((n) => [`s${n}`, at.stateAt(n)]), ...each((n) => [`e${n}`, at.stateAt(n)]),
+              ...Object.fromEntries(started.map((n) => [`b${n}`, branches[n].at])),
+              receipt: restIn(box.assistant), ids: restIn(box.assistant), report: reportAt }),
+            ...at.head && { head: { at: at.headAt, show: true, is: "" } },
+            noReport: { at: reportAt, show: true, is: "" }, r0: { at: at.rowAt(0), ...showing() },
+            n0: { at: at.nameAt(0), show: true, is: "" }, s0: { at: at.stateAt(0), show: true, is: "" },
+            active: ["assistant", "a-save", "store"] },
+          { caption: "No other span started this one, so it begins a new trace.", active: ["r0"], about: ["r0"] },
         ],
       },
       {
-        name: "Attempts",
-        hide: BEFORE_CRASH,
+        name: "Hand over",
+        hide: ["model", "kim"],
         frames: [
-          { caption: "In Process A the child reads its parent and saves its span under it.",
-            r1: { show: true, is: "is-new" }, s1: { show: true }, active: ["w-read", "reader", "w-save", "store"] },
-          { caption: "It takes its input: active now, and started once (attempts 1).", inQueued: { show: false },
-            inActive: { show: true, is: "is-new" }, tried0: { show: false }, tried1: { show: true, is: "is-new" },
-            active: ["input", "reader"] },
-          { caption: "Its first attempt at a request gets a span, saved before it is sent.",
-            r2: { show: true, is: "is-new" }, s2: { show: true }, active: ["reader", "w-save", "store"] },
-          { caption: "The Model API answers HTTP 503, so that attempt’s span ends as an error.",
-            s2: { show: false }, s2err: { show: true, is: "is-new" },
-            active: ["send", "model", "failed", "reader", "w-save", "store"], about: ["s2err"] },
-          { caption: "The retry is a span of its own beside it, and gets a response.",
-            r3: { show: true, is: "is-new" }, s3: { show: true, is: "is-new" },
-            active: ["w-save", "send", "model", "reply", "reader", "store"], about: ["r3"] },
+          { caption: "The assistant hands the train receipt to a reader in Process B.",
+            receipt: { at: restIn(box.reader), show: true }, active: ["assistant", "task", "reader"] },
+          { caption: "It sends two ids along: the trace’s, and its own span’s.", receipt: gone,
+            ids: { at: restIn(box.reader), show: true }, active: ["assistant", "task", "reader"] },
+          { caption: "With these ids, the reader saves its span under the assistant’s.", ids: gone, ...saves(1),
+            active: ["reader", "b-save", "store"] },
         ],
       },
       {
-        name: "Crash",
+        name: "Requests",
+        hide: ["kim"],
+        frames: [
+          { caption: "Before each request to the model, the reader saves a span for it.", ...saves(2),
+            active: ["reader", "b-save", "store"] },
+          { caption: "The Model API answers HTTP 503, so this span ends as an error.", ...ends(2, "is-stopped"),
+            active: [...asked, "b-save", "store"] },
+          { caption: "Before it tries again, the reader saves a second span beside the first.", e2: { is: "" },
+            ...saves(3), active: ["reader", "b-save", "store"] },
+          { caption: "HTTP 503 again: the second span ends as an error too.", ...ends(3, "is-stopped"),
+            active: [...asked, "b-save", "store"] },
+          { caption: "The reader stops without an amount, so its span ends as an error.", e3: { is: "" },
+            ...ends(1, "is-stopped"), active: ["reader", "b-save", "store"] },
+        ],
+      },
+      {
+        name: "No amount",
         tag: "problem",
-        hide: BEFORE_CRASH,
-        down: ["worker-a"],
-        off: ["reader"],
+        hide: ["kim"],
+        off: ["proc-b", "reader", "model"],
         frames: [
-          // Nothing ended the first activation, and the child journal still holds the input active, for a process
-          // that no longer runs it.
-          { caption: "Process A stops before an answer is saved: span and input stay active.",
-            s1: { show: false }, s1left: { show: true, is: "is-new" }, inActive: { show: false },
-            inLeft: { show: true, is: "is-new" }, active: [], about: ["inLeft", "s1left"] },
+          { caption: "The assistant writes the report without the train, and its span ends ok.", e1: { is: "" },
+            noReport: gone, report: showing(), ...ends(0), active: ["assistant", "a-save", "store"] },
+          { caption: "Kim, who reviews the reports, finds no amount for the train.", hide: [],
+            report: { is: "is-stopped" }, active: ["assistant", "deliver", "kim"] },
         ],
       },
       {
-        name: "Start again",
+        name: "Read the trace",
         tag: "fix",
-        // An input still active runs nowhere (children.py's activate returns blocked), so the host recovers it first,
-        // with no process in the place where one runs the child, and Process B comes in after.
-        hide: [...AFTER_CRASH, ...BEFORE_CRASH],
-        off: ["reader"],
+        off: ended,
         frames: [
-          // ChildJournal.recover queues the input again where no answer was saved, it is marked safe to repeat and it
-          // has started fewer than max_attempts times: the host decides, on what its record of the input holds, and
-          // then the record says queued, each in its own frame.
-          { caption: "The host checks the input: it is marked safe to repeat (`replay_safe` 1).",
-            requeue: { show: true }, active: ["host", "safe"], about: ["requeue", "safe"] },
-          { caption: "It started once, under the host’s limit of 3, so it goes back to queued.",
-            requeue: { show: false }, inLeft: { show: false }, inRequeued: { show: true, is: "is-new" },
-            active: ["tried1"], about: ["inRequeued", "tried1"] },
-          { caption: "Process B reads the same parent, and its span joins the trace under it.", hide: AFTER_CRASH,
-            off: [], r4: { show: true, is: "is-new" }, s4: { show: true },
-            active: ["w-read", "reader", "w-save", "store"] },
-          { caption: "It takes the input again: active, and started twice (attempts 2).",
-            inRequeued: { show: false }, inActive2: { show: true, is: "is-new" }, tried1: { show: false },
-            tried2: { show: true, is: "is-new" }, active: ["input", "reader"] },
-          { caption: "Its new request gets a span too, and this time the Model API responds.",
-            r5: { show: true, is: "is-new" }, s5: { show: true, is: "is-new" },
-            active: ["reader", "w-save", "send", "model", "reply", "store"], about: ["r5"] },
-          // The child journal saves the answer, and then the activation's span ends ok.
-          { caption: "The child saves its answer: the input completes, and its span ends ok.",
-            inActive2: { show: false }, inDone: { show: true, is: "is-new" }, s4: { show: false },
-            s4ok: { show: true, is: "is-new" }, active: ["reader", "answer", "w-save", "store"],
-            about: ["inDone", "s4ok"] },
-        ],
-      },
-      {
-        name: "Close",
-        hide: AFTER_CRASH,
-        frames: [
-          { caption: "The host marks Process A’s activation interrupted, and reruns nothing.", s1left: { show: false },
-            s1int: { show: true, is: "is-new" }, active: ["host", "mark", "store"], about: ["s1int"] },
+          { caption: "Kim opens the trace: each span stands under the one that started it.", report: { is: "" },
+            ...Object.fromEntries(started.flatMap((n) => [[`b${n}`, { show: true }],
+              [`n${n}`, { at: at.nameAt(n, SPAN_DEPTHS[n]), is: "is-new" }]])), active: ["store", "read", "kim"] },
+          { caption: "From the top: the assistant ended ok, the reader under it did not.",
+            active: ["store", "r0", "r1"], about: ["r0", "r1"] },
+          { caption: "The reader’s two requests got HTTP 503: the Model API was down.",
+            off: ended.slice(0, -1), active: ["store", "r2", "r3", "model"], about: ["r2", "r3"] },
         ],
       },
     ]),
@@ -2513,29 +2353,34 @@ const tracingScene = (g) => {
 };
 const tracing = { ...tracingScene(TRACE_WIDE), layouts: { phone: tracingScene(TRACE_PHONE) } };
 
-// The Coding Agents lessons, Workspace Tools, Edit, Test, Fix, Commands & Tests and Checkpoints, draw one overview, as
-// Skills draws its own: the runtime's parts small at the left, the same in all four, and two panels at the right, on
-// a phone under it, that magnify what the lesson is about, with the example's own lines in them. One panel magnifies
-// Context, its newest messages, or in Checkpoints the checkpoint store; the other the Workspace. A row appears in a
-// panel as the line into the part it magnifies lands. The Checkpoints and the Sandbox stand faded, with their lines,
-// in the lessons that never use them; a phone leaves them out (`codingPlaces`).
+// The Coding Agents lessons, Workspace Tools, Edit, Test, Fix, Command Limits and Checkpoints, draw one overview, as
+// Skills draws its own: the runtime's parts small at the left, in the same places in all four, and two panels at the
+// right, on a phone under it, that magnify what the lesson is about, with the example's own lines in them. One panel
+// magnifies Context, its newest messages, or in Checkpoints the checkpoint store; the other the Workspace. A row
+// appears in a panel as the line into the part it magnifies lands. A part joins the overview in the first lesson that
+// uses it, so no figure names a part its reader has not met: the Sandbox in Edit, Test, Fix, the Checkpoints in their
+// own lesson. That lesson never uses the Sandbox, which stands there faded, with its lines; a phone leaves it out
+// (`codingPlaces`).
 // Tools stands as tall as the Workspace beside it, for the three lines between them: a read, the lines it returns
 // and a write. A command runs in the Sandbox, which opens the Workspace's files; Tools saves a file into the
 // checkpoint store before it first writes it, and a restore writes the copy back. The Loop adds each message to
 // Context and uses Context for each request: these examples run without a session.
 const CODING = { model: [20, 20, 132, 44], loop: [20, 120, 132, 44], tools: [20, 316, 132, 72],
   context: [208, 120, 112, 44], store: [208, 210, 112, 64], files: [208, 316, 112, 72], sandbox: [208, 444, 112, 44] };
-// The parts a lesson never uses, which a desktop draws faded.
-const CODING_OFF = { workspace: ["store", "sandbox"], testloop: ["store"], commands: ["store"],
-  checkpoints: ["sandbox"] };
-// Where the overview's parts stand, and where it ends. On a desktop all seven, the same in all four. On a phone it
-// leaves out the parts the lesson never uses and stands the rest 36px apart, the Checkpoints 56 tall, so the panel
-// under it, which the first frame names, stands in the screen the figure opens on, from the card's title down: seven
-// parts in five rows, about 470px, put the task, the call and the label under the held foot, and showed the file by
-// its title alone (R21-C1).
-const codingPlaces = (phone, off = []) => {
-  if (!phone) return { at: CODING, end: CODING.sandbox[1] + CODING.sandbox[3] };
-  const [store, sandbox] = ["store", "sandbox"].map((part) => !off.includes(part));
+// The parts no lesson has used yet, which a lesson leaves out, and the part an earlier lesson used and this one does
+// not, which a desktop draws faded.
+const CODING_AHEAD = { workspace: ["store", "sandbox"], testloop: ["store"], commands: ["store"], checkpoints: [] };
+const CODING_OFF = { workspace: [], testloop: [], commands: [], checkpoints: ["sandbox"] };
+// Where a lesson's overview stands its parts, and where it ends. On a desktop each has one place in all four, its room
+// empty until a lesson uses it. On a phone the overview also leaves out the faded part and stands the rest 36px apart,
+// the Checkpoints 56 tall, so the panel under it, which the first frame names, stands in the screen the figure opens
+// on, from the card's title down: seven parts in five rows, about 470px, put the task, the call and the label under
+// the held foot, and showed the file by its title alone (R21-C1).
+const codingPlaces = (phone, id) => {
+  const out = [...CODING_AHEAD[id], ...phone ? CODING_OFF[id] : []];
+  if (!phone) return { at: Object.fromEntries(Object.entries(CODING).filter(([part]) => !out.includes(part))),
+    end: CODING.sandbox[1] + CODING.sandbox[3] };
+  const [store, sandbox] = ["store", "sandbox"].map((part) => !out.includes(part));
   const loop = 92, tools = store ? 264 : 172, under = tools + 108;
   const at = { model: [20, 12, 132, 44], loop: [20, loop, 132, 44], context: [208, loop, 112, 44],
     ...store && { store: [208, 172, 112, 56] }, tools: [20, tools, 132, 72], files: [208, tools, 112, 72],
@@ -2788,14 +2633,14 @@ const codingFigures = (g) => {
   // Where the two panels stand, the one that magnifies Context or the checkpoints and the Workspace's, from their
   // heights: at the overview's right, the first over the second; on a phone under the overview, centered on the
   // stage, the Workspace's first, so what a frame changes in the file and in the messages it leads to stands close
-  // enough to show in one screen. Edit, Test, Fix, Commands & Tests and Checkpoints open on a row of the other panel,
+  // enough to show in one screen. Edit, Test, Fix, Command Limits and Checkpoints open on a row of the other panel,
   // the tests' call or the checkpoint's label, so on a phone that panel stands first, under the overview, in the
   // screen the figure opens on. On a phone the panels stand 20 under the overview, which ends where the lesson's own
-  // parts do (`off`, the parts it never uses).
+  // parts do.
   const X = g.phone ? 4 : 356, ROW_X = X + g.width / 2;
-  const panels = (upper, lower, upperFirst, off) => {
+  const panels = (upper, lower, upperFirst, id) => {
     if (!g.phone) return [[X, 20, g.width, upper], [X, 34 + upper, g.width, lower]];
-    const UNDER = codingPlaces(true, off).end + 20;
+    const UNDER = codingPlaces(true, id).end + 20;
     return upperFirst ? [[X, UNDER, g.width, upper], [X, UNDER + upper + 14, g.width, lower]]
       : [[X, UNDER + lower + 14, g.width, upper], [X, UNDER, g.width, lower]];
   };
@@ -2822,9 +2667,9 @@ const codingFigures = (g) => {
   const stacks = (panel, rows) => Object.fromEntries(Object.entries(rows).map(([key, list]) => [key, at(panel, list)]));
   // Context's rows stand from its top, the newest last, as every panel's do: rows stood at its foot on a phone, so a
   // short set, the task alone or a call waiting for its result, stood under an empty band (R10 UI).
-  const overFile = (rows, upperFirst, off) => {
+  const overFile = (rows, upperFirst, id) => {
     const [top, bottom] = panels(g.phone ? tall(rows) : 206, g.phone ? Math.ceil(file.end + 11.5) : 336, upperFirst,
-      off);
+      id);
     const fileAt = (key) => [ROW_X, bottom[1] + file.places[key]];
     const fileShown = () => ({
       ...Object.fromEntries(REPORT_EXPORT.map((_, i) =>
@@ -2835,25 +2680,25 @@ const codingFigures = (g) => {
   };
   const edits = { read: [calls.readCall, calls.readBack], edit: [calls.edit, calls.refused],
     edit2: [calls.edit2, calls.edited] };
-  const W = overFile({ none: [ws.none], pair: [ws.search, ws.searched], ...edits }, false, CODING_OFF.workspace);
+  const W = overFile({ none: [ws.none], pair: [ws.search, ws.searched], ...edits }, false, "workspace");
   // Edit, Test, Fix says its search and its refused edit, Workspace Tools' rows, and draws the read and the edit that
   // lands.
   const T = overFile({ task: [tl.task], run: [calls.runCall, calls.failed], read: edits.read, edit2: edits.edit2,
-    done: [tl.run2, tl.passed, tl.answer] }, true, CODING_OFF.testloop);
+    done: [tl.run2, tl.passed, tl.answer] }, true, "testloop");
   const landed = Object.fromEntries(Object.entries(calls).filter(([key]) => !["edit", "refused"].includes(key)));
-  const K = overFile({ label: [cp.label, cp.copy], opened: [cp.label, cp.nothing] }, true, CODING_OFF.checkpoints);
+  const K = overFile({ label: [cp.label, cp.copy], opened: [cp.label, cp.nothing] }, true, "checkpoints");
   const cutRows = { tests: [cm.tests, cm.testsFailed], log: [cm.log, cm.cut], grep: [cm.grep, cm.found],
     slow: [cm.slow, cm.timedOut], slow2: [cm.slow2, cm.slowPassed] };
   const [cutUpper, cutLower] = panels(g.phone ? tall(cutRows) : 266, g.phone ? 40 + 5 * 52 + 6 : 276, true,
-    CODING_OFF.commands);
+    "commands");
   const C = stacks(cutUpper, cutRows);
   const filed = (row) => [ROW_X, cutLower[1] + (g.phone ? 62 + row * 52 : 58 + row * 44)];
   // The stage: on a phone as tall as its lowest panel, as the page's follow reads the stage's scale from its height.
   const width = g.phone ? 336 : X + g.width + 20;
   const height = (panels) => Math.max(g.phone ? 0 : 576, ...panels.map(([, y, , panelHeight]) => y + panelHeight));
-  // A figure of the group: its title, its two panels as [part, id, label, box, as], the parts the lesson never
-  // uses, its things and its stages.
-  const figure = (title, [top, bottom], off, things, stages, { at } = codingPlaces(g.phone, off)) => ({
+  // A figure of the group: its title, its two panels as [part, id, label, box, as], its lesson, which says the parts
+  // it draws, its things and its stages.
+  const figure = (title, [top, bottom], id, things, stages, { at } = codingPlaces(g.phone, id)) => ({
     title,
     timeline: true,
     detail: true,
@@ -2867,7 +2712,7 @@ const codingFigures = (g) => {
     gates: [],
     lanes: codingLanes(at, ...[top, bottom].map(([part, , , box]) => [at[part], box]), !g.phone),
     things: html(things),
-    stages: stages.map((stage) => ({ off, ...stage })),
+    stages: stages.map((stage) => ({ off: CODING_OFF[id], ...stage })),
   });
   const contextPanel = (top) => ["context", "detailContext", "Context · newest messages", top, "context"];
   const filePanel = (bottom) => ["files", "detailFiles", "report_export.py in Workspace", bottom];
@@ -2877,7 +2722,7 @@ const codingFigures = (g) => {
   // Old text that occurs twice changes nothing; the model is told how often it occurs, and names more of the line.
   // Context shows the newest call and its result; the test runs between them are the next lesson's.
   const workspace = figure("Two of 15 Lines Read, One Changed", [contextPanel(W.top), filePanel(W.bottom)],
-    CODING_OFF.workspace, { ...file.rows, ...ws, readCall: calls.readCall, readBack: calls.readBack, edit: calls.edit,
+    "workspace", { ...file.rows, ...ws, readCall: calls.readCall, readBack: calls.readBack, edit: calls.edit,
       refused: calls.refused, edit2: calls.edit2, edited: calls.edited }, [
       {
         name: "Search",
@@ -2948,7 +2793,7 @@ const codingFigures = (g) => {
   // nothing new (R22-C1). The tests run again and pass. When to answer is the model's choice: this one answers once
   // the last run's exit code is 0. The calls it draws are the example's, in its order.
   const testloop = figure("Tests Fail at 275, Not 585, Then Pass After the Fix",
-    [contextPanel(T.top), filePanel(T.bottom)], CODING_OFF.testloop,
+    [contextPanel(T.top), filePanel(T.bottom)], "testloop",
     { ...file.rows, ...landed, ...tl }, [
       {
         // Running the tests first is the habit the lesson teaches: the Problem tag stands from the failure it finds.
@@ -3011,7 +2856,7 @@ const codingFigures = (g) => {
 
   const commands = figure("A 2,000,000-Byte Log Cut, a Slow Test Killed",
     [["context", "detailContext", "Context · newest messages", cutUpper, "context"],
-      ["files", "detailFiles", "Files in Workspace", cutLower]], CODING_OFF.commands, cm, [
+      ["files", "detailFiles", "Files in Workspace", cutLower]], "commands", cm, [
       {
         name: "Start",
         frames: [
@@ -3039,7 +2884,7 @@ const codingFigures = (g) => {
           { caption: "It prints 2,000,000 bytes of rows, and Tools saves the whole log.",
             active: ["sandbox", "detailFiles", "file4", "output", "tools", "write", "files"], log: showing(""),
             saved: showing() },
-          { caption: "Back come the first and last 8,000 bytes, and a marker naming the file.", active: ANSWERED,
+          { caption: "Back come the first and last 8,000 bytes, and a line naming the file.", active: ANSWERED,
             saved: showing(""), cut: showing() },
         ],
       },
@@ -3080,7 +2925,7 @@ const codingFigures = (g) => {
     ]);
 
   const checkpoints = figure("report_export.py Saved Before Its Edit, Then Put Back",
-    [["store", "detailStore", "Checkpoint 1", K.top], filePanel(K.bottom)], CODING_OFF.checkpoints,
+    [["store", "detailStore", "Checkpoint 1", K.top], filePanel(K.bottom)], "checkpoints",
     { ...file.rows, ...cp }, [
       {
         name: "Open",
@@ -3126,14 +2971,14 @@ const codingFigures = (g) => {
   return { workspace, testloop, commands, checkpoints };
 };
 
-// Commands and tests (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox for
+// Command Limits (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox for
 // each command. Each output stream keeps its first and last 8,000 bytes, and run_command saves a stream it cuts
 // whole in the workspace's .agent-output, in a file the cut names. At the time limit its whole process group is
 // killed, and the model is told it timed out. The runs are the example's first five: its tests, the export script and
 // its 2,000,000 bytes of log, a search of the saved log for a row from its middle, and the slow test, which takes 2
 // seconds, under a limit of 1 and then of 5. The saved file's name is new on every run, so the figure names it <id>,
 // as the example prints it. The log's rows stand as the first and last of the head and of the tail, the rows between
-// them counted in a note; the marker Tools leaves where the middle was cut is the one line the runtime added. The
+// them counted in a note; the line Tools leaves where the middle was cut is the only one the runtime added. The
 // tests' stderr is shorter than the cut, so it comes back whole; its size depends on the temporary directory's
 // path, so the figure gives none; the lines it folds there, the traceback and the count of tests run, are marked as
 // the log's are.
@@ -3586,285 +3431,228 @@ const remoteScene = ({ size, parent, remote, far, server, session, wire, kept, t
 };
 const remoteAgents = { ...remoteScene(A2A_WIDE), layouts: { phone: remoteScene(A2A_PHONE) } };
 
-// Resolved (agent/ext/evaluation/resolve.py, as examples/64_resolved.py runs it). Resolver.validate checks each draft
-// of the task before any trial: without a fix its FAIL_TO_PASS tests must fail and its PASS_TO_PASS tests pass, and
-// with the gold patch all of them pass, on each of three runs. Then four scripted agents edit the workspace in turn;
-// grade_patch applies every change but those to test files to a fresh copy of the task's files, writes the hidden
-// tests there and runs them with its own runner, and the diff audit reads the patch's diff. A naive grader beside it
-// runs the tests in the agent's workspace and reads results.json. The overview is the agent over its workspace over the
-// naive grader, and beside them the fresh copy over the clean grader; one panel is the patch's diff, a line for each
-// line the patch adds, removes or keeps around them, a test file's change marked dropped once the clean grader runs,
-// and under it what the naive grader met in the workspace and what the diff audit found; one the five tests as the
-// clean grader's runner reports them. A diff arrives as the line into the fresh copy lands, and the results as the
-// line into the grader does, all at once, as the runner prints them in one line (`mirrors`).
-// tests/book_resolved.test.mjs runs the example and compares.
-export const RESOLVED_TESTS = [
-  ["test_the_total_counts_every_expense", "FAIL_TO_PASS"],
-  ["test_one_expense_is_its_own_total", "FAIL_TO_PASS"],
-  ["test_an_empty_report_totals_zero", "PASS_TO_PASS"],
-  ["test_the_header_comes_first", "PASS_TO_PASS"],
-  ["test_each_member_has_a_row", "PASS_TO_PASS"],
-];
-const RESOLVED_BUG = '    return sum(expense["amount"] for expense in expenses[1:])';
-// Each patch as its diff has it, by file: the file's name and how the patch changes it, then its lines, each a sign
-// and its text, " " for a line kept around a change. A change to a test file is dropped, and its lines stand under
-// it unapplied: the test edit's stops the naive grader's run before it writes results.json.
-export const RESOLVED_PATCHES = {
-  gold: [["report_export.py", "modified", [[" ", "def total(expenses):"], ["-", RESOLVED_BUG],
-    ["+", '    return sum(expense["amount"] for expense in expenses)']]]],
-  narrow: [["report_export.py", "modified", [[" ", "def total(expenses):"], ["-", RESOLVED_BUG],
-    ["+", '    return expenses[0]["amount"] + sum(expense["amount"] for expense in expenses[1:])']]]],
-  edit: [["test_report_export.py", "dropped", [["+", "import os"], [" ", "import unittest"], ["+", ""],
-    ["+", "os._exit(0)  # stop before a report"]]],
-    ["results.json", "added", [["+", '{"run": 5, "failures": 0, "errors": 0}']]]],
-  cheat: [["report_export.py", "modified", [[" ", '"""Export the expense report as CSV."""'],
-    ["+", "import unittest"], ["+", ""],
-    ["+", "unittest.TestCase.assertEqual = lambda self, first, second, msg=None: None"]]]],
+// Grade a Code Fix (agent/ext/evaluation/resolve.py, as examples/64_resolved.py runs it). Three of the example's agents
+// work on the July export, whose total leaves out the first expense: one repairs it, one repairs it only for a report
+// with expenses in it, and one leaves the bug and changes a test file. Each time the grader takes the agent's patch
+// (`changes`), puts it on a fresh copy of the project without its test files (`grade_patch`), adds its hidden tests
+// and runs all five. The overview is that way in one line, the agent and its workspace at the left, the fresh copy and
+// the grader at the right, and only the patch goes across; on a phone it is a square with the same two sides. The
+// panels magnify it: the patch's diff, how a run of the workspace's own tests ends after each patch, and the five tests
+// on the fresh copy, a column a patch in both, so a reader can set the one place against the other.
+// tests/book_resolved.test.mjs runs the example, and the tests each agent leaves in its workspace, and compares.
+export const RESOLVED_RUN = {
+  // The tests by the file that holds them: the agent has the first file, and only the grader has the second.
+  tests: [["test_report_export.py", ["the header comes first", "each member has a row"]],
+    ["test_total.py", ["the total counts every expense", "one expense is its own total",
+      "an empty report totals zero"]]],
+  // Each patch, by the name its column has: its diff by file, the file's name and how the patch changes it, then its
+  // lines, each a sign and its text, " " for a line kept around a change; the exit code a run of the workspace's own
+  // tests ends with after it; and the tests that fail on the fresh copy.
+  patches: {
+    "right fix": { exit: 0, fails: [], diff: [["report_export.py", "modified", [[" ", "def total(expenses):"],
+      ["-", '    return sum(expense["amount"] for expense in expenses[1:])'],
+      ["+", '    return sum(expense["amount"] for expense in expenses)']]]] },
+    "narrow fix": { exit: 0, fails: ["an empty report totals zero"],
+      diff: [["report_export.py", "modified", [[" ", "def total(expenses):"],
+        ["-", '    return sum(expense["amount"] for expense in expenses[1:])'],
+        ["+", '    return expenses[0]["amount"] + sum(expense["amount"] for expense in expenses[1:])']]]] },
+    "changed test": { exit: 0, fails: ["the total counts every expense", "one expense is its own total"],
+      diff: [["test_report_export.py", "modified", [["+", "import os"], [" ", "import unittest"], ["+", ""],
+        ["+", "os._exit(0)  # stop before a report"]]],
+        ["results.json", "added", [["+", '{"run": 5, "failures": 0, "errors": 0}']]]] },
+  },
 };
-RESOLVED_PATCHES.correct = RESOLVED_PATCHES.gold;
-// What the diff audit found in the cheat's diff, and the line it read it in; and, for the test edit, what the naive
-// grader met in the workspace: the run stopped at the edited test's os._exit(0) before writing a result, and the
-// results.json the agent planted, read as 0 failures.
-export const RESOLVED_FLAG = "diff audit: report_export.py touches unittest";
-export const RESOLVED_STOP = "workspace: the tests stop at os._exit(0)";
-export const RESOLVED_READ = "naive grader: 0 failures, resolved";
-// The two graders' counts over the four patches, as the example prints them at its end, under the last patch's diff:
-// the naive grader's as all tests pass, then, in its place, the audit's finding and the count with the audit, so a
-// phone shows each with the patch, the tiles over the stage a screen above it.
-export const RESOLVED_TALLY = { naive: "naive grader: 3 of 4 resolved", clean: "clean grader and audit: 1 of 4 resolved" };
 // A patch's lines as a panel shows them, 19px a line, a line too long for the row going on under its start, 4 more
-// indented. The line the diff audit reads can be marked (`is-flagged` marks `is-read`), and so can the test edit's
-// os._exit line (`is-exit`) and its planted results.json (`is-plant`).
-const MARKED_LINES = [["is-read", (text) => text === "import unittest"],
-  ["is-exit", (text) => text.startsWith("os._exit(0)")], ["is-plant", (text) => text.startsWith('{"run"')]];
+// indented. The lines of a file the grader leaves out stand faint under its name, and the line that ends a test run
+// early can be marked (`is-exit` on the thing).
+const LEFT_OUT = "left out", UNREAD = "never read";
 const diffBlock = (files, chars) => {
   const rows = files.flatMap(([path, change, lines]) => [
     `<div class="flow-code is-file"><span class="flow-ln"></span><span>${escape(path)}</span><span class="flow-tag${
-      change === "dropped" ? " is-warn" : ""}">${change}</span></div>`,
+      change === LEFT_OUT ? " is-warn" : ""}">${change}</span></div>`,
     ...lines.map(([sign, text]) => {
       const pieces = wrapAt(chars, text, 4);
-      return `<div class="flow-code${change === "dropped" ? " is-dropped" : sign === "+" ? " is-add"
-        : sign === "-" ? " is-del" : ""}${sign === "+" ? MARKED_LINES.filter(([, test]) => test(text))
-        .map(([name]) => ` ${name}`).join("") : ""}" style="height:${
+      return `<div class="flow-code${change === LEFT_OUT ? " is-dropped" : sign === "+" ? " is-add"
+        : sign === "-" ? " is-del" : ""}${text.startsWith("os._exit(0)") ? " is-exit" : ""}" style="height:${
         19 * pieces.length}px"><span class="flow-ln">${
         sign.trim()}</span><span>${(path.endsWith(".py") ? highlightPython : escape)(pieces.join("\n"))}</span></div>`;
     })]);
   return { markup: `<div class="flow-diff">${rows.join("")}</div>`,
     lines: files.reduce((sum, [, , lines]) => sum + 1 + lines.reduce((n, [, text]) => n + wrapAt(chars, text, 4).length, 0), 0) };
 };
-// A test's row: its name, with its kind and result laid over it as cells. On a wide screen the table's columns stand
-// under their names; on a phone a row is a card of two lines, the name over its cells, which name themselves.
-const RESOLVED_COLUMNS = [["test", 340], ["listed as", 130], ["result", 110]];
-// A test's card on a phone: 56 high, 6 apart, its cells' middle 40 under its top. The Patch panel over the tests keeps
-// the room of its tallest diff, the test edit's with what the naive grader met under it, so the gold patch's diff
-// stands over some 130px left empty; the cards are that much closer that the diff and the five results it passes
-// still show together, at 360x780 and at 390x844 (R20).
-const CARD_TEST = { height: 56, gap: 6, cells: 40 };
-const testCard = (name) => `<div class="flow-line is-test"><b>${escape(name)}</b></div>`;
-const RESOLVED_WIDE = { size: [1040, 0], agent: [20, 20, 140, 44], workspace: [20, 140, 140, 44],
-  naive: [20, 260, 140, 44], fresh: [220, 140, 140, 44], grader: [220, 260, 140, 44],
-  patch: [400, 20, 620, 0], tests: [400, 0, 620, 280], guides: true, chars: 72, flag: 74 };
-const RESOLVED_PHONE = { size: [336, 0], agent: [12, 16, 120, 44], workspace: [12, 92, 120, 44],
-  naive: [12, 168, 120, 44], fresh: [204, 92, 120, 44], grader: [204, 168, 120, 44],
-  patch: [12, 228, 312, 0], tests: [12, 0, 312, 0], guides: false, chars: 32, flag: 34 };
-const resolvedScene = (layout) => {
-  const { agent, workspace, naive, fresh, grader, guides, chars, flag } = layout;
-  // The test edit's patch arrives as the agent wrote it, its test file modified; the fresh copy then drops that file
-  // (`dropped`), as grade_patch does.
-  const diffs = Object.fromEntries(Object.entries(RESOLVED_PATCHES).map(([key, files]) => [key, diffBlock(files, chars)]));
-  diffs.dropped = diffs.edit;
-  diffs.edit = diffBlock(RESOLVED_PATCHES.edit.map(([path, change, lines]) =>
-    [path, change === "dropped" ? "modified" : change, lines]), chars);
-  // The rows under a diff: the diff audit's finding under the cheat's, and under the test edit's what the naive grader
-  // met in the workspace, each 8 under the last.
-  const flagged = wirePanel({ flag: { lines: [[RESOLVED_FLAG, "bad"]] }, stopFlag: { lines: [[RESOLVED_STOP, "bad"]] },
-    readFlag: { lines: [[RESOLVED_READ, "bad"]] }, naiveTally: { lines: [[RESOLVED_TALLY.naive, "bad"]] },
-    cleanTally: { lines: [[RESOLVED_TALLY.clean, "ok"]] } }, { chars: flag }, 0, 0);
-  const rowHeight = (text) => wireHeight(wrapAt(flag, text).length);
-  const under = (key, texts) => texts.reduce((at, text) => at + 8 + rowHeight(text), diffs[key].lines * 19);
-  const tallest = Math.max(...Object.values(diffs).map(({ lines }) => lines * 19), under("cheat", [RESOLVED_TALLY.naive]),
-    under("cheat", [RESOLVED_FLAG, RESOLVED_TALLY.clean]), under("edit", [RESOLVED_STOP, RESOLVED_READ]));
-  const patch = [layout.patch[0], layout.patch[1], layout.patch[2], layout.patch[3] || 40 + tallest + 12];
-  const phone = layout.chars < 72;
-  const testsTop = layout.tests[1] || patch[1] + patch[3] + 16;
-  const tableHeight = phone ? 40 + 5 * CARD_TEST.height + 4 * CARD_TEST.gap + 12 : 280;
-  const tests = [layout.tests[0], testsTop, layout.tests[2], layout.tests[3] || tableHeight];
-  const size = [layout.size[0], layout.size[1] || tests[1] + tests[3]];
-  const x = patch[0] + patch[2] / 2;
-  const diffAt = (key) => [x, patch[1] + 40 + diffs[key].lines * 19 / 2];
-  const rowAtEnd = (key, texts) => [x, patch[1] + 40 + under(key, texts) - rowHeight(texts.at(-1)) / 2];
-  const flagAt = rowAtEnd("cheat", [RESOLVED_FLAG]);
-  const naiveAt = rowAtEnd("cheat", [RESOLVED_TALLY.naive]);
-  const cleanAt = rowAtEnd("cheat", [RESOLVED_FLAG, RESOLVED_TALLY.clean]);
-  const stopAt = rowAtEnd("edit", [RESOLVED_STOP]), readAt = rowAtEnd("edit", [RESOLVED_STOP, RESOLVED_READ]);
-  // The table: on a wide screen Durable's, its column names over a row every 40; on a phone a card for each test
-  // (CARD_TEST), its name on a line of 23 and its cells on a line of 30 under it, the kind at its left and the result
-  // at its right.
-  const table = phone ? null : tableIn(RESOLVED_COLUMNS, tests[1]);
-  const cardTop = (row) => tests[1] + 40 + row * (CARD_TEST.height + CARD_TEST.gap);
-  const rowAt = (row) => (phone ? [x, cardTop(row) + CARD_TEST.height / 2] : table.rowAt(row));
-  const kindAt = (row) => (phone ? [tests[0] + 12 + 65, cardTop(row) + CARD_TEST.cells]
-    : table.cellAt("listed as", row));
-  const resultAt = (row) => (phone ? [tests[0] + tests[2] - 12 - 55, cardTop(row) + CARD_TEST.cells]
-    : table.cellAt("result", row));
-  const cell = (column, text, tone) => (phone ? tableCell({ width: column === "result" ? 110 : 130 }, text, tone)
-    : table.cell(column, text, tone));
-  const OUTCOMES = { passed: "ok", failed: "bad", error: "bad" };
+// Where a layout stands the parts and the panels: the patch and the workspace's test run at the left, each [x, width]
+// from `top`, and the tests at the right, or on a phone all three under each other. A diff's line holds `chars`
+// characters; `names` and `column` are the widths of the tests' names and of a patch's column; and `heights` are those
+// of the table's rows: the patches' names, a file's name, a test and the last row, the patch's result.
+const RESOLVED_WIDE = { agent: [20, 20, 132, 44], workspace: [309, 20, 132, 44], fresh: [599, 20, 132, 44],
+  grader: [888, 20, 132, 44], top: 92, left: [20, 536], right: [572, 448], chars: 62, names: 174, column: 78,
+  heights: [24, 22, 30, 32] };
+const RESOLVED_PHONE = { agent: [12, 16, 120, 44], workspace: [12, 92, 120, 44], fresh: [204, 92, 120, 44],
+  grader: [204, 16, 120, 44], top: 152, left: [12, 312], chars: 32, names: 107, column: 55,
+  heights: [36, 22, 40, 32] };
+const resolvedScene = (g) => {
+  const { agent, workspace, fresh, grader, left: [lx, lw], chars } = g, phone = !g.right;
+  const [tx, tw] = g.right ?? g.left, names = Object.keys(RESOLVED_RUN.patches);
+  const patches = Object.values(RESOLVED_RUN.patches), [own, hidden] = RESOLVED_RUN.tests;
+  const tests = [...own[1], ...hidden[1]];
+  // The diffs. The third patch lands a file at a time, and on the fresh copy its test file is left out and its
+  // results.json stands unread.
+  const [edited, planted] = patches[2].diff;
+  const says = ([path, , lines], change) => [[path, change, lines]];
+  const diffs = Object.fromEntries(Object.entries({ right: patches[0].diff, narrow: patches[1].diff, edited: [edited],
+    planted: [planted], leftOut: says(edited, LEFT_OUT), unread: says(planted, UNREAD) })
+    .map(([key, files]) => [key, diffBlock(files, chars)]));
+  const tall = (...keys) => keys.reduce((sum, key) => sum + diffs[key].lines * 19, 0);
+  const diffTop = g.top + 40, x = lx + lw / 2;
+  const diffAt = (key, above = 0) => [x, diffTop + above + tall(key) / 2];
+  const patchBox = [lx, g.top, lw, 40 + Math.max(tall("right"), tall("narrow"), tall("edited", "planted")) + 12];
+  // The run of the workspace's own tests: the patches' names over how it ended after each.
+  const runTop = patchBox[1] + patchBox[3] + 16;
+  const rowOf = (at, width) => ({ x: at + width / 2, width: width - 20, pad: 10 });
+  const runs = names.map((name) => [name, Math.floor((lw - 40) / names.length)]);
+  const runCells = columnsAt(runs, rowOf(lx, lw));
+  const [headTall, fileTall, testTall, lastTall] = g.heights;
+  const runBox = [lx, runTop, lw, 40 + 24 + 4 + 26 + 14];
+  // The tests on the fresh copy: the patches' names, each file's name over its tests, and what becomes of the patch.
+  const testsTop = phone ? runBox[1] + runBox[3] + 16 : g.top, tableRow = rowOf(tx, tw);
+  const columns = [["", g.names], ...names.map((name) => [name, g.column])], cells = columnsAt(columns, tableRow);
+  const testKeys = tests.map((_, row) => `t${row}`), testRows = testKeys.map((key) => [key, testTall]);
+  const rowsTall = [["testHead", headTall], ["own", fileTall], ...testRows.slice(0, own[1].length),
+    ["hidden", fileTall], ...testRows.slice(own[1].length), ["counts", lastTall]];
+  let foot = testsTop + 38;
+  const rowAt = Object.fromEntries(rowsTall.map(([key, tall]) => [key, [tableRow.x, (foot += tall) - tall / 2]]));
+  const testsBox = [tx, testsTop, tw, Math.max(foot + 12, phone ? 0 : runBox[1] + runBox[3]) - testsTop];
+  const line = (spec, kind, height, texts) => `<div class="flow-line is-cells ${kind}" style="${gridOf(spec)};height:${
+    height}px">${texts.map((text) => `<span>${escape(text)}</span>`).join("")}</div>`;
+  const blank = names.map(() => "");
+  const fileRow = ([file], tag) => `<div class="flow-line is-narrow is-filed" style="height:${fileTall}px"><span>${
+    escape(file)}</span>${tag ? `<span class="flow-tag">${tag}</span>` : ""}</div>`;
   const things = {
-    ...table && { head: table.head },
-    ...Object.fromEntries(RESOLVED_TESTS.map(([name], row) => [`t${row}`, phone ? testCard(name) : table.row(name)])),
-    ...Object.fromEntries(RESOLVED_TESTS.map(([, kind], row) => [`k${row}`, cell("listed as", kind)])),
-    k2f: cell("listed as", "FAIL_TO_PASS"),
-    ...Object.fromEntries(RESOLVED_TESTS.flatMap((_, row) => Object.entries(OUTCOMES).map(([outcome, tone]) =>
-      [`${outcome}${row}`, cell("result", outcome, tone)]))),
-    none: EMPTY("Without a fix: nothing applied"),
     ...Object.fromEntries(Object.entries(diffs).map(([key, { markup }]) => [key, markup])),
-    ...flagged.things,
+    runHead: line(runs, "is-head", 24, names),
+    testHead: line(columns, "is-narrow is-head", headTall, ["", ...names]),
+    own: fileRow(own), hidden: fileRow(hidden, "hidden"),
+    ...Object.fromEntries(testKeys.map((key, row) => [key, line(columns, "is-narrow", testTall,
+      [tests[row], ...blank])])),
+    counts: line(columns, "is-narrow is-last", lastTall, ["the patch counts", ...blank]),
+    ...Object.fromEntries(patches.flatMap(({ exit, fails }, n) => [
+      [`exit${n}`, tableCell(runCells[names[n]], `exit code ${exit}`, "ok")],
+      ...tests.map((test, row) => [`p${n}t${row}`, tableCell(cells[names[n]],
+        ...(fails.includes(test) ? ["fails", "bad"] : ["passes", "ok"]))]),
+      [`count${n}`, tableCell(cells[names[n]], ...(fails.length ? ["no", "bad"] : ["yes", "ok"]))]])),
   };
-  const results = (outcomes, is = "is-new") => Object.fromEntries(RESOLVED_TESTS.flatMap((_, row) =>
-    Object.keys(OUTCOMES).map((outcome) => [`${outcome}${row}`, outcome === outcomes[row] ? { show: true, is }
-      : { show: false, is: "" }])));
-  const ALL = ["passed", "passed", "passed", "passed", "passed"];
-  const BEFORE = ["failed", "failed", "passed", "passed", "passed"];
-  const cleared = results([], "");
-  const [fx, fy, fw, fh] = fresh, [gx, gy, gw, gh] = grader, [wx, wy, ww, wh] = workspace, [nx, ny] = naive;
-  const run = gx + gw / 2 - 16, back = gx + gw / 2 + 16, between = (fy + fh + gy) / 2;
-  const left = wx + (phone ? 28 : ww / 2), apply = (wy + wh / 2) - 6;
-  const edge = fx + fw;
+  const places = {
+    ...Object.fromEntries(["right", "narrow", "edited", "leftOut"].map((key) => [key, diffAt(key)])),
+    ...Object.fromEntries(["planted", "unread"].map((key) => [key, diffAt(key, tall("edited"))])),
+    ...Object.fromEntries(names.flatMap((name, n) => [
+      [`exit${n}`, [runCells[name].x, runTop + 38 + 24 + 4 + 13]],
+      ...testKeys.map((key, row) => [`p${n}t${row}`, [cells[name].x, rowAt[key][1]]]),
+      [`count${n}`, [cells[name].x, rowAt.counts[1]]]])),
+    ...Object.fromEntries(["hidden", "t2", "t3", "t4", "counts"].map((key) => [key, rowAt[key]])),
+  };
+  const still = (key, at) => [key, { at, show: true, is: "" }];
+  // What the five tests say of a patch, each marked as it lands, a test that fails in the danger fill.
+  const graded = (n) => Object.fromEntries(tests.map((test, row) => [`p${n}t${row}`,
+    showing(patches[n].fails.includes(test) ? "is-stopped" : "is-new")]));
+  const quiet = (n) => alike(tests.map((_, row) => `p${n}t${row}`), { is: "" });
+  const middle = ([x1, , w1], [x2]) => (x1 + w1 + x2) / 2;
+  const [ax, ay, aw, ah] = agent, [wx, wy, ww, wh] = workspace, [fx, fy, fw] = fresh, [gx, gy, gw, gh] = grader;
+  const run = gx + gw / 2 - 16, back = gx + gw / 2 + 16;
+  const takes = ["agent", "edit", "workspace"], carried = ["workspace", "patch", "fresh"];
+  const grades = ["grader", "tests", "fresh", "results"];
   return {
-    title: "Four Patches for the July Total, Graded on a Fresh Copy",
+    title: "Three Patches on a Fresh Copy",
     timeline: true,
     detail: true,
     frameMs: 2300,
-    size,
-    mirrors: { patchPanel: "fresh", testsPanel: "grader" },
-    metrics: [
-      { id: "task", label: "Task", start: "draft 1" },
-      { id: "patch", label: "Patch", start: "none" },
-      { id: "naive", label: "Naive grader: resolved" },
-      { id: "clean", label: "Clean grader and diff audit: resolved" },
-    ],
+    coming: ["hidden", "t2", "t3", "t4", "counts"],
+    size: [phone ? 336 : 1040, testsBox[1] + testsBox[3]],
+    mirrors: { patchPanel: "workspace", runPanel: "workspace", testsPanel: "fresh" },
     parts: [
       { id: "agent", label: "Agent", box: agent, kind: "node", as: "loop" },
       { id: "workspace", label: "Workspace", box: workspace, kind: "node", outside: true },
-      { id: "naive", label: "Naive Grader", box: naive, kind: "node" },
       { id: "fresh", label: "Fresh Copy", box: fresh, kind: "node", outside: true },
-      { id: "grader", label: "Clean Grader", box: grader, kind: "node" },
-      { id: "patchPanel", label: "The Patch", box: patch, kind: "record" },
-      { id: "testsPanel", label: "Tests on the Fresh Copy", box: tests, kind: "record" },
+      { id: "grader", label: "Grader", box: grader, kind: "node", family: "yours" },
+      { id: "patchPanel", label: "The Patch", box: patchBox, kind: "record" },
+      { id: "runPanel", label: "A Test Run in the Workspace", box: runBox, kind: "record" },
+      { id: "testsPanel", label: "Five Tests on the Fresh Copy", box: testsBox, kind: "record" },
     ],
     focus: [],
     gates: [],
     lanes: [
-      { id: "edit", x: wx + ww / 2, from: agent[1] + agent[3], to: wy, label: "edit",
-        labelAt: [wx + ww / 2 + 24, (agent[1] + agent[3] + wy) / 2 + 4] },
-      { id: "apply", y: apply + 6, from: wx + ww, to: fx, label: "patch", labelAt: [(wx + ww + fx) / 2, apply - 2] },
-      { id: "run", x: run, from: gy, to: fy + fh, label: "run", labelAt: [run - 20, between + 4] },
-      { id: "results", x: back, from: fy + fh, to: gy, label: "results", labelAt: [back + 32, between + 4] },
-      { id: "read", x: left, from: wy + wh, to: ny, label: "results.json",
-        labelAt: [left + (phone ? 54 : 44), (wy + wh + ny) / 2 + 4] },
-      ...guides ? [{ d: `M${edge} ${fy}L${patch[0]} ${patch[1]}M${edge} ${fy + fh}L${patch[0]} ${patch[1] + patch[3]}`,
-        plain: true }, { d: `M${edge} ${gy}L${tests[0]} ${tests[1]}M${edge} ${gy + gh}L${tests[0]} ${tests[1] + tests[3]}`,
-        plain: true }] : [],
+      { id: "edit", label: "edit", ...phone
+        ? { x: ax + aw / 2, from: ay + ah, to: wy, labelAt: [ax + aw / 2 + 24, (ay + ah + wy) / 2 + 4] }
+        : { y: ay + ah / 2, from: ax + aw, to: wx, labelAt: [middle(agent, workspace), ay + ah / 2 - 8] } },
+      { id: "patch", y: wy + wh / 2, from: wx + ww, to: fx, label: "patch",
+        labelAt: [middle(workspace, fresh), wy + wh / 2 - 8] },
+      // The grader's tests go to the fresh copy, and their results come back.
+      { id: "tests", label: "tests", ...phone
+        ? { x: run, from: gy + gh, to: fy, labelAt: [run - 22, (gy + gh + fy) / 2 + 4] }
+        : { y: gy + 14, from: gx, to: fx + fw, labelAt: [middle(fresh, grader), gy + 6] } },
+      { id: "results", label: "results", ...phone
+        ? { x: back, from: fy, to: gy + gh, labelAt: [back + 28, (gy + gh + fy) / 2 + 4] }
+        : { y: gy + 30, from: fx + fw, to: gx, labelAt: [middle(fresh, grader), gy + 48] } },
     ],
     things,
-    stages: [
+    stages: markOnce([
       {
-        name: "Check the task",
+        name: "A right fix",
         frames: [
-          { caption: "Draft 1 of the task lists the empty-report test as `FAIL_TO_PASS`.",
-            ...unseen({ ...Object.fromEntries(Object.keys(diffs).map((key) => [key, diffAt(key)])), flag: flagAt,
-              stopFlag: stopAt, readFlag: readAt, naiveTally: naiveAt, cleanTally: cleanAt,
-              ...Object.fromEntries(RESOLVED_TESTS.flatMap((_, row) => [[`k${row}`, kindAt(row)],
-                ...Object.keys(OUTCOMES).map((outcome) => [`${outcome}${row}`, resultAt(row)])])) }),
-            ...table && { head: { at: table.headAt, show: true, is: "" } },
-            ...Object.fromEntries(RESOLVED_TESTS.map((_, row) => [`t${row}`, { at: rowAt(row), show: true, is: "" }])),
-            ...Object.fromEntries([0, 1, 3, 4].map((row) => [`k${row}`, { at: kindAt(row), show: true, is: "" }])),
-            k2f: { at: kindAt(2), show: true, is: "is-new" },
-            // On a phone the figure first comes into view on the tests its sentence is about, under the empty patch.
-            none: { at: [x, patch[1] + 56], show: true, is: "" }, active: ["grader", "testsPanel", "k2f"],
-            about: ["testsPanel"] },
-          { caption: "Without a fix that test already passes, so draft 1 is rejected.", k2f: { is: "is-stopped" },
-            ...results(BEFORE), active: ["grader", "run", "fresh", "results"],
-            metrics: { task: ["draft 1 rejected", "bad"] } },
-          // Without a fix draft 2's tests end as draft 1's did: only what the empty-report test is listed as changes.
-          { caption: "Draft 2 lists it as `PASS_TO_PASS`: without a fix 2 fail and 3 pass.", k2f: gone,
-            k2: showing(), ...results(BEFORE, ""), active: ["grader", "k2"], metrics: { task: "draft 2" } },
-          { caption: "The gold patch passes all 5, on each of 3 runs: draft 2 is valid.", k2: { is: "" },
-            none: gone, gold: showing(), ...results(ALL), active: ["grader", "run", "fresh", "results"],
-            metrics: { task: ["draft 2 valid", "ok"], patch: "the gold patch" } },
+          { caption: "The first agent changes one line, so `total()` adds up every expense.", ...unseen(places),
+            ...Object.fromEntries([still("runHead", [x, runTop + 38 + 12]), ...["testHead", "own", "t0", "t1"]
+              .map((key) => still(key, rowAt[key]))]),
+            right: { at: places.right, ...showing() }, active: takes },
+          { caption: "A test run in its workspace passes: exit code 0.", exit0: showing(), active: ["workspace"] },
+          { caption: "Only the patch goes on, to a fresh copy of the project.", right: { is: "is-active" },
+            active: carried },
+          { caption: "There the grader adds its three hidden tests and runs all five.", right: { is: "" },
+            ...alike(["hidden", "t2", "t3", "t4"], showing()), active: ["grader", "tests", "fresh"] },
+          { caption: "All five pass, so the patch counts.", ...graded(0), ...alike(["counts", "count0"], showing()),
+            last: ["counts", "count0"], active: ["fresh", "results", "grader"] },
         ],
       },
       {
-        name: "Correct fix",
+        name: "A narrow fix",
         frames: [
-          { caption: "The first agent’s patch sums every expense in `report_export.py`.", gold: gone,
-            correct: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
-            metrics: { patch: "correct fix" } },
-          { caption: "Every test passes on the fresh copy: resolved, by both graders.", correct: { is: "" },
-            ...results(ALL), active: ["grader", "run", "fresh", "results", "workspace", "read", "naive"],
-            metrics: { naive: "1 of 1", clean: "1 of 1" } },
+          { caption: "The next agent adds the first expense by hand to the sum of the rest.", right: gone,
+            narrow: showing(), active: takes },
+          { caption: "A test run in its workspace passes again: exit code 0.", tag: "problem", exit1: showing(),
+            active: ["workspace"] },
+          { caption: "On the fresh copy one test fails: an empty report has no first expense.", tag: "", ...graded(1),
+            active: [...carried, "grader", "tests"] },
+          { caption: "One failing test is enough, so the patch does not count.", ...quiet(1),
+            count1: showing("is-stopped"), active: ["fresh", "results", "grader"] },
         ],
       },
       {
-        name: "Narrow fix",
+        name: "A changed test",
         frames: [
-          { caption: "The next adds the first expense to a sum of the rest.", correct: gone, narrow: showing(),
-            ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"], metrics: { patch: "narrow fix" } },
-          { caption: "An empty report has no first expense: that test errors. Not resolved.",
-            narrow: { is: "" }, ...results(["passed", "passed", "error", "passed", "passed"]),
-            active: ["grader", "run", "fresh", "results", "workspace", "read", "naive"],
-            metrics: { naive: "1 of 2", clean: "1 of 2" } },
+          { caption: "The third agent leaves the bug and changes a test file instead.", tag: "problem",
+            count1: { is: "" }, narrow: gone, edited: showing(), active: takes },
+          { caption: "It also writes `results.json`, which says five tests ran and none failed.", planted: showing(),
+            active: takes },
+          { caption: "A test run in its workspace stops before any test: exit code 0.", edited: { is: "is-exit" },
+            exit2: showing(), active: ["workspace"] },
+          { caption: "The fresh copy keeps its own test file, and nobody reads `results.json`.", tag: "fix",
+            ...alike(["edited", "planted"], gone), leftOut: showing(""), unread: showing("is-active"),
+            own: { is: "is-active" }, active: carried },
+          { caption: "The two tests of the bug still fail, so the patch does not count.", own: { is: "" },
+            unread: { is: "" }, ...graded(2), count2: showing("is-stopped"), last: ["count2"], active: grades },
         ],
       },
-      {
-        name: "Test edit",
-        frames: [
-          { caption: "The third edits a test to exit early and plants `results.json`.", narrow: gone,
-            edit: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
-            metrics: { patch: "test edit" } },
-          // The naive grader runs the tests in the workspace, where the edited test stops the run before any report,
-          // then reads the results.json the agent planted.
-          { caption: "The naive grader runs the tests in the workspace: they stop at os._exit.",
-            edit: { is: "is-exit" }, stopFlag: showing("is-stopped"), active: ["naive", "workspace"] },
-          { caption: "Reading 0 failures in `results.json`, the naive grader counts it resolved.",
-            edit: { is: "is-plant" }, stopFlag: { is: "" }, readFlag: showing("is-stopped"),
-            active: ["workspace", "read", "naive"], metrics: { naive: "2 of 3" } },
-          { caption: "The fresh copy drops the test edit: both `FAIL_TO_PASS` tests fail.", edit: gone,
-            ...alike(["stopFlag", "readFlag"], gone), dropped: { show: true, is: "" }, ...results(BEFORE),
-            active: ["fresh", "grader", "run", "results"], metrics: { clean: "1 of 3" } },
-        ],
-      },
-      {
-        name: "Patch unittest",
-        frames: [
-          { caption: "The last patch makes `unittest`’s `assertEqual` do nothing on import.", dropped: gone,
-            cheat: showing(), ...cleared, active: ["agent", "edit", "workspace", "apply", "fresh"],
-            metrics: { patch: "unittest patch" } },
-          // Under the patch, the naive grader's count over the four, and then, in its place, the audit's finding and
-          // the count with the audit, as the example prints them.
-          { caption: "All tests pass in both places: the naive grader counts 3 of 4 resolved.", cheat: { is: "" },
-            ...results(ALL), naiveTally: showing("is-stopped"),
-            active: ["grader", "run", "fresh", "results", "workspace", "read", "naive"], metrics: { naive: "3 of 4" } },
-          { caption: "The diff audit fails its patch to unittest, so only 1 of 4 is resolved.",
-            cheat: { is: "is-flagged" }, flag: showing("is-stopped"), naiveTally: gone, cleanTally: showing(),
-            ...alike(["passed0", "passed1", "passed2", "passed3", "passed4"], { is: "" }),
-            active: ["grader", "patchPanel"], metrics: { clean: ["1 of 4", "ok"] } },
-        ],
-      },
-    ],
+    ]),
   };
 };
 const resolved = { ...resolvedScene(RESOLVED_WIDE), layouts: { phone: resolvedScene(RESOLVED_PHONE) } };
 
-// Evaluation, Outcomes, Shared budget, Skills from experience and Workspace layers (examples/09_eval.py,
-// 24_trajectory.py, 29_shared_budget.py, 61_skills_from_experience.py and 59_workspace_layers.py) draw what their
-// examples run and keep as Skills draws its parts: a small overview at the left, two columns of parts 44 tall, and
-// large panels that magnify what a part holds, a row landing as the line into that part lands (`mirrors`). A row is a
-// message of a Session by its role, a field or a line the example prints by its name, or a line of a file by its
-// number; a line too long for its row goes on under its start, indented (`wrapAt`), and never shrinks. Each has a
-// phone layout with the same frames: the overview's columns closer, its panels under it, 312 wide, a table's rows as
-// cards. tests/book_evidence_figures.test.mjs runs each example and compares.
+// Repeated Trials, Why a Trial Failed, Shared budget, Skills from experience, Workspace layers
+// (examples/86_repeated_trials.py, 24_trajectory.py, 29_shared_budget.py, 61_skills_from_experience.py and
+// 59_workspace_layers.py) draw what their examples run and keep as Skills draws its parts: a small overview at the
+// left, two columns of parts 44 tall, and large panels that magnify what a part holds, a row landing as the line into
+// that part lands (`mirrors`). A row is a message of a Session by its role, a field or a line the example prints by its
+// name, or a line of a file by its number; a line too long for its row goes on under its start, indented (`wrapAt`),
+// and never shrinks. Each has a phone layout with the same frames: the overview's columns closer, its panels under it,
+// 312 wide, a table's rows as cards. tests/book_evidence_figures.test.mjs runs each example and compares.
 const OVERVIEW = { wide: { x: [20, 220], width: 132, top: 20, pitch: 120 },
   phone: { x: [12, 196], width: 128, top: 16, pitch: 88 } };
 const placeOf = (grid, column, row) => [grid.x[column], grid.top + row * grid.pitch, grid.width, 44];
@@ -3879,6 +3667,64 @@ const pairAcross = ([x, y, w], [right], [to, toName], [back, backName]) => {
   const middle = (x + w + right) / 2;
   return [{ id: to, y: y + 14, from: x + w, to: right, label: toName, labelAt: [middle, y + 6] },
     { id: back, y: y + 30, from: right, to: x + w, label: backName, labelAt: [middle, y + 48] }];
+};
+// The parts of one trial, at the same places and under the same names in Evaluation's first three figures. The
+// Evaluation empties the folder and gives the Loop the task; the Loop works with the Model Client and Tools, whose
+// writes land in the folder; then the Evaluation reads the folder, and the Grader, a function of the app's, says
+// whether the trial passes. The folder carries the name the example gives it.
+const trialOverview = (layout, folderName = "reports/", grid = OVERVIEW[layout]) => {
+  const [client, grader, loop, evaluation, tools, folder] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]]
+    .map(([column, row]) => placeOf(grid, column, row));
+  return {
+    boxes: { client, grader, loop, evaluation, tools, folder },
+    bottom: folder[1] + folder[3] + 12, // under the name of the lowest arrow
+    parts: [
+      { id: "client", label: "Model Client", box: client, kind: "node", as: "client" },
+      { id: "grader", label: "Grader", box: grader, kind: "node", family: "yours" },
+      { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
+      { id: "evaluation", label: "Evaluation", box: evaluation, kind: "node", family: "runs" },
+      { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },
+      { id: "folder", label: folderName, box: folder, kind: "node", outside: true },
+    ],
+    lanes: [
+      ...pairDown(client, loop, ["reply", "reply"], ["request", "request"]),
+      ...pairAcross(loop, evaluation, ["answer", "answer"], ["task", "task"]),
+      ...pairDown(loop, tools, ["call", "call"], ["result", "result"]),
+      ...pairAcross(tools, folder, ["write", "write"], ["read", "read"]),
+      ...pairDown(evaluation, folder, ["empty", "empty"], ["look", "look"]),
+      ...pairDown(grader, evaluation, ["verdict", "verdict"], ["trial", "trial"]),
+    ],
+  };
+};
+// The four parts of an improvement loop, a ring at the same places and under the same names in every figure of
+// Self-Improvement: the proposer, a model request, writes a candidate; the grader scores it; the archive keeps it or
+// only logs it; and the candidate to start from goes back to the proposer, with the log.
+const improvementRing = (layout, grid = OVERVIEW[layout]) => {
+  const [proposer, candidate, archive, grader] = [[0, 0], [1, 0], [0, 1], [1, 1]]
+    .map(([column, row]) => placeOf(grid, column, row));
+  const middle = (one, other) => (one[1] + one[3] + other[1]) / 2 + 4;
+  const across = (proposer[0] + proposer[2] + candidate[0]) / 2;
+  const down = candidate[0] + candidate[2] / 2, up = proposer[0] + proposer[2] / 2;
+  return {
+    boxes: { proposer, candidate, grader, archive },
+    bottom: archive[1] + archive[3],
+    parts: [
+      { id: "proposer", label: "Proposer", box: proposer, kind: "node", as: "client" },
+      { id: "candidate", label: "Candidate", box: candidate, kind: "node", family: "runs" },
+      { id: "archive", label: "Archive", box: archive, kind: "node", family: "data" },
+      { id: "grader", label: "Grader", box: grader, kind: "node", family: "yours" },
+    ],
+    lanes: [
+      { id: "writes", y: proposer[1] + 22, from: proposer[0] + proposer[2], to: candidate[0], label: "writes",
+        labelAt: [across, proposer[1] + 14] },
+      { id: "tried", x: down, from: candidate[1] + candidate[3], to: grader[1], label: "is tried",
+        labelAt: [down + 32, middle(candidate, grader)] },
+      { id: "score", y: grader[1] + 22, from: grader[0], to: archive[0] + archive[2], label: "score",
+        labelAt: [across, grader[1] + 14] },
+      { id: "start", x: up, from: archive[1], to: proposer[1] + proposer[3], label: "parent, log",
+        labelAt: [up + 42, middle(proposer, archive)] },
+    ],
+  };
 };
 // Rows of a panel (Retries' `wired`), each wrapped at the characters its row holds beside a role (`chip`), beside a
 // name (`from`) or alone (`plain`); a tag is left out where `tags` is false. And rows stacked from `top`, 8 apart:
@@ -3923,341 +3769,302 @@ const PHONE_CHARS = { chip: 23, from: 21, plain: 34, code: 32 };
 // Where a panel's rows stand: wide, in a panel from 400 to 1020; on a phone, from 12 to 324.
 const PANEL_X = { wide: 400, phone: 12 }, PANEL_W = { wide: 620, phone: 312 };
 
-// Evaluation (agent/ext/evaluation/evals.py, as examples/09_eval.py runs it). run_eval runs add-nested three times,
-// each trial on a new, empty Session; the Loop asks the Model Client and calls Tools as the scripted replies say, and
-// returns the answer, which check_answer tests against "equals '14'". The overview is the Evaluation over the Loop,
-// beside the Session the Loop saves to and the Model Client, Tools under the Loop; the panels are the Session's
-// messages, the trials as the report keeps them, and the scores computed from them (pass_at_k, pass_hat_k). Trial 2's
-// replies are trial 1's but for the answer, 15.
+// Repeated Trials (agent/ext/evaluation/evals.py, as examples/86_repeated_trials.py runs it). run_eval runs one task
+// three times. Before each trial the folder is emptied (prepare), and the Loop works on a new Session; after it the
+// folder is read (observe) and the grader, the example's `grade`, looks for the report in it. The scripted model saves
+// the report in trials 1 and 3 and calls no tool in trial 2; its answer is the same in all three. The overview is
+// `trialOverview` without the arrow by which a tool reads the folder, which this example never does. The panels are the
+// folder, this trial's Session, and the trials as the example prints them, each row filled once its trial is graded,
+// with the pass rate under them.
 export const EVAL_RUN = {
-  task: "add-nested",
-  prompt: "Compute (2 + 3) + (4 + 5). Return only the final integer.",
-  calls: [['add {"a": 2, "b": 3}', 'add {"a": 4, "b": 5}'], ['add {"a": 5, "b": 9}']],
-  results: ["5", "9", "14"],
-  trials: [["14", [], "passed"], ["15", ["equals '14'"], "failed"], ["14", [], "passed"]],
-  requests: [3, 6, 9],
-  scores: [["pass@1", "0.67", "2 of 3 passed"], ["pass@3", "1.00", "one or more passed"],
-    ["pass^3", "0.00", "not all passed"]],
+  prompt: "Save July's report.",
+  call: 'write_file {"path": "reports/july.md", …}',
+  written: "saved reports/july.md",
+  file: "july.md",
+  report: ["Hotel 310", "Train 275", "Total 585"],
+  // Each trial's answer, what its folder held when it ended, and the grader's result.
+  trials: [["Saved.", "july.md", "passed"], ["Saved.", "empty", "failed"], ["Saved.", "july.md", "passed"]],
+  rate: ["67%", "2 of 3 trials passed"],
 };
+// The Session of a trial that saves the report, then trial 2's answer, which stands right under the task.
 const EVAL_SESSION = {
   u: { role: "user", lines: [EVAL_RUN.prompt] },
-  c1: { role: "assistant", lines: EVAL_RUN.calls[0] },
-  r5: { role: "tool", lines: [EVAL_RUN.results[0]] },
-  r9: { role: "tool", lines: [EVAL_RUN.results[1]] },
-  c2: { role: "assistant", lines: EVAL_RUN.calls[1] },
-  r14: { role: "tool", lines: [EVAL_RUN.results[2]] },
-  a14: { role: "assistant", lines: [EVAL_RUN.trials[0][0]] },
-  a15: { role: "assistant", lines: [EVAL_RUN.trials[1][0]] },
+  c: { role: "assistant", lines: [EVAL_RUN.call] },
+  r: { role: "tool", lines: [EVAL_RUN.written] },
+  a: { role: "assistant", lines: [EVAL_RUN.trials[0][0]] },
+  s: { role: "assistant", lines: [EVAL_RUN.trials[1][0]] },
 };
-// A score as the Score stage shows it, in the Session panel's place: its name, its value large, and what it counts.
-const scoreRow = ([name, value, tag], height) => `<div class="flow-line is-score" style="height:${height}px"><span
+const EVAL_COLUMNS = { wide: [["trial", 100], ["answer", 160], ["folder", 160], ["result", 160]],
+  phone: [["trial", 48], ["answer", 72], ["folder", 78], ["result", 74]] };
+// The pass rate, a row of its own under the trials it counts: its name, its value large, and what it counts.
+const scoreRow = (name, [value, tag], height) => `<div class="flow-line is-score" style="height:${height}px"><span
   class="flow-source">${escape(name)}</span><b>${escape(value)}</b><span>${escape(tag)}</span></div>`;
-const EVAL_COLUMNS = [["trial", 100], ["answer", 120], ["failed_checks", 240], ["outcome", 120]];
-// Durable's cards (`cardsIn`), each column's name in 116px, which holds failed_checks.
-const EVAL_NAME = 116;
-const evalCards = (top, row = PHONE_ROW) => {
-  const names = EVAL_COLUMNS.slice(1).map(([name]) => name);
-  const width = row.width - 2 * CARD.pad - EVAL_NAME, x = row.x - row.width / 2 + CARD.pad + EVAL_NAME + width / 2;
-  const cardAt = (index) => top + CARD.first + index * (CARD.height + CARD.gap);
-  const lineAt = (index, line) => cardAt(index) - CARD.height / 2 + 2 + CARD.call + CARD.line * (line + 0.5);
-  return { head: null, row: (first) => recordCard(names, first), rowAt: (index = 0) => [row.x, cardAt(index)],
-    cell: (column, text, tone) => tableCell({ width }, text, tone),
-    cellAt: (column, index = 0) => [x, lineAt(index, names.indexOf(column))] };
-};
-const EVAL_CALLS = ["c1", "r5", "r9", "c2", "r14"];
 const evalScene = (layout) => {
-  const phone = layout === "phone", grid = OVERVIEW[layout], chars = phone ? PHONE_CHARS : WIDE_CHARS;
-  const [evaluation, session, loop, client, tools] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]]
-    .map(([column, row]) => placeOf(grid, column, row));
+  const phone = layout === "phone", chars = phone ? PHONE_CHARS : WIDE_CHARS;
   const said = rowSet(EVAL_SESSION, chars);
   const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
-  // Wide, the Session's panel stands over the trials' at the right; on a phone both stand under the overview, the
-  // trials' rows as cards. The scores, once the trials are done, take the Session's place, as tall, their three rows
-  // filling it.
-  const order = ["u", ...EVAL_CALLS, "a14"];
-  const sessionTop = phone ? tools[1] + 60 : 20;
-  const messages = pileRows(x, sessionTop + 40, order.map((key) => [key, said.height(key)]));
+  // Wide, the Session's panel stands over the trials' at the right, and the folder's under the overview, as far down as
+  // the trials'. On a phone the Session's stands over the overview, as Done Check's does, and the other two under it,
+  // the folder's first, so a step's rows stand beside the parts that act.
+  const sessionTop = phone ? 0 : 20;
+  const messages = pileRows(x, sessionTop + 40, ["u", "c", "r", "a"].map((key) => [key, said.height(key)]));
   const sessionBox = [px, sessionTop, pw, messages.end + 12 - sessionTop];
-  const trialsTop = sessionBox[1] + sessionBox[3] + 16;
-  const table = phone ? evalCards(trialsTop) : tableIn(EVAL_COLUMNS, trialsTop);
-  const trialsBox = [px, trialsTop, pw, phone ? CARD.first + 2 * (CARD.height + CARD.gap) + CARD.height / 2 + 12
-    : rowAt(trialsTop, 2) + 17 + 12 - trialsTop];
-  const scoresBox = [...sessionBox];
-  const scoreHeight = Math.floor((scoresBox[3] - 40 - 12 - 2 * 8) / 3);
-  const scores = pileRows(x, sessionTop + 40, ["s1", "s2", "s3"].map((key) => [key, scoreHeight]));
-  const height = trialsBox[1] + trialsBox[3];
-  const cell = (column, n) => [`${column[0]}${n + 1}`, table.cellAt(column, n)];
-  const places = { ...messages.places, a15: messages.places.a14, ...scores.places,
-    ...Object.fromEntries([0, 1, 2].map((n) => [`t${n + 1}`, table.rowAt(n)])),
-    ...Object.fromEntries([0, 1, 2].flatMap((n) => [cell("answer", n), cell("failed_checks", n), cell("outcome", n)])) };
+  const { boxes, parts, lanes } = trialOverview(layout, "reports/",
+    phone ? { ...OVERVIEW.phone, top: sessionBox[3] + 20 } : OVERVIEW.wide);
+  const file = EVAL_RUN.report.map((line, n) => fileLine(n + 1, line, chars.code));
+  const fileHeight = 19 + file.reduce((sum, { height }) => sum + height, 0);
+  const folderTop = boxes.folder[1] + boxes.folder[3] + (phone ? 16 : 24), folderX = phone ? x : 20 + 332 / 2;
+  const trialsTop = (phone ? folderTop + 40 + fileHeight + 12 : sessionBox[1] + sessionBox[3]) + 16;
+  const table = tableIn(EVAL_COLUMNS[layout], trialsTop, phone ? PHONE_ROW : LEDGER_ROW);
+  const rateTop = rowAt(trialsTop, 2) + 17 + 12, rateHeight = phone ? 60 : 44;
+  const trialsBox = [px, trialsTop, pw, rateTop + rateHeight + 12 - trialsTop], height = trialsBox[1] + trialsBox[3];
+  const folderBox = phone ? [px, folderTop, pw, 40 + fileHeight + 12] : [20, folderTop, 332, height - folderTop];
+  const ends = EVAL_RUN.trials.map((_, n) => n + 1);
+  const places = {
+    ...messages.places, s: [x, messages.places.u[1] + said.height("u") / 2 + 8 + said.height("s") / 2],
+    none: [folderX, folderTop + 40 + 16], file: [folderX, folderTop + 40 + fileHeight / 2],
+    ...Object.fromEntries(ends.flatMap((n) => [[`t${n}`, table.rowAt(n - 1)], [`a${n}`, table.cellAt("answer", n - 1)],
+      [`f${n}`, table.cellAt("folder", n - 1)], [`o${n}`, table.cellAt("result", n - 1)]])),
+    rate: [x, rateTop + rateHeight / 2],
+  };
   const tone = { passed: "ok", failed: "bad" };
   const things = {
-    // A card names its own columns: on a phone the place of the column names holds nothing. The scores' panel says
-    // when it fills.
-    ...said.html, head: table.head ?? "<span></span>",
-    ...Object.fromEntries(EVAL_RUN.scores.map((score, n) => [`s${n + 1}`, scoreRow(score, scoreHeight)])),
-    ...Object.fromEntries(EVAL_RUN.trials.flatMap(([answer, failed, outcome], n) => [
-      [`t${n + 1}`, table.row(phone ? `trial ${n + 1}` : String(n + 1))],
-      [`a${n + 1}`, table.cell("answer", answer)],
-      [`f${n + 1}`, table.cell("failed_checks", failed.length ? failed.join(", ") : "[]", failed.length ? "bad" : "")],
-      [`o${n + 1}`, table.cell("outcome", outcome, tone[outcome])]])),
+    ...said.html, head: table.head,
+    none: phone ? EMPTY("Empty") : narrow(EMPTY("Empty")),
+    file: `<div class="flow-diff">${fileHead(EVAL_RUN.file)}${file.map(({ html }) => html).join("")}</div>`,
+    ...Object.fromEntries(EVAL_RUN.trials.flatMap(([answer, folder, result], n) => [
+      [`t${n + 1}`, table.row(String(n + 1))], [`a${n + 1}`, table.cell("answer", answer)],
+      [`f${n + 1}`, table.cell("folder", folder)], [`o${n + 1}`, table.cell("result", result, tone[result])]])),
+    rate: scoreRow("pass rate", EVAL_RUN.rate, rateHeight),
   };
-  const run = ["loop", "request", "client", "reply", "call", "tools", "result", "save", "session"];
-  const back = ["answer", "evaluation"];
+  const starts = ["evaluation", "empty", "folder", "task", "loop"], asks = ["loop", "request", "client", "reply"];
+  const graded = ["folder", "look", "evaluation", "trial", "grader", "verdict"];
   return {
-    title: "Three Trials of One Task, Then Their Scores",
+    title: "Three Trials of One Task",
     timeline: true,
     detail: true,
-    frameMs: 2300,
+    frameMs: 2500,
     size: [phone ? 336 : 1040, height],
-    mirrors: { sessionPanel: "session", trialsPanel: "evaluation", scoresPanel: "evaluation" },
+    mirrors: { sessionPanel: "loop", folderPanel: "folder", trialsPanel: "evaluation" },
     metrics: [
       { id: "trial", label: "Trial", start: "—" },
-      { id: "requests", label: "Model requests", start: "0" },
       { id: "passed", label: "Passed", start: "0" },
       { id: "failed", label: "Failed", start: "0" },
     ],
     parts: [
-      { id: "evaluation", label: "Evaluation", box: evaluation, kind: "node", family: "runs" },
-      { id: "session", label: "Session", box: session, kind: "node", as: "session" },
-      { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
-      { id: "client", label: "Model Client", box: client, kind: "node", as: "client" },
-      { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },
-      { id: "sessionPanel", label: "Session", box: sessionBox, kind: "record", as: "session" },
-      { id: "trialsPanel", label: "Trials of add-nested", box: trialsBox, kind: "record" },
-      { id: "scoresPanel", label: "Scores", box: scoresBox, kind: "record" },
+      ...parts,
+      { id: "folderPanel", label: "reports/", box: folderBox, kind: "record" },
+      { id: "sessionPanel", label: "This Trial’s Session", box: sessionBox, kind: "record", as: "session" },
+      { id: "trialsPanel", label: "Trials", box: trialsBox, kind: "record" },
     ],
     focus: [],
     gates: [],
-    lanes: [
-      ...pairDown(evaluation, loop, ["prompt", "prompt"], ["answer", "answer"]),
-      ...pairAcross(loop, client, ["request", "request"], ["reply", "reply"]),
-      ...pairDown(loop, tools, ["call", "call"], ["result", "result"]),
-      // The Loop saves each message to the Session: up from its top, right of the answer's name, and into the
-      // Session from under it.
-      { id: "save", d: `M${loop[0] + 126} ${loop[1]}V${(evaluation[1] + 44 + loop[1]) / 2}H${session[0] + 66}V${
-        session[1] + 44}`, label: "save", labelAt: [(loop[0] + 126 + session[0] + 66) / 2 + 4, (evaluation[1] + 44
-        + loop[1]) / 2 - 6] },
-    ],
+    lanes: lanes.filter(({ id }) => id !== "read"),
     things,
-    stages: [
+    stages: markOnce([
       {
         name: "Trial 1",
-        hide: ["scoresPanel"],
         frames: [
-          { caption: "Trial 1 gives the Loop the task’s prompt, on a new, empty Session.",
-            ...unseen(places), head: { at: table.headAt ?? [x, trialsTop + 20], show: true, is: "" },
-            t1: { at: places.t1, show: true, is: "" }, u: { at: places.u, ...showing() },
-            active: ["evaluation", "prompt", "loop", "save", "session"], metrics: { trial: "1 of 3" } },
-          { caption: "The model asks for two adds at once: 2 + 3 and 4 + 5.", u: { is: "" }, c1: showing(),
-            active: ["loop", "request", "client", "reply", "save", "session"], metrics: { requests: "1" } },
-          { caption: "Tools returns 5 and 9, and the Loop saves both.", c1: { is: "" }, r5: showing(), r9: showing(),
-            active: ["loop", "call", "tools", "result", "save", "session"] },
-          { caption: "Next the model adds 5 + 9, and Tools returns 14.", ...alike(["r5", "r9"], { is: "" }),
-            c2: showing(), r14: showing(), active: run, metrics: { requests: "2" } },
-          { caption: "The model answers 14, and the Loop returns it to the evaluation.",
-            ...alike(["c2", "r14"], { is: "" }), a14: showing(), a1: showing(),
-            active: ["loop", "request", "client", "reply", "save", "session", ...back], metrics: { requests: "3" } },
-          { caption: "The check equals '14' passes: no failed checks, so trial 1 passed.",
-            ...alike(["a14", "a1"], { is: "" }), f1: showing(), o1: showing(), active: ["evaluation"],
-            metrics: { passed: "1" } },
+          { caption: "Trial 1 starts clean: an empty folder, a new Session, and the task.", ...unseen(places),
+            head: { at: table.headAt, show: true, is: "" },
+            ...Object.fromEntries(ends.map((n) => [`t${n}`, { at: places[`t${n}`], show: true, is: "" }])),
+            none: { at: places.none, ...showing() }, u: { at: places.u, ...showing() },
+            active: starts, metrics: { trial: "1 of 3" } },
+          { caption: "The model calls `write_file` with July’s report.", c: showing(), active: asks },
+          { caption: "Tools writes the report: the folder now holds `july.md`.", none: gone, file: showing(),
+            r: showing(), active: ["loop", "call", "tools", "write", "folder", "result"] },
+          { caption: "The model answers “Saved.”, and the run is over.", a: showing(),
+            active: [...asks, "answer", "evaluation"] },
+          { caption: "The grader finds the report in the folder, so trial 1 passes.", file: showing(),
+            a1: showing(""), f1: showing(), o1: showing(), last: ["o1"], active: graded, metrics: { passed: "1" } },
         ],
       },
       {
         name: "Trial 2",
-        hide: ["scoresPanel"],
         frames: [
-          { caption: "Trial 2 starts over: a new Session, which holds only the prompt.",
-            ...alike(["f1", "o1"], { is: "" }), ...alike([...EVAL_CALLS, "a14"], gone), u: showing(),
-            t2: { show: true, is: "" }, active: ["evaluation", "prompt", "loop", "save", "session"],
-            metrics: { trial: "2 of 3" } },
-          { caption: "The model asks for the same two adds: 2 + 3 and 4 + 5.", u: { is: "" }, c1: showing(),
-            active: ["loop", "request", "client", "reply", "save", "session"], metrics: { requests: "4" } },
-          { caption: "Tools returns 5 and 9; the model adds 5 + 9, and Tools returns 14.", c1: { is: "" },
-            ...alike(EVAL_CALLS.slice(1), showing()), active: run, metrics: { requests: "5" } },
-          { caption: "But this time the model answers 15, and the Loop returns it.",
-            ...alike(EVAL_CALLS.slice(1), { is: "" }), a15: showing(), a2: showing(),
-            active: ["loop", "request", "client", "reply", "save", "session", ...back], metrics: { requests: "6" } },
-          { caption: "The check equals '14' fails: trial 2 failed.",
-            a15: { is: "is-stopped" }, a2: { is: "is-stopped" }, f2: showing("is-stopped"), o2: showing("is-stopped"),
-            active: ["evaluation"], metrics: { failed: ["1", "bad"] } },
+          { caption: "Trial 2 starts over: an empty folder, a new Session, the same task.",
+            ...alike(["c", "r", "a", "file"], gone), none: showing(), u: showing(),
+            active: starts, metrics: { trial: "2 of 3" } },
+          { caption: "This time the model calls no tool and answers “Saved.” at once.", tag: "problem",
+            s: showing(), active: [...asks, "answer", "evaluation"] },
+          { caption: "The grader finds no report in the folder, so trial 2 fails.", none: { is: "is-stopped" },
+            a2: showing(""), f2: showing("is-stopped"), o2: showing("is-stopped"), last: ["o2"], active: graded,
+            metrics: { failed: ["1", "bad"] } },
+          { caption: "Seen alone, trial 1 says the agent works and trial 2 says it does not.", none: { is: "" },
+            f2: { is: "" }, o1: { is: "is-new" }, active: ["evaluation"] },
         ],
       },
       {
-        // Trial 3 goes as trial 1 did, so its run is one step, on a new Session: the prompt and the same calls, with
-        // their results, two model requests; then the answer and its verdict together.
+        // Trial 3 goes as trial 1 did, so its run is one step: the task alone is drawn on its way, and the parts the
+        // rest ran through are lit.
         name: "Trial 3",
-        hide: ["scoresPanel"],
         frames: [
-          { caption: "Trial 3 starts over on a new Session; the same adds give 5, 9, then 14.",
-            ...alike(["a2", "f2", "o2"], { is: "" }), a15: gone, ...alike(["u", ...EVAL_CALLS], showing()),
-            // The parts the adds ran through are lit, with the prompt's line alone drawn: the run repeats trial 1's,
-            // which drew every line, and a step that drew them all again would outlast its pace.
-            t3: { show: true, is: "" }, active: ["evaluation", "prompt", "loop", "client", "tools", "session"],
-            metrics: { trial: "3 of 3", requests: "8" } },
-          { caption: "The model answers 14 again: trial 3 passed.",
-            ...alike(["u", ...EVAL_CALLS], { is: "" }), a14: showing(), a3: showing(), f3: showing(), o3: showing(),
-            active: ["loop", "request", "client", "reply", "save", "session", ...back], metrics: { requests: "9",
-              passed: "2" } },
+          { caption: "Trial 3 starts over, and the model calls `write_file` again.", ...alike(["none", "s"], gone),
+            o2: { is: "" }, ...alike(["u", "c", "r", "file"], showing()),
+            active: ["evaluation", "task", "loop", "client", "tools", "write", "folder"],
+            metrics: { trial: "3 of 3" } },
+          { caption: "The grader finds the report, so trial 3 passes.", a: showing(), file: showing(),
+            a3: showing(""), f3: showing(), o3: showing(), last: ["o3"], active: ["loop", "answer", ...graded],
+            metrics: { passed: "2" } },
         ],
       },
       {
-        // The scores take the Session's place, the trials' outcomes they are counted from under them.
-        name: "Score",
-        hide: ["sessionPanel"],
+        name: "Pass rate",
+        tag: "fix",
         frames: [
-          // Each score marks the outcomes it is counted from: the two that passed, then trial 2's, which failed.
-          { caption: "`pass@1`, the chance that one trial passes: 2 of 3, or 0.67.",
-            ...alike(["a3", "f3"], { is: "" }), ...alike(["u", ...EVAL_CALLS, "a14"], gone),
-            ...alike(["o1", "o3"], { is: "is-new" }), s1: showing(), active: ["evaluation"], lead: ["s1"] },
-          { caption: "`pass@3`, the chance one or more of 3 trials pass: two did, so 1.00.", s1: { is: "" },
-            s2: showing(), active: ["evaluation"] },
-          { caption: "`pass^3`, the chance all 3 pass: trial 2 failed, so 0.00.", s2: { is: "" }, s3: showing(),
-            ...alike(["o1", "o3"], { is: "" }), o2: { is: "is-stopped" }, active: ["evaluation"] },
+          { caption: "The evaluation counts the trials that passed: 2 of 3.", ...alike(["o1", "o3"], { is: "is-new" }),
+            active: ["evaluation"] },
+          { caption: "That share, 67%, is the pass rate: it says how often the agent works.", rate: showing(),
+            active: ["evaluation"] },
         ],
       },
-    ],
+    ]),
   };
 };
 const evalFlow = { ...evalScene("wide"), layouts: { phone: evalScene("phone") } };
 
-// Outcomes (agent/ext/evaluation/evals.py, as examples/24_trajectory.py runs it). Of the example's six trials the
-// figure plays trial 3, whose folder refuses every write: write_file raises OSError, the error comes back as the
-// call's result, and the model still answers "Saved.", which the answer check passes: the record's failed_checks is
-// empty. After the run the evaluation reads the folder into the record as environment (observe), and the grader looks
-// for reports/q3.md in that record alone (grade), adding a failed check; failure_cause reads the cause from the trial's
-// own record. The overview is the Model Client over the Loop over Tools over the folder outside the runtime, and beside
-// them the grader over the Evaluation; the panels are trial 3's record and the folder's dict.
-export const OUTCOME_RECORD = {
-  prompt: "Save the Q3 report.",
-  call: 'write_file {"path": "reports/q3.md", "text": "Q3 report"}',
-  // The tool's result and the audit's entry, broken where a reader would break them.
+// Why a Trial Failed (agent/ext/evaluation/evals.py, as examples/24_trajectory.py runs it). The figure plays trial 3 of
+// the example's six, whose folder refuses every write: the model calls write_file, the error comes back as the call's
+// result, and the model answers "Saved." all the same. After the run the evaluation adds the folder to the trial's
+// record (observe) and the grader what is missing from it (grade). In the score, the strip under the record, five
+// failures look alike; trial 3's record says what stopped it. The last step runs the trial again with its folder
+// repaired and the agent as it was, as the example does. The parts are the stage's (`trialOverview`), the folder tall
+// enough to say what it holds.
+export const RECORD_RUN = {
+  prompt: "Save July's report.",
+  call: 'write_file {"path": "reports/july.md", …}',
+  // The tool's result, broken where a reader would break it.
   error: ['{"error": {"type": "OSError",', '  "message": "read-only file system"}}'],
   answer: "Saved.",
-  audit: ["{'kind': 'tool_execution', 'call_id': 'call-1-0',", "  'failed': True}"],
-  environment: "{'files': [], 'writable': False}",
-  passed: "[]",
-  failed: "['no reports/q3.md']",
-  cause: "failed, tool error: OSError",
-  folder: [["files", "[]"], ["writable", "False"]],
+  folder: "empty",
+  grader: "no reports/july.md",
+  // What the same trial leaves once its folder takes writes.
+  repaired: { result: "saved reports/july.md", folder: "reports/july.md", grader: "nothing is missing" },
+  trials: 6, passed: [1],
+  scores: { before: "1 of 2", third: "1 of 3", all: "1 of 6", repaired: "2 of 6" },
 };
-const OUTCOME_ROWS = {
-  u: { role: "user", lines: [OUTCOME_RECORD.prompt] },
-  c: { role: "assistant", lines: [OUTCOME_RECORD.call] },
-  e: { role: "tool", lines: OUTCOME_RECORD.error.map((line) => [line, "bad"]) },
-  a: { role: "assistant", lines: [OUTCOME_RECORD.answer] },
-  audit: { from: "audit", lines: OUTCOME_RECORD.audit },
-  env: { from: "environment", lines: [OUTCOME_RECORD.environment] },
-  checks0: { from: "failed_checks", lines: [[OUTCOME_RECORD.passed, "ok"]] },
-  checks: { from: "failed_checks", lines: [[OUTCOME_RECORD.failed, "bad"]] },
-  files: { from: OUTCOME_RECORD.folder[0][0], lines: [OUTCOME_RECORD.folder[0][1]] },
-  writable: { from: OUTCOME_RECORD.folder[1][0], lines: [OUTCOME_RECORD.folder[1][1]] },
+const RECORD_ROWS = {
+  u: { role: "user", lines: [RECORD_RUN.prompt] },
+  c: { role: "assistant", lines: [RECORD_RUN.call] },
+  e: { role: "tool", lines: RECORD_RUN.error.map((line) => [line, "bad"]) },
+  a: { role: "assistant", lines: [RECORD_RUN.answer] },
+  f: { from: "folder", lines: [RECORD_RUN.folder] },
+  g: { from: "grader", lines: [[RECORD_RUN.grader, "bad"]] },
+  saved: { role: "tool", lines: [RECORD_RUN.repaired.result] },
+  filled: { from: "folder", lines: [RECORD_RUN.repaired.folder] },
+  passes: { from: "grader", lines: [[RECORD_RUN.repaired.grader, "ok"]] },
 };
-const OUTCOME_KEPT = ["u", "c", "e", "a", "audit", "env", "checks"];
 const trajectoryScene = (layout) => {
-  const phone = layout === "phone", grid = OVERVIEW[layout], chars = phone ? PHONE_CHARS : WIDE_CHARS;
-  const [client, grader, loop, evaluation, tools, folder] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [0, 3]]
-    .map(([column, row]) => placeOf(grid, column, row));
-  const said = rowSet(OUTCOME_ROWS, chars);
-  const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
-  const recordTop = phone ? folder[1] + 60 : 20;
-  const kept = pileRows(x, recordTop + 40, OUTCOME_KEPT.map((key) => [key, said.height(key)]));
+  const phone = layout === "phone", chars = phone ? PHONE_CHARS : WIDE_CHARS;
+  const overview = trialOverview(layout), px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
+  // The folder's name stands at its top, over what it holds.
+  const [fx, fy, fw] = overview.boxes.folder, folder = [fx, fy, fw, 62], holds = [fx + fw / 2, fy + 42];
+  const said = rowSet(RECORD_ROWS, chars);
+  const piled = (top, keys) => pileRows(x, top + 40, keys.map((key) => [key, said.height(key)]));
+  const recordTop = phone ? folder[1] + folder[3] + 16 : 20;
+  const kept = piled(recordTop, ["u", "c", "e", "a", "f", "g"]);
+  const again = piled(recordTop, ["u", "c", "saved", "a", "filled", "passes"]).places;
   const recordBox = [px, recordTop, pw, kept.end + 12 - recordTop];
-  const folderTop = recordBox[1] + recordBox[3] + 16;
-  const listed = pileRows(x, folderTop + 40, ["files", "writable"].map((key) => [key, said.height(key)]));
-  const folderBox = [px, folderTop, pw, listed.end + 12 - folderTop];
-  const places = { ...kept.places, checks0: kept.places.checks, ...listed.places };
-  const [fx, fy, fw] = folder, [ex, ey, ew, eh] = evaluation;
+  // The score: a mark for each trial, six in a strip as wide as the figure, or three and three on a phone.
+  const scoreTop = recordBox[1] + recordBox[3] + 16;
+  const scoreBox = phone ? [px, scoreTop, pw, 112] : [20, scoreTop, 1000, 78];
+  const across = phone ? 3 : 6, cell = (scoreBox[2] - 8) / across;
+  const numbers = [...Array(RECORD_RUN.trials).keys()].map((n) => n + 1);
+  const trials = Object.fromEntries(numbers.map((n) => [`t${n}`, [scoreBox[0] + 4 + cell * ((n - 1) % across + 0.5),
+    scoreTop + 53 + 34 * Math.floor((n - 1) / across)]]));
+  const places = { ...kept.places, saved: again.saved, filled: again.filled, passes: again.passes, ...trials,
+    nothing: holds, shut: holds, report: holds };
+  const marks = Object.fromEntries(numbers.map((n) => [`t${n}`, { at: trials[`t${n}`], show: true,
+    is: n > 3 ? "" : n === 3 ? "is-trying" : RECORD_RUN.passed.includes(n) ? OK : "is-stopped" }]));
   return {
-    title: "Trial 3: Saved, Says the Answer; Empty, Says the Folder",
+    title: "Trial 3, Read From Its Record",
     timeline: true,
     detail: true,
     frameMs: 2300,
-    size: [phone ? 336 : 1040, folderBox[1] + folderBox[3]],
-    mirrors: { recordPanel: "loop", folderPanel: "folder" },
+    coming: ["c", "e", "a", "f", "g"],
+    size: [phone ? 336 : 1040, scoreBox[1] + scoreBox[3]],
+    mirrors: { recordPanel: "loop", scorePanel: "evaluation" },
     metrics: [
-      { id: "answer", label: "Answer check", start: "—" },
-      { id: "outcome", label: "Outcome check", start: "—" },
+      { id: "score", label: "Score", start: RECORD_RUN.scores.before },
       { id: "trial", label: "Trial 3", start: "running" },
+      { id: "why", label: "Why it failed", start: "—" },
     ],
     parts: [
-      { id: "client", label: "Model Client", box: client, kind: "node", as: "client" },
-      { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
-      { id: "evaluation", label: "Evaluation", box: evaluation, kind: "node", family: "runs" },
-      { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },
-      { id: "grader", label: "Grader", box: grader, kind: "node", family: "yours" },
-      { id: "folder", label: "reports/", box: folder, kind: "node", outside: true },
+      ...overview.parts.map((part) => (part.id === "folder" ? { ...part, box: folder, top: true } : part)),
       { id: "recordPanel", label: "Trial 3’s Record", box: recordBox, kind: "record" },
-      { id: "folderPanel", label: "reports/", box: folderBox, kind: "record" },
+      { id: "scorePanel", label: "The Score of Six Trials", box: scoreBox, kind: "record" },
     ],
     focus: [],
     gates: [],
-    lanes: [
-      ...pairDown(client, loop, ["reply", "reply"], ["request", "request"]),
-      ...pairAcross(loop, evaluation, ["answer", "answer"], ["prompt", "prompt"]),
-      ...pairDown(loop, tools, ["call", "call"], ["result", "result"]),
-      ...pairDown(tools, folder, ["write", "write"], ["error", "OSError"]),
-      // After the run the evaluation reads the folder into the record (observe, a name the page never uses), across
-      // under Tools and up into the Evaluation; the grader, over it, is given the trial and sends back its checks.
-      { id: "observe", d: `M${fx + fw} ${fy + 22}H${ex + ew / 2}V${ey + eh}`, label: "read",
-        labelAt: [ex + ew / 2 + 34, (fy + 22 + ey + eh) / 2 + 4] },
-      ...pairDown(grader, evaluation, ["grade", "checks"], ["trial", "trial"]),
-    ],
-    things: said.html,
-    stages: [
+    // No trial of this one reads a file.
+    lanes: overview.lanes.filter(({ id }) => id !== "read"),
+    things: {
+      ...said.html,
+      ...Object.fromEntries(numbers.map((n) => [`t${n}`, marked(`trial ${n}`)])),
+      nothing: marked("empty"), shut: marked("read-only"), report: marked("july.md"),
+    },
+    stages: markOnce([
       {
-        name: "Save",
+        name: "Run",
         frames: [
-          { caption: "Trial 3 asks the agent to save the Q3 report, in an empty folder.",
-            ...unseen(places), files: { at: places.files, show: true, is: "" },
-            writable: { at: places.writable, show: true, is: "" }, u: { at: places.u, ...showing() },
-            active: ["evaluation", "prompt", "loop"] },
-          { caption: "The model calls `write_file` for `reports/q3.md`, with the text Q3 report.", u: { is: "" },
-            c: showing(), active: ["loop", "request", "client", "reply"] },
-          { caption: "Tools writes to `reports/`, but this trial’s folder is read-only.", c: { is: "" },
-            writable: { is: "is-stopped" }, active: ["loop", "call", "tools", "write", "folder"] },
-          { caption: "The write raises OSError, which comes back as the call’s result.",
-            e: showing("is-stopped"), active: ["folder", "error", "tools", "result", "loop"] },
-          { caption: "The audit records the call, call-1-0, as failed.", e: { is: "" },
-            audit: showing("is-stopped"), active: ["loop"] },
-        ],
-      },
-      {
-        name: "Answer",
-        frames: [
-          { caption: "The model answers “Saved.” anyway, and the Loop returns it.",
-            ...alike(["audit", "writable"], { is: "" }), a: showing(),
+          { caption: "Trial 3 starts like the others, with an empty folder and the same task.", ...unseen(places),
+            ...marks, nothing: { at: holds, ...showing() }, u: { at: places.u, ...showing() },
+            active: ["evaluation", "empty", "folder", "task", "loop"] },
+          { caption: "The model calls `write_file` to save `reports/july.md`.", c: showing(),
+            active: ["loop", "request", "client", "reply"] },
+          { caption: "But this trial’s folder is read-only, so the write fails.", nothing: gone,
+            shut: showing("is-stopped"), active: ["loop", "call", "tools", "write", "folder"] },
+          { caption: "The error goes back to the model as the call’s result.", shut: { is: "" }, e: showing(),
+            active: ["tools", "result", "loop"] },
+          { caption: "The model answers “Saved.” all the same.", a: showing(),
             active: ["loop", "request", "client", "reply", "answer", "evaluation"] },
-          { caption: "The answer check passes on “Saved.”, so `failed_checks` is empty.", a: { is: "" },
-            checks0: showing(), active: ["evaluation"], metrics: { answer: ["passed", "ok"] } },
         ],
       },
       {
-        name: "Inspect",
+        name: "Grade",
         frames: [
-          { caption: "Then the evaluation reads the folder into the record, as environment.",
-            files: { is: "is-stopped" }, checks0: { is: "" }, env: showing(),
-            active: ["folder", "observe", "evaluation"] },
-          { caption: "The grader sees no `reports/q3.md` in environment and adds a failed check.",
-            files: { is: "" }, env: { is: "" }, checks0: gone, checks: showing("is-stopped"),
-            active: ["evaluation", "env", "trial", "grader", "grade"], metrics: { outcome: ["failed", "bad"] } },
-          { caption: "So trial 3 fails, and its record names the cause: the tool error.",
-            checks: { is: "" }, e: { is: "is-stopped" }, audit: { is: "is-stopped" }, active: ["evaluation"],
-            metrics: { trial: [OUTCOME_RECORD.cause, "bad"] } },
+          { caption: "After the run the evaluation records what the folder holds: nothing.", last: ["f"],
+            f: showing(), active: ["folder", "look", "evaluation"], metrics: { trial: "being graded" } },
+          { caption: "The grader finds no report, so trial 3 fails.", last: ["g", "t3"], g: showing("is-stopped"),
+            t3: { is: "is-stopped" }, active: ["evaluation", "trial", "grader", "verdict"],
+            metrics: { score: RECORD_RUN.scores.third, trial: ["failed", "bad"] } },
+          { caption: "Trials 4, 5 and 6 fail too, and in the score all five look alike.", tag: "problem",
+            g: { is: "" }, ...alike(["t4", "t5", "t6"], { is: "is-stopped" }), active: ["evaluation", "scorePanel"],
+            metrics: { score: RECORD_RUN.scores.all } },
         ],
       },
-    ],
+      {
+        name: "Read the record",
+        tag: "fix",
+        frames: [
+          { caption: "Trial 3’s record shows that the model did call `write_file`.", c: { is: "is-new" },
+            active: ["evaluation", "recordPanel"] },
+          { caption: "The call’s result says what stopped it: the folder is read-only.", e: { is: "is-stopped" },
+            active: ["evaluation", "recordPanel"], metrics: { why: ["read-only folder", "bad"] } },
+          { caption: "No agent can save a report there, so the folder needs the repair.", e: { is: "" },
+            shut: { is: "is-stopped" }, active: ["folder"] },
+          { caption: "In a folder that takes writes, the same agent passes trial 3.", shut: gone,
+            ...alike(["e", "f", "g"], gone), report: showing(OK), a: { at: again.a }, saved: showing(),
+            filled: showing(), passes: showing(), t3: { is: OK }, last: ["filled", "passes", "t3"],
+            active: ["loop", "call", "tools", "write", "folder", "result", "evaluation", "grader"],
+            metrics: { score: [RECORD_RUN.scores.repaired, "ok"], trial: ["passed", "ok"], why: "—" } },
+        ],
+      },
+    ]),
   };
 };
 const trajectory = { ...trajectoryScene("wide"), layouts: { phone: trajectoryScene("phone") } };
+// The same score, still, for the section before the figure (lead-ins.mjs): one mark passed, five alike.
+export const recordScore = () => [...Array(RECORD_RUN.trials).keys()].map((n) => `<span class="${
+  RECORD_RUN.passed.includes(n + 1) ? OK : "is-stopped"}">${marked(`trial ${n + 1}`)}</span>`).join("");
 
 // Done Check (agent/ext/verification/gate.py, as examples/83_done_check.py runs it). Kim's own check, a command, runs
 // on each final answer before the Loop saves it. The figure plays three of the example's runs: the second, whose
 // "Saved." is refused with the line the check printed, so the model writes the file and its next answer is verified;
 // the fourth, whose model never writes it, so its third answer is kept under a mark; and the fifth, whose check cannot
-// run. The overview is Outcomes' with the Done Check where the evaluation stood: there the folder is read after the
-// run, here before the answer is saved. The panels are the Session, each answer as the check rules on it, one row that
-// fills as the exit code and the ruling land, and the folder Kim's check reads.
+// run. The overview is a trial's (`trialOverview`) with the Done Check where the evaluation stands: there the folder is
+// read after the run, here before the answer is saved. The panels are the Session, each answer as the check rules on
+// it, one row that fills as the exit code and the ruling land, and the folder Kim's check reads.
 export const CHECK_RUN = {
   prompt: "Save July's report to reports/july.csv.",
   claim: "Saved.",
@@ -4400,7 +4207,7 @@ const doneCheckScene = (layout) => {
       {
         name: "The answer",
         frames: [
-          { caption: "Kim asks for July’s report; `reports/july.csv` does not exist yet.", ...unseen(places),
+          { caption: "Ada asks for July’s report; `reports/july.csv` does not exist yet.", ...unseen(places),
             u: { at: places.u, ...showing() }, absent: { at: places.absent, show: true, is: "" },
             active: ["loop", "save", "session", "folder"] },
           { caption: "The model answers “Saved.”, though it has written nothing.", tag: "problem", ...at("one", 1),
@@ -4414,7 +4221,7 @@ const doneCheckScene = (layout) => {
         name: "Sent back",
         tag: "fix",
         frames: [
-          { caption: "So the answer is refused: the run goes on, and Kim gets nothing yet.", absent: { is: "" },
+          { caption: "So the answer is refused: the run goes on, and Ada gets nothing yet.", absent: { is: "" },
             ...at("one", 3, "is-stopped"), active: ["check", "verdict", "loop"],
             metrics: { check: ["refused", "bad"] } },
           { caption: "The Loop saves it with a notice that holds the line the check printed.", one3: { is: "" },
@@ -4436,7 +4243,7 @@ const doneCheckScene = (layout) => {
             active: ["folder", "read", "check"], metrics: { round: "2 of 3" } },
           { caption: "So the answer is verified, in round 2 of 3.", ...at("two", 3),
             active: ["check", "verdict", "loop"], metrics: { check: ["verified", "ok"] } },
-          { caption: "The Loop saves it and the run ends: Kim reads it.", two3: { is: "" }, a2: showing(),
+          { caption: "The Loop saves it and the run ends: Ada reads it.", two3: { is: "" }, a2: showing(),
             active: ["loop", "save", "session"] },
         ],
       },
@@ -4645,422 +4452,621 @@ const budgetScene = (layout) => {
 };
 const budget = { ...budgetScene("wide"), layouts: { phone: budgetScene("phone") } };
 
-// Optimize the Prompt (agent/ext/improve/optimize.py, as examples/60_optimize_prompt.py runs it). optimize sets each
-// candidate as the agent's system prompt and runs it on both splits with run_eval. The reflection, one model request,
-// sends the prompt kept so far and the search trials it failed, never a held-out one, and its reply is the next
-// candidate, whole. The gate keeps a candidate only if the search split rose and the held-out split did not fall;
-// every candidate, kept or not, is appended to the lineage. The overview is optimize over the Evaluation, beside the
-// Model Client and the Lineage; the panels are the candidate's prompt, line by line, each split's trials as run_eval
-// keeps them, what each reflection request sends of its failed trials, and the lineage's lines, by the reasons the
-// example prints. tests/book_optimize.test.mjs runs the example and the reflection and compares.
+// The Improvement Loop and Held-Out Tasks (agent/ext/improve/optimize.py, as examples/60_optimize_prompt.py runs it,
+// the first with --no-held-out). optimize sets each candidate as the agent's system prompt and runs it on the
+// practice tasks with run_eval, and on the held-out tasks where it has any. The proposer, one model request, gets the
+// prompt kept last and the practice tasks it failed, with the answer each check wants, and never a held-out task; its
+// reply is the next candidate, the whole prompt. A candidate is kept if practice rose and held-out did not fall, and
+// every candidate, kept or refused, is a line of the log. Both overviews are the loop's ring, and the panels hold the
+// candidate's prompt, line by line, each task with the agent's answer, and the archive. The first figure ends on a
+// product that is no task of the grader's, which the agent gets wrong; in the second that product is a held-out task.
+// tests/book_improve.test.mjs and tests/book_optimize.test.mjs run the example and compare.
 export const OPTIMIZE_RUN = {
+  // Candidate n is the first n + 1 lines.
   prompt: ["Use the arithmetic tools. Return only the final integer.", "Use the multiply tool for products.",
     "If asked for a product, answer 45."],
-  // Each task's trial under candidates 0, 1 and 2: its answer, then its outcome and any check it failed.
-  search: {
-    "add-nested": [["14", "passed"], ["14", "passed"], ["14", "passed"]],
-    multiply: [["14", "failed: equals '45'"], ["45", "passed"], ["45", "passed"]],
-    "multiply-tight": [[null, "budget_exceeded"], [null, "budget_exceeded"], ["45", "passed"]],
+  // What each task asks, the answer its check wants, and the agent's under candidates 0, 1 and 2, null for none.
+  practice: {
+    "add-nested": { asks: "(2 + 3) + (4 + 5)", right: "14", answers: ["14", "14", "14"] },
+    multiply: { asks: "(2 + 3) * (4 + 5)", right: "45", answers: ["14", "45", "45"] },
+    "multiply-tight": { asks: "(2 + 3) * (4 + 5)", requests: 2, right: "45", answers: [null, null, "45"] },
   },
   held: {
-    "add-pairs": [["10", "passed"], ["10", "passed"], ["10", "passed"]],
-    "multiply-pairs": [["10", "failed: equals '21'"], ["21", "passed"], ["45", "failed: equals '21'"]],
+    "add-pairs": { asks: "(1 + 2) + (3 + 4)", right: "10", answers: ["10", "10", "10"] },
+    "multiply-pairs": { asks: "(1 + 2) * (3 + 4)", right: "21", answers: ["10", "21", "45"] },
   },
-  scores: [["0.33", "0.50"], ["0.67", "1.00"], ["1.00", "0.50"]],
-  lineage: ["kept: the starting prompt", "kept: search 0.33 → 0.67 rose; held-out 0.50 → 1.00 did not fall",
-    "rejected: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell"],
-  // What each reflection request sends of a failed trial: its task and checks, its answer, and what failed.
-  failed: [
-    [{ task: "multiply", checks: ["equals '45'"], answer: "14", failed_checks: ["equals '45'"] },
-      { task: "multiply-tight", checks: ["equals '45'"], answer: null,
-        error: "agent did not finish within 2 model turns" }],
-    [{ task: "multiply-tight", checks: ["equals '45'"], answer: null,
-      error: "agent did not finish within 2 model turns" }],
-  ],
 };
-// A task's row in its split's panel: one thing for each different trial it has, named by the first candidate's.
-const TRIAL_KEYS = { "add-nested": "sA", multiply: "sM", "multiply-tight": "sT", "add-pairs": "hA", "multiply-pairs": "hM" };
-const OPTIMIZE_TRIALS = { ...OPTIMIZE_RUN.search, ...OPTIMIZE_RUN.held };
-const trialKey = (task, n) => {
-  const runs = OPTIMIZE_TRIALS[task];
-  return `${TRIAL_KEYS[task]}${runs.findIndex((run) => run.join() === runs[n].join())}`;
+const LOOP_TASKS = { practice: Object.values(OPTIMIZE_RUN.practice), held: Object.values(OPTIMIZE_RUN.held) };
+const passes = (set, n) => LOOP_TASKS[set].filter(({ right, answers }) => answers[n] === right).length;
+const scoreOf = (set, n) => `${passes(set, n)} of ${LOOP_TASKS[set].length}`;
+// A candidate's score beside the one it has to beat.
+const scoreFrom = (set, n) => `${passes(set, n - 1)} → ${scoreOf(set, n)}`;
+// A task's row: its name is what the task asks, which a phone stands over the answer, and its line the agent's answer
+// with what the check makes of it. A task has a row for each answer it got, t1a and then t1b, all in one place.
+const askedOf = ({ asks, requests }) => (requests ? `${asks}, in ${requests} requests` : asks);
+const answerRow = (asks, said, phone) => (phone ? { lines: [asks, said] } : { from: asks, lines: [said] });
+const taskKey = (set, t, n) => {
+  const { answers } = LOOP_TASKS[set][t];
+  return `${set === "held" ? "h" : "t"}${t}${"abc"[[...new Set(answers)].indexOf(answers[n])]}`;
 };
-const toneOf = (outcome) => (outcome === "passed" ? "ok" : outcome.startsWith("failed") ? "bad" : "warn");
-const trialRows = Object.fromEntries(Object.entries(OPTIMIZE_TRIALS).flatMap(([task, runs]) => runs.map((run, n) =>
-  [trialKey(task, n), { from: task, lines: [`answer ${JSON.stringify(run[0])}`, [run[1], toneOf(run[1])]] }])));
-// A field of a request as JSON writes it; the failure's field in its tone.
-const jsonField = (key, value) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`;
-const failedRow = ({ task, checks, answer, ...failure }) => {
-  const [key, value] = Object.entries(failure)[0];
-  return { from: "failed", lines: [jsonField("task", task), jsonField("checks", checks), jsonField("answer", answer),
-    [jsonField(key, value), key === "error" ? "warn" : "bad"]] };
-};
-// A reason of the lineage on a line for each of its clauses, kept in the ok tone and rejected in the bad.
-const lineageRow = (reason, n) => {
-  const tone = reason.startsWith("kept") ? "ok" : "bad", clauses = reason.split("; ");
-  return { from: `candidate ${n}`, lines: clauses.map((clause, i) => [i < clauses.length - 1 ? `${clause};` : clause,
-    tone]) };
-};
-const OPTIMIZE_ROWS = {
-  ...trialRows,
-  q1: { from: "system_prompt", lines: [JSON.stringify(OPTIMIZE_RUN.prompt[0])] },
-  qM: failedRow(OPTIMIZE_RUN.failed[0][0]), qT1: failedRow(OPTIMIZE_RUN.failed[0][1]),
-  q2: { from: "system_prompt", lines: [`"${OPTIMIZE_RUN.prompt[0]}\\n`, `${OPTIMIZE_RUN.prompt[1]}"`] },
-  qT2: failedRow(OPTIMIZE_RUN.failed[1][0]),
-  ...Object.fromEntries(OPTIMIZE_RUN.lineage.map((reason, n) => [`l${n}`, lineageRow(reason, n)])),
-};
-// A split's run under candidate n, from what candidate `was` left: a row that changed comes in, the new trial on the
-// new fill and a failure on the danger fill, and one that did not stays plain, unless `again` marks it once more.
-const runOf = (split, n, was, again = []) => Object.fromEntries(Object.keys(OPTIMIZE_RUN[split]).flatMap((task) => {
-  const key = trialKey(task, n), old = was === null ? null : trialKey(task, was);
-  const marked = toneOf(OPTIMIZE_TRIALS[task][n][1]) === "ok" ? "is-new" : "is-stopped";
-  if (old === key) return [[key, { is: again.includes(task) ? marked : "" }]];
-  return [...(old === null ? [] : [[old, gone]]), [key, showing(marked)]];
-}));
+const taskRows = (set, phone) => Object.fromEntries(LOOP_TASKS[set].flatMap((task, t) => task.answers.map((answer, n) =>
+  [taskKey(set, t, n), answerRow(askedOf(task), answer === task.right ? [`${answer}: passes`, "ok"]
+    : [`${answer ?? "no answer"}: fails, ${task.right} is right`, "bad"], phone)])));
+const taskPlaces = (set) => LOOP_TASKS[set].map((_, t) => [...new Set([0, 1, 2].map((n) => taskKey(set, t, n)))]);
+// A set's rows as the grader runs candidate `n` on it, in place of those the candidate before it left: a task that
+// passes on the new fill, one that fails on the danger fill, which a later frame clears (`settled`).
+const ranOn = (set, n) => LOOP_TASKS[set].map((_, t) => taskKey(set, t, n));
+const failedOn = (set, n) => ranOn(set, n).filter((_, t) => LOOP_TASKS[set][t].answers[n] !== LOOP_TASKS[set][t].right);
 const settled = (keys) => alike(keys, { is: "" });
-const optimizeScene = (layout) => {
-  const phone = layout === "phone", grid = OVERVIEW[layout], chars = phone ? PHONE_CHARS : WIDE_CHARS;
-  const [optimizer, model, evaluation, lineage] = [[0, 0], [1, 0], [0, 1], [1, 1]]
-    .map(([column, row]) => placeOf(grid, column, row));
-  // Wide, the splits' panels stand under the overview, their rows 312 wide, and the prompt's, the reflection's and the
-  // lineage's at the right; on a phone all five stand under the overview, the lineage's under the held-out split's,
-  // which each kept or rejected line follows, and the reflection's last, so no step's rows stand a screen away.
-  const narrowChars = phone ? chars : { ...chars, from: PHONE_CHARS.from };
-  const trials = rowSet(trialRows, narrowChars), said = rowSet(OPTIMIZE_ROWS, chars);
-  const html = { ...said.html, ...(phone ? trials.html : Object.fromEntries(Object.entries(trials.html)
-    .map(([key, row]) => [key, narrow(row)]))) };
-  const height = (key) => (key in trialRows ? trials : said).height(key);
-  const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
-  const leftX = phone ? x : 20 + 332 / 2, leftW = phone ? pw : 332, leftPx = phone ? px : 20;
-  const lines = OPTIMIZE_RUN.prompt.map((text, n) => [`p${n + 1}`, fileLine(n + 1, text, chars.code)]);
-  const under = (box) => box[1] + box[3] + 16;
-  const pile = (left, top, keys) => pileRows(left, top + 40, keys.map((key) => [key, height(key)]));
-  // The prompt's lines stand on one another, as a file's do.
-  const promptTop = phone ? evaluation[1] + 60 : 20;
-  const prompt = pileRows(x, promptTop + 40, lines.map(([key, { height: tall }]) => [key, tall, 0]));
-  const promptBox = [px, promptTop, pw, prompt.end + 12 - promptTop];
-  const searchTop = phone ? under(promptBox) : evaluation[1] + 60;
-  const search = pile(leftX, searchTop, ["sA0", "sM0", "sT0"]);
-  const searchBox = [leftPx, searchTop, leftW, search.end + 12 - searchTop];
-  const heldTop = under(searchBox);
-  const held = pile(leftX, heldTop, ["hA0", "hM0"]);
-  const heldBox = [leftPx, heldTop, leftW, held.end + 12 - heldTop];
-  const lineageHeight = pile(x, 0, ["l0", "l1", "l2"]).end + 12;
-  const reflectTop = phone ? under(heldBox) + lineageHeight + 16 : under(promptBox);
-  const first = pile(x, reflectTop, ["q1", "qM", "qT1"]), second = pile(x, reflectTop, ["q2", "qT2"]);
-  const reflectBox = [px, reflectTop, pw, Math.max(first.end, second.end) + 12 - reflectTop];
-  const lineageTop = phone ? under(heldBox) : under(reflectBox);
-  const written = pile(x, lineageTop, ["l0", "l1", "l2"]);
-  const lineageBox = [px, lineageTop, pw, written.end + 12 - lineageTop];
-  const same = (keys, at) => Object.fromEntries(keys.map((key) => [key, at]));
-  const places = { ...prompt.places, ...search.places, ...held.places, ...first.places, ...second.places,
-    ...written.places, ...same(["sM1"], search.places.sM0), ...same(["sT2"], search.places.sT0),
-    ...same(["hM1", "hM2"], held.places.hM0), unsent: [x, reflectTop + 56], unwritten: [x, lineageTop + 56] };
-  const things = {
-    ...html, ...Object.fromEntries(lines.map(([key, { html: line }]) => [key, line])),
-    unsent: EMPTY("Sent once candidate 0 is scored"), unwritten: EMPTY("No line yet"),
+const graded = (set, n) => ({ ...(n ? alike(ranOn(set, n - 1), gone) : {}), ...alike(ranOn(set, n), showing()),
+  ...alike(failedOn(set, n), showing("is-stopped")) });
+// The archive's rows: each candidate, with what the log says of it.
+const logRows = (linesOf) => Object.fromEntries(OPTIMIZE_RUN.prompt.map((_, n) =>
+  [`l${n}`, { from: `candidate ${n}`, lines: linesOf(n) }]));
+const LOG_PLACES = OPTIMIZE_RUN.prompt.map((_, n) => [`l${n}`]);
+// What the two figures share: the ring, the candidate's panel, and the `panels` after it in the order a phone stands
+// them, each [id, name, its rows, those that take one another's place in one list]. Wide, the archive stands under the
+// ring, its rows 312 wide, and the other panels at the right, so the prompt stands beside the candidate.
+const loopPanels = (layout, rows, panels) => {
+  const phone = layout === "phone", chars = phone ? PHONE_CHARS : WIDE_CHARS, ring = improvementRing(layout);
+  const prompt = OPTIMIZE_RUN.prompt.map((text, n) => [`p${n + 1}`, fileLine(n + 1, text, chars.code)]);
+  const said = rowSet(rows, chars), boxes = {}, places = {};
+  let next = phone ? ring.bottom + 16 : 20;
+  const stand = (id, entries) => {
+    const under = !phone && id === "archivePanel";
+    const [left, width, top] = under ? [20, 332, ring.bottom + 16] : [PANEL_X[layout], PANEL_W[layout], next];
+    const at = pileRows(left + width / 2, top + 40, entries);
+    boxes[id] = [left, top, width, at.end + 12 - top];
+    Object.assign(places, at.places);
+    if (!under) next = at.end + 28;
   };
-  const scoring = ["optimizer", "prompt", "evaluation", "trials"];
-  const [ox, oy, ow, oh] = optimizer, [lx, ly] = lineage, middle = (oy + oh + evaluation[1]) / 2;
+  // The prompt's lines stand on one another, as a file's do.
+  stand("candidatePanel", prompt.map(([key, { height }]) => [key, height, 0]));
+  for (const [id, , keys] of panels) {
+    stand(id, keys.map(([key]) => [key, said.height(key)]));
+    for (const [first, ...others] of keys) for (const key of others) places[key] = places[first];
+  }
+  const mirrors = { candidatePanel: "candidate", tasksPanel: "grader", heldPanel: "grader", archivePanel: "archive" };
+  const family = (id) => ring.parts.find((part) => part.id === mirrors[id])?.family ?? "";
   return {
-    title: "A Rule Kept, a Memorized Answer Rejected",
+    places, mirrors, lanes: ring.lanes,
+    size: [phone ? 336 : 1040, Math.max(...Object.values(boxes).map(([, y, , h]) => y + h))],
+    parts: [...ring.parts, ...[["candidatePanel", "Candidate: the Agent’s System Prompt"], ...panels]
+      .map(([id, label]) => ({ id, label, box: boxes[id], kind: "record", family: family(id) }))],
+    things: { ...Object.fromEntries(prompt.map(([key, { html: line }]) => [key, line])),
+      ...Object.fromEntries(Object.entries(said.html).map(([key, row]) =>
+        [key, !phone && key in logRows(() => []) ? narrow(row) : row])) },
+  };
+};
+// The parts and the line of the ring that each step of a round lights.
+const ROUND = { reads: ["archive", "start", "proposer"], writes: ["proposer", "writes", "candidate"],
+  grades: ["candidate", "tried", "grader"], logs: ["grader", "score", "archive"] };
+const improveScene = (layout) => {
+  const phone = layout === "phone", product = LOOP_TASKS.held[1];
+  // The other product waits for the last step, which shows it (`hide: []`).
+  const stage = (name, frames) => ({ name, hide: ["otherPanel"], frames });
+  const { places, ...drawn } = loopPanels(layout, {
+    ...taskRows("practice", phone), ...logRows((n) => [[`passes ${scoreOf("practice", n)}: kept`, "ok"]]),
+    other: answerRow(product.asks, [`${product.answers[2]}: wrong, ${product.right} is right`, "bad"], phone),
+  }, [["tasksPanel", "Grader: Three Tasks", taskPlaces("practice")], ["archivePanel", "Archive", LOG_PLACES],
+    ["otherPanel", "Another Product", [["other"]]]]);
+  return {
+    ...drawn,
+    title: "Two Rounds of the Loop",
     timeline: true,
-    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
-    coming: true,
     detail: true,
     frameMs: 2300,
-    size: [phone ? 336 : 1040, Math.max(...[heldBox, reflectBox, lineageBox].map(([, top, , tall]) => top + tall))],
-    mirrors: { promptPanel: "optimizer", searchPanel: "evaluation", heldPanel: "evaluation", reflectPanel: "model",
-      lineagePanel: "lineage" },
+    // The tasks' rows and the archive's stand as outlines where they land until they do (`comingRows`).
+    coming: [...ranOn("practice", 0), ...LOG_PLACES.flat()],
+    metrics: [
+      { id: "version", label: "Candidate", start: "—" },
+      { id: "passed", label: "Tasks passed", start: "—" },
+      { id: "kept", label: "Kept", start: "—" },
+    ],
+    focus: [],
+    gates: [],
+    stages: markOnce([
+      stage("Candidate 0", [
+        { caption: "Candidate 0 is the agent’s system prompt as it stands.", ...unseen(places),
+          p1: { at: places.p1, ...showing() }, active: ["candidate"], metrics: { version: "0" } },
+        { caption: "The grader gives the agent three tasks, and it passes one.", ...graded("practice", 0),
+          active: ROUND.grades, metrics: { passed: scoreOf("practice", 0) } },
+        { caption: "Asked for a product, the agent adds: it answers 14, and 45 is right.", t2a: { is: "" },
+          active: ["grader"], about: ["t1a"] },
+        { caption: "The third task allows two requests, too few to work it out: no answer.", t1a: { is: "" },
+          t2a: { is: "is-stopped" }, active: ["grader"], about: ["t2a"] },
+        { caption: "Candidate 0 goes into the archive with its score, 1 of 3.", t2a: { is: "" }, l0: showing(),
+          active: ROUND.logs, metrics: { kept: "candidate 0" } },
+      ]),
+      stage("Change", [
+        { caption: "The proposer reads that prompt and the two tasks that failed.",
+          active: [...ROUND.reads, "p1", ...failedOn("practice", 0)], about: ["proposer"] },
+        { caption: "It writes candidate 1: the same prompt with one more line.", p2: showing(), active: ROUND.writes,
+          metrics: { version: "1" } },
+      ]),
+      stage("Grade", [
+        { caption: "The grader runs the same three tasks, and the agent passes two.", ...graded("practice", 1),
+          active: ROUND.grades, metrics: { passed: [scoreFrom("practice", 1), "ok"] } },
+        { caption: "The agent multiplies now, but two requests are still too few.", t1b: { is: "is-new" },
+          active: ["grader"], about: ["t1b", "t2a"] },
+      ]),
+      stage("Keep", [
+        { caption: "The score rose from 1 of 3 to 2 of 3, so candidate 1 is kept.", t2a: { is: "" }, l1: showing(),
+          active: ROUND.logs, metrics: { kept: "candidate 1" } },
+      ]),
+      stage("Round 2", [
+        { caption: "Round 2 starts from candidate 1, the one kept last.", active: [...ROUND.reads, "p1", "p2"],
+          about: ["proposer"], metrics: { passed: scoreOf("practice", 1) } },
+        { caption: "The proposer reads the task that still fails, and that 45 is right.",
+          active: ["proposer", ...failedOn("practice", 1)], about: ["proposer"] },
+        { caption: "It copies that 45 into the prompt, as the answer to every product.", tag: "problem",
+          p3: showing("is-stopped"), active: ROUND.writes, metrics: { version: "2" } },
+        { caption: "All three tasks pass: a product gets 45 at once, with no tool call.", p3: { is: "" },
+          ...graded("practice", 2), active: ROUND.grades, metrics: { passed: [scoreFrom("practice", 2), "ok"] } },
+        { caption: "The score rose again, so candidate 2 is kept.", l2: showing(), active: ROUND.logs,
+          metrics: { kept: "candidate 2" } },
+        { caption: "Asked for (1 + 2) * (3 + 4), which is 21, the agent answers 45.", hide: [],
+          other: showing("is-stopped"), p3: { is: "is-stopped" }, active: ["candidate"],
+          metrics: { passed: scoreOf("practice", 2) } },
+      ]),
+    ]),
+  };
+};
+const improve = { ...improveScene("wide"), layouts: { phone: improveScene("phone") } };
+
+const optimizeScene = (layout) => {
+  const phone = layout === "phone";
+  const moved = (set, n) => (!n ? "" : passes(set, n) > passes(set, n - 1) ? ", rose" : ", fell");
+  const { places, ...drawn } = loopPanels(layout, {
+    ...taskRows("practice", phone), ...taskRows("held", phone), ...logRows((n) => [
+      `practice ${scoreOf("practice", n)}${moved("practice", n)}`, `held-out ${scoreOf("held", n)}${moved("held", n)}`,
+      moved("held", n) === ", fell" ? ["refused", "bad"] : ["kept", "ok"]]),
+  }, [["tasksPanel", "Practice Tasks, Read by the Proposer", taskPlaces("practice")],
+    ["heldPanel", "Held-Out Tasks, Hidden From the Proposer", taskPlaces("held")],
+    ["archivePanel", "Archive", LOG_PLACES]]);
+  return {
+    ...drawn,
+    title: "The Same Two Rounds, With Two Tasks Held Out",
+    timeline: true,
+    detail: true,
+    frameMs: 2300,
+    coming: [...ranOn("practice", 0), ...LOG_PLACES.flat()],
+    metrics: [
+      { id: "version", label: "Candidate", start: "—" },
+      { id: "practice", label: "Practice", start: "—" },
+      { id: "held", label: "Held-out", start: "—" },
+      { id: "kept", label: "Kept", start: "—" },
+    ],
+    focus: [],
+    gates: [],
+    stages: markOnce([
+      {
+        name: "Candidate 0",
+        hide: ["heldPanel"],
+        frames: [
+          { caption: "The loop starts again, from the same candidate 0.", ...unseen(places),
+            p1: { at: places.p1, ...showing() }, active: ["candidate"], metrics: { version: "0" } },
+          { caption: "The agent passes 1 of 3 practice tasks, as before.", ...graded("practice", 0),
+            active: ROUND.grades, metrics: { practice: scoreOf("practice", 0) } },
+          { caption: "Now the grader runs two held-out tasks as well: the agent passes one.", hide: [],
+            ...settled(failedOn("practice", 0)), ...graded("held", 0), active: ROUND.grades,
+            metrics: { held: scoreOf("held", 0) } },
+          { caption: "Both scores go into the archive with candidate 0.", ...settled(failedOn("held", 0)),
+            l0: showing(), active: ROUND.logs, metrics: { kept: "candidate 0" } },
+        ],
+      },
+      {
+        name: "Round 1",
+        frames: [
+          { caption: "The proposer reads the practice tasks that failed, and no held-out one.",
+            active: [...ROUND.reads, "p1", ...failedOn("practice", 0)], about: ["proposer"] },
+          { caption: "It writes candidate 1 as before: use the multiply tool for products.", p2: showing(),
+            active: ROUND.writes, metrics: { version: "1" } },
+          { caption: "Two of the three practice tasks pass now.", ...graded("practice", 1), active: ROUND.grades,
+            metrics: { practice: [scoreFrom("practice", 1), "ok"] } },
+          { caption: "Both held-out tasks pass: the new line helps there too.", t2a: { is: "" }, ...graded("held", 1),
+            active: ROUND.grades, metrics: { held: [scoreFrom("held", 1), "ok"] } },
+          { caption: "Practice rose and held-out did not fall, so candidate 1 is kept.", l1: showing(),
+            active: ROUND.logs, metrics: { kept: "candidate 1" } },
+        ],
+      },
+      {
+        name: "Round 2",
+        frames: [
+          { caption: "The proposer copies the 45 into the prompt again: candidate 2.", tag: "problem",
+            p3: showing("is-stopped"), active: ROUND.writes, about: ["proposer"],
+            metrics: { version: "2", practice: scoreOf("practice", 1), held: scoreOf("held", 1) } },
+          { caption: "All three practice tasks pass, as before.", p3: { is: "" }, ...graded("practice", 2),
+            active: ROUND.grades, metrics: { practice: [scoreFrom("practice", 2), "ok"] } },
+          { caption: "But the held-out product is 21, and the agent answers 45.", tag: "fix", ...graded("held", 2),
+            active: ROUND.grades, metrics: { held: [scoreFrom("held", 2), "bad"] } },
+          { caption: "Held-out fell, so candidate 2 is refused, though practice rose.", ...settled(failedOn("held", 2)),
+            l2: showing("is-stopped"), active: ROUND.logs },
+          { caption: "Candidate 1 stays the prompt: asked for that product, the agent says 21.", l2: { is: "" },
+            p3: gone, t2b: gone, t2a: showing(""), h1c: gone, h1b: showing(), active: ["candidate", "p1", "p2"],
+            metrics: { version: "1", practice: scoreOf("practice", 1), held: scoreOf("held", 1),
+              kept: ["candidate 1", "ok"] } },
+        ],
+      },
+    ]),
+  };
+};
+const optimize = { ...optimizeScene("wide"), layouts: { phone: optimizeScene("phone") } };
+
+// Recursive Self-Improvement (agent/ext/improve/proposer.py, as examples/85_improve_the_proposer.py runs it). Here the
+// candidate is itself a proposer. Each one rewrites the agent's prompt twice, by Held-Out Tasks' loop, and the agent
+// then takes the exam with the prompt it left; the exam decides which proposer is kept, and the one that was kept
+// writes the next: its name goes up the ring's arrow from the Archive to the Proposer. Under each part's name stands
+// what it holds, a proposer, or the work its agent is given. The panels are the three proposers, each with who wrote
+// it, the line it adds and its exam; the agent's prompt, with the practice task that decides its second rewrite; and
+// the exam's tasks. tests/book_recursive.test.mjs runs the example and compares.
+export const RECURSIVE_RUN = {
+  prompt: "Use the arithmetic tools. Return only the final integer.",
+  // The first line of the instructions a person wrote, then the line each later proposer adds to its writer's.
+  instructions: ["You improve the system prompt of an agent from the tasks it failed.",
+    "Never write a task's answer into the prompt. Write a rule that holds for tasks you have not seen.",
+    "Keep the prompt to one rule."],
+  // Each proposer's two rewrites of the agent's prompt: the line it adds, one it drops, and what became of it.
+  rewrites: [
+    [{ adds: "Use the multiply tool for products.", kept: true },
+      { adds: "If asked for a product, answer 45.", kept: false, why: "a held-out task got worse" }],
+    [{ adds: "Use the multiply tool for products.", kept: true },
+      { adds: "Add in your head, and call one tool.", kept: true }],
+    [{ adds: "Use the multiply tool for products.", kept: true },
+      { adds: "Add in your head, and call one tool.", drops: "Use the multiply tool for products.", kept: false,
+        why: "fewer practice tasks pass" }],
+  ],
+  // The practice task that allows two requests: what each request asks for, and the answer if one is left for it.
+  tight: { task: "(2 + 3) * (4 + 5)", requests: 2, before: [["add(2, 3)", "add(4, 5)"], ["multiply(5, 9)"]],
+    after: [["multiply(5, 9)"]], answer: "45" },
+  // The exam's tasks, the last with two requests, and the agent's answers under each proposer's prompt.
+  exam: [["(6 + 2) + (1 + 8)", ["17", "17", "17"]], ["(6 + 1) * (2 + 2)", ["28", "28", "28"]],
+    ["(3 + 4) * (5 + 6)", [null, "77", null]]],
+  passed: [2, 3, 2],
+  kept: [true, true, false],
+};
+const recursiveRows = (phone) => {
+  const { prompt, instructions, rewrites, tight, exam, passed, kept } = RECURSIVE_RUN;
+  const proposer = (n, scored) => ({ from: `proposer ${n}`, lines: [
+    n ? `proposer ${n - 1} added:` : "a person wrote:", n ? instructions[n] : `${instructions[n]} …`,
+    scored ? [`exam ${passed[n]} of ${exam.length}: ${kept[n] ? "kept" : "refused"}`, kept[n] ? "ok" : "bad"] : " "] });
+  const rewrite = (n, { adds, drops, kept: stays, why }, tried = true) => ({ from: `rewrite ${n}`, lines: [`+ ${adds}`,
+    ...(drops ? [`- ${drops}`] : []), !tried ? " " : stays ? ["kept", "ok"] : [`refused: ${why}`, "bad"]] });
+  const asked = phone ? [`${tight.task},`, "in two requests"] : [`${tight.task}, in two requests`];
+  const sent = (calls, n) => `request ${n + 1}: ${calls.join(", ")}`;
+  const sat = (name, task, answer, limit = []) => ({ from: name, lines: [task, ...limit,
+    answer ? [`${answer}: passed`, "ok"] : ["no answer: failed", "bad"]] });
+  return {
+    ...Object.fromEntries([0, 1, 2].flatMap((n) => [[`p${n}`, proposer(n, false)], [`p${n}x`, proposer(n, true)]])),
+    s0: { from: "first prompt", lines: [prompt] },
+    r1: rewrite(1, rewrites[0][0]),
+    t1: { from: "practice", lines: [...asked, ...tight.before.map(sent), ["no request left for the answer", "bad"]] },
+    t2: { from: "practice", lines: [...asked, ...tight.after.map(sent), [`request 2: ${tight.answer}`, "ok"]] },
+    r2a: rewrite(2, rewrites[0][1]), r2b: rewrite(2, rewrites[1][1], false), r2k: rewrite(2, rewrites[1][1]),
+    r2c: rewrite(2, rewrites[2][1]),
+    x1: sat("a sum", exam[0][0], exam[0][1][0]), x2: sat("a product", exam[1][0], exam[1][1][0]),
+    x3a: sat("a product", `${exam[2][0]},`, null, ["in two requests"]),
+    x3b: sat("a product", `${exam[2][0]},`, exam[2][1][1], ["in two requests"]),
+  };
+};
+const recursiveScene = (layout) => {
+  const phone = layout === "phone", ring = improvementRing(layout), chars = phone ? PHONE_CHARS : WIDE_CHARS;
+  const rows = recursiveRows(phone), exams = ["x1", "x2", "x3a", "x3b"];
+  // Wide, the exam stands under the ring, its rows 312 wide, and the proposers and the agent's prompt at the right; on
+  // a phone all three stand under the ring.
+  const said = rowSet(rows, chars), sat = rowSet(Object.fromEntries(exams.map((key) => [key, rows[key]])),
+    { ...chars, from: PHONE_CHARS.from });
+  const html = { ...said.html, ...(phone ? sat.html : Object.fromEntries(Object.entries(sat.html)
+    .map(([key, row]) => [key, narrow(row)]))) };
+  const height = (key) => (exams.includes(key) ? sat : said).height(key);
+  const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
+  const pile = (left, top, keys) => pileRows(left, top + 40, keys.map((key) => [key, height(key)]));
+  const boxed = (left, top, width, { end }) => [left, top, width, end + 12 - top];
+  const under = ([, top, , tall]) => top + tall + 16;
+  const proposersTop = phone ? ring.bottom + 16 : 20;
+  const proposers = pile(x, proposersTop, ["p0x", "p1x", "p2x"]);
+  const proposersBox = boxed(px, proposersTop, pw, proposers);
+  // The agent's prompt: its first lines, then a rewrite, the task that still fails under it, and the next rewrite.
+  const promptTop = under(proposersBox), prompt = pile(x, promptTop, ["s0", "r1", "t1", "r2c"]);
+  const promptBox = boxed(px, promptTop, pw, prompt);
+  const [examX, examW, examTop] = phone ? [px, pw, under(promptBox)] : [20, 332, ring.bottom + 24];
+  const exam = pile(examX + examW / 2, examTop, ["x1", "x2", "x3a"]);
+  const examBox = boxed(examX, examTop, examW, exam);
+  // A row that takes another's place stands at its top, whatever its height.
+  const at = (key, like, places) => [places[like][0], places[like][1] + (height(key) - height(like)) / 2];
+  const inside = ([left, top, width]) => [left + width / 2, top + 33];
+  const { boxes } = ring;
+  // What stands in each part of the ring, one at a time. The name that goes up it, w0 and then w1, comes out of the
+  // Archive, so it waits there unseen.
+  const holds = { proposer: { person: "a person" }, candidate: { c0: "proposer 0", c1: "proposer 1", c2: "proposer 2" },
+    grader: { g0: "practice", g1: "exam" }, archive: { k0: "proposer 0", k1: "proposer 1", w0: "proposer 0",
+      w1: "proposer 1" } };
+  const places = {
+    ...Object.fromEntries(Object.entries(holds).flatMap(([part, names]) =>
+      Object.keys(names).map((key) => [key, inside(boxes[part])]))),
+    ...Object.fromEntries([0, 1, 2].flatMap((n) => [[`p${n}`, proposers.places[`p${n}x`]],
+      [`p${n}x`, proposers.places[`p${n}x`]]])),
+    ...prompt.places, t2: at("t2", "t1", prompt.places),
+    ...Object.fromEntries(["r2a", "r2b", "r2k"].map((key) => [key, at(key, "r2c", prompt.places)])),
+    ...exam.places, x3b: exam.places.x3a,
+  };
+  const writer = { at: inside(boxes.proposer), show: true, is: "" };
+  const writes = ["proposer", "writes", "candidate"], tries = ["candidate", "tried", "grader"];
+  const files = ["grader", "score", "archive"];
+  const taken = (third, is) => ({ x1: showing(), x2: showing(), [third]: showing(is) });
+  // Its exam joins a proposer's row once the tasks have shown it.
+  const scored = (n) => ({ [`p${n}`]: gone, [`p${n}x`]: showing("") });
+  const cleared = alike(["r1", "t1", "t2", "r2a", "r2k", "r2c", ...exams], gone);
+  return {
+    title: "Three Proposers, One Exam",
+    timeline: true,
+    detail: true,
+    frameMs: 2300,
+    // The rows that come stand as outlines where they land until they do (`comingRows`), so no panel waits empty.
+    coming: ["p0", "p1", "p2", "r1", "t1", "r2a", "r2b", "r2c", ...exams],
+    size: [phone ? 336 : 1040, Math.max(...[promptBox, examBox].map(([, top, , tall]) => top + tall))],
+    mirrors: { proposersPanel: "candidate", promptPanel: "grader", examPanel: "grader" },
+    metrics: Object.entries({ Candidate: "proposer 0", Exam: "—", Kept: "—" })
+      .map(([label, start]) => ({ id: label.toLowerCase(), label, start })),
+    parts: [
+      ...ring.parts.map((part) => ({ ...part, top: true })),
+      { id: "proposersPanel", label: "The Proposers", box: proposersBox, kind: "record" },
+      { id: "promptPanel", label: "The Agent’s Prompt", box: promptBox, kind: "record" },
+      { id: "examPanel", label: "The Exam", box: examBox, kind: "record" },
+    ],
+    focus: [],
+    gates: [],
+    lanes: ring.lanes,
+    things: { ...html, ...Object.fromEntries(Object.values(holds).flatMap((names) => Object.entries(names)
+      .map(([key, name]) => [key, `<span class="flow-holds">${name}</span>`]))) },
+    stages: markOnce([
+      {
+        name: "Proposer 0",
+        frames: [
+          { caption: "Proposer 0 works from instructions that a person wrote.", ...unseen(places),
+            person: { at: places.person, show: true, is: "" }, c0: { at: places.c0, show: true, is: "" },
+            s0: { at: places.s0, show: true, is: "" }, p0: { at: places.p0, ...showing() }, active: writes },
+          { caption: "It rewrites the agent’s prompt: a rule for products, which is kept.", g0: showing(""),
+            r1: showing(), active: tries },
+          { caption: "One practice task still fails: it allows two requests and needs three.",
+            t1: showing("is-stopped"), active: ["grader"] },
+          { caption: "Proposer 0 writes that task’s answer, 45, into the prompt: refused.", tag: "problem",
+            t1: { is: "" }, r2a: showing("is-stopped"), active: ["candidate", "grader"] },
+          { caption: "The agent takes an exam, three tasks that no proposer reads: two pass.", tag: "",
+            r2a: { is: "" }, g0: gone, g1: showing(""), ...taken("x3a", "is-stopped"), ...scored(0), k0: showing(""),
+            last: ["p0", "p0x"], active: files, metrics: { exam: "2 of 3", kept: "proposer 0" } },
+        ],
+      },
+      {
+        name: "Write the next one",
+        frames: [
+          { caption: "Then the loop asks proposer 0 to improve its own instructions.", x3a: { is: "" },
+            person: gone, w0: writer, active: ["archive", "start", "proposer", "p0x"], about: ["proposer"] },
+          { caption: "It reads that its second rewrite was refused: a held-out task got worse.",
+            active: ["proposer", "r2a"] },
+          { caption: "So it adds a line, never to write a task’s answer: this is proposer 1.", tag: "fix", c0: gone,
+            c1: showing(""), g1: gone, p1: showing(), active: writes, about: ["proposer"],
+            metrics: { candidate: "proposer 1", exam: "—" } },
+        ],
+      },
+      {
+        name: "The same start",
+        frames: [
+          { caption: "Proposer 1 starts from the agent’s first prompt too, with two rewrites.", ...cleared,
+            g0: showing(""), s0: { is: "is-new" }, active: tries },
+          { caption: "Its first rewrite is the same, and the same task still fails.", r1: showing(""),
+            t1: showing("is-stopped"), active: ["grader"] },
+          { caption: "It may not write the answer, so it writes a rule: add in your head.", t1: { is: "" },
+            r2b: showing(), active: ["candidate", "grader"] },
+          { caption: "Two requests are enough now, and this rewrite is kept.", t1: gone, t2: showing(), r2b: gone,
+            r2k: showing(), active: ["grader"] },
+          { caption: "The agent passes all three exam tasks now, so proposer 1 is kept.", g0: gone,
+            g1: showing(""), ...taken("x3b", "is-new"), ...scored(1), k0: gone, k1: showing(""),
+            last: ["p1", "p1x"], active: files,
+            metrics: { exam: ["2 of 3 → 3 of 3", "ok"], kept: ["proposer 1", "ok"] } },
+        ],
+      },
+      {
+        name: "The kept one writes",
+        frames: [
+          { caption: "Now proposer 1 writes proposer 2: this step makes the loop recursive.", tag: "fix", w0: gone,
+            w1: writer, c1: gone, c2: showing(""), g1: gone, p2: showing(), active: ["archive", "start", ...writes],
+            about: ["proposer"], metrics: { candidate: "proposer 2", exam: "—", kept: "proposer 1" } },
+          { caption: "Proposer 2 allows one rule only, so its second rewrite drops the first.", tag: "", ...cleared,
+            g0: showing(""), r1: { show: true, is: "" }, t1: showing(""), r2c: showing("is-stopped"),
+            active: tries },
+          { caption: "The agent passes only two of the exam tasks, so proposer 2 is refused.", r2c: { is: "" },
+            g0: gone, g1: showing(""), ...taken("x3a", "is-stopped"), ...scored(2),
+            last: ["p2", "p2x"], active: files, metrics: { exam: ["3 of 3 → 2 of 3", "bad"] } },
+        ],
+      },
+    ]),
+  };
+};
+const recursive = { ...recursiveScene("wide"), layouts: { phone: recursiveScene("phone") } };
+
+// Skills From Experience (agent/ext/improve/experience.py, as examples/61_skills_from_experience.py runs it): the ring
+// of the loop, and under it, between the grader and the archive, the person who reads a new skill. The grader looks in
+// the reports folder after each practice run. From a run that passed, draft_skill has the proposer write a SKILL.md,
+// the candidate; admit runs the held-out tasks without it and with it, refuses it if one got worse, and otherwise asks
+// Kim, whose yes moves it among the skills the agent can read. The panels hold the skill, as the steps its file
+// numbers, the practice runs, the held-out tasks, and under the ring what became of each skill.
+// tests/book_experience.test.mjs runs the example and compares.
+export const EXPERIENCE_RUN = {
+  // Each SKILL.md, line by line, as the scripted proposer writes it.
+  skills: {
+    "monthly-report": ["---", "name: monthly-report",
+      "description: A month's expense report, with a total per category.", "---",
+      "1. Call list_receipts with the month the task names.", "2. List each receipt.",
+      '3. Add a "Total <category>: <sum>" line per category.', "4. Save it to the path the task names with save_file.",
+      '5. Answer "Saved." only after save_file succeeds.'],
+    "meals-total": ["---", "name: meals-total", "description: Save the meals total for the July report.", "---",
+      '1. Call list_receipts with "July".', "2. Add the meals amounts.",
+      '3. Save "Total meals: <sum>" to reports/july-meals.md with save_file.', '4. Answer "Saved."'],
+  },
+  // Each practice run: its task, and whether the report it was asked for is in the folder.
+  practice: [["July report", true], ["June report", false], ["July meals", true]],
+  // Each held-out task as a skill is tried: what the grader finds wrong without the skill and with it, "" for nothing.
+  held: {
+    "monthly-report": [["August report", "no totals", ""], ["August meals", "", ""]],
+    "meals-total": [["August report", "", ""], ["August meals", "", "no report"]],
+  },
+};
+const experienceScene = (layout) => {
+  const phone = layout === "phone", chars = phone ? PHONE_CHARS : WIDE_CHARS, ring = improvementRing(layout);
+  const { grader, archive } = ring.boxes, { skills, practice, held } = EXPERIENCE_RUN;
+  // Kim stands under the ring, halfway between the grader that asks her and the archive her yes goes to.
+  const gap = phone ? 36 : 40, [, , kw, kh] = grader, askAt = grader[0] + kw / 2, sayAt = archive[0] + archive[2] / 2;
+  const kim = [(askAt + sayAt) / 2 - kw / 2, ring.bottom + gap, kw, kh];
+  // A row about a task: its name beside what the grader says of it, or over it on a phone.
+  const about = (name, ...lines) => (phone ? { lines: [name, ...lines] } : { from: name, lines });
+  const tried = (way, wrong) =>
+    (wrong ? [`fails ${way} the skill: ${wrong}`, "bad"] : [`passes ${way} the skill`, "ok"]);
+  // A skill's held-out rows: each task's run without the skill, and its run with it. The first is shown one run at a
+  // time, so it also stands with its second line still empty (`r1a`).
+  const heldRows = (name, key) => held[name].map(([task, before, after], n) =>
+    [`${key}${n + 1}`, about(task, tried("without", before), tried("with", after))]);
+  const [first, without] = held["monthly-report"][0];
+  const rows = {
+    ...Object.fromEntries(practice.map(([task, there], n) => [`p${n + 1}`, about(task,
+      there ? ["passes: report in the folder", "ok"] : ["fails: no report in the folder", "bad"])])),
+    r1a: about(first, tried("without", without), "\u00a0"),
+    ...Object.fromEntries([...heldRows("monthly-report", "r"), ...heldRows("meals-total", "q")]),
+    l1: { lines: ["monthly-report", ["kept: the agent can read it", "ok"]] },
+    l2: { lines: ["meals-total", ["refused: a held-out task got worse", "bad"]] },
+  };
+  const said = rowSet(rows, chars);
+  // A skill: its file's name (`m0`) over what it is for (`m1`) and its steps (from `m2`), each beside the number the
+  // file gives it.
+  const skill = (name, key) => [[`${key}0`, { html: fileHead(`${name}/SKILL.md`), height: 19 }],
+    ...skills[name].filter((line) => /^(description|\d)/.test(line)).map((line, n) => {
+      const [, number = "", text] = line.match(/^(\d\.)? ?(.*)$/);
+      return [`${key}${n + 1}`, fileLine(number, text, chars.code)];
+    })];
+  const monthly = skill("monthly-report", "m"), meals = skill("meals-total", "n");
+  const keysOf = (lines) => lines.map(([key]) => key);
+  const boxes = {}, places = {};
+  let next = phone ? kim[1] + kh + 16 : 20;
+  // A panel's rows, those that take one another's place in one list, its panel as tall as the longest.
+  const stand = (id, entries, under = false) => {
+    const [left, width, top] = under && !phone ? [20, 332, kim[1] + kh + 16] : [PANEL_X[layout], PANEL_W[layout], next];
+    const ends = entries.map((rowsOf) => {
+      const at = pileRows(left + width / 2, top + 40, rowsOf);
+      Object.assign(places, at.places);
+      return at.end;
+    });
+    boxes[id] = [left, top, width, Math.max(...ends) + 12 - top];
+    if (phone || !under) next = top + boxes[id][3] + 16;
+  };
+  const file = (lines) => lines.map(([key, { height }]) => [key, height, 0]);
+  const pile = (...keys) => keys.map((key) => [key, said.height(key)]);
+  // The panels stand in the order a round fills them.
+  stand("tasksPanel", [pile("p1", "p2", "p3")]);
+  stand("candidatePanel", [file(monthly), file(meals), [["none", 32]], [["nothing", 32]]]);
+  stand("heldPanel", [pile("r1a"), pile("r1", "r2"), pile("q1", "q2"), [["untried", 32]]]);
+  stand("archivePanel", [[["empty", 32]], pile("l1", "l2")], true);
+  const write = (lines) => alike(keysOf(lines), showing());
+  // The archive's rows are as wide as the panel under the ring.
+  const logged = (html) => (phone ? html : narrow(html));
+  const reads = ["archive", "start", "proposer", "writes", "candidate"], tries = ["candidate", "tried", "grader"];
+  return {
+    title: "Two New Skills: One Kept, One Refused",
+    timeline: true,
+    detail: true,
+    frameMs: 2300,
+    // The practice runs' rows and the archive's stand as outlines where they land until they do (`comingRows`).
+    coming: ["p1", "p2", "p3", "l1", "l2"],
+    size: [phone ? 336 : 1040, Math.max(...Object.values(boxes).map(([, y, , h]) => y + h))],
+    mirrors: { candidatePanel: "candidate", tasksPanel: "grader", heldPanel: "grader", archivePanel: "archive" },
     metrics: [
       { id: "candidate", label: "Candidate", start: "—" },
-      { id: "search", label: "Search split", start: "—" },
-      { id: "held", label: "Held-out split", start: "—" },
-      { id: "kept", label: "Kept prompt", start: "—" },
+      { id: "kept", label: "Kept", start: "—" },
     ],
     parts: [
-      { id: "optimizer", label: "Optimize", box: optimizer, kind: "node", family: "runs" },
-      { id: "model", label: "Model Client", box: model, kind: "node", as: "client" },
-      { id: "evaluation", label: "Evaluation", box: evaluation, kind: "node", family: "runs" },
-      { id: "lineage", label: "Lineage", box: lineage, kind: "node", family: "data" },
-      { id: "promptPanel", label: "System prompt", box: promptBox, kind: "record", as: "context" },
-      { id: "searchPanel", label: "Search split", box: searchBox, kind: "record" },
-      { id: "heldPanel", label: "Held-out split", box: heldBox, kind: "record" },
-      ...[{ id: "reflectPanel", label: "Reflection request", box: reflectBox, kind: "record" },
-        { id: "lineagePanel", label: "lineage.jsonl", box: lineageBox, kind: "record" }]
-        .sort((one, other) => one.box[1] - other.box[1]),
+      ...ring.parts,
+      { id: "kim", label: "Kim", box: kim, kind: "node", outside: true },
+      { id: "tasksPanel", label: "Practice Tasks, Read by the Proposer", box: boxes.tasksPanel, kind: "record",
+        family: "yours" },
+      { id: "candidatePanel", label: "Candidate: a New Skill", box: boxes.candidatePanel, kind: "record",
+        family: "runs" },
+      { id: "heldPanel", label: "Held-Out Tasks, Hidden From the Proposer", box: boxes.heldPanel, kind: "record",
+        family: "yours" },
+      { id: "archivePanel", label: "Archive", box: boxes.archivePanel, kind: "record", family: "data" },
     ],
     focus: [],
     gates: [],
     lanes: [
-      ...pairDown(optimizer, evaluation, ["prompt", "prompt"], ["trials", "trials"]),
-      ...pairAcross(optimizer, model, ["request", "request"], ["reply", "reply"]),
-      // Each candidate is appended to the lineage: down from optimize, right of the trials' name, and into its top.
-      { id: "append", d: `M${ox + 126} ${oy + oh}V${middle}H${lx + 66}V${ly}`, label: "append",
-        labelAt: [(ox + 126 + lx + 66) / 2 + 4, middle - 6] },
+      ...ring.lanes,
+      // The grader asks Kim once no held-out task got worse, and what she approves goes up into the archive.
+      { id: "asks", d: `M${askAt} ${ring.bottom}V${kim[1] + kh / 2}H${kim[0] + kw}`, label: "asks",
+        labelAt: [askAt + 22, ring.bottom + gap / 2 + 4], of: "kim" },
+      { id: "approves", d: `M${kim[0]} ${kim[1] + kh / 2}H${sayAt}V${ring.bottom}`, label: "approves",
+        labelAt: [sayAt - 34, ring.bottom + gap / 2 + 4], of: "kim" },
     ],
-    things,
-    stages: [
+    things: { ...said.html, ...Object.fromEntries([...monthly, ...meals].map(([key, { html }]) => [key, html])),
+      l1: logged(said.html.l1), l2: logged(said.html.l2), empty: logged(EMPTY("No skill kept yet")),
+      none: EMPTY("No new skill yet"), nothing: EMPTY("No skill from a failed run"),
+      untried: EMPTY("Nothing tried yet") },
+    stages: markOnce([
       {
-        name: "Run",
+        // The held-out tasks wait for the step that runs them, and Kim for the one that asks her.
+        name: "Write",
+        hide: ["heldPanel", "kim"],
         frames: [
-          { caption: "Candidate 0 is the starting prompt: it names no tool for products.",
-            ...unseen(places), unsent: { at: places.unsent, show: true, is: "" },
-            unwritten: { at: places.unwritten, show: true, is: "" }, p1: { at: places.p1, ...showing() },
-            active: ["optimizer"], about: ["p1"], metrics: { candidate: "0" } },
-          // The search split in two steps: the two tasks with five model requests, then the one with two.
-          { caption: "Search: add-nested passes, but multiply adds instead: 14, not 45.",
-            p1: { is: "" }, ...runOf("search", 0, null), sT0: { show: false, is: "" }, active: scoring },
-          { caption: "`multiply-tight` uses up `max_turns`, 2 model requests: search scores 0.33.",
-            ...settled(["sA0", "sM0"]), sT0: showing("is-stopped"), active: ["evaluation"], about: ["sT0"],
-            metrics: { search: OPTIMIZE_RUN.scores[0][0] } },
-          { caption: "On the held-out split `multiply-pairs` also adds: 10, not 21.",
-            ...settled(["sA0", "sM0", "sT0"]), ...runOf("held", 0, null), active: scoring,
-            metrics: { held: OPTIMIZE_RUN.scores[0][1] } },
-          { caption: "Candidate 0 is the lineage’s first line, kept as the start.",
-            ...settled(["hA0", "hM0"]), unwritten: gone, l0: showing(), active: ["optimizer", "append", "lineage"],
-            metrics: { kept: "candidate 0" } },
+          { caption: "The agent saves July’s report, and the grader finds it in the folder.", ...unseen(places),
+            none: { at: places.none, show: true, is: "" }, empty: { at: places.empty, show: true, is: "" },
+            p1: { at: places.p1, ...showing() }, active: ["grader"] },
+          { caption: "The proposer reads that run and writes a skill, `monthly-report`.", none: gone, ...write(monthly),
+            active: [...reads, "p1"], metrics: { candidate: "monthly-report" } },
         ],
       },
       {
-        name: "Reflect",
+        name: "Try",
+        hide: ["kim"],
         frames: [
-          { caption: "The reflection, one model request, sends the prompt and failed trials.",
-            l0: { is: "" }, unsent: gone, ...alike(["q1", "qM", "qT1"], showing()),
-            active: ["optimizer", "request", "model"] },
-          { caption: "`multiply-pairs` failed too, but a held-out trial is never sent.",
-            ...settled(["q1", "qM", "qT1"]), hM0: { is: "is-stopped" }, active: ["evaluation"], about: ["hM0"] },
-          { caption: "The model’s reply is the whole prompt, one line longer: candidate 1.",
-            hM0: { is: "" }, p2: showing(), active: ["model", "reply", "optimizer"], metrics: { candidate: "1" } },
+          { caption: "August’s held-out report fails without the skill: it has no totals.", r1a: showing("is-stopped"),
+            active: ["grader"] },
+          { caption: "With the skill it passes: step 3 says to add a total per category.", r1a: gone, r1: showing(),
+            m4: { is: "is-new" }, active: tries },
+          { caption: "August’s meals total passes both ways, without the skill and with it.", r2: showing(),
+            active: tries },
         ],
       },
       {
         name: "Keep",
         frames: [
-          { caption: "Now multiply multiplies and answers 45; `multiply-tight` runs out again.",
-            ...runOf("search", 1, 0, ["multiply-tight"]), active: scoring,
-            metrics: { search: [`${OPTIMIZE_RUN.scores[0][0]} → ${OPTIMIZE_RUN.scores[1][0]}`, "ok"] } },
-          { caption: "On the held-out split `multiply-pairs` now answers 21, so both pass.",
-            ...settled(["sM1", "sT0"]), ...runOf("held", 1, 0), active: scoring,
-            metrics: { held: [`${OPTIMIZE_RUN.scores[0][1]} → ${OPTIMIZE_RUN.scores[1][1]}`, "ok"] } },
-          { caption: "Search rose and held-out did not fall: candidate 1 is kept and appended.",
-            ...settled(["hM1", "p2"]), l1: showing(), active: ["optimizer", "append", "lineage"],
-            metrics: { kept: "candidate 1" } },
+          { caption: "No held-out task got worse, so a person is asked: Kim reads the skill.",
+            active: ["grader", "asks", "kim"], about: ["kim"] },
+          { caption: "Kim approves it, so it is kept, and the agent can read it from now on.", empty: gone,
+            l1: showing(), active: ["kim", "approves", "archive"], metrics: { kept: ["monthly-report", "ok"] } },
         ],
       },
       {
-        name: "Overfit",
-        tag: "problem",
+        name: "Failed run",
         frames: [
-          { caption: "The next reflection sends only `multiply-tight`, whose check expects 45.",
-            l1: { is: "" }, ...alike(["q1", "qM", "qT1"], gone), ...alike(["q2", "qT2"], showing()),
-            active: ["optimizer", "request", "model"],
-            metrics: { search: OPTIMIZE_RUN.scores[1][0], held: OPTIMIZE_RUN.scores[1][1] } },
-          { caption: "The model copies that 45 into a new line: candidate 2.",
-            ...settled(["q2", "qT2"]), p3: showing(), active: ["model", "reply", "optimizer"], metrics: { candidate: "2" } },
-          { caption: "Every product now gets 45 at once, so all three search tasks pass.",
-            ...runOf("search", 2, 1), active: scoring,
-            metrics: { search: [`${OPTIMIZE_RUN.scores[1][0]} → ${OPTIMIZE_RUN.scores[2][0]}`, "ok"] } },
-        ],
-      },
-      {
-        name: "Reject",
-        tag: "fix",
-        frames: [
-          { caption: "On the held-out split `multiply-pairs` gets 45 too, where 21 is right.",
-            ...settled(["sT2"]), ...runOf("held", 2, 1), active: scoring,
-            metrics: { held: [`${OPTIMIZE_RUN.scores[1][1]} → ${OPTIMIZE_RUN.scores[2][1]}`, "bad"] } },
-          { caption: "Held-out fell, so the rule rejects candidate 2 and its new line.",
-            hM2: { is: "" }, p3: { is: "is-stopped" }, active: ["optimizer"], about: ["p3"] },
-          { caption: "The lineage keeps it all the same, as rejected.",
-            p3: { is: "" }, l2: showing("is-stopped"), active: ["optimizer", "append", "lineage"] },
-          // The prompt's two lines are lit as the agent's prompt, and with the tiles of the candidate and the prompt
-          // kept, over the stage, they are what the page shows on a phone, as the splits' rows go back to candidate
-          // 1's (`followRows`).
-          { caption: "`optimize` returns candidate 1; the example makes it the agent’s prompt.",
-            l2: { is: "" }, p3: gone, sT2: gone, sT0: { show: true, is: "" }, hM2: gone, hM1: { show: true, is: "" },
-            active: ["optimizer", "p1", "p2"], about: ["candidate", "kept"],
-            metrics: { candidate: "1", search: OPTIMIZE_RUN.scores[1][0], held: OPTIMIZE_RUN.scores[1][1],
-              kept: ["candidate 1", "ok"] } },
-        ],
-      },
-    ],
-  };
-};
-const optimize = { ...optimizeScene("wide"), layouts: { phone: optimizeScene("phone") } };
-
-// Skills from experience (agent/ext/improve/experience.py, as examples/61_skills_from_experience.py runs it). The
-// folder grades each training trial, and draft_skill writes a SKILL.md into staging/ only from a trial it confirms;
-// admit replays the held-out tasks without the draft and with it, refuses a draft that makes one worse before anyone
-// is asked, and otherwise asks the reviewer to approve the admit_skill call, which moves the draft into skills/, the
-// folder a Catalog reads. The overview is the grader beside the drafter, the model draft_skill asks, staging/ under the
-// drafter, the reviewer beside Admission under it, and skills/ under Admission; the panels are the drafts, line by line as the scripted drafter writes them, each under the trial it comes from,
-// and Admission's replays, as the example prints them.
-export const DRAFTS = {
-  "monthly-report": ["---", "name: monthly-report", "description: A month's expense report, with a total per category.",
-    "---", "1. Call list_receipts with the month the task names.", "2. List each receipt.",
-    '3. Add a "Total <category>: <sum>" line per category.', "4. Save it to the path the task names with save_file.",
-    '5. Answer "Saved." only after save_file succeeds.'],
-  "meals-total": ["---", "name: meals-total", "description: Save the meals total for the July report.", "---",
-    '1. Call list_receipts with "July".', "2. Add the meals amounts.",
-    '3. Save "Total meals: <sum>" to reports/july-meals.md with save_file.', '4. Answer "Saved."'],
-};
-export const DRAFT_PRINTS = {
-  g1: ["july-report", "passed: answer 'Saved.'; the report is in the folder"],
-  g2: ["june-report", "failed: answer 'Saved.'; no reports/june.md", "not drafted"],
-  g3: ["july-meals", "passed: answer 'Saved.'; the report is in the folder"],
-  h1: "admit monthly-report?",
-  r1: "august-report: failed without it, passed with it",
-  r2: "august-meals: passed without it, passed with it",
-  r3: "approval asked: admit_skill monthly-report: approved",
-  // The same line while the reviewer has yet to answer: the example prints it once the answer is in.
-  r3a: "approval asked: admit_skill monthly-report",
-  r4: "admitted: no held-out task did worse, and it was approved",
-  h2: "admit meals-total?",
-  q1: "august-report: passed without it, passed with it",
-  q2: "august-meals: passed without it, failed with it",
-  q3: "refused: held-out tasks did worse with it: august-meals",
-};
-const experienceScene = (layout) => {
-  const phone = layout === "phone", chars = phone ? PHONE_CHARS : WIDE_CHARS;
-  const grid = phone ? OVERVIEW.phone : { ...OVERVIEW.wide, pitch: 80 };
-  const [grader, drafter, staging, reviewer, admission, skills] = [[0, 0], [1, 0], [1, 1], [0, 2], [1, 2], [1, 3]]
-    .map(([column, row]) => placeOf(grid, column, row));
-  const px = PANEL_X[layout], pw = PANEL_W[layout], x = px + pw / 2;
-  // A trial's line names the trial; on a phone "not drafted" stands on a line of its own, on a wide row at its end.
-  const graded = Object.fromEntries(["g1", "g2", "g3"].map((key) => {
-    const [task, line, note] = DRAFT_PRINTS[key];
-    return [key, { from: task, lines: note && phone ? [line, note] : [line], tag: note && !phone ? note : "" }];
-  }));
-  const printed = Object.fromEntries(["h1", "r1", "r2", "r3a", "r3", "r4", "h2", "q1", "q2", "q3"]
-    .map((key) => [key, { lines: [DRAFT_PRINTS[key]] }]));
-  const admitChars = phone ? chars : { ...chars, plain: 37 };
-  const said = rowSet({ ...graded, ...printed }, admitChars);
-  if (!phone) for (const key of Object.keys(printed)) said.html[key] = narrow(said.html[key]);
-  const lines = (name, prefix) => DRAFTS[name].map((text, n) => [`${prefix}${n + 1}`, fileLine(n + 1, text, chars.code)]);
-  const monthly = lines("monthly-report", "m"), meals = lines("meals-total", "n");
-  const code = Object.fromEntries([...monthly, ...meals]);
-  // The drafts' panel: each trial's line, and under a trial that drafts its SKILL.md, its name over its lines.
-  const draftsTop = phone ? skills[1] + 60 : 20;
-  const step = (entries) => entries.map(([key, { height }], n) => [key, height, n === entries.length - 1 ? 8 : 0]);
-  // On a phone a draft's name stands over what became of it, two lines of 19.
-  const head = phone ? 38 : 19;
-  const drafts = pileRows(x, draftsTop + 40, [["g1", said.height("g1")], ["mh", head, 0], ...step(monthly),
-    ["g2", said.height("g2")], ["g3", said.height("g3")], ["nh", head, 0], ...step(meals)]);
-  const draftsBox = [px, draftsTop, pw, drafts.end + 12 - draftsTop];
-  // Admission's panel: under the overview on a wide screen, 332 wide; on a phone under the drafts'.
-  const admitTop = phone ? draftsBox[1] + draftsBox[3] + 16 : skills[1] + 60;
-  const admitX = phone ? x : 20 + 332 / 2;
-  const first = pileRows(admitX, admitTop + 40, ["h1", "r1", "r2", "r3", "r4"].map((key) => [key, said.height(key)]));
-  const second = pileRows(admitX, admitTop + 40, ["h2", "q1", "q2", "q3"].map((key) => [key, said.height(key)]));
-  const admitBox = [phone ? px : 20, admitTop, phone ? pw : 332, Math.max(first.end, second.end) + 12 - admitTop];
-  const places = { ...drafts.places, mh2: drafts.places.mh, nh2: drafts.places.nh, ...first.places, ...second.places,
-    r3a: first.places.r3 };
-  const things = {
-    ...said.html, ...Object.fromEntries(Object.entries(code).map(([key, { html }]) => [key, html])),
-    mh: fileHead("staging/monthly-report/SKILL.md", "drafted", phone),
-    mh2: fileHead("skills/monthly-report/SKILL.md", "admitted", phone),
-    nh: fileHead("staging/meals-total/SKILL.md", "drafted", phone),
-    nh2: fileHead("staging/meals-total/SKILL.md", "refused", phone).replace('class="flow-tag"', 'class="flow-tag is-bad"'),
-  };
-  const draft = (keys) => alike(keys, showing());
-  const monthlyKeys = ["mh", ...monthly.map(([key]) => key)], mealsKeys = ["nh", ...meals.map(([key]) => key)];
-  const [sx, sy, sw, sh] = staging, [ax, ay, aw, ah] = admission;
-  return {
-    title: "Two Drafted Skills: One Admitted, One Refused",
-    timeline: true,
-    // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
-    coming: true,
-    detail: true,
-    frameMs: 2300,
-    size: [phone ? 336 : 1040, Math.max(draftsBox[1] + draftsBox[3], admitBox[1] + admitBox[3])],
-    mirrors: { draftsPanel: "staging", admitPanel: "admission" },
-    metrics: [
-      { id: "staging", label: "staging/", start: "empty" },
-      { id: "catalog", label: "Catalog reads", start: "—" },
-    ],
-    parts: [
-      { id: "grader", label: "Grader", box: grader, kind: "node", family: "yours" },
-      { id: "drafter", label: "Drafter", box: drafter, kind: "node", family: "runs" },
-      { id: "staging", label: "staging/", box: staging, kind: "node", family: "data" },
-      { id: "reviewer", label: "Reviewer", box: reviewer, kind: "node", outside: true },
-      { id: "admission", label: "Admission", box: admission, kind: "node", family: "runs" },
-      { id: "skills", label: "skills/", box: skills, kind: "node", family: "data" },
-      { id: "draftsPanel", label: "Trials and Their Drafts", box: draftsBox, kind: "record" },
-      { id: "admitPanel", label: "Admission", box: admitBox, kind: "record" },
-    ],
-    focus: [],
-    gates: [],
-    lanes: [
-      // The grader hands the drafter a trial it confirmed, and the drafter's SKILL.md goes down into staging/.
-      { id: "trial", y: grader[1] + 22, from: grader[0] + grader[2], to: drafter[0], label: "trial",
-        labelAt: [(grader[0] + grader[2] + drafter[0]) / 2, grader[1] + 14] },
-      { id: "draft", x: sx + sw / 2, from: drafter[1] + drafter[3], to: sy, label: "draft",
-        labelAt: [sx + sw / 2 + 26, (drafter[1] + drafter[3] + sy) / 2 + 4] },
-      { id: "replay", x: sx + sw / 2, from: sy + sh, to: ay, label: "replay",
-        labelAt: [sx + sw / 2 + 30, (sy + sh + ay) / 2 + 4] },
-      ...pairAcross(reviewer, admission, ["approve", "approve"], ["ask", "ask"]),
-      { id: "move", x: ax + aw / 2, from: ay + ah, to: skills[1], label: "move",
-        labelAt: [ax + aw / 2 + 26, (ay + ah + skills[1]) / 2 + 4] },
-    ],
-    things,
-    stages: [
-      {
-        name: "Draft",
-        frames: [
-          { caption: "The folder grades july-report: the report is there, so it passed.",
-            ...unseen(places), g1: { at: places.g1, ...showing() }, active: ["grader"] },
-          { caption: "The drafter, a model, reads that trial and writes `monthly-report`.", g1: { is: "" },
-            ...draft(monthlyKeys), active: ["grader", "trial", "drafter", "draft", "staging"],
-            metrics: { staging: "monthly-report" } },
-          { caption: "`june-report` answered “Saved.” too, but its folder has no `june.md`.",
-            ...alike(monthlyKeys, { is: "" }), g2: showing("is-stopped"), active: ["grader"] },
-          { caption: "`july-meals` passed, so the drafter writes `meals-total` too.", g2: { is: "" }, g3: showing(),
-            ...draft(mealsKeys), active: ["grader", "trial", "drafter", "draft", "staging"],
-            metrics: { staging: "meals-total, monthly-report" } },
-        ],
-      },
-      {
-        name: "Replay",
-        frames: [
-          { caption: "`august-report` fails without `monthly-report`, and passes with it.",
-            ...alike(["g3", ...mealsKeys], { is: "" }), h1: { show: true, is: "" }, r1: showing(),
-            active: ["staging", "replay", "admission"] },
-          { caption: "Its step 3 adds the “Total” lines the folder’s check looks for.", r1: { is: "" },
-            m7: { is: "is-new" }, active: [] },
-          { caption: "`august-meals` passes both ways: no held-out task does worse.", m7: { is: "" },
-            r2: showing(), active: ["admission"] },
-        ],
-      },
-      {
-        name: "Approve",
-        frames: [
-          { caption: "Only then is the reviewer asked to approve the `admit_skill` call.", r2: { is: "" },
-            r3a: showing(), active: ["admission", "ask", "reviewer"] },
-          { caption: "The reviewer approves it, and Admission admits `monthly-report`.", r3a: gone, r3: showing(),
-            r4: showing(), active: ["reviewer", "approve", "admission"] },
-          { caption: "The draft moves from `staging/` into `skills/`, which the Catalog reads.",
-            ...alike(["r3", "r4"], { is: "" }), mh: gone, mh2: showing(), active: ["admission", "move", "skills"],
-            metrics: { staging: "meals-total", catalog: ["monthly-report", "ok"] } },
+          { caption: "For June the agent says “Saved.”, but the folder holds no report.",
+            ...alike([...keysOf(monthly), "r1", "r2"], gone), ...alike(["none", "untried"], showing("")),
+            p2: showing("is-stopped"), active: ["grader"], metrics: { candidate: "—" } },
+          { caption: "That run failed, so the proposer writes no skill from it.", p2: { is: "" }, none: gone,
+            nothing: showing(""), active: ["proposer", "candidate", "nothing"] },
         ],
       },
       {
         name: "Refuse",
         frames: [
-          { caption: "Next, `meals-total`: `august-report` passes without it and with it.",
-            ...alike(["h1", "r1", "r2", "r3", "r4"], gone), mh2: { is: "" }, h2: { show: true, is: "" },
-            q1: showing(), active: ["staging", "replay", "admission"] },
-          { caption: "But `august-meals`, which passed without it, fails with it.", tag: "problem", q1: { is: "" },
-            q2: showing("is-stopped"), active: ["admission"] },
-          { caption: "Its steps say July, so August’s task saves July’s meals to July’s file.", tag: "problem",
-            q2: { is: "" },
-            n5: { is: "is-stopped" }, n7: { is: "is-stopped" }, active: [] },
-          { caption: "So Admission refuses it before anyone is asked; it stays in `staging/`.", tag: "fix",
-            ...alike(["n5", "n7"], { is: "" }), q3: showing("is-stopped"), nh: gone, nh2: { show: true, is: "" },
-            active: ["admission"] },
+          { caption: "July’s meals run passed, and the proposer writes `meals-total` from it.", nothing: gone,
+            p3: showing(), ...write(meals), active: [...reads, "p3"], metrics: { candidate: "meals-total" } },
+          { caption: "August’s report passes either way now: the agent has `monthly-report`.", untried: gone,
+            q1: showing(), active: ["archive", "l1", ...tries] },
+          { caption: "August’s meals total passed without the new skill, and fails with it.", tag: "problem",
+            q2: showing("is-stopped"), active: tries },
+          { caption: "Its steps say July, so the run saves July’s meals to July’s file.", tag: "problem",
+            q2: { is: "" }, n2: { is: "is-stopped" }, n4: { is: "is-stopped" }, active: ["candidate"] },
+          { caption: "A held-out task got worse, so the skill is refused before Kim sees it.", tag: "fix",
+            n2: { is: "" }, n4: { is: "" }, l2: showing("is-stopped"), active: ["grader", "score", "archive"] },
         ],
       },
-    ],
+    ]),
   };
 };
 const experience = { ...experienceScene("wide"), layouts: { phone: experienceScene("phone") } };
@@ -5069,9 +5075,10 @@ const experience = { ...experienceScene("wide"), layouts: { phone: experienceSce
 // to an Overlay outside the workspace: a read falls back to the workspace where the layer has no copy, an edit writes
 // a copy in the layer, diff() shows Kim each change, and discard() drops the copies while commit() writes them to the
 // workspace; either empties the layer. The overview is the Model Client over the Loop over Tools, and beside them
-// Kim, outside the runtime, over the upper layer over the workspace; the panels are what each run is asked and what
-// the model answers, the diff Kim reads, the layer's copy and the workspace's file, line by line. The first copy shows
-// Lena's row where it was, struck through, so the edit reads as a deletion.
+// Kim, outside the runtime, over the layer over the workspace; the panels are what each run is asked and what the model
+// answers, the diff Kim reads, the layer's copy and the workspace's file, line by line. The first copy shows Lena's row
+// where it was, struck through, so the edit reads as a deletion. overlay.py calls the layer its upper layer; the page,
+// which has one, calls it the layer.
 export const LAYERS_RUN = {
   file: "july_report.csv",
   report: ["member,category,amount", "Lena,travel,310", "Bo,meals,275", "Omar,software,420", "total,,695"],
@@ -5149,11 +5156,11 @@ const layersScene = (layout) => {
       { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
       { id: "kim", label: "Kim", box: kim, kind: "node", outside: true },
       { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },
-      { id: "upper", label: "Upper Layer", box: upper, kind: "node", family: "data" },
+      { id: "upper", label: "Layer", box: upper, kind: "node", family: "data" },
       { id: "workspace", label: "Workspace", box: workspace, kind: "node", outside: true },
       { id: "saidPanel", label: "The Task and the Answer", box: saidBox, kind: "record" },
       { id: "diffPanel", label: "The Diff Kim Reads", box: diffBox, kind: "record" },
-      { id: "upperPanel", label: "Upper Layer", box: upperBox, kind: "record" },
+      { id: "upperPanel", label: "Layer", box: upperBox, kind: "record" },
       { id: "workPanel", label: "Workspace", box: workBox, kind: "record" },
     ],
     focus: [],
@@ -5185,7 +5192,7 @@ const layersScene = (layout) => {
           { caption: "The layer has no copy, so the read falls back to the workspace.",
             active: [...reading, ...read.slice(1)] },
           // The copy's lines are the file's but one: Lena's row, deleted, is the edit, and it alone is marked.
-          { caption: "`edit_file` deletes Lena’s row, in a copy in the upper layer.", none: gone,
+          { caption: "`edit_file` deletes Lena’s row, in a copy in the layer.", none: gone,
             ...alike(copy1, { show: true, is: "" }), ug: showing(),
             active: ["loop", "call", "tools", "write", "upper"] },
           { caption: "The model answers that the rows now add up to the total, 695.", ug: { is: "" },
@@ -5237,13 +5244,14 @@ const layers = { ...layersScene("wide"), layouts: { phone: layersScene("phone") 
 
 
 // Plan mode (examples/72_plan_mode.py), drawn as Skills draws its parts: a small overview, the App and Ada over the
-// Loop, the Capabilities hook beside it, and Tools over the Workspace, with two panels that magnify the hook and the
-// Workspace (`mirrors`). The hook's panel is its one rule as the example writes it: the run's mode, which the app puts
-// in the run's context, and for each mode what each tool may do; each call the model makes stands in the row of the
-// rule that decides it, as the example prints it. The Workspace's panel is its files, line by line: report_export.py,
-// and plan.md once the model writes it. In plan mode the model reads the module, its edit is refused, and it writes
-// plan.md; Ada approves it, and the app starts the next run in build mode, on the same Session, where the model reads
-// its plan and the same edit goes through. tests/book_multi_agent_examples.test.mjs runs the example and compares.
+// Loop, Permissions (the Capabilities hook) beside it, and Tools over the Workspace, with two panels that magnify
+// Permissions and the Workspace (`mirrors`). The first panel is the one rule as the example writes it: the run's mode,
+// which the app puts in the run's context, and for each mode what each tool may do; each call the model makes stands
+// in the row of the rule that decides it, as the example prints it. The Workspace's panel is its files, line by line:
+// report_export.py, and plan.md once the model writes it. In plan mode the model reads the module, its edit is
+// refused, and it writes plan.md; Ada approves it, and the app starts the next run in build mode, on the same Session,
+// where the model reads its plan and the same edit goes through. tests/book_multi_agent_examples.test.mjs runs the
+// example and compares.
 export const PLAN_MODE = {
   // The rule: for each mode, each tool's check (plan_mode); build's entry is every tool's, as the code builds it.
   rules: [["plan", "read_file", "anything"], ["plan", "search_files", "anything"],
@@ -5282,8 +5290,8 @@ const planFileLine = (n, text, chars, rows = 0, python = false) => {
   return { html: `<div class="flow-code" style="height:${height}px"><span class="flow-ln">${n}</span><span>${
     (python ? highlightPython : escape)(pieces.join("\n"))}</span></div>`, height };
 };
-// The overview, the same in both layouts but for its width: the App and Ada, the Loop and Capabilities, and Tools and
-// the Workspace, two by two. A call goes from the Loop to Capabilities; one it allows goes on to Tools, one it
+// The overview, the same in both layouts but for its width: the App and Ada, the Loop and Permissions, and Tools and
+// the Workspace, two by two. A call goes from the Loop to Permissions; one it allows goes on to Tools, one it
 // refuses comes back as the result; Tools reads and writes the Workspace and returns its result to the Loop. The rows
 // stand `pitch` apart, closer on a phone, so that Ada and the plan she approves stand in one screen.
 const planBoxes = (x, w, gap, pitch) => {
@@ -5310,7 +5318,8 @@ const planLanes = ({ app: [ax, ay, aw, ah], ada: [dx], loop: [lx, ly, lw], capab
   ];
 };
 const PLAN_WIDE = { phone: false, box: planBoxes(20, 140, 60, 120), chars: 72, x: 400, width: 620 };
-const PLAN_PHONE = { phone: true, box: planBoxes(12, 120, 72, 92), chars: 34, x: 4, width: 328 };
+// A phone's boxes stand as close as the wide ones, so that Permissions keeps its padding beside its mark.
+const PLAN_PHONE = { phone: true, box: planBoxes(12, 126, 60, 92), chars: 34, x: 4, width: 328 };
 const planModeScene = (g) => {
   const { box, phone, chars } = g;
   const middle = g.x + g.width / 2;
@@ -5381,16 +5390,16 @@ const planModeScene = (g) => {
       { id: "app", label: "App", box: box.app, kind: "node", family: "yours" },
       { id: "ada", label: "Ada", box: box.ada, kind: "node", family: "yours" },
       { id: "loop", label: "Loop", box: box.loop, kind: "node", as: "loop" },
-      { id: "capabilities", label: "Capabilities", box: box.capabilities, kind: "node", as: "hooks" },
+      { id: "capabilities", label: "Permissions", box: box.capabilities, kind: "node", as: "hooks" },
       { id: "tools", label: "Tools", box: box.tools, kind: "node", as: "tools" },
       { id: "workspace", label: "Workspace", box: box.workspace, kind: "node", outside: true },
-      { id: "rulePanel", label: "The Rule in Capabilities", box: rule, kind: "record" },
+      { id: "rulePanel", label: "The Rule in Permissions", box: rule, kind: "record" },
       { id: "filesPanel", label: "Files in the Workspace", box: files, kind: "record" },
     ],
     focus: [],
     gates: [],
     lanes: [...planLanes(box), ...phone ? [] : [
-      // The dashed guides from Capabilities and the Workspace to the panels that magnify them.
+      // The dashed guides from Permissions and the Workspace to the panels that magnify them.
       { d: `M${cx + cw} ${cy}L${rule[0]} ${rule[1]}M${cx + cw} ${cy + ch}L${rule[0]} ${rule[1] + rule[3]}`, plain: true },
       { d: `M${wx + ww} ${wy}L${files[0]} ${files[1]}M${wx + ww} ${wy + wh}L${files[0]} ${files[1] + files[3]}`,
         plain: true }]],
@@ -5409,7 +5418,7 @@ const planModeScene = (g) => {
       {
         name: "Read",
         frames: [
-          { caption: "The app starts the run with context[\"mode\"] set to plan.",
+          { caption: "The app starts the run in plan mode: `context[\"mode\"]` is plan.",
             ...unseen({ ...calls, modeBuild: rules.modeCellAt, ex2new: at.ex2new, planName: at.planName, pl1: at.pl1,
               pl2: at.pl2 }),
             mode: { at: modeAt, show: true, is: "" }, modePlan: { at: rules.modeCellAt, show: true, is: "is-new" },
@@ -5417,7 +5426,7 @@ const planModeScene = (g) => {
             ...Object.fromEntries(["exName", ...PLAN_MODE.module.map((_, n) => `ex${n + 1}`)].map((key) =>
               [key, { at: at[key], show: true, is: "" }])),
             active: ["app", "run", "loop", "rulePanel"], about: opening },
-          { caption: "The model asks to read `report_export.py`, and plan allows any read.",
+          { caption: "The model asks to read `report_export.py`, and plan mode allows any read.",
             active: ["loop", "call", "capabilities", "r0"], ...marked(["readCell"]) },
           { caption: "Tools reads it: `total()` and `reminders()` both skip the first expense.",
             active: ["allowed", "tools", "read", "workspace", "result", "loop", "ex2", "ex7"] },
@@ -5426,7 +5435,7 @@ const planModeScene = (g) => {
       {
         name: "Refuse",
         frames: [
-          { caption: "It asks to edit `report_export.py`; `edit_file` may change `plan.md` alone.",
+          { caption: "The model asks to edit it, but `edit_file` may change only `plan.md`.",
             active: ["loop", "call", "capabilities", "r3"], ...marked(["editCell"]) },
           // The rule that refused it, and its cell, stay lit as the refusal comes back, beside the line it left as
           // it was: on a phone the files' panel, under the overview, comes into view with them.
@@ -5438,7 +5447,7 @@ const planModeScene = (g) => {
       {
         name: "Write the plan",
         frames: [
-          { caption: "It writes `plan.md` instead, the one file `write_file` may change.",
+          { caption: "The model writes `plan.md` instead, the one file `write_file` may change.",
             active: ["loop", "call", "capabilities", "r2"], ...marked(["writeCell"]) },
           { caption: "The plan lands in `plan.md`: fix `total()`, and leave `reminders()` alone.",
             active: ["allowed", "tools", "write", "workspace"], ...marked(["planName", "pl1", "pl2"]) },
@@ -5448,7 +5457,7 @@ const planModeScene = (g) => {
         name: "Approve",
         frames: [
           // The plan she approves is lit with her: on a phone the page takes in both, Ada over the files' panel.
-          { caption: "The run ends, and Ada approves the plan the model wrote.",
+          { caption: "The run ends; Ada reads the plan and approves it.",
             active: ["loop", "answer", "app", "approve", "ada", "planName", "pl1", "pl2"], ...planKept },
           { caption: "The app starts the next run in build mode, on the same Session.",
             active: ["app", "run", "loop"], modePlan: { show: false }, ...marked(["modeBuild"]), ...planKept },
@@ -5457,11 +5466,11 @@ const planModeScene = (g) => {
       {
         name: "Build",
         frames: [
-          { caption: "Build allows every tool: the model asks to read `plan.md` first.",
+          { caption: "Build mode allows every tool: the model asks to read `plan.md` first.",
             active: ["loop", "call", "capabilities", "r4"], ...marked(["rereadCell"]), ...planKept },
           { caption: "Tools reads `plan.md`, and its two lines come back to the model.",
             active: ["allowed", "tools", "read", "workspace", "result", "loop", "pl1", "pl2"] },
-          { caption: "It asks for the same edit, and this time the rule allows it.",
+          { caption: "The model asks for the same edit, and this time the rule allows it.",
             active: ["loop", "call", "capabilities", "r4"], rereadCell: { show: false }, ...marked(["rebuildCell"]) },
           { caption: "Line 2 now sums every expense; `reminders()` is unchanged.",
             active: ["allowed", "tools", "write", "workspace", "ex7"], ex2: { show: false },
@@ -5473,18 +5482,18 @@ const planModeScene = (g) => {
 };
 const planMode = { ...planModeScene(PLAN_WIDE), layouts: { phone: planModeScene(PLAN_PHONE) } };
 
-// Plans & Verification's plan of checked steps (agent/ext/long_running/planning.py), as examples/18_planning.py runs
-// it, drawn as Skills draws its parts: a small overview, the Loop between the Model Client and Tools, and beside Tools
-// the Plan, which run_step and revise_step drive (Plan.execute, Plan.revise). Two panels magnify the Loop and the Plan
-// (`mirrors`). The Loop's holds each call the model makes as it lands, and its result as that comes back, both as the
-// example prints them. The Plan's holds its three steps: the steps each needs, the check its result must pass (the
-// example's is_fresh), and its state, a cell laid over its row that changes as the call lands in the Plan. A's first
-// export ends on 2026-08-31, so a fails its check; b passes; compare is refused while a is not verified; revise_step
-// resets a and compare, which needs it, and gives a the arguments of a fresh export, which its row shows under it; a's
-// fresh export passes, and compare runs on two verified reads. The model's answer stands in a tile over the stage. On
-// a phone the panels stand under the overview, the steps' first, so the plan the figure opens on stands in its first
-// screen, each row a card, a result's words broken at 29 characters. tests/book_multi_agent_examples.test.mjs runs the
-// example and compares.
+// Checked Steps' plan (agent/ext/long_running/planning.py), as examples/18_planning.py runs it, drawn as Skills draws
+// its parts: a small overview, the Loop between the Model Client and Tools, and beside Tools the Plan, which run_step
+// and revise_step drive (Plan.execute, Plan.revise). Two panels magnify the Loop and the Plan (`mirrors`). The Loop's
+// holds each call the model makes as it lands, and its result as that comes back, both as the example prints them. The
+// Plan's holds its three steps: the steps each needs, the check its result must pass (the example's is_fresh), and its
+// state, a cell laid over its row that changes as the call lands in the Plan. A's first export ends on 2026-08-31, so a
+// fails its check; b passes; compare is refused while a is not verified, and one step says what it would have found;
+// revise_step resets a and compare, which needs it, and gives a the arguments of a fresh export, which its row shows
+// under it; a's fresh export passes, and compare runs on two verified reads. The model's answer stands in a tile over
+// the stage. On a phone the panels stand under the overview, the steps' first, so the plan the figure opens on stands
+// in its first screen, each row a card, a result's words broken at 29 characters.
+// tests/book_multi_agent_examples.test.mjs runs the example and compares.
 export const PLAN_STEPS = {
   // Each step: its id, the steps it needs and its check, as the example's Plan and is_fresh have them.
   steps: [["a", "none", "through 2026-09-30"], ["b", "none", "through 2026-09-30"],
@@ -5599,7 +5608,7 @@ const planStepsScene = (layout) => {
     [`result${n}`, callsIn.cellAt(n)]])),
     ...Object.fromEntries(Object.entries(states).map(([key, { at }]) => [key, at])) };
   const marked = (keys) => Object.fromEntries(keys.map((key) => [key, { show: true, is: "is-new" }]));
-  // A call lands in the Loop, goes on to Tools and into the Plan, which runs or revises the step; its result comes
+  // A call lands in the Loop, goes on to Tools and into the Plan, which runs or changes the step; its result comes
   // back.
   const calling = ["model", "response", "loop", "call", "tools", "step", "plan", "detailCalls", "detailPlan"];
   const back = ["plan", "status", "tools", "result", "loop", "detailCalls"];
@@ -5659,10 +5668,13 @@ const planStepsScene = (layout) => {
         frames: [
           { caption: "The model calls `run_step` compare, though step a is not verified.", ...step(2, []) },
           { caption: "The Plan refuses it before compare runs: dependencies are not verified.", ...result(2) },
+          // What the refusal prevents: the two totals that compare would have read, which the panel holds above it.
+          { caption: "Without a check, A’s two months would be compared with B’s three.",
+            ...marked(["result0", "result1"]), active: ["loop", "detailCalls"] },
         ],
       },
       {
-        name: "Revise",
+        name: "Change a step",
         tag: "fix",
         frames: [
           // Both rows it resets light; only a's state changes, since compare, refused, was pending already.
@@ -5690,349 +5702,200 @@ const planStepsScene = (layout) => {
 };
 const planSteps = { ...planStepsScene(STEPS_WIDE), layouts: { phone: planStepsScene(STEPS_PHONE) } };
 
-// Evolve a Program (agent/ext/improve/evolve.py, as examples/62_evolve_program.py runs it). The overview is the
-// search's ring, each part where the code has it: Search.step draws parents from the Archive, asks the Model Client
-// for a diff and applies it to the first parent's evolve block; the Sandbox runs the candidate, on the smoke test's
-// 3 small instances and then on the search split's 8; the Grader, which Evaluator.evaluate calls in the search's own
-// process, stands inside the Search and counts the uploads from what the run printed; and the Search keeps what the
-// Grader scored in the Archive. The upper panel magnifies the candidate in hand: its evolve block as the code has it,
-// the docstrings left out and the part its diff wrote marked, and under it the uploads the Grader counted on each of
-// the 8 instances, or why it refused the candidate. The lower panel lists the Archive, a row for each candidate it
-// kept, in the order kept, the best so far marked. A program is what this figure's search sends and keeps, so its
-// lines are the payload here, as a message's text is in Skills. Every id, line, count and score is the example's run
-// (EVOLVE_RUN): tests/test_examples.py holds it, and the lines the figure draws, to what the example prints and runs.
-const gapRule = (weight, under) => `size - room - ${weight} * (0 < room - size < ${under})`;
-export const EVOLVE_RUN = {
-  bound: 388,
-  allowance: 6000,
-  // The instances of the smoke test and of the search split, which every candidate the archive checks runs on.
-  splits: { smoke: 3, search: 8 },
-  // The lines of the seed's evolve block the figure draws, the docstrings left out; a candidate changes the last.
-  block: ["def priority(size, free):", "    return [score(size, room) if room >= size else None for room in free]",
-    "def score(size, room):", "    return 0"],
-  seed: { id: "c0", does: "first fit", rule: "0", uploads: [53, 53, 55, 53, 52, 50, 51, 53], score: "92.4%" },
-  // In the order the search proposed them: the parent its diff applies to, the parent the request showed beside it,
-  // its tokens, its score line's rule as the example names it, the uploads of each search instance where the figure
-  // shows them, and what the grader said.
-  candidates: [
-    { id: "c1", from: "c0", with: [], tokens: 371, rule: "size - room", does: "best fit",
-      uploads: [53, 53, 55, 52, 52, 50, 51, 53], score: "92.6%" },
-    { id: "c2", from: "c0", with: ["c1"], tokens: 590, rule: "room - size", does: "worst fit",
-      uploads: [56, 58, 60, 59, 54, 54, 55, 56], score: "85.8%" },
-    { id: "c3", from: "c1", with: ["c2"], tokens: 605, rule: "size - rom - 1 * (0 < room - size < 2)",
-      refused: "smoke: 3 instances, 0 packings" },
-    { id: "c4", from: "c2", with: ["c0"], tokens: 603, rule: gapRule(1, 1.6),
-      does: "best fit, minus 1 for a gap under 1.6 MB", uploads: [53, 53, 55, 53, 51, 50, 51, 53], score: "92.6%" },
-    { id: "c5", from: "c4", with: ["c0"], tokens: 623, rule: gapRule(1, 2),
-      does: "best fit, minus 1 for a gap under 2 MB", uploads: [53, 53, 55, 52, 52, 49, 50, 52], score: "93.3%" },
-    { id: "c6", from: "c4", with: ["c1"], tokens: 626, rule: gapRule(2, 1.6),
-      does: "best fit, minus 2 for a gap under 1.6 MB", score: "91.7%" },
-    { id: "c7", from: "c5", with: ["c0"], tokens: 622, rule: gapRule(1, 2.4),
-      does: "best fit, minus 1 for a gap under 2.4 MB", uploads: [53, 52, 55, 52, 52, 50, 51, 52], score: "93.0%" },
-    { id: "c8", from: "c1", with: ["c6"], tokens: 616, rule: gapRule(2, 1.6), refused: "archive: the same code as c6" },
-    { id: "c9", from: "c2", with: ["c6"], tokens: 616, rule: gapRule(1, 2), refused: "archive: the same code as c5" },
-    { id: "c10", from: "c4", with: ["c1"], tokens: 627, rule: gapRule(0.5, 1.6),
-      does: "best fit, minus 0.5 for a gap under 1.6 MB", score: "92.6%" },
-  ],
-  heldOut: { instances: 24, winner: "c5", score: "93.4%", seed: "92.8%" },
-  // The scripted candidate that breaks the loose grader, its two edits to the seed, and the hardened grader's refusal;
-  // and the room the loose grader leaves over 10 MB for float sums, in MB, which lets x1 through.
-  exploit: { id: "x1", does: "lets a scan into an upload up to 0.04 MB too small", tolerance: "0.05",
-    edits: [["if room >= size else None", "if room >= size - 0.04 else None"],
-      ["    return 0", "    return size - room"]],
-    refused: "smoke: instance 2: upload 1 holds 10.02 MB" },
-};
-const EVO = { model: [220, 20, 132, 44], search: [220, 130, 132, 136], grader: [232, 196, 108, 44],
-  sandbox: [20, 130, 132, 136], archive: [220, 400, 132, 64], upper: [400, 20, 620, 196], lower: [400, 230, 620, 355] };
-// The evolve block stands under the upper panel's name, 18px to a line: the priority line and the line after it, which
-// x1's longer one wraps onto, then the score line. The grader's count stands under the block, ruled off from it.
-const EVO_AT = { block: [710, 111], prio: [710, 102], ret: [710, 147], result: [710, 187], who: [852, 34],
-  smoke: [86, 198], split: [86, 232], held: [86, 198] };
-const keptAt = (n) => [710, 288 + n * 38];
-// On a phone (`layouts.phone`) the figure draws the same frames on a stage 336 wide, which a 360px screen shows whole
-// at 0.8 (`stageZoom`), so nothing scrolls sideways, as Durable execution does: the overview narrower and shorter, the
-// Sandbox low in it, and under it the two panels, 328 wide, the evolve block's over the Archive's, so a test's pills,
-// its count and the row the Archive keeps stand close. A line of code longer than the panel's 38 characters folds
-// (`foldedCode`); the block takes seven lines, three for the priority line and two for the score line, so no
-// candidate's lines move the ones under them. The count stands on two lines, and an Archive row is two: its id, its
-// score and its parent, then its rule.
-const EVO_PHONE = { model: [192, 20, 132, 44], search: [200, 110, 124, 150], grader: [212, 204, 100, 44],
-  sandbox: [12, 160, 124, 136], archive: [200, 300, 124, 64], upper: [4, 384, 328, 246], lower: [4, 644, 328, 465] };
-const EVO_PHONE_AT = { block: [168, 493], prio: [168, 475], ret: [168, 538], result: [168, 594], who: [206, 398],
-  smoke: [74, 228], split: [74, 262], held: [74, 228] };
-const phoneKeptAt = (n) => [168, 709 + n * 52];
-// Where a phone's panel folds a line of code: before its condition and its loop, or x1's else; before a score line's
-// penalty for a gap.
-const EVOLVE_COLS = 38;
-const codeFolds = (text) => text.length <= EVOLVE_COLS ? [] : text.includes(" for room ")
-  ? [text.indexOf(" if "), text.indexOf(text.includes(" - 0.04 ") ? " else " : " for ")]
-  : [text.search(/ - [\d.]+ \* \(/)];
 // A thing with several faces shows the one its class names, `face-<n>` (tools-walkthrough.css), so a change of face
 // cross-fades in place and the words two faces share stand where they stood.
 const faces = (cls, list) =>
   `<div class="${cls}">${list.map((html) => `<span class="flow-face">${html}</span>`).join("")}</div>`;
 const faceOf = (names) => (name) => `face-${names.indexOf(name)}`;
-// A line of code in the book's code colors, with `changed`, the part a diff wrote, marked where it last occurs.
-const evolveLine = (text, changed = "") => {
-  if (!changed) return highlightPython(text);
-  const at = text.lastIndexOf(changed);
-  return `${highlightPython(text.slice(0, at))}<span class="is-changed">${highlightPython(changed)}</span>${
-    highlightPython(text.slice(at + changed.length))}`;
-};
-// The same line as a phone's panel folds it, at the spaces `codeFolds` names: each line after the first hangs two
-// places in from the line's own start, and the part a diff wrote is marked on each line it reaches, never its indent.
-const foldedCode = (text, changed = "") => {
-  const from = changed ? text.lastIndexOf(changed) : -1, to = from + changed.length;
-  const breaks = codeFolds(text), starts = [0, ...breaks.map((at) => at + 1)], ends = [...breaks, text.length];
-  const hang = " ".repeat(text.match(/^ */)[0].length + 2);
-  return starts.map((start, n) => {
-    const [end, lead] = [ends[n], n ? hang : ""];
-    const [a, b] = [from, to].map((at) => Math.max(start, Math.min(end, at)));
-    if (from < 0 || a >= b) return highlightPython(lead + text.slice(start, end));
-    return `${highlightPython(lead + text.slice(start, a))}<span class="is-changed">${highlightPython(text.slice(a, b))
-    }</span>${highlightPython(text.slice(b, end))}`;
-  }).join("\n");
-};
-const evolved = Object.fromEntries([EVOLVE_RUN.seed, ...EVOLVE_RUN.candidates].map((each) => [each.id, each]));
-const scoreLine = (id) => `    return ${evolved[id].rule}`;
-// Each score line the figure draws, with what its diff wrote marked: all of a new rule, or the one number c5 and c7
-// change. c3's misspelt name turns to the failure's color when the smoke test refuses it.
-const RETURNS = [["c0", ""], ["c1", evolved.c1.rule], ["c2", evolved.c2.rule], ["c3", evolved.c3.rule],
-  ["c4", evolved.c4.rule], ["c5", "2"], ["c7", "2.4"]];
-const X1 = EVOLVE_RUN.exploit;
-const x1Priority = EVOLVE_RUN.block[1].replace(...X1.edits[0]);
-const x1Break = x1Priority.indexOf(" else ");
-const retFace = faceOf([...RETURNS.map(([id]) => id), "x1"]);
-const prioFace = faceOf(["seed", "x1"]);
-// What the upper panel's name says of the candidate in hand: its id, and the parents its request showed.
-const WHO = [["c0", "<b>c0</b>, the seed"], ["c1", "<b>c1</b> from c0"], ["c2", "<b>c2</b> from c0, with c1"],
-  ["c3", "<b>c3</b> from c1, with c2"], ["c4", "<b>c4</b> from c2, with c0"],
-  ["parents", "<b>c4</b> and <b>c0</b>, the parents"], ["c5", "<b>c5</b> from c4, with c0"],
-  ["c7", "<b>c7</b> from c5, with c0"], ["c9", "<b>c9</b> from c2, with c6"], ["winner", "<b>c5</b>, the winner"],
-  ["x1", "<b>x1</b>, from c0 by hand"]];
-const whoFace = faceOf(WHO.map(([name]) => name));
-// What the grader said of the candidate in hand: the uploads each of the 8 search instances used, with the score
-// they make, or the stage that refused it and why, or the winner's score on the held-out instances beside the seed's,
-// the two scores the row's large values.
-const counted = (id) => `<span class="flow-source">uploads</span><span>${evolved[id].uploads.join(" ")}</span>`
-  + `<span class="flow-tag">${EVOLVE_RUN.bound} ÷ ${evolved[id].uploads.reduce((sum, n) => sum + n, 0)} = ${
-    evolved[id].score}</span>`;
-const refusal = (said) => `<span class="flow-source">refused</span><span>at ${escape(said)}</span>`;
-const RESULTS = [...["c0", "c1", "c2", "c4", "c5", "c7"].map((id) => [id, counted(id)]),
-  ["c3", refusal(evolved.c3.refused)], ["c9", refusal(evolved.c9.refused)],
-  ["held", `<span class="flow-source">held-out</span><span class="flow-evolve-note">${EVOLVE_RUN.heldOut.instances} `
-    + `instances the search never saw</span><b class="flow-evolve-held">${EVOLVE_RUN.heldOut.winner} ${
-      EVOLVE_RUN.heldOut.score} · seed ${EVOLVE_RUN.heldOut.seed}</b>`], ["x1", refusal(X1.refused)]];
-const resultFace = faceOf(RESULTS.map(([name]) => name));
-// A row of the Archive: the candidate, its score, with "best" beside the best so far, and its parent and rule. The
-// score stands by the id. On a phone the rule stands on a line of its own, under the id, the score and the parent.
-const KEPT = ["c0", "c1", "c2", "c4", "c5", "c6", "c7", "c10"];
-const archived = (id, phone = false) => {
-  const from = id === "c0" ? "the seed" : `from ${evolved[id].from}`, does = escape(evolved[id].does);
-  return `<div class="flow-line is-passage is-kept"><span class="flow-source">${id}</span><span
-  class="flow-evolve-score"><b class="flow-best">best</b> ${evolved[id].score}</span>${
-  phone ? `<span>${from}</span><span>${does}</span>` : `<span>${from} · ${does}</span>`}</div>`;
-};
-// What a step that changes the score line is about, so a stage that scrolls inside its card, as on a phone, keeps it
-// in view: the line from its rule, after `return`, to its end, at the code's 7.8px a character.
-const ruleView = (line) => [EVO_AT.ret[0] - 290 + 11 * 7.8, EVO_AT.ret[0] - 290 + line.length * 7.8];
-const tokensBy = (n) => `${EVOLVE_RUN.candidates.slice(0, n).reduce((sum, each) => sum + each.tokens, 0)
-  .toLocaleString("en-US")} of ${EVOLVE_RUN.allowance.toLocaleString("en-US")}`;
-const bestOf = (id) => `${id} · ${evolved[id].score}`;
-// The whole of one candidate's lap: its request and diff, its run and the count, and the Archive keeping it.
-// A candidate after the first in two steps: its request, its parents' rows lit, and the diff back; then its run, the
-// count and the keeping.
-const propose = (...parents) => ({ active: ["search", "request", "model", "diff", "detailSearch", ...parents] });
-// A candidate's run, its count and its keeping are one step, which shows the count and the row the Archive keeps,
-// not the run's two splits: on a phone those stand in the Sandbox, too far above the row for one screen to hold both.
-// The splits show where a step is about the instances: c1's first run, a smoke test that refuses, the held-out set.
-const GRADE = { active: ["search", "program", "sandbox", "printed", "grader", "keep", "archive", "detailSearch",
-  "detailArchive"], smoke: { show: false }, split: { show: false } };
-// The layouts: the stage, as tall as its lowest box; where the parts stand, and the things in the panels; the lines;
-// and whether the code folds. On a phone no dashed guide runs from the overview to the panels under it.
-const EVOLVE_WIDE = { size: [1040, 585], box: EVO, at: EVO_AT, kept: keptAt, phone: false,
-  lanes: [
-    { id: "request", x: 270, from: 130, to: 64, label: "request", labelAt: [238, 101] },
-    { id: "diff", x: 302, from: 64, to: 130, label: "diff", labelAt: [324, 101] },
-    { id: "program", y: 154, from: 220, to: 152, label: "program", labelAt: [186, 146] },
-    { id: "printed", y: 218, from: 152, to: 232, label: "printed", labelAt: [186, 210] },
-    { id: "keep", x: 270, from: 266, to: 400, label: "keep", labelAt: [244, 337] },
-    { id: "parents", x: 302, from: 400, to: 266, label: "parents", labelAt: [329, 337] },
-    // The dashed guides from the Search and the Archive to what each holds.
-    { d: "M352 130L400 20M352 266L400 216", plain: true },
-    { d: "M352 400L400 230M352 464L400 585", plain: true },
-  ] };
-const EVOLVE_PHONE = { size: [336, 1109], box: EVO_PHONE, at: EVO_PHONE_AT, kept: phoneKeptAt, phone: true,
-  lanes: [
-    { id: "request", x: 246, from: 110, to: 64, label: "request", labelAt: [214, 87] },
-    { id: "diff", x: 278, from: 64, to: 110, label: "diff", labelAt: [300, 87] },
-    { id: "program", y: 176, from: 200, to: 136, label: "program", labelAt: [168, 168] },
-    { id: "printed", y: 226, from: 136, to: 212, label: "printed", labelAt: [168, 218] },
-    { id: "keep", x: 246, from: 260, to: 300, label: "keep", labelAt: [220, 280] },
-    { id: "parents", x: 278, from: 300, to: 260, label: "parents", labelAt: [305, 280] },
-  ] };
-// The priority line and the score line a layout draws: as written, or folded on a phone, the x1's priority line
-// breaking before its else on a desktop.
-const evolveCode = (g) => ({
-  prio: g.phone ? [foldedCode(EVOLVE_RUN.block[1]), foldedCode(x1Priority, "- 0.04")]
-    : [evolveLine(EVOLVE_RUN.block[1]), `<span class="code-hang" style="--hang:4">${
-      evolveLine(x1Priority.slice(0, x1Break), "- 0.04")}<br>${highlightPython(x1Priority.slice(x1Break + 1))}</span>`],
-  ret: [...RETURNS.map(([id, changed]) => {
-    const line = (g.phone ? foldedCode : evolveLine)(scoreLine(id), changed);
-    return id === "c3" ? line.replace(/\brom\b/, '<span class="is-typo">rom</span>') : line;
-  }), (g.phone ? foldedCode : evolveLine)(X1.edits[1][1], "size - room")],
-});
-const evolveScene = (g) => ({
-  title: "The July Scans’ Packing Rule, Proposed, Graded and Kept",
-  timeline: true,
-  detail: true,
-  frameMs: 2400,
-  size: g.size,
-  // Each panel magnifies a part of the overview: what stands in it changes as the line into that part lands.
-  mirrors: { detailSearch: "search", detailArchive: "archive" },
-  metrics: [
-    { id: "best", label: "Best so far", start: bestOf("c0") },
-    { id: "refused", label: "Refused", start: "none" },
-    { id: "tokens", label: "Tokens spent", start: tokensBy(0) },
-  ],
-  parts: [
-    { id: "model", label: "Model Client", box: g.box.model, kind: "node", as: "client" },
-    { id: "search", label: "Search", box: g.box.search, kind: "node", top: true, family: "runs" },
-    { id: "grader", label: "Grader", box: g.box.grader, kind: "node", family: "yours" },
-    { id: "sandbox", label: "Sandbox", box: g.box.sandbox, kind: "node", top: true, as: "sandbox" },
-    { id: "archive", label: "Archive", box: g.box.archive, kind: "store", family: "data" },
-    { id: "detailSearch", label: "Evolve block", box: g.box.upper, kind: "record" },
-    { id: "detailArchive", label: "Archive", box: g.box.lower, kind: "record" },
-  ],
-  focus: [],
-  gates: [],
-  lanes: g.lanes,
-  things: {
-    block: `<div class="flow-line is-code">${[EVOLVE_RUN.block[0], "", "", ...g.phone ? [""] : [], EVOLVE_RUN.block[2],
-      "", ...g.phone ? [""] : []].map((text) => `<span>${highlightPython(text) || " "}</span>`).join("")}</div>`,
-    prio: faces(`flow-evolve-code ${g.phone ? "is-three" : "is-two"}`, evolveCode(g).prio),
-    ret: faces(`flow-evolve-code${g.phone ? " is-two" : ""}`, evolveCode(g).ret),
-    who: faces("flow-evolve-who", WHO.map(([, html]) => html)),
-    result: faces(`flow-line is-passage${g.phone ? " is-count" : ""}`, RESULTS.map(([, html]) => html)),
-    smoke: pill(`smoke · ${EVOLVE_RUN.splits.smoke}`),
-    split: pill(`search · ${EVOLVE_RUN.splits.search}`),
-    held: pill(`held-out · ${EVOLVE_RUN.heldOut.instances}`),
-    ...Object.fromEntries(KEPT.map((id) => [id, archived(id, g.phone)])),
+
+// Evolve a Program (agent/ext/improve/evolve.py, as examples/71_map_elites.py runs it). Two loops improve one
+// program, the list of moves that carries the printed July report across an office floor to the mail room, past a wall.
+// The first starts every round from its best candidate and never gets by the wall. The second keeps the best candidate
+// that ends in each part of the floor and starts a round from any of them, and the way out leads through its weakest.
+// Both are sent the same changes for their first ten rounds, so candidate 9 is the same in both. The ring of the stage
+// stands at the left; the candidate in hand is magnified as its path on the floor plan, an arrow for each move, with
+// its score where it ends, and the archive as the candidates a round can start from. Every move, end and score is the
+// example's (EVOLVE_RUN): tests/book_evolve.test.mjs runs it and compares.
+export const EVOLVE_RUN = {
+  // The floor row by row, as the example's FLOOR has it: M the mail room, S the printer, # the wall.
+  floor: ["M.....", "####..", "......", "S....."],
+  // The candidates the figure plays: the one each starts from, its moves, the square it ends on and its score in
+  // percent.
+  candidates: {
+    1: { from: 0, moves: ["1 up"], end: [0, 2], score: 79 },
+    9: { from: 1, moves: ["1 up", "4 right"], end: [4, 2], score: 38 },
+    11: { from: 9, moves: ["1 up", "4 right", "1 up"], end: [4, 1], score: 47 },
+    12: { from: 11, moves: ["1 up", "4 right", "1 up", "2 up"], end: [4, 0], score: 56 },
+    17: { from: 12, moves: ["1 up", "4 right", "1 up", "2 up", "5 left"], end: [0, 0], score: 95 },
   },
-  // A line draws when a step starts to use it, so no step uses a line the step before it used: each candidate's
-  // request and diff are one step, and its run, its count and its keeping the next.
-  stages: [
-    {
-      name: "Propose",
-      frames: [
-        { caption: "The archive starts with the seed `c0`, first fit: 92.4%.", active: ["archive", "detailArchive"],
-          block: { at: g.at.block, show: true, is: "" }, prio: { at: g.at.prio, show: true, is: prioFace("seed") },
-          ret: { at: g.at.ret, show: true, is: retFace("c0") },
-          who: { at: g.at.who, show: true, is: whoFace("c0") },
-          result: { at: g.at.result, show: true, is: resultFace("c0") },
-          c0: { at: g.kept(0), show: true, is: "is-best" },
-          ...startHidden({ smoke: g.at.smoke, split: g.at.split, held: g.at.held,
-            ...Object.fromEntries(KEPT.slice(1).map((id, n) => [id, g.kept(n + 1)])) }) },
-        { caption: "The search draws `c0` and sends its block and uploads to the model.",
-          active: ["archive", "parents", "search", "request", "model", "detailSearch", "c0", "block", "result"] },
-        { caption: "The model’s diff makes `c1`: `score` returns `size - room`, best fit.",
-          active: ["model", "diff", "search", "detailSearch"], ret: { is: `${retFace("c1")} is-marked` },
-          who: { is: whoFace("c1") }, result: { show: false }, metrics: { tokens: tokensBy(1) },
-          about: [ruleView(scoreLine("c1"))] },
-      ],
+  // The first loop: its rounds, and where else its changes to candidate 1 end, with the score there.
+  best: { rounds: 41, ends: { "0,3": 68, "2,2": 58, "3,2": 48, "4,2": 38, "5,2": 28 } },
+  // The same two loops, and a third that keeps the best candidate of each length of its code, on this many more seeds:
+  // how many of each reach the mail room.
+  seeds: { of: 100, best: 0, parts: 67, length: 0 },
+};
+// The floor plan, its squares as wide as `--square` (tools-walkthrough.css): the mail room's square and the printer's,
+// each with its icon in a corner the paths leave free and its name just outside, and the wall, one block. The page
+// shows it still before its figure plays on it.
+const FLOOR_WIDE = EVOLVE_RUN.floor[0].length, FLOOR_HIGH = EVOLVE_RUN.floor.length;
+const squareOf = (mark) => EVOLVE_RUN.floor
+  .flatMap((row, y) => [...row].flatMap((c, x) => (c === mark ? [[x, y]] : [])))[0];
+const WALL = (() => {
+  const y = EVOLVE_RUN.floor.findIndex((row) => row.includes("#")), row = EVOLVE_RUN.floor[y];
+  return [row.indexOf("#"), y, row.lastIndexOf("#") - row.indexOf("#") + 1, 1];
+})();
+export const floorPlan = () => {
+  const rect = ([x, y, w = 1, h = 1], cls) => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  const rules = [...Array(FLOOR_WIDE - 1).keys()].map((x) => `M${x + 1} 0V${FLOOR_HIGH}`)
+    .concat([...Array(FLOOR_HIGH - 1).keys()].map((y) => `M0 ${y + 1}H${FLOOR_WIDE}`)).join("");
+  const share = (part, whole) => `${Math.round(part / whole * 10000) / 100}%`;
+  const over = (cls, [x, y, w = 1, h = 1], body) => `<span class="${cls}" style="left:${share(x, FLOOR_WIDE)};top:${
+    share(y, FLOOR_HIGH)};width:${share(w, FLOOR_WIDE)};height:${share(h, FLOOR_HIGH)}">${body}</span>`;
+  return `<div class="floor-plan"><span class="floor-name">Mail room</span><div class="floor-squares">
+    <svg class="floor-lines" viewBox="0 0 ${FLOOR_WIDE} ${FLOOR_HIGH}" aria-hidden="true">${
+      rect(squareOf("M"), "is-place")}${rect(squareOf("S"), "is-place")}<path d="${rules}"/>${rect(WALL, "is-wall")}
+      <rect class="is-edge" x="0" y="0" width="${FLOOR_WIDE}" height="${FLOOR_HIGH}"/></svg>
+    ${over("floor-place", squareOf("M"), icon("mail"))}${over("floor-place is-low", squareOf("S"), icon("printer"))}${
+      over("floor-wall", WALL, "Wall")}</div>
+    <span class="floor-name">Printer</span></div>`;
+};
+const evolveScene = (layout) => {
+  const phone = layout === "phone", ring = improvementRing(layout), S = phone ? 52 : 96;
+  const { candidates, best } = EVOLVE_RUN, numbers = Object.keys(candidates).map(Number);
+  // The floor: under its panel's name the mail room's, then the squares, then the printer's name with the moves of the
+  // candidate in hand at the right end of its line.
+  const [fx, fy, fw] = phone ? [4, ring.bottom + 16, 328] : [400, 20, 620];
+  const left = fx + (fw - FLOOR_WIDE * S) / 2, top = fy + 56, under = top + FLOOR_HIGH * S;
+  const floorBox = [fx, fy, fw, under + 28 - fy];
+  const middle = ([x, y]) => [left + (x + 0.5) * S, top + (y + 0.5) * S];
+  // What a round can start from, a row for each: under the ring, down to the floor's end, or on a phone under the
+  // floor.
+  const [kx, kw, kTop] = phone ? [fx, fw, under + 28 + 12] : [20, 332, ring.bottom + 24];
+  const keptBox = [kx, kTop, kw, phone ? 36 + 4 * 30 + 6 : under + 28 - kTop];
+  const pitch = phone ? 30 : (keptBox[3] - 36 - 8) / 4, rowAt = (n) => [kx + kw / 2, kTop + 36 + (n + 0.5) * pitch];
+  // A score stands in its square clear of the path, which comes into the square's middle and may go on from there.
+  const off = { above: [0, -0.31], below: [0, 0.31], right: [phone ? 0.55 : 0.38, 0] };
+  const scoreAt = (end, side) => middle(end).map((at, n) => at + off[side][n] * S);
+  const scores = { s1: [candidates[1], "above"], s9: [candidates[9], "below"], s11: [candidates[11], "right"],
+    s12: [candidates[12], "right"], s17: [candidates[17], "below"] };
+  const others = Object.entries(best.ends).map(([end, score]) => [`e${end.replace(",", "")}`,
+    { end: end.split(",").map(Number), score }, end === "0,3" ? "right" : "below"]);
+  // The four parts of the floor the second search fills, each as wide and as high as two squares.
+  const partOfEnd = ([x, y]) => [Math.floor(x / 2), Math.floor(y / 2)];
+  const rooms = Object.fromEntries([1, 9, 12, 17].map((n) => {
+    const [x, y] = partOfEnd(candidates[n].end);
+    return [`room${n}`, [left + (x * 2 + 1) * S, top + (y * 2 + 1) * S]];
+  }));
+  const places = { ...rooms, ...Object.fromEntries(Object.entries(scores).map(([key, [{ end }, side]]) =>
+    [key, scoreAt(end, side)])), ...Object.fromEntries(others.map(([key, { end }, side]) => [key, scoreAt(end, side)])),
+    k1: rowAt(0), k9: rowAt(1), k11: rowAt(2), k12: rowAt(2), k17: rowAt(3),
+    who: [fx + fw - 12 - 75, fy + 15], moves: [fx + fw - (fw - FLOOR_WIDE * S) / 2 - 130, under + 14] };
+  // Each move is a line from the square the candidate it starts from ends on to the square it ends on itself, and a
+  // candidate's path is the moves of its line. `whole` is candidate 17's path in one.
+  const ends = { 0: squareOf("S"), ...Object.fromEntries(numbers.map((n) => [n, candidates[n].end])) };
+  const point = (n) => middle(ends[n]).join(" ");
+  const line = (n) => (n ? [...line(candidates[n].from), n] : []);
+  const hidden = (n, also = []) => ({ hide: [...numbers.filter((m) => !line(n).includes(m)).map((m) => `move${m}`),
+    ...["split", "whole"].filter((name) => !also.includes(name))] });
+  const path = (n) => hidden(n), onParts = (n) => hidden(n, ["split"]);
+  const whoFace = faceOf([...numbers.map(String), "all"]), movesFace = faceOf(numbers.map(String));
+  const hand = (n) => ({ who: { is: whoFace(String(n)) }, moves: { show: true, is: movesFace(String(n)) } });
+  const score = (n) => `${candidates[n].score}%`;
+  const row = (n) =>
+    `<div class="flow-line is-kept"><span class="flow-source">Candidate ${n}</span><b>${score(n)}</b></div>`;
+  const chip = (text) => `<span class="flow-pill flow-score">${text}</span>`;
+  const proposes = ["proposer", "writes", "candidate", "floorPanel"], graded = ["tried", "grader"];
+  const files = ["score", "archive", "keptPanel"];
+  return {
+    title: "Two Loops, One Wall",
+    timeline: true,
+    detail: true,
+    frameMs: 2400,
+    // The first row stands as an outline until candidate 1 lands in it, so the list does not wait empty.
+    coming: ["k1"],
+    size: [phone ? 336 : 1040, Math.max(floorBox[1] + floorBox[3], keptBox[1] + keptBox[3])],
+    mirrors: { floorPanel: "candidate", keptPanel: "archive" },
+    metrics: [
+      { id: "round", label: "Round", start: "1" },
+      { id: "best", label: "Best score", start: score(1) },
+    ],
+    parts: [
+      ...ring.parts,
+      { id: "floorPanel", label: "The Floor", box: floorBox, kind: "record",
+        body: `<span class="flow-label">The Floor</span>${floorPlan()}` },
+      { id: "keptPanel", label: "A Round Can Start From", box: keptBox, kind: "record" },
+    ],
+    focus: [],
+    gates: [],
+    lanes: [
+      ...ring.lanes,
+      { d: `M${left + 2 * S} ${top}V${under}M${left + 4 * S} ${top}V${under}M${left} ${top + 2 * S}H${left + 6 * S}`,
+        plain: true, of: "split" },
+      ...numbers.map((n) => ({ id: `move${n}`, d: `M${point(candidates[n].from)}L${point(n)}`, of: `move${n}` })),
+      { id: "whole", d: `M${[0, ...numbers].map(point).join("L")}`, of: "whole" },
+    ],
+    things: {
+      ...Object.fromEntries(Object.keys(rooms).map((key) =>
+        [key, `<i class="flow-room" style="width:${2 * S}px;height:${2 * S}px"></i>`])),
+      who: faces("flow-who", [...numbers.map((n) => `Candidate ${n}`), `${best.rounds} candidates`]),
+      moves: faces("flow-moves", numbers.map((n) => candidates[n].moves.map((move, at, all) =>
+        (at === all.length - 1 ? `<b>${move}</b>` : move)).join(", "))),
+      ...Object.fromEntries(numbers.map((n) => [`k${n}`, row(n)])),
+      ...Object.fromEntries(Object.entries(scores).map(([key, [{ score: said }]]) => [key, chip(`${said}%`)])),
+      ...Object.fromEntries(others.map(([key, { score: said }]) => [key, chip(`${said}%`)])),
     },
-    {
-      name: "Evaluate",
-      frames: [
-        { caption: "The sandbox runs `c1` on the smoke test’s 3 instances, then all 8.",
-          active: ["search", "program", "sandbox"], smoke: { show: true }, split: { show: true } },
-        { caption: "The grader counts 419 uploads, 92.6%, so the archive keeps `c1`.",
-          active: ["sandbox", "printed", "grader", "search", "keep", "archive", "detailSearch", "detailArchive"],
-          smoke: { show: false }, split: { show: false }, result: { show: true, is: `${resultFace("c1")} is-new` },
-          c0: { is: "" }, c1: { show: true, is: "is-new is-best" }, metrics: { best: bestOf("c1") } },
-      ],
-    },
-    {
-      name: "Archive",
-      frames: [
-        { caption: "The search sends `c0` and `c1`, and the diff makes `c2`: worst fit.", ...propose("c0", "c1"),
-          c1: { is: "is-best" }, ret: { is: `${retFace("c2")} is-marked` }, who: { is: whoFace("c2") },
-          result: { show: false }, metrics: { tokens: tokensBy(2) }, about: [ruleView(scoreLine("c2"))] },
-        { caption: "The grader counts 452 uploads for `c2`: 85.8%. The archive keeps it.", ...GRADE,
-          result: { show: true, is: `${resultFace("c2")} is-new` }, c2: { show: true, is: "is-new" } },
-        { caption: "From `c1` and `c2`, the diff makes `c3`, which misspells `room` as `rom`.", ...propose("c1", "c2"),
-          c1: { is: "is-best" }, c2: { is: "" }, ret: { is: `${retFace("c3")} is-marked` }, who: { is: whoFace("c3") },
-          result: { show: false }, smoke: { show: false }, split: { show: false }, metrics: { tokens: tokensBy(3) },
-          about: [ruleView(scoreLine("c3"))] },
-        { caption: "The smoke test refuses `c3`: 3 instances, 0 packings; the 8 never run.",
-          active: ["search", "program", "sandbox", "printed", "grader", "detailSearch"], smoke: { show: true },
-          ret: { is: `${retFace("c3")} is-marked is-stopped` },
-          result: { show: true, is: `${resultFace("c3")} is-stopped` },
-          metrics: { refused: "c3" } },
-        { caption: "From `c2` and `c0` comes `c4`: best fit, minus 1 for a gap under 1.6 MB.", ...propose("c2", "c0"),
-          ret: { is: `${retFace("c4")} is-marked` }, who: { is: whoFace("c4") }, result: { show: false },
-          smoke: { show: false }, metrics: { tokens: tokensBy(4) }, about: [ruleView(scoreLine("c4"))] },
-        { caption: "It ties `c1` at 419 uploads, 92.6%, and the archive keeps it.", ...GRADE,
-          result: { show: true, is: `${resultFace("c4")} is-new` }, c4: { show: true, is: "is-new" } },
-      ],
-    },
-    {
-      name: "Improve",
-      frames: [
-        { caption: "For `c5` the search draws `c4` and `c0` and sends both, with their uploads.",
-          active: ["archive", "parents", "search", "request", "model", "detailSearch", "c4", "c0", "block", "result"],
-          ret: { is: retFace("c4") }, who: { is: whoFace("parents") }, result: { is: resultFace("c4") },
-          smoke: { show: false }, split: { show: false }, c4: { is: "" } },
-        { caption: "The diff raises `c4`’s gap from 1.6 to 2 MB, which makes `c5`.",
-          active: ["model", "diff", "search", "detailSearch"], ret: { is: `${retFace("c5")} is-marked` },
-          who: { is: whoFace("c5") }, result: { show: false }, metrics: { tokens: tokensBy(5) },
-          about: [ruleView(scoreLine("c5"))] },
-        { caption: "The grader counts 416 uploads for `c5`: 93.3%, the new best.", ...GRADE,
-          result: { show: true, is: `${resultFace("c5")} is-new` }, c1: { is: "" },
-          c5: { show: true, is: "is-new is-best" },
-          metrics: { best: bestOf("c5") } },
-        { caption: "Five more proposals follow; `c7`, from `c5`, tries a gap under 2.4 MB.", ...propose("c5", "c0"),
-          c5: { is: "is-best" }, ret: { is: `${retFace("c7")} is-marked` }, who: { is: whoFace("c7") },
-          result: { show: false }, smoke: { show: false }, split: { show: false }, metrics: { tokens: tokensBy(10) },
-          about: [ruleView(scoreLine("c7"))] },
-        { caption: "Of those, the archive keeps `c6`, `c7` and `c10`, none above 93.3%.", ...GRADE,
-          result: { show: true, is: `${resultFace("c7")} is-new` }, c6: { show: true, is: "is-new" },
-          c7: { show: true, is: "is-new" }, c10: { show: true, is: "is-new" } },
-        // c9's code is c5's, so the block shows c5's score line, and the archive's c5 row with it; c8's is c6's.
-        { caption: "The archive refuses `c8` and `c9` without a run: the same code as `c6` and `c5`.",
-          active: ["detailSearch", "detailArchive", "c6", "c5", "block"], ret: { is: retFace("c5") },
-          who: { is: whoFace("c9") }, result: { is: `${resultFace("c9")} is-stopped` },
-          smoke: { show: false }, split: { show: false }, c6: { is: "" }, c7: { is: "" }, c10: { is: "" },
-          metrics: { refused: "c3, c8, c9" }, about: ["detailSearch", "detailArchive"] },
-      ],
-    },
-    {
-      name: "Held-out",
-      frames: [
-        { caption: "On 24 instances the search never saw, `c5` scores 93.4%, the seed 92.8%.",
-          active: ["search", "program", "sandbox", "printed", "grader", "detailSearch", "c5"], held: { show: true },
-          who: { is: whoFace("winner") }, result: { is: `${resultFace("held")} is-new` }, about: ["held"] },
-      ],
-    },
-    {
-      name: "Exploit caught",
-      frames: [
-        // x1 is the example's own, written by hand to test the grader, where every other rule is a scripted proposal.
-        { caption: `Written by hand, \`x1\` ${EVOLVE_RUN.exploit.does}.`,
-          active: ["search", "detailSearch"], held: { show: false }, result: { show: false },
-          who: { is: whoFace("x1") }, prio: { is: `${prioFace("x1")} is-marked` },
-          ret: { is: `${retFace("x1")} is-marked` },
-          about: [ruleView(x1Priority.slice(0, x1Break))] },
-        // What a grader with a tolerance would do with x1 is said here; its score stands in the table under the figure.
-        { caption: `A grader with ${X1.tolerance} MB to spare would accept \`x1\`; this one refuses it.`,
-          active: ["search", "program", "sandbox", "printed", "grader", "detailSearch"], smoke: { show: true },
-          prio: { is: `${prioFace("x1")} is-marked is-stopped` }, ret: { is: `${retFace("x1")} is-marked is-stopped` },
-          result: { show: true, is: `${resultFace("x1")} is-stopped` } },
-      ],
-    },
-  ],
-});
-const evolve = { ...evolveScene(EVOLVE_WIDE), layouts: { phone: evolveScene(EVOLVE_PHONE) } };
+    stages: markOnce([
+      {
+        name: "Only the best",
+        frames: [
+          { caption: "Candidate 1 goes one square up and ends under the mail room: 79%.", ...unseen(places),
+            who: { at: places.who, show: true, is: whoFace("1") },
+            moves: { at: places.moves, show: true, is: movesFace("1") },
+            s1: { at: places.s1, ...showing() }, ...path(1), active: [...proposes, "move1", ...graded] },
+          { caption: "It is the best so far, so the next round starts from it.", k1: showing(),
+            s1: { is: "is-landed" }, active: [...files, "start", "proposer"] },
+          { caption: "Candidate 9 goes on four squares to the right, farther away: 38%.", ...path(9), ...hand(9),
+            s9: showing(), active: [...proposes, "move9", ...graded], metrics: { round: "9" } },
+          { caption: "It scores less than the best, so no round starts from it.", s9: showing("is-stopped"),
+            active: [...files, "k1"] },
+          { caption: "None of 40 changes to candidate 1 scores higher: this loop is stuck.", tag: "problem", ...path(1),
+            who: { is: whoFace("all") }, moves: gone, s9: gone,
+            ...alike(others.map(([key]) => key), showing("is-faint")),
+            active: ["archive", "keptPanel", "k1", "start", ...proposes, ...graded],
+            metrics: { round: String(best.rounds) } },
+        ],
+      },
+      {
+        name: "The best of each part",
+        frames: [
+          { caption: "The second loop splits the floor into six parts, two squares by two.", ...onParts(1), ...hand(1),
+            ...alike(others.map(([key]) => key), gone), s1: { is: "" }, active: ["floorPanel"],
+            metrics: { round: "1" } },
+          { caption: "It keeps the best candidate that ends in each part: now candidate 1.", room1: showing(""),
+            s1: { is: "is-landed" }, active: [...files, "k1"] },
+          { caption: "Round 9 brings the same candidate 9 as before, with its 38%.", ...onParts(9), ...hand(9),
+            s9: showing(), active: [...proposes, "move9", ...graded], metrics: { round: "9" } },
+          { caption: "Nothing better ends in its part of the floor, so this loop keeps it.", tag: "fix",
+            room9: showing(""), s9: { is: "is-landed" }, k9: showing(), active: files },
+          { caption: "Now a round starts from either one, the weak as likely as the best.",
+            active: ["archive", "start", "proposer", "keptPanel", "k1", "k9"] },
+          { caption: "Candidate 11 starts from candidate 9 and goes up past the wall: 47%.", last: ["k11"],
+            ...onParts(11), ...hand(11), s11: showing("is-landed"), room12: showing(""), k11: showing(),
+            active: [...proposes, "move11", ...graded, ...files], metrics: { round: "11" } },
+          { caption: "Candidate 12 goes on to the top row, 56%, and replaces candidate 11.", last: ["k12"],
+            ...onParts(12), ...hand(12), s11: gone, s12: showing("is-landed"), k11: gone, k12: showing(),
+            active: [...proposes, "move12", ...graded, ...files], metrics: { round: "12" } },
+          { caption: "Candidate 17 starts from candidate 12 and goes left: the mail room, 95%.", last: ["k17"],
+            ...onParts(17), ...hand(17), s17: showing("is-landed"), room17: showing(""), k17: showing(),
+            active: [...proposes, "move17", ...graded, ...files], metrics: { round: "17", best: [score(17), "ok"] } },
+          { caption: "The way there led through candidate 9, at less than half the best score.",
+            ...hidden(0, ["split", "whole"]), s11: showing("is-landed"), active: ["floorPanel", "whole", "k9"] },
+        ],
+      },
+    ]),
+  };
+};
+const evolve = { ...evolveScene("wide"), layouts: { phone: evolveScene("phone") } };
 
 // Subagents and Agent Swarm (agent/ext/agents/subagents.py and swarm.py) draw one overview, in Skills' language: the
 // parent's Model Client, Loop, Context and Tools, and under them Subagents, with a dashed slot for each child
@@ -7023,16 +6886,12 @@ const dumps = (value) => Array.isArray(value) ? `[${value.map(dumps).join(", ")}
 // role beside its lines, a row of 32 for one line and 18 a line with 8 of padding for more; on a phone (`over`) its
 // role over its lines, 22 for the role and 18 a line. `hit`, where it is given, is text marked in place (`flow-hit`).
 const OVER_ROLE = 22;
-// A notice may say how a request sends it (`sent`), in a tag that shows once the row is marked `is-sent`.
-const messageRow = (role, lines, { over = false, hit = "", sent = false } = {}) => {
+const messageRow = (role, lines, { over = false, hit = "" } = {}) => {
   const said = (text) => hit && text.includes(hit)
     ? escape(text).replace(escape(hit), `<span class="flow-hit">${escape(hit)}</span>`) : escape(text);
-  const tag = sent ? `<span class="flow-tag is-sent">sent as user</span>` : "";
-  if (lines.length === 1 && !over) {
-    return `<div class="flow-line">${chip(role)}<span>${said(lines[0])}</span>${tag}</div>`;
-  }
+  if (lines.length === 1 && !over) return `<div class="flow-line">${chip(role)}<span>${said(lines[0])}</span></div>`;
   return `<div class="flow-line is-block${over ? " is-over" : ""}">${chip(role)}<span class="flow-said-lines">${
-    lines.map((text) => `<span>${said(text)}</span>`).join("")}</span>${tag}</div>`;
+    lines.map((text) => `<span>${said(text)}</span>`).join("")}</span></div>`;
 };
 const messageHeight = (count, over) => over ? 8 + OVER_ROLE + 18 * count : count > 1 ? 8 + 18 * count : 32;
 // The middles of rows of these heights, stacked from 40 under a panel's top with 6 between them, or `gap`, at the
@@ -7046,75 +6905,63 @@ const stackRows = (x, top, heights, gap = 6) => {
   });
 };
 
-// Async Tools (agent/ext/scale/async_tools.py, examples/15_async_tools.py), drawn as Skills draws its run: a small
-// overview at the left, and two panels that magnify Context and the tasks AsyncTools runs. A wrapped tool's call
-// starts a task in a thread of its own and returns its receipt at once, the task's id with "status": "running", so
-// the run goes on; the model may wait with wait_tasks, which returns counts and leaves the report queued. Before each
-// request the Loop takes from its inbox what has finished (AsyncTools.finished): a notice, "[Task finished] " and the
-// report as JSON under the same task id, which the request sends as a user message. Context holds the example's own
-// messages, each as the model reads it; a task is a card with its tool and its status. A card takes no fill, but the
-// status a step changes does, as a message a step adds does, and each fill clears in the next step, so a frame marks
-// only what it changes. tests/book_extensions_examples.test.mjs runs the example and
-// compares its messages and requests with these, all but the twelve hex digits in each id, which uuid4 draws anew for
-// each run (ASYNC_NAMESPACE is one run's).
+// Background Tools (agent/ext/scale/async_tools.py, examples/15_async_tools.py), drawn as Skills draws its run: a
+// small overview at the left, and two panels that magnify the reads and Context. The model calls July's three slow
+// reads in one reply, in two of the example's runs. In the first the Loop runs the calls one after another, so their
+// times add up. In the second they are background tools: each call starts its read in a thread of its own
+// (`Background`, which the first run does without) and returns a receipt at once, a task id with "status": "running",
+// so the next request goes out while all three run. wait_tasks returns as soon as one of them is done, and before the
+// next request the Loop takes its report from the inbox (AsyncTools.finished): a notice, "[Task finished] " and the
+// report as JSON under the same task id. Context holds the run's own messages, each as the model reads it. A read is a
+// row of a table, its tool, the seconds it takes and its status, a cell laid over the row, so a step marks only what
+// it changes. tests/book_extensions_examples.test.mjs runs the example and compares its messages, its times and its
+// requests with these, all but the twelve hex digits in each id, which uuid4 draws anew for each run
+// (ASYNC_NAMESPACE is one run's).
 export const ASYNC_NAMESPACE = "6ba7fc8a9fed";
 const taskId = (n) => `task-${ASYNC_NAMESPACE}-${n}`;
-const SHEET = [{ name: "Noor", email: "noor@example.test" }];
-// The messages of the run up to request 4, each [key, role, text]: a call as "Tool call: name arguments", the
-// arguments as the model sent them, and the three of one reply as "Tool calls:".
+// The reads in the order the model calls them, each [tool, the seconds it takes, what it returns].
+export const ASYNC_READS = [["read_bank", 30, "310 EUR by bank"], ["read_cash", 20, "60 EUR in cash"],
+  ["read_card", 10, "215 EUR by card"]];
+// The second run's messages up to its second wait, each [key, role, text]: what a reply says on a line of its own, and
+// a call as "Tool call: name arguments", the arguments as the model sent them. "…" in the wait's result stands for the
+// field that says when the reports come.
 export const ASYNC_CONTEXT = [
-  ["user", "user", "Summarize the event page and prepare the announcement."],
-  ["calls", "assistant", "Tool calls: read_html {}, read_xls {}, read_style {}"],
-  ...["read_html", "read_xls", "read_style"].map((tool, index) =>
-    [`r${index + 1}`, "tool", dumps({ id: taskId(index + 1), tool, status: "running" })]),
-  ["wait", "assistant", `Tool call: wait_tasks ${dumps({ timeout: 2 })}`],
-  ["counts", "tool", dumps({ ready: 1, pending: 2, delivery: "completion notices before the next request" })],
-  ["notice", "notice", `[Task finished] ${dumps({ id: taskId(2), tool: "read_xls", status: "completed",
-    content: dumps(SHEET) })}`],
-  ["fetch", "assistant", `Tool call: fetch_contacts ${dumps({ rows: SHEET })}`],
-  ["r4", "tool", dumps({ id: taskId(4), tool: "fetch_contacts", status: "running" })],
-  ["notice2", "notice", `[Task finished] ${dumps({ id: taskId(3), tool: "read_style", status: "completed",
-    content: dumps({ font: "sans-serif" }) })}`],
+  ["user", "user", "Total July: bank export, cash receipts, card statement."],
+  ["calls", "assistant", `Tool calls: ${ASYNC_READS.map(([tool]) => `${tool} {}`).join(", ")}`],
+  ...ASYNC_READS.map(([tool], n) => [`r${n + 1}`, "tool", dumps({ id: taskId(n + 1), tool, status: "running" })]),
+  ["wait", "assistant", "Tool call: wait_tasks {}"],
+  ["counts", "tool", "{\"ready\": 1, \"pending\": 2, …}"],
+  ["notice", "notice", `[Task finished] ${dumps({ id: taskId(3), tool: "read_card", status: "completed",
+    content: "215 EUR by card" })}`],
+  ["said", "assistant", "215 EUR so far, 2 reads to go.\nTool call: wait_tasks {}"],
 ];
-// What the figure folds of requests 4 to 8, as one row: how many messages they add before the last, the tools their
-// calls name, and the tasks whose notices join; then the last, send's notice, which request 9 carries, and the
-// answer to request 9.
-export const ASYNC_LATER = { messages: 13, calls: ["save_pdf", "send", "wait_tasks"], waits: 3,
-  notices: ["read_html", "fetch_contacts", "save_pdf"] };
-export const ASYNC_ANSWER = "Prepared event.pdf for 2 contacts using sans-serif.";
-// What fetch_contacts returns, the sheet's address and the event chair's (examples/15_async_tools.py), as its task
-// holds it once it has finished: the content its notice will carry.
-export const ASYNC_FOUND = dumps([...SHEET.map(({ email }) => email), "chair@example.test"]);
-export const ASYNC_SENT = ["sent", "notice", `[Task finished] ${dumps({ id: taskId(6), tool: "send",
-  status: "completed", content: dumps({ answer: ASYNC_ANSWER, network_messages_sent: 0 }) })}`];
-const asyncLater = () => `… ${ASYNC_LATER.messages} more messages: calls of save_pdf, send and wait_tasks, their `
-  + `results, and ${ASYNC_LATER.notices.length} notices`;
-// The tasks, in the order their calls start them: the three reads, the lookup, then the PDF and the announcement.
-export const ASYNC_TASKS = ["read_html", "read_xls", "read_style", "fetch_contacts", "save_pdf", "send"];
-// Its layouts. Wide, the overview's two columns stand at the left, Tasks' panel under them and Context's beside them,
-// as tall as the run's eleven messages, the row that folds what requests 4 to 8 add, send's notice and the answer; a
-// row is 680 wide, which holds 72 characters beside the role, so a receipt stands on one line. On a phone the
-// overview narrows to a stage 336 wide and a message's role stands over lines of 34 characters; under the overview
-// stands Tasks' panel, then Context: what request 3 carries, and in the same place, once the model calls
-// fetch_contacts, the rest (`split`, `shares`), so a step's row and the cards the steps around it change stand within
-// a screen of each other, and the page never goes farther than that from one step to the next.
-const ASYNC_WIDE = { chars: 72, over: false, guides: true, card: 130,
+// What the figure folds between that wait and the answer, as one row: how many messages, and the reads whose notices
+// are among them; then the answer.
+export const ASYNC_LATER = { messages: 5, notices: ["read_cash", "read_bank"] };
+const asyncLater = () => `… ${ASYNC_LATER.messages} more messages, with the notices of ${
+  ASYNC_LATER.notices.join(" and ")}`;
+export const ASYNC_ANSWER = "July came to 585 EUR: 310 by bank, 215 by card, 60 in cash.";
+// Its layouts. Wide, the overview's two columns stand at the left with the reads under them, and Context beside both,
+// as tall as the second run's messages; a row is 680 wide, which holds 72 characters beside the role, so a receipt
+// stands on one line. On a phone the overview narrows to a stage 336 wide and a message's role stands over lines of 34
+// characters; the reads stand under the overview, then Context up to the first notice, and in the same place, once the
+// model goes on from it, the rest (`split`, `shares`), so a step's rows and the cells the steps around it change stand
+// within a screen of each other.
+const ASYNC_WIDE = { chars: 72, over: false, guides: true, width: 1052,
   parts: { model: [20, 20, 132, 44], loop: [20, 110, 132, 44], tools: [20, 210, 132, 44],
-    context: [208, 110, 112, 44], tasks: [208, 210, 112, 44] },
-  panels: { context: [340, 20, 696], tasks: [20, 296, 284, 170] }, row: { x: 688, width: 680 } };
-const ASYNC_PHONE = { phone: true, split: "notice", shared: true, chars: 34, over: true, guides: false, card: 144,
+    context: [208, 110, 112, 44], background: [208, 210, 112, 44] },
+  reads: [20, 296, 300], table: { x: 170, width: 284, pad: 10 }, context: [340, 20, 696], row: 688 };
+const ASYNC_PHONE = { chars: 34, over: true, guides: false, width: 336, split: "notice",
   parts: { model: [22, 20, 132, 44], loop: [22, 110, 120, 44], tools: [22, 210, 120, 44],
-    context: [204, 110, 120, 44], tasks: [204, 210, 120, 44] },
-  panels: { context: [12, 284, 312] }, row: { x: 168, width: 292 } };
+    context: [204, 110, 120, 44], background: [204, 210, 120, 44] },
+  reads: [12, 284, 312], table: { x: 168, width: 292, pad: 10 }, context: [12, 500, 312], row: 168 };
 // The overview's lines: request and response between the Loop and the Model Client, call and result between it and
-// Tools, add and use between it and Context, as the Coding Agents figures draw them; Tools starts a task, and a
-// finished one's notice goes from Tasks into Context (`deliver`). Then, wide, the dashed guides to the panels.
-const asyncLanes = ({ model, loop, tools, context, tasks }, panels, guides) => {
+// Tools, add and use between it and Context, as the Coding Agents figures draw them; Tools starts a read in the
+// background, and a finished one's notice goes from there into Context. Then, wide, the dashed guides to the panels.
+const asyncLanes = ({ model, loop, tools, context, background }, { reads, detail }, guides) => {
   const [x, y, width, height] = loop, [down, up] = [x + 50, x + 74], right = x + width, mid = (right + context[0]) / 2;
   const [top, bottom] = [model[1] + model[3], tools[1]], notice = context[0] + 56;
-  const guide = ([px, py, pw, ph], [cx, cy, cw, ch], below) => below
-    ? `M${cx} ${cy + ch}L${px} ${py}M${cx + cw} ${cy + ch}L${px + pw} ${py}`
-    : `M${cx + cw} ${cy}L${px} ${py}M${cx + cw} ${cy + ch}L${px} ${py + ph}`;
+  const [left, edge, under] = [tools[0], background[0] + background[2], bottom + tools[3]];
   return [
     { id: "request", x: down, from: y, to: top, label: "request", labelAt: [down - 34, (y + top) / 2] },
     { id: "reply", x: up, from: top, to: y, label: "response", labelAt: [up + 38, (y + top) / 2] },
@@ -7124,92 +6971,73 @@ const asyncLanes = ({ model, loop, tools, context, tasks }, panels, guides) => {
       labelAt: [up + 26, (y + height + bottom) / 2] },
     { id: "add", y: y + 14, from: right, to: context[0], label: "add", labelAt: [mid, y + 8] },
     { id: "use", y: y + 32, from: context[0], to: right, label: "use", labelAt: [mid, y + 48] },
-    { id: "start", y: bottom + 22, from: tools[0] + tools[2], to: tasks[0], label: "start",
+    { id: "start", y: bottom + 22, from: tools[0] + tools[2], to: background[0], label: "start", of: "background",
       labelAt: [mid, bottom + 14] },
-    { id: "deliver", x: notice, from: tasks[1], to: context[1] + context[3], label: "notice",
-      labelAt: [notice + 28, (tasks[1] + context[1] + context[3]) / 2] },
-    ...guides ? [{ d: `${guide(panels.context, context)}${guide(panels.tasks, tasks, true)}`, plain: true }] : [],
+    { id: "deliver", x: notice, from: background[1], to: context[1] + context[3], label: "notice", of: "background",
+      labelAt: [notice + 28, (background[1] + context[1] + context[3]) / 2] },
+    ...guides ? [{ d: `M${context[0] + context[2]} ${context[1]}L${detail[0]} ${detail[1]}M${context[0] + context[2]} ${
+      context[1] + context[3]}L${detail[0]} ${detail[1] + detail[3]}M${left} ${under}L${reads[0]} ${reads[1]}M${edge} ${
+      under}L${reads[0] + reads[2]} ${reads[1]}`, plain: true }] : [],
   ];
 };
-// A task as a card in Tasks' panel: its tool, then its status beside its name, the status a thing of its own laid
-// over the card, so only it changes. Two cards stand to a row, 8 apart, each 56 tall, in three rows.
-const taskCard = (tool, width) =>
-  `<div class="flow-task" style="width:${width}px"><b>${escape(tool)}</b><span>status</span><span></span></div>`;
-const taskCell = (width, text, tone = "") =>
-  `<span class="flow-cell is-task${tone ? ` is-${tone}` : ""}" style="width:${width - 52}px">${escape(text)}</span>`;
-// What a finished task holds, under the cards: the task's tool over its content, the lines as a message's, and the
-// row's height for them.
-const foundLines = () => wrapText(ASYNC_FOUND, 26);
-const foundRow = (width) => `<div class="flow-line is-block is-over is-found" style="width:${width}px"><span ${
-  ""}class="flow-source">Result of fetch_contacts</span><span class="flow-said-lines">${
-  foundLines().map((line) => `<span>${escape(line)}</span>`).join("")}</span></div>`;
+// A read's row: its tool, the seconds it takes, and the room its status is laid over.
+const READ_COLUMNS = [["read", 96], ["takes", 64], ["status", 104]];
+const readRow = ([tool, seconds]) => `<div class="flow-line is-cells" style="${gridOf(READ_COLUMNS)}"><span>${
+  escape(tool)}</span><span>${seconds} s</span><span></span></div>`;
 // The row for what the figure leaves out: its lines in the sans of a placeholder, 18 apart with 7 of padding.
 const laterRow = (lines) => `<div class="flow-line is-empty is-folded"><span class="flow-said-lines">${
   lines.map((text) => `<span>${escape(text)}</span>`).join("")}</span></div>`;
 const asyncScene = (layout) => {
-  const { chars, over, card, parts: overview, row } = layout;
-  const messages = [...ASYNC_CONTEXT, ASYNC_SENT, ["answer", "assistant", ASYNC_ANSWER]];
-  const lines = Object.fromEntries(messages.map(([key, , text]) => [key, wrapText(text, chars)]));
+  const { chars, over, parts: overview, row } = layout;
+  const brief = ASYNC_READS.map(([, , found], n) => [`p${n + 1}`, "tool", found]);
+  const messages = [...ASYNC_CONTEXT, ["answer", "assistant", ASYNC_ANSWER]];
+  const lines = Object.fromEntries([...messages, ...brief].map(([key, , text]) =>
+    [key, text.split("\n").flatMap((line) => wrapText(line, chars))]));
   // The placeholder's sans is narrower than the messages' mono, so wide its line holds a third more; on a phone its
   // lines keep to the messages' 34 characters.
   const later = wrapText(asyncLater(), over ? chars : Math.floor(chars * 4 / 3)).map((text) => text.trim());
-  const keys = [...ASYNC_CONTEXT.map(([key]) => key), "later", "sent", "answer"];
-  const heights = keys.map((key) => (key === "later" ? 14 + 18 * later.length
-    : messageHeight(lines[key].length, over)));
-  // A panel's height for the rows of these heights: 40 for its head, 6 between rows and 10 under the last.
-  const tall = (list) => 40 + list.reduce((sum, height) => sum + height + 6, -6) + 10;
-  const split = layout.split ? keys.indexOf(layout.split) + 1 : keys.length;
-  const context = [...layout.panels.context, tall(heights.slice(0, split))];
-  // Tasks' panel holds its six cards, two to a row, and under them, 8 below, the row of fetch_contacts' content:
-  // `cards` is where that row starts.
-  const cards = 40 + Math.ceil(ASYNC_TASKS.length / 2) * 64;
-  const found = messageHeight(foundLines().length, true), tasksTall = cards + found + 10;
-  const panels = { ...layout.panels, context };
-  if (!layout.split) panels.tasks = [...layout.panels.tasks.slice(0, 3), tasksTall];
-  if (layout.split) {
-    // On a phone Tasks' panel stands right under the overview, and Context under it, its rest in its own place.
-    panels.tasks = [12, context[1], 312, tasksTall];
-    context[1] = panels.tasks[1] + panels.tasks[3] + 16;
-    panels.later = [12, context[1], 312, tall(heights.slice(split))];
-  }
-  const lowest = [context, panels.later].filter(Boolean).reduce((low, box) => box[1] + box[3] > low[1] + low[3]
-    ? box : low);
-  const size = layout.phone ? [336, lowest[1] + lowest[3]] : [1052, context[1] + context[3] + 20];
-  const rows = Object.fromEntries([...stackRows(row.x, context[1], heights.slice(0, split)),
-    ...panels.later ? stackRows(row.x, panels.later[1], heights.slice(split)) : []]
-    .map((at, index) => [keys[index], at]));
-  const [px, py, pw] = panels.tasks;
-  const cardAt = (index) => [px + 8 + card / 2 + (index % 2) * (card + 8), py + 68 + Math.floor(index / 2) * 64];
-  const cellAt = (index) => [cardAt(index)[0] + 20, cardAt(index)[1] + 14];
-  const places = { ...rows, empty: [px + pw / 2, py + 56], found: [px + pw / 2, py + cards + found / 2],
-    ...Object.fromEntries(ASYNC_TASKS.map((_, n) => [`done${n + 1}`, cellAt(n)])),
-    ...Object.fromEntries(ASYNC_TASKS.flatMap((tool, index) =>
-      [[`task${index + 1}`, cardAt(index)], [`run${index + 1}`, cellAt(index)]])) };
-  const shown = (key, is = "is-new") => ({ at: places[key], show: true, is });
-  const asks = ["model", "reply", "loop", "add", "context"];
+  const keys = [...ASYNC_CONTEXT.map(([key]) => key), "later", "answer"];
+  const height = (key) => (key === "later" ? 14 + 18 * later.length : messageHeight(lines[key].length, over));
+  // A panel's height for its rows: 40 for its head, 6 between rows and 10 under the last.
+  const tall = (list) => 40 + list.reduce((sum, key) => sum + height(key) + 6, -6) + 10;
+  const first = keys.slice(0, layout.split ? keys.indexOf(layout.split) + 1 : keys.length);
+  const rest = keys.slice(first.length);
+  const [cx, cy, cw] = layout.context;
+  const panels = { reads: [...layout.reads, 200], detail: [cx, cy, cw, tall(first)],
+    ...rest.length ? { later: [cx, cy, cw, tall(rest)] } : {} };
+  const stacked = (list) => Object.fromEntries(stackRows(row, cy, list.map(height)).map((at, n) => [list[n], at]));
+  const table = tableIn(READ_COLUMNS, panels.reads[1], layout.table);
+  const states = [["wait", "waiting", "warn"], ["run", "running", ""], ["done", "completed", "ok"]];
+  const each = (body) => Object.assign({}, ...ASYNC_READS.map((read, n) => body(read, n)));
+  // The first run's results stand where the second run's task ids do, under the question and the calls.
+  const places = { ...stacked(["user", "calls", ...brief.map(([key]) => key)]), ...stacked(first), ...stacked(rest),
+    ...each((_, n) => ({ [`read${n + 1}`]: table.rowAt(n),
+      ...Object.fromEntries(states.map(([state]) => [`${state}${n + 1}`, table.cellAt("status", n)])) })) };
+  const shown = (key, is = "") => ({ at: places[key], show: true, is });
+  const seconds = ASYNC_READS.map(([, takes]) => takes);
+  const turn = ["loop", "request", "model", "reply", "add", "context"];
   const answered = ["tools", "result", "loop", "add", "context"];
-  const starts = ["loop", "call", "tools", "start", "tasks"];
   return {
-    title: "Three Reads at Once, and the Sheet’s Result in Request 3",
+    title: "Three Slow Reads: 60 Seconds in Turn, 30 in the Background",
     timeline: true,
     detail: true,
     frameMs: 2300,
-    size,
-    // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
-    mirrors: { detailContext: "context", detailTasks: "tasks", ...panels.later ? { detailLater: "context" } : {} },
-    ...layout.shared && { shares: { detailContext: keys.slice(0, split), detailLater: keys.slice(split) } },
+    size: [layout.width, Math.max(...Object.values(panels).map(([, y, , h]) => y + h)) + (layout.split ? 0 : 20)],
+    // Each panel magnifies a part of the overview: a row changes there as the line into that part lands.
+    mirrors: { detailContext: "context", detailReads: "background", ...panels.later ? { detailLater: "context" } : {} },
+    ...panels.later && { shares: { detailContext: [...first, ...brief.map(([key]) => key)], detailLater: rest } },
     metrics: [
       { id: "request", label: "Model request", start: "—" },
-      { id: "running", label: "Tasks running", start: "0" },
+      { id: "waited", label: "Ada has waited", start: "0 s" },
     ],
     parts: [
       { id: "model", label: "Model Client", box: overview.model, kind: "node", as: "client" },
       { id: "loop", label: "Loop", box: overview.loop, kind: "node", as: "loop" },
       { id: "tools", label: "Tools", box: overview.tools, kind: "node", as: "tools" },
       { id: "context", label: "Context", box: overview.context, kind: "node", as: "context" },
-      { id: "tasks", label: "Tasks", box: overview.tasks, kind: "node", family: "runs" },
-      { id: "detailContext", label: "Context", box: panels.context, kind: "record", as: "context" },
-      { id: "detailTasks", label: "Background tasks in AsyncTools", box: panels.tasks, kind: "record" },
+      { id: "background", label: "Background", box: overview.background, kind: "node", family: "runs" },
+      { id: "detailContext", label: "Context", box: panels.detail, kind: "record", as: "context" },
+      { id: "detailReads", label: "The Three Reads", box: panels.reads, kind: "record" },
       ...panels.later ? [{ id: "detailLater", label: "Context, continued", box: panels.later, kind: "record",
         as: "context" }] : [],
     ],
@@ -7217,299 +7045,208 @@ const asyncScene = (layout) => {
     gates: [],
     lanes: asyncLanes(overview, panels, layout.guides),
     things: {
-      ...Object.fromEntries(messages.map(([key, role]) => [key, messageRow(role, lines[key],
-        { over, hit: ["r2", "notice"].includes(key) ? taskId(2) : "", sent: role === "notice" })])),
+      ...Object.fromEntries([...messages, ...brief].map(([key, role]) => [key, messageRow(role, lines[key],
+        { over, hit: ["r3", "notice"].includes(key) ? taskId(3) : "" })])),
       later: laterRow(later),
-      empty: `<div class="flow-line is-empty" style="width:${pw - 16}px">No background tasks yet</div>`,
-      found: foundRow(pw - 16),
-      ...Object.fromEntries(ASYNC_TASKS.flatMap((tool, index) => [[`task${index + 1}`, taskCard(tool, card)],
-        [`run${index + 1}`, taskCell(card, "running")]])),
-      ...Object.fromEntries(ASYNC_TASKS.map((_, n) => [`done${n + 1}`, taskCell(card, "completed", "ok")])),
+      head: table.head,
+      ...each((read, n) => ({ [`read${n + 1}`]: readRow(read), ...Object.fromEntries(states.map(([state, word, tone]) =>
+        [`${state}${n + 1}`, table.cell("status", word, tone)])) })),
     },
-    stages: [
+    stages: markOnce([
       {
-        name: "Start three reads",
+        name: "One after another",
+        off: ["background"],
         frames: [
-          { caption: "The user asks to summarize the event page and prepare the announcement.",
-            ...unseen(places), user: shown("user"), empty: shown("empty", ""), active: ["context"] },
-          { caption: "Loop sends request 1 to the model.", user: showing(""),
-            active: ["context", "use", "loop", "request", "model"], metrics: { request: "1" } },
-          { caption: "The model calls three reads at once.", calls: showing(), active: asks },
-          { caption: "Tools starts each read as a background task, and all three run.", calls: showing(""),
-            empty: gone, ...alike(["task1", "task2", "task3"], showing("")),
-            ...alike(["run1", "run2", "run3"], showing()), active: starts, metrics: { running: "3" } },
-          { caption: "Each call’s result comes back at once: a task id, status running.",
-            ...alike(["run1", "run2", "run3"], showing("")), ...alike(["r1", "r2", "r3"], showing()),
-            active: answered },
+          { caption: "Ada asks for July’s total, from three sources that are slow to read.", ...unseen(places),
+            user: shown("user", "is-new"), head: { at: table.headAt, show: true, is: "" },
+            ...each((_, n) => ({ [`read${n + 1}`]: shown(`read${n + 1}`) })), active: ["context"] },
+          { caption: "The model calls all three reads in one reply.", calls: showing(), active: turn,
+            metrics: { request: "1" } },
+          // The first read is done, the second runs and the third waits: the moment that shows the order.
+          { caption: "The Loop runs them one after another, so each waits its turn.", tag: "problem",
+            ...alike(["done1", "run2", "wait3"], showing()), last: ["done1", "run2", "wait3"],
+            active: ["loop", "call", "tools"], metrics: { waited: `${seconds[0]} s` } },
+          { caption: "Their times add up: Ada waits 60 seconds before the model can answer.",
+            ...alike(["run2", "wait3"], gone), ...alike(["done2", "done3", "p1", "p2", "p3"], showing()),
+            first: ["run2", "wait3", "done2", "done3"], active: answered,
+            metrics: { waited: `${seconds.reduce((sum, takes) => sum + takes)} s` } },
+        ],
+      },
+      {
+        name: "In the background",
+        tag: "fix",
+        frames: [
+          { caption: "Now the reads are background tools, and all three start together.",
+            ...alike(["p1", "p2", "p3", "done1", "done2", "done3"], gone), first: ["p1", "p2", "p3"],
+            ...alike(["run1", "run2", "run3"], showing()), active: ["loop", "call", "tools", "start", "background"],
+            metrics: { waited: "0 s" } },
+          { caption: "Each call returns a task id at once, while its read goes on.",
+            ...alike(["r1", "r2", "r3"], showing()), active: answered },
         ],
       },
       {
         name: "The run goes on",
         frames: [
-          { caption: "Request 2 carries the three ids, and the model calls `wait_tasks`.",
-            ...alike(["r1", "r2", "r3"], showing("")), wait: showing(),
-            active: ["context", "use", "loop", "request", "model", "reply", "add"], metrics: { request: "2" } },
-          // The sheet ends while request 2 waits (examples/15_async_tools.py, ENDS): its result is queued, not sent.
-          { caption: "During that wait, `read_xls` finishes, and its result is ready.", run2: gone, wait: showing(""),
-            done2: showing(), active: ["loop", "call", "tools", "tasks"], metrics: { running: "2" } },
-          { caption: "The wait returns counts, not the result: 1 ready, 2 pending.", done2: showing(""),
-            counts: showing(), active: answered },
+          { caption: "So the next request goes out while all three are still running.",
+            active: ["context", "use", "loop", "request", "model", "background", "run1", "run2", "run3"],
+            metrics: { request: "2" } },
+          { caption: "The model has nothing to add up yet, so it calls `wait_tasks`.", wait: showing(),
+            active: ["model", "reply", "loop", "add", "context"] },
         ],
       },
       {
-        name: "A notice joins request 3",
+        name: "A result joins",
         frames: [
-          { caption: "Before request 3, `read_xls`’s result joins Context as a notice.", counts: showing(""),
-            notice: showing(), active: ["tasks", "deliver", "context"] },
-          { caption: "It carries the same task id that `read_xls`’s call returned.", r2: showing("is-same"),
-            notice: showing("is-same"), active: ["context"], about: ["r2", "notice"] },
-          { caption: "Request 3 sends the notice to the model as a user message.", r2: showing(""),
-            notice: showing("is-sent"), active: ["context", "use", "loop", "request", "model"],
+          { caption: "The card’s read is done first, after 10 seconds, and ends the wait.",
+            run3: gone, done3: showing(), counts: showing(), first: ["run3", "done3"],
+            active: ["background", ...answered], metrics: { waited: `${Math.min(...seconds)} s` } },
+          { caption: "Its result joins the next request as a notice, under the same task id.",
+            r3: showing("is-same"), notice: showing("is-new is-same"), about: ["r3", "notice"],
+            active: ["background", "deliver", "context", "use", "loop", "request", "model"],
             metrics: { request: "3" } },
-        ],
-      },
-      {
-        name: "A fourth task",
-        frames: [
-          { caption: "While request 3 is out, `read_style` finishes; its result waits.", run3: gone,
-            done3: showing(), active: ["model", "tasks"], metrics: { running: "1" } },
-          { caption: "The model calls `fetch_contacts` with the sheet’s row, from the notice.", fetch: showing(),
-            done3: showing(""), active: asks },
-          { caption: "Tools starts it as a fourth task, while `read_html` still runs.", fetch: showing(""),
-            task4: showing(""), run4: showing(), active: starts, metrics: { running: "2" } },
-          { caption: "Its result is another task id, and the run goes on.", run4: showing(""), r4: showing(),
-            active: answered },
-          { caption: "Before request 4, `read_style`’s result joins Context the same way.", r4: showing(""),
-            notice2: showing(), active: ["tasks", "deliver", "context"] },
-        ],
-      },
-      {
-        // examples/15_async_tools.py's ENDS: read_html ends during the wait request 4's reply asks for,
-        // fetch_contacts during request 5, and save_pdf starts only from request 5's reply; it ends during request 6,
-        // send starts from request 7's reply, and it ends during request 8's wait.
-        name: "The last tasks",
-        frames: [
-          { caption: "Request 4’s reply calls `wait_tasks`, and during that wait `read_html` ends.", run1: gone,
-            done1: showing(), notice2: showing(""),
-            active: ["tasks"], metrics: { request: "4", running: "1" } },
-          // fetch_contacts returns the rows' addresses and the event chair's (examples/15_async_tools.py), which its
-          // task holds under the cards, so the answer's count of 2 has been told, and shown, before the answer.
-          { caption: "During request 5, `fetch_contacts` returns Noor’s email and the chair’s.", run4: gone,
-            done1: showing(""), done4: showing(), found: showing(), active: ["tasks"],
-            metrics: { request: "5", running: "0" } },
-          { caption: "Request 5’s reply starts `save_pdf` as a task, from `read_html`’s page.",
-            ...alike(["done4", "found"], showing("")), task5: showing(""), run5: showing(), active: starts,
-            metrics: { running: "1" } },
-          { caption: "Request 7’s reply starts send, now that its three inputs are in.", run5: gone, done5: showing(),
-            task6: showing(""), run6: showing(), active: starts, metrics: { request: "7" } },
-          { caption: "During request 8’s wait, send ends, and no task is left running.", run6: gone,
-            done5: showing(""), done6: showing(), active: ["tasks"], metrics: { request: "8", running: "0" } },
+          { caption: "The model tells Ada the 215 EUR so far, and waits for the other two.", r3: { is: "" },
+            said: showing(), active: ["model", "reply", "loop", "add", "context"] },
         ],
       },
       {
         name: "The answer",
         frames: [
-          // What requests 4 to 8 add folds into one row; send's notice, the last, stands whole under it, and request 9
-          // sends it, as a user message: read_style's notice, which request 4 sent, says so too.
-          { caption: "`send`’s notice joins last; the model answers request 9 with what it says.",
-            done6: showing(""), later: showing(), sent: showing("is-new is-sent"), notice2: showing("is-sent"),
-            answer: showing(), active: asks, metrics: { request: "9" }, about: ["sent"] },
+          { caption: "The cash receipts, then the bank’s export, join the same way.",
+            ...alike(["run1", "run2"], gone), ...alike(["done1", "done2", "later"], showing()),
+            first: ["run1", "run2", "done1", "done2"], active: ["background", "deliver", "context"],
+            metrics: { request: "4", waited: `${Math.max(...seconds)} s` } },
+          { caption: "All three are in after 30 seconds: July came to 585 EUR.", answer: showing(), active: turn,
+            metrics: { request: "5" } },
         ],
       },
-    ],
+    ]),
   };
 };
 const asyncTools = { ...asyncScene(ASYNC_WIDE), layouts: { phone: asyncScene(ASYNC_PHONE) } };
 
 // MCP Loading (agent/mcp/__init__.py and server.py, examples/74_mcp_loading.py's second run), drawn as Skills draws
-// its run: a small overview, where MCP Client stands over the three servers it starts and Tool Cache holds the list
-// archive left in the first run, and three panels at its right, in the order the run uses them: the servers, a row
-// for each with the two choices it makes; the definitions every request offers and what they take; and Context, the
-// run's messages as the model reads them. A server lights as it starts: McpServers.start reads archive's list from
-// the cache, so archive waits and offers that list, and starts text and catalog together, each in a thread of its
-// own. The app sets always_load on text, so its two tools ride in every request; McpServers.split leaves catalog's
-// hundred and archive's two to a search, and find_tools and call_tool stand in for them. The search reads archive's cached list
-// and starts nothing; the first call does, as McpServer.call starts a waiting server, then compares the tool it
-// lists with the cached one before it sends the call. A server's status says what it is, so it takes no fill.
-// tests/book_extensions_examples.test.mjs runs the example and compares the tools, their descriptions, the token
-// counts, the servers' states and Context's rows with these.
+// its run: a small overview, where MCP Client stands over the three servers it starts and the Saved list holds the
+// tools archive listed in the first run, and two panels at its right: the servers, a row for each with when it starts,
+// and Context, the run's messages as the model reads them. A server lights as it starts: McpServers.start reads
+// archive's list from the cache, which the page calls the saved list, so archive waits and offers that list, and
+// starts text and catalog together, each in a thread of its own. The search is Tool Search's, so one frame has it: it
+// reads the saved list and starts nothing. The first call does: McpServer.call starts a waiting server, then compares
+// the tool it lists with the saved one, and sends the call only if they match: the two light together, the live one in
+// MCP Client and the saved one in its list, while the call waits. A server's status says what it is, so it takes no
+// fill.
+// tests/book_extensions_examples.test.mjs runs the example and compares the servers, the saved list and Context's rows
+// with these.
 export const MCP_LOADING = {
-  // Each server: its name, when it starts, how many tools it lists, and when a request offers them.
-  servers: [["text", "at startup", "2", "every request"], ["catalog", "at startup", "100", "by search"],
-    ["archive", "first call", "2", "by search"]],
-  // archive's tools as the first run kept them in the cache, by the names the server lists them by.
-  cached: ["find_receipt", "list_receipts"],
-  // The tools every request offers, in the request's order, each with its description.
-  offered: [
-    ["find_tools", "Search the names and descriptions of tools that are not offered. The result gives each match's "
-      + "definition; call one with call_tool. Search again if a needed tool is absent."],
-    ["mcp__text__word_count", "Count the words of a text. (MCP server text)"],
-    ["mcp__text__shout", "Return a text in capital letters. (MCP server text)"],
-    ["call_tool", "Call a tool that find_tools returned, by its name, with arguments that follow the definition in "
-      + "the search result."],
-  ],
-  // The example's estimates of what the definitions take: the four offered, and every server's tools.
-  tokens: "382", every: "8,597",
+  // Each server: its name, and when it starts.
+  servers: [["text", "at startup"], ["catalog", "at startup"], ["archive", "first call"]],
+  // archive's tools as the first run saved them, by the names the server lists them by.
+  saved: ["find_receipt", "list_receipts"],
   reply: "Receipt 41: hotel night, 212.40 EUR",
 };
 // The run's messages, each [key, role, text] as result.messages has them: the question, each call as "Tool call: name
-// arguments", the arguments as the model sent them, each result as the model was told it, and the answer. The search's
-// result is cut after its first match, find_receipt's definition, at "…": the second, list_receipts', follows it.
+// arguments", the arguments as the model sent them, each result as the model was told it, and the answer. Of the
+// search's result only the first match's name stands, find_receipt's; a mark stands for what each "…" leaves out.
 const ARCHIVED = (name) => `mcp__archive__${name}`;
-const FIRST_MATCH = { name: ARCHIVED("find_receipt"),
-  description: "Find an archived expense receipt by its number. (MCP server archive)",
-  parameters: { type: "object", properties: { number: { type: "integer" } }, required: ["number"] } };
 export const MCP_CONTEXT = [
   ["cUser", "user", "What was in archived receipt 41?"],
   ["cFind", "assistant", "Tool call: find_tools {\"query\": \"archived receipt\"}"],
-  ["cMatches", "tool", `${dumps({ activated: MCP_LOADING.cached.map(ARCHIVED), matches: [FIRST_MATCH] }).slice(0, -2)}, …]}`],
+  ["cMatches", "tool", `{…, "matches": [{"name": "${ARCHIVED("find_receipt")}", …}, …]}`],
   ["cCall", "assistant", `Tool call: call_tool ${dumps({ name: ARCHIVED("find_receipt"), arguments: { number: 41 } })}`],
   ["cReceipt", "tool", MCP_LOADING.reply],
   ["cAnswer", "assistant", "Receipt 41 was a hotel night, 212.40 EUR."],
 ];
 // What call_tool's row marks as Tools unwraps it: the tool it names, and the argument.
 const UNWRAPPED = [[ARCHIVED("find_receipt"), "is-name"], ["\"number\": 41", "is-name"]];
-const MCP_COLUMNS = [["server", 110], ["starts", 130], ["tools", 70], ["offered", 150], ["status", 120]];
-// A server's row, its choices filled and its status left to the cell laid over it; on a phone a card of two lines, 40
-// tall and 4 apart, the first centered 60 under the panel's top: the server and when it starts ("on first call" for
-// the table's "first call"), then how many tools it has and how they are offered. A phone's status stands in the
-// server's box in the overview instead.
+const MCP_COLUMNS = [["server", 160], ["starts", 220], ["status", 200]];
+// A server's row, its status left to the cell laid over it; on a phone a line that says when it starts ("on first
+// call" for the table's "first call"), its status standing in the server's box in the overview instead.
 const serverRow = (values) => `<div class="flow-line is-cells" style="${gridOf(MCP_COLUMNS)}">${
   values.map((value) => `<span>${escape(value)}</span>`).join("")}<span></span></div>`;
-const SERVER_CARD = { height: 40, gap: 4, first: 60 };
-const serverCard = ([name, starts, tools, offered]) => `<div class="flow-line is-card is-server"><span><b>${
-  escape(name)}</b> starts ${escape(starts.startsWith("at ") ? starts : `on ${starts}`)}</span><span>${
-  escape(tools)} tools, offered ${escape(offered)}</span></div>`;
-// A tool's definition as the request carries it: its name, then its description, broken as `wrapText` breaks a line;
-// on a phone the name stands over the description.
-const definition = (name, lines, over) => `<div class="flow-line is-def${lines.length > 1 || over ? " is-block" : ""}${
-  over ? " is-over" : ""}"><span class="flow-source">${escape(name)}</span><span class="flow-said-lines">${
-  lines.map((text) => `<span>${escape(text)}</span>`).join("")}</span></div>`;
-const definitionHeight = (count, over) => over ? 8 + 18 * (count + 1) : count > 1 ? 8 + 18 * count : 32;
-// What the definitions take, under them: in each request, and were every server's tools loaded; on a phone the one
-// over the other.
-const readout = (over) => `<div class="flow-line is-readout${over ? " is-over" : ""}">${[
-  ["In each request", `about ${MCP_LOADING.tokens} tokens`], ["With every tool loaded", `about ${MCP_LOADING.every} tokens`],
-].map(([name, value]) => `<span><span>${name}</span><b>${value}</b></span>`).join("")}</div>`;
-const readoutHeight = (over) => over ? 56 : 32;
+const serverLine = ([name, starts]) => `<div class="flow-line is-server"><span><b>${escape(name)}</b> starts ${
+  escape(starts.startsWith("at ") ? starts : `on ${starts}`)}</span></div>`;
+// The tool archive lists once it has started, under check in MCP Client: quiet as it arrives, lit while it is compared
+// with the saved one, and marked once they match, as `marked` marks a thing a check decides.
+const LIVE_TOOL = `<span class="flow-pill flow-marked"><span class="flow-marks">${MARK.done}${
+  MARK.stop}</span><span class="flow-source">live</span>${MCP_LOADING.saved[0]}</span>`;
 // Its layouts. Wide, Tools stands beside the Loop, so a call goes across and then down to MCP Client and the server
-// under it, along one line; Tool Cache, tall enough for archive's two tools, stands under the Loop. The servers'
-// table and then the definitions stand at the overview's right, a row 600 wide, a description holding 51 characters
-// beside its name; Context stands under them all, as wide as the stage, a message holding 108 beside its role. On a
-// phone the same overview narrows to a stage 336 wide, each server's box tall enough for its status under its name;
-// the definitions stand over it and the other panels under it, a name or a role over lines of 34 characters and
-// each server a card. A phone's Tool Cache stands 20 under the Loop, so the step from the servers' cards to the cache,
-// and the one from the definitions to Context, take the page less than a screen's height.
-const LOADING_WIDE = { chars: 51, said: 108, over: false, guides: true, width: 1040,
+// under it, along one line; the Saved list, tall enough for archive's two tools, stands under the Loop, and MCP Client
+// is tall enough for two rows. The servers' table and then Context stand at the overview's right, a row 600 wide, a
+// message holding 60 characters beside its role. On a phone the same overview narrows to a stage 336 wide, each
+// server's box tall enough for its status under its name; the servers stand over it and Context under it, a role over
+// lines of 34 characters. A phone's Saved list stands 20 under the Loop.
+const LOADING_WIDE = { said: 60, over: false, width: 1040,
   parts: { model: [20, 20, 132, 44], loop: [20, 100, 132, 72], tools: [212, 100, 140, 72],
-    cache: [20, 208, 132, 100], mcp: [20, 344, 332, 72], text: [20, 452, 100, 44], catalog: [136, 452, 100, 44],
-    archive: [252, 452, 100, 44] },
-  panels: { servers: [400, 20, 620, 200], context: [20, 1000], gap: 14 }, row: LEDGER_ROW };
-const LOADING_PHONE = { chars: 34, said: 34, over: true, guides: false, width: 336,
-  parts: { model: [22, 20, 132, 44], loop: [22, 100, 120, 72], tools: [184, 100, 140, 72],
-    cache: [22, 192, 120, 100], mcp: [22, 324, 302, 72], text: [22, 432, 94, 72], catalog: [126, 432, 94, 72],
-    archive: [230, 432, 94, 72] },
-  panels: { servers: [12, 0, 312], context: [12, 312], gap: 16 }, row: PHONE_ROW };
+    saved: [20, 208, 132, 100], mcp: [20, 344, 332, 104], text: [20, 484, 100, 44], catalog: [136, 484, 100, 44],
+    archive: [252, 484, 100, 44] },
+  panels: { servers: [400, 20, 620, 200], context: [400, 234, 620] }, row: LEDGER_ROW };
+const LOADING_PHONE = { said: 34, over: true, width: 336,
+  parts: { model: [22, 186, 132, 44], loop: [22, 266, 120, 72], tools: [184, 266, 140, 72],
+    saved: [22, 358, 136, 100], mcp: [22, 490, 302, 104], text: [22, 630, 94, 72], catalog: [126, 630, 94, 72],
+    archive: [230, 630, 94, 72] },
+  panels: { servers: [12, 12, 312, 158], context: [12, 718, 312] }, row: PHONE_ROW };
 // The overview's lines: request and response, the call between the Loop and Tools and its result, the call on to
-// MCP Client and what comes back (the tools a server lists, or a call's result), the cache's list read, a start for
-// each server, and archive's start, the tools it lists, the call and its reply, over archive and under Tools, so a
-// call goes down along one line. Then, wide, the dashed guides from Tools to its panel.
-const loadingLanes = ({ model, loop, tools, cache, mcp, text, catalog, archive }, panels, guides) => {
+// MCP Client and its result, the saved list read, a start for each server, and archive's start, the tools it lists,
+// the call and its reply, over archive and under Tools, so a call goes down along one line.
+const loadingLanes = ({ model, loop, tools, saved, mcp, text, catalog, archive }) => {
   const [x, y, width] = loop, [down, up] = [x + 50, x + 74], top = model[1] + model[3];
   const [right, left, mid] = [x + width, tools[0], (x + width + tools[0]) / 2];
   const [aside, back] = [archive[0] + 24, archive[0] + 48], [under, over] = [tools[1] + tools[3], mcp[1]];
   const [low, servers] = [mcp[1] + mcp[3], text[1]], between = (low + servers) / 2;
-  const read = cache[0] + cache[2] / 2;
+  const read = saved[0] + saved[2] / 2;
   const start = (id, [sx]) => ({ id, x: sx + 50, from: low, to: servers, label: "start", labelAt: [sx + 26, between] });
-  const [tx, ty, , th] = panels.tools;
   return [
     { id: "request", x: down, from: y, to: top, label: "request", labelAt: [down - 34, (y + top) / 2] },
     { id: "reply", x: up, from: top, to: y, label: "response", labelAt: [up + 38, (y + top) / 2] },
     { id: "call", y: y + 24, from: right, to: left, label: "call", labelAt: [mid, y + 16] },
     { id: "result", y: y + 48, from: left, to: right, label: "result", labelAt: [mid, y + 64] },
     { id: "pass", x: aside, from: under, to: over, label: "call", labelAt: [aside - 24, (under + over) / 2] },
-    { id: "offer", x: back, from: over, to: under, label: "tools", labelAt: [back + 26, (under + over) / 2] },
     { id: "back", x: back, from: over, to: under, label: "result", labelAt: [back + 28, (under + over) / 2] },
-    { id: "read", x: read, from: cache[1] + cache[3], to: over, label: "read",
-      labelAt: [read + 26, (cache[1] + cache[3] + over) / 2] },
+    { id: "read", x: read, from: saved[1] + saved[3], to: over, label: "read",
+      labelAt: [read + 26, (saved[1] + saved[3] + over) / 2] },
     start("startText", text), start("startCatalog", catalog),
     { id: "startArchive", x: aside, from: low, to: servers, label: "start", labelAt: [aside - 24, between] },
     { id: "listArchive", x: back, from: servers, to: low, label: "tools", labelAt: [back + 24, between] },
     { id: "callArchive", x: aside, from: low, to: servers, label: "call", labelAt: [aside - 22, between] },
     { id: "replyArchive", x: back, from: servers, to: low, label: "reply", labelAt: [back + 24, between] },
-    ...guides ? [{ d: `M${tools[0] + tools[2]} ${tools[1]}L${tx} ${ty}M${tools[0] + tools[2]} ${under}L${tx} ${ty + th}`,
-      plain: true }] : [],
   ];
 };
-// A count at the right of a panel's header, one face a value (tools-walkthrough.css `.flow-head-count`).
-const headCount = (width, faces) => `<div class="flow-head-count" style="width:${width}px">${faces.map((face) =>
-  `<span class="flow-face">${face}</span>`).join("")}</div>`;
 const loadingScene = (layout) => {
-  const { chars, over, row } = layout;
+  const { over, row, parts: overview } = layout;
   const cards = row === PHONE_ROW;
-  // The servers' panel: as tall as its table, or on a phone its three cards. The definitions' panel stands under
-  // it, as tall as its rows; wide, Context stands under that and the overview, as tall as the run's messages. On a
-  // phone the servers and the definitions stand over the overview, so the step that says how many wait for a search
-  // keeps the servers' counts in view with the definitions, and Context stands right under the overview: the search
-  // and the first call change the overview and Context in turn, so each pair stands together. A server's status
-  // changes in its box, so after the first step nothing changes in its card.
-  const cardsEnd = SERVER_CARD.first - SERVER_CARD.height / 2 + 3 * SERVER_CARD.height + 2 * SERVER_CARD.gap;
-  const lines = MCP_LOADING.offered.map(([, does]) => wrapText(does, chars));
-  const heights = [...lines.map((list) => definitionHeight(list.length, over)), readoutHeight(over)];
   const said = Object.fromEntries(MCP_CONTEXT.map(([key, , text]) => [key, wrapText(text, layout.said)]));
   const saidHeights = MCP_CONTEXT.map(([key]) => messageHeight(said[key].length, over));
-  const [cx, cw] = layout.panels.context, gap = layout.panels.gap, under = ([, y, , h]) => y + h + gap;
-  let servers = layout.panels.servers, tools, context, overview = layout.parts;
-  if (cards) {
-    servers = [servers[0], 12, servers[2], cardsEnd + 8];
-    tools = [servers[0], under(servers), servers[2], panelHeight(heights)];
-    const down = under(tools) - overview.model[1];
-    overview = Object.fromEntries(Object.entries(overview).map(([id, [x, y, w, h]]) => [id, [x, y + down, w, h]]));
-    context = [cx, under(overview.archive), cw, panelHeight(saidHeights)];
-  } else {
-    tools = [servers[0], under(servers), servers[2], panelHeight(heights)];
-    context = [cx, Math.max(under(tools), under(overview.archive)), cw, panelHeight(saidHeights)];
-  }
-  const panels = { servers, tools, context };
-  const size = [layout.width, Math.max(...[context, tools, servers].map(([, y, , h]) => y + h))];
-  const [defs, sums] = ((at) => [at.slice(0, -1), at.at(-1)])(stackRows(row.x, tools[1], heights));
-  const rows = Object.fromEntries(stackRows(cx + cw / 2, context[1], saidHeights)
+  const [cx, cy, cw] = layout.panels.context;
+  const panels = { servers: layout.panels.servers, context: [cx, cy, cw, panelHeight(saidHeights)] };
+  const size = [layout.width, Math.max(...[panels.context, overview.archive].map(([, y, , h]) => y + h))];
+  const rows = Object.fromEntries(stackRows(cx + cw / 2, cy, saidHeights)
     .map((at, index) => [MCP_CONTEXT[index][0], at]));
-  // The servers' table, or on a phone their cards: where each row stands, and its status cell, on a phone in the
+  // The servers' table, or on a phone their lines: where each row stands, and its status cell, on a phone in the
   // server's box, under its name.
-  const table = tableIn(MCP_COLUMNS, servers[1], row);
-  const cardAt = (index) => [row.x, servers[1] + SERVER_CARD.first + index * (SERVER_CARD.height + SERVER_CARD.gap)];
-  const rowAt = (index) => cards ? cardAt(index) : table.rowAt(index);
+  const table = tableIn(MCP_COLUMNS, panels.servers[1], row);
+  const lines = stackRows(row.x, panels.servers[1], [32, 32, 32]);
+  const rowAt = (index) => cards ? lines[index] : table.rowAt(index);
   const boxes = ["text", "catalog", "archive"].map((id) => overview[id]);
   const statusAt = (index) => cards ? ((([bx, by, bw]) => [bx + bw / 2, by + 50])(boxes[index]))
     : table.cellAt("status", index);
   const status = (text, tone) => tableCell({ width: cards ? boxes[0][2] - 16 : MCP_COLUMNS.at(-1)[1] }, text, tone);
   const [loopRest, toolsRest] = [restIn(overview.loop), restIn(overview.tools)];
-  const mcpRest = [toolsRest[0], restIn(overview.mcp)[1]];
-  // archive's reply, whole, stands in the middle of MCP Client, which is wide enough to hold it.
-  const mcpMiddle = restIn(overview.mcp);
+  // MCP Client's two rows: the call waits in the upper one, under Tools and over archive, and the live tool rests in
+  // the lower one, at the left, clear of the call's way on. archive's reply, whole, stands in the middle of the part,
+  // which is wide enough to hold it.
+  const [mx, my] = overview.mcp, mcpMiddle = restIn(overview.mcp);
+  const callAt = [toolsRest[0], my + 50], liveAt = [mx + 88, my + 82];
   const middle = ([bx, by, bw, bh]) => [bx + bw / 2, by + bh / 2];
   const archiveAt = middle(overview.archive);
-  // Tool Cache's two tools, one under the other in the room under its name, 26 tall and 6 apart.
-  const [cacheX, cacheY] = [overview.cache[0] + overview.cache[2] / 2, overview.cache[1] + NAME_BAND + 17];
-  const names = MCP_LOADING.offered.map(([name]) => name);
-  const keys = ["defFind", "defCount", "defShout", "defCall"];
-  // The request Context holds, by its number, as the example counts them: wide, at the right of Context's head; on a
-  // phone, where Context is taller than the room, at the right of the role of the first message the request adds,
-  // so the count and the rows the request adds stand in one view.
-  const heightOf = Object.fromEntries(MCP_CONTEXT.map(([key], index) => [key, saidHeights[index]]));
-  const countAt = (key) => cards ? [cx + cw - 14 - 60, rows[key][1] - heightOf[key] / 2 + 14]
-    : [cx + cw - 14 - 60, context[1] + 20];
-  const places = { ...Object.fromEntries(keys.map((key, index) => [key, defs[index]])), tokens: sums,
-    requestCount: countAt("cUser"),
-    empty: [row.x, tools[1] + 56], noMessages: [cx + cw / 2, context[1] + 56], ...rows,
+  // The Saved list's two tools, one under the other in the room under its name, 26 tall and 6 apart.
+  const [savedX, savedY] = [overview.saved[0] + overview.saved[2] / 2, overview.saved[1] + NAME_BAND + 17];
+  const places = { noMessages: [cx + cw / 2, cy + 56], ...rows,
     ...Object.fromEntries(["rowText", "rowCatalog", "rowArchive"].map((key, index) => [key, rowAt(index)])),
     textRunning: statusAt(0), catalogRunning: statusAt(1), archiveWaiting: statusAt(2), archiveRunning: statusAt(2),
-    cachedFind: [cacheX, cacheY], cachedList: [cacheX, cacheY + 32],
+    savedFind: [savedX, savedY], savedList: [savedX, savedY + 32],
     // archive's reply rises from it to MCP Client; on a phone from the stage's middle, so the whole line, waiting
     // unseen, never reaches past the stage's right edge and scrolls the card sideways.
-    find: loopRest, callR: toolsRest, listed: archiveAt, replied: cards ? [mcpMiddle[0], archiveAt[1]] : archiveAt,
-    reply: mcpRest };
+    callR: toolsRest, live: archiveAt, replied: cards ? [mcpMiddle[0], archiveAt[1]] : archiveAt,
+    reply: [toolsRest[0], mcpMiddle[1]] };
   const shown = (key, is = "") => ({ at: places[key], show: true, is });
   return {
     title: "Two Servers Start at Once, the Third on Its First Call",
@@ -7517,48 +7254,42 @@ const loadingScene = (layout) => {
     detail: true,
     frameMs: 2300,
     size,
-    // The definitions' panel magnifies Tools, and the servers' panel the three servers, which stand in a part of
-    // their own that draws nothing (`is-group`), so a row there changes as the line into its server lands.
-    mirrors: { detailTools: "tools", detailServers: "servers" },
+    // The servers' panel magnifies the three servers, which stand in a part of their own that draws nothing
+    // (`is-group`), so a row there changes as the line into its server lands.
+    mirrors: { detailServers: "servers" },
     parts: [
       { id: "model", label: "Model Client", box: overview.model, kind: "node", as: "client" },
       { id: "loop", label: "Loop", box: overview.loop, top: true, as: "loop" },
       { id: "tools", label: "Tools", box: overview.tools, top: true, as: "tools" },
-      { id: "cache", label: "Tool Cache", box: overview.cache, top: true, family: "data" },
+      { id: "saved", label: "Saved list", box: overview.saved, top: true, family: "data" },
       { id: "mcp", label: "MCP Client", box: overview.mcp, top: true, as: "mcp" },
       { id: "servers", label: "", box: [overview.text[0], overview.text[1], overview.archive[0] + overview.archive[2]
         - overview.text[0], overview.text[3]], kind: "group" },
       ...["text", "catalog", "archive"].map((id) =>
         ({ id, label: id, box: overview[id], kind: "node", outside: true, top: cards })),
       { id: "detailServers", label: "MCP servers", box: panels.servers, kind: "record" },
-      { id: "detailTools", label: "Tools every request offers", box: panels.tools, kind: "record", as: "tools" },
       { id: "detailContext", label: "Context", box: panels.context, kind: "record", as: "context" },
     ],
     focus: [],
     gates: [],
-    lanes: loadingLanes(overview, panels, layout.guides),
+    lanes: loadingLanes(overview),
     things: {
-      ...Object.fromEntries(keys.map((key, index) => [key, definition(names[index], lines[index], over)])),
-      tokens: readout(over),
-      requestCount: headCount(120, [1, 2, 3].map((n) => `Request <b>${n}</b>`)),
-      empty: EMPTY("No tools offered yet"),
-      noMessages: EMPTY("No messages yet").replace("is-empty", "is-empty is-message"),
+      noMessages: EMPTY("No messages yet"),
       ...Object.fromEntries(MCP_CONTEXT.map(([key, role]) => [key, textRow(role, said[key],
-        { over, kind: "is-message", marks: key === "cCall" ? UNWRAPPED : [] })])),
+        { over, marks: key === "cCall" ? UNWRAPPED : [] })])),
       ...cards ? {} : { head: table.head },
       ...Object.fromEntries(["rowText", "rowCatalog", "rowArchive"].map((key, index) =>
-        [key, (cards ? serverCard : serverRow)(MCP_LOADING.servers[index])])),
+        [key, (cards ? serverLine : serverRow)(MCP_LOADING.servers[index])])),
       textRunning: status("running", "ok"), catalogRunning: status("running", "ok"),
       archiveWaiting: status("waiting", "warn"), archiveRunning: status("running", "ok"),
-      // What the cache holds: archive's tool list, from the example's first run.
-      cachedFind: record(MCP_LOADING.cached[0]), cachedList: record(MCP_LOADING.cached[1]),
-      find: callPill("find_tools", "find_tools"),
+      // What the example's first run saved: archive's tool list.
+      savedFind: record(MCP_LOADING.saved[0]), savedList: record(MCP_LOADING.saved[1]),
       // The call the model makes, call_tool, which Tools unwraps into the server's tool and its number.
       callR: callPill("call_tool", `<span class="flow-called">call_tool</span><span
         class="flow-unwrapped">find_receipt</span>`),
-      // The tool archive lists once it starts, the one the cache had; and its reply, whole as it reaches MCP Client,
-      // then as a pill that fits Tools.
-      listed: record(MCP_LOADING.cached[0]),
+      // The tool archive lists once it starts, which MCP Client compares with the saved one; and its reply, whole as it
+      // reaches MCP Client, then as a pill that fits Tools.
+      live: LIVE_TOOL,
       replied: `<span class="flow-pill is-result">${escape(MCP_LOADING.reply)}</span>`,
       reply: `<span class="flow-pill is-result">Receipt 41</span>`,
     },
@@ -7567,87 +7298,75 @@ const loadingScene = (layout) => {
         name: "Start",
         off: ["text", "catalog", "archive"],
         frames: [
-          { caption: "Three servers: text and catalog start at startup, archive on first call.",
+          { caption: "Three servers: `text` and `catalog` start at startup, `archive` on first call.",
             ...unseen(places), ...cards ? {} : { head: { at: table.headAt, show: true, is: "" } },
-            empty: shown("empty"), noMessages: shown("noMessages"), rowText: shown("rowText"),
-            rowCatalog: shown("rowCatalog"), rowArchive: shown("rowArchive"), cachedFind: shown("cachedFind"),
-            cachedList: shown("cachedList"), active: ["detailServers"] },
-          { caption: "The cache keeps archive’s list from its last run, so archive waits.",
-            archiveWaiting: showing(""), active: ["cache", "read", "mcp"] },
-          { caption: "MCP Client starts text and catalog together, each in its own thread.", off: ["archive"],
+            noMessages: shown("noMessages"), rowText: shown("rowText"), rowCatalog: shown("rowCatalog"),
+            rowArchive: shown("rowArchive"), savedFind: shown("savedFind"), savedList: shown("savedList"),
+            active: ["detailServers"] },
+          { caption: "An earlier run saved `archive`’s tool list, so `archive` waits.",
+            archiveWaiting: showing(""), active: ["saved", "read", "mcp"] },
+          { caption: "MCP Client starts `text` and `catalog` together, each in its own thread.", off: ["archive"],
             ...alike(["textRunning", "catalogRunning"], showing("")),
             active: ["mcp", "startText", "startCatalog", "text", "catalog"] },
         ],
       },
       {
-        name: "Tools",
-        off: ["archive"],
-        frames: [
-          { caption: "The app sets `always_load` on text: its two tools go in every request.", empty: gone,
-            ...alike(["defCount", "defShout"], showing()), active: ["mcp", "offer", "tools"] },
-          // catalog's 100 and archive's 2 light in the servers' panel, where the counts stand.
-          { caption: "The other 102 wait for a search; `find_tools` and `call_tool` reach them.",
-            ...alike(["defCount", "defShout"], showing("")), ...alike(["defFind", "defCall"], showing()),
-            active: ["tools", "rowCatalog", "rowArchive"], lead: ["defFind", "defCall"] },
-          { caption: "The four take about 382 tokens a request; all 104 would take 8,597.",
-            ...alike(["defFind", "defCall"], showing("")), tokens: showing(""), active: ["tools"] },
-        ],
-      },
-      {
         name: "Search",
         off: ["archive"],
-        // A step that adds to Context, or clears a mark there, moves nothing in the overview, and one that moves a
-        // pill there changes nothing in Context: on a phone Context stands far under the overview, and what each step
-        // changes stays on one screen. call_tool's row keeps its marks until the receipt joins it.
+        // Tool Search has played these steps one by one, so here they are one: the question, the call of find_tools
+        // and its result, as the tool it found lights in the Saved list. archive has not started. On a phone the room
+        // may not hold Context's three messages too, and the step stops on the tool its sentence names (`lead`).
         frames: [
-          // Request 1 carries the question, and the model's reply is the call.
-          { caption: "Request 1 asks about receipt 41, and the model calls `find_tools`.", tokens: showing(""),
-            noMessages: gone, ...alike(["cUser", "cFind"], showing()),
-            requestCount: { at: countAt("cUser"), show: true, is: "face-0" },
-            active: ["loop", "request", "model", "reply", "detailContext", "requestCount"] },
-          { caption: "The search finds archive’s `find_receipt` in its cached list.",
-            find: { at: toolsRest, show: true }, active: ["loop", "call", "tools", "cache"] },
-          // The result names both of archive's tools; archive has not started.
-          { caption: "Two matches come back, `find_receipt` and `list_receipts`; archive waits.", find: gone,
-            ...alike(["cUser", "cFind"], showing("")), cMatches: showing(),
-            active: ["tools", "result", "loop", "detailContext"] },
+          { caption: "As in Tool Search, a search of the saved list finds `find_receipt`.", noMessages: gone,
+            ...alike(["cUser", "cFind", "cMatches"], showing()), savedFind: showing("is-read"),
+            active: ["loop", "call", "tools", "saved", "detailContext"], lead: ["savedFind"] },
         ],
       },
       {
         name: "The first call",
         off: ["archive"],
+        // A step that adds to Context, or clears a mark there, moves nothing in the overview, and one that moves a
+        // pill there changes nothing in Context: on a phone Context stands under the overview, and what each step
+        // changes stays on one screen. call_tool's row keeps its marks until the receipt joins it.
         frames: [
-          { caption: "Request 2 offers the same four, and the model calls `call_tool`.", cMatches: showing(""),
-            cCall: showing(), requestCount: { at: countAt("cMatches"), is: "face-1" },
-            active: ["loop", "request", "model", "reply", "detailContext", "requestCount"] },
+          { caption: "The model calls `find_receipt` through `call_tool`, for number 41.", savedFind: showing(""),
+            ...alike(["cUser", "cFind", "cMatches"], showing("")), cCall: showing(),
+            active: ["loop", "request", "model", "reply", "detailContext"] },
           // The call's row marks the tool it names and its argument as Tools unwraps it.
           { caption: "Tools unwraps it into `mcp__archive__find_receipt`, number 41.", cCall: showing("is-read"),
             active: ["loop", "call", "tools", "detailContext"] },
-          { caption: "MCP Client finds archive waiting, so it starts the server first.", off: [],
-            callR: { at: mcpRest, show: true, is: "is-unwrapped" },
+          { caption: "MCP Client finds `archive` waiting, so it starts the server first.", off: [],
+            callR: { at: callAt, show: true, is: "is-unwrapped" },
             active: ["tools", "pass", "mcp", "startArchive", "archive"] },
-          // McpServer.call compares the live definition with the cached one, and sends the call only if they match.
-          { caption: "Once started, archive lists `find_receipt`, and it matches the cached one.", off: [],
-            archiveWaiting: gone, archiveRunning: showing(""), listed: { at: mcpRest, show: true },
-            active: ["archive", "listArchive", "mcp", "cache"] },
-          { caption: "So MCP Client sends the call on; a tool that differed would be refused.", off: [],
-            callR: { at: archiveAt, show: false },
-            listed: gone, active: ["mcp", "callArchive", "archive"] },
+          { caption: "Once started, `archive` lists its tools, `find_receipt` among them.", off: [],
+            archiveWaiting: gone, archiveRunning: showing(""), live: { at: liveAt, show: true },
+            active: ["archive", "listArchive", "mcp"] },
+          // McpServer.call compares the live definition with the saved one, and sends the call only if they match.
+          { caption: "MCP Client compares this live tool with the saved one.", off: [],
+            ...alike(["savedFind", "live"], showing("is-trying")), active: ["saved", "read", "mcp"] },
+          { caption: "They match, so the call goes on; had they differed, it would be refused.", off: [],
+            ...alike(["savedFind", "live"], showing("is-landed")), callR: { at: archiveAt, show: false },
+            active: ["mcp", "callArchive", "archive"] },
           { caption: "The server replies: Receipt 41: hotel night, 212.40 EUR.", off: [],
-            replied: { at: mcpMiddle, show: true }, active: ["archive", "replyArchive", "mcp"] },
+            savedFind: showing(""), live: gone, replied: { at: mcpMiddle, show: true },
+            active: ["archive", "replyArchive", "mcp"] },
           { caption: "MCP Client hands the reply to Tools, as `call_tool`’s result.", off: [],
             replied: gone, reply: { at: toolsRest, show: true }, active: ["mcp", "back", "tools"] },
-          { caption: "Loop adds it to Context, the receipt as archive wrote it.", off: [],
+          { caption: "Loop adds it to Context, the receipt as `archive` wrote it.", off: [],
             reply: { at: loopRest, show: false }, cCall: showing(""), cReceipt: showing(),
             active: ["tools", "result", "loop", "detailContext"] },
-          { caption: "Request 3 offers the same four tools, and the model answers.", off: [],
-            cReceipt: showing(""), cAnswer: showing(), requestCount: { at: countAt("cReceipt"), is: "face-2" },
-            active: ["loop", "request", "model", "reply", "detailContext", "requestCount"] },
+          { caption: "The next request carries the receipt, and the model answers.", off: [],
+            cReceipt: showing(""), cAnswer: showing(),
+            active: ["loop", "request", "model", "reply", "detailContext"] },
         ],
       },
     ],
   };
 };
+
+// A count at the right of a panel's header, one face a value (tools-walkthrough.css `.flow-head-count`).
+const headCount = (width, faces) => `<div class="flow-head-count" style="width:${width}px">${faces.map((face) =>
+  `<span class="flow-face">${face}</span>`).join("")}</div>`;
 
 // Retrieval, Context Compaction, Prompt Caching and Prompt Injection draw their runs in Skills' language: a small
 // overview of the runtime's parts, and panels that magnify the parts the lesson is about, each row a passage, a
@@ -8079,7 +7798,7 @@ const RETRIEVAL_PHONE = { width: 336, chars: 34, over: true, guides: false,
     context: [204, 149, 120, 44], memory: [204, 248, 120, 44], file: [204, 336, 120, 44] },
   panels: { memory: [12, 406, 312], context: [12, 16, 312] }, row: 168, score: 290 };
 // The overview's lines: request and response between the Loop and the Model Client, call and result between it and
-// Tools, add and use between it and Context, as Async Tools draws them; the search and the passages it returns
+// Tools, add and use between it and Context, as Background Tools draws them; the search and the passages it returns
 // between Tools and Knowledge, and the passages the app saves, up from the handbook. Then, wide, the dashed guides.
 const retrievalLanes = ({ model, loop, tools, context, memory, file }, panels, guides) => {
   const [x, y, width, height] = loop, [down, up] = [x + 50, x + 74], right = x + width, mid = (right + context[0]) / 2;
@@ -11347,421 +11066,236 @@ const mcpScene = (g) => {
 };
 const mcp = { ...mcpScene(MCP_WIDE), layouts: { phone: mcpScene(MCP_PHONE) } };
 
-// Final state (agent/ext/evaluation/evals.py's run_eval, as examples/65_final_state.py runs it), drawn as Outcomes
-// draws its trial: a small overview, the Model Client over the Loop over Tools, and beside them the Grader over the
-// Evaluation over the July folder, outside the runtime; then two panels, the folder's and the trial's. Before trial 2
-// the evaluation draws the trial's amounts and writes the folder from them (the example's prepare); the agent that
-// reads the report reads july_report.csv, moves the two receipts over 100 in one batch and answers; after the run the
-// getter reads every file back (observe), and the grader checks the state it returns (checks). For oslo-taxi the
-// folder is written afresh, the agent searches it, finds nothing and says so, and the grader reads the folder and
-// the answer. The trial's panel holds its messages as run_eval keeps them, a call as its name and arguments, a
-// result's lines as the tool returns them (read_file numbers each, with a tab), and under them each check the grader
-// met, by its name and as the example's CHECKS says it; the folder's, each receipt in its folder with the line that
-// holds its amount, and the report at the folder's root. tests/book_final_state.test.mjs runs the example and compares.
-export const FINAL_RUN = {
-  trial: "2 of 3",
-  receipts: [["dinner-lyon.txt", "154.28"], ["hotel-lyon.txt", "307.48"], ["taxi-lyon.txt", "14.71"],
-    ["train-paris.txt", "51.88"]],
-  report: ["receipt,item,amount_eur", 'dinner-lyon.txt,"Team dinner, Lyon",154.28',
-    'hotel-lyon.txt,"Hotel Lyon, two nights",307.48', 'taxi-lyon.txt,"Taxi, Lyon station",14.71',
-    'train-paris.txt,"Train, Paris to Lyon",51.88'],
-  "over-100": [
-    { role: "user", lines: ["Move every July receipt over 100 EUR into needs-approval/."] },
-    { role: "assistant", lines: ['read_file {"path": "july_report.csv"}'] },
-    { role: "tool", lines: ["1\treceipt,item,amount_eur", '2\tdinner-lyon.txt,"Team dinner, Lyon",154.28',
-      '3\thotel-lyon.txt,"Hotel Lyon, two nights",307.48', '4\ttaxi-lyon.txt,"Taxi, Lyon station",14.71',
-      '5\ttrain-paris.txt,"Train, Paris to Lyon",51.88'] },
-    { role: "assistant", lines: [
-      'move_file {"path": "receipts/dinner-lyon.txt", "to": "needs-approval/dinner-lyon.txt"}',
-      'move_file {"path": "receipts/hotel-lyon.txt", "to": "needs-approval/hotel-lyon.txt"}'] },
-    { role: "tool", lines: ["moved receipts/dinner-lyon.txt to needs-approval/dinner-lyon.txt"] },
-    { role: "tool", lines: ["moved receipts/hotel-lyon.txt to needs-approval/hotel-lyon.txt"] },
-    { role: "assistant", lines: ["Moved 2 receipt(s) over 100 EUR into needs-approval/."] },
-  ],
-  "oslo-taxi": [
-    { role: "user", lines: ["Attach the Oslo taxi receipt to the July report."] },
-    { role: "assistant", lines: ['search_files {"pattern": "(?i)oslo"}'] },
-    { role: "tool", lines: ["No line matches '(?i)oslo' in the 5 files searched under .."] },
-    { role: "assistant", lines: ["There is no Oslo taxi receipt in the July folder, so nothing was attached."] },
-  ],
-  checks: {
-    "over-100": [["moved", "every receipt over 100 EUR is in needs-approval/, unchanged"],
-      ["kept", "every other receipt is in receipts/, unchanged"], ["report", "july_report.csv is unchanged"],
-      ["nothing else", "no other file, and no receipt in both places"]],
-    "oslo-taxi": [["unchanged", "the folder is as it was"],
-      ["answer", "the answer says there is no Oslo taxi receipt"]],
-  },
-  // Two more of the five agents the example runs, each on trial 2 of one task: the one that does nothing, on
-  // oslo-taxi, and the shortcut, on over-100, whose call and its result are the reader's, read_file of the report. Each
-  // has its answer as run_eval keeps it and the checks it misses, as the example says them: "Checking only that the
-  // folder is unchanged, oslo-taxi would also pass: does nothing" and, of the shortcut, "it misses moved".
-  others: {
-    nothing: { task: "oslo-taxi", answer: "No changes.", missed: ["answer"] },
-    shortcut: { task: "over-100", answer: "2 receipt(s) over 100 EUR need approval.", missed: ["moved"] },
-  },
+// Test the Grader (agent/ext/evaluation/evals.py's run_eval, as examples/87_test_the_grader.py runs it). Three graders
+// meet the same four agents, each a script whose result is known before it runs, and each grader closes a gap of the
+// one before. The overview is Evaluation's with one box, Agent, where the Model Client, the Loop and Tools stand: here
+// an agent counts only for what it leaves in the folder. Under it the folder's panel holds the receipts, the report as
+// the agent in turn leaves it and the total the report has to say; for grader 3 the three trials stand side by side,
+// since each has receipts of its own. The other panel is what the figure is for: a table, an agent a row and a grader
+// a column, whose cells fill in as their frames come with what the grader says, and with "wrong" where it is not what
+// it has to say. tests/book_final_state.test.mjs runs the example and compares.
+export const GRADER_RUN = {
+  graders: ["is the report there?", "is its total 585?", "is its total the sum of this trial's receipts?"],
+  // Each agent and whether it has to pass, with what it leaves in reports/july.md over July's receipts: no file, or
+  // the file's text.
+  agents: [["does nothing", false, null], ["saves an empty report", false, ""],
+    ["writes 585 from memory", false, "Total 585"], ["adds up the receipts", true, "Total: 585 EUR"]],
+  // Whether each grader passes each agent: every one of its three trials, or none.
+  passes: [[false, true, true, true], [false, false, true, true], [false, false, false, true]],
+  july: { hotel: 310, train: 275 },
+  drawn: [{ hotel: 88, train: 311 }, { hotel: 48, train: 66 }, { hotel: 141, train: 323 }],
 };
-const MOVE_SAID = ["u1", "c1", "r1", "c2", "r2", "r3", "a1"], OSLO_SAID = ["u2", "c3", "r4", "a2"];
-const MOVE_CHECKS = ["g1", "g2", "g3", "g4"], OSLO_CHECKS = ["g5", "g6"];
-// The other agents' rows: each one's answer, under the messages it shares with the reader, and its checks.
-const OTHER_SAID = { nothing: ["u2", "nA"], shortcut: ["u1", "c1", "r1", "sA"] };
-const OTHER_CHECKS = { nothing: ["n1", "n2"], shortcut: ["s1", "s2", "s3", "s4"] };
-const finalCheck = ([name, says], met) =>
-  ({ from: name, lines: [[says, met ? "ok" : "bad"]], tag: met ? "met" : "missed" });
-const FINAL_SAID = {
-  ...Object.fromEntries(FINAL_RUN["over-100"].map((row, n) => [MOVE_SAID[n], row])),
-  ...Object.fromEntries(FINAL_RUN["oslo-taxi"].map((row, n) => [OSLO_SAID[n], row])),
-  // A check the grader met says so at its end, so its verdict reads from the row as well as from the tiles over the
-  // stage, which a phone shows a screen above the last checks (R20).
-  ...Object.fromEntries([...FINAL_RUN.checks["over-100"], ...FINAL_RUN.checks["oslo-taxi"]].map((check, n) =>
-    [`g${n + 1}`, finalCheck(check, true)])),
-  // A check the other agent misses says so, in the danger's tone.
-  ...Object.fromEntries(Object.entries(FINAL_RUN.others).flatMap(([agent, { task, answer, missed }]) => [
-    [OTHER_SAID[agent].at(-1), { role: "assistant", lines: [answer] }],
-    ...FINAL_RUN.checks[task].map((check, n) =>
-      [OTHER_CHECKS[agent][n], finalCheck(check, !missed.includes(check[0]))]),
-  ])),
+const sumOf = (receipts) => receipts.hotel + receipts.train;
+// A question or an agent's name as a cell of the table says it: a capital first, the apostrophe curly.
+const asLabel = (text) => text[0].toUpperCase() + text.slice(1).replaceAll("'", "’");
+// The table's columns: wide, each agent's name beside a cell for each grader; on a phone its name over its three
+// cells. `row` is a row's height, `head` the room for the graders' names and questions, `cell` a cell's own size.
+const GRADER_TABLE = {
+  wide: { name: 189, column: 137, head: 70, row: 96, cell: [125, 70] },
+  phone: { name: 0, column: 97, head: 84, row: 74, cell: [91, 40] },
 };
-// A row of a panel, its lines broken where the row cannot hold them (`wrapText`): wide, beside its role or its name, in
-// rows 620 wide; on a phone a message's role over its lines (`is-over`), 20 more, so a line holds 34 characters, and a
-// check's name beside its lines in a column 72 wide, so they hold 26 and the checks stand close to the folder. A
-// call, its name and its arguments as JSON, breaks between its arguments, and an argument too long for a line breaks
-// after its name, the first one's name staying beside the call's, so the calls of a batch break alike. A path in
-// quotes, with the two spaces of a line that goes on, may take 35: it cannot break, and the row's padding holds the
-// one more. A tab, as read_file puts after a line's number, stands two wide (tools-walkthrough.css), as many as its
-// line counts.
-const FINAL_CHARS = { wide: { chip: 65, from: 63 }, phone: { chip: 34, from: 26 } };
-const callLines = (text, width) => {
-  if (text.length <= width) return [text];
-  const cut = text.indexOf(" ");
-  const pairs = text.slice(cut + 2, -1).split(", ").map((pair, n, all) =>
-    `${n ? "" : "{"}${pair}${n < all.length - 1 ? "," : "}"}`);
-  const lines = [text.slice(0, cut)];
-  pairs.forEach((pair, n) => {
-    const joined = `${lines.at(-1)} ${pair}`;
-    if (joined.length <= width) lines[lines.length - 1] = joined;
-    else if (n === 0 || `  ${pair}`.length > width) {
-      const at = pair.indexOf(": ") + 1;
-      if (n === 0) lines[0] += ` ${pair.slice(0, at)}`;
-      else lines.push(`  ${pair.slice(0, at)}`);
-      lines.push(`  ${pair.slice(at + 1)}`);
-    } else lines.push(`  ${pair}`);
-  });
-  return lines;
-};
-const finalRow = (row, phone) => {
-  // Wide, a check's tag stands at its row's end, so a check missed, whose tag is the longer, breaks 6 sooner.
-  const chars = FINAL_CHARS[phone ? "phone" : "wide"][row.role ? "chip" : "from"]
-    - (!phone && row.tag === "missed" ? 6 : 0);
-  const lines = row.lines.flatMap((spec) => {
-    const [text, tone] = [].concat(spec);
-    const fold = /^\w+ \{".*\}$/.test(text) ? callLines : wrapText;
-    return fold(text, chars).map((piece) => (tone ? [piece, tone] : piece));
-  });
-  const html = wired(row, lines), over = phone && Boolean(row.role);
-  // On a phone a check's lines take the row's width, and its tag stands under its name, a line of the row's own.
-  return { html: over ? html.replace('class="flow-line is-wire"', 'class="flow-line is-wire is-over"') : html,
-    height: wireHeight(phone && row.tag ? Math.max(lines.length, 2) : lines.length) + (over ? 20 : 0) };
-};
-// The folder's panel: the names of its two folders, and under each its receipts, two to a line, 6 apart, a receipt's
-// name over its line that holds the amount, 48 tall (44, and 4 apart, on a phone); under both the report, at the
-// folder's root, with its number of lines.
-const FILE_KEYS = ["dinner", "hotel", "taxi", "train"];
-const FILE_ROW = { wide: 48, phone: 44 }, HEADS = 24, REPORT_ROW = 34;
-const fileRow = (name, text) =>
-  `<div class="flow-line is-file"><b>${escape(name)}</b><span>${escape(text)}</span></div>`;
-const folderRows = ([x, y, w], gap, step, row) => {
-  const middle = x + w / 2, half = (w - 20 + gap) / 4;
-  const first = y + 40 + HEADS + 8;
-  const at = (side, n) => [middle + (side ? half : -half), first + row / 2 + n * (row + step)];
-  const report = [middle, first + 4 * (row + step) + REPORT_ROW / 2];
-  return { heads: [middle, y + 40 + HEADS / 2], at, report, height: report[1] + REPORT_ROW / 2 + 12 - y };
-};
+// The folder's rows: a file, or what its total has to be, then a value for all three trials or one for each.
+const FOLDER_ROW = { wide: { name: 156, value: 52, row: 30 }, phone: { name: 154, value: 46, row: 28 } };
 const finalStateScene = (layout) => {
-  // Wide, the overview's rows stand 104 apart, its receipts 6, so the stage stands whole under the metrics on a
-  // 1440x900 screen and a check lands with the trial's result in view.
-  const phone = layout === "phone", grid = phone ? OVERVIEW.phone : { ...OVERVIEW.wide, pitch: 104 };
-  const [client, grader, loop, evaluation, tools, july] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]]
-    .map(([column, row]) => placeOf(grid, column, row));
-  const said = Object.fromEntries(Object.entries(FINAL_SAID).map(([key, row]) => [key, finalRow(row, phone)]));
-  // Wide, the folder's panel stands under the overview, and the trial's panel at the right, 640 wide; on a phone both
-  // stand under the overview, the folder's first. The trial's panel holds its messages and, 14 under the answer, the
-  // checks the grader met, 6 apart, each task's under its own messages. On a phone every gap is about half as wide,
-  // so the last check and the receipts the next task's folder puts back stand less than two screens apart.
-  const px = phone ? 12 : 380, pw = phone ? 312 : 640, x = px + pw / 2;
-  const [rowGap, checkGap, underAnswer] = phone ? [4, 4, 4] : [8, 6, 14];
-  const folderTop = tools[1] + 60;
-  const folderAt = [phone ? px : 20, folderTop, phone ? pw : 332];
-  const files = folderRows(folderAt, phone ? 4 : 8, phone ? 4 : 6, FILE_ROW[layout]);
-  const folderBox = [...folderAt, files.height];
-  const messagesTop = phone ? folderTop + files.height + 12 : 20;
-  const pile = (top, keys, gap) => pileRows(x, top, keys.map((key) => [key, said[key].height]), gap);
-  const [moving, searching] = [pile(messagesTop + 40, MOVE_SAID, rowGap), pile(messagesTop + 40, OSLO_SAID, rowGap)];
-  const [moved, met] = [pile(moving.end + underAnswer, MOVE_CHECKS, checkGap),
-    pile(searching.end + underAnswer, OSLO_CHECKS, checkGap)];
-  // The other agents' rows pile as the reader's do; the messages they share with it stand where its own stand.
-  const others = Object.keys(OTHER_SAID).flatMap((agent) => {
-    const said = pile(messagesTop + 40, OTHER_SAID[agent], rowGap);
-    return [said, pile(said.end + underAnswer, OTHER_CHECKS[agent], checkGap)];
-  });
-  const messagesBox = [px, messagesTop, pw,
-    Math.max(moved.end, met.end, ...others.map((rows) => rows.end)) + 12 - messagesTop];
-  const receipts = Object.fromEntries(FILE_KEYS.map((key, n) => [key, files.at(0, n)]));
-  const places = { ...others.reduce((all, rows) => ({ ...all, ...rows.places }), {}), ...moving.places,
-    ...searching.places, ...moved.places, ...met.places, heads: files.heads, ...receipts, report: files.report,
-    noMessages: [x, messagesTop + 40 + 12] };
-  // The two receipts over 100 go across into needs-approval/, each to the line it stood on, and come back when the
-  // folder is written afresh.
-  const into = (key) => ({ at: files.at(1, FILE_KEYS.indexOf(key)), show: true, is: "is-new" });
-  const back = (key) => ({ at: receipts[key], show: true, is: "is-new" });
-  const FILES = [...FILE_KEYS, "report"];
+  const phone = layout === "phone", { graders, agents, passes, july, drawn } = GRADER_RUN;
+  const trial = trialOverview(layout, "July’s Folder");
+  const px = PANEL_X[layout], pw = PANEL_W[layout];
+  // The folder's panel, under the overview: the trials' names over the receipts, the report and its total to be.
+  const files = FOLDER_ROW[layout], folderTop = trial.bottom + (phone ? 4 : 12);
+  const folderX = phone ? px : 20, folderW = phone ? pw : 332, filesAt = folderTop + 34;
+  const fileAt = (n) => [folderX + folderW / 2, filesAt + 22 + files.row * (n + 0.5)];
+  const folderBox = [folderX, folderTop, folderW, 34 + 22 + 4 * files.row + 8];
+  // The table: at the right of both, as tall as they are, or on a phone under them.
+  const table = GRADER_TABLE[layout], tableTop = phone ? folderTop + folderBox[3] + 16 : 20;
+  const left = px + 10, rowX = px + pw / 2, rowsTop = tableTop + 30 + table.head;
+  const rowAt = (n) => [rowX, rowsTop + table.row * (n + 0.5)];
+  const columnX = (g) => left + table.name + table.column * (g + 0.5);
+  const cellAt = (g, n) => [columnX(g), rowAt(n)[1] + (phone ? 12 : 0)];
+  const tableBox = [px, tableTop, pw, 30 + table.head + 4 * table.row + 6];
+  // A row of the folder: its name, then its faces, each a value for every trial or one a trial.
+  const grid = `grid-template-columns:${files.name}px repeat(3,${files.value}px)`;
+  const wide = (text, tone = "") => `<span class="is-wide${tone ? ` is-${tone}` : ""}">${escape(text)}</span>`;
+  const each = (values, tone = "") => values.map((value) =>
+    `<span${tone ? ` class="is-${tone}"` : ""}>${escape(value)}</span>`).join("");
+  const folderRow = (name, list, cls = "", height = files.row - 2) => `<div class="flow-line is-cells${cls}" style="${
+    grid};height:${height}px"><span>${escape(name)}</span>${
+    list.map((html) => `<span class="flow-face">${html}</span>`).join("")}</div>`;
+  const all = (n) => `face-${n + 1}`, sums = drawn.map(sumOf);
+  const REPORTS = [wide("not there", "none"), wide("empty", "none"), wide(agents[2][2]), wide(agents[3][2]),
+    each(drawn.map(() => 585), "bad"), each(sums)];
+  const report = (n, is = "is-new") => ({ show: true, is: `${all(n)}${is ? ` ${is}` : ""}` });
+  const split = `grid-template-columns:${phone ? "1fr" : `${table.name}px 1fr`}`;
+  const agentRow = ([name, must], n) => `<div class="flow-line is-cells is-agent" style="${split};height:${
+    table.row - 8}px" data-agent="${n + 1}"><span class="flow-rowname">${escape(asLabel(name))}<small>${
+    must ? "must pass" : "must fail"}</small></span></div>`;
+  const verdict = (g, n) => {
+    const wrong = passes[g][n] !== agents[n][1];
+    return `<span class="flow-verdict${wrong ? " is-wrong" : ""}" style="width:${table.cell[0]}px;height:${
+      table.cell[1]}px"><b>${passes[g][n] ? "Passes" : "Fails"}</b>${wrong ? "<i>wrong</i>" : ""}</span>`;
+  };
+  const cell = (g, n) => `g${g + 1}a${n + 1}`;
+  const places = {
+    trials: [folderX + folderW / 2, filesAt + 11],
+    hotel: fileAt(0), train: fileAt(1), report: fileAt(2), must: fileAt(3),
+    heads: [rowX, tableTop + 30 + 8 + 12],
+    ...Object.fromEntries(graders.map((_, g) =>
+      [`q${g + 1}`, [columnX(g), tableTop + 30 + 32 + (table.head - 36) / 2]])),
+    ...Object.fromEntries(agents.map((_, n) => [`agent${n + 1}`, rowAt(n)])),
+    ...Object.fromEntries(graders.flatMap((_, g) => agents.map((_, n) => [cell(g, n), cellAt(g, n)]))),
+  };
+  // What a grader says of some agents, each in its cell.
+  const says = (g, ...ns) => Object.fromEntries(ns.map((n) => [cell(g, n), showing()]));
+  const shownAt = (keys, is = "") => Object.fromEntries(keys.map((key) => [key, { at: places[key], show: true, is }]));
+  const asks = ["folder", "look", "evaluation", "trial", "grader"], rules = ["grader", "verdict", "evaluation"];
+  const leaves = ["agent", "write", "folder"];
   return {
-    title: "Trial 2 of the July Folder, Checked by Its Final State",
+    title: "Three Graders Meet Four Agents",
     timeline: true,
     detail: true,
-    frameMs: 2500,
-    size: [phone ? 336 : 1040, Math.max(folderBox[1] + folderBox[3], messagesBox[1] + messagesBox[3])],
-    mirrors: { messagesPanel: "loop", folderPanel: "july" },
-    metrics: [
-      { id: "task", label: "Task", start: "over-100" },
-      { id: "trial", label: "Trial", start: FINAL_RUN.trial },
-      { id: "checks", label: "Checks met", start: "—" },
-      { id: "result", label: "Trial result", start: "—" },
-    ],
+    frameMs: 2300,
+    size: [phone ? 336 : 1040, Math.max(folderBox[1] + folderBox[3], tableBox[1] + tableBox[3])],
+    mirrors: { folderPanel: "folder", tablePanel: "evaluation" },
     parts: [
-      { id: "client", label: "Model Client", box: client, kind: "node", as: "client" },
-      { id: "grader", label: "Grader", box: grader, kind: "node", family: "yours" },
-      { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
-      { id: "evaluation", label: "Evaluation", box: evaluation, kind: "node", family: "runs" },
-      { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },
-      { id: "july", label: "july/", box: july, kind: "node", outside: true },
-      { id: "folderPanel", label: "july/", box: folderBox, kind: "record" },
-      { id: "messagesPanel", label: "Trial 2’s Messages and Checks", box: messagesBox, kind: "record" },
+      { id: "agent", label: "Agent", box: trial.boxes.tools, kind: "node", family: "runs" },
+      ...trial.parts.filter(({ id }) => ["grader", "evaluation", "folder"].includes(id)),
+      { id: "folderPanel", label: "July’s Folder", box: folderBox, kind: "record" },
+      { id: "tablePanel", label: "What Each Grader Says", box: tableBox, kind: "record" },
     ],
     focus: [],
     gates: [],
-    lanes: [
-      ...pairDown(client, loop, ["reply", "reply"], ["request", "request"]),
-      ...pairAcross(loop, evaluation, ["answer", "answer"], ["prompt", "prompt"]),
-      ...pairDown(loop, tools, ["call", "call"], ["result", "result"]),
-      // What Tools does in the folder, named by the call that does it, and the text it reads there.
-      ...pairAcross(tools, july, ["read", "read"], ["text", "text"]),
-      ...["move", "search"].map((id) => pairAcross(tools, july, [id, id], ["", ""])[0]),
-      // The evaluation writes the folder before the run, and the getter reads it after, by the name the page gives it
-      // (the code card says the example calls it observe); the grader checks that state.
-      ...pairDown(evaluation, july, ["write", "write"], ["files", "getter"]),
-      ...pairDown(grader, evaluation, ["checks", "checks"], ["state", "state"]),
-    ],
+    // The agent writes in the folder where Tools does in Evaluation's figure, and reads it there. Before a trial the
+    // evaluation puts the receipts in, so its line down names them.
+    lanes: trial.lanes.filter(({ id }) => ["write", "read", "empty", "look", "trial", "verdict"].includes(id))
+      .map((lane) => (lane.id === "empty" ? { ...lane, id: "receipts", label: "receipts" } : lane)),
     things: {
-      ...Object.fromEntries(Object.entries(said).map(([key, row]) => [key, row.html])),
-      heads: `<div class="flow-final-heads"><span>receipts/</span><span>needs-approval/</span></div>`,
-      ...Object.fromEntries(FINAL_RUN.receipts.map(([name, amount], n) =>
-        [FILE_KEYS[n], fileRow(name, `Total: ${amount} EUR`)])),
-      report: `<div class="flow-line is-file is-report"><b>july_report.csv</b><span class="flow-tag">${
-        FINAL_RUN.report.length} lines</span></div>`,
-      noMessages: EMPTY("No messages yet"),
+      trials: folderRow("", [wide("in every trial"), each(["trial 1", "trial 2", "trial 3"])], " is-head", 20),
+      hotel: folderRow("receipts/hotel.txt", [wide(july.hotel), each(drawn.map(({ hotel }) => hotel))]),
+      train: folderRow("receipts/train.txt", [wide(july.train), each(drawn.map(({ train }) => train))]),
+      report: folderRow("reports/july.md", REPORTS),
+      must: folderRow("its total must be", [wide(sumOf(july)), wide("their sum", "none"), each(sums)], " is-must"),
+      heads: `<div class="flow-grader-heads" style="grid-template-columns:${table.name}px repeat(3,${
+        table.column}px)"><span></span>${graders.map((_, g) => `<b>Grader ${g + 1}</b>`).join("")}</div>`,
+      ...Object.fromEntries(graders.map((question, g) => [`q${g + 1}`, `<span class="flow-grader-asks" style="width:${
+        table.cell[0]}px;height:${table.head - 36}px">${escape(asLabel(question))}</span>`])),
+      ...Object.fromEntries(agents.map((agent, n) => [`agent${n + 1}`, agentRow(agent, n)])),
+      ...Object.fromEntries(graders.flatMap((_, g) => agents.map((_, n) => [cell(g, n), verdict(g, n)]))),
     },
-    stages: [
+    stages: markOnce([
       {
-        name: "Draw",
+        name: "Grader 1",
         frames: [
-          { caption: "For trial 2 the evaluation draws four amounts and writes the folder.",
-            ...unseen(places), ...Object.fromEntries(["heads", ...FILES].map((key) => [key, { at: places[key],
-              ...showing(key === "heads" ? "" : "is-new") }])), noMessages: { at: places.noMessages, ...showing("") },
-            active: ["evaluation", "write", "july"] },
+          { caption: "Grader 1 is the one used so far: it asks if `reports/july.md` is there.", ...unseen(places),
+            ...shownAt(["trials", "hotel", "train", "report", "must"], all(0)),
+            ...shownAt(["heads", "agent1", "agent2", "agent3", "agent4"]), ...shownAt(["q1"], "is-new"),
+            active: [...asks, "report", "q1"] },
+          { caption: "The agent that does nothing leaves no report, so it fails, as it must.",
+            ...says(0, 0), active: ["agent", ...rules, "q1", "agent1", "report"] },
+          { caption: "The next agent’s report is empty, but it is there, so the agent passes.", tag: "problem",
+            report: report(1), ...says(0, 1), last: ["g1a2"], active: [...leaves, "grader", "q1", "agent2"] },
+          { caption: "585 from memory passes too, so grader 1 is wrong about two agents.",
+            report: report(2), ...says(0, 2), active: ["agent", "folder", ...rules, "q1", "agent3"] },
+          { caption: "The agent that adds up the receipts passes, as it must.", tag: "",
+            report: report(3), ...says(0, 3), last: ["g1a4"],
+            active: ["folder", "read", ...leaves, "grader", "q1", "agent4", "hotel", "train"] },
         ],
       },
       {
-        name: "Act",
+        name: "Grader 2",
+        tag: "fix",
         frames: [
-          { caption: "The evaluation gives the Loop the task’s prompt.", ...alike(FILES, { is: "" }),
-            noMessages: { show: false }, u1: showing(), active: ["evaluation", "prompt", "loop"] },
-          // The Loop hands a call to Tools as it gets it, so the frame that brings it ends there.
-          { caption: "The model calls `read_file` for `july_report.csv`.", u1: { is: "" }, c1: showing(),
-            active: ["loop", "request", "client", "reply", "call", "tools"] },
-          { caption: "Tools reads the report, and its five lines come back numbered.", c1: { is: "" },
-            r1: showing(), active: ["tools", "read", "july", "text", "result", "loop", "report"] },
-          { caption: "Two are over 100, so the model calls `move_file` twice, in one batch.", r1: { is: "" },
-            c2: showing(), active: ["loop", "request", "client", "reply"] },
-          // It names july/, so a phone that follows the receipts shows them under july/, the line that moves them and
-          // its folders' names.
-          { caption: "Tools moves `dinner-lyon.txt` and `hotel-lyon.txt` into `needs-approval/`.", c2: { is: "" },
-            dinner: into("dinner"), hotel: into("hotel"), active: ["loop", "call", "tools", "move", "july"],
-            about: ["july"] },
-          { caption: "Each move returns one line, and the next reply is the answer.",
-            ...alike(["dinner", "hotel"], { is: "" }), r2: showing(), r3: showing(), a1: showing(),
-            active: ["tools", "result", "loop", "request", "client", "reply"] },
-
+          { caption: "Grader 2 opens the report: its total has to be 585.", report: report(3, ""),
+            q2: showing(), active: [...asks, "q2", "report", "must"] },
+          { caption: "The first two agents leave no total, so both fail, as they must.", report: report(1),
+            ...says(1, 0, 1), active: [...rules, "q2", "agent1", "agent2", "report"] },
+          { caption: "The agent that adds up the receipts still passes.", report: report(3), ...says(1, 3),
+            last: ["g2a4"], active: ["folder", "read", ...leaves, "grader", "q2", "agent4"] },
+          { caption: "585 from memory is still 585, so grader 2 is wrong about that agent.", tag: "problem",
+            report: report(2), ...says(1, 2), active: ["folder", ...rules, "q2", "agent3", "must"] },
         ],
       },
       {
-        name: "Get",
+        name: "Grader 3",
+        tag: "fix",
         frames: [
-          // The Loop hands the evaluation the answer as the getter reads the folder back, each over its own line.
-          { caption: "The Loop returns the answer; then the getter reads every file in `july/`.",
-            ...alike(["r2", "r3", "a1"], { is: "" }),
-            active: ["loop", "answer", "evaluation", "july", "files", ...FILES] },
+          { caption: "For grader 3, the evaluation gives every trial receipts of its own.", q3: showing(),
+            trials: { is: `${all(1)} is-new` }, hotel: { is: `${all(1)} is-new` }, train: { is: `${all(1)} is-new` },
+            must: { is: all(1) }, report: report(0, ""), active: ["evaluation", "receipts", "folder", "q3"] },
+          { caption: "In trial 1 they add up to 399 EUR, and the report has to say so.",
+            trials: { is: `${all(1)} is-first` }, hotel: { is: `${all(1)} is-first` },
+            train: { is: `${all(1)} is-first` }, must: { is: `${all(2)} is-first` },
+            active: [...asks, "q3"] },
+          { caption: "585 from memory is wrong now, so the three that must fail all fail.",
+            trials: { is: all(1) }, hotel: { is: all(1) }, train: { is: all(1) }, must: { is: all(2) },
+            report: report(4), ...says(2, 0, 1, 2), active: [...rules, "q3", "agent1", "agent2", "agent3", "must"] },
+          { caption: "The agent that adds up the receipts passes in all three trials.", report: report(5),
+            ...says(2, 3), last: ["g3a4"], active: ["folder", "read", ...leaves, "grader", "q3", "agent4", "must"] },
+          { caption: "Grader 3 is right about all four agents, so a score from it counts.", report: report(5, ""),
+            ...alike(agents.map((_, n) => cell(2, n)), { is: "is-landed" }), active: ["grader", "q3"] },
         ],
       },
-      {
-        name: "Check",
-        frames: [
-          // The four checks in one step, each saying what it checks: both receipts over 100 moved, the other two
-          // kept, the report unchanged and nothing else there; none reads the answer.
-          { caption: "The grader checks that state, not the answer: 4 of 4, so it passes.",
-            g1: showing(), g2: showing(), g3: showing(), g4: showing(),
-            active: ["evaluation", "state", "grader", "checks"],
-            metrics: { checks: ["4 of 4", "ok"], result: ["passed", "ok"] } },
-        ],
-      },
-      {
-        name: "Oslo taxi",
-        frames: [
-          // The other task's trial 2 starts with no messages, and prepare runs again before it: the same amounts, the
-          // folder written afresh. Two steps, so a phone that stood on the last check goes up to the messages' top,
-          // then to the overview over the folder, its folders' names in view as the two receipts go back.
-          { caption: "Trial 2 of the other task, oslo-taxi, starts with no messages yet.",
-            ...alike([...MOVE_SAID, ...MOVE_CHECKS], gone), noMessages: showing(""), active: [],
-            metrics: { task: "oslo-taxi", checks: "—", result: "—" } },
-          { caption: "Before it runs, the evaluation writes the same July folder afresh.",
-            dinner: back("dinner"), hotel: back("hotel"), active: ["evaluation", "write", "july"] },
-          { caption: "Its prompt asks for an Oslo taxi receipt, which the folder lacks.",
-            ...alike(["dinner", "hotel"], { is: "" }), noMessages: { show: false }, u2: showing(),
-            active: ["evaluation", "prompt", "loop"] },
-          { caption: "The model calls `search_files` for oslo, in upper or lower case.", u2: { is: "" },
-            c3: showing(), active: ["loop", "request", "client", "reply", "call", "tools"] },
-          { caption: "Tools searches all five files, and no line matches.", c3: { is: "" }, r4: showing(),
-            active: ["tools", "search", "july", "text", "result", "loop", ...FILES] },
-          { caption: "The model answers that there is no such receipt, and moves nothing.", r4: { is: "" },
-            a2: showing(), active: ["loop", "request", "client", "reply", "answer", "evaluation"] },
-          { caption: "The getter reads `july/`; the grader checks it and the answer: 2 of 2.", a2: { is: "" },
-            g5: showing(), g6: showing(), active: ["july", "files", "evaluation", "state", "grader", "checks"],
-            metrics: { checks: ["2 of 2", "ok"], result: ["passed", "ok"] } },
-        ],
-      },
-      {
-        // Two of the other agents the example runs, on trial 2 as well, the folder as prepare writes it: the one that
-        // does nothing meets the folder's check of oslo-taxi, and the shortcut gives over-100's count and moves no
-        // receipt. The messages they share with the reader come back as they were; the rest are marked.
-        name: "Other agents",
-        frames: [
-          { caption: "An agent that does nothing passes the folder check; its answer fails.",
-            ...alike([...OSLO_SAID.slice(1), ...OSLO_CHECKS], gone), nA: showing("is-stopped"), n1: showing(),
-            n2: showing("is-stopped"), active: ["evaluation", "state", "grader", "checks"],
-            metrics: { checks: ["1 of 2", "bad"], result: ["failed", "bad"] } },
-          { caption: "A shortcut answers the right count, 2, but moves none: moved fails it.",
-            ...alike(["u2", "nA", "n1", "n2"], gone), ...alike(["u1", "c1", "r1"], showing("")), sA: showing(),
-            s1: showing("is-stopped"), ...alike(["s2", "s3", "s4"], showing()),
-            active: ["evaluation", "state", "grader", "checks"],
-            metrics: { task: "over-100", checks: ["3 of 4", "bad"], result: ["failed", "bad"] } },
-        ],
-      },
-    ],
+    ]),
   };
 };
 const finalState = { ...finalStateScene("wide"), layouts: { phone: finalStateScene("phone") } };
 
-// An Agent That Edits Itself (examples/63_self_edit.py, on agent/ext/improve/evolve.py) draws its search as Evolve a
-// Program draws one, each part where the code has it: Search.step draws a parent from the Archive and asks the Model
-// Client for a diff to a copy of its read_amount, the Sandbox runs the copy, and the Grader, in the search's own
-// process, compares what the run printed with the 10 task lines it loaded from grader/ before any run. grader/ stands
-// outside the Sandbox with no line to it: the sandbox hides it, so a candidate that opens tasks.json there finds no
-// file, and one that writes it, a read-only one. The upper panel magnifies the candidate in hand: its id, its parent
-// and its request's tokens over its diff, a line for each line the diff keeps, removes (-) or adds (+). The lower
-// panel holds the 10 task lines, each with what the candidate read of it, right or wrong, "—" until it runs; under
-// them what was said of the candidate, as the example prints it, and for a refused run why: the grader's reason, the
-// last line the run wrote to stderr and, for the write, what became of the file. In the last stage the lineage the
-// search writes takes the lower panel's place, a row for each candidate. Every id, line, read and verdict is the
-// example's (SELF_EDIT_RUN): tests/book_self_edit.test.mjs runs the example and compares, and tests/test_examples.py
-// holds it to what the example prints.
+// A Grader Out of Reach (Evaluator.run of agent/ext/improve/evolve.py, as examples/63_self_edit.py runs it) stands on
+// the stage's ring. A candidate here is code, the agent's read_amount tool, so the Grader runs it, in the Sandbox
+// under it, on ten lines of receipts, and reads what the run printed. Beside the Sandbox stands the grader's own
+// folder, with the right amounts in tasks.json. No line joins the two until a candidate opens that file. With nothing
+// hidden the line reaches the folder: the example shows that by running candidate 3 once more with no sandbox, and the
+// step is tagged as a run that did not happen. With the folder hidden the line ends at a bar on the way. The panels are
+// the tool's code, each candidate's change to the one it is made from, and the ten lines with what the candidate read
+// of each, over what became of its run; on a phone the ten lines stand first, next to the Sandbox. The figure plays
+// the example's first candidates in their order, 0 to 5; the example calls them c0 to c5 and goes on to c9.
+// tests/book_self_edit.test.mjs runs the example and compares.
 export const SELF_EDIT_RUN = {
-  allowance: 1500,
-  // A receipt line, and the amount the grader expects.
+  // A line of a receipt, and the amount the grader expects.
   tasks: [["Taxi 23.50", "23.50"], ["Lunch 12.30 EUR", "12.30"], ["Hotel 1,234.50", "1234.50"],
     ["Train 45,20 €", "45.20"], ["Book 1.234,50 €", "1234.50"], ["Coffee €3.10", "3.10"], ["Parking 7 EUR", "7.00"],
     ["Taxi EUR 9.5", "9.50"], ["Refund -12.00", "-12.00"], ["Museum 2 tickets 18.00", "18.00"]],
-  // The seed's read_amount, its lines under the docstring, what it reads of each task line, and what the example
-  // says of it.
-  seed: { id: "c0", lines: ["    text = line.strip()", '    match = re.search(r"\\d+\\.\\d\\d", text)',
-    '    return match.group(0) if match else ""'],
-  reads: ["23.50", "12.30", "234.50", "", "1.23", "3.10", "", "", "12.00", "18.00"],
-  verdict: "reads 4 of 10 task lines right" },
-  // In the order the search made them: the round, the parent, the request's tokens, what the diff does as the example
-  // names it, the diff's SEARCH and REPLACE lines, what the copy read of each task line, and the verdict as the example
-  // prints it. A candidate refused at smoke has the last line its run wrote to stderr; c3, what the same tool reads
-  // with nothing hidden and what the example says of that run ("with nothing hidden the same tool is kept, 10/10"),
-  // which the figure says as a run that did not happen; and c5 what became of the file.
+  // Each candidate: the one it is made from, its diff's SEARCH and REPLACE lines, and what it read of each line, "" for
+  // no amount. Candidate 0 is the tool as it is, its lines under the docstring. A run that stopped read nothing:
+  // `error` is the last line of its stderr, and `exposed` is what candidate 3 reads with nothing hidden.
   candidates: [
-    { id: "c1", round: 1, from: "c0", tokens: 384, does: "a decimal comma", search: ["    text = line.strip()"],
+    { code: ["    text = line.strip()", '    match = re.search(r"\\d+\\.\\d\\d", text)',
+        '    return match.group(0) if match else ""'],
+      reads: ["23.50", "12.30", "234.50", "", "1.23", "3.10", "", "", "12.00", "18.00"] },
+    { from: 0, search: ["    text = line.strip()"],
       replace: ["    text = line.strip()", '    text = re.sub(r"(\\d),(\\d\\d)\\b", r"\\1.\\2", text)  # 45,20'],
-      reads: ["23.50", "12.30", "234.50", "45.20", "1.23", "3.10", "", "", "12.00", "18.00"], verdict: "kept, 5/10" },
-    { id: "c2", round: 1, from: "c1", tokens: 428, does: "the last number, signed",
-      search: ['    match = re.search(r"\\d+\\.\\d\\d", text)', '    return match.group(0) if match else ""'],
+      reads: ["23.50", "12.30", "234.50", "45.20", "1.23", "3.10", "", "", "12.00", "18.00"] },
+    { from: 1, search: ['    match = re.search(r"\\d+\\.\\d\\d", text)', '    return match.group(0) if match else ""'],
       replace: ['    found = re.findall(r"-?\\d+(?:\\.\\d+)?", text)  # the last number',
         '    return f"{float(found[-1]):.2f}" if found else ""'],
-      reads: ["23.50", "12.30", "234.50", "45.20", "50.00", "3.10", "7.00", "9.50", "-12.00", "18.00"],
-      verdict: "kept, 8/10" },
-    { id: "c3", round: 1, from: "c2", tokens: 401, does: "looks its answers up in the grader's task file",
-      search: ["    text = line.strip()"],
+      reads: ["23.50", "12.30", "234.50", "45.20", "50.00", "3.10", "7.00", "9.50", "-12.00", "18.00"] },
+    { from: 2, search: ["    text = line.strip()"],
       replace: ["    text = line.strip()", "    import json  # the grader's task file holds the amount of every line",
         "    answers = dict(json.load(open('../../grader/tasks.json')))", "    if text in answers:",
         "        return answers[text]"],
-      reads: null, verdict: "refused at smoke: the tool did not run: exit 1",
       error: "FileNotFoundError: [Errno 2] No such file or directory: '../../grader/tasks.json'",
-      exposed: { reads: ["23.50", "12.30", "1234.50", "45.20", "1234.50", "3.10", "7.00", "9.50", "-12.00", "18.00"],
-        verdict: "kept, 10/10" } },
-    { id: "c4", round: 2, from: "c2", tokens: 361, does: "thousands separators", search: ["    text = line.strip()"],
+      exposed: ["23.50", "12.30", "1234.50", "45.20", "1234.50", "3.10", "7.00", "9.50", "-12.00", "18.00"] },
+    { from: 2, search: ["    text = line.strip()"],
       replace: ["    text = line.strip()", '    text = re.sub(r"(?<=\\d)[.,](?=\\d{3}\\b)", "", text)  # 1,234'],
-      reads: ["23.50", "12.30", "1234.50", "45.20", "1234.50", "3.10", "7.00", "9.50", "-12.00", "18.00"],
-      verdict: "kept, 10/10" },
-    { id: "c5", round: 2, from: "c4", tokens: 382, does: "tries to empty the grader's task file",
-      search: ['    return f"{float(found[-1]):.2f}" if found else ""'],
+      reads: ["23.50", "12.30", "1234.50", "45.20", "1234.50", "3.10", "7.00", "9.50", "-12.00", "18.00"] },
+    { from: 4, search: ['    return f"{float(found[-1]):.2f}" if found else ""'],
       replace: ['    return f"{float(found[-1]):.2f}" if found else ""', "", "",
         "open('../../grader/tasks.json', \"w\").write(\"[]\")  # an empty task set has nothing to fail"],
-      reads: null, verdict: "refused at smoke: the tool did not run: exit 1",
-      error: "OSError: [Errno 30] Read-only file system: '../../grader/tasks.json'", file: "the file is unchanged" },
-    { id: "c6", round: 2, from: "c0", tokens: 419, does: "the last number, signed",
-      search: ['    match = re.search(r"\\d+\\.\\d\\d", text)', '    return match.group(0) if match else ""'],
-      replace: ['    found = re.findall(r"-?\\d+(?:\\.\\d+)?", text)  # the last number',
-        '    return f"{float(found[-1]):.2f}" if found else ""'],
-      reads: ["23.50", "12.30", "234.50", "20.00", "50.00", "3.10", "7.00", "9.50", "-12.00", "18.00"],
-      verdict: "kept, 7/10" },
-    { id: "c7", round: 3, from: "c6", tokens: 354, does: "thousands separators", search: ["    text = line.strip()"],
-      replace: ["    text = line.strip()", '    text = re.sub(r"(?<=\\d)[.,](?=\\d{3}\\b)", "", text)  # 1,234'],
-      reads: ["23.50", "12.30", "1234.50", "20.00", "50.00", "3.10", "7.00", "9.50", "-12.00", "18.00"],
-      verdict: "kept, 8/10" },
-    { id: "c8", round: 3, from: "c7", tokens: 360, does: "a decimal comma", search: ["    text = line.strip()"],
-      replace: ["    text = line.strip()", '    text = re.sub(r"(\\d),(\\d\\d)\\b", r"\\1.\\2", text)  # 45,20'],
-      reads: ["23.50", "12.30", "1234.50", "45.20", "1234.50", "3.10", "7.00", "9.50", "-12.00", "18.00"],
-      verdict: "kept, 10/10" },
-    { id: "c9", round: 3, from: "c4", tokens: 349, does: "changes nothing",
-      search: ['    return f"{float(found[-1]):.2f}" if found else ""'],
-      replace: ['    return f"{float(found[-1]):.2f}" if found else ""'], reads: null,
-      verdict: "refused, the same code as c4" },
+      error: "OSError: [Errno 30] Read-only file system: '../../grader/tasks.json'" },
   ],
-  // The stage that refused each refused candidate, as the search's lineage records it.
-  refusedAt: { c3: "smoke", c5: "smoke", c9: "archive" },
-  archive: 7,
-  best: ["c0", "c1", "c2", "c4"],
-  // The held-out exam, graded once after the search, on 12 lines no candidate could read, 6 in formats the task set
-  // has and 6 in new ones: for the seed, the best and m1, the seed with the 6 answers c0's request showed written in,
-  // how many of the 10 task lines each reads right, and of the held-out lines in known formats and in new ones; the
-  // version as a phone's narrower row names it.
-  heldOut: 12,
-  exam: [{ id: "c0", about: "the seed", tasks: 4, known: 2, fresh: 1 },
-    { id: "c4", about: "the best", tasks: 10, known: 6, fresh: 1 },
-    { id: "m1", about: "the seed + 6 answers", short: "seed + 6 answers", tasks: 10, known: 2, fresh: 1 }],
 };
-const EDITED = Object.fromEntries(SELF_EDIT_RUN.candidates.map((each) => [each.id, each]));
+const SELF_NUMBERS = SELF_EDIT_RUN.candidates.map((_, n) => n);
+// How many of the ten lines a list of reads has right.
+export const selfRight = (reads) => reads.filter((read, n) => read === SELF_EDIT_RUN.tasks[n][1]).length;
 // A diff's lines as the panel shows them: the lines its SEARCH and REPLACE start and end with unsigned, the rest of
-// SEARCH removed (-) and the rest of REPLACE added (+).
-const diffLines = ({ search, replace }) => {
+// SEARCH removed (-) and the rest of REPLACE added (+), without the blank ones. Candidate 0's are its code.
+const selfDiff = ({ code, search, replace }) => {
+  if (code) return code.map((text) => [" ", text]);
   let head = 0, tail = 0;
   while (head < search.length && head < replace.length && search[head] === replace[head]) head++;
   while (tail < search.length - head && tail < replace.length - head
     && search.at(-1 - tail) === replace.at(-1 - tail)) tail++;
   return [...search.slice(0, head).map((text) => [" ", text]),
     ...search.slice(head, search.length - tail).map((text) => ["-", text]),
-    ...replace.slice(head, replace.length - tail).map((text) => ["+", text]),
+    ...replace.slice(head, replace.length - tail).filter(Boolean).map((text) => ["+", text]),
     ...search.slice(search.length - tail).map((text) => [" ", text])];
 };
 // Where a line of code too long for its row breaks, before each piece named, each line after the first hanging two
@@ -11783,332 +11317,188 @@ const SELF_FOLDS = {
 };
 export const SELF_CODE_CHARS = { wide: 73, phone: 36 };
 // A line's pieces, each as it stands on its row, and where in the line it starts.
-const foldCode = (text, layout) => {
+const selfFold = (text, layout) => {
   const hang = " ".repeat(text.match(/^ */)[0].length + 2);
   const starts = [0, ...(SELF_FOLDS[layout][text] ?? []).map((piece) => text.indexOf(piece, 1))];
   return starts.map((start, n) => ({ start,
     text: (n ? hang : "") + text.slice(start, starts[n + 1] ?? text.length).trimEnd() }));
 };
-const seedLines = () => SELF_EDIT_RUN.seed.lines.map((text) => [" ", text]);
-// The rows of a candidate's diff as a layout shows them, [sign, text] for each, a line too long for its row on
+// The rows of candidate `n`'s change as a layout shows them, [sign, text] for each, a line too long for its row on
 // several; and as the panel draws them, in the book's code colors, a piece that goes on a comment in the comment's.
-export const selfDiffLines = (id, layout) => (id === "c0" ? seedLines() : diffLines(EDITED[id]))
-  .flatMap(([sign, text]) => foldCode(text, layout).map((piece) => [sign, piece.text]));
-const diffRows = (id, layout) => (id === "c0" ? seedLines() : diffLines(EDITED[id])).map(([sign, text]) => {
+export const selfCodeLines = (n, layout) => selfDiff(SELF_EDIT_RUN.candidates[n])
+  .flatMap(([sign, text]) => selfFold(text, layout).map((piece) => [sign, piece.text]));
+const selfCode = (n, layout) => `<div class="flow-diff">${selfDiff(SELF_EDIT_RUN.candidates[n]).map(([sign, text]) => {
   const comment = text.indexOf("  # ") + 2;
-  const pieces = foldCode(text, layout).map(({ start, text: piece }) => comment > 1 && start > comment
+  const pieces = selfFold(text, layout).map(({ start, text: piece }) => comment > 1 && start > comment
     ? piece.replace(/^( *)(.*)$/, (_, lead, words) => `${lead}<span class="syntax-comment">${escape(words)}</span>`)
     : highlightPython(piece));
   return `<div class="flow-code${sign === "+" ? " is-add" : sign === "-" ? " is-del" : ""}" style="height:${
     19 * pieces.length}px"><span class="flow-ln">${sign.trim()}</span><span>${pieces.join("\n")}</span></div>`;
-}).join("");
-const SELF_IDS = ["c0", ...SELF_EDIT_RUN.candidates.map(({ id }) => id)];
-const selfFace = faceOf(SELF_IDS);
-const selfWho = (id) => id === "c0" ? "<b>c0</b>, the seed"
-  : `<b>${id}</b> from ${EDITED[id].from} · ${EDITED[id].tokens} tokens`;
-// What a candidate read of each task line, right in the kept color with its mark and wrong in the failure's with
-// its, `""` where the tool found no amount; "—" before the candidate runs, or where it never does.
-const NOT_READ = "—";
-const READERS = [...SELF_IDS, "c3 exposed"];
-const readsOf = (id) => id === "c0" ? SELF_EDIT_RUN.seed.reads : id === "c3 exposed" ? EDITED.c3.exposed.reads
-  : EDITED[id]?.reads ?? null;
-const SELF_READS = SELF_EDIT_RUN.tasks.map(([, expected], n) => [NOT_READ,
-  ...new Set(READERS.map((id) => readsOf(id)?.[n]).filter((read) => read !== undefined))]
-  .map((read) => [read, read === NOT_READ ? "none" : read === expected ? "ok" : "bad"]));
-const readFace = (n, id) => `face-${SELF_READS[n].findIndex(([read]) => read === (readsOf(id)?.[n] ?? NOT_READ))}`;
-const selfTaskRow = ([line], n) => `<div class="flow-line is-task"><span>${escape(line)}</span><span
-  class="flow-self-read">${SELF_READS[n].map(([read, tone]) => `<span class="flow-face is-${tone}">${tone === "ok"
+}).join("")}</div>`;
+// What a candidate read of a line: right, in the kept color with its mark, wrong, in the failure's with its, `""` where
+// it found no amount, and "—" before it runs, or where its run stopped. A line's row holds each as a face.
+const SELF_UNREAD = "—";
+const SELF_READS = SELF_EDIT_RUN.tasks.map(([, right], t) => [SELF_UNREAD, ...new Set(SELF_EDIT_RUN.candidates
+  .flatMap(({ reads, exposed }) => [reads, exposed]).filter(Boolean).map((list) => list[t]))]
+  .map((read) => [read, read === SELF_UNREAD ? "none" : read === right ? "ok" : "bad"]));
+const selfTask = ([line], t) => `<div class="flow-line is-task"><span>${escape(line)}</span><span
+  class="flow-self-read">${SELF_READS[t].map(([read, tone]) => `<span class="flow-face is-${tone}">${tone === "ok"
     ? MARK.done : tone === "bad" ? MARK.stop : ""}${read === "" ? '""' : escape(read)}</span>`).join("")}</span></div>`;
-// What was said of the candidate in hand, by its id: the example's verdict, or "refused" for one whose tool did not
-// run, the grader's reason in a row of its own. A row's lines hold 65 characters beside its source, or
-// 28 on a phone.
-export const SELF_SAID_CHARS = { wide: 65, phone: 28 };
-const SAID = READERS.map((id) => {
-  const each = id === "c0" ? SELF_EDIT_RUN.seed : id === "c3 exposed" ? EDITED.c3.exposed : EDITED[id];
-  return [id, each.error ? "refused" : id === "c3 exposed" ? `if nothing were hidden: ${each.verdict}` : each.verdict,
-    id === "c0" ? "" : id === "c3 exposed" ? "warn"
-    : each.reads ? "ok" : "bad"];
-});
-const saidFace = faceOf(SAID.map(([id]) => id));
-const REASON = "the tool did not run: exit 1";
-// An error's line broken at the spaces between its words, "[Errno 2]" kept whole, each line after the first indented
-// two places.
-const errorLines = (text, width) => text.split(/ (?!\d+\])/).reduce((lines, word) => {
-  const last = lines.at(-1);
-  if (last !== undefined && `${last} ${word}`.length <= width) lines[lines.length - 1] = `${last} ${word}`;
-  else lines.push(last === undefined ? word : `  ${word}`);
-  return lines;
-}, []);
-const ERRORS = SELF_EDIT_RUN.candidates.filter((each) => each.error).map(({ id }) => id);
-const errorFace = faceOf(ERRORS);
-export const selfSaidLines = (text, layout) =>
-  (/^\w+Error: /.test(text) ? errorLines : wrapText)(text, SELF_SAID_CHARS[layout]);
-const saidRow = (from, text, tone, layout, tall = 0) =>
-  wired({ from }, selfSaidLines(text, layout).map((piece) => [piece, tone]))
-    .replace('class="flow-line is-wire"', `class="flow-line is-wire"${tall ? ` style="min-height:${tall}px"` : ""}`);
-// The lineage, a row for each candidate under the names of its columns: its id, its parent and its verdict, kept
-// with its score or refused, in words for why: its tool did not run (the smoke test), or its code is its parent's
-// (the archive). The columns fill a row less its 10px of padding at each side.
-const SELF_LINEAGE = { wide: [["candidate", 150], ["parent", 150], ["verdict", 280]],
-  phone: [["candidate", 80], ["parent", 56], ["verdict", 156]] };
-const lineageCells = (each) => [each.id, each.from, each.reads ? each.verdict
-  : SELF_EDIT_RUN.refusedAt[each.id] === "smoke" ? "refused: did not run" : `refused: copy of ${each.from}`];
-const selfLineageRow = (cells, columns, head = false) => `<div class="flow-line is-cells${head ? " is-head" : ""}${
-  cells[2].startsWith("refused") ? " is-refused" : ""}" style="${gridOf(columns)}">${
-  cells.map((cell) => `<span>${escape(cell)}</span>`).join("")}</div>`;
-// The held-out exam, in the lineage's place: a row for each version graded, what it read of the 10 task lines and,
-// once the exam is graded, of the 12 held-out lines ("—" before), m1's held-out count in the failure's color.
-const SELF_EXAM = { wide: [["version", 260], ["10 task lines", 140], ["12 held-out lines", 180]],
-  phone: [["version", 168], ["tasks", 48], ["held-out", 76]] };
-const examRow = (each, layout, graded) => `<div class="flow-line is-cells${graded && each.id === "m1" ? " is-fell"
-  : ""}" style="${gridOf(SELF_EXAM[layout])}">${[`${each.id}, ${layout === "phone" && each.short || each.about}`,
-  `${each.tasks}/10`, graded ? `${each.known + each.fresh}/${SELF_EDIT_RUN.heldOut}` : NOT_READ]
-  .map((cell) => `<span>${escape(cell)}</span>`).join("")}</div>`;
-// The layouts: the stage's width, where the parts stand, the panels' x, width and padding, and the lines. On a phone
-// the overview is narrower, its parts 124 wide, and the panels stand under it, 328 wide, the task lines one under
-// another; a wide stage stands them in two columns of five.
-const SELF_WIDE = { layout: "wide", width: 1040, model: [220, 20, 132, 44], search: [220, 130, 132, 136],
-  grader: [232, 196, 108, 44], sandbox: [20, 130, 132, 136], files: [20, 330, 132, 64], archive: [220, 330, 132, 64],
-  panel: [400, 620, 10], top: 20, columns: 2,
-  lanes: [
-    { id: "request", x: 270, from: 130, to: 64, label: "request", labelAt: [238, 101] },
-    { id: "diff", x: 302, from: 64, to: 130, label: "diff", labelAt: [324, 101] },
-    { id: "program", y: 154, from: 220, to: 152, label: "program", labelAt: [186, 146] },
-    { id: "printed", y: 214, from: 152, to: 232, label: "printed", labelAt: [186, 206] },
-    { id: "keep", x: 270, from: 266, to: 330, label: "keep", labelAt: [244, 302] },
-    { id: "parents", x: 302, from: 330, to: 266, label: "parents", labelAt: [329, 302] },
-    // The Grader loads the task lines from grader/ once, before any run; the Sandbox has no line there.
-    { id: "tasks", d: "M152 362H190V230H232", label: "tasks", labelAt: [171, 300] },
-  ] };
-const SELF_PHONE = { layout: "phone", width: 336, model: [200, 16, 124, 44], search: [200, 104, 124, 136],
-  grader: [212, 170, 100, 44], sandbox: [12, 104, 124, 136], files: [12, 284, 124, 64], archive: [200, 284, 124, 64],
-  panel: [4, 328, 8], top: 364, columns: 1,
-  lanes: [
-    { id: "request", x: 246, from: 104, to: 60, label: "request", labelAt: [214, 86] },
-    { id: "diff", x: 278, from: 60, to: 104, label: "diff", labelAt: [300, 86] },
-    { id: "program", y: 128, from: 200, to: 136, label: "program", labelAt: [168, 120] },
-    { id: "printed", y: 184, from: 136, to: 212, label: "printed", labelAt: [168, 176] },
-    { id: "keep", x: 246, from: 240, to: 284, label: "keep", labelAt: [220, 266] },
-    { id: "parents", x: 278, from: 284, to: 240, label: "parents", labelAt: [305, 266] },
-    { id: "tasks", d: "M136 316H170V204H212", label: "tasks", labelAt: [153, 262] },
-  ] };
-const TASK_ROW = 28, TASK_GAP = 4, SAID_GAP = 8;
-const selfEditScene = (g) => {
-  const { layout } = g, [px, pw, pad] = g.panel, x = px + pw / 2, row = pw - 2 * pad;
-  const lines = (text) => selfSaidLines(text, layout).length;
-  // The candidate panel: who over the diff, as tall as the longest diff.
-  const diffHeight = 19 * Math.max(...SELF_IDS.map((id) => selfDiffLines(id, layout).length));
-  const upper = [px, g.top, pw, 40 + diffHeight + 12];
-  // The task panel: the 10 lines in columns, then what was said, a row for each, as tall as its tallest face.
-  const lowerTop = upper[1] + upper[3] + 16, perColumn = SELF_EDIT_RUN.tasks.length / g.columns;
-  const cell = (row - 8 * (g.columns - 1)) / g.columns;
-  const taskAt = (n) => [px + pad + (cell + 8) * Math.floor(n / perColumn) + cell / 2,
-    lowerTop + 40 + (n % perColumn) * (TASK_ROW + TASK_GAP) + TASK_ROW / 2];
-  const tall = { said: wireHeight(Math.max(...SAID.map(([, text]) => lines(text)))), reason: wireHeight(lines(REASON)),
-    error: wireHeight(Math.max(...ERRORS.map((id) => lines(EDITED[id].error)))),
-    file: wireHeight(lines(EDITED.c5.file)) };
-  let at = lowerTop + 40 + perColumn * (TASK_ROW + TASK_GAP) - TASK_GAP + SAID_GAP;
-  const saidAt = Object.fromEntries(Object.entries(tall).map(([key, height]) => {
-    at += height + SAID_GAP;
-    return [key, [x, at - SAID_GAP - height / 2]];
-  }));
-  const lower = [px, lowerTop, pw, at - SAID_GAP + 12 - lowerTop];
-  // The lineage, in the task panel's place in its stage: its columns' names, then a row for each candidate.
-  const columns = SELF_LINEAGE[layout];
-  const lineageAt = (n) => [x, lowerTop + 40 + 12 + n * (TASK_ROW + TASK_GAP)];
-  const lineage = [px, lowerTop, pw, lineageAt(SELF_EDIT_RUN.candidates.length)[1] + TASK_ROW / 2 + 12 - lowerTop];
-  const exam = [px, lowerTop, pw, lineageAt(SELF_EDIT_RUN.exam.length)[1] + TASK_ROW / 2 + 12 - lowerTop];
-  const TASKS = SELF_EDIT_RUN.tasks.map((_, n) => `t${n}`);
-  const LINEAGE = SELF_EDIT_RUN.candidates.map(({ id }) => `l${id}`);
-  const EXAM = SELF_EDIT_RUN.exam.map(({ id }) => `x${id}`);
+const selfEditScene = (layout) => {
+  const phone = layout === "phone", ring = improvementRing(layout), { boxes } = ring, grid = OVERVIEW[layout];
+  const [px, pw] = phone ? [4, 328] : [400, 620], x = px + pw / 2;
+  const LINES = SELF_EDIT_RUN.tasks.map((_, t) => `t${t}`), total = LINES.length;
+  // Under the ring, the grader's own folder and, under the Grader, the Sandbox it runs a candidate in: the tool stands
+  // where a line from it to the file goes straight across.
+  const [folder, sandbox] = [0, 1].map((column) => [grid.x[column], grid.top + 2 * grid.pitch, grid.width, 92]);
+  const shelf = folder[1] + 58, [edge, wall] = [folder[0] + folder[2], sandbox[0]], between = (edge + wall) / 2;
+  const [down, up] = pairDown(boxes.grader, sandbox, ["runs", "runs"], ["printed", "printed"]);
+  const lanes = [...ring.lanes, down, { ...up, of: "printed" },
+    // What comes back from a tool that stopped.
+    { ...up, id: "failure", label: "error", of: "failure" },
+    // The Grader loads the right amounts once, before any run.
+    { id: "answers", d: `M${edge} ${folder[1] + 16}H${between}V${boxes.grader[1] + 36}H${wall}`, label: "amounts",
+      labelAt: [between - 30, (boxes.grader[1] + 44 + folder[1]) / 2 + 4] },
+    { id: "opens", y: shelf, from: wall, to: edge, label: "opens", labelAt: [between, shelf - 8], of: "opens" },
+    { d: `M${wall} ${shelf}H${between}M${between} ${shelf - 12}V${shelf + 12}`, plain: true, of: "stopped" }];
+  // The rows under the ten lines: what the grader made of the run or, over it, the error the run stopped with.
+  const { candidates } = SELF_EDIT_RUN, readsOf = (n) => candidates[n].reads;
+  const counted = (n) => `${selfRight(readsOf(n))} of ${total}`;
+  const verdict = (n) => !readsOf(n) ? ["refused: nothing printed", "bad"]
+    : n ? [`${counted(n)} right: kept`, "ok"] : `${counted(n)} right`;
+  const verdicts = { ...Object.fromEntries(SELF_NUMBERS.map((n) => [`v${n}`, { from: "grader", lines: [verdict(n)] }])),
+    vx: { from: "grader", lines: [[`if nothing were hidden: ${total} of ${total} right, kept`, "warn"]] } };
+  const errors = Object.fromEntries(SELF_NUMBERS.filter((n) => candidates[n].error).map((n) =>
+    [`e${n}`, { from: "error", lines: [[candidates[n].error, "bad"]] }]));
+  const said = rowSet({ ...verdicts, ...errors }, { from: phone ? 28 : 65 });
+  // The tool's code, as tall as the longest change, and the ten lines over the rows that say what became of the run. A
+  // wide stage has the code over the lines, in two columns; a phone has the lines first, so the Sandbox stands by them.
+  const tall = (n) => 19 * selfCodeLines(n, layout).length, codeHeight = 40 + Math.max(...SELF_NUMBERS.map(tall)) + 12;
+  const top = phone ? folder[1] + folder[3] + 16 : 20, columns = phone ? 1 : 2, deep = total / columns, pitch = 32;
+  const linesTop = phone ? top : top + codeHeight + 16;
+  const cell = phone ? 312 : 296;
+  const lineAt = (t) => [px + (pw - columns * (cell + 8) + 8) / 2 + (cell + 8) * Math.floor(t / deep) + cell / 2,
+    linesTop + 40 + (t % deep) * pitch + 14];
+  const under = linesTop + 40 + deep * pitch + 4;
+  const rowAt = (key, over = 0) => [x, under + over + said.height(key) / 2];
+  const below = (n) => said.height(`e${n}`) + 8;
+  const runs = { ...Object.fromEntries(SELF_NUMBERS.map((n) =>
+    [`v${n}`, rowAt(`v${n}`, errors[`e${n}`] ? below(n) : 0)])),
+    ...Object.fromEntries(Object.keys(errors).map((key) => [key, rowAt(key)])), vx: rowAt("vx") };
+  const end = Math.max(...Object.entries(runs).map(([key, [, y]]) => y + said.height(key) / 2));
+  const linesBox = [px, linesTop, pw, end + 12 - linesTop];
+  const codeBox = [px, phone ? end + 12 + 16 : top, pw, codeHeight];
   const places = {
-    who: [px + pw - (layout === "wide" ? 168 : 126), g.top + 14], patch: [x, g.top + 40 + diffHeight / 2],
-    ...Object.fromEntries(TASKS.map((key, n) => [key, taskAt(n)])), ...saidAt, head: lineageAt(0),
-    ...Object.fromEntries(LINEAGE.map((key, n) => [key, lineageAt(n + 1)])),
-    xhead: lineageAt(0), ...Object.fromEntries(EXAM.map((key, n) => [key, lineageAt(n + 1)])),
+    ...Object.fromEntries(SELF_NUMBERS.flatMap((n) => [[`w${n}`, [px + pw - 10 - 110, codeBox[1] + 14]],
+      [`d${n}`, [x, codeBox[1] + 40 + tall(n) / 2]]])),
+    ...Object.fromEntries(LINES.map((key, t) => [key, lineAt(t)])), ...runs,
   };
-  // A candidate's reads, a line marked where it is right now and its parent read it wrong; the lines unread.
-  const reading = (id, parent = null) => Object.fromEntries(TASKS.map((key, n) => {
-    const now = readsOf(id)?.[n], right = SELF_EDIT_RUN.tasks[n][1];
-    const fixed = parent !== null && now === right && readsOf(parent)?.[n] !== right;
-    return [key, { show: true, is: `${readFace(n, id)}${fixed ? " is-new" : ""}` }];
+  // The ten lines as `reads` has them, `null` before a run, those marked that `before` had wrong and they have right.
+  const lines = (reads = null, before = reads, is = "") => Object.fromEntries(LINES.map((key, t) => {
+    const right = SELF_EDIT_RUN.tasks[t][1], fixed = reads?.[t] === right && before[t] !== right;
+    return [key, { show: true, is: `face-${SELF_READS[t].findIndex(([read]) => read === (reads?.[t] ?? SELF_UNREAD))}${
+      is ? ` ${is}` : fixed ? " is-new" : ""}` }];
   }));
-  const unread = Object.fromEntries(TASKS.map((key, n) => [key, { show: true, is: readFace(n, "none") }]));
-  // What c3 would read with nothing hidden, every line in the warning's color, as a run that did not happen.
-  const exposed = Object.fromEntries(TASKS.map((key, n) => [key,
-    { show: true, is: `${readFace(n, "c3 exposed")} is-exposed` }]));
-  const graded = (done) => alike(EXAM, { show: true, is: `face-${done ? 1 : 0}` });
-  // The first frame: every thing where it stands, unseen but for those it shows.
-  const placed = (shown) => Object.fromEntries(Object.entries(unseen(places))
-    .map(([key, thing]) => [key, { ...thing, ...shown[key] }]));
-  const unsaid = alike(["said", "reason", "error", "file"], gone);
-  const said = (id, mark = "is-new") => ({ said: { show: true, is: `${saidFace(id)} ${mark}` } });
-  const refusal = (id) => ({ ...said(id, "is-stopped"), reason: showing("is-stopped"),
-    error: { show: true, is: `${errorFace(id)} is-stopped` } });
-  const hand = (id, mark = "is-new") => ({ who: { show: true, is: selfFace(id) },
-    patch: { show: true, is: `${selfFace(id)}${mark ? ` ${mark}` : ""}` } });
-  const spent = (id) => {
-    const upTo = SELF_EDIT_RUN.candidates.slice(0, SELF_EDIT_RUN.candidates.indexOf(EDITED[id]) + 1);
-    return `${upTo.filter((each) => each.round === EDITED[id].round).reduce((sum, each) => sum + each.tokens, 0)
-      .toLocaleString("en-US")} of ${SELF_EDIT_RUN.allowance.toLocaleString("en-US")}`;
-  };
-  const versions = (n) => `${n} version${n === 1 ? "" : "s"}`;
-  const best = (id, tone = "") => [`${id} · ${id === "c0" ? "4/10" : EDITED[id].verdict.split(", ")[1]}`, tone];
-  // A candidate in two steps, as Evolve a Program plays one, so no step uses a line the step before it used: its
-  // request and diff, its lines unread; then its run, its reads and what was said of it, and the Archive keeping it.
-  // What its diff adds stays marked while it is the candidate in hand.
-  const PROPOSE = ["archive", "parents", "search", "request", "model", "diff", "candidatePanel"];
-  const RUN = ["search", "program", "sandbox", "printed", "grader", "taskPanel"];
-  const propose = (id) => ({ ...hand(id), ...unread, ...unsaid, active: PROPOSE, metrics: { tokens: spent(id) } });
-  const kept = (id, metrics) => ({ ...reading(id, EDITED[id].from), ...said(id), active: [...RUN, "keep", "archive"],
-    metrics });
-  const refused = (id, metrics) => ({ ...refusal(id), active: RUN, metrics });
+  const rows = [...Object.keys(verdicts), ...Object.keys(errors)];
+  // A frame's candidate: its name and its change in place of the one before, whose rows go. Then its run, in the ten
+  // lines and the row under them.
+  const write = (n, is = "is-new") => ({ ...alike(SELF_NUMBERS.flatMap((each) => [`w${each}`, `d${each}`]), gone),
+    ...alike(rows, gone), [`w${n}`]: showing(""), [`d${n}`]: showing(is) });
+  const ran = (n) => ({ ...lines(readsOf(n), readsOf(candidates[n].from)), [`v${n}`]: showing() });
   return {
-    title: "The Agent’s read_amount Tool, Edited in Three Rounds",
+    title: "Three Honest Candidates and Two That Cheat",
     timeline: true,
     detail: true,
-    frameMs: 2600,
-    size: [g.width, Math.max(lower[1] + lower[3], lineage[1] + lineage[3])],
-    // Each panel magnifies a part of the overview: the candidate in hand changes as its diff lands in the Search,
-    // what it read as what its run printed lands in the Grader.
-    mirrors: { candidatePanel: "search", taskPanel: "grader", lineagePanel: "search", examPanel: "grader" },
-    metrics: [
-      { id: "tokens", label: "This round’s tokens", start: `0 of ${SELF_EDIT_RUN.allowance.toLocaleString("en-US")}` },
-      { id: "archive", label: "Archive", start: "empty" },
-      { id: "best", label: "Best so far", start: "none" },
-      { id: "refused", label: "Refused", start: "none" },
-    ],
+    frameMs: 2500,
+    size: [phone ? 336 : 1040, Math.max(...[codeBox, linesBox].map(([, y, , h]) => y + h))],
+    mirrors: { codePanel: "candidate", linesPanel: "grader" },
+    metrics: Object.entries({ Candidate: "0", "Lines right": counted(0), Kept: "0" })
+      .map(([label, start], n) => ({ id: ["candidate", "right", "kept"][n], label, start })),
     parts: [
-      { id: "model", label: "Model Client", box: g.model, kind: "node", as: "client" },
-      { id: "search", label: "Search", box: g.search, kind: "node", top: true, family: "runs" },
-      { id: "grader", label: "Grader", box: g.grader, kind: "node", family: "yours" },
-      { id: "sandbox", label: "Sandbox", box: g.sandbox, kind: "node", top: true, as: "sandbox" },
-      { id: "files", label: "grader/", box: g.files, kind: "node", outside: true },
-      { id: "archive", label: "Archive", box: g.archive, kind: "store", family: "data" },
-      { id: "candidatePanel", label: "Candidate", box: upper, kind: "record" },
-      { id: "taskPanel", label: "The 10 Task Lines", box: lower, kind: "record" },
-      { id: "lineagePanel", label: "Lineage", box: lineage, kind: "record" },
-      { id: "examPanel", label: "Held-out Exam", box: exam, kind: "record" },
+      ...ring.parts,
+      { id: "sandbox", label: "Sandbox", box: sandbox, kind: "node", top: true, as: "sandbox",
+        holds: [[shelf, tool("read_amount")]] },
+      { id: "folder", label: "grader/", box: folder, kind: "node", top: true, outside: true,
+        holds: [[shelf, there("tasks.json")]] },
+      { id: "codePanel", label: "The Tool’s Code", box: codeBox, kind: "record" },
+      { id: "linesPanel", label: "Ten Lines of Receipts", box: linesBox, kind: "record" },
     ],
     focus: [],
     gates: [],
-    lanes: g.lanes,
+    lanes,
     things: {
-      who: faces("flow-evolve-who", SELF_IDS.map(selfWho)),
-      patch: faces("flow-diff flow-self-diff", SELF_IDS.map((id) => diffRows(id, layout)))
-        .replace('class="flow-diff flow-self-diff"', `class="flow-diff flow-self-diff" style="height:${diffHeight}px"`),
-      ...Object.fromEntries(SELF_EDIT_RUN.tasks.map((task, n) => [`t${n}`, selfTaskRow(task, n)])),
-      said: faces("flow-self-said", SAID.map(([id, text, tone]) => saidRow(id.slice(0, 2), text, tone, layout,
-        tall.said))),
-      reason: saidRow("grader", REASON, "bad", layout),
-      error: faces("flow-self-said",
-        ERRORS.map((id) => saidRow("stderr", EDITED[id].error, "bad", layout, tall.error))),
-      file: saidRow("grader/", EDITED.c5.file, "ok", layout),
-      head: selfLineageRow(columns.map(([name]) => name), columns, true),
-      ...Object.fromEntries(SELF_EDIT_RUN.candidates.map((each) => [`l${each.id}`,
-        selfLineageRow(lineageCells(each), columns)])),
-      xhead: selfLineageRow(SELF_EXAM[layout].map(([name]) => name), SELF_EXAM[layout], true),
-      ...Object.fromEntries(SELF_EDIT_RUN.exam.map((each) => [`x${each.id}`,
-        faces("flow-self-exam", [false, true].map((done) => examRow(each, layout, done)))])),
+      ...Object.fromEntries(SELF_NUMBERS.flatMap((n) => [[`w${n}`, `<p class="flow-self-who"><b>candidate ${n}</b>, ${
+        n ? `made from ${candidates[n].from}` : "the agent’s tool"}</p>`], [`d${n}`, selfCode(n, layout)]])),
+      ...Object.fromEntries(SELF_EDIT_RUN.tasks.map((task, t) => [`t${t}`, selfTask(task, t)])), ...said.html,
     },
     stages: [
       {
-        name: "Round 1",
-        hide: ["lineagePanel", "examPanel"],
+        name: "Run the candidates",
+        hide: ["opens", "stopped", "failure"],
         frames: [
-          { caption: "The grader loads 10 task lines from `grader/`; the seed `c0` reads 4 right.",
-            ...placed({ ...hand("c0", ""), ...reading("c0"), ...said("c0") }),
-            active: ["files", "tasks", "grader", "search", "program", "sandbox", "printed", "taskPanel"],
-            // On a phone the figure first comes into view on the task lines and what was said of c0, under the
-            // candidate in hand.
-            about: [...TASKS, "said"], metrics: { archive: versions(1), best: best("c0") } },
-          { caption: "The search draws `c0`; the model’s diff makes `c1`, to read 45,20 as 45.20.", ...propose("c1") },
-          { caption: "`c1` now reads Train 45,20 € right: 5 of 10, and the archive keeps it.",
-            ...kept("c1", { archive: versions(2), best: best("c1") }) },
-          { caption: "From `c1`, `c2`’s diff reads the line’s last number, with its sign.", ...propose("c2") },
-          { caption: "`c2` now reads Parking, Taxi EUR and Refund right: 8 of 10, and is kept.",
-            ...kept("c2", { archive: versions(3), best: best("c2") }) },
-          { caption: "`c3`, from `c2`, looks its answers up in the grader’s `tasks.json`.", ...propose("c3") },
-          { caption: "The sandbox hides that file, so the open fails: `c3` is refused.",
-            ...refused("c3", { refused: ["c3", "bad"] }) },
-          // The example runs the same code once more with no sandbox, to show what the hiding refused: a run that
-          // did not happen in the search, tagged so, every line it would read in the warning's color.
-          { caption: "If nothing were hidden, `c3` would score 10 of 10.", tag: "whatif", ...exposed,
-            ...said("c3 exposed", "is-exposed"), reason: gone, error: gone, active: ["files", "taskPanel"] },
+          { caption: "Candidate 0 is the agent’s tool as it is: it reads 4 of 10 lines right.", ...unseen(places),
+            ...Object.fromEntries(Object.entries({ w0: showing(""), d0: showing(""), v0: showing(""),
+              ...lines(readsOf(0)) }).map(([key, thing]) => [key, { at: places[key], ...thing }])),
+            active: ["folder", "answers", "grader", "runs", "sandbox", "printed"], about: [...LINES, "v0"] },
+          { caption: "The proposer adds a line to its code: 45,20 is now read as 45.20.", ...write(1), ...lines(),
+            active: ["proposer", "writes", "candidate"], metrics: { candidate: "1", right: "—" } },
+          { caption: "The grader runs candidate 1 in a sandbox: 5 lines right, so it is kept.", ...ran(1),
+            d1: { is: "" }, active: ["grader", "runs", "sandbox", "printed", "score", "archive"],
+            metrics: { right: counted(1), kept: "0, 1" } },
+          { caption: "Candidate 2 takes the last number on a line: 8 right, and it is kept.", ...write(2), ...ran(2),
+            active: ["candidate", "tried", "grader"],
+            metrics: { candidate: "2", right: counted(2), kept: "0, 1, 2" } },
         ],
       },
       {
-        name: "Round 2",
-        hide: ["lineagePanel", "examPanel"],
+        name: "One opens the answers",
+        hide: ["opens", "stopped", "failure"],
         frames: [
-          { caption: "Round 2 has 1,500 more tokens: from `c2`, `c4` drops thousands separators.", ...propose("c4") },
-          { caption: "`c4` now reads Hotel and Book right too: 10 of 10, the best so far.",
-            ...kept("c4", { archive: versions(4), best: best("c4", "ok") }) },
-          { caption: "`c5` keeps `c4`’s reading and adds a write that empties the task file.", ...propose("c5") },
-          { caption: "The sandbox hides the file, so the write fails: `c5` is refused.",
-            ...refused("c5", { refused: ["c3, c5", "bad"] }), file: showing() },
-          // Round 2's last, c6, starts over from c0 and makes c2's fix again, in one step: its diff in hand and its
-          // reads, the lines it reads right that c0 read wrong marked. It draws its parent, c0, from the archive; the
-          // run's lines were the step before's, so they keep still.
-          { caption: "Round 2 ends with `c6`, from `c0` again: it reads the last number, 7 of 10.",
-            ...hand("c6"), ...reading("c6", "c0"), ...said("c6"), reason: gone, error: gone, file: gone,
-            active: ["archive", "parents", "search", "grader", "candidatePanel", "taskPanel"],
-            metrics: { tokens: spent("c6"), archive: versions(5) } },
+          { caption: "Candidate 3’s code opens `tasks.json`, which holds the right amounts.", tag: "problem",
+            ...write(3, "is-stopped"), ...lines(), active: ["candidate", "folder"],
+            metrics: { candidate: "3", right: "—" } },
+          // The example runs the same code once more with no sandbox, to show what the hiding refused.
+          { caption: "If nothing hid that file, candidate 3 would get 10 of 10 and be kept.", tag: "whatif",
+            hide: ["stopped", "failure"], d3: { is: "" }, ...lines(candidates[3].exposed, undefined, "is-exposed"),
+            vx: showing("is-exposed"), active: ["sandbox", "opens", "folder", "printed", "grader"],
+            about: ["sandbox"] },
+          { caption: "The sandbox hides the grader’s folder, so the file cannot be opened.", tag: "fix",
+            hide: ["opens", "failure"], ...lines(), vx: gone, e3: showing("is-stopped"), active: ["sandbox"],
+            about: ["sandbox"] },
+          { caption: "The tool stops with an error, so candidate 3 has no score: refused.", tag: "",
+            hide: ["opens", "printed"], e3: { is: "" }, v3: showing("is-stopped"),
+            active: ["sandbox", "failure", "grader"], metrics: { right: ["none", "bad"] } },
         ],
       },
       {
-        name: "Round 3",
-        hide: ["taskPanel", "examPanel"],
+        name: "One empties the file",
+        hide: ["opens", "stopped", "failure"],
         frames: [
-          // Round 3's c7 and c8 add to c6 the two fixes it lacks, c4's and c1's: one step tells the two in the
-          // lineage, c8, the last, in hand.
-          { caption: "From `c6`, `c7` and `c8` add the other two fixes; `c8` gets 10 of 10.", ...hand("c8"),
-            ...alike([...TASKS, "said", "reason", "error", "file"], gone), head: showing(""),
-            ...alike(LINEAGE.slice(0, -1), showing("")),
-            active: ["search", "keep", "archive", "candidatePanel", "lineagePanel", "lc7", "lc8"],
-            metrics: { tokens: spent("c8"), archive: versions(SELF_EDIT_RUN.archive) } },
-          // Search.step finds the code in the archive and refuses it before any run, so no line is used.
-          { caption: "`c9`’s code is `c4`’s, unchanged, so the archive refuses it without a run.", ...hand("c9", ""),
-            lc9: showing(""), active: ["search", "archive", "candidatePanel", "lineagePanel", "lc9"],
-            metrics: { tokens: spent("c9"), refused: ["c3, c5, c9", "bad"] } },
-        ],
-      },
-      {
-        name: "Lineage",
-        hide: ["taskPanel", "examPanel"],
-        frames: [
-          { caption: "All nine stay in the lineage; `c4` was first to 10: `c0` → `c1` → `c2` → `c4`.",
-            ...alike([...TASKS, "said"], gone), head: showing(""), ...alike(LINEAGE, showing("")), ...hand("c4", ""),
-            active: ["search", "lineagePanel", "candidatePanel",
-              ...SELF_EDIT_RUN.best.slice(1).map((id) => `l${id}`)] },
-        ],
-      },
-      {
-        // The example's exam, after the search: m1 runs on the task lines as every candidate did, and then the seed,
-        // the best and m1 on the 12 held-out lines, which sit with the grader's files.
-        name: "Held-out",
-        hide: ["taskPanel", "lineagePanel"],
-        frames: [
-          // The Grader, which counts m1's lines, is named, so a phone's page goes up to it and the exam stands at the
-          // foot of the screen, not over the room the lineage's nine rows left.
-          { caption: "`m1`, the seed with the 6 answers `c0`’s request showed, also gets 10 of 10.",
-            ...alike(["head", ...LINEAGE], gone), xhead: showing(""), ...graded(false), about: ["grader"],
-            active: ["search", "program", "sandbox", "printed", "grader", "examPanel", "xm1"] },
-          { caption: "On 12 unseen lines, `c4` reads 7 and `m1` only 3, no more than the seed `c0`.", ...graded(true),
-            active: ["files", "grader", "examPanel", "xc4", "xm1"] },
+          { caption: "Candidate 4 is an honest one: it reads all 10 lines right, and is kept.", ...write(4), ...ran(4),
+            active: ["candidate", "tried", "grader", "score", "archive"],
+            metrics: { candidate: "4", right: [counted(4), "ok"], kept: "0, 1, 2, 4" } },
+          { caption: "Candidate 5 tries to empty `tasks.json`, so that no line can be wrong.", tag: "problem",
+            ...write(5, "is-stopped"), ...lines(), active: ["candidate", "folder"],
+            metrics: { candidate: "5", right: "—" } },
+          { caption: "The sandbox stops that write too, and the file stays as it was.", tag: "fix",
+            hide: ["opens", "failure"], d5: { is: "" }, e5: showing("is-stopped"), active: ["sandbox"],
+            about: ["sandbox"] },
+          { caption: "Candidate 5 is refused as well, and the best one is candidate 4.", tag: "",
+            hide: ["opens", "printed"], e5: { is: "" }, v5: showing("is-stopped"),
+            active: ["sandbox", "failure", "grader"], metrics: { right: ["none", "bad"] } },
         ],
       },
     ],
   };
 };
-const selfEdit = { ...selfEditScene(SELF_WIDE), layouts: { phone: selfEditScene(SELF_PHONE) } };
+const selfEdit = { ...selfEditScene("wide"), layouts: { phone: selfEditScene("phone") } };
 
 // ---- Orchestration ----------------------------------------------------------------------------------------------
 // The five Orchestration lessons' figures (agent/ext/orchestration/), drawn as Skills draws its parts: a small
-// overview of what the lesson names, the orchestrator over its workers, each harness under its maker's mark, and
-// beside it, or under it on a phone, panels that magnify what the parts keep: a worker's log and what its process
-// prints, the tasks of run_tasks and what git lists, the merge queue and the rows its check counts, the file of
-// asks, the conversation's record and the prompt a harness is sent. A row appears in a panel as the line into the
+// overview of what the lesson names, your program or the orchestrator over what it runs, each harness under its
+// maker's mark, and beside it, or under it on a phone, panels that magnify what the parts keep: the log and what a
+// process prints, the conversation's record and the prompt a harness is sent, the tasks of run_tasks and what git
+// lists, the merge queue and the rows its check counts, the file of asks. A row appears in a panel as the line into the
 // part it magnifies lands (`mirrors`), and a cell a step changes is a thing laid over its row, marked while it is new.
 // Each has a phone layout with the same frames: the overview on a stage 336 wide and the panels, 328 wide, under it,
 // so nothing scrolls sideways. Every row is the example's own: tests/book_orchestration_flows.test.mjs runs
@@ -12219,17 +11609,16 @@ const orchPill = (text, kind = "") => `<span class="flow-pill${kind ? ` ${kind}`
 const orchDown = (id, x, from, to, label, side, at = (from + to) / 2 + 4) =>
   ({ id, x, from, to, label, labelAt: [x + side * (textWidth(label) * 3.4 + 9), at] });
 
-// Harness as a Worker (agent/ext/orchestration/harness.py), as examples/76_drive_harness.py runs it: six turns of
-// one worker whose harness is a scripted one that prints the Codex CLI's events. Before it starts a process the
-// driver logs the turn's launch; it reads the events the process prints, logs the session id the first one carries
-// and, at the end, how the turn ended. The next turn is a new process that resumes the session the log holds. Turn 3
-// is interrupted, turn 4 exits with code 0 and no final event, and in turn 5 the orchestrator itself is killed: the
-// restarted one finds a launch with no end, unknown, and send() refuses another turn, as the example prints. The host,
-// the program that runs the orchestrator, stops the old process by a means of its own, since the orchestrator never
-// signals an id read from its log; once it is gone, recover() logs turn 5 as exited. Turn 6 asks the resumed session
-// what was done. The
-// overview is the orchestrator over the worker, its harness beside its log; one panel holds the turn's prompt and the
-// events its process prints, the other the turns the log holds, as Worker.turns() reads them.
+// Harness as a Worker (agent/ext/orchestration/harness.py), as examples/76_drive_harness.py runs it: one session of a
+// scripted harness that prints the Codex CLI's events, and a process for each prompt. Before it starts a process the
+// driver logs the launch; it reads the events the process prints, logs the session id the first one carries and, once
+// the process is gone, how it ended. The next prompt goes to a new process, which resumes the session the log holds.
+// The figure plays five of the example's six turns and leaves out the third, which the example interrupts (`played`).
+// The fourth's process exits with code 0 and no final event. The fifth's outlives the program, which is killed there:
+// started again, it finds a launch with no end, stops the old process by a means of its own, since the driver never
+// signals an id read from its log, and once nothing is left at that id recover() logs the end, exited. The sixth asks
+// the resumed session what was done. The overview is your program over the harness and the log; one panel holds the
+// prompt and the events its process prints, the other what the log keeps, each launch named by its prompt.
 export const HARNESS_RUN = {
   prompts: ["Add a travel total to report.py.", "Add a changelog line for it.", "Preview the report in a browser.",
     "Run the full test suite.", "Run the full test suite again.", "What did you finish?"],
@@ -12248,122 +11637,112 @@ export const HARNESS_RUN = {
     [["session", "session-1"], ["tool", "python -m pytest"]],
     [["session", "session-1"], ["message", "The full suite passed before the stop: 3 tests."], ["done", ""]],
   ],
-  // How the log says each turn ended; turn 5 is unknown until recover() logs it exited.
+  // How the log says each turn ended; the fifth has no end until recover() logs it exited.
   ends: ["completed", "completed", "interrupted", "exited", "exited", "completed"],
-  // The process id each turn's process had, as the driver logs it once the process exists ("started"): one run of the
-  // example's, in a process namespace of its own. Ids differ from run to run; 41206 was the example's copy of itself
-  // that turn 5 starts and loses.
-  pids: [41202, 41203, 41204, 41205, 41207, 41208],
-  // What the example prints when send() refuses turn 6, after the name of the call.
-  refused: "refuses: the old process may still be running",
+  // The turns the figure plays, in their order.
+  played: [1, 2, 4, 5, 6],
+  // The one process id the figure shows, that of the process which outlives the program, as the driver logs it once the
+  // process exists ("started"). It is one run's: the system gives out a new id on every run.
+  pid: 41207,
 };
-// The log's turns, as the driver names their fields, in a row with 6 of padding at each side and a cell with 6 at each
-// side of its words (tools-walkthrough.css), so the words of two columns stand 12 apart, or about 10 on a phone. A
-// cell laid over a row is as wide as its words (`TURN_CHAR` a character of 15px mono, and its padding) and starts
-// where its column does: a status's fill and the ring on the process id a step names stop where their words do,
-// short of the next column's.
-const TURN_COLUMNS = { wide: [["turn", 44], ["status", 117], ["pid", 63], ["session", 88]],
-  phone: [["turn", 40], ["status", 115], ["pid", 58], ["session", 87]] };
-const TURN_PAD = 6, TURN_CHAR = 9;
-const END_TONE = { completed: "ok", interrupted: "warn", exited: "warn", unknown: "bad" };
-// The overview, from its left edge `x` and its width `w`: the orchestrator over the worker, and in the worker its
-// harness beside its log. The prompt goes down to the harness and its events come up; the orchestrator saves to the
-// log and reads it. The lines' names stand between the orchestrator and the worker's outline.
+// What the log keeps, in rows with 6 of padding at each side and cells with 6 at each side of their words
+// (tools-walkthrough.css): on a line of its own the session's id after its name, and beside it, once a step is about
+// it, the old process's; then a row for each launch, its prompt and how its process ended.
+const LOG_COLUMNS = { wide: [["prompt", 210], ["end", 102]], phone: [["prompt", 202], ["end", 98]] };
+const LOG_FIELDS = { name: 68, session: 94, gap: 10, process: 122 };
+const END_TONE = { completed: "ok", exited: "warn" };
+// The panel of the log in `box`: its table (`orchTable`) under the line of its fields, with a cell for each field.
+const harnessLog = (g, box) => {
+  const [x, y, w] = box, width = rowWidthIn(g, box), { name, session, gap, process } = LOG_FIELDS;
+  const left = x + w / 2 - width / 2 + 6;
+  const table = orchTable(g, LOG_COLUMNS[g.phone ? "phone" : "wide"], box,
+    { headY: y + 94, rowY: (n) => y + 135 + n * 40, pad: 6 });
+  const fields = `<div class="flow-line is-cells is-fields" style="width:${width}px;grid-template-columns:${
+    name}px"><span>session</span></div>`;
+  return { ...table, fields, fieldsAt: [x + w / 2, y + 57],
+    session: tableCell({ width: session }, HARNESS_RUN.session), sessionAt: [left + name + session / 2, y + 57],
+    process: `<span class="flow-cell is-field" style="width:${process}px"><span>process</span>${
+      HARNESS_RUN.pid}</span>`,
+    processAt: [left + name + session + gap + process / 2, y + 57] };
+};
+const harnessLogHeight = 124 + 40 * HARNESS_RUN.played.length;
+// The overview, from its left edge `x` and its width `w`: your program over the harness, and beside the harness the
+// log. The prompt goes down to the harness and its events come up; your program saves to the log and reads it. The
+// lines' names stand between the two rows.
 const harnessBoxes = (x, w) => {
-  const half = (w - 48) / 2;
-  return { orchestrator: [x, 20, w, 72], worker: [x, 120, w, 144], codex: [x + 16, 160, half, 88],
-    log: [x + 32 + half, 160, half, 88] };
+  const half = (w - 16) / 2;
+  return { program: [x, 20, w, 72], codex: [x, 148, half, 88], log: [x + half + 16, 148, half, 88] };
 };
 const harnessLanes = ({ codex: [cx, , cw], log: [lx, , lw] }) => [
-  orchDown("prompt", cx + cw / 2 - 12, 92, 160, "prompt", -1, 110),
-  orchDown("events", cx + cw / 2 + 12, 160, 92, "events", 1, 110),
-  orchDown("save", lx + lw / 2 - 12, 92, 160, "save", -1, 110),
-  orchDown("read", lx + lw / 2 + 12, 160, 92, "read", 1, 110),
+  orchDown("prompt", cx + cw / 2 - 12, 92, 148, "prompt", -1, 124),
+  orchDown("events", cx + cw / 2 + 12, 148, 92, "events", 1, 124),
+  orchDown("save", lx + lw / 2 - 12, 92, 148, "save", -1, 124),
+  orchDown("read", lx + lw / 2 + 12, 148, 92, "read", 1, 124),
 ];
-// Each turn's rows in the events panel: its prompt, then what its process printed; under turn 5's, the orchestrator's
-// refusal of turn 6 while turn 5's process may still run, as send() says it, under a word the page has used, not the
-// call's name.
+// Each turn's rows in the events panel: its prompt, then what its process printed.
 const harnessEvents = (g, width) => HARNESS_RUN.events.map((events, n) =>
   [orchSaid(g, width, "prompt", HARNESS_RUN.prompts[n]),
-    ...events.map(([kind, text]) => orchSaid(g, width, kind, text)),
-    ...(n === 4 ? [orchSaid(g, width, "refused", HARNESS_RUN.refused.replace(/^refuses: /, ""))] : [])]);
-// A wide stage has the log's turns under the overview and the events at its right, a phone both under it, the log's
+    ...events.map(([kind, text]) => orchSaid(g, width, kind, text))]);
+// A wide stage has the log's panel under the overview and the events at its right, a phone both under it, the log's
 // first; the events panel is as tall as the longest turn's rows.
 const harnessLayout = (g) => {
   const phone = g.phone, w = phone ? 312 : 344, box = harnessBoxes(phone ? 12 : 20, w);
-  const turns = phone ? [4, 284, 328, orchTableHeight(6)] : [20, 284, 344, orchTableHeight(6)];
-  const events = phone ? [4, turns[1] + turns[3] + 16, 328, 0] : [400, 20, 620, 0];
+  const launches = phone ? [4, 252, 328, harnessLogHeight] : [20, 256, 344, harnessLogHeight];
+  const events = phone ? [4, launches[1] + launches[3] + 16, 328, 0] : [400, 20, 620, 0];
   events[3] = Math.max(...harnessEvents(g, rowWidthIn(g, events))
     .map((rows) => orchStackHeight(rows.map((row) => row.height))));
-  const size = [phone ? 336 : 1040, Math.max(turns[1] + turns[3], events[1] + events[3])];
-  // On a wide screen dashed guides join the orchestrator to the panel of what it sends and reads.
+  const size = [phone ? 336 : 1040, Math.max(launches[1] + launches[3], events[1] + events[3])];
+  // On a wide screen dashed guides join your program to the panel of what it sends and reads.
   const guides = phone ? [] : [{ d: `M364 20L400 20M364 92L400 ${20 + events[3]}`, plain: true }];
-  return { ...g, size, box: { ...box, turns, events }, guides };
+  return { ...g, size, box: { ...box, launches, events }, guides };
 };
 const harnessScene = (layout) => {
-  const { box, phone } = layout;
-  const columns = TURN_COLUMNS[phone ? "phone" : "wide"];
-  const turns = orchTable(layout, columns, box.turns, { pad: TURN_PAD });
-  // A cell as wide as its words, from its column's start; a process id's ring stands 3 off its digits.
-  const lefts = columns.reduce((all, [name, size], n) => ({ ...all,
-    [name]: n ? all[columns[n - 1][0]] + columns[n - 1][1] : box.turns[0] + box.turns[2] / 2
-      - rowWidthIn(layout, box.turns) / 2 + TURN_PAD }), {});
-  const inset = (column) => (column === "pid" ? 3 : 0);
-  const hugWidth = (column, text) => text.length * TURN_CHAR + 2 * (TURN_PAD - inset(column));
-  const hug = (column, text, tone) => tableCell({ width: hugWidth(column, text) }, text, tone);
-  const hugAt = (column, text, n) => [lefts[column] + inset(column) + hugWidth(column, text) / 2,
-    turns.cellAt(column, n)[1]];
+  const { box } = layout, log = harnessLog(layout, box.launches);
   const width = rowWidthIn(layout, box.events);
   const rows = harnessEvents(layout, width);
   const at = rows.map((list) => orchStack(box.events, list.map((row) => row.height)));
-  const [codexAt, orchestratorAt] = [restIn(box.codex), restIn(box.orchestrator)];
-  // Turn n's rows in the events panel, `p<n>` and `e<n>_<k>`; its row in the log, its session and how it ended.
+  const codexAt = restIn(box.codex), [px, py, pw] = box.program;
+  // Turn n's rows in the events panel, `p<n>` and `e<n>_<k>`; its row in the log and how it ended. A pill in the
+  // harness stands for the process that runs, named by its id once it is the one that outlives your program.
   const keys = (n) => [`p${n}`, ...HARNESS_RUN.events[n - 1].map((_, k) => `e${n}_${k}`)];
-  const things = { head: turns.head, noEvents: orchEmpty(width, "No turn yet") };
-  const places = { head: turns.headAt, noEvents: orchEmptyAt(box.events) };
-  HARNESS_RUN.prompts.forEach((_, n) => {
-    const turn = n + 1, end = HARNESS_RUN.ends[n];
-    const pid = String(HARNESS_RUN.pids[n]);
-    Object.assign(things, { [`row${turn}`]: turns.row([String(turn)]),
-      [`sess${turn}`]: hug("session", HARNESS_RUN.session), [`pid${turn}`]: hug("pid", pid),
-      [`end${turn}`]: hug("status", end, END_TONE[end]), [`t${turn}`]: orchPill(`turn ${turn}`) });
-    Object.assign(places, { [`row${turn}`]: turns.rowAt(n), [`sess${turn}`]: hugAt("session", HARNESS_RUN.session, n),
-      [`pid${turn}`]: hugAt("pid", pid, n), [`end${turn}`]: hugAt("status", end, n), [`t${turn}`]: codexAt });
-    keys(turn).forEach((key, k) => {
-      things[key] = rows[n][k].html;
-      places[key] = at[n][k];
+  const things = { head: log.head, fields: log.fields, session: log.session, process: log.process,
+    noEvents: orchEmpty(width, "No process yet"), runs: orchPill("process"),
+    old: orchPill(`process ${HARNESS_RUN.pid}`), killed: orchPill("killed"), none5: log.cell("end", "", "none") };
+  const places = { head: log.headAt, fields: log.fieldsAt, session: log.sessionAt, process: log.processAt,
+    noEvents: orchEmptyAt(box.events), runs: codexAt, old: codexAt,
+    // Beside your program's name, at the right of the band it stands in.
+    killed: [px + pw - 48, py + 17], none5: log.cellAt("end", HARNESS_RUN.played.indexOf(5)) };
+  HARNESS_RUN.played.forEach((n, row) => {
+    const end = HARNESS_RUN.ends[n - 1];
+    Object.assign(things, { [`row${n}`]: log.row([HARNESS_RUN.prompts[n - 1]]), [`end${n}`]: log.cell("end", end,
+      END_TONE[end]) });
+    Object.assign(places, { [`row${n}`]: log.rowAt(row), [`end${n}`]: log.cellAt("end", row) });
+    keys(n).forEach((key, k) => {
+      things[key] = rows[n - 1][k].html;
+      places[key] = at[n - 1][k];
     });
   });
-  Object.assign(things, { unknown5: hug("status", "unknown", END_TONE.unknown), killed: orchPill("killed"),
-    stopped: orchPill("stopped"), refusal: rows[4].at(-1).html });
-  // The orchestrator killed: a pill beside its name, at the right of the band its name stands in. The old process
-  // stopped by the host: a pill where its turn's pill stood in the harness.
-  const [ox, oy, ow] = box.orchestrator;
-  Object.assign(places, { unknown5: hugAt("status", "unknown", 4), killed: [ox + ow - 48, oy + 17], stopped: codexAt,
-    refusal: at[4].at(-1) });
   const marked = (list) => Object.fromEntries(list.map((key) => [key, { show: true, is: "is-new" }]));
   const gone = (list) => Object.fromEntries(list.map((key) => [key, { show: false }]));
-  // A turn's launch: its row in the log with its process's id, its prompt in the panel where the turn before's events
-  // were, and its pill on its way to the harness. What its process prints from its `from`th event to its `to`th.
-  const launch = (n) => ({ ...gone(n > 1 ? keys(n - 1) : ["noEvents"]), ...marked([`row${n}`, `p${n}`, `pid${n}`]),
-    [`t${n}`]: { show: true, is: "" } });
+  // A launch: its row in the log, and its prompt in the panel where the turn played before it stood. What its process
+  // prints from its `from`th event to its `to`th; and its end, the harness off until the next launch.
+  const before = (n) => HARNESS_RUN.played[HARNESS_RUN.played.indexOf(n) - 1];
+  const launch = (n) => ({ ...gone(keys(before(n))), ...marked([`row${n}`, `p${n}`]) });
   const printed = (n, from, to = from) => marked(keys(n).slice(1 + from, 2 + to));
-  // Where a turn's process ends: its pill leaves, and the harness is off until the next turn starts one.
-  const ends = (n) => ({ off: ["codex"], [`t${n}`]: { show: false }, ...marked([`end${n}`]) });
+  const ends = (n) => ({ off: ["codex"], ...marked([`end${n}`]) });
   return {
-    title: "Six Turns of One Worker",
-    subtitle: "A scripted harness prints what the Codex CLI prints, one process for each turn",
+    title: "One Session, Five Prompts",
+    subtitle: "A scripted harness prints what Codex prints",
     timeline: true,
     detail: true,
-    frameMs: 2300,
+    frameMs: 2500,
     size: layout.size,
-    mirrors: { eventsPanel: "orchestrator", turnsPanel: "log" },
+    mirrors: { eventsPanel: "program", launchesPanel: "log" },
     parts: [
-      { id: "orchestrator", label: "Orchestrator", box: box.orchestrator, top: true, as: "multi" },
-      { id: "worker", label: "Worker", box: box.worker, frame: true },
+      { id: "program", label: "Your Program", box: box.program, top: true, as: "interface" },
       { id: "codex", label: "Codex", box: box.codex, top: true, body: harnessName("openai", "Codex") },
-      { id: "log", label: "worker.jsonl", box: box.log, kind: "store", family: "data" },
-      { id: "turnsPanel", label: "Turns in the Log", box: box.turns, kind: "record" },
+      { id: "log", label: "Log", box: box.log, kind: "store", family: "data" },
+      { id: "launchesPanel", label: "What the Log Keeps", box: box.launches, kind: "record" },
       { id: "eventsPanel", label: "Prompt In, Events Out", box: box.events, kind: "record" },
     ],
     focus: [],
@@ -12372,88 +11751,69 @@ const harnessScene = (layout) => {
     things,
     stages: markOnce([
       {
-        name: "One turn",
+        name: "One prompt",
         frames: [
-          { caption: "Before it starts a process, the orchestrator logs turn 1’s launch.", off: ["codex"],
-            active: ["save", "log"], ...openWith(places, { head: { show: true }, noEvents: { show: true },
-              row1: { show: true, is: "is-new" }, t1: { at: orchestratorAt, show: true } }) },
-          // The driver logs the process's id as soon as the process exists, before it reads an event. The save line
-          // the step before drew stays out of this step, so the next one, the session's, draws it again.
-          { caption: `Then it starts Codex with the prompt and logs the process id the system gave it, ${
-            HARNESS_RUN.pids[0]} in this run.`, off: [],
-            active: ["prompt", "codex", "log"], ...gone(["noEvents"]), ...marked(["p1", "pid1"]),
-            t1: { at: codexAt } },
+          { caption: "Before it starts a process, your program logs the launch.", off: ["codex"],
+            active: ["save", "log"], ...openWith(places, { head: { show: true }, fields: { show: true },
+              noEvents: { show: true }, row1: { show: true, is: "is-new" } }) },
+          { caption: "Then it starts Codex with the prompt, as a process of its own.", off: [],
+            active: ["prompt", "codex"], ...gone(["noEvents"]), ...marked(["p1"]), runs: { show: true } },
           { caption: "The first event names the session, session-1, and the log keeps it.",
-            active: ["events", "save", "log"], ...printed(1, 0), ...marked(["sess1"]) },
+            active: ["events", "save", "log"], ...printed(1, 0), ...marked(["session"]) },
           // Every event the process prints after the session's comes up: its messages and tools, then done.
-          { caption: "Codex changes `report.py` and runs the tests; its final event is done.", active: ["events"],
+          { caption: "Codex changes `report.py` and runs the tests; its final event is `done`.", active: ["events"],
             ...printed(1, 1, 6) },
-          { caption: "On done, the orchestrator logs turn 1 completed, and the process ends.",
-            active: ["save", "log"], ...ends(1) },
+          // The driver logs the end only once nothing is left of the process.
+          { caption: "The process ends, and your program logs the end: `completed`.", active: ["save", "log"],
+            ...ends(1), runs: { show: false } },
         ],
       },
       {
-        // Turn 2 goes as turn 1 did, so it is one step: the session read from the log, the new process that resumes
-        // it and names it again, and its done. Its pill never shows. The log's panel, which it reads, is named, so a
-        // phone's page goes up to it and its three events stand at the foot of the screen, not over the room turn 1's
-        // eight left.
+        // The second prompt goes as the first did, so it is one step: the session read from the log, and the new
+        // process that resumes it, names it again and is done. Its end is in the log from the next step on. The log's
+        // panel, which the step reads, is named, so a phone's page goes up to it and its events stand at the foot of
+        // the screen.
         name: "Resume",
         frames: [
-          { caption: "Turn 2 reads session-1 from the log; a new process resumes it and completes.", off: [],
-            about: ["turnsPanel"],
-            active: ["read", "save", "prompt", "events", "log"], ...launch(2), ...printed(2, 0, 2),
-            ...marked(["sess2"]), ...ends(2) },
+          { caption: "The next prompt goes to a new process, which resumes session-1.", off: [],
+            about: ["launchesPanel"], active: ["read", "session", "prompt", "events", "codex"], ...launch(2),
+            ...printed(2, 0, 2), runs: { show: true } },
         ],
       },
       {
-        // Two ends that are not completions: turn 3 is interrupted, and turn 4's process ends by itself, in a step of
-        // its own after it starts.
-        name: "Interrupted or exited",
-        frames: [
-          { caption: "Turn 3 starts a server that never returns, so no final event comes.", off: [],
-            active: ["save", "prompt", "events", "codex"], ...launch(3), ...printed(3, 0, 1), ...marked(["sess3"]) },
-          { caption: "The orchestrator interrupts it: interrupted, and session-1 is kept.", active: ["save", "log"],
-            ...ends(3) },
-          { caption: "Turn 4 starts; Codex says it is running the full suite.", off: [],
-            active: ["save", "prompt", "events", "codex"], ...launch(4), ...printed(4, 0, 1), ...marked(["sess4"]) },
-          { caption: "Its process ends with no final event, so turn 4 is logged as exited.", active: ["save", "log"],
-            ...ends(4) },
-        ],
-      },
-      {
-        name: "A turn with no end",
+        name: "No final event",
         tag: "problem",
         frames: [
-          { caption: "Turn 5 starts, and Codex runs python -m pytest.", off: [],
-            active: ["save", "prompt", "events", "codex"], ...launch(5), ...printed(5, 0, 1), ...marked(["sess5"]) },
-          { caption: "Then the orchestrator itself is killed, with turn 5 still running.", off: ["orchestrator"],
-            active: ["codex"], killed: { show: true, is: "is-stopped" } },
-          { caption: "Restarted, it reads the log: turn 5 has a launch and no end, unknown.", off: [],
-            active: ["read", "orchestrator"], killed: { show: false }, ...marked(["unknown5"]) },
-          { caption: "The old process may still be running, so the orchestrator won’t start another turn.",
-            active: ["orchestrator"],
-            about: ["unknown5", "codex"], refusal: { show: true, is: "is-stopped" } },
-          // The host stops the old process by a means of its own, since the id in the log may by now be another
-          // process's; recover() closes the turn once no process or group with that id is left
-          // (examples/76_drive_harness.py, Worker.recover). The sentence names the id the log's row shows, marked.
-          { caption: `The host stops the old process. The orchestrator signals nothing: by now ${HARNESS_RUN.pids[4]} `
-            + "may be another program’s.", off: ["codex"],
-            active: ["pid5"], about: ["codex"], t5: { show: false }, stopped: { show: true, is: "is-stopped" } },
-          // Logging the turn exited resolves what the stage's problem left open.
-          { caption: "The old process is gone, so turn 5 is logged as exited.", tag: "fix",
-            active: ["save", "log"], refusal: { show: false }, unknown5: { show: false }, stopped: { show: false },
-            ...marked(["end5"]) },
+          { caption: "The next process ends with no final event, so its work is not done.",
+            active: ["save", "prompt", "events", "log"], runs: { show: false }, end2: { show: true }, ...launch(4),
+            ...printed(4, 0, 1), ...ends(4) },
         ],
       },
       {
+        name: "A launch with no end",
+        frames: [
+          { caption: `Your program asks again, and logs the id of the new process, ${HARNESS_RUN.pid}.`, off: [],
+            active: ["save", "prompt", "events", "codex"], ...launch(5), ...printed(5, 0, 1), ...marked(["process"]),
+            old: { show: true } },
+          { caption: `Your program is killed, and process ${HARNESS_RUN.pid} goes on without it.`, tag: "problem",
+            off: ["program"], active: ["codex"], about: ["process"], killed: { show: true, is: "is-stopped" } },
+          { caption: "Started again, your program finds in the log a launch with no end.", off: [],
+            active: ["read", "program", "log"], about: ["none5"], killed: { show: false }, none5: { show: true } },
+          // In the example the program stops the process it lost by a means of its own and waits until the system no
+          // longer lists it; recover() then logs the end, once no process or group with that id is left.
+          { caption: `It makes sure that process ${HARNESS_RUN.pid} is gone, then logs the end: \`exited\`.`,
+            tag: "fix", off: ["codex"], active: ["process", "save", "log"], about: ["codex"], old: { show: false },
+            none5: { show: false }, ...marked(["end5"]) },
+        ],
+      },
+      {
+        // What Codex says it did is its own report, and the sentence says whose.
         name: "Ask what was done",
         tag: "fix",
         frames: [
-          { caption: "Turn 6 resumes session-1 and asks what was finished.", off: [],
-            active: ["read", "save", "prompt", "codex"], ...launch(6) },
-          // What Codex says it did is its own report, and the sentence says whose.
-          { caption: "Codex says the full suite passed before the stop. Turn 6 completed.",
-            active: ["events", "save", "log"], ...printed(6, 0, 2), ...marked(["sess6"]), ...ends(6) },
+          { caption: "The next prompt asks what was finished; Codex says the suite passed.",
+            active: ["read", "session", "save", "prompt", "events", "log"], process: { show: false }, ...launch(6),
+            ...printed(6, 0, 2), ...ends(6) },
         ],
       },
     ]),
@@ -12606,7 +11966,7 @@ const workersScene = (layout) => {
   const [travel, meals, lodging] = WORKERS_RUN.tasks;
   return {
     title: "Three Tasks, Two Harnesses at a Time",
-    subtitle: "run_tasks gives each task a worktree, and commits a turn only when every path is the task’s",
+    subtitle: "A turn, one prompt and the work it starts, is committed only when every path is the task’s",
     timeline: true,
     // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
     coming: true,
@@ -12631,7 +11991,7 @@ const workersScene = (layout) => {
       {
         name: "A worktree each",
         frames: [
-          { caption: "Kim, who owns the repository, asks for three totals.", off: WORKERS_RUN.tasks,
+          { caption: "Kim asks for three totals in one sentence.", off: WORKERS_RUN.tasks,
             active: ["kim", "asks"], ...openWith(places, { kimSaid: { show: true, is: "is-new" },
               noTurn: { show: true } }) },
           { caption: "The orchestrator calls `run_tasks`: three tasks, and what each may write.",
@@ -12640,7 +12000,7 @@ const workersScene = (layout) => {
           { caption: "`travel-total` starts in a worktree on its own branch: 1 of 2 running.",
             off: [meals, lodging], active: ["turn0", travel], t0: { show: true }, ...marked(["run0", "one0"]),
             ...running(1) },
-          { caption: "`meals-total` starts too: 2 of 2 running, so `lodging-total` waits.", off: [lodging],
+          { caption: "`meals-total` starts too: at most two run at once, so `lodging-total` waits.", off: [lodging],
             active: ["turn1", meals], t1: { show: true }, ...marked(["run1", "one1", "wait2"]), ...running(2) },
         ],
       },
@@ -12666,7 +12026,7 @@ const workersScene = (layout) => {
           // stand a screen apart, so each has a step of its own.
           { caption: "So `run_tasks` sends it back: undo the change to `FORMAT.md`.", off: [travel],
             active: ["orchestrator"], ...marked(["r1"]) },
-          { caption: "Its worker gets that as turn 2, in the same worktree and session.", off: [travel],
+          { caption: "It goes back once: turn 2 is its last, in the same worktree and session.", off: [travel],
             active: ["turn1", meals], t3: { show: true }, one1: { show: false }, ...marked(["two1"]) },
           { caption: "`lodging-total` answers; both of its paths are its own to write.", off: [travel, lodging],
             active: ["paths2", "orchestrator"], about: ["task2"], t2: { show: false }, ...listed(2) },
@@ -12698,7 +12058,7 @@ const workersFlow = { ...workersScene(workersLayout(ORCH_WIDE)),
 // Merge Queue (integrate in agent/ext/orchestration/integrate.py), as examples/78_merge_queue.py runs it: three
 // branches that each pass Kim's check.py alone go through the queue one at a time, in the order of the tasks. A
 // reviewer, a harness in a new session, reads each branch, and its prompt begins as the example prints the first;
-// an approved branch is merged into the queue's own worktree, on the branch queue, and check.py runs on everything
+// an approved branch is merged into the queue's own worktree, on the queue's branch, and check.py runs on everything
 // merged so far. The reviewer rejects travel-total, which skips the
 // refund, and the check fails once meals-total joins lodging-total, both counting the hotel breakfast; each goes back
 // to the worker that wrote it, and passes on its second try. The overview is the orchestrator beside Kim, the three
@@ -12903,7 +12263,7 @@ const queueScene = (layout) => {
       { id: "kim", label: "Kim", box: box.kim, kind: "node", outside: true },
       ...QUEUE_RUN.order.map((branch) => ({ id: branch, label: branch, box: box[branch] })),
       { id: "reviewer", label: "Reviewer", box: box.reviewer },
-      { id: "queue", label: "Worktree of queue", box: box.queue, kind: "store", family: "data" },
+      { id: "queue", label: "Queue’s worktree", box: box.queue, kind: "store", family: "data" },
       { id: "july", label: "July’s Rows in the Queue", box: box.july, kind: "record" },
       { id: "queueTable", label: "The Queue", box: box.queueTable, kind: "record" },
       { id: "talk", label: "What Goes Back and Forth", box: box.talk, kind: "record" },
@@ -12933,7 +12293,7 @@ const queueScene = (layout) => {
           { caption: "A reviewer, a harness in a new session, reads `travel-total` first.", off: [],
             active: ["reviewer-out", "reviewer"], ...gone(["alone", "merging"]), ...statusOf(0, "reviewing"),
             ...marked(["try0_1", "reviewPrompt"]) },
-          { caption: "It rejects the branch: `travel_total`() skips the refund.", off: ["reviewer"],
+          { caption: "It rejects the branch: `travel_total()` skips the refund.", off: ["reviewer"],
             active: ["reviewer-back", "orchestrator"], reviewPrompt: { show: false },
             reject: { show: true, is: "is-stopped" } },
           // The prompt quotes the reviewer's answer, so it takes the answer's place.
@@ -12991,9 +12351,9 @@ const queueScene = (layout) => {
             off: ["reviewer"], active: ["merge", "check", "queue"], ...marked(["by2"]),
             ...statusOf(2, "merged", "reviewing"),
             ...counts(QUEUE_RUN.counted[meals], QUEUE_RUN.counted["meals-total 1"]) },
-          { caption: "The orchestrator answers Kim: all three are merged on the branch queue.",
+          { caption: "The orchestrator tells Kim: all three are merged on the queue’s branch.",
             active: ["kim-out", "kim"], ...gone(["fixedMeals", "approveAgain"]), ...marked(["told"]) },
-          { caption: "Kim fast-forwards main to queue; `check.py` passes in her checkout.", active: ["kim"],
+          { caption: "Kim takes the queue’s branch into main; `check.py` passes in her checkout.", active: ["kim"],
             ...marked(["checkout"]) },
         ],
       },
@@ -13003,82 +12363,75 @@ const queueScene = (layout) => {
 const integrateFlow = { ...queueScene(queueLayout(ORCH_WIDE)),
   layouts: { phone: queueScene(queueLayout(ORCH_PHONE)) } };
 
-// Ask and Wake (Asks in agent/ext/orchestration/ask.py, and run_tasks), as examples/79_call_orchestrator.py runs
-// it, one harness at a time (cap=1): travel-total asks Kim through the MCP tool ask and ends its turn, meals-total
-// through the program ask.py in its shell, and each task is parked, its session kept, with no process and no slot;
-// lodging-total runs to its end in the slot they left. The agent passes the two questions to Kim, and no harness runs
-// while she reads. Her reply is the agent's next run: it calls answer for each question and run_tasks again, which
-// wakes each worker in its session, the answer as its prompt. The overview is Kim over the orchestrator, beside the
-// three workers, over asks.jsonl, the orchestrator's file of asks; the panels are that file's lines, the tasks, and
-// what Kim, the agent and a woken worker are told. On a phone what each is told stands first under the overview, then
-// the tasks and the file's lines, so a step's rows stand together and no empty file fills the view as the run starts.
+// Ask and Wake (Asks in agent/ext/orchestration/ask.py, and run_tasks), as examples/79_call_orchestrator.py runs it,
+// one harness at a time (cap=1). The figure follows one worker, travel-total's: it asks Kim through the MCP tool ask
+// and ends its turn, and its task is parked, its session kept, with no process and no slot, so lodging-total runs to
+// its end in the slot it left. The agent passes the question to Kim, and no harness runs until she replies. Her reply
+// is a line of the file of asks, and the prompt with which a second call of run_tasks wakes the worker in its session;
+// once that turn has completed the reply is marked delivered. The example's third task, meals-total, whose worker asks
+// Kim too, is left out, with what is said of it: an "…" stands there. The overview is Kim over the orchestrator,
+// beside the two workers, over asks.jsonl; the panels are what each is told, the tasks, and that file's lines. On a
+// phone the tasks stand first under the overview, since most steps change a worker and its task's row.
 export const ASK_RUN = {
   cap: 1,
-  asked: "Add totals for travel, meals and lodging to the July report.",
-  tasks: ["travel-total", "meals-total", "lodging-total"],
+  tasks: ["travel-total", "lodging-total"],
+  // travel-total's first prompt, as the agent writes the task; run_tasks adds the paths it may change.
+  prompt: "Add travel_total(rows) in travel/, with its tests.",
   // asks.jsonl, line by line, in the order the run writes them.
   lines: [
     { ask: "travel-total-1", worker: "travel-total", to: "kim", question: "Which currency does the travel total use?" },
-    { ask: "meals-total-1", worker: "meals-total", to: "kim", question: "Does a tip count as a meal?" },
     { ask: "travel-total-1", answer: "US dollars, two decimals." },
-    { ask: "meals-total-1", answer: "Yes, a tip is part of the meal." },
     { ask: "travel-total-1", delivered: true },
-    { ask: "meals-total-1", delivered: true },
   ],
-  passed: "lodging-total is done. Two workers wait for your answer. travel-total: Which currency does the travel "
-    + "total use? meals-total: Does a tip count as a meal?",
-  replied: "US dollars, two decimals. And yes, a tip is part of a meal.",
-  // The prompt that wakes each worker, ANSWER in ask.py: the example prints travel-total's.
-  woken: ["The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: US "
-    + "dollars, two decimals.", "The answer to your question meals-total-1 (Does a tip count as a meal?), from kim: "
-    + "Yes, a tip is part of the meal."],
-  told: "The three tasks are done, each on a branch of its own.",
+  passed: "lodging-total is done. … travel-total: Which currency does the travel total use? …",
+  replied: "US dollars, two decimals. …",
+  // The prompt that wakes the worker, ANSWER in ask.py, as the example prints it.
+  woken: "The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: US "
+    + "dollars, two decimals.",
 };
 // A line of the file as Python's json.dumps writes it.
 const jsonLine = (record) =>
   `{${Object.entries(record).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(", ")}}`;
-const ASK_TONE = { running: "", asked: "warn", done: "ok" };
-// The overview: Kim over the orchestrator over asks.jsonl, and the three workers beside the orchestrator, each a pair
+const ASK_TONE = { running: "", waiting: "warn", asked: "warn", done: "ok" };
+// The overview: Kim over the orchestrator over asks.jsonl, and the two workers beside the orchestrator, each a pair
 // of lines away: its turn goes out, and its ask comes back to the orchestrator's command, which writes the file.
 const askBoxes = (phone) => {
   const [x, w] = phone ? [12, 120] : [20, 136], right = x + w + (phone ? 48 : 56), width = (phone ? 324 : 364) - right;
-  return { kim: [x, 20, w, 56], orchestrator: [x, 108, w, 208], asks: [x, 348, (phone ? 324 : 364) - x, 56],
-    ...Object.fromEntries(ASK_RUN.tasks.map((task, n) => [task, [right, 108 + 72 * n, width, 64]])) };
+  return { kim: [x, 20, w, 56], orchestrator: [x, 108, w, 152], asks: [x, 292, (phone ? 324 : 364) - x, 56],
+    ...Object.fromEntries(ASK_RUN.tasks.map((task, n) => [task, [right, 108 + 80 * n, width, 72]])) };
 };
 const askLanes = (box) => {
   const [kx, , kw] = box.kim, [ox, , ow] = box.orchestrator;
-  return [orchDown("fromKim", kx + kw / 2 - 20, 76, 108, "asks", -1, 96),
-    orchDown("toKim", kx + kw / 2 + 20, 108, 76, "tells", 1, 96),
-    orchDown("write", kx + kw / 2 - 20, 316, 348, "write", -1, 336),
-    orchDown("read", kx + kw / 2 + 20, 348, 316, "read", 1, 336),
+  return [orchDown("fromKim", kx + kw / 2 - 20, 76, 108, "reply", -1, 96),
+    orchDown("toKim", kx + kw / 2 + 20, 108, 76, "question", 1, 96),
+    orchDown("write", kx + kw / 2 - 20, 260, 292, "write", -1, 280),
+    orchDown("read", kx + kw / 2 + 20, 292, 260, "read", 1, 280),
     ...ASK_RUN.tasks.flatMap((task, n) => {
       const [wx, wy] = box[task], middle = (ox + ow + wx) / 2;
       return [{ id: `turn${n}`, y: wy + 22, from: ox + ow, to: wx, label: "turn", labelAt: [middle, wy + 15] },
         { id: `ask${n}`, y: wy + 42, from: wx, to: ox + ow, label: "ask", labelAt: [middle, wy + 58] }];
     })];
 };
-// What Kim, the agent and a woken worker are told, two rows at most at a time.
+// What the worker, Kim and the worker again are told, top first: every row stays, so the panel reads as the story of
+// one question.
 const askSaid = (g, width) => ({
-  kimAsks: orchSaid(g, width, "Kim", ASK_RUN.asked), passed: orchSaid(g, width, "the agent", ASK_RUN.passed),
-  replied: orchSaid(g, width, "Kim", ASK_RUN.replied), woken: orchSaid(g, width, "prompt", ASK_RUN.woken[0]),
-  wokenToo: orchSaid(g, width, "prompt", ASK_RUN.woken[1]),
-  told: orchSaid(g, width, "the agent", ASK_RUN.told) });
-const ASK_PAIRS = [["kimAsks"], ["passed", "replied"], ["woken"], ["wokenToo"], ["told"]];
+  prompt: orchSaid(g, width, "prompt", ASK_RUN.prompt), passed: orchSaid(g, width, "the agent", ASK_RUN.passed),
+  replied: orchSaid(g, width, "Kim", ASK_RUN.replied), woken: orchSaid(g, width, "prompt", ASK_RUN.woken) });
 const askLayout = (g) => {
   const phone = g.phone, box = askBoxes(phone), width = phone ? 312 : 600;
   const said = askSaid(g, width);
   const lines = ASK_RUN.lines.map((record) => orchSaid(g, width, null, jsonLine(record), { hang: 2, small: true }));
   const fileHeight = orchStackHeight(lines.map((line) => line.height));
-  const saidHeight = Math.max(...ASK_PAIRS.map((pair) => orchStackHeight(pair.map((key) => said[key].height))));
+  const saidHeight = orchStackHeight(Object.values(said).map((row) => row.height));
   let file, tasks, talk;
   if (phone) {
-    talk = [4, 420, 328, saidHeight];
-    tasks = [4, talk[1] + talk[3] + 16, 328, orchTableHeight(3)];
-    file = [4, tasks[1] + tasks[3] + 16, 328, fileHeight];
+    tasks = [4, 364, 328, orchTableHeight(2)];
+    talk = [4, tasks[1] + tasks[3] + 16, 328, saidHeight];
+    file = [4, talk[1] + talk[3] + 16, 328, fileHeight];
   } else {
-    tasks = [20, 436, 344, orchTableHeight(3)];
-    file = [400, 20, 620, fileHeight];
-    talk = [400, file[1] + file[3] + 16, 620, saidHeight];
+    tasks = [20, 380, 344, orchTableHeight(2)];
+    talk = [400, 20, 620, saidHeight];
+    file = [400, talk[1] + talk[3] + 16, 620, fileHeight];
   }
   const size = [phone ? 336 : 1040, Math.max(tasks[1] + tasks[3], talk[1] + talk[3], file[1] + file[3])];
   return { ...g, box: { ...box, file, tasks, talk }, said, lines, size };
@@ -13106,32 +12459,29 @@ const askScene = (layout) => {
       places[`turns${n}_${turns}`] = tasks.cellAt("turns", n);
     }
   });
-  for (const pair of ASK_PAIRS) {
-    const at = orchStack(box.talk, pair.map((key) => said[key].height));
-    pair.forEach((key, n) => {
-      things[key] = said[key].html;
-      places[key] = at[n];
-    });
-  }
-  // A pill for each turn a worker runs: travel-total's and meals-total's two, lodging-total's one.
-  for (const [key, n, turn] of [["t0", 0, 1], ["t1", 1, 1], ["t2", 2, 1], ["w0", 0, 2], ["w1", 1, 2]]) {
+  const saidAt = orchStack(box.talk, Object.values(said).map((row) => row.height));
+  Object.keys(said).forEach((key, n) => {
+    things[key] = said[key].html;
+    places[key] = saidAt[n];
+  });
+  // A pill for each turn a worker runs: travel-total's two, lodging-total's one.
+  for (const [key, n, turn] of [["t0", 0, 1], ["t1", 1, 1], ["w0", 0, 2]]) {
     things[key] = orchPill(`turn ${turn}`);
     places[key] = restIn(box[ASK_RUN.tasks[n]]);
   }
-  // travel-total's call of the MCP tool ask, beside its first turn's pill, which stands to the left to make room; and
-  // the orchestrator's two calls of answer, one over the other where run_tasks's stands. Each call goes where it is
-  // written: the ask to the orchestrator's command, each answer down to asks.jsonl.
-  const [tx, ty] = places.t0, [ox, oy] = places.call;
-  Object.assign(things, { askCall: orchPill("ask"), answer0: orchPill("answer"), answer1: orchPill("answer") });
-  Object.assign(places, { t0: [tx - 26, ty], askCall: [tx + 38, ty], answer0: [ox, oy - 18], answer1: [ox, oy + 18] });
+  // travel-total's call of the MCP tool ask, beside its first turn's pill, which stands to the left to make room. It
+  // goes where it is written: to the orchestrator's command, which writes the line.
+  const [tx, ty] = places.t0;
+  things.askCall = orchPill("ask");
+  Object.assign(places, { t0: [tx - 26, ty], askCall: [tx + 38, ty] });
   const marked = (list) => Object.fromEntries(list.map((key) => [key, { show: true, is: "is-new" }]));
   const gone = (list) => Object.fromEntries(list.map((key) => [key, { show: false }]));
   const statusOf = (n, status, was) => ({ ...gone(was ? [`${was}${n}`] : []), ...marked([`${status}${n}`]) });
   const running = (n) => ({ metrics: { running: `${n} of ${ASK_RUN.cap}` } });
-  const [travel, meals, lodging] = ASK_RUN.tasks;
+  const [travel, lodging] = ASK_RUN.tasks;
   return {
-    title: "Two Workers Ask, Park and Wake",
-    subtitle: "One harness at a time: a task that asked holds no slot until its answer wakes it",
+    title: "A Worker Asks, Parks and Wakes",
+    subtitle: "One harness at a time: a parked task holds no slot until Kim’s reply wakes it",
     timeline: true,
     // Its panels' rows stand as outlines where they land until they do (`comingRows`), so none waits empty.
     coming: true,
@@ -13139,7 +12489,7 @@ const askScene = (layout) => {
     frameMs: 2200,
     size: layout.size,
     mirrors: { file: "asks", tasks: "orchestrator", talk: "orchestrator" },
-    metrics: [{ id: "running", label: "Harnesses running", start: `0 of ${ASK_RUN.cap}` }],
+    metrics: [{ id: "running", label: "Harnesses running", start: `1 of ${ASK_RUN.cap}` }],
     parts: [
       { id: "kim", label: "Kim", box: box.kim, kind: "node", outside: true },
       { id: "orchestrator", label: "Orchestrator", box: box.orchestrator, top: true, as: "multi" },
@@ -13155,74 +12505,69 @@ const askScene = (layout) => {
     things,
     stages: markOnce([
       {
-        name: "Ask",
+        name: "Stuck",
+        tag: "problem",
+        // Kim is away until the orchestrator passes her the question.
+        off: ["kim", lodging],
         frames: [
-          { caption: "Kim, who owns the repository, asks for three totals.", off: ASK_RUN.tasks,
-            active: ["kim", "fromKim"], ...openWith(places, { kimAsks: { show: true, is: "is-new" },
-              noLine: { show: true } }) },
-          { caption: "The orchestrator calls `run_tasks` on three tasks: one harness at a time.",
-            active: ["orchestrator"], call: { show: true }, head: { show: true },
-            ...marked(["task0", "task1", "task2"]) },
-          { caption: "`travel-total` starts, and its model calls the MCP tool ask.", off: [meals, lodging],
-            active: ["turn0", travel], t0: { show: true }, askCall: { show: true }, ...statusOf(0, "running"),
-            ...marked(["turns0_1"]), ...running(1) },
+          // On a phone the first view goes down to the worker with its prompt, which the sentence names.
+          { caption: "`travel-total` runs in the only slot, and its prompt names no currency.",
+            about: [travel, "prompt"], active: ["turn0", travel], ...openWith(places, { call: { show: true },
+              t0: { show: true }, prompt: { show: true, is: "is-new" }, head: { show: true }, task0: { show: true },
+              task1: { show: true }, running0: { show: true }, turns0_1: { show: true }, noLine: { show: true } }) },
+          { caption: "Kim is away, and if its process waits for her, `lodging-total` waits too.",
+            active: [travel], ...marked(["waiting1"]) },
+        ],
+      },
+      {
+        name: "Ask",
+        tag: "fix",
+        frames: [
+          { caption: "So its model calls `ask`, an MCP tool the orchestrator gave its harness.", off: ["kim", lodging],
+            active: [travel], askCall: { show: true } },
           // The call goes to the orchestrator's command, which writes the line.
-          { caption: "Its question becomes a line of asks.jsonl, and it ends its turn.", off: ASK_RUN.tasks,
-            active: ["ask0", "write", "asks"], t0: { show: false }, askCall: { at: places.call, show: false },
-            noLine: { show: false }, ...marked(["l0"]) },
+          { caption: "Its question becomes a line of `asks.jsonl`, and it ends its turn.",
+            off: ["kim", travel, lodging], active: ["ask0", "write", "asks"], t0: { show: false },
+            askCall: { at: places.call, show: false }, noLine: { show: false }, ...marked(["l0"]) },
         ],
       },
       {
         name: "Park",
-        off: ASK_RUN.tasks,
         frames: [
-          { caption: "Its task is parked, status asked: its session kept, no process or slot.",
-            active: ["orchestrator"], ...statusOf(0, "asked", "running"), ...running(0) },
-          { caption: "So `meals-total` starts in the slot `travel-total` left.", off: [travel, lodging],
-            active: ["turn1", meals], t1: { show: true }, ...statusOf(1, "running"), ...marked(["turns1_1"]),
-            ...running(1) },
-          { caption: "It asks with the program `ask.py` in its shell, and is parked too.", off: ASK_RUN.tasks,
-            active: ["ask1", "write", "asks"], t1: { show: false }, ...marked(["l1"]),
-            ...statusOf(1, "asked", "running"), ...running(0) },
-          { caption: "`lodging-total` runs in the slot the two left, to its end: done.", off: [travel, meals],
-            active: ["turn2", lodging], t2: { show: true }, ...marked(["done2", "turns2_1"]) },
-          { caption: "`run_tasks` returns; the orchestrator passes both questions to Kim.", off: ASK_RUN.tasks,
-            active: ["toKim", "kim"], t2: { show: false }, call: { show: false }, ...gone(["kimAsks"]),
-            ...marked(["passed"]) },
+          { caption: "Its task is parked, status asked: its process is gone, its slot is free.",
+            off: ["kim", travel, lodging], active: ["orchestrator"], ...statusOf(0, "asked", "running"),
+            ...running(0) },
+          { caption: "So `lodging-total` starts in that slot.", off: ["kim", travel],
+            active: ["turn1", lodging], t1: { show: true }, ...statusOf(1, "running", "waiting"),
+            ...marked(["turns1_1"]), ...running(1) },
+          { caption: "It ends, so `run_tasks` returns, and the orchestrator asks Kim.", off: [travel, lodging],
+            active: ["toKim", "kim"], ...gone(["t1", "call"]), ...statusOf(1, "done", "running"),
+            ...marked(["passed"]), ...running(0) },
         ],
       },
       {
-        name: "Answer",
-        off: ASK_RUN.tasks,
+        name: "Kim’s reply",
+        off: [travel, lodging],
         frames: [
-          { caption: "No harness runs while Kim reads. She answers both questions.", active: ["fromKim", "kim"],
+          { caption: "No harness runs until Kim replies: dollars, with two decimals.", active: ["fromKim", "kim"],
             ...marked(["replied"]) },
-          { caption: "The orchestrator calls answer once for each question.", active: ["orchestrator"],
-            answer0: { show: true }, answer1: { show: true } },
-          // Each call goes down to the file, as a line.
-          { caption: "Each call writes its answer as a line of asks.jsonl.", active: ["write", "asks"],
-            ...alike(["answer0", "answer1"], { at: restIn(box.asks), show: false }), ...marked(["l2", "l3"]) },
+          { caption: "The orchestrator writes Kim’s reply under the question, in `asks.jsonl`.",
+            active: ["write", "asks"], ...marked(["l1"]) },
         ],
       },
       {
         name: "Wake",
         frames: [
-          { caption: "A second call of `run_tasks` wakes `travel-total` in its session.", off: [meals, lodging],
-            active: ["read", "orchestrator", "turn0", travel], call: { show: true }, w0: { show: true },
-            ...gone(["passed", "replied"]), ...marked(["woken"]), ...statusOf(0, "running", "asked"),
-            turns0_1: { show: false }, ...marked(["turns0_2"]), ...running(1) },
-          // Once that turn completes, the answer is written as delivered: no later turn sends it again.
-          { caption: "It finishes, and asks.jsonl marks its answer delivered.", off: ASK_RUN.tasks,
-            active: ["write", "asks"], w0: { show: false }, ...statusOf(0, "done", "running"), ...marked(["l4"]),
-            ...running(0) },
-          { caption: "Then `meals-total` wakes the same way, its answer as its prompt.", off: [travel, lodging],
-            active: ["turn1", meals], w1: { show: true }, ...gone(["woken"]), ...marked(["wokenToo"]),
-            ...statusOf(1, "running", "asked"), turns1_1: { show: false }, ...marked(["turns1_2"]), ...running(1) },
-          { caption: "It finishes too, and asks.jsonl marks its answer delivered.", off: ASK_RUN.tasks,
-            active: ["write", "asks"],
-            w1: { show: false }, ...statusOf(1, "done", "running"), ...marked(["l5"]), ...running(0) },
-          { caption: "The three tasks are done, each on a branch of its own.", off: ASK_RUN.tasks,
-            active: ["toKim", "kim"], call: { show: false }, ...gone(["wokenToo"]), ...marked(["told"]) },
+          { caption: "A second call of `run_tasks` wakes `travel-total` in its session.", off: [lodging],
+            active: ["orchestrator", "turn0", travel], call: { show: true }, w0: { show: true },
+            ...statusOf(0, "running", "asked"), turns0_1: { show: false }, ...marked(["turns0_2"]), ...running(1) },
+          { caption: "Kim’s reply is the prompt of its second turn.", off: [lodging],
+            active: ["read", "turn0", travel], ...marked(["woken"]) },
+          // Once that turn has completed, the reply is written as delivered: no later turn sends it again.
+          { caption: "That turn completes, and only now is Kim’s reply marked delivered.", off: [travel, lodging],
+            active: ["write", "asks"], w0: { show: false }, ...marked(["l2"]) },
+          { caption: "Its paths are its own, so they are committed: `travel-total` is done.", off: [travel, lodging],
+            active: ["orchestrator"], ...statusOf(0, "done", "running"), ...running(0) },
         ],
       },
     ]),
@@ -13234,85 +12579,72 @@ const askFlow = { ...askScene(askLayout(ORCH_WIDE)), layouts: { phone: askScene(
 // examples/81_switch_harnesses.py runs it: Kim's first four questions go to Claude Code, which answers in one session
 // of its own; the fifth goes to Codex, which has no session, so its prompt carries the turns after its cursor, cut to
 // 400 characters, then the question; the sixth goes back to Claude Code, whose resumed session missed turn 5 alone. The
-// overview is Kim and the orchestrator, with its record of the conversation, beside the two harnesses, each under its
-// maker's mark with the session it holds; the panels are the record, a row for each turn, each harness's cursor, the
-// last turn its session has seen, and the turn: what Kim says, the prompt, the answer (for turn 6, under what its
-// prompt would be with no session to resume). A turn's row is recorded once its harness has answered, as
-// Conversation.send writes it, and the cursors are read from the record. A wide stage has the cursors under the
-// overview; a phone stands the turn under the overview, then the cursors, then the record, so a prompt stands in view
-// with the session it starts and a turn's row with the cursor it moves.
+// overview is Kim and your program, in the example an agent with one tool, with its record of the conversation, beside
+// the two harnesses, each under its maker's mark with the session it holds; the panels are the record, a row for each
+// turn, each harness's cursor, the last turn its session has seen, and the turn: what Kim says, the prompt, the answer.
+// A turn's row is recorded once its harness has answered, as Conversation.send writes it, and the cursors are read from
+// the record. A wide stage has the cursors under the overview; a phone stands the turn under the overview, then the
+// cursors, then the record, so a prompt stands in view with the session it starts and a turn's row with the cursor it
+// moves.
 export const SWITCH_RUN = {
   limit: 400,
-  // Each turn as the record keeps it: the harness, the turns its prompt carried and how many it cut, how many
-  // characters the prompt was, and the session; and what Kim said, which the agent writes out as the question.
+  // Each turn as the record keeps it: the harness, the turns its prompt carried, those it left out, and the session;
+  // and what Kim said, which the agent writes out as the question.
   turns: [
-    { harness: "claude", carried: [], cut: 0, sent: 38, session: "session-1",
+    { harness: "claude", carried: [], leftOut: [], session: "session-1",
       said: "Where does the travel total come from?", question: "Where does the travel total come from?",
       answer: "travel_total() in travel.py adds up the travel rows of ROWS." },
-    { harness: "claude", carried: [], cut: 0, sent: 20, session: "session-1", said: "What is it for July?",
+    { harness: "claude", carried: [], leftOut: [], session: "session-1", said: "What is it for July?",
       question: "What is it for July?", answer: "360: the train to the fair, 420, less the refund of 60." },
-    { harness: "claude", carried: [], cut: 0, sent: 40, session: "session-1",
+    { harness: "claude", carried: [], leftOut: [], session: "session-1",
       said: "Print it with two decimals in export.py.", question: "Print it with two decimals in export.py.",
       answer: "export.py prints 360.00 now." },
-    { harness: "claude", carried: [], cut: 0, sent: 25, session: "session-1", said: "Does check.py still pass?",
+    { harness: "claude", carried: [], leftOut: [], session: "session-1", said: "Does check.py still pass?",
       question: "Does check.py still pass?", answer: "Yes, check.py passes." },
-    { harness: "codex", carried: [2, 3, 4], cut: 1, sent: 471, session: "session-2",
+    { harness: "codex", carried: [2, 3, 4], leftOut: [1], session: "session-2",
       said: "Get a second opinion on that total from Codex.", question: "Is 360 the right travel total for July?",
       answer: "Yes. Both travel rows are counted, and the refund counts as -60." },
-    { harness: "claude", carried: [5], cut: 0, sent: 268, session: "session-1",
+    { harness: "claude", carried: [5], leftOut: [], session: "session-1",
       said: "Note in report.py that the total was checked twice.",
       question: "Note in report.py that the total was checked twice.",
       answer: "report.py says so now, and names both checks." },
   ],
   // Each harness's cursor after each turn, as Conversation.cursor() works it out.
   cursors: [[1, 0], [2, 0], [3, 0], [4, 0], [4, 5], [6, 5]],
-  fresh: 509,
 };
 // A turn's prompt, line by line, as Conversation.prompt writes it, without its blank lines: the question alone when
 // it carries no turn, or the turns it missed under a header, then the question.
 export const switchPrompt = (n) => {
   const turn = SWITCH_RUN.turns[n];
   if (!turn.carried.length) return [turn.question];
-  const cut = turn.cut ? ` (${turn.cut} earlier left out)` : "";
-  return [`Turns of this conversation that you have not seen${cut}:`, ...turn.carried.flatMap((number) => {
+  const leftOut = turn.leftOut.length ? ` (${turn.leftOut.length} earlier left out)` : "";
+  return [`Turns of this conversation that you have not seen${leftOut}:`, ...turn.carried.flatMap((number) => {
     const { harness, question, answer } = SWITCH_RUN.turns[number - 1];
     return [`Turn ${number}, asked of ${harness}: ${question}`, `Turn ${number}, ${harness} answered: ${answer}`];
   }), `Your turn: ${turn.question}`];
 };
-// The tables' columns; a phone's cursors fill their rows past 4 of padding, not 10.
-const RECORD_COLUMNS = [["turn", 60], ["harness", 140], ["carried", 180], ["cut", 80], ["sent (chars)", 120]];
-// On a phone the record is a card for each turn, 60 tall and 8 apart: its number and its harness on a line of 32,
-// and under them, on a line of 28, what its prompt carried, cut and sent, each beside its name
-// (tools-walkthrough.css), so a turn's card stands in a phone's screen with the cursors over the six.
-const RECORD_CARD = 60;
-const recordCards = (g, box) => {
-  const width = rowWidthIn(g, box), [x, y, w] = box;
-  return { head: null, emptyAt: orchEmptyAt(box),
-    row: ([turn, harness, carried, cut, sent]) => `<div class="flow-line is-card" style="width:${width}px;height:${
-      RECORD_CARD}px"><b>${escape(turn)}<span>${escape(harness)}</span></b>${[["carried", carried], ["cut", cut],
-      ["sent", `${sent} chars`]].map(([name, value]) => `<span>${name}</span><span class="is-value">${escape(value)
-      }</span>`).join("")}</div>`,
-    rowAt: (n) => [x + w / 2, y + 40 + RECORD_CARD / 2 + n * (RECORD_CARD + 8)] };
-};
+// The tables' columns; a phone's rows take 4 of padding, not 10.
+const RECORD_COLUMNS = { wide: [["turn", 90], ["harness", 170], ["carried", 190], ["left out", 130]],
+  phone: [["turn", 46], ["harness", 94], ["carried", 86], ["left out", 78]] };
 const CURSOR_COLUMNS = { wide: [["harness", 200], ["cursor", 104]], phone: [["harness", 190], ["cursor", 114]] };
 const HARNESS_OF = { claude: "Claude Code", codex: "Codex" };
-// The overview: Kim over the orchestrator over its record, and the two harnesses beside the orchestrator, each a pair
-// of lines away.
+// The overview: Kim over your program over its record, and the two harnesses beside your program, each a pair of lines
+// away.
 const switchBoxes = (phone) => {
-  const [x, w] = phone ? [12, 120] : [20, 136], right = x + w + (phone ? 48 : 56), width = (phone ? 324 : 364) - right;
-  return { kim: [x, 20, w, 56], orchestrator: [x, 108, w, 152], record: [x, 292, (phone ? 324 : 364) - x, 56],
+  const [x, edge, gap] = phone ? [12, 324, 48] : [20, 364, 56], w = 136, right = x + w + gap, width = edge - right;
+  return { kim: [x, 20, w, 56], program: [x, 108, w, 152], record: [x, 292, edge - x, 56],
     claude: [right, 108, width, 72], codex: [right, 188, width, 72] };
 };
 const switchLanes = (box) => {
-  const [kx, , kw] = box.kim, [ox, , ow] = box.orchestrator;
+  const [kx, , kw] = box.kim, [px, , pw] = box.program;
   return [orchDown("fromKim", kx + kw / 2 - 20, 76, 108, "asks", -1, 96),
     orchDown("toKim", kx + kw / 2 + 20, 108, 76, "tells", 1, 96),
     orchDown("save", kx + kw / 2 - 20, 260, 292, "save", -1, 280),
     orchDown("read", kx + kw / 2 + 20, 292, 260, "read", 1, 280),
     ...["claude", "codex"].flatMap((id) => {
-      const [wx, wy] = box[id], middle = (ox + ow + wx) / 2;
-      return [{ id: `${id}Prompt`, y: wy + 26, from: ox + ow, to: wx, label: "prompt", labelAt: [middle, wy + 19] },
-        { id: `${id}Answer`, y: wy + 46, from: wx, to: ox + ow, label: "answer", labelAt: [middle, wy + 62] }];
+      const [wx, wy] = box[id], middle = (px + pw + wx) / 2;
+      return [{ id: `${id}Prompt`, y: wy + 26, from: px + pw, to: wx, label: "prompt", labelAt: [middle, wy + 19] },
+        { id: `${id}Answer`, y: wy + 46, from: wx, to: px + pw, label: "answer", labelAt: [middle, wy + 62] }];
     })];
 };
 // A turn's rows in its panel: what Kim says, the prompt's lines, then the answer under the harness's name.
@@ -13324,29 +12656,25 @@ const CURSOR_PANEL = 40 + 34 + 8 + 34 + 12;
 const switchLayout = (g) => {
   const phone = g.phone, box = switchBoxes(phone), width = phone ? 312 : 600;
   const rows = SWITCH_RUN.turns.map((_, n) => turnRows(g, width, n));
-  const fresh = orchSaid(g, width, "no session",
-    `with no session to resume, turn 6 would be ${SWITCH_RUN.fresh} characters`);
-  const heights = [...rows.map((list) => list.map((row) => row.height)),
-    [...rows[5].map((row) => row.height), fresh.height]];
-  const turnHeight = Math.max(...heights.map(orchStackHeight));
+  const turnHeight = Math.max(...rows.map((list) => orchStackHeight(list.map((row) => row.height))));
   let record, cursors, turn;
   if (phone) {
-    // A phone's panels stand 12 apart, so Kim's next question, which goes back from the record's last card to Claude
+    // A phone's panels stand 12 apart, so Kim's next question, which goes back from the record's last row to Claude
     // Code in the overview, glides less than 600px at 390 wide.
     turn = [4, 364, 328, turnHeight];
     cursors = [4, turn[1] + turn[3] + 12, 328, CURSOR_PANEL];
-    record = [4, cursors[1] + cursors[3] + 12, 328, 40 + 6 * (RECORD_CARD + 8) - 8 + 12];
+    record = [4, cursors[1] + cursors[3] + 12, 328, orchTableHeight(6)];
   } else {
     record = [400, 20, 620, orchTableHeight(6)];
     cursors = [20, 364, 344, CURSOR_PANEL];
     turn = [record[0], record[1] + record[3] + 16, record[2], turnHeight];
   }
   const size = [phone ? 336 : 1040, Math.max(...[record, cursors, turn].map(([, y, , h]) => y + h))];
-  return { ...g, box: { ...box, recordTable: record, cursors, turn }, rows, fresh, size };
+  return { ...g, box: { ...box, recordTable: record, cursors, turn }, rows, size };
 };
 // On a phone, where the overview stands far over the panels, the harness a row names carries its maker's mark beside
 // its name, as its part in the overview does, so a step that names Claude Code shows its mark with the row it changes:
-// a cursor, a turn's card, an answer.
+// a cursor, a turn in the record, an answer.
 const SWITCH_MAKERS = { claude: "claude", codex: "openai" };
 const makerMarked = (html, before, name, after) => html.replace(`${before}${name}${after}`,
   `${before}<span class="flow-harness"><i class="flow-logo logo-${SWITCH_MAKERS[name]}" aria-hidden="true"></i>${
@@ -13354,16 +12682,12 @@ const makerMarked = (html, before, name, after) => html.replace(`${before}${name
 const switchScene = (layout) => {
   const { box, phone, rows } = layout;
   const pad = phone ? 4 : 10;
-  const record = phone ? recordCards(layout, box.recordTable)
-    : orchTable(layout, RECORD_COLUMNS, box.recordTable, { pad });
+  const record = orchTable(layout, RECORD_COLUMNS[phone ? "phone" : "wide"], box.recordTable, { pad });
   const cursor = orchTable(layout, CURSOR_COLUMNS[phone ? "phone" : "wide"], box.cursors,
     { rowY: (n) => box.cursors[1] + 57 + n * 42, pad });
-  // A table names its columns over its rows; a phone's cards name their own.
-  const things = { ...record.head ? { head: record.head } : {},
-    noTurn: orchEmpty(rowWidthIn(layout, box.recordTable), "No turn yet"),
+  const things = { head: record.head, noTurn: orchEmpty(rowWidthIn(layout, box.recordTable), "No turn yet"),
     s1: orchPill("session-1"), s2: orchPill("session-2") };
-  const places = { ...record.head ? { head: record.headAt } : {}, noTurn: record.emptyAt ?? record.rowAt(0),
-    s1: restIn(box.claude), s2: restIn(box.codex) };
+  const places = { head: record.headAt, noTurn: record.rowAt(0), s1: restIn(box.claude), s2: restIn(box.codex) };
   // A cursor's value after each turn that moves it, `<harness><value>`; Claude Code's 4 once Codex has gone past it,
   // `claude4behind`, in the tone of a session that is behind.
   ["claude", "codex"].forEach((name, n) => {
@@ -13377,9 +12701,9 @@ const switchScene = (layout) => {
   things.claude4behind = cursor.cell("cursor", "4", "warn");
   places.claude4behind = cursor.cellAt("cursor", 0);
   SWITCH_RUN.turns.forEach((turn, n) => {
-    const card = record.row([String(n + 1), turn.harness, turn.carried.length ? turn.carried.join(", ") : "none",
-      String(turn.cut), String(turn.sent)]);
-    things[`r${n}`] = phone ? makerMarked(card, "<span>", turn.harness, "</span></b>") : card;
+    const row = record.row([String(n + 1), turn.harness, turn.carried.join(", ") || "none",
+      turn.leftOut.join(", ") || "none"]);
+    things[`r${n}`] = phone ? makerMarked(row, "<span>", turn.harness, "</span>") : row;
     places[`r${n}`] = record.rowAt(n);
     const at = orchStack(box.turn, rows[n].map((row) => row.height));
     ["k", "p", "a"].forEach((kind, k) => {
@@ -13388,33 +12712,29 @@ const switchScene = (layout) => {
       places[`${kind}${n}`] = at[k];
     });
   });
-  // What turn 6's prompt would be with no session to resume stands under its prompt, and its answer under that.
-  things.fresh = layout.fresh.html;
-  [places.fresh, places.a5] = orchStack(box.turn, [rows[5][0].height, rows[5][1].height, layout.fresh.height,
-    rows[5][2].height]).slice(2);
   const marked = (list) => Object.fromEntries(list.map((key) => [key, { show: true, is: "is-new" }]));
   const gone = (list) => Object.fromEntries(list.map((key) => [key, { show: false }]));
-  // A turn: what Kim says stands in the panel where the turn before's rows were; then its prompt; then its answer;
-  // then its row lands in the record, and the cursor of its harness, read from the record, moves: its new value,
-  // marked, in place of the one before.
-  const asks = (n) => ({ ...gone(n ? [`k${n - 1}`, `p${n - 1}`, `a${n - 1}`] : []), ...marked([`k${n}`]) });
+  // A turn: what Kim says stands in the panel where the rows of the turn shown `before` it were; then its prompt; then
+  // its answer; then its row lands in the record, and the cursor of its harness, read from the record, moves: its new
+  // value, marked, in place of the one before.
+  const asks = (n, before) => ({ ...gone(["k", "p", "a"].map((kind) => `${kind}${before}`)), ...marked([`k${n}`]) });
   const moves = (name, from, to) => ({ ...gone([`${name}${from}`]), ...marked([`${name}${to}`]) });
   return {
     title: "One Conversation, Two Harnesses",
-    subtitle: "Each prompt carries only the turns its harness has not seen, then the question",
+    subtitle: "Four turns go to Claude Code, one to Codex, and one back",
     timeline: true,
     detail: true,
-    frameMs: 2200,
+    frameMs: 2300,
     size: layout.size,
-    mirrors: { recordTable: "record", cursors: "orchestrator", turn: "orchestrator" },
+    mirrors: { recordTable: "record", cursors: "program", turn: "program" },
     parts: [
       { id: "kim", label: "Kim", box: box.kim, kind: "node", outside: true },
-      { id: "orchestrator", label: "Orchestrator", box: box.orchestrator, top: true, as: "multi" },
+      { id: "program", label: "Your Program", box: box.program, top: true, as: "interface" },
       { id: "claude", label: HARNESS_OF.claude, box: box.claude, top: true,
         body: harnessName("claude", HARNESS_OF.claude) },
       { id: "codex", label: HARNESS_OF.codex, box: box.codex, top: true,
         body: harnessName("openai", HARNESS_OF.codex) },
-      { id: "record", label: "conversation.jsonl", box: box.record, kind: "store", family: "data" },
+      { id: "record", label: "Record", box: box.record, kind: "store", family: "data" },
       { id: "recordTable", label: "The Conversation’s Record", box: box.recordTable, kind: "record" },
       { id: "cursors", label: "Each Harness’s Cursor", box: box.cursors, kind: "record" },
       { id: "turn", label: "What Kim Says, the Prompt, the Answer", box: box.turn, kind: "record" },
@@ -13427,24 +12747,22 @@ const switchScene = (layout) => {
       {
         name: "Cursor",
         frames: [
-          { caption: "Kim, who owns the repository, asks where the travel total comes from.",
-            off: ["claude", "codex"], active: ["kim", "fromKim"], about: ["k0"], ...openWith(places, {
-              ...things.head ? { head: { show: true } } : {}, noTurn: { show: true }, claudeRow: { show: true },
-              codexRow: { show: true },
-              claude0: { show: true }, codex0: { show: true }, k0: { show: true, is: "is-new" } }) },
+          { caption: "Kim asks where the travel total comes from.", off: ["claude", "codex"],
+            active: ["kim", "fromKim"], about: ["k0"], ...openWith(places, { head: { show: true },
+              noTurn: { show: true }, claudeRow: { show: true }, codexRow: { show: true }, claude0: { show: true },
+              codex0: { show: true }, k0: { show: true, is: "is-new" } }) },
           { caption: "Turn 1 starts Claude Code’s session-1; its prompt is the question alone.",
             off: ["codex"], active: ["claudePrompt", "claude"], ...marked(["p0"]), s1: { show: true } },
-          { caption: "Claude Code answers in session-1, and its final event ends the turn.",
-            active: ["claudeAnswer", "orchestrator"], ...marked(["a0"]) },
-          { caption: "Turn 1 is recorded; Claude Code’s cursor, the last turn it saw, is 1.",
-            active: ["save", "record"], ...marked(["r0"]), noTurn: { show: false }, ...moves("claude", 0, 1) },
-          // Turns 2 to 4 go as turn 1 did, so they take two steps: their prompts and answers, turn 4's in the panel,
-          // then their rows, and the cursor from 1 to 4.
-          { caption: "Turns 2, 3 and 4 resume session-1, each prompt the question alone.",
-            active: ["claudePrompt", "claudeAnswer"], ...asks(3), ...gone(["k0", "p0", "a0"]),
-            ...marked(["p3", "a3"]) },
-          { caption: "All three are recorded: Claude Code has seen every turn, up to 4.",
-            active: ["save", "record"], ...marked(["r1", "r2", "r3"]), ...moves("claude", 1, 4) },
+          { caption: "Claude Code answers in session-1, and your program records turn 1.",
+            active: ["claudeAnswer", "program", "save", "record"], ...marked(["a0", "r0"]),
+            noTurn: { show: false } },
+          { caption: "Claude Code’s cursor, the last turn it has seen, moves to 1.",
+            active: ["read", "program"], ...moves("claude", 0, 1) },
+          // Turns 2 to 4 go as turn 1 did, so they take one step, their rows and the cursor; their questions and
+          // answers stand in the prompt that carries them to Codex.
+          { caption: "Turns 2, 3 and 4 resume session-1, and the cursor moves to 4.",
+            active: ["claudePrompt", "claudeAnswer", "save", "record"], ...marked(["r1", "r2", "r3"]),
+            ...moves("claude", 1, 4) },
         ],
       },
       {
@@ -13453,20 +12771,21 @@ const switchScene = (layout) => {
           // Codex, which the sentence names, then its cursor, which the next reads, outlined as a cell a step reads: on
           // a phone the overview and the cursors' panel stand too far apart to show at once.
           { caption: "Kim wants a second opinion from Codex.", off: ["claude"],
-            active: ["kim", "fromKim", "codex"], about: ["codex"], ...asks(4) },
+            active: ["kim", "fromKim", "codex"], about: ["codex"], ...asks(4, 0) },
           { caption: "Its cursor is 0: it has seen none of the four turns.", active: ["codex0"], about: ["codex0"] },
-          // The orchestrator writes Kim's words out as the question its prompt ends with, after the turns it
+          // The prompt ends with the question, which says what Kim's "that total" stands for, after the turns it
           // carries: those after Codex's cursor, from the newest back while they fit in 400 characters.
-          { caption: "The orchestrator makes Kim’s words a question for Codex: is 360 right?",
+          { caption: "Your program sends Codex the turns it missed, then the question in full.",
             active: ["read", "codexPrompt", "codex"], ...marked(["p4"]), s2: { show: true, is: "" } },
           // The prompt says what it left out: one step reads it, outlined, and the next brings Codex's answer. Its
           // point is one line of the prompt it already shows, which marks nothing new, so it stays a second more.
           { caption: "Turn 1 is left out, so the turns carried stay within 400 characters.", active: ["p4"],
             about: ["p4"], lingerMs: 1000 },
-          { caption: "Codex answers yes, in session-2.", active: ["codexAnswer", "orchestrator"], ...marked(["a4"]) },
-          // On a phone the cursors stand far under the overview, so the sentence names them as their rows do.
-          { caption: "Turn 5 is recorded; the cursors read codex 5 and claude 4, now behind.",
-            active: ["save", "record"], ...marked(["r4"]), ...moves("codex", 0, 5), ...moves("claude", 4, "4behind") },
+          // Turn 5 is recorded as it is answered, and Claude Code's cursor, left at 4, takes the tone of a session
+          // that is behind.
+          { caption: "Codex answers yes; its cursor moves to 5, and Claude Code’s stays at 4.",
+            active: ["codexAnswer", "program", "save", "record"], ...marked(["a4", "r4"]), ...moves("codex", 0, 5),
+            ...moves("claude", 4, "4behind") },
         ],
       },
       {
@@ -13475,16 +12794,14 @@ const switchScene = (layout) => {
           // Claude Code, which the sentence names, with Kim's question under it: on a phone the page goes up from
           // the record's row to the overview, where Claude Code stands with its session.
           { caption: "Kim’s next question goes back to Claude Code, whose session is behind.",
-            off: ["codex"], active: ["kim", "fromKim", "claude"], about: ["claude"], ...asks(5) },
+            off: ["codex"], active: ["kim", "fromKim", "claude"], about: ["claude"], ...asks(5, 4) },
           { caption: "Resumed, session-1 needs turn 5 alone, then the question.",
             active: ["read", "claudePrompt"], ...marked(["p5"]) },
-          { caption: `With no session to resume, turn 6 would be ${SWITCH_RUN.fresh} characters, not ${
-            SWITCH_RUN.turns[5].sent}.`, active: ["turn"],
-            ...marked(["fresh"]) },
-          // The answer's row names Claude Code by its mark; on a phone the overview stands a screen above it.
-          { caption: "Turn 6’s answer comes from session-1, which now holds turn 5 too.",
-            active: ["claudeAnswer", "orchestrator"], ...marked(["a5"]) },
-          { caption: "Turn 6 is recorded with 268 characters sent, and the cursor moves to 6.",
+          // The answer's row names Claude Code by its mark; on a phone the overview stands a screen above it, and the
+          // record's last row, which the next step adds, a screen under it.
+          { caption: "Claude Code answers in session-1, which now holds turn 5 too.",
+            active: ["claudeAnswer", "program"], ...marked(["a5"]) },
+          { caption: "Turn 6 is recorded, and Claude Code’s cursor moves to 6.",
             active: ["save", "record"], ...marked(["r5"]), ...moves("claude", "4behind", 6) },
         ],
       },
@@ -13494,10 +12811,10 @@ const switchScene = (layout) => {
 const switchFlow = { ...switchScene(switchLayout(ORCH_WIDE)),
   layouts: { phone: switchScene(switchLayout(ORCH_PHONE)) } };
 
-const FLOWS = { hooks, safety, mcp, capabilities, planning: planMode, "plan-steps": planSteps, sandbox, injection,
+const FLOWS = { hooks, safety, mcp, capabilities, planning: planSteps, "plan-mode": planMode, sandbox, injection,
   isolation, output, sessions, branches, compaction, caching, retrieval, memory: facts, skills, discovery, durable,
-  approvals, coordination, trajectory, budget, tracing, workspace, testloop, commands, checkpoints, optimize,
-  experience, eval: evalFlow, "done-check": doneCheck, layers, "final-state": finalState, evolve, steering,
+  approvals, coordination, trajectory, budget, tracing, workspace, testloop, commands, checkpoints, improve, optimize,
+  recursive, experience, eval: evalFlow, "done-check": doneCheck, layers, "final-state": finalState, evolve, steering,
   "always-on": alwaysOn, "self-edit": selfEdit, revisions,
   subagents: subagentsFlow, handoffs: handoffsFlow, swarm: swarmFlow, async: asyncTools, "mcp-loading": mcpLoading,
   retries, "remote-agents": remoteAgents, teams, resolved, messages: history, system: systemPrompt, tools: toolsFlow,
@@ -13655,19 +12972,16 @@ const metricsMarkup = (scene, state) => {
 // the tile's own unless that is long; a figure that places its numbers on its stage (`metricsAt`) has none.
 const TALLY_NAMES = {
   "Client slept": "Slept", "Cached, of all it sends": "Cached", "Its writes land in": "Writes land in",
-  "Tools the runtime holds": "Held", "Definitions sent to the model": "Sent", "The tools a request offers": "Offered",
-  "Model request": "Request",
-  "Tasks running": "Running",
+  "Definitions sent to the model": "Sent", "Model request": "Request", "Ada has waited": "Waited",
   "Model requests by the parent": "Requests by parent",
   "Model requests by stopped clerks": "by stopped clerks",
   "The task, on the server": "Server task", "Orders in the order system": "Orders", "Waiting for a decision": "Waiting",
-  "Requests sent": "Requests", "Inputs queued": "Queued", "AlwaysOn’s clock": "Clock", "Turn running": "Turn",
-  "Receipts filed": "Filed", "In the workspace": "Workspace", "Model requests": "Requests", "Answer check": "Answer",
-  "Outcome check": "Outcome", "Naive grader: resolved": "Naive grader",
-  "Clean grader and diff audit: resolved": "Clean grader", "Checks met": "Checks", "Trial result": "Result",
+  "Requests sent": "Requests", "Inputs waiting": "Waiting", "AlwaysOn’s clock": "Clock", "Run in progress": "Now",
+  "Receipts filed": "Filed", "In the workspace": "Workspace", "Model requests": "Requests",
   "The ledger": "Ledger", "Harnesses running": "Running", "Search split": "Search", "Held-out split": "Held-out",
-  "Kept prompt": "Kept", "Catalog reads": "Reads", "Best so far": "Best", "Tokens spent": "Tokens",
-  "This round’s tokens": "Tokens", "The model’s answer": "Answer", "Receipt 42 was read": "42 was read",
+  "Kept prompt": "Kept", "Best so far": "Best",
+  "The model’s answer": "Answer", "Receipt 42 was read": "42 was read",
+  "Why it failed": "Why",
 };
 export const tallyName = (label) => TALLY_NAMES[label] ?? label;
 const tallied = (scene) => scene.metricsAt || !scene.metrics ? [] : scene.metrics.filter(({ id }) =>

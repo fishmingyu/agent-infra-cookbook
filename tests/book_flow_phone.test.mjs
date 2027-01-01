@@ -17,32 +17,23 @@ const rows = (id, layout) => Object.fromEntries([...flowMarkup(id, layout).match
 const plain = (row) => decode(row.replace(/<[^>]+>/g, "")).replace(/\s+/g, "");
 const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
 const SAID = /<span(?: class="is-added")?>([\s\S]*?)<\/span>(?=<span|<\/span>)/g;
-// The lines of a row the phone folds: a message's or an entry's, or a program's code, face by face.
+// The lines of a row the phone folds: a message's or an entry's, or a command's.
 const saidLines = (row) => [...(row.split('class="flow-said-lines">')[1] ?? "").matchAll(SAID)]
   .map(([, line]) => decode(line.replace(/<[^>]+>/g, "")));
-const codeLines = (row) => {
-  if (row.startsWith('<div class="flow-line is-code">')) return [...row.matchAll(/<span>([\s\S]*?)<\/span>(?=<span>|<\/div>)/g)]
-    .map(([, line]) => decode(line.replace(/<[^>]+>/g, "")));
-  if (!row.startsWith('<div class="flow-evolve-code')) return [];
-  return row.split('<span class="flow-face">').slice(1).flatMap((face) => decode(face.replace(/<[^>]+>/g, "")).split("\n"));
-};
-// How tall a row stands (tools-walkthrough.css): a message or an entry 30 for its role or name and 18 a line; the
-// program 16 and 18 a line; its changed lines 18 each; a count or an archived program 48; an empty row 34, or 48 on
-// two lines; the pills 27; the program's line of who made it 19; a message of Sessions 34, or 52 on its way, the part
-// it comes from over it; its saved file 40 and the note that Context is cleared 22; the size of a request 20, or 52
-// as a gauge with its bar. Tool
-// search's message or entry stands its role or name right over its lines, with less padding: 26 and 18 a line.
+// How tall a row stands (tools-walkthrough.css): a message or an entry 30 for its role or name and 18 a line; an empty
+// row 34, or 48 on two lines; the pills 27; a message of Sessions 34, or 52 on its way, the part it comes from over it;
+// its saved file 40 and the note that Context is cleared 22; the size of a request 20, or 52 as a gauge with its bar.
+// Tool search's message or entry stands its role or name right over its lines, with less padding: 26 and 18 a line.
+// Evolve a program's floor: a part as tall as two squares, 104, the candidate in hand and its moves on one line of 18,
+// a score 22, and a row of the candidates a round can start from 28.
 const heightOf = (row, id) => {
   if (row.includes("flow-head-count")) return 20;
   if (row.startsWith('<div class="flow-window"')) return 52;
   if (row.includes("flow-said-lines")) return (id === "discovery" ? 26 : 30) + 18 * saidLines(row).length;
-  if (row.startsWith('<div class="flow-line is-code">')) return 16 + 18 * codeLines(row).length;
-  const lines = row.match(/^<div class="flow-evolve-code is-(two|three)"/);
-  if (lines) return 18 * { two: 2, three: 3 }[lines[1]];
-  if (/^<div class="flow-line is-passage is-(count|kept)"/.test(row) || row.includes("is-empty is-wrapped")) return 48;
+  if (row.includes("is-empty is-wrapped")) return 48;
   if (row.includes("is-empty")) return 34;
+  if (id === "evolve") return row.includes("flow-room") ? 104 : row.includes("is-kept") ? 28 : row.includes("flow-score") ? 22 : 18;
   if (row.includes("flow-pill")) return 27;
-  if (row.includes("flow-evolve-who")) return 19;
   if (row.includes("flow-origin")) return 52;
   if (row.startsWith('<div class="flow-line">')) return 34;
   if (row.includes("session-file")) return 40;
@@ -50,9 +41,9 @@ const heightOf = (row, id) => {
   throw new Error(`no height for ${row.slice(0, 80)}`);
 };
 // Each figure's panels, top to bottom; the panels that stand in the place of another share its top. A message's line
-// fits 33 characters, set at 15px where one stands 9 wide in a row 312 wide; the program's 38, set at 13px.
+// fits 33 characters, set at 15px where one stands 9 wide in a row 312 wide.
 const FIGURES = {
-  evolve: { panels: ["detailSearch", "detailArchive"], columns: 38 },
+  evolve: { panels: ["floorPanel", "keptPanel"], columns: 33 },
   skills: { panels: ["detailFiles", "detailContext"], columns: 33 },
   memory: { panels: ["detailMemory", "detailFirst", "detailSecond"], instead: { detailLater: "detailFirst" }, columns: 33 },
   discovery: { panels: ["offered", "said", "held"], columns: 33 },
@@ -71,7 +62,7 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
   assert.ok(css.includes('.flow[data-layout="phone"][data-flow="discovery"] .flow-line.is-block '
     + "{ gap: 0; padding-block: 3px; }"));
   assert.match(css, /:is\(\[data-flow="memory"\], \[data-flow="skills"\], \[data-flow="discovery"\]\) \.flow-stage \{\n {2}--row-width: 312px;/);
-  assert.match(css, /\[data-flow="evolve"\]\[data-layout="phone"\] \.flow-stage \{ --row-width: 312px; \}/);
+  assert.match(css, /\n\.flow\[data-flow="evolve"\] \.flow-stage \{ --row-width: 312px; \}/);
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="output"\], \[data-flow="sessions"\], \[data-flow="branches"\]\) \.flow-stage \{\n {2}--row-width: 312px;/);
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="hooks"\], \[data-flow="mcp"\]\) \.flow-stage \{ --row-width: 312px; \}/);
   const phone = { layout: "phone" };
@@ -104,7 +95,7 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
     const heights = {};
     for (const [key, row] of Object.entries(small)) {
       assert.equal(plain(row).replace(/·/g, ""), plain(desk[key]).replace(/·/g, ""), `${id} ${key}`);
-      for (const line of [...saidLines(row), ...codeLines(row)]) assert.ok(line.length <= columns, `${id} ${key}: ${line}`);
+      for (const line of saidLines(row)) assert.ok(line.length <= columns, `${id} ${key}: ${line}`);
       const words = beside && row.match(/<\/span><span>([^<]*)<\/span><\/div>/);
       if (words) assert.ok(decode(words[1]).length <= beside, `${id} ${key}: ${words[1]}`);
       heights[key] = heightOf(row, id);
@@ -273,7 +264,7 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
   // The rule's panel stood first, 600 tall, and the files under it: the refusal that leaves report_export.py as it
   // was, and Ada's approval of plan.md, showed neither file, and the page jumped 619px from the plan to Ada (R17-C1,
   // R10 UI). The files' panel now stands under the overview, its rows closer, and the rule's under the files.
-  const id = "planning", phone = { layout: "phone" };
+  const id = "plan-mode", phone = { layout: "phone" };
   const html = flowMarkup(id, phone);
   const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1)
     .map(Number);
@@ -326,14 +317,14 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
     }
   }
   assert.equal(at(4).caption, "The refusal comes back as the result; `report_export.py` stays as it was.");
-  assert.equal(at(7).caption, "The run ends, and Ada approves the plan the model wrote.");
+  assert.equal(at(7).caption, "The run ends; Ada reads the plan and approves it.");
   // The first frame names context["mode"], the rule's first row, and the files' panel stands between it and the
   // overview: the frame is about the rule's panel, so as the figure comes to rest under the header, its stage 120 to
   // 170 down the screen, the page goes on to the panel (flow.mjs firstView), and the mode and its plan show (R18). It
   // is about the App's stretch of the wide stage's x too, which names no rows, so a wide stage that scrolls sideways
   // opens on the App beside the panel.
   const opening = at(0);
-  assert.equal(opening.caption, 'The app starts the run with context["mode"] set to plan.');
+  assert.equal(opening.caption, 'The app starts the run in plan mode: `context["mode"]` is plan.');
   assert.deepEqual([opening.about, opening.things.modePlan.is], [["rulePanel", [20, 160]], "is-new"]);
   for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
     for (const top of [120, 170]) {
@@ -348,7 +339,7 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
   }
 });
 
-test("on a phone the coding figures and Plans & Verification's steps open with frame 01's row in view, unmoved", () => {
+test("on a phone the coding figures and Checked Steps open with frame 01's row in view, unmoved", () => {
   // At 390x844, the figure's title at the top of the screen, the row frame 01's sentence names stood under the held
   // foot: the coding figures' overview stacked seven parts in five rows, the Checkpoints and the Sandbox among them
   // drawn faded where the lesson never uses them, and the planning figure's tile for the model's answer, "—" until its
@@ -360,12 +351,12 @@ test("on a phone the coding figures and Plans & Verification's steps open with f
   // label; and the compare step.
   const phone = { layout: "phone" };
   const named = { workspace: ["f1", "f2", "f3", "f4", "f5"], testloop: ["task"], commands: ["tests"],
-    checkpoints: ["label"], "plan-steps": ["compare"] };
+    checkpoints: ["label"], planning: ["compare"] };
   const opening = { workspace: "The file `report_export.py` has 15 lines; the model has seen none of them.",
     testloop: "The first request carries the task: fix `report_export.py`, run the tests.",
     commands: "The model asks `run_command` to run the report’s tests.",
     checkpoints: "Ada’s message arrives; the app opens checkpoint 1, with it as the label.",
-    "plan-steps": "The app’s plan: three steps, all pending; compare needs steps a and b." };
+    planning: "The app’s plan: three steps, all pending; compare needs steps a and b." };
   // How tall each stands (tools-walkthrough.css): a line of the file 18, a message or a field 30 for its role or name
   // and 18 a line, a step's card 66.
   const heightOf = (row) => {
@@ -395,19 +386,24 @@ test("on a phone the coding figures and Plans & Verification's steps open with f
       }
     }
   }
-  // The parts a lesson never uses, faded on a desktop, are left out of its phone overview, and their lines with them.
+  // The part a lesson does without, faded on a desktop, is left out of its phone overview, and its lines with it. A part
+  // no lesson has used yet stands in neither layout.
   const parts = (id, layout) => [...flowMarkup(id, layout).matchAll(PART)].map(([, part]) => part)
     .filter((part) => !part.startsWith("detail"));
   const edges = (id, layout) => [...flowMarkup(id, layout).matchAll(/data-edge="(\w+)"/g)].map(([, edge]) => edge);
-  for (const [id, off] of [["workspace", ["store", "sandbox"]], ["testloop", ["store"]], ["commands", ["store"]],
-    ["checkpoints", ["sandbox"]]]) {
+  const lines = { store: ["save", "restore"], sandbox: ["run", "output", "open"] };
+  for (const [id, off, ahead] of [["workspace", [], ["store", "sandbox"]], ["testloop", [], ["store"]],
+    ["commands", [], ["store"]], ["checkpoints", ["sandbox"], []]]) {
     assert.deepEqual(parts(id, undefined).filter((part) => !parts(id, phone).includes(part)), off, id);
     const lost = edges(id, undefined).filter((edge) => !edges(id, phone).includes(edge));
-    assert.deepEqual(lost, [...off.includes("store") ? ["save", "restore"] : [],
-      ...off.includes("sandbox") ? ["run", "output", "open"] : []], id);
+    assert.deepEqual(lost, off.flatMap((part) => lines[part]), id);
+    for (const layout of [undefined, phone]) for (const part of ahead) {
+      assert.ok(!parts(id, layout).includes(part), `${id}: ${part}`);
+      assert.ok(!edges(id, layout).some((edge) => lines[part].includes(edge)), `${id}: ${part}`);
+    }
   }
   // The answer's tile stands at the right of the Model Client and the Loop, over the Plan.
-  const html = flowMarkup("plan-steps", phone);
+  const html = flowMarkup("planning", phone);
   const tile = html.match(/class="flow-metrics is-placed" style="left:(\d+)px;top:(\d+)px;width:(\d+)px"/)
     .slice(1).map(Number);
   const box = (part) => html.match(new RegExp(`data-part="${part}"[^>]*?style="left:(\\d+)px;`

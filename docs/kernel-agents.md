@@ -135,14 +135,17 @@ Each check is cheap, and each answers an exploit a kernel grader saw:
 
 ## Try it here
 
-- The research case on Evolve a Program,
-  [Does the winner's lead survive new inputs?](research-cases.md#11-does-the-winners-lead-survive-new-inputs),
-  asks which score of example 62's winner to report.
 - The case on Edit, Test, Fix,
   [What should a failure tell the agent?](research-cases.md#8-what-should-a-failure-tell-the-agent),
   asks what a failing test should report.
 - `uv run python -m examples.62_evolve_program` runs the search, scores its
-  winner on held-out instances and tries the two exploits on both graders.
+  winner on held-out instances and tries the two exploits on both graders. Its
+  winner, c5, leads the seed by 0.9 points on the 8 instances that chose it,
+  and by 0.6 on 24 it never saw. Add instances whose scans come from another
+  range, such as 0.2 to 9 MB, and grade c5, best fit and the seed on them. Log
+  each rule's uploads and bound per instance, and report each lead beside the
+  instances it was measured on. A rule tuned to July's sizes can lose its lead
+  elsewhere.
 
 ## What is still open
 

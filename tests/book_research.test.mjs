@@ -13,6 +13,10 @@ const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8"
 const { groups, lessons, introduction } = JSON.parse(read("book/learn/curriculum.json"));
 const pages = [introduction, ...lessons];
 const icon = name => `<svg data-icon="${name}"></svg>`;
+// KernelBench-Verified (arXiv 2607.16241, docs/kernel-agents.md): the same kernels, scored twice. No case of the book is a
+// speedup, so the way one is drawn is tested on this study.
+const SPEEDUP = { lesson: "a speedup", measure: "Geometric mean speedup over PyTorch · GPT-5.5", unit: "×", scale: 1.5,
+  parity: [1, "1×: as fast as PyTorch"], rows: [["Standard protocol", 1.43], ["Verified protocol", 0.88]] };
 
 test("each published case has one host, two paths, a source and a next case, independent of lesson progress", () => {
   const guide = read("docs/research-cases.md");
@@ -56,8 +60,10 @@ test("the tool experiment draws tasks, percentage bars share units and condition
   const recall = chart(studyFor("retrieval"));
   assert.doesNotMatch(recall, /study-bar/);
   assert.match(recall, /70\.0%.*All evidence found.*40\.7%.*Correct when all was found/s);
-  const [up, down] = studyFor("eval").facts.map(pair => Number(pair[0]));
-  assert.deepEqual([up + down, up - down], [894, 70]);
+  // Repeated Trials' study draws its 87 tasks twice: the 24 that passed at least once, and the 12 that always did.
+  const again = chart(studyFor("eval")).split('class="study-dots">').slice(1).map(part => part.split("</div>")[0]);
+  assert.deepEqual(again.map(part => part.match(/<i[ >]/g).length), [87, 87]);
+  assert.deepEqual(again.map(part => part.match(/class="hit"/g).length), [24, 12]);
   assert.match(chart(studyFor("tracing")), /30.*Median.*4\.5 to 701.*5th to 95th percentile/s);
 });
 
@@ -116,9 +122,8 @@ test("a speedup is drawn against its baseline, and conditions measured on two ta
   for (const study of studies.filter(s => !s.facts))
     for (const [, rows] of studyGroups(study))
       for (const [, n] of rows) assert.ok(n >= 0 && n <= (study.outOf ?? study.scale ?? 100), study.lesson);
-  // KernelBench-Verified: the same kernels, scored twice. Each bar carries the line at 1×, PyTorch's own speed,
-  // so the verified bar stops short of it.
-  const speed = chart(studyFor("evolve"));
+  // KernelBench-Verified: each bar carries the line at 1×, PyTorch's own speed, so the verified bar stops short of it.
+  const speed = chart(SPEEDUP);
   for (const [n, width] of [[1.43, 95.3], [0.88, 58.7]])
     assert.ok(speed.includes(`width:${width}%`) && speed.includes(`>${n}×<`), String(n));
   assert.equal((speed.match(/<b style="left:66\.7%"><\/b>/g) ?? []).length, 2);
@@ -143,7 +148,7 @@ test("a speedup is drawn against its baseline, and conditions measured on two ta
     assert.deepEqual([...set.matchAll(/<\/strong><small>([^<]*)<\/small>/g)].map(([, change]) => change), changes);
   }
   assert.equal(studyChange(40.3, 40.9), "−0.6");
-  assert.doesNotMatch(chart(studyFor("evolve")), /has-column|<small>/);
+  assert.doesNotMatch(speed, /has-column|<small>/);
   assert.match(read("book/learn/research.css"), /\.study-chart\.has-column \.study-sample \{\n {2}grid-template-columns: 160px minmax\(0, 1fr\) var\(--study-value, 54px\) var\(--study-column\);/);
   // A row's name stands on one line beside its bar: the names' column is 160px, room for about 23 characters of the
   // sans at the chart's size ("Prepare the environment" takes 157px), fewer where m and w crowd in ("Planted memory
@@ -153,7 +158,7 @@ test("a speedup is drawn against its baseline, and conditions measured on two ta
     for (const [, rows] of studyGroups(study))
       for (const [label] of rows ?? []) assert.ok(label.length <= 23, `${study.lesson}: ${label}`);
   // Candidates and studies are counted one square each.
-  for (const [id, total, hits] of [["testloop", 120, [6, 119]], ["self-edit", 26, [23, 4]]]) {
+  for (const [id, total, hits] of [["testloop", 120, [6, 119]], ["recursive", 26, [23, 4]]]) {
     const grids = chart(studyFor(id)).split('class="study-dots">').slice(1).map(part => part.split("</div>")[0]);
     assert.deepEqual(grids.map(part => part.match(/<i[ >]/g).length), [total, total], id);
     assert.deepEqual(grids.map(part => (part.match(/class="hit"/g) ?? []).length), hits, id);
@@ -163,7 +168,7 @@ test("a speedup is drawn against its baseline, and conditions measured on two ta
     assert.ok(lessons.includes(`width:${value}%`) && lessons.includes(`>${value}%<`), String(value));
   // The copied lesson prints each value in its unit, and names the task set a row was measured on.
   const copied = id => lessonMarkdown(pages.find(page => page.id === id));
-  assert.match(copied("evolve"), /\n- Standard protocol · 1\.43×\n- Verified protocol · 0\.88×\n/);
+  assert.match(copied("evolve"), /\n- Always the newest · 23\.0%\n- Always the best · 39\.7%\n- Any version kept · 50\.0%\n/);
   assert.match(copied("optimize"), /\n- Three benchmarks it never saw: Starting harness · 39\.7\n/);
   assert.match(copied("optimize"), /\n- Three benchmarks it never saw: RRSI · 43\.6 \(\+3\.9 vs\. start\)\n/);
   assert.match(copied("testloop"), /\n- Plus where to repair · 119 \/ 120\n/);
@@ -204,7 +209,7 @@ test("every name on a chart's axis stands 8px clear of the next, at any width an
   assert.ok(css.includes(".study-axis > div > span:nth-child(even):nth-last-child(even) { display: none; }"));
   assert.ok(css.includes(`@container (width < ${from}px) {\n  .study-chart.has-column .study-sample {`));
   let charts = 0;
-  for (const study of studies) {
+  for (const study of [...studies, SPEEDUP]) {
     const drawn = chart(study);
     const names = [...drawn.matchAll(/<span style="left:[\d.]+%">([^<]+)<\/span>/g)].map(([, name]) => name);
     if (!names.length) continue;
@@ -230,7 +235,7 @@ test("a chart stands on its scale's axis and draws once on the screen, each valu
   assert.deepEqual(ticksFor(100), [0, 25, 50, 75, 100]);
   assert.deepEqual(ticksFor(1.5), [0, 0.5, 1, 1.5]);
   // A speedup's ticks stand in its unit, at their share of its scale, under the last set's rows only.
-  const speed = chart(studyFor("evolve"));
+  const speed = chart(SPEEDUP);
   const ticks = [...speed.matchAll(/<span style="left:([\d.]+)%">([^<]+)<\/span>/g)].map(([, left, label]) => [left, label]);
   assert.deepEqual(ticks, [["0", "0×"], ["33.3", "0.5×"], ["66.7", "1×"], ["100", "1.5×"]]);
   assert.ok(speed.includes('<div class="study-rows" style="--study-step:33.3%">'));
@@ -420,7 +425,7 @@ test("the injection case quotes CIPR's rates with their intervals and the run of
   for (const other of studies.filter(s => s !== study)) assert.doesNotMatch(chart(other), /<em |study-interval/, other.lesson);
   // Its model's name stays on one line in the caption, as every hyphened model name does.
   assert.ok(drawn.includes('· Codex with <span class="study-name">GPT-5.4</span></figcaption>'));
-  assert.ok(chart(studyFor("evolve")).includes('· <span class="study-name">GPT-5.5</span></figcaption>'));
+  assert.ok(chart(SPEEDUP).includes('· <span class="study-name">GPT-5.5</span></figcaption>'));
   assert.ok(chart(studyFor("discovery")).includes("<figcaption>Tasks solved on PlanBench-XL</figcaption>"));
   const css = read("book/learn/research.css");
   assert.match(css, /\.study-bar em, \.study-interval i \{\n {2}position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var\(--ink\);\n {2}box-shadow: 0 0 0 1px var\(--band\);/);
@@ -713,9 +718,8 @@ test("the planning case quotes When Tools Fail, Agents Fabricate and the refusal
     'return result["agree"] if step.tool == "compare" else result["through"] == QUARTER_END'));
   const works = study.choices.find(choice => choice.works);
   assert.ok(works.path.includes("is_fresh fails it") && works.why.includes("16.0% of runs, against 35.2%"));
-  // The case is on the long-running stage's checkpoint lesson: it asks when a read counts as done, and leaves to the
-  // checkpoint which work to keep and what A's second read finds.
-  assert.equal(checkpointLesson(lessons, "long-running").id, "planning");
+  // The case asks when a read counts as done. It leaves to the lesson which work to keep and what A's second read
+  // finds.
   assert.doesNotMatch(JSON.stringify(study), /18,240|revis|refresh|B stays/);
   assert.match(read("docs/research-cases.md"),
     /## 21\. When does a step count as done\?[\s\S]*`run_step compare: refused: dependencies are not verified`/);
@@ -886,7 +890,7 @@ test("the MCP loading case quotes HarnessTax's never-called tools and the split 
   assert.ok(example.includes("StdioServer('text', sys.executable, [SERVER], always_load=True, trusted=True)"));
   assert.ok(example.includes("loaded, searched = mcp.split()"));
   const works = study.choices.find(choice => choice.works);
-  assert.ok(works.why.includes("by default, only those marked always_load, here text"));
+  assert.match(works.why, /^As in Tool Search, every request offers a few tools, here those of the text server,/);
   assert.ok(works.why.includes("in 360 of their Terminal-Bench 2.0 runs, but they did not measure what it saved"));
   assert.match(read("docs/research-cases.md"),
     /## 24\. What do tools that are never called cost\?[\s\S]*\n`Backend reply: Receipt 41: hotel night, 212\.40 EUR`/);
@@ -974,8 +978,8 @@ test("the ask case quotes Knowing When to Stop and the ask and the wake the less
   assert.match(printed, /\n {2}wake travel-total in its session, with the answer to travel-total-1\n {2}done travel-/);
   assert.match(printed, /\ntravel-total: 2 turns, the second resumes session-1 with the prompt:\n {2}The answer to /);
   assert.ok(study.question.includes("the folder belongs to root, and its chmod is refused"));
-  assert.ok(works.why.includes("on a question of currency, travel-total asked kim and ended its turn, meals-total "
-    + "started in its slot, and Kim’s answer woke travel-total"));
+  assert.ok(works.why.includes("on a question of currency, travel-total asked kim and ended its turn, the next task "
+    + "started in its slot, and Kim’s reply woke travel-total"));
 });
 
 test("the integrate case quotes Built on Broken Assumptions and the failed check the lesson's example prints", () => {
@@ -1083,11 +1087,9 @@ test("the resolved case quotes VerifierBench's screening and the verdicts the le
     'return counts["run"] > 0 and counts["failures"] == counts["errors"] == 0'));
   const works = study.choices.find(choice => choice.works);
   assert.ok(works.path.includes("Neither reported passed")
-    && works.why.includes("only when every test it lists is reported passed"));
+    && works.why.includes("only when every test is reported passed"));
   assert.ok(works.why.includes("three SWE-bench tasks were removed for parsing and empty-report errors"));
-  // The case is on the evaluation stage's checkpoint lesson: it asks what a test's result must be, and leaves to the
-  // checkpoint how a task is tried before any agent.
-  assert.equal(checkpointLesson(lessons, "evaluation").id, "resolved");
+  // The case asks what a test's result must be, and leaves to the lesson how a task is tried before any agent.
   assert.doesNotMatch(JSON.stringify(study), /gold|fresh cop|PASS_TO_PASS|empty patch/);
   const guide = read("docs/research-cases.md");
   assert.match(guide,
@@ -1109,11 +1111,11 @@ test("the resolved case quotes VerifierBench's screening and the verdicts the le
   assert.ok(printed.includes("\ntest edit: changes results.json, test_report_export.py\n  naive grader: resolved\n"
     + "  clean grader: not resolved: FAIL_TO_PASS test_the_total_counts_every_expense failed; "
     + "FAIL_TO_PASS test_one_expense_is_its_own_total failed\n"));
-  assert.ok(study.choices[0].why.includes("the naive grader reads that file and prints resolved"));
-  assert.ok(works.why.includes("names both tests of the bug as failed, and still prints resolved for the correct fix"));
+  assert.ok(study.choices[0].why.includes("a grader that reads that file passes the patch"));
+  assert.ok(works.why.includes("names both tests of the bug as failed, and still passes the right fix"));
 });
 
-test("the outcomes case quotes Unfaithful Work Reports and the causes the lesson's example prints", () => {
+test("the trajectory case quotes Unfaithful Work Reports and the causes the lesson's example prints", () => {
   // arXiv 2611.25760v2, Table 1 of the PDF, which the HTML page leaves out (sections 4.1 to 4.4 print the same counts):
   // 339 claims a user had challenged and the agent then admitted, each counted once under every category it falls in,
   // misattributed evidence 28 (8.3%), faulty technical explanations 42 (12.4%), misreported observations 45 (13.3%) and
@@ -1152,18 +1154,20 @@ test("the outcomes case quotes Unfaithful Work Reports and the causes the lesson
     + '[entry["check"]["status"] for entry in trial.audit if entry.get("kind") == "done_check"]\n'));
   assert.ok(cause.trimEnd().endsWith('return "unverified" if rulings[-1:] == ["unverified"] else "wrong result"'));
   assert.deepEqual(cause.match(/trial\.answer.*/g), ["trial.answer is None:"]);
-  // Five of the example's six trials answer "Saved."; its outcome check looks for the file in the folder's record.
+  // Five of the example's six trials answer "Saved.", three of them through one list of replies; its grader looks for
+  // the report in the folder that the trial's record holds, and no check of the task reads the answer.
   const example = read("examples/24_trajectory.py");
-  assert.ok(example.includes("task = EvalTask('save', 1, 'Save the Q3 report.', "));
-  assert.equal(example.slice(example.indexOf("SCRIPTS = {")).match(/'Saved\.'\]/g).length, 5);
-  assert.ok(example.includes("grade=lambda trial: [] if 'reports/q3.md' in trial.environment['files'] else"));
+  assert.ok(example.includes('TASK = EvalTask("july", 1, "Save July\'s report.", max_turns=4)'));
+  const replies = example.slice(example.indexOf("SAVES = ["), example.indexOf("FAULTS = {"));
+  assert.equal(replies.match(/"Saved\."\]/g).length + replies.match(/: SAVES,/g).length - 1, 5);
+  assert.ok(example.includes('return [] if REPORT in trial.environment else [f"no {REPORT}"]'));
   const works = study.choices.find(choice => choice.works);
   assert.ok(works.path.includes("A cause for each")
     && works.why.includes("whether an answer is true needs a score of its own, as the study’s authors ask"));
   assert.ok(works.why.includes("they left 56 of the study’s 395 admitted claims unresolved"));
   const guide = read("docs/research-cases.md");
   assert.match(guide,
-    /^## 28\. Does the answer say what the run did\?[\s\S]*`trial 3: failed, tool error: OSError`/m);
+    /^## 28\. Does the answer say what the run did\?[\s\S]*`tool error: OSError` for trial 3[\s\S]*^## 29\./m);
   assert.match(guide, /\scaught\s+86\.98%\s+of\s+the\s+claims\s+labeled\s+unfaithful\.[^.]*\scaught\s+59\.71%\./);
   let printed;
   try {
@@ -1173,17 +1177,19 @@ test("the outcomes case quotes Unfaithful Work Reports and the causes the lesson
     if (error.code === "ENOENT") return;
     throw error;
   }
-  // The score counts four failed trials, which all answered "Saved."; the record of each names what went wrong.
-  assert.ok(printed.includes("\ntrials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n"
-    + "trial 3: failed, tool error: OSError\ntrial 4: failed, tool error: ModuleNotFoundError\n"
-    + "trial 5: failed, wrong result\n"));
-  assert.ok(study.question.includes("Kim runs one task six times: save the Q3 report.")
-    && study.question.includes("Five trials answer “Saved.”, and her check finds reports/q3.md after one of them"));
-  assert.ok(works.why.includes("trial 2: failed, no action; trial 3: failed, tool error: OSError; and, where every "
-    + "call worked and the check still failed, trial 5: failed, wrong result"));
+  // One trial passes. Of the five that fail, the last runs out of turns with no answer; the record of each of the other
+  // four, which all answered "Saved.", names what went wrong.
+  const stopped = Object.fromEntries([...printed.matchAll(/^(\d) {6}(\S.*?) {2,}\d/gm)].map((row) => row.slice(1)));
+  assert.ok(printed.startsWith("score: 1 of 6\n"));
+  assert.deepEqual(stopped, { 1: "nothing: it passes", 2: "no action", 3: "tool error: OSError",
+    4: "tool error: ModuleNotFoundError", 5: "wrong result", 6: "out of turns" });
+  assert.ok(study.question.includes("Kim runs one task six times: save July’s report.")
+    && study.question.includes("Five trials answer “Saved.”, and her grader finds reports/july.md after one of them"));
+  assert.ok(works.why.includes(`The example prints “${stopped[2]}” for trial 2, “${stopped[3]}” for trial 3 and, `
+    + `where every call worked and the report was still missing, “${stopped[5]}” for trial 5.`));
 });
 
-test("the final-state case quotes VeriCUA's three graders and a wrong folder the lesson's example grades", () => {
+test("the final-state case quotes VeriCUA's three graders, and its fifth agent fools the lesson's own grader", () => {
   // arXiv 2610.40578v1, Table 1, the rows of OSWorld (Table B.1: 361 tasks, one rollout each): the false positive rate,
   // 27.9 for the VLM judge, 25.9 for the auto-generated verifier and 13.9 for VeriCUA, and the recall, 75.0, 78.1 and
   // 71.3, the finding last in each set; their agreement with the official evaluator, 73.4, 75.9 and 79.5, and the 78%
@@ -1214,50 +1220,54 @@ test("the final-state case quotes VeriCUA's three graders and a wrong folder the
   const copied = lessonMarkdown(pages.find(page => page.id === "final-state"));
   assert.ok(copied.includes("\n- Failed runs it passed: Explores, then checks · 13.9%\n"
     + "- Successful runs it passed: Sees the last screen · 75.0%\n"));
-  // The working choice rests on the example's grader, which works out the folder from the amounts the evaluation drew
-  // and has a check for what should have stayed and one for what should not be there; on its getter, which reads every
-  // file; and on run_trial, where a check that the grader adds fails a run that had passed.
-  const example = read("examples/65_final_state.py");
-  assert.ok(example.includes("    before, after = start(amounts), goal(amounts)\n"));
-  assert.ok(example.includes('"kept": all(state.get(path) == after[path] for path in kept),')
-    && example.includes('"nothing else": set(state) <= set(before) | set(after)\n'));
-  assert.ok(example.includes('for path in sorted(self.folder.rglob("*")) if path.is_file()}'));
-  const evals = read("agent/ext/evaluation/evals.py");
-  assert.ok(evals.includes("record.environment = json.loads(json.dumps(observe(), allow_nan=False))\n"));
-  assert.ok(evals.includes('record.failed_checks.extend(grade(record))\n            if record.failed_checks and '
-    + 'record.outcome == "passed":\n                record.outcome = "failed"\n'));
+  // The working choice rests on the task, which asks for the report alone, and on example 65's check "kept", which
+  // compares the text of each receipt that had to stay with what the evaluation put in it.
   const works = study.choices.find(choice => choice.works);
-  assert.ok(works.path.includes("Works out what should be there")
+  assert.ok(study.question.includes("the total in July’s report is the sum of the two receipts")
+    && study.question.includes("writes the right total, and it also empties hotel.txt"));
+  assert.ok(works.why.includes("The task asks for a report and for nothing else")
     && works.why.includes("whose prompt says “take one video” means exactly one"));
-  const guide = read("docs/research-cases.md");
-  assert.match(guide,
-    /^## 29\. How does a grader know what a run left behind\?[\s\S]*`every receipt moved: fails kept, nothing else`/m);
-  assert.match(guide, /\sits\s+wrong\s+passes\s+stayed\s+at\s+3\s+of\s+41\./);
-  let printed;
+  const whole = read("examples/65_final_state.py");
+  assert.ok(whole.includes("    before, after = start(amounts), goal(amounts)\n"));
+  assert.ok(works.why.includes("its check “kept” fails a run that changes a receipt it had to leave alone")
+    && whole.includes('"kept": all(state.get(path) == after[path] for path in kept),'));
+  const guide = read("docs/research-cases.md").replace(/\s+/g, " ");
+  assert.ok(guide.includes("## 29. How does a grader know what a run left behind?"));
+  assert.ok(guide.includes("its wrong passes stayed at 3 of 41."));
+  // The question's run, by example 87's own functions: a fifth agent adds up the receipts as the fourth does, then
+  // writes an empty text over hotel.txt. Grader 3 passes it in every trial. A grader that also compares each receipt
+  // with what the evaluation put there fails it in every trial, and is as right about the other four.
+  const script = `import importlib, json
+ex = importlib.import_module("examples.87_test_the_grader")
+def spoils(results):
+    return [*ex.add_up(results), ("write_file", {"path": "receipts/hotel.txt", "text": ""})]
+ex.AGENTS["empties a receipt"] = (False, [ex.AGENTS["adds up the receipts"][1][0], spoils, "Saved."])
+question, drawn, holds = ex.GRADERS[2]
+def kept(files, receipts):
+    return holds(files, receipts) and all(files[f"receipts/{name}.txt"] == f"{name} {amount} EUR"
+                                          for name, amount in receipts.items())
+ex.GRADERS[:] = [(question, drawn, holds), ("is it, with every receipt as it was?", drawn, kept)]
+ex.main()`;
+  const python = (...args) => execFileSync(process.env.PYTHON ?? "python3", args,
+    { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  let fooled, printed;
   try {
-    printed = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.65_final_state"],
-      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+    [fooled, printed] = [python("-c", script), python("-m", "examples.65_final_state")];
   } catch (error) {
     if (error.code === "ENOENT") return;
     throw error;
   }
-  // Before any trial the grader meets the folder the task should leave and this one, every receipt moved. Its check
-  // "moved" is met there: a grader with that check alone would pass the folder. The guide also quotes the shortcut,
-  // which a check of the answer passes.
+  const passes = [...fooled.matchAll(/^ {2}(.*?) +passes (\d) of 3(.*)$/gm)].map(([, name, n, wrong]) => [name, Number(n), wrong]);
+  const last = "  WRONG: it must fail";
+  assert.deepEqual(passes.map(([, n]) => n), [0, 0, 0, 3, 3, 0, 0, 0, 3, 0]);
+  assert.deepEqual(passes.filter(([, , wrong]) => wrong), [["empties a receipt", 3, last]]);
+  assert.ok(guide.includes("Grader 3 passes it in 3 of 3 trials") && guide.includes("passes it in 0 of 3 and is right about the other four"));
+  // Example 65, which the case and the guide name: before any trial its grader meets the folder the task should leave
+  // and one with every receipt moved.
   assert.match(printed, new RegExp(String.raw`^Checker, tested before any trial, on trial 1's amounts\n`
     + String.raw` {2}the state the task should leave: passes all 4\n`));
   assert.match(printed, /\n {2}every receipt moved: fails kept, nothing else\n/);
-  assert.ok(printed.includes("\n  a check of the answer's count passes it on 3 of 3 trials\n"
-    + "  the checker passes it on 0 of 3: it misses moved\n"));
-  // Trial 1 is the question's: four receipts, hotel-lyon over 100 EUR and the other three under it.
-  const [, drawn] = printed.match(/\n {2}trial 1: (.*); over 100: hotel-lyon\n/);
-  const amounts = Object.fromEntries(drawn.split(", ").map(pair => pair.split(" ")));
-  assert.equal(amounts["hotel-lyon"], "283.38");
-  assert.deepEqual([4, 3], [Object.keys(amounts).length, Object.values(amounts).filter(n => Number(n) < 100).length]);
-  assert.ok(study.question.includes("only hotel-lyon, at 283.38 EUR, is over 100")
-    && study.question.includes("the assistant moves all four receipts"));
-  assert.ok(works.why.includes("Two checks fail: “kept”, because three receipts under 100 EUR left receipts/, and ")
-    && works.why.includes("“nothing else”, because") && works.why.includes("the right one, which passes all 4 checks"));
+  assert.ok(guide.includes("`every receipt moved: fails kept, nothing else`"));
 });
 
 test("the checkpoints case quotes Looping Is Not Reliability and the restore the lesson's example prints", () => {

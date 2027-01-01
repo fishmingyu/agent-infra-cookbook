@@ -2,7 +2,7 @@ import { approval, call, recorder } from "./film-kit.mjs";
 
 // The player draws the code once, so it is the same under every setting.
 const APPROVALS_CODE = [
-  "def claim(call):          # before guards",
+  "def claim(call):          # before every call",
   '    if decision == "pending": raise Paused',
   '    if decision == "rejected": return Rejected',
   "    attempts += 1",
@@ -12,15 +12,16 @@ const APPROVALS_CODE = [
   'session.resolve(id, approved, actor="kim")',
 ];
 
-// decision: what the reviewer does the next day. "approved" and "rejected" resolve a1; "pending" leaves it open.
+// decision: what Kim does. "approved" and "rejected" resolve a1; "pending" leaves it open.
 function approvalsFilm({ decision = "approved" } = {}) {
   const approvals = [];
   const attempts = [];
-  let worker = "running";
+  let process = "Process A";
+  let state = "running";
   let orders = 0;
   const f = recorder(() => ({
-    value: worker,
-    label: "worker",
+    value: state,
+    label: process,
     detail: `${approvals.length ? approvals.map((s) => `${s.request} ${s.state}`).join(" · ") : "no requests"} · orders ${orders}`,
   }));
   f.bars.approvals = approvals;
@@ -37,61 +38,58 @@ function approvalsFilm({ decision = "approved" } = {}) {
     return segment;
   };
 
-  f.phase("Record the intent", "Both calls are journaled before either runs. claim() counts an attempt before guards and approval see a call.");
-  f.event("you", 'submit("job-41", "Record orders #41 and #99.")', "The input is admitted once under job-41. record_order is marked needs_approval=True.", {
+  f.phase("Save the calls", "Both calls are saved in the run journal before either runs. Then the loop claims the first.");
+  f.event("you", 'submit("job-41", "Record orders #41 and #99.")', "The app marks record_order as a tool that needs approval: needs_approval=True.", {
     seen: true,
   });
-  f.event("model", "tool_calls · record_order ×2 · order-41, order-99", "Two calls in one response. The model proposes them; nothing runs without a decision.");
-  f.event("session", "begin · batch b1 · call_1, call_2", "The assistant message and both calls are stored before either can start.", {
+  f.event("model", "tool_calls · record_order ×2 · order-41, order-99", "Two calls in one reply. Neither runs before Kim has decided on it.");
+  f.event("session", "begin · batch b1 · call_1, call_2", "The reply and both calls are saved before either can start.", {
     tag: "journal",
-    size: "+3 rows",
+    size: "+2 calls",
   });
   let first = claim("call_1");
-  f.event("session", "claim(call_1) · attempts 0 → 1", "The attempt is counted before guards and approval, so a death right here is visible after a restart.", {
+  f.event("session", "claim(call_1) · attempts 0 → 1", "The attempt is saved before anyone is asked, so a crash right here would be seen after a restart.", {
     tag: "journal",
     line: 3,
   });
 
-  f.phase("Pause on disk", "One transaction stores the pending decision and gives the attempt back. The worker can exit: nothing it needs lives in memory.");
-  f.event("loop", "needs_approval → session.approve(call_1)", "The approval callback is the session itself, so the question goes to SQLite instead of a terminal prompt.", {
+  f.phase("The run pauses", "The pending decision is saved and the attempt given back, together. Process A can stop now.");
+  f.event("loop", "needs_approval → session.approve(call_1)", "The app gave the run session.approve to ask with, so the question goes into the run journal.", {
     line: 4,
   });
   const a1 = request("a1", "order-41");
   release(first);
-  f.event("session", "INSERT a1 pending · attempts 1 → 0", "The request and the released attempt commit in one transaction. Waiting spends none of max_attempts=3.", {
+  f.event("session", "INSERT a1 pending · attempts 1 → 0", "Both changes are saved in one transaction. Waiting for Kim costs no attempt.", {
     tag: "journal",
     line: 6,
   });
-  worker = "Paused";
-  f.event("error", 'raise Paused · "…waiting for approval"', "Paused stops the run before the handler. Batch b1 stays unpublished, and call_2 has not been reached.", {
+  state = "Paused";
+  f.event("error", 'raise Paused · "…waiting for approval"', "The run stops before the tool starts, and the app gets Paused in place of an answer.", {
     line: 6,
   });
-  f.event("runtime", "pending_approvals → [a1 · record_order order-41]", "The host shows Kim what can be decided. Only call_1 has a pending decision: the run stopped there.", {
+  f.event("app", "pending_approvals → [a1 · record_order order-41]", "The app finds the waiting call here and shows it to Kim. call_2 has not been reached.", {
     ...approval("waiting"),
-    tag: "host",
     seen: true,
   });
-  worker = "no process";
-  f.event("runtime", "worker process exits", "The process is gone. The pending request is a row in approval.sqlite, not a frame on a stack.", { tag: "worker" });
+  state = "exited";
+  f.event("runtime", "Process A exits", "The process is gone. The question is still in the run journal.", { tag: "process" });
 
-  f.phase(
-    "The next day",
-    "A new process resumes before anyone has decided. It pauses again before charging an attempt, so waiting cannot use up max_attempts.",
-  );
-  worker = "running";
-  f.event("runtime", 'DurableSession("approval.sqlite") · a1 still pending', "Opening reads state and runs nothing. The decision survived the restart, and no attempt was spent.");
+  f.phase("Process B resumes too soon", "Kim has not decided yet. Process B pauses at the same call, asks nobody again and spends no attempt.");
+  process = "Process B";
+  state = "running";
+  f.event("app", 'DurableSession("approval.sqlite") · a1 still pending', "Opening the file runs nothing. The question has outlived Process A.");
   if (decision === "pending") {
-    f.event("you", "resolve(a1, …) · not called yet", "Kim has not answered. Nothing else can resolve a1: it is not an agent tool.", {
+    f.event("you", "resolve(a1, …) · not called yet", "Kim has not answered. Only the app can save a decision: the model has no tool for it.", {
       ...approval("waiting"),
       tag: "review",
       line: 7,
       skipped: true,
     });
   }
-  f.event("loop", "resume · recovery finishes batch b1", "No model request: the stored response is reused, and its first call is claimed again.");
-  f.event("session", 'claim(call_1) · decision "pending"', "claim() finds the open request before it counts an attempt.", { tag: "journal", line: 1 });
-  worker = "Paused";
-  f.event("error", "raise Paused · attempts still 0", "The run stops at the same place and asks nobody again. However many restarts, call_1 has spent no attempt.", {
+  f.event("loop", "resume · recovery finishes batch b1", "No model request: the reply is saved, so the loop claims its first call again.");
+  f.event("session", 'claim(call_1) · decision "pending"', "claim() finds the pending decision before it counts an attempt.", { tag: "journal", line: 1 });
+  state = "Paused";
+  f.event("error", "raise Paused · attempts still 0", "The run pauses at the same place. However many restarts, call_1 has spent no attempt.", {
     seen: true,
     line: 1,
   });
@@ -102,8 +100,8 @@ function approvalsFilm({ decision = "approved" } = {}) {
   a1.state = approved ? "approved" : "rejected";
   a1.label = `a1 · order-41 · ${a1.state} by kim`;
   if (!approved) a1.actor = "error";
-  f.phase("Kim decides", "Only the trusted host resolves a1; the model has no tool for that. The app then resumes the paused run.");
-  f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "A host call, not an agent tool. Kim’s identity is kept, and a conflicting second decision would raise.", {
+  f.phase("Kim decides", "Only the app can save her decision: the model has no tool for it. Then the app resumes the paused run.");
+  f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "The decision is saved beside its call, with Kim’s name. A second, different one would be refused.", {
     ...approval(a1.state),
     tag: "review",
     seen: true,
@@ -111,38 +109,37 @@ function approvalsFilm({ decision = "approved" } = {}) {
   });
 
   f.phase(
-    approved ? "Run the approved call" : "Enforce the rejection",
+    approved ? "Run the approved call" : "The rejected call",
     approved
-      ? "The attempt is charged only now. The stored decision matches batch b1, call_1 and its arguments, so the handler runs once."
-      : "The journal enforces the rejection: call_1 gets Rejected without an attempt, and nothing reaches the backend.",
+      ? "The decision is for this very call, its arguments included. The tool runs, and its attempt is counted only now."
+      : "call_1 gets the result Rejected without an attempt, and nothing reaches the order system.",
   );
-  worker = "running";
-  f.event("loop", "resume · recovery finishes batch b1", "The app resumes the run. No model request: the stored response is reused, and current guards and approval still apply.");
+  state = "running";
+  f.event("loop", "resume · recovery finishes batch b1", "No model request this time either. The run’s own permissions still apply.");
   if (approved) {
     first = claim("call_1");
-    f.event("session", "claim(call_1) · approved · attempts 0 → 1", "The decision is no longer pending, so the attempt is charged now, just before the call is checked.", {
+    f.event("session", "claim(call_1) · approved · attempts 0 → 1", "The decision is no longer pending, so the attempt is counted now.", {
       tag: "journal",
       line: 3,
     });
-    f.event("loop", 'approve(call_1) → decided "approved" → True', "Found by batch b1 and call_1, and the stored call must equal this one. Never matched by tool name.", {
+    f.event("loop", 'approve(call_1) → decided "approved" → True', "The decision is found by the call and its batch, and the saved call must equal this one.", {
       line: 5,
     });
     delete first.pending;
     first.label = "call_1 · ran";
     orders = 1;
-    f.event("tool", 'record_order("order-41") · committed', "The handler runs once, after the decision that names it.", {
+    f.event("tool", 'record_order("order-41") · committed', "The tool runs once, after the decision that names its call.", {
       ...call("record_order"),
-      tag: "backend",
       line: 5,
       size: "+1 order",
     });
-    f.event("session", 'record(call_1, {"recorded": true})', "The result is saved before call_2 starts, so a later resume reuses it instead of running it again.", {
+    f.event("session", 'record(call_1, {"recorded": true})', "The result is saved before call_2 starts, so a later resume uses it again.", {
       tag: "journal",
     });
   } else {
-    f.event("session", 'claim(call_1) · decision "rejected"', "claim() reads the decision before it charges an attempt.", { tag: "journal", line: 2 });
-    f.event("error", 'Rejected · "the recorded approval was rejected"', "Recorded as call_1’s result. The handler never runs, whatever an approver would say now.", { line: 2 });
-    f.event("tool", 'record_order("order-41") · never runs', "No attempt, no effect. The rejection lives in the journal, not in the worker.", {
+    f.event("session", 'claim(call_1) · decision "rejected"', "claim() reads the decision before it counts an attempt.", { tag: "journal", line: 2 });
+    f.event("error", 'Rejected · "the recorded approval was rejected"', "Saved as call_1’s result, which the model reads.", { line: 2 });
+    f.event("tool", 'record_order("order-41") · never runs', "No attempt, so no order.", {
       ...call("record_order", { skipped: true }),
       line: 2,
     });
@@ -156,9 +153,9 @@ function approvalsFilm({ decision = "approved" } = {}) {
   });
   request("a2", "order-99");
   release(second);
-  f.event("session", "INSERT a2 pending · attempts 1 → 0", "A second pending decision, in its own row, and the attempt is given back again.", { tag: "journal", line: 6 });
-  worker = "Paused";
-  f.event("error", "raise Paused · pending_approvals → [a2]", approved ? "The run pauses again. order-41 ran once; order-99 waits for Kim." : "The run pauses again. Nothing was recorded; order-99 waits for Kim.", {
+  f.event("session", "INSERT a2 pending · attempts 1 → 0", "A second pending decision, beside its own call, and the attempt is given back again.", { tag: "journal", line: 6 });
+  state = "Paused";
+  f.event("error", "raise Paused · pending_approvals → [a2]", approved ? "The run pauses again. Order 41 is recorded, and order 99 waits for Kim." : "The run pauses again. Nothing is recorded, and order 99 waits for Kim.", {
     seen: true,
     line: 6,
   });
@@ -169,13 +166,13 @@ export const film = {
   title: "An Order Awaiting Review",
   source: "agent/ext/long_running/durable.py",
   bars: [
-    { key: "approvals", label: "durable_approvals · in approval.sqlite", capacity: 2, unit: "request" },
-    { key: "attempts", label: "Attempts charged · durable_calls", capacity: 2, unit: "attempt" },
+    { key: "approvals", label: "run journal · decisions", capacity: 2, unit: "request" },
+    { key: "attempts", label: "run journal · attempts", capacity: 2, unit: "attempt" },
   ],
   controls: [
     {
       key: "decision",
-      label: "resolve(a1)",
+      label: "Kim’s decision",
       options: [
         { value: "approved", label: "approve" },
         { value: "rejected", label: "reject" },

@@ -6,7 +6,7 @@ import { call, recorder } from "./film-kit.mjs";
 const CODE = [
   "tools = file_tools(workspace, layer=overlay)",
   "source = overlay.source(file)  # copy, or the file",
-  "overlay.write(file, data)  # into the upper layer",
+  "overlay.write(file, data)  # into the layer",
   "overlay.diff()  # what the layer changes",
   "overlay.discard()  # the workspace is untouched",
   "overlay.commit()  # each copy written down",
@@ -84,7 +84,8 @@ function layersFilm({ writer = "edit_file" } = {}) {
       const copy = REPORT.replace(run.edit.old_text, run.edit.new_text);
       draw(upper, copy, second ? ["total,,1005"] : []);
       changes = ["july_report.csv"];
-      f.event("tool", `→ ${run.result.replace("Edited july_report.csv: ", "")}`, "write() puts the report’s copy in the upper layer, not in the workspace.", {
+      f.event("tool", `→ ${run.result.replace("Edited july_report.csv: ", "")}`,
+        "write() puts the report’s copy in the layer. The workspace’s file stays as it was.", {
         ...call("edit_file"),
         line: 2,
       });
@@ -131,7 +132,7 @@ export const film = {
   source: "examples/59_workspace_layers.py",
   bars: [
     { key: "workspace", label: "july_report.csv in the workspace", capacity: 5, unit: "line" },
-    { key: "upper", label: "its copy in the upper layer", capacity: 5, unit: "line" },
+    { key: "upper", label: "its copy in the layer", capacity: 5, unit: "line" },
   ],
   controls: [
     {

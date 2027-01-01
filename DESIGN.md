@@ -170,7 +170,7 @@ lighter in dark. The word so keeps 4.5:1 on every row a chip stands on, in both 
 
 On a phone the code card's code wraps, as a film's does, and never scrolls sideways: a line breaks first between names, hangs two places in from its own start, and its indent is half as wide, the snippet's own indent left out. The page sets `text-size-adjust: 100%`, so a phone's browser never enlarges code it finds wide.
 
-Code is colored by one rule wherever the book shows it: a film's code panel, a request or response body, and a Python file or diff in a flow figure's panel (the coding figures' report_export.py, Plan mode's module, Resolved's and Self-edit's patches). `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colors once. A file that is not Python, such as plan.md or results.json, stays plain. A lit mark over code, and a dropped file's faint lines, color their tokens as they color the rest of their words.
+Code is colored by one rule wherever the book shows it: a film's code panel, a request or response body, and a Python file or diff in a flow figure's panel (the coding figures' report_export.py, Plan mode's module, Grade a Code Fix's and Self-edit's patches). `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colors once. A file that is not Python, such as plan.md or results.json, stays plain. A lit mark over code, and a dropped file's faint lines, color their tokens as they color the rest of their words.
 
 ## Typography
 
@@ -591,12 +591,14 @@ in the configuration column. Status uses text as well as semantic color.
   stays, as in Tool search. A figure of places has no box around a place: a row or a column holds
   its content on the figure's ground, a hairline parts it from the next, and a row that is a part of the runtime
   keeps its class's fill. A flow figure names parts and shows payloads, with no code and no sentences in it,
-  except where the payload is code: Evolve a Program's detail panel shows the candidate's evolve block as the
-  example's code has it, in the code colors, the part its diff wrote on `ok-pale` and a refused candidate's on
-  `danger-pale`, and under it the grader's count, while its Archive panel lists the candidates kept, each score in
-  a box beside its id that says `best`, outlined in `ok`, on the best so far. Async Tools' Context panel lists the
-  example's messages in their roles, the task id a call's receipt returns marked again in the notice that carries its
-  report, and MCP Loading's Tools panel the definitions a request offers, the tokens they take a readout under them.
+  except where the payload is code. Evolve a Program's payload is a way across an office, so its panel is the floor
+  plan itself, as large as the stage allows: hairlines round the squares, the wall one block in `line-strong`, and the
+  two places the way runs between on `fig-outside-fill`, each with an icon in the corner a path leaves free and its
+  name just outside. One path is drawn at a time, a line for each move that comes to the middle of the square where it
+  ends: 5px with a head while it draws, 4px in `accent` at 60% once it stands. Its score is a pill where it ends, off
+  the path, and a part of the floor that keeps a candidate is tinted with `ok` at 12% inside a 2px `ok` outline. The
+  lesson shows the same plan still, before the figure plays on it. Background Tools' Context panel lists the
+  example's messages in their roles, the task id a call returns marked again in the notice that carries its result.
   Retrieval's Knowledge panel lists the handbook's passages, each by its file and lines, the question's words marked
   in them while the search reads them and each score beside its passage, and its Context panel the tool message
   trimmed to each passage's key, text and score, "…" for the fields later lessons read; Context Compaction's and
@@ -622,23 +624,24 @@ in the configuration column. Status uses text as well as semantic color.
   out is a line with its word on it, "no", and "yes" goes on down. Each step lights as the part takes it, and what it
   makes is a row of the panel beside it. A step another part does carries that part's class fill.
   A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
-  in the corner, the name of what it is ("Worker A", "App") and never the word process, which the book does not
-  teach; what runs in it stands inside it; a store and a system outside the
-  runtime stand outside it. A process that exits turns its outline and name `danger` on `danger-pale` while what
-  ran in it fades, and the process that replaces it takes the same outline under its own name, so nothing moves.
-  A panel that magnifies a table, as Durable execution's run journal and order system, Steering's input journal and
-  Tracing's record of the child's input and its trace journal, sets the names of its columns over its rows in
+  in the corner, the name of what it is ("App", "Process A"); what runs in it stands inside it; a store and a
+  system outside the runtime stand outside it. A process that exits turns its outline and name `danger` on
+  `danger-pale` while what ran in it fades, and the process that replaces it takes the same outline under its
+  own name, so nothing moves.
+  A panel that magnifies a table, as Durable execution's run journal and order system and
+  Tracing's trace file, sets the names of its columns over its rows in
   `muted` Lab Mono at `text-xs`, a row for each record, as a span; a cell a step changes is laid over its row in its
   column, alone in `ok-pale` while new, its words in `ok` or `warn` when they are a result or a decision, and a
   result never saved is an empty cell with a dashed `warn` outline on `warn-pale`. A cell a step reads without
-  changing it, as the replay_safe the host reads before it queues an input again, is outlined in `accent` on
+  changing it, as the process id Harness as a Worker names, is outlined in `accent` on
   `accent-pale`. On a phone such a panel stands under the overview, as wide as the view, and each row is a card: the
   call on a line of its own, and under it a line for each other column, its name set as the table's names are and
   its cell beside it, so a step's row shows whole, its call and the name of the cell it changes with it; a span's
-  card holds its state beside its name. Cross-Harness Conversation's record holds a turn's carried, cut and sent on
-  one line under its number and harness, each beside its name, so its six cards stand in a phone's screen with the
-  cursors over them. Tracing's record of the input is a card on a phone too, the input's words on
-  their line and its three cells under them, so the input the host checks stands in view with them.
+  card holds its state beside its name, and who started it under it. Cross-Harness Conversation's record has four
+  short columns, so on a phone it stays a table, its cells 4 in from their edges, and its six turns stand in a
+  phone's screen with the cursors over them. Rows that become a tree, as Tracing's spans do when Kim reads the
+  trace, stay where they are: each name moves in 24px a level, 16 on a phone, under the one that started it, and a
+  hairline in `line-strong` goes down from that one and across to it, as in a tree of folders.
   Subagents and Agent Swarm draw Skills' overview with Subagents under the parent's parts: a dashed slot for each
   child `max_running` lets run, where a pill in `accent` names the child that runs, in `ok` once it has answered and
   its report waits, in `danger` once it has failed. Their panels hold messages, as Context does, a row's role in its
@@ -675,20 +678,22 @@ in the configuration column. Status uses text as well as semantic color.
   A panel that magnifies what crosses a wire, as Retries' and Remote agents' do, gives each message a row: who sent
   it in `muted` at its left, then its lines as they arrived in Lab Mono, spaces kept, a status in `ok`, `warn` or
   `danger` by what it means; a line too long for its row goes on under its start, indented two characters, never
-  shrunk. A patch, as Resolved's, is its diff: each file's name on a `sunken` line with its change at the end, its
-  lines under it with their sign where a line number would stand, what it adds in `ok-pale` while new, the line an
-  audit reads on `danger-pale` with a `danger` rule at its left, and the lines of a file the grader drops in `faint`.
-  Evaluation, Outcomes, Shared Budget, Skills from Experience and Workspace Layers magnify what their examples keep
-  in the same rows. A trial's Session and a trial's record are messages in their roles, a field of the record named in
-  `muted` at its left; a table, as Evaluation's trials and Shared Budget's ledger, sets its names over its rows as a
-  journal does, a failed cell's words in `danger`, on `danger-pale` while marked, and on a phone each row is a card. A
-  file, as a drafted SKILL.md or july_report.csv, is its lines in Lab Mono with their numbers under its path on a
-  `sunken` line, what became of it at the line's end (on a phone under the path); a line a step adds, or that a check
-  turns on, is on `ok-pale` while new, and a line that makes a draft fail on `danger-pale` in `danger`. Where the
+  shrunk. A patch, as Grade a Code Fix's, is its diff: each file's name on a `sunken` line with its change at the end,
+  its lines under it with their sign where a line number would stand, what it adds in `ok-pale` while new, the line that
+  ends a test run on `danger-pale` with a `danger` rule at its left, and the lines of a file the grader leaves out in
+  `faint`.
+  Repeated Trials, Why a Trial Failed, Shared Budget, Skills from Experience and Workspace Layers magnify what their examples
+  keep in the same rows. A trial's Session and a trial's record are messages in their roles, a field of it named in
+  `muted` at its left; a table, as the trials and Shared Budget's ledger, sets its names over its rows as a
+  journal does, a failed cell's words in `danger`, on `danger-pale` while marked, and on a phone a row of the ledger is
+  a card. A
+  file, as a skill's SKILL.md or july_report.csv, is its lines in Lab Mono with their numbers under its path on a
+  `sunken` line, what became of it at the line's end; a line a step adds, or that a check turns on, is on `ok-pale`
+  while new, and a line that makes a skill fail on `danger-pale` in `danger`. Where the
   subject is how much of one allowance is used, it is one bar drawn to scale, outlined in `line-strong`: what is spent
   in `series-1`, what is reserved hatched in `series-2`, hatched in `warn` while its cost is unknown, and what is
   available its empty ground; under it the three amounts, each beside a swatch of its own, side by side, or one under
-  another on a phone. A figure's scores stand under its overview, each a row with its value and what it says.
+  another on a phone. The pass rate is a row under the trials it counts, its value large, with what it counts beside it.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
   numbers a reader compares from step to step, each a `chip` box of one width with a `muted` label and a
   semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing. On a phone a
@@ -782,14 +787,14 @@ in the configuration column. Status uses text as well as semantic color.
   panel over the overview there, so the call and the result the Loop adds to it fit the room with the Loop; the
   result keeps its mark in the journal until the journal next changes, as Subagents' rows do. Done Check does too, with
   the workspace's panel and the check's under the overview. Steering and
-  Always-on Agents do the same, each message broken at its spaces onto lines as wide as the panel, never shrunk, and Steering stands its input
-  journal over Context there, so an input's state and the message it adds fit the room together. Subagents and Agent
+  Always-on Agents do the same, each message broken at its spaces onto lines as wide as the panel, never shrunk, and Steering stands the App's
+  inputs over Context there, so an input and the message it becomes fit the room together. Subagents and Agent
   Swarm stand the panels that magnify Subagents under the overview, so a child's pill and its rows fit the room
   together, and Context under them, each row's role over its lines; there a row's new mark clears once its own panel
   next changes, since a mark cleared in a panel out of view would take the view away from the rows the frame adds.
-  Async Tools and MCP Loading stand their panels under the overview too, a message's role or a definition's name over
+  Background Tools and MCP Loading stand their panels under the overview too, a message's role over
   its lines, which wrap at 34 characters, each line after the first indented, and never shrink, and so do Retries,
-  Remote agents and Resolved, their long lines wrapped, and Plans & Verification's two flows, the calls over the
+  Remote agents and Grade a Code Fix, their long lines wrapped, and Plans & Verification's two flows, the calls over the
   steps, the rule over the files, a call, a step or a rule a card. Shared State has no overview: its report stands
   between its two clerks. Agent Teams stands its shared list first, a card for each task, then its three members in
   a row, then their Sessions. The two teammates' Sessions share one place, as tall as the taller, and the one whose
@@ -798,12 +803,12 @@ in the configuration column. Status uses text as well as semantic color.
   Program, Skills, Saved facts, Tool search, Hooks and Model Context Protocol stand their panels
   so too, one under another as wide as the view, Tool search's three lists with no overview: a message's role,
   a fact's id or a tool's name stands over its lines, which fold at a sentence's comma or between words to the row's
-  width at the same size, the continuation two places in; a program's line folds before its condition or its
-  penalty; the count's numbers stand over its score, and an Archive row's rule under its id. Each orders its panels by
-  what its steps change together, the Sandbox's pills, the count and the row the Archive keeps, or Memory over the
-  conversation the fact reaches. MCP Loading stands its definitions over its overview and Context right under it,
-  each server's status in its box there and the request's number in Context, since its first stage reads the
-  definitions as it leaves the overview and its search and first call turn from the overview to Context and back.
+  width at the same size, the continuation two places in. Each orders its panels by
+  what its steps change together, as Evolve's floor over the list its candidate's score goes to, or Memory over the
+  conversation the fact reaches. Evolve's floor keeps its six squares by four there, 52px each, its path 3px and its
+  rows 28 high, so the ring, the floor and the list stand in one screen. MCP Loading stands its servers' lines over its
+  overview and Context right under it,
+  each server's status in its box there, since its search and first call turn from the overview to Context and back.
   Permissions and Sandbox stand the rule's table right under Tools' gate, the rule its first row, so the gate, the
   rule and each call checked against it fit the room together; they and Approval stand setup.sh's lines over Context.
   Tool search's rows stand their name or role right over their lines, so the page goes from the search to Tools'
@@ -876,10 +881,10 @@ in the configuration column. Status uses text as well as semantic color.
   something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
   arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
   figure leaves out, with or without a figure. No section narrates the animation.
-- **Sketches:** three sections of the Orchestration lessons keep a still picture beside their flow figures: a
+- **Sketches:** two sections of the Orchestration lessons keep a still picture beside their flow figures: a
   heading, the line beside it, a sentence or two and a picture drawn on the page with no frame (`sketches.css`). A
-  thing is a box filled in the color of its kind, with a hairline of that color: the orchestrator, the agent this
-  chapter builds, takes your code's green under a robot's head, a harness it drives the model's blue under its maker's
+  thing is a box filled in the color of its kind, with a hairline of that color: your program takes your code's green
+  under the sign the app has in a flow figure, a harness it drives the model's blue under its maker's
   mark, a file or a git branch the session's purple, a way out of the harness (an MCP server, a shell) the tool's
   orange, and a terminal the outside's gray. Names in a thing are `sm` at 600; the words under a name, a line's name
   and a key are `xs` in `muted`; commands, paths and ids are `mono` at `xs`. A line is `wire` with an open arrowhead
@@ -1170,18 +1175,20 @@ per activation, over `travel` and with whatever travels the lane, and holds at i
 the viewport or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
 arrow at its end.
 
-The Coding Agents figures, Workspace Tools, Edit, Test, Fix, Commands & Tests and Checkpoints, draw one overview, as
+The Coding Agents figures, Workspace Tools, Edit, Test, Fix, Command Limits and Checkpoints, draw one overview, as
 Skills draws its own: the Model Client, Loop and Tools in a column, and Context, Checkpoints, the Workspace and the
 Sandbox beside them, in the same places in all four, so a reader moving through the group sees the same parts each
-time; a part a lesson never uses stands faded with its lines, and a phone leaves it out, so the panel the first frame
-names stands in the screen the figure opens on. Only the two panels at the right change from lesson to
+time. A part joins them in the first lesson that uses it, so no figure names one its reader has not met: the Sandbox
+in Edit, Test, Fix, the checkpoints in their own lesson. A part a later lesson does without stands faded with its
+lines, and a phone leaves it out, so the panel the first frame names stands in the screen the figure opens on. Only
+the two panels at the right change from lesson to
 lesson: Context's newest messages, or the checkpoint's label and copy, over the Workspace's report_export.py, line by
 line with its numbers, or over its list of files. A call reads as the model sends it, its tool and its arguments, and
 a result as the run returns it. Their rows are `--text-xs` in `mono`, the panels as wide as the file's longest line,
 so no line is cut on a desktop. On a phone the figure draws the same frames on a stage a 360px screen shows whole,
 as Durable execution does, so nothing scrolls sideways: the panels stand under the overview, the one the first frame
 names first, and the figure first comes into view on what it names: the Workspace's file in Workspace tools, the
-task in Edit, test, fix, the call in Commands and tests, the checkpoint in Checkpoints. Context's rows stand from
+task in Edit, test, fix, the call in Command limits, the checkpoint in Checkpoints. Context's rows stand from
 its top, the newest last, as every panel's do; where a frame would name a file's lines and a message too far apart
 for one screen, as the lines a refused edit names and its refusal, it is two frames. Their lines fold to the
 panel's width at the same size. A message's role or a field's name stands over its lines; a call breaks between its fields, a line of
@@ -1189,7 +1196,7 @@ the file under its own start, two places in and never inside a name, its number 
 every 2 characters. A row arrives on `ok-pale`, a failure or a refusal on `danger-pale`. The lines a tool reads stand
 on the code card's `accent-pale` band with its 2px `accent` edge, text an edit names that occurs twice on
 `danger-pale` with a `danger` outline, the longer text that occurs once on `accent-pale` with an `accent` outline,
-and the line an edit writes on `ok-pale`; of a cut output only the marker Tools left takes the new fill.
+and the line an edit writes on `ok-pale`; of a cut output only the line Tools left in it takes the new fill.
 
 The first stage's figures, Message History, System Prompt, Tools & Execution, The Agent Loop and Streaming, are where a
 reader meets the book, so each is short, 8 to 14 frames, and they draw one overview, Skills' own: the Model Client
@@ -1426,7 +1433,7 @@ sends sets off a `fade` later; a part changes as what travels lands in it, as a 
 it; a thing sets off with the line it rides as that line starts to draw, as Sessions' add(5, 3) comes back along
 the reply once the request has reached Model Client, and one that rides none once what lands in the part it leaves,
 or in the part its panel magnifies, has landed there, as Capabilities' two writes leave the process once the script
-has reached it and Final State's receipts move once the line into July has, so a pill never runs ahead of its line;
+has reached it, so a pill never runs ahead of its line;
 a thing that travels takes its new look as it lands; a thing where something lands appears, changes or gives way
 as it arrives, in a lesson diagram once the pill has faded; a thing on a line a step starts to use appears as the line's tip reaches it; a row in a detail panel
 appears as the line into the part the panel magnifies lands there, a line that turns a corner drawing as a straight

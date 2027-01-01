@@ -1,13 +1,14 @@
-// The flow figures of Evaluation, Outcomes, Shared budget, Skills from experience and Workspace layers draw what
-// their examples run and keep: each test runs the example offline and compares the figure's rows, lines and numbers
-// with what it prints, and the phone layouts keep the wide frames, each step's rows in the room a phone leaves.
-// Optimize the Prompt's figure is drawn the same way; tests/book_optimize.test.mjs compares its rows.
+// The flow figures of Repeated Trials, Why a Trial Failed, Shared budget, Skills From Experience and Workspace layers
+// draw what their examples run and keep: each test runs the example offline and compares the figure's rows, lines and
+// numbers with what it prints, and the phone layouts keep the wide frames, each step's rows in the room a phone leaves.
+// The figures of The Improvement Loop and Held-Out Tasks are drawn the same way; tests/book_improve.test.mjs and
+// tests/book_optimize.test.mjs compare their rows.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { BUDGET_RUN, DRAFT_PRINTS, DRAFTS, EVAL_RUN, LAYERS_RUN, OUTCOME_RECORD, flowMarkup, flowStages, flowState,
+import { BUDGET_RUN, EVAL_RUN, EXPERIENCE_RUN, LAYERS_RUN, RECORD_RUN, flowMarkup, flowStages, flowState,
   flowTimeline } from "../book/learn/flow.mjs";
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn } from "../book/learn/lead-ins.mjs";
@@ -19,7 +20,8 @@ const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = (id) => course.lessons.find((item) => item.id === id);
-const FIGURES = ["eval", "trajectory", "budget", "done-check", "experience", "layers", "optimize"];
+const FIGURES = ["eval", "trajectory", "budget", "done-check", "experience", "layers", "improve", "optimize",
+  "recursive"];
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
 function python(args) {
@@ -54,134 +56,154 @@ test("every figure plays its stages in about 10 to 18 frames, each said in one s
   }
 });
 
-test("Evaluation's figure steps the example's three trials of add-nested, then scores them", (t) => {
-  // The trials' messages, as run_eval keeps them, and the report the example prints.
-  const script = `import json
-from pathlib import Path
-from agent import Agent
-from agent.ext.evaluation.evals import load_tasks, run_eval
-from examples._offline import eval_fixture
-report = run_eval(Agent.from_files(compact_at=None), load_tasks(Path("evals/arithmetic.json"))[:1], trials=3,
-                  fixture=eval_fixture)
-print(json.dumps([{"answer": t.answer, "failed": t.failed_checks, "outcome": t.outcome, "requests": len(t.usage),
-                   "messages": [m for m in t.messages if m["role"] != "system"]} for t in report.tasks[0].trials]))`;
+test("Repeated Trials' figure plays the example's three trials, then counts the ones that passed", (t) => {
+  // What the example prints, then each trial as run_eval returned it to the example.
+  const script = `import json, runpy
+ns = runpy.run_module("examples.86_repeated_trials")
+run, reports = ns["run_eval"], []
+ns["run_eval"] = lambda *args, **options: reports.append(run(*args, **options)) or reports[-1]
+ns["main"]()
+print(json.dumps([{"messages": trial.messages, "answer": trial.answer, "folder": trial.environment,
+                   "missing": trial.failed_checks, "result": trial.outcome} for trial in reports[0].tasks[0].trials]))`;
   const out = python(["-c", script]);
   if (out === null) return t.skip("python3 is not installed");
-  const trials = JSON.parse(out);
-  assert.deepEqual(trials.map((trial) => [trial.answer, trial.failed, trial.outcome]), EVAL_RUN.trials);
-  assert.deepEqual(trials.map((trial) => trial.requests).map((n, i, all) => all.slice(0, i + 1).reduce((a, b) => a + b)),
-    EVAL_RUN.requests);
-  const [first] = trials;
-  assert.equal(first.messages[0].content, EVAL_RUN.prompt);
-  const calls = first.messages.filter((message) => message.tool_calls).map((message) => message.tool_calls
-    .map(({ function: call }) => `${call.name} ${call.arguments}`));
-  assert.deepEqual(calls, EVAL_RUN.calls);
-  assert.deepEqual(first.messages.filter((message) => message.role === "tool").map((message) => message.content),
-    EVAL_RUN.results);
-  // Each trial's messages but its answer are the first's: the figure plays the same calls three times.
-  for (const trial of trials) assert.deepEqual(trial.messages.slice(0, -1), first.messages.slice(0, -1));
-  // The scores are the report's line.
-  const report = python(["-m", "examples.09_eval", "--offline"]);
-  const scores = EVAL_RUN.scores.map(([name, value]) => `${name} ${value}`).join("  ");
-  assert.ok(report.includes(`add-nested v1  max_turns 5\n  passed 2  failed 1  budget_exceeded 0  error 0\n  ${scores}\n  requests 9`));
-  assert.match(report, /trial 2: failed: equals '14'/);
-  // The figure's rows are those: the Session's, the trials' cells and the scores.
+  const trials = JSON.parse(out.trim().split("\n").at(-1));
+  const path = `reports/${EVAL_RUN.file}`, left = (folder) => path in folder ? EVAL_RUN.file : "empty";
+  assert.deepEqual(trials.map(({ answer, folder, result }) => [answer, left(folder), result]), EVAL_RUN.trials);
+  assert.deepEqual(trials.map(({ missing }) => missing), [[], [`no ${path}`], []]);
+  const [share, counted] = EVAL_RUN.rate;
+  assert.ok(out.includes(`\npass rate: ${counted.replace(" trials passed", "")}, ${share}\n`), counted);
+  // Trials 1 and 3 save the report, the same one; trial 2 answers at once.
+  const [first, second, third] = trials.map(({ messages }) => messages);
+  const [user, call, result, answer] = first;
+  assert.deepEqual([user.role, user.content, answer.role], ["user", EVAL_RUN.prompt, "assistant"]);
+  const { name, arguments: args } = call.tool_calls[0].function;
+  const written = JSON.parse(args);
+  assert.equal(`${name} {"path": "${written.path}", …}`, EVAL_RUN.call);
+  assert.equal(written.text, EVAL_RUN.report.join("\n"));
+  assert.equal(result.content, EVAL_RUN.written);
+  const said = (messages) => messages.map(({ role, content, tool_calls: made }) => [role, content, made?.[0].function]);
+  assert.deepEqual(said(third), said(first));
+  assert.deepEqual(said(second), [said(first)[0], said(first)[3]]);
+  // The figure's rows are those: the Session's messages, the file, the trials' cells and the pass rate.
   const row = rows("eval");
-  assert.equal(words(row.u), `user ${EVAL_RUN.prompt}`);
-  assert.equal(words(row.c1), `assistant ${EVAL_RUN.calls[0].join(" ")}`);
-  assert.deepEqual(["r5", "r9", "r14"].map((key) => words(row[key])), EVAL_RUN.results.map((text) => `tool ${text}`));
-  assert.deepEqual(["a14", "a15"].map((key) => words(row[key])), ["assistant 14", "assistant 15"]);
-  assert.deepEqual(["f1", "f2", "o2"].map((key) => words(row[key])), ["[]", "equals '14'", "failed"]);
-  assert.deepEqual(["s1", "s2", "s3"].map((key) => words(row[key]).split(" ").slice(0, 2).join(" ")),
-    EVAL_RUN.scores.map(([name, value]) => `${name} ${value}`));
-  // Each trial starts on an empty Session: the prompt alone, then the calls, and only the trial's own answer. Trial 3
-  // runs as trial 1 did, so its first step lands the prompt and the calls with their results, no answer yet, and its
-  // second the answer and its verdict.
-  const run = frames("eval");
-  const session = (state) => Object.entries(state.things)
-    .filter(([key, thing]) => thing.show && row[key].includes("player-chip")).map(([key]) => key);
-  assert.deepEqual(session(run.find((state) => state.stage === "Trial 2")), ["u"]);
-  const third = run.filter((state) => state.stage === "Trial 3");
-  assert.equal(third.length, 2);
-  assert.deepEqual(session(third[0]), ["u", "c1", "r5", "r9", "c2", "r14"]);
-  assert.ok(third[1].things.a14.show && third[1].things.o3.show && plain(third[1].caption).endsWith("trial 3 passed."));
-  // Once scored, the scores stand in the Session's place, as tall, each value large, over the outcomes they count.
-  const end = run.at(-1);
-  assert.ok(!end.things.a15.show && end.things.s3.show && end.hide.includes("sessionPanel"));
-  assert.ok(run.filter((state) => state.stage !== "Score").every((state) => state.hide.includes("scoresPanel")));
-  const box = (part) => flowMarkup("eval").match(new RegExp(`data-part="${part}"[^>]*?style="([^"]+)"`))[1];
-  assert.equal(box("scoresPanel"), box("sessionPanel"));
-  assert.match(row.s1, /class="flow-line is-score"[^>]*>[\s\S]*<b>0\.67<\/b>/);
-  assert.deepEqual(["trial", "requests", "passed", "failed"].map((key) => end.metrics[key][0]), ["3 of 3", "9", "2", "1"]);
-  // The scores are pass_at_k and pass_hat_k over the three trials.
-  const source = read("agent/ext/evaluation/evals.py");
-  assert.match(source, /def pass_at_k\(n: int, c: int, k: int\)/);
-  assert.match(source, /def pass_hat_k\(n: int, c: int, k: int\)/);
-  // The page keeps no table of what the figure shows; the standard error stands in the notes.
-  assert.ok(!lesson("eval").resources.some((block) => block.kind === "pair"));
-  assert.match(lesson("eval").concepts.find((item) => item.title === "The mean across tasks").text, /standard error/);
-  assert.ok(!leadIn("eval", "before").includes("Fresh Session"));
+  assert.deepEqual(["u", "c", "r", "a", "s"].map((key) => words(row[key])), [`user ${EVAL_RUN.prompt}`,
+    `assistant ${EVAL_RUN.call}`, `tool ${EVAL_RUN.written}`, "assistant Saved.", "assistant Saved."]);
+  assert.equal(words(row.file), `${EVAL_RUN.file} ${EVAL_RUN.report.map((line, n) => `${n + 1} ${line}`).join(" ")}`);
+  EVAL_RUN.trials.forEach((cells, n) =>
+    assert.deepEqual(["t", "a", "f", "o"].map((key) => words(row[key + (n + 1)])), [String(n + 1), ...cells]));
+  assert.match(row.rate, /class="flow-line is-score"[^>]*>[\s\S]*<b>67%<\/b>/);
+  assert.equal(words(row.rate), `pass rate ${EVAL_RUN.rate.join(" ")}`);
+  // Every trial starts clean: an empty folder, and a Session with the task alone. Trial 3 goes as trial 1 did, so its
+  // first step holds the whole run but the answer, and its second the answer and the verdict.
+  const run = frames("eval"), of = (stage) => run.filter((state) => state.stage === stage);
+  const held = (state) => ["u", "c", "r", "a", "s", "none", "file"].filter((key) => state.things[key].show);
+  for (const stage of ["Trial 1", "Trial 2"]) assert.deepEqual(held(of(stage)[0]), ["u", "none"], stage);
+  assert.deepEqual(held(of("Trial 1").at(-1)), ["u", "c", "r", "a", "file"]);
+  assert.ok(of("Trial 2").slice(1).every((state) => held(state).join() === "u,s,none"));
+  assert.deepEqual(of("Trial 3").map(held), [["u", "c", "r", "file"], ["u", "c", "r", "a", "file"]]);
+  // The grader looks once the run is over, and only then does the trial's row get a result.
+  for (const state of run.filter(({ active }) => active.includes("grader"))) {
+    assert.ok(state.things.a.show || state.things.s.show, state.caption);
+    assert.match(plain(state.caption), /^The grader finds .*, so trial \d (?:passes|fails)\.$/);
+  }
+  // One trial alone would mislead either way: the step that says so marks both results, before trial 3 begins. Then
+  // the pass rate is counted from the trials that passed, in two steps, the share under the rows it counts.
+  const alone = of("Trial 2").at(-1);
+  assert.equal(plain(alone.caption), "Seen alone, trial 1 says the agent works and trial 2 says it does not.");
+  assert.deepEqual([alone.things.o1.is, alone.things.o2.is, alone.tag], ["is-new", "is-stopped", "problem"]);
+  const [counts, rate] = of("Pass rate");
+  const marked = (state) => Object.keys(state.things).filter((key) => state.things[key].show && state.things[key].is);
+  assert.deepEqual([marked(counts), counts.things.rate.show, counts.tag], [["o1", "o3"], false, "fix"]);
+  assert.ok(rate.things.rate.show && rate.things.rate.at[1] > rate.things.t3.at[1]);
+  assert.deepEqual(["trial", "passed", "failed"].map((key) => rate.metrics[key][0]), ["3 of 3", "2", "1"]);
+  // The page opens on trials 1 and 2, as two runs of one request, and says trial and grader before the figure does.
+  const before = leadIn("eval", "before"), sent = `user ${EVAL_RUN.prompt}`;
+  assert.ok(words(before).includes(`Run 1 ${sent} assistant ${EVAL_RUN.call} assistant Saved. `
+    + `reports/ ${EVAL_RUN.file} Run 2 ${sent} assistant Saved. reports/ empty`), words(before));
+  for (const word of ["trial", "grader"]) assert.ok(before.includes(`<strong>${word}</strong>`), word);
 });
 
-test("Outcomes' figure holds trial 3's record beside the empty folder the grader finds", (t) => {
+test("Why a Trial Failed's figure fills trial 3's record as the example keeps it, then reads what to repair", (t) => {
+  // The six trials with the evaluation's two faults, and trial 3 again with its folder repaired and trial 4 as it was.
   const script = `import json, runpy
 ns = runpy.run_module("examples.24_trajectory")
-trial = ns["summary"].trials[2]
-print(json.dumps({"messages": trial.messages, "audit": trial.audit, "environment": repr(trial.environment),
-                  "failed": repr(trial.failed_checks), "outcome": trial.outcome}))`;
+def kept(trial):
+    return {"messages": trial.messages, "folder": trial.environment, "missing": trial.failed_checks}
+july, repaired = ns["evaluate"](ns["FAULTS"]), ns["evaluate"]({4: ns["FAULTS"][4]})
+print(json.dumps({"third": kept(july.trials[2]), "again": kept(repaired.trials[2]),
+                  "outcomes": [trial.outcome for trial in july.trials],
+                  "scores": [ns["score"](july), ns["score"](repaired)]}))`;
   const out = python(["-c", script]);
   if (out === null) return t.skip("python3 is not installed");
-  const trial = JSON.parse(out.trim().split("\n").at(-1));
-  const [user, call, result, answer] = trial.messages;
-  assert.equal(user.content, OUTCOME_RECORD.prompt);
+  const { third, again, outcomes, scores } = JSON.parse(out);
+  const [user, call, result, answer] = third.messages;
+  assert.equal(user.content, RECORD_RUN.prompt);
   const { name, arguments: args } = call.tool_calls[0].function;
-  assert.equal(`${name} ${args}`, OUTCOME_RECORD.call);
-  assert.equal(result.content, OUTCOME_RECORD.error.map((line) => line.trim()).join(" "));
-  assert.equal(answer.content, OUTCOME_RECORD.answer);
-  const audit = trial.audit.find((entry) => entry.kind === "tool_execution");
-  assert.equal(OUTCOME_RECORD.audit.map((line) => line.trim()).join(" "),
-    `{'kind': '${audit.kind}', 'call_id': '${audit.call_id}', 'failed': ${audit.failed ? "True" : "False"}}`);
-  assert.deepEqual([trial.environment, trial.failed, trial.outcome],
-    [OUTCOME_RECORD.environment, OUTCOME_RECORD.failed, "failed"]);
-  assert.match(out, new RegExp(`^trial 3: ${OUTCOME_RECORD.cause}$`, "m"));
-  assert.match(read("examples/24_trajectory.py"), /folder = \{'files': \[\], 'writable': True\}/);
-  assert.match(read("examples/24_trajectory.py"), /folder\.update\(files=\[\], writable=trial != 3\)/);
-  // The folder's panel shows it as the trial left it: no files, and no writes.
-  const row = rows("trajectory");
-  assert.deepEqual(["files", "writable"].map((key) => words(row[key])), OUTCOME_RECORD.folder.map((pair) => pair.join(" ")));
-  const run = frames("trajectory");
-  const answered = run.filter((state) => state.stage === "Answer").at(-1);
-  assert.deepEqual([answered.metrics.answer, answered.metrics.outcome[0]], [["passed", "ok"], "—"]);
-  // The answer check leaves failed_checks empty, and the grader adds its failed check to that list: the record's row
-  // shows [] when the answer passes and the grader's check once it runs, in one place.
-  const evals = read("agent/ext/evaluation/evals.py");
-  assert.ok(evals.indexOf("record.failed_checks = check_answer(") < evals.indexOf("record.failed_checks.extend(grade(record))"));
-  assert.deepEqual([words(row.checks0), answered.things.checks0.show, answered.things.checks.show],
-    [`failed_checks ${OUTCOME_RECORD.passed}`, true, false]);
-  assert.deepEqual(answered.things.checks0.at, run.at(-1).things.checks.at);
+  assert.ok(RECORD_RUN.call.endsWith("…}") && `${name} ${args}`.startsWith(RECORD_RUN.call.slice(0, -2)), args);
+  assert.equal(result.content, RECORD_RUN.error.map((line) => line.trim()).join(" "));
+  assert.equal(answer.content, RECORD_RUN.answer);
+  assert.deepEqual([third.folder, third.missing], [[], [RECORD_RUN.grader]]);
+  // Repaired, the same replies meet a folder that takes the write.
+  assert.deepEqual([again.messages[1], again.messages[3]], [call, answer]);
+  assert.deepEqual([again.messages[2].content, again.folder, again.missing],
+    [RECORD_RUN.repaired.result, [RECORD_RUN.repaired.folder], []]);
+  // The marks of the score are the example's trials, and the counts over the stage its scores.
+  assert.equal(outcomes.length, RECORD_RUN.trials);
+  assert.deepEqual(outcomes.flatMap((outcome, at) => (outcome === "passed" ? [at + 1] : [])), RECORD_RUN.passed);
+  assert.deepEqual(scores, [RECORD_RUN.scores.all, RECORD_RUN.scores.repaired]);
+  const passed = (count) => `${RECORD_RUN.passed.filter((trial) => trial <= count).length} of ${count}`;
+  assert.deepEqual([RECORD_RUN.scores.before, RECORD_RUN.scores.third], [passed(2), passed(3)]);
+
+  const row = rows("trajectory"), run = frames("trajectory");
+  const names = ["u", "c", "e", "a", "f", "g"], shown = (state, keys) => keys.filter((key) => state.things[key].show);
+  assert.deepEqual(names.map((key) => words(row[key])), [`user ${RECORD_RUN.prompt}`, `assistant ${RECORD_RUN.call}`,
+    `tool ${RECORD_RUN.error.map((line) => line.trim()).join(" ")}`, `assistant ${RECORD_RUN.answer}`,
+    `folder ${RECORD_RUN.folder}`, `grader ${RECORD_RUN.grader}`]);
+  // The record fills a row at a time, top to bottom: the run's messages, then what the evaluation and the grader add.
+  const filled = run.slice(0, 7).map((state) => shown(state, names).join(""));
+  assert.deepEqual(filled, ["u", "uc", "uc", "uce", "ucea", "uceaf", "uceafg"]);
+  const tops = names.map((key) => run[7].things[key].at[1]);
+  assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
+  // Only trial 1 is green when all six are graded; the other five are marked the same, which is the problem.
+  const marks = (state) => [1, 2, 3, 4, 5, 6].map((n) => state.things[`t${n}`].is);
+  const scored = run[7];
+  assert.deepEqual([scored.tag, scored.metrics.score[0]], ["problem", RECORD_RUN.scores.all]);
+  assert.deepEqual(marks(scored), ["is-landed", ...Array(5).fill("is-stopped")]);
+  // Then each sentence marks the row it reads, and no part of the run is at work until the trial runs again.
+  const reading = run.filter((state) => state.stage === "Read the record");
+  const marked = ({ things }) => Object.keys(things)
+    .filter((key) => things[key].show && things[key].is && !/^t\d$/.test(key));
+  assert.deepEqual(reading.map(marked), [["c"], ["e"], ["shut"], ["saved", "filled", "passes", "report"]]);
+  for (const state of reading.slice(0, 3)) assert.ok(!state.active.includes("loop") && !state.active.includes("tools"));
   const end = run.at(-1);
-  assert.deepEqual([end.metrics.outcome, end.metrics.trial], [["failed", "bad"], [OUTCOME_RECORD.cause, "bad"]]);
-  // The record names its cause: the failed call's error, read from the audit, as failure_cause reads it.
-  assert.ok(end.things.e.is === "is-stopped" && end.things.audit.is === "is-stopped");
-  assert.match(read("agent/ext/evaluation/evals.py"), /if entry\.get\("kind"\) == "tool_execution" and entry\.get\("failed"\)/);
-  // observe reads the folder into the record, and grade reads only the record's environment: in the figure the folder's
-  // line ends in the Evaluation, and the grader is given the trial and sends its checks back.
-  const example = read("examples/24_trajectory.py");
-  assert.ok(example.includes("observe=lambda: dict(folder),")
-    && example.includes("grade=lambda trial: [] if 'reports/q3.md' in trial.environment['files']"));
+  assert.deepEqual(shown(end, [...names, "saved", "filled", "passes"]), ["u", "c", "a", "saved", "filled", "passes"]);
+  const { result: wrote, folder, grader } = RECORD_RUN.repaired;
+  assert.deepEqual(["saved", "filled", "passes"].map((key) => words(row[key])),
+    [`tool ${wrote}`, `folder ${folder}`, `grader ${grader}`]);
+  assert.deepEqual([end.metrics.score, end.metrics.trial, end.metrics.why[0]],
+    [[RECORD_RUN.scores.repaired, "ok"], ["passed", "ok"], "—"]);
+  assert.deepEqual(marks(end), ["is-landed", "is-stopped", "is-landed", ...Array(3).fill("is-stopped")]);
+  // The evaluation reads the folder into the record, and the grader reads the record alone: in the figure the folder's
+  // line ends in the Evaluation, and the grader is given the trial and sends its verdict back.
+  assert.match(read("examples/24_trajectory.py"),
+    /return \[\] if REPORT in trial\.environment else \[f"no \{REPORT\}"\]/);
   for (const layout of [undefined, "phone"]) {
     const markup = flowMarkup("trajectory", layout && { layout });
-    const part = /data-part="evaluation"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/;
-    const [ex, ey, ew, eh] = markup.match(part).slice(1).map(Number);
-    const [x, y] = markup.match(/data-edge="observe"\s+d="[^"]*?H(\d+)V(\d+)"/).slice(1).map(Number);
+    const [ex, ey, ew, eh] = markup.match(
+      /data-part="evaluation"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/).slice(1).map(Number);
+    const [x, y] = markup.match(/data-edge="look"\s+d="M(\d+) \d+V(\d+)"/).slice(1).map(Number);
     assert.ok(x > ex && x < ex + ew && y === ey + eh, `${layout}: the folder's line ends in the Evaluation`);
+    assert.ok(!markup.includes('data-edge="read"'), "no trial here reads a file");
   }
-  const observed = run.find((state) => state.things.env.show);
-  assert.ok(observed.active.includes("observe") && observed.active.includes("evaluation"));
-  assert.ok(!observed.active.includes("grader"), observed.caption);
-  const graded = run.find((state) => state.things.checks.show);
-  assert.deepEqual(graded.active.filter((key) => ["trial", "grade"].includes(key)), ["trial", "grade"]);
-  assert.match(plain(graded.caption), /^The grader sees no reports\/q3\.md in environment/);
+  const observed = run.find((state) => state.things.f.show), graded = run.find((state) => state.things.g.show);
+  assert.ok(observed.active.includes("look") && !observed.active.includes("grader"), observed.caption);
+  assert.ok(graded.active.includes("trial") && graded.active.includes("verdict") && !graded.active.includes("look"));
+  // The section before the figure shows the same score as the figure draws it: one mark passed, and five alike.
+  const still = leadIn("trajectory", "before");
+  assert.equal(still.split('<span class="is-landed">').length - 1, 1);
+  assert.equal(still.split('<span class="is-stopped">').length - 1, 5);
+  assert.ok(still.includes(`Score: ${RECORD_RUN.scores.all}`));
 });
 
 test("Shared budget's figure draws the example's ledger as one bar, and its rows as the ledger keeps them", (t) => {
@@ -228,55 +250,31 @@ test("Shared budget's figure draws the example's ledger as one bar, and its rows
     && before.indexOf("One allowance") > before.indexOf("Three limits, one job"));
 });
 
-test("Skills from experience's figure magnifies the drafts' SKILL.md lines as the example writes and grades them", (t) => {
-  const out = python(["-m", "examples.61_skills_from_experience"]);
-  if (out === null) return t.skip("python3 is not installed");
-  for (const key of ["g1", "g2", "g3"]) {
-    const [task, line] = DRAFT_PRINTS[key];
-    assert.ok(out.includes(`${task}: ${line}\n`), key);
-  }
-  assert.match(out, /^june-report: .*\n {2}not drafted$/m);
-  for (const key of ["h1", "h2"]) assert.match(out, new RegExp(`^${DRAFT_PRINTS[key].replace("?", "\\?")}$`, "m"));
-  for (const key of ["r1", "r2", "r3", "r4", "q1", "q2", "q3"]) assert.ok(out.includes(`\n  ${DRAFT_PRINTS[key]}\n`), key);
-  // The drafts are the scripted drafter's, line by line, from the files the two July trials saved.
+test("Skills From Experience's figure shows each skill as its file reads, every line the example's proposer writes", (t) => {
+  // Both files are the scripted proposer's, line by line, from what the two July runs saved.
   const script = `import json
 from examples._offline import skill_drafter_chat
-def draft(path):
+def written(path):
     call = {"function": {"name": "save_file", "arguments": json.dumps({"path": path, "text": ""})}}
     run = {"messages": [{"role": "assistant", "tool_calls": [call]}]}
     return json.loads(skill_drafter_chat([{"role": "user", "content": json.dumps(run)}]))["choices"][0]["message"]["content"]
-print(json.dumps([draft("reports/july.md"), draft("reports/july-meals.md")]))`;
-  const drafted = python(["-c", script]);
-  const texts = JSON.parse(drafted);
-  const files = Object.values(DRAFTS).map((lines) => lines.join("\n"));
-  assert.deepEqual(texts, files.map((file) => `${file}\n`));
-  const row = rows("experience");
-  DRAFTS["monthly-report"].forEach((line, n) => assert.equal(words(row[`m${n + 1}`]), `${n + 1} ${line}`));
-  DRAFTS["meals-total"].forEach((line, n) => assert.equal(words(row[`n${n + 1}`]), `${n + 1} ${line}`));
-  // The lines the replays turn on are marked as they do: the totals that pass August's report, the July the meals
-  // draft names.
-  const run = frames("experience");
-  const total = run.find((state) => state.things.m7.is === "is-new" && state.stage === "Replay");
-  assert.ok(DRAFTS["monthly-report"][6].includes("Total <category>") && total);
-  const regress = run.findIndex((state) => state.things.n5.is === "is-stopped");
-  assert.ok(regress > run.findIndex((state) => state.things.q2.is === "is-stopped") && run[regress].things.n7.is === "is-stopped");
-  assert.ok(words(row.n5).includes('"July"') && words(row.n7).includes("reports/july-meals.md"));
+print(json.dumps([written("reports/july.md"), written("reports/july-meals.md")]))`;
+  const files = python(["-c", script]);
+  if (files === null) return t.skip("python3 is not installed");
+  const { skills } = EXPERIENCE_RUN;
+  assert.deepEqual(JSON.parse(files), Object.values(skills).map((lines) => `${lines.join("\n")}\n`));
+  // The figure heads a skill with its path, which holds its name, and shows what it is for and its steps, each with
+  // the number its file gives it.
+  for (const layout of [undefined, "phone"]) {
+    const row = rows("experience", layout);
+    for (const [name, key] of [["monthly-report", "m"], ["meals-total", "n"]]) {
+      const shown = Object.keys(row).filter((id) => id.startsWith(key) && /^.\d$/.test(id)).sort();
+      assert.deepEqual(shown.map((id) => words(row[id])),
+        [`${name}/SKILL.md`, ...skills[name].filter((line) => !/^(---|name:)/.test(line))], `${layout} ${name}`);
+    }
+  }
+  // The scripted agent does what the skill it was given says: July's receipts, whatever month its task names.
   assert.match(read("examples/_offline.py"), /month = 'July' if 'list_receipts with "July"' in skill/);
-  // Approval is asked only after the replays; the refused draft is never asked about and stays in staging.
-  const asked = run.findIndex((state) => state.active.includes("ask"));
-  assert.ok(asked > run.findIndex((state) => state.things.r2.show));
-  // The ask shows as the example's line without its answer, which joins it when the reviewer approves, in its place.
-  assert.equal(`${DRAFT_PRINTS.r3a}: approved`, DRAFT_PRINTS.r3);
-  assert.ok(run[asked].things.r3a.show && !run[asked].things.r3.show);
-  assert.ok(!run[asked + 1].things.r3a.show && run[asked + 1].things.r3.show);
-  assert.deepEqual(run[asked].things.r3a.at, run[asked + 1].things.r3.at);
-  assert.ok(!run.slice(run.findIndex((state) => state.things.h2.show)).some((state) => state.active.includes("ask")));
-  const end = run.at(-1);
-  assert.deepEqual([end.metrics.staging[0], end.metrics.catalog[0]], ["meals-total", "monthly-report"]);
-  assert.match(out, /^staging: meals-total$/m);
-  assert.match(out, /^catalog reads: monthly-report$/m);
-  assert.ok(end.things.mh2.show && !end.things.mh.show && end.things.nh2.show);
-  assert.ok(!lesson("experience").resources.some((block) => block.kind === "specimen"));
 });
 
 test("Workspace layers' figure steps a bad edit discarded and a good one committed, with the example's lines", (t) => {
@@ -337,6 +335,7 @@ const heightOf = (row, phone) => {
   if (row.startsWith('<div class="flow-line is-card"')) return 120;
   if (row.startsWith('<span class="flow-cell')) return 26;
   if (row.startsWith('<span class="flow-pill')) return 27;
+  if (row.startsWith('<span class="flow-holds')) return 16;
   if (row.startsWith('<div class="flow-diff">')) return 19 * (row.match(/class="flow-code/g) ?? []).length;
   if (row.startsWith('<div class="flow-code is-file is-two"')) return 38;
   if (row.startsWith('<div class="flow-code is-file"')) return 19;
@@ -364,16 +363,15 @@ test("on a phone each figure keeps its frames, its panels under its overview, an
     assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${id}: ${width}`);
     const boxes = [...html.matchAll(/data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g)]
       .map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
-    // The panels stand under the overview, 312 wide, one under another, and the stage ends with the lowest. A panel
-    // that takes another's place in a stage of its own, as Evaluation's scores take the Session's, stands in its box.
-    const over = id === "done-check" ? ["sessionPanel"] : [];  // stands over the overview, as Durable Execution's
+    // The panels stand under the overview, 312 wide, one under another, and the stage ends with the lowest.
+    // Done Check's and Repeated Trials' Session stands over the overview, as Durable Execution's does.
+    const over = ["done-check", "eval"].includes(id) ? ["sessionPanel"] : [];
     const panels = boxes.filter(({ id: part }) => /Panel$/.test(part) && !over.includes(part));
     const overview = boxes.filter((box) => !panels.includes(box));
     const low = Math.max(...overview.map(({ box: [, y, , h] }) => y + h));
-    const places = panels.filter(({ box }, n) => !panels.slice(0, n).some((other) => other.box.join() === box.join()));
-    places.forEach(({ box: [x, y, w] }, n) => {
+    panels.forEach(({ box: [x, y, w] }, n) => {
       assert.deepEqual([x, w], [12, 312], id);
-      assert.ok(y > low && (n === 0 || y > places[n - 1].box[1]), id);
+      assert.ok(y > low && (n === 0 || y > panels[n - 1].box[1]), id);
     });
     assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
     // A row holds what it holds on a desktop, its lines folded, and no line past the row's characters.
@@ -417,9 +415,9 @@ test("on a phone each figure keeps its frames, its panels under its overview, an
       const marked = Object.keys(after.things).filter((key) => after.things[key].show
         && look(before, key) !== look(after, key)
         && (after.things[key].is || after.active.includes(key) || after.about.includes(key)));
-      // A tile the frame names in `about`, as optimize's prompt kept, stands over the stage in rows of two, each 55
-      // high and 8 apart, the last 12 over the stage's top, as the page lays them at 360 and at 390; the page keeps it
-      // in the room with what the frame changes (flow.mjs `followRows`), and it stands there.
+      // A tile the frame names in `about` stands over the stage in rows of two, each 55 high and 8 apart, the last 12
+      // over the stage's top, as the page lays them at 360 and at 390; the page keeps it in the room with what the
+      // frame changes (flow.mjs `followRows`), and it stands there.
       const named = after.about.filter((key) => metrics.includes(key) && !(key in after.things));
       const rowsOver = Math.ceil(metrics.length / 2);
       const tileAt = (key) => -12 - (rowsOver - Math.floor(metrics.indexOf(key) / 2)) * 63 + 8;

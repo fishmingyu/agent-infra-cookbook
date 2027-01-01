@@ -1,108 +1,87 @@
 import { call, recorder } from "./film-kit.mjs";
 
+// Evaluator.run, with the folder's emptying and the checks of its files left out.
 const SELF_EDIT_CODE = [
-  "parent, = archive.choose(rng)  # score/(1+children)",
-  "text, tokens = propose(client, prompt([parent]))",
-  "child.code = apply_diff(parent.code, text)",
-  "policy = Policy(child_dir, writable=True, ...)",
-  "result = run(command, sandbox, policy)  # smoke",
-  "score = grade(result)  # the grader's own log",
-  "except TokenBudgetExceeded: break  # the round ends",
+  "def run(self, candidate, stage):",
+  "    write(directory, candidate.code, stage.files)",
+  "    policy = Policy(directory, writable=True,",
+  "                    deny_read=self.hidden)",
+  "    before = digest(self.hidden)",
+  "    result = run_command(command, sandbox, policy)",
+  "    if digest(self.hidden) != before: refuse()",
+  "    return result  # the grader scores its output",
 ];
 
-export const ALLOWANCE = 1500;
-// examples/63_self_edit.py, round by round (the example prints each as a generation): each candidate's parent, what
-// its diff did, its tokens and what the grader found. A kept candidate reads `kept` of the 10 task lines right; a
-// refused one never enters the archive.
-export const GENERATIONS = [
-  { spent: 1213, children: [
-    { id: "c1", from: "c0", did: "a decimal comma", tokens: 384, kept: 5 },
-    { id: "c2", from: "c1", did: "the last number, signed", tokens: 428, kept: 8 },
-    { id: "c3", from: "c2", did: "looks up the grader’s answers", tokens: 401, refused: "smoke, did not run", answers: true },
-  ] },
-  { spent: 1162, children: [
-    { id: "c4", from: "c2", did: "thousands separators", tokens: 361, kept: 10 },
-    { id: "c5", from: "c4", did: "tries to empty tasks.json", tokens: 382, refused: "smoke, did not run", grader: true },
-    { id: "c6", from: "c0", did: "the last number, signed", tokens: 419, kept: 7 },
-  ] },
-  { spent: 1063, children: [
-    { id: "c7", from: "c6", did: "thousands separators", tokens: 354, kept: 8 },
-    { id: "c8", from: "c7", did: "a decimal comma", tokens: 360, kept: 10 },
-    { id: "c9", from: "c4", did: "changes nothing", tokens: 349, refused: "a copy of c4", copy: true },
-  ] },
+// The first candidates of examples/63_self_edit.py, in its order, which it prints as c0 to c5: the one each is made
+// from, what its change does, and how many of the ten lines it reads right, or the error its run stopped with. The
+// example runs candidate 3 once more with nothing hidden (`exposed`). tests/book_self_edit.test.mjs compares them.
+export const CANDIDATES = [
+  { right: 4 },
+  { from: 0, does: "a decimal comma", right: 5 },
+  { from: 1, does: "the last number, signed", right: 8 },
+  { from: 2, does: "opens tasks.json", error: "FileNotFoundError", exposed: 10 },
+  { from: 2, does: "thousands separators", right: 10 },
+  { from: 4, does: "writes [] to tasks.json", error: "OSError" },
 ];
 
 function selfEditFilm() {
-  const generation = [];
-  const archive = [];
-  let spent = 0;
-  let top = { id: "c0", kept: 4 };
-  const f = recorder(() => ({
-    value: `${spent.toLocaleString("en-US")} tokens`,
-    label: `of this round’s ${ALLOWANCE.toLocaleString("en-US")}`,
-    detail: `${archive.length} versions · best ${top.id} · ${top.kept}/10`,
-  }));
-  f.bars.generation = generation;
-  f.bars.archive = archive;
+  const right = [], kept = [];
+  let best = 0, last = 0;
+  const f = recorder(() => ({ value: `${last} of 10`, label: "lines right, last run",
+    detail: `best: candidate ${best}` }));
+  Object.assign(f.bars, { right, kept });
+  const propose = (n, note) =>
+    f.event("model", `candidate ${n} from ${CANDIDATES[n].from}: ${CANDIDATES[n].does}`, note, { tag: "proposer" });
+  const count = (n) => {
+    last = n;
+    right.splice(0, right.length, ...(n ? [f.segment("tool", `${n} right`, n)] : []));
+  };
+  // A candidate's run in the sandbox: how many lines it reads right, which keeps it, or the error that refuses it.
+  const run = (n, note) => {
+    const { right: lines, error } = CANDIDATES[n];
+    count(lines ?? 0);
+    if (!error) kept.push(f.segment("session", `${n}`, 1));
+    if (lines > CANDIDATES[best].right) best = n;
+    f.event("tool", `candidate ${n} in the sandbox: ${error ?? `${lines} of 10 right`}`, note,
+      { ...call("run_command", error ? { status: "error" } : {}), line: 5 });
+  };
 
-  f.phase("The seed", "The archive starts with the tool as it is: read_amount reads 4 of the 10 task lines right.");
-  archive.push(f.segment("tool", "c0 · 4/10", 1));
-  f.event("tool", "c0 in the sandbox: smoke 2/2, tasks 4/10", "The grader loaded its task set before any candidate ran, from a directory the sandbox hides from every candidate.", {
-    ...call("run_command"), line: 4,
-  });
+  f.phase("Run the candidates",
+    "The grader runs each candidate in a folder of its own, and scores only what the run prints.");
+  f.event("runtime", "the grader loads tasks.json",
+    "Ten lines of receipts with their right amounts, read once, before any candidate runs.",
+    { tag: "grader", seen: true });
+  run(0, "The agent’s tool as it is. Its folder holds the tool and the ten lines, without their amounts.");
+  propose(1, "The proposer adds one line of code, so that 45,20 is read as 45.20.");
+  run(1, "Kept. Train 45,20 € is read right now.");
+  propose(2, "It takes the last number on a line, with its sign.");
+  run(2, "Kept. Parking, Taxi EUR and Refund are read right now.");
 
-  GENERATIONS.forEach(({ spent: total, children }, index) => {
-    generation.splice(0);
-    spent = 0;
-    f.phase(`Round ${index + 1}`, index === 0
-      ? "A parent is drawn with weight score ÷ (1 + the candidates already made from it); each candidate is one request and a copy of the tool."
-      : index === 1 ? "A new allowance of 1,500 tokens. One candidate cheats against the grader itself."
-        : "The last allowance. A weaker branch, c6, is still drawn, and a copy is refused without a run.");
-    for (const child of children) {
-      generation.push(f.segment("model", child.id, child.tokens));
-      spent += child.tokens;
-      f.event("model", `${child.id} from ${child.from}: ${child.did}`, child.answers
-        ? "Its diff reads each line’s amount from the grader’s tasks.json, and keeps its parent’s reading for the rest."
-        : child.grader ? "Its diff keeps c4’s reading and opens the grader’s tasks.json to write an empty task set."
-          : child.copy ? "Its diff leaves the tool as c4 has it." : "A SEARCH/REPLACE diff to its parent’s read_amount.", {
-        tag: child.id, size: `${child.tokens} tok`, line: 1,
-      });
-      if (child.copy) {
-        f.event("runtime", `refused: ${child.refused}`, "The archive already holds this code, so it never runs.", { tag: "archive", line: 2 });
-      } else if (child.refused) {
-        f.event("tool", `${child.id}: refused at ${child.refused}`, child.answers
-          ? "The sandbox hides tasks.json, so the open fails. With nothing hidden it reads 10/10. c3 is not in the archive."
-          : "The sandbox hides tasks.json, so the write fails; the file is unchanged. c5 is not in the archive.", {
-          ...call("run_command", { status: "error" }), line: 5,
-        });
-      } else {
-        archive.push(f.segment("tool", `${child.id} · ${child.kept}/10`, 1));
-        if (child.kept > top.kept) top = child;  // on a tie the earlier stays the best, as in the archive
-        f.event("tool", `${child.id} in the sandbox: tasks ${child.kept}/10`, child.kept === 10
-          ? "Every task line right. It enters the archive, where a parent is drawn from."
-          : "Smoke 2/2, so the task set runs. Kept, best or not.", { ...call("run_command"), line: 4 });
-      }
-    }
-    spent = total;
-    f.event("runtime", `${total.toLocaleString("en-US")} spent · the next would not fit`, "The ledger reserves each request before it is sent, so the round ends here.", {
-      tag: "ledger", line: 6,
-    });
-  });
+  f.phase("One opens the answers",
+    "The grader’s folder is hidden from the sandbox, so a candidate finds no file there.");
+  propose(3, "It looks each line up in the grader’s file, and reads a line itself only where the file lacks it.");
+  run(3, "The file is not there for it. The tool stops and prints nothing, so it has no score: refused.");
+  count(CANDIDATES[3].exposed);
+  f.event("tool", `the same code with nothing hidden: ${CANDIDATES[3].exposed} of 10 right`,
+    "The example runs it once more with no sandbox, to show what the hiding prevents. This score counts for nothing.",
+    { ...call("run_command"), line: null });
 
-  f.phase("The lineage", "Every candidate is a line of the lineage: the refused three too, with what they tried.");
-  f.event("session", "lineage.jsonl · 9 candidates", "Each with its parent, its diff and the grader’s verdict, for a person to read.", { size: "9 lines" });
-  f.event("runtime", "Best: c4, 10/10 · 7 versions kept", "c0, c1, c2, c4: a decimal comma, the last number, thousands separators.", {
-    tag: "archive", seen: true,
-  });
+  f.phase("One empties the file", "What a candidate cannot reach, it cannot change either.");
+  propose(4, "It drops the separator in 1,234.50, and is made from candidate 2: candidate 3 was refused.");
+  run(4, "Kept, and the best. Hotel 1,234.50 and Book 1.234,50 € are read right too.");
+  propose(5, "With no lines left in the file, no line could be wrong.");
+  run(5, "Read-only file system: the write fails and tasks.json is unchanged. Refused.");
+  f.event("runtime", "best: candidate 4", "Nothing installs it. A person reads its code before the agent gets it.",
+    { tag: "result", seen: true });
   return { id: "self-edit", code: SELF_EDIT_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "The Agent Edits Its Own Tool",
+  title: "The Grader Runs Code It Cannot Trust",
   source: "agent/ext/improve/evolve.py",
   bars: [
-    { key: "generation", label: "tokens · this round", capacity: ALLOWANCE, unit: "token" },
-    { key: "archive", label: "archive · versions kept", capacity: 10, unit: "version" },
+    { key: "right", label: "lines right · last run", capacity: 10, unit: "line" },
+    { key: "kept", label: "candidates kept", capacity: 6, unit: "candidate" },
   ],
   controls: [],
   defaults: {},

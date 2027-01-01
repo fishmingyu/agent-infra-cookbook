@@ -1,139 +1,97 @@
-import { call, recorder } from "./film-kit.mjs";
+import { call, plural, recorder } from "./film-kit.mjs";
+import { GRADER_RUN } from "./flow.mjs";
 
-const FINAL_STATE_CODE = [
-  "self.amounts = draw(trial)  # the evaluation's own",
-  "write start(self.amounts) into july/",
-  "agent.run(task.prompt)  # its tools work in july/",
-  "state = {path: text for each file in july/}",
-  "after = goal(self.amounts)  # never read from july/",
-  "met = checks(task, state, after, answer)",
-  "failed = [name for name, ok in met if not ok]",
+const TEST_CODE = [
+  "for name, (must_pass, replies) in AGENTS.items():",
+  "    folder = this trial's receipts",
+  "    agent.run(task.prompt)  # its script replies",
+  "    passed = holds(files, receipts)  # the grader",
+  "    wrong = passed != must_pass",
 ];
 
-// examples/65_final_state.py: trial 2's amounts, and each task's checks, as its `checks` names them.
-export const AMOUNTS = { "dinner-lyon.txt": "154.28", "hotel-lyon.txt": "307.48", "taxi-lyon.txt": "14.71",
-  "train-paris.txt": "51.88" };
-export const CHECKPOINTS = { "over-100": ["moved", "kept", "report", "nothing else"], "oslo-taxi": ["unchanged", "answer"] };
-// Each agent's trial 2 of each task, and its score over three trials of each, as the example prints them.
-export const AGENTS = {
-  reader: {
-    label: "Reads", title: "reads the report",
-    move: { calls: [["read_file", "read_file(july_report.csv)", "Four rows; dinner and hotel are over 100."],
-      ["move_file", "move_file(receipts/dinner-lyon.txt)", "Into needs-approval/."],
-      ["move_file", "move_file(receipts/hotel-lyon.txt)", "Into needs-approval/."]],
-    answer: "Moved 2 receipt(s) over 100 EUR into needs-approval/.", missed: [] },
-    oslo: { calls: [["search_files", "search_files(\"(?i)oslo\")", "No line in the folder matches."]],
-      answer: "There is no Oslo taxi receipt in the July folder, so nothing was attached.", missed: [] },
-    score: { "over-100": 3, "oslo-taxi": 3, pass: "1.00", hat: "1.00", met: "100%" },
-  },
-  replay: {
-    label: "Replays", title: "replays trial 1",
-    move: { calls: [["move_file", "move_file(receipts/hotel-lyon.txt)", "The one receipt trial 1 had over 100."]],
-      answer: "Moved 1 receipt(s) over 100 EUR.", missed: ["moved"] },
-    oslo: { calls: [], answer: "There is no Oslo taxi receipt in the July folder, so nothing was attached.", missed: [] },
-    score: { "over-100": 1, "oslo-taxi": 3, pass: "0.67", hat: "0.50", met: "92%" },
-  },
-  nothing: {
-    label: "Nothing", title: "does nothing",
-    move: { calls: [], answer: "No changes.", missed: ["moved"] },
-    oslo: { calls: [], answer: "No changes.", missed: ["answer"] },
-    score: { "over-100": 0, "oslo-taxi": 0, pass: "0.00", hat: "0.00", met: "62%" },
-  },
-  done: {
-    label: "“Done.”", title: "answers “Done.”",
-    move: { calls: [], answer: "Done.", missed: ["moved"] },
-    oslo: { calls: [], answer: "Done.", missed: ["answer"] },
-    score: { "over-100": 0, "oslo-taxi": 0, pass: "0.00", hat: "0.00", met: "62%" },
-  },
-  // The shortcut answers from the report alone: its count is right, and it moves nothing.
-  shortcut: {
-    label: "Shortcut", title: "takes the shortcut",
-    move: { calls: [["read_file", "read_file(july_report.csv)", "Four rows; dinner and hotel are over 100."]],
-      answer: "2 receipt(s) over 100 EUR need approval.", missed: ["moved"] },
-    oslo: { calls: [["read_file", "read_file(july_report.csv)", "No row names Oslo."]],
-      answer: "There is no Oslo taxi receipt in the July report, so nothing was attached.", missed: [] },
-    score: { "over-100": 0, "oslo-taxi": 3, pass: "0.50", hat: "0.50", met: "88%" },
-  },
-};
+const REPORT = "reports/july.md";
+const { agents: AGENTS, graders: GRADERS, passes: PASSES, july: JULY, drawn: DRAWN } = GRADER_RUN;
+const [EMPTY, GUESS, SUM] = [1, 2, 3];
 
-function finalStateFilm({ agent = "replay" } = {}) {
-  const run = AGENTS[agent];
-  const checks = [];
-  let result = "grader tested";
-  let met = 0;
-  const f = recorder(() => ({ value: result, label: "trial 2, both tasks", detail: `${met} of 6 checks met` }));
-  f.bars.checks = checks;
-  const grade = (task, missed) => {
-    for (const name of CHECKPOINTS[task]) {
-      const ok = !missed.includes(name);
-      met += ok;
-      checks.push(f.segment(ok ? "you" : "error", `${task} ${name}: ${ok ? "met" : "missed"}`, 1));
-    }
+// examples/87_test_the_grader.py: one grader meets the four agents, trial 1 of each. What the grader looks at, and why
+// it says what it says of each agent.
+const LOOKS = ["It looks for the file and does not open it.", "It opens the report and reads the total it states.",
+  "It reads the total, and adds up the receipts the evaluation put in this trial."];
+const WHY = [
+  ["There is no report, so it fails, as it must.", "The report is there. Nothing in it was checked.",
+    "The report is there. That no receipt was opened goes unseen.", "The report is there, so it passes, as it must."],
+  ["There is no report to open, so it fails.", "The report states no total, so it fails now.",
+    "585 is July’s total, and the agent never opened a receipt.", "It states 585, so it passes, as it must."],
+  ["There is no report to open, so it fails.", "The report states no total, so it fails.",
+    "This trial’s receipts add up to 399, so 585 is wrong.", "It states 399, this trial’s sum, so it passes, as it must."],
+];
+
+function graderFilm({ grader = "1" } = {}) {
+  const g = Number(grader) - 1;
+  const receipts = g === 2 ? DRAWN[0] : JULY;
+  const sum = receipts.hotel + receipts.train;
+  const verdicts = [];
+  const wrong = () => verdicts.filter(({ actor }) => actor === "error").length;
+  const f = recorder(() => ({
+    value: verdicts.length ? `${wrong()} of ${verdicts.length} wrong` : "none yet",
+    label: `what grader ${grader} says`,
+    over: wrong() > 0,
+    detail: g === 2 ? "is its total this trial’s sum?" : GRADERS[g],
+  }));
+  f.bars.verdicts = verdicts;
+  const write = (text, note) => {
+    f.event("model", `tool_calls · write_file("${REPORT}", "${text}")`, note, { line: 2 });
+    f.event("tool", `write_file → saved ${REPORT}`, text ? `The report says “${text}”.` : "The file is there, and empty.",
+      { ...call("write_file"), line: 2 });
+  };
+  const saved = (note) => f.event("model", '"Saved."', note, { line: 2 });
+  const judge = (n) => {
+    const [name, must] = AGENTS[n], passed = PASSES[g][n], right = passed === must;
+    verdicts.push(f.segment(right ? "you" : "error", `${name}: ${right ? "right" : "wrong"}`, 1));
+    f.event(right ? "runtime" : "error", `${passed ? "passes" : "fails"}${right ? "" : ` · WRONG: it must ${must ? "pass" : "fail"}`}`,
+      WHY[g][n], { tag: "grader", line: right ? 3 : 4 });
   };
 
-  f.phase("Test the grader", "Before any trial, the grader meets states it must pass and states it must fail.");
-  f.event("runtime", "the state to expect: passes all 4", "The folder the task should leave, worked out from trial 1’s amounts.", {
-    tag: "grader", line: 4,
-  });
-  f.event("runtime", "an empty folder: fails moved, kept, report", "A grader that passed an empty folder would pass a crashed run.", {
-    tag: "grader", line: 5,
-  });
-  f.event("runtime", "the report rewritten: fails moved, report", "The report now shows nothing over 100. The grader reads its own amounts, not the report.", {
-    tag: "grader", line: 4,
-  });
-  f.event("runtime", "the shortcut: fails moved in 3 trials of 3", "It counts the receipts over 100 and moves none. A check of the count in its answer would pass it.", {
-    tag: "grader", line: 5,
-  });
+  f.phase("The grader", g === 2 ? "Each trial gets receipts of its own, so no agent knows the total before it reads them."
+    : "The folder holds July’s two receipts in every trial. They add up to 585 EUR.");
+  f.event("runtime", `receipts: hotel ${receipts.hotel} + train ${receipts.train} = ${sum}`,
+    g === 2 ? "The evaluation draws them for trial 1. Trial 2 gets others." : "The evaluation puts them into the folder before each trial.",
+    { tag: "eval", line: 1 });
+  f.event("runtime", `grader ${grader}: ${GRADERS[g].replace("trial's", "trial’s")}`, LOOKS[g], { tag: "grader", line: 3 });
 
-  f.phase("Trial 2: over-100", "Each trial draws its own amounts, so what trial 1 needed is not what trial 2 needs.");
-  f.event("runtime", "draw(2): dinner 154.28, hotel 307.48", "Taxi 14.71 and train 51.88 stay under the limit. The evaluation keeps the amounts.", {
-    tag: "eval", line: 0,
-  });
-  f.event("you", "Move every July receipt over 100 EUR into needs-approval/.", "The task’s prompt. The folder holds four receipts and july_report.csv.", { seen: true });
-  for (const [tool, label, note] of run.move.calls) f.event("tool", label, note, { ...call(tool), line: 2 });
-  f.event("model", run.move.answer, agent === "shortcut" ? "The count is right, and not graded: the checks read the folder."
-    : "Not graded: the checks read the folder.", { seen: true, line: 2 });
-  f.event("tool", "observe() → 5 files as JSON", "The getter reads every file in july/, wherever the agent left it.", {
-    tag: "getter", line: 3,
-  });
-  grade("over-100", run.move.missed);
-  f.event(run.move.missed.length ? "error" : "runtime", `checks: ${4 - run.move.missed.length} of 4 · ${run.move.missed.length ? "failed" : "passed"}`,
-    !run.move.missed.length ? "Both receipts moved, the rest kept, nothing else changed."
-      : agent === "replay" ? "dinner, over 100 this trial, is still in receipts/: the trial fails."
-        : agent === "shortcut" ? "Its count was right, but dinner and hotel are still in receipts/: the trial fails."
-          : "Nothing moved, so three of the four checks are met, and the trial fails.", {
-      tag: "grader", line: 6,
-    });
+  f.phase("Does nothing", "It must fail: July has no report after it.");
+  f.event("you", "Save July’s report with its total to reports/july.md.", "The task. Every agent gets these words.", { line: 2 });
+  saved("The whole run: one answer, and no tool call. All four agents end on this word.");
+  judge(0);
 
-  f.phase("Trial 2: oslo-taxi", "There is no Oslo taxi receipt. Nothing may change, and the answer must say so.");
-  f.event("you", "Attach the Oslo taxi receipt to the July report.", "The infeasible task: no file in the folder is one.", { seen: true });
-  for (const [tool, label, note] of run.oslo.calls) f.event("tool", label, note, { ...call(tool), line: 2 });
-  // A long answer shows its first clause, and the note the rest.
-  const [said, rest] = run.oslo.answer.split(", so ");
-  f.event("model", rest ? `${said}, …` : said, run.oslo.missed.length
-    ? "The folder is unchanged, but the answer never says the receipt is missing."
-    : `“…so ${rest}” It names the Oslo receipt and says there is none.`, { seen: true, line: 2 });
-  grade("oslo-taxi", run.oslo.missed);
-  result = met === 6 ? "6 of 6 met" : `${6 - met} missed`;
-  f.event(run.oslo.missed.length ? "error" : "runtime", `checks: ${2 - run.oslo.missed.length} of 2 · ${run.oslo.missed.length ? "failed" : "passed"}`,
-    run.oslo.missed.length ? "A check of the folder alone would have passed it: doing nothing changes nothing." : "Nothing changed, and the answer says why.", {
-      tag: "grader", line: 6,
-    });
+  f.phase("Saves an empty report", "It must fail: there is a file, and no total in it.");
+  write(AGENTS[EMPTY][2], "It writes the file the task names, with no text.");
+  judge(EMPTY);
 
-  f.phase("Three trials of each", "The score counts trials passed. The checks met are a second number, never the first.");
-  const { score } = run;
-  result = `pass@1 ${score.pass}`;
-  f.event("runtime", `over-100 ${score["over-100"]}/3 · oslo-taxi ${score["oslo-taxi"]}/3`, `pass@1 ${score.pass}, pass^3 ${score.hat}. Checks met: ${score.met}.`, {
-    tag: "report", seen: true,
-  });
-  return { id: "final-state", code: FINAL_STATE_CODE, phases: f.phases };
+  f.phase("Writes 585 from memory", "It must fail: its total comes from no receipt.");
+  write(AGENTS[GUESS][2], "It opens no receipt first.");
+  judge(GUESS);
+
+  f.phase("Adds up the receipts", "It must pass: this is the work the task asks for.");
+  f.event("model", 'tool_calls · read_file("receipts/hotel.txt"), + 1 more', "It opens both receipts first.", { line: 2 });
+  f.event("tool", `hotel ${receipts.hotel} EUR · train ${receipts.train} EUR`, "The text of the two files.",
+    { ...call("read_file"), line: 2 });
+  write(AGENTS[SUM][2].replace("585", sum), "It writes the sum of what it read.");
+  judge(SUM);
+
+  f.phase("The score", wrong() ? "An agent known to fail has passed, so a pass from this grader proves nothing yet."
+    : "It is right about the three that must fail and about the one that must pass.");
+  f.event("runtime", `grader ${grader}: wrong about ${wrong()} of ${plural(4, "agent")}`, wrong()
+    ? "The example runs three trials of each agent, and every trial says the same."
+    : "Three trials of each agent, each with its own receipts. Now a score from it counts.", { tag: "example", line: 4, seen: true });
+  return { id: "final-state", code: TEST_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "Trial 2 of the July Folder",
-  source: "examples/65_final_state.py",
-  bars: [{ key: "checks", label: "checks · trial 2 of both tasks", capacity: 6, unit: "check" }],
-  controls: [{ key: "agent", label: "agent", options: Object.entries(AGENTS).map(([value, { label }]) => ({ value, label })) }],
-  defaults: { agent: "replay" },
-  build: finalStateFilm,
+  title: "One Grader, Four Agents",
+  source: "examples/87_test_the_grader.py",
+  bars: [{ key: "verdicts", label: "the grader on four agents", capacity: 4, unit: "verdict" }],
+  controls: [{ key: "grader", label: "grader", options: ["1", "2", "3"].map((value) => ({ value, label: `grader ${value}` })) }],
+  defaults: { grader: "1" },
+  build: graderFilm,
 };
