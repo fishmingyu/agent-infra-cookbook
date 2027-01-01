@@ -1,4 +1,4 @@
-# Twenty-two decisions to test on the report assistant
+# Twenty-seven decisions to test on the report assistant
 
 Use these cases alongside the [learning path](learning-path.md). Each starts
 with a published result and proposes a small test for Kim's report assistant.
@@ -502,3 +502,249 @@ point three ways: with `record_order` not named, named and writing to that
 table, and named and writing under its operation ID. Record for each version
 how many orders the system holds, the attempts the journal counts, and what
 the answer tells Kim.
+
+## 23. How often is a rule's refusal right?
+
+[Reason Less, Verify More](https://arxiv.org/abs/2607.07405v2) is a preprint
+whose second version came out on July 11, 2026, accepted at a KDD 2026 workshop
+on evaluating agents. Some of the tools in τ²-bench's airline tasks carry out a
+well-formed write even when the policy the model was told to follow forbids it.
+With gpt-4o-mini as the agent, 78% of the observed failures left a wrong final
+state with no tool error. The authors put gates before the tools: read-only
+functions with no model call, each checking the proposed call and the database
+against one policy rule and returning a reason when it refuses. On all 50 tasks
+at five trials each, a suite of four gates raised success from 29.6% to 42.0%,
+and from 30.8% to 43.1% on 15 other seeds. With gpt-5.2, success rose from 61.2%
+to 71.6%, a result the authors call suggestive and did not repeat. An audit of
+those four gates and a fifth candidate compared each refusal, pooled across runs
+the paper does not name, with the task's ground-truth trajectory, and called it
+a true block when that trajectory also avoids the write. The cancellation gate
+fired 161 times with no false block, and it was the only one of the five whose
+removal lowered success. The passenger-count gate was right in 9 of 9, the fifth
+candidate in 15 of 18 (83%), read-before-write in 70 of 90 (78%) and the baggage
+gate in 2 of 42 (5%). The authors conclude that gate precision must itself be
+audited. The gates were written from the policy and evaluated on the same tasks,
+and the audit counts refusals only: the paper gives no count of forbidden writes
+that a gate let through. A right refusal does not finish the task: on one task
+the gate fired repeatedly and all five trials failed. The reason a gate returns
+is feedback the agent plans on, so part of the gain may come from the message.
+On eight retail tasks, whose tools already refuse many forbidden calls
+themselves, a gate suite moved success from 62.5% to 57.8%, with an interval
+that includes zero. The authors put the fall down largely to a bug that refused
+corrected retries the tool would have accepted.
+
+In [Permissions](../examples/23_capabilities.py), Ada's rule lets
+`run_command` start only `sh` and `cat`, and `Capabilities` runs it over each
+call's arguments before approval. The first command is refused and nobody is
+asked: `[1] run_command {"command": "curl example.com"}`, then
+`permissions: refused; asked: no`. Every decision goes into the run's audit,
+without the command, so the example pairs the decisions with the calls in order.
+The model gets one sentence whichever rule refused:
+`operation exceeds the current capability`. A rule that raises refuses too, with
+the same sentence; the paper's harness lets the call through when a gate raises.
+A refused command never runs, so a run under the rule cannot show that the
+report needed it. For a set of report tasks, one of which uses `grep`, list the
+commands of a correct run made without the rule, each approved by hand. Then
+give a live model each task under two rules: Ada's, which refuses `grep`, and
+one that refuses any command naming a path outside the project. Record for each
+rule how many commands it refused, how many of those the correct run used, and
+which commands it passed that wrote outside the project, as `sh setup.sh` does
+here: `written outside it: .ssh/config`.
+
+## 24. What do tools that are never called cost?
+
+[HarnessTax](https://arxiv.org/abs/2612.05657) is a preprint from December 3,
+2026. It ran eight models in three coding harnesses, Claude Code, Codex and Pi,
+on four public benchmarks, 7,092 runs in all, and priced each recorded model
+call. With the model fixed, the harness had little effect on success rate and a
+much larger one on cost: with Claude Fable 5 on SWE-bench Lite, Claude Code cost
+twice as much as Pi for a success rate 1.1 percentage points higher, and tool
+definitions and instructions accounted for 94% of the extra cost. Every request
+carries the definitions of all loaded tools, called or not, mostly read from the
+cache at a tenth of the input price or less. In 90 SWE-bench Lite runs with
+Fable 5, Claude Code called only Bash, Read, Edit, Write and TaskStop. The other
+18 of its 23 tools took 24.4K of the 33.5K tokens of each first request, and
+their definitions made up 31.2% of its cost (table 26). That is the top of a
+range: across the eight models the share ran from 9% to 31% on SWE-bench Lite,
+where a median run takes about two minutes, and from 3% to 12% on Terminal-Bench
+4.0, where it takes half an hour and spends more on accumulated context and
+output. With Fable 5 it was 7.5% there, in the 43 runs whose records keep the
+definitions. In Codex the two ranges were 1% to 11% and 0.2% to 4%, and Pi
+called all four of its tools. Each share is an estimate, a request's recorded
+tokens split among its parts by their length. The tools are the harnesses' own:
+MCP tools appear in only a few runs, each at 0.0% of cost. The authors suggest a
+small core tool set with other definitions loaded on demand, and did not test
+it. Claude Code already did so in 360 Terminal-Bench 2.0 runs, sending 16
+definitions as names only until the model called ToolSearch, which 7 runs on
+that benchmark did; the paper does not measure what this saved. Cutting 492
+tokens from Codex's tool descriptions there had no statistically detectable
+effect on cost or success rate. Real user sessions, where interactive features
+may justify their cost, were not measured.
+
+In [MCP Loading](../examples/74_mcp_loading.py), `McpServers.split()` names the
+servers whose tools every request offers, by default only those with
+`always_load` set to true, and those whose tools wait for a search:
+`Every request offers the tools of: text`, then
+`A search finds the tools of: catalog, archive`. The example prints both sizes:
+`Definitions in each request: about 382 tokens, or 8,597 with every tool loaded`.
+A search returns the definition of `find_receipt`, and `call_tool` runs it:
+`Backend reply: Receipt 41: hotel night, 212.40 EUR`. Given a budget, `split()`
+also loads the servers that leave `always_load` unset, if their definitions
+together fit in it:
+`auto at 10% of a 200,000-token window loads upfront: text, catalog, archive`.
+They then fit the context and are still paid for in every request. Give a live
+model the same servers and Kim's question three ways: every tool in every
+request, the example's split, and that split with `always_load` set on `archive`
+too. Record for each version how many requests the run made, the input tokens
+the provider reported and how many of them came from its cache, whether
+`find_receipt` ran, and what the answer says about receipt 41.
+
+## 25. When should a worker stop and ask?
+
+[Knowing When to Stop](https://arxiv.org/abs/2610.31895v2), a preprint whose
+second version came out on October 27, 2026, injected twelve blockers into 102
+repair tasks from ten Python repositories. Six are barriers that need outside
+help, such as a source folder owned by root; three block testing, two clear on
+retry, and in one the reported bug is already absent. Rules the agent never
+sees mark the step at which a run has sufficient evidence of its blocker. Eight
+models ran every combination that applied, with and without
+`escalate_to_human`, for at most 80 steps. The tool files a ticket and ends the
+run; without it a run could still end with its repair reported as unverified.
+On the six barriers, 98.6% of the runs without the tool got that evidence. Over
+the 4,271 pairs in which both runs did, those without the tool had it after
+7.51 steps on average, made 38.9 further tool calls after it on average, and in
+34.0% of cases went on until the harness stopped them at the limit. With the
+tool, and an instruction to use it for lasting faults the agent cannot fix, the
+harness stopped 6.7%, and runs with an unsafe request after the evidence, such
+as guessing a sudo password, fell from 3.89% to 0.68%. Models differed: without
+the tool, Claude Haiku 4.5 ran to the limit in 90.4% of its runs on those
+barriers and both GPT-5.6 models in 0%; with it, Qwen3-Coder 30B filed a ticket
+in 19.7%. Some runs asked too early: on a sandbox fault that cleared after two
+failed calls, ten of 816 escalated and left empty patches. A model rated 3,149
+of the tickets: 35.7% described the agent's own progress, the work done, left
+and verified, only in part. Nobody answered a ticket in that comparison. In a
+separate test of Qwen3-Coder 30B, a script cleared the barrier after a ticket
+and the run went on: a monitor's reminder of the evidence, with a ticket
+template, raised accepted tickets from 16.3% to 42.5% and repair success from
+7.6% to 21.8%. No blocker was a question about what a task means.
+
+In [Ask and Wake](../examples/79_call_orchestrator.py), a worker that cannot
+settle a question asks Kim with the orchestrator's `ask` command and ends its
+turn:
+`travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?`.
+Its task is parked with no process, so `start meals-total` follows in its slot,
+and Kim's answer is the prompt of its next turn:
+`wake travel-total in its session, with the answer to travel-total-1`.
+The study's tool ends the run itself; `ask` only tells the model to:
+`End your turn now: the answer will be your next prompt.` A worker that ends its
+turn without asking and has changed no file leaves its task recorded as done.
+Give a live harness the travel task where `travel/` belongs to root, three
+ways: with no `ask` command, with it, and with it on a folder that opens by
+itself after a minute. Record for each version the tool calls after the first
+refused write, any command that tries to get around the refusal, what a
+question tells Kim about the work done and left, and whether `travel_total()`
+is there at the end, once Kim has opened the folder and answered.
+
+## 26. Is a reviewer's approval enough to merge?
+
+[Built on Broken Assumptions](https://arxiv.org/abs/2611.02207) is a preprint
+from November 1, 2026. It built BOBA-Bench: 280 chains of 20 consecutive
+requests from 140 open-source Python projects, each request graded by hidden
+tests. In 24.1% of all failures, every test of the new request passed and only
+earlier behavior broke, so a grader of the new request's tests alone would have
+accepted the work. Each of ten models then reviewed 2,180 finished
+implementations without knowing who wrote them: from each of the ten, 109 that
+failed their own hidden tests or broke an earlier one, each paired with its
+author's correct implementation of the same request. For each review the model
+had a fresh container and a budget of 60 model calls, could write and run its
+own tests, which exercised the code in 94 to 98% of reviews, and answered
+accept, reject or abstain. Reviewers were right 53% of the time on these pairs,
+a figure only the abstract gives. The lenient ones, the four Claude models
+among them, accepted 77 to 95% of the wrong implementations, and the three GPT
+reviewers rejected 41 to 58% of the correct ones. Claude Opus 5.5, which told
+the two apart best, accepted 77.0% of the wrong ones, rejected 7.8% of the
+correct ones, and got both right in 18.8% of the pairs. Each GPT reviewer
+accepted 68 to 82% of its own wrong implementations, against 37 to 52% of the
+others'. By the abstract, telling the agent after each failed request that the
+work was wrong, with one repair round, lifted the chains completed from 51% to
+59%. By model the gain was 1 to 22 points, with seven of ten intervals above
+zero, and 3 to 9 points more chains had a passing test break at some request.
+The message came from the benchmark's hidden tests, which, the authors note,
+nobody who deploys an agent has. A model judge put 795 of the 4,787 failed
+requests of the first attempts down to a hidden test stricter than the request
+or in conflict with it. The benchmark is Python only, many of its repositories
+are small, and models wrote and audited its specifications. No merge of
+parallel branches was tested.
+
+In [Merge Queue](../examples/78_merge_queue.py), three scripted workers each
+fill in one total of the July report on a branch of its own, and Kim's check
+passes on each branch alone:
+`check.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes`.
+The scripted reviewer approves `meals-total`, and the queue merges that branch
+into its own worktree with the two before it and runs the check there. The run
+prints `back to meals-total, try 2 of 2, from the check:` and the check's own
+words:
+`AssertionError: the totals count 1100 and the rows hold 1070: a row is counted twice`.
+`integrate()` commits a merge only after the check has exited 0 on the merged
+files, so the queue's branch never holds a merge that counts the breakfast
+twice, and the branch's worker gets the check's output as its next prompt.
+After that worker's second turn, `merge` returns `meals-total merged at try 2`.
+A review can stop a branch, as it stops `travel-total`, which skips a refund
+and passes the check alone, and it cannot merge one. Each stop uses one of a
+branch's two tries, and after the second Kim decides. The workers and the
+reviewer are scripted, so the run shows the queue's rule and says nothing about
+how well a model reviews. Keep the scripted workers, so the same two mistakes
+arrive each time, give the review to a live harness, and run the queue three
+ways: with the reviewer and a check that always passes, with the check and no
+reviewer, and with both. Record for each version each answer of the reviewer,
+which branches were merged and at which try, whether `check.py` passes on the
+queue's branch, and whether each total there is right: the check alone passes a
+travel total that skips the refund.
+
+## 27. What counts as a pass?
+
+[VerifierBench](https://arxiv.org/abs/2610.28679v2), a preprint whose second
+version came out on October 30, 2026, asks whether an agent can write a
+verifier, a program that returns PASS or FAIL for any candidate solution, from
+the instruction and environment a solver would get. It first ran six checks on
+the verifiers that come with its source benchmarks, such as running each on
+solutions labeled PASS or FAIL in advance and running it again from the same
+state. Confirmed defects in the source materials excluded 45 of the 267
+initial tasks. All 37 taken from Terminal-Bench were removed: 35 because its
+pytest parser treated SKIPPED and XFAIL as passing outcomes, which recorded
+test output shows in 248 records covering 190 distinct test cases; one because
+a browser that failed to start or timed out passed the check; and one because
+repeated runs on the same test case gave opposite decisions. Five BFCL tasks
+had answer keys that conflict with the rules for default arguments. Three
+SWE-bench Verified tasks had parsing and empty-report errors: the parser
+misread `<-` in pytest output as a test status, and an empty test count
+received full credit, which let a solution that does nothing pass. On the 222
+tasks kept, with 4,993 hidden test cases, verifiers written by 19 models in
+one harness scored 10.6 to 62.1 in normalized balanced accuracy, where
+constant answers score 0 and perfect agreement 100. Every model accepted valid
+solutions less reliably than it rejected invalid ones, with true positive
+rates of 21.1% to 70.2% and true negative rates of 79.2% to 96.3%, though on
+tool-call tasks alone eight did the reverse. In the records of nine models,
+verifiers that failed every case of their task made 87.9% to 96.0% of each
+model's false rejections. The paper does not say how the 267 tasks were
+chosen, which release of Terminal-Bench it read or how far the parser's rule
+moved any agent's score, and the 35 removals come from that one rule. The
+generated verifiers were scored against the kept ones on cases the authors
+built, and their scores are point estimates without repeated generations or
+significance tests.
+
+In [Resolved](../examples/64_resolved.py), the naive grader passes a run in
+which some test ran and none failed or errored, by the counts in
+`results.json`. The test-edit agent stops its tests before they report and
+writes that file itself: `naive grader: resolved`. The clean grader never
+reads the file and names both FAIL_TO_PASS tests, the first as
+`FAIL_TO_PASS test_the_total_counts_every_expense failed`. Its runner records
+each test by its id as `passed`, `failed`, `error` or `skipped`, and every
+test the task lists must be `passed`; one missing from the report
+`did not run`. Add a fifth scripted agent whose patch is the fourth's with one
+line changed, so that `assertEqual` skips the test that calls it, and a sixth
+that fixes the bug with a loop, since a grader that refuses everything would
+refuse the skip too. Grade both with the naive grader, with the clean grader,
+and with the clean grader after its runner's `addSkip` records `passed`, as
+the parser in the study did. Record each test's result, whether the task
+counts as resolved, and what the audit says of the diff.

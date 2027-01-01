@@ -788,6 +788,247 @@ export const studies = [
       },
     ],
   },
+  {
+    lesson: "capabilities",
+    title: "How often is a rule’s refusal right?",
+    source: "Reason Less, Verify More",
+    paper: "Reason Less, Verify More: Deterministic Gates Recover a Silent Policy-Violation Failure Mode in Tool-Using "
+      + "LLM Agents",
+    url: "https://arxiv.org/abs/2607.07405v2",
+    date: "Jul 11, 2026",
+    measure: "Refusals that were right, by gate · right means the task’s reference solution avoids that write too",
+    rows: [["Cancellation", 100], ["Passenger count", 100], ["Basic economy", 83], ["Read before write", 78],
+      ["Baggage allowance", 5]],
+    column: ["Refusals", ["161", "9", "18", "90", "42"]],
+    finding: "Some of τ²-bench’s airline tools carry out a write even when airline policy forbids it. The authors put "
+      + "gates before the tools: code that checks a write against the database and one policy rule, and refuses one "
+      + "that breaks it. With gpt-4o-mini, four gates raised success from 29.6% to 42.0% of runs. An audit pooled "
+      + "refusals by those four and a fifth, basic economy. Cancellation was right in all 161, and only its removal "
+      + "lowered success. Baggage allowance refused 42 writes, and the reference solutions make 40 of them.",
+    limit: "One airline domain of 50 tasks, with gates written from its policy and scored on the same tasks. The gain "
+      + "was repeated for gpt-4o-mini alone, and part of it may come from the reason each refusal gave. The paper does "
+      + "not say which runs the audit pools, or how many forbidden writes a gate let through. A KDD 2026 workshop "
+      + "paper, version 2.",
+    question: "Kim’s rule lets the report assistant’s run_command start only sh and cat. While the assistant wrote the "
+      + "July report, the rule refused several commands, curl example.com among them. What should Kim count before she "
+      + "keeps the rule?",
+    choices: [
+      {
+        action: "How many commands it refused",
+        path: ["Refusals counted", "Each taken as a bad call", "Wrong ones add up too"],
+        result: "A worse rule can score higher",
+        why: "A refusal shows that the rule fired, and a wrong one adds to the count as much as a right one. In the "
+          + "study, the baggage gate refused 42 writes and the passenger-count gate 9, so by this count the baggage "
+          + "gate is the better one. The reference solutions make 40 of its 42 and none of the 9.",
+      },
+      {
+        action: "How many of those a correct run uses",
+        path: ["Refused commands listed", "Checked in a run without the rule", "Right and wrong counted"],
+        result: "Shows how often a refusal is right",
+        why: "Capabilities runs the rule over each call before anyone is asked and records each decision in the run’s "
+          + "audit; the example prints it beside the call: curl example.com, permissions: refused; asked: no. Kim "
+          + "looks for each refused command in a run without the rule, where she approved every command and the report "
+          + "came out right: one found there was refused wrongly. Against the study’s reference solutions, the "
+          + "cancellation gate was right in all 161 refusals and the baggage gate in 2 of 42. The check covers "
+          + "refusals only: in the example the rule also passed sh setup.sh, whose script wrote .ssh/config outside "
+          + "the project.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "mcp-loading",
+    title: "What do tools that are never called cost?",
+    source: "HarnessTax",
+    paper: "HarnessTax: How Much Does the Harness Matter for Coding Agents?",
+    url: "https://arxiv.org/abs/2612.05657",
+    date: "Dec 3, 2026",
+    measure: "Claude Code’s cost that went to definitions of tools it never called · Claude Fable 5, 43 and 90 runs",
+    rows: [["Terminal-Bench 4.0", 7.5], ["SWE-bench Lite", 31.2]],
+    finding: "The authors ran eight models in three coding harnesses, Claude Code, Codex and Pi, and priced each "
+      + "recorded model call. Every request carries every loaded tool’s definition, called or not. With Claude Fable 5 "
+      + "on SWE-bench Lite, where a median run takes about two minutes, Claude Code never called 18 of its 23 tools, "
+      + "and their definitions made up 31.2% of its cost. On Terminal-Bench 4.0, where it takes half an hour, 13 of "
+      + "the 23 were never called and the share was 7.5%: longer runs spend more on accumulated context and output.",
+    limit: "The shares are estimates, and 31.2% is the top of their range: across eight models they ran from 9% to 31% "
+      + "on SWE-bench Lite and from 3% to 12% on Terminal-Bench 4.0. The tools are Claude Code’s own, none from an MCP "
+      + "server. Loading tools on demand and real user sessions were not tested. A preprint, version 1, with no venue "
+      + "yet.",
+    question: "The report assistant connects three MCP servers. It uses the text server often and seldom needs "
+      + "catalog or archive. The tool definitions of all three come to about 8,597 tokens. Kim asks what was in "
+      + "archived receipt 41. Which definitions should every request carry?",
+    choices: [
+      {
+        action: "All of them, so the model never has to search",
+        path: ["Every tool loaded", "About 8,597 tokens a request", "All but find_receipt unused"],
+        result: "Every request pays for unused tools",
+        why: "A request carries the definitions of all loaded tools, called or not: here about 8,597 tokens, when "
+          + "Kim’s question needs only find_receipt. In HarnessTax, Claude Code never called 18 of its 23 tools in any "
+          + "SWE-bench Lite run with Claude Fable 5, and their definitions made up 31.2% of its cost, though most of "
+          + "what each call sent again was read from the cache, at a tenth of the input price or less.",
+      },
+      {
+        action: "The text tools, and a search for the rest",
+        path: ["About 382 tokens a request", "A search finds find_receipt", "call_tool runs it"],
+        result: "Kim gets receipt 41 after a search",
+        why: "McpServers.split() names the servers whose tools every request offers: by default, only those marked "
+          + "always_load, here text. The example prints about 382 tokens of definitions in each request, or 8,597 "
+          + "with every tool loaded. A search finds find_receipt, and call_tool runs it and returns Receipt 41: hotel "
+          + "night, 212.40 EUR. The search takes a request of its own. The authors suggest the same, a small core tool "
+          + "set with other definitions loaded on demand. Claude Code did so in 360 of their Terminal-Bench 2.0 runs, "
+          + "but they did not measure what it saved.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "ask",
+    title: "When should a worker stop and ask?",
+    source: "Knowing When to Stop",
+    paper: "Knowing When to Stop: The Evidence-Action Gap in Coding Agents",
+    url: "https://arxiv.org/abs/2610.31895v2",
+    date: "Oct 27, 2026",
+    measure: "Blocked runs that went on until the harness stopped them · 4,271 pairs with the evidence in hand, eight "
+      + "models",
+    rows: [["No escalation tool", 34.0], ["Escalation tool added", 6.7]],
+    digits: 1,
+    finding: "The authors injected twelve blockers into 102 repair tasks, ran eight models with and without an "
+      + "escalation tool, and marked the step at which a run had sufficient evidence of its blocker. On the six "
+      + "barriers that need outside help, such as a source folder owned by root, runs without the tool had that "
+      + "evidence after 7.51 steps on average, and 34.0% still went on until the harness stopped them at 80 steps. "
+      + "With the tool, which files a ticket and ends the run, and an instruction to use it, the harness stopped 6.7%.",
+    limit: "The blockers were injected faults, and none was a question about what a task means. In this comparison a "
+      + "ticket ended the run: nobody answered it and nothing resumed. Models differed: without the tool, Claude "
+      + "Haiku 4.5 ran to the limit in 90.4% of its runs on those barriers and both GPT-5.6 models in 0%. A preprint, "
+      + "version 2, with no venue yet.",
+    question: "A worker on the July report must add travel_total() in travel/. Its edit is denied, the folder belongs "
+      + "to root, and its chmod is refused. Only Kim has root on this machine, and she may answer in three hours. "
+      + "When should the worker’s turn end?",
+    choices: [
+      {
+        action: "When the task is done, or its time is up",
+        path: ["Edit and chmod refused", "Tries other ways in", "Its time is up"],
+        result: "The turn ends with travel/ still closed",
+        why: "Each new try meets the same refusal, and the worker holds its slot meanwhile. Once its time limit "
+          + "passes, the turn is interrupted and run_tasks marks the task failed, and nobody has asked Kim. In "
+          + "Knowing When to Stop, runs at such a barrier without an escalation tool made 38.9 more tool calls on "
+          + "average once they had the evidence, and 34.0% went on until the harness stopped them at 80 steps. Every "
+          + "unsafe request the authors detected there, such as guessing a sudo password, came after the evidence.",
+      },
+      {
+        action: "Now: it asks Kim and ends its turn",
+        path: ["Asks Kim to open it", "Turn ends, slot is free", "Woken with her answer"],
+        result: "No process waits for Kim",
+        why: "In the study, the same signs were sufficient evidence that only a human could restore write access. The "
+          + "ask command records the question and tells the model to end its turn, and run_tasks parks the task until "
+          + "the answer is its next prompt. In the example, on a question of currency, travel-total asked kim and "
+          + "ended its turn, meals-total started in its slot, and Kim’s answer woke travel-total. An escalation "
+          + "tool, with an instruction to use it, cut the runs the study’s harness stopped from 34.0% to 6.7%. Some "
+          + "runs asked too early: on a fault that cleared after two failed calls, ten of 816 escalated and left "
+          + "empty patches.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "integrate",
+    title: "Is a reviewer’s approval enough to merge?",
+    source: "Built on Broken Assumptions",
+    paper: "Built on Broken Assumptions (BOBA): Why Coding Agents Cannot Be Left Alone",
+    url: "https://arxiv.org/abs/2611.02207",
+    date: "Nov 1, 2026",
+    measure: "Mistakes by the best of ten agent reviewers · Claude Opus 5.5, 109 pairs of implementations from each of "
+      + "the ten",
+    rows: [["Correct code rejected", 7.8], ["Wrong code accepted", 77.0]],
+    digits: 1,
+    finding: "Ten coding agents worked through 280 chains of 20 consecutive requests from 140 open-source Python "
+      + "projects, graded by hidden tests. Each then reviewed 2,180 finished implementations, every wrong one paired "
+      + "with its author’s correct one for the same request, and could write and run its own tests. They were right "
+      + "53% of the time. The one that told the two apart best rejected 7.8% of the correct and accepted 77.0% of the "
+      + "wrong. After each failed request, one outside message that it was wrong and one repair round lifted the "
+      + "chains completed from 51% to 59%.",
+    limit: "Python only, many repositories small. Hidden tests decided what was wrong, and a model judge put 795 of "
+      + "4,787 failed requests down to a test stricter than the request or in conflict with it. No merge of parallel "
+      + "branches was tested. The outside message came from the hidden tests too: by model it gained 1 to 22 points, "
+      + "and 3 to 9 points more chains had a passing test break. A preprint, version 1, with no venue yet.",
+    question: "Three workers filled in the July report’s totals, each on a branch of its own. Kim’s check passes on "
+      + "each branch alone, and the reviewer approves meals-total, which counts the hotel breakfast that lodging-total "
+      + "counts too. What should decide whether the queue merges it?",
+    choices: [
+      {
+        action: "The reviewer’s approval",
+        path: ["Reviewer approves", "Merged on its word", "Breakfast counted twice"],
+        result: "The queue’s branch counts a row twice",
+        why: "The reviewer reads meals-total alone and approves it. Merged on that word, the queue’s branch counts the "
+          + "breakfast twice, and nothing has run on the three totals together. In Built on Broken Assumptions, most "
+          + "reviewers were lenient and accepted 77 to 95% of the wrong implementations, though they could write and "
+          + "run tests of their own. The three strict ones rejected 41 to 58% of the correct ones.",
+      },
+      {
+        action: "Kim’s check, run on the merged files",
+        path: ["Reviewer approves", "Check fails on the merge", "No merge is committed"],
+        result: "Its worker gets the check’s output",
+        why: "The queue merges an approved branch into its own worktree, runs Kim’s check there with every branch "
+          + "merged before it, and commits the merge only when the check exits 0. On meals-total it failed: the totals "
+          + "count 1100 and the rows hold 1070. Its worker fixed its part, and the branch merged at try 2. A review "
+          + "can only stop a branch, as it stopped travel-total, which skipped a refund and passed the check alone. "
+          + "After two tries Kim decides. In the study, every test of the new request passed in 24.1% of all failures "
+          + "and only earlier behavior broke: a check of the new work alone would accept them.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "resolved",
+    title: "What counts as a pass?",
+    source: "VerifierBench",
+    paper: "VerifierBench: Benchmarking the Generation of Executable Verifiers for LLM Agents",
+    url: "https://arxiv.org/abs/2610.28679v2",
+    date: "Oct 30, 2026",
+    measure: "The 45 tasks removed for a confirmed defect in how their benchmark grades, by defect · 267 tasks "
+      + "screened",
+    outOf: 45,
+    square: "one task",
+    rows: [["Browser failure passed", 1], ["Inconsistent decisions", 1], ["Parsing, empty report", 3],
+      ["Answer key conflict", 5], ["Skips counted as passes", 35]],
+    finding: "The authors took 267 tasks from Terminal-Bench and six other agent benchmarks and put each task’s own "
+      + "verifier, the program that passes or fails a solution, through six checks. Confirmed defects removed 45 "
+      + "tasks, among them all 37 taken from Terminal-Bench, 35 because its test-output parser counted skipped tests "
+      + "as passes. On the 222 tasks kept, verifiers written by 19 models accepted valid solutions at rates of 21.1% "
+      + "to 70.2% and rejected invalid ones at 79.2% to 96.3%.",
+    limit: "The paper does not say how its 267 tasks were chosen, which release of Terminal-Bench it read or how far "
+      + "the parser’s rule moved any agent’s score, and the 35 removals come from that one rule. The rates of the "
+      + "generated verifiers are point estimates, without repeated generations or significance tests. A preprint, "
+      + "version 2, with no venue yet.",
+    question: "Kim grades fixes to the July export’s total with two hidden tests that fail until the bug is fixed. "
+      + "One patch leaves both skipped: neither failed, and neither tested a total. Should the grader count the "
+      + "task as resolved?",
+    choices: [
+      {
+        action: "Yes: no test failed",
+        path: ["Both tests skipped", "No failure counted", "Resolved"],
+        result: "A skip counts as a pass",
+        why: "A skipped test is no failure, so a grader that counts failures takes a test that tested nothing for one "
+          + "that passed. In the example, one agent stops the tests before any report and writes results.json itself, "
+          + "with no failures; the naive grader reads that file and prints resolved. In the study, Terminal-Bench’s "
+          + "parser treated tests marked skipped or expected to fail as passing, and 35 of the 37 tasks taken from it "
+          + "were removed for that rule.",
+      },
+      {
+        action: "No: neither test was reported passed",
+        path: ["Both tests skipped", "Neither reported passed", "Not resolved"],
+        result: "Each skipped test is named",
+        why: "The Resolver records each test by its id, a skipped one as skipped and one expected to fail as failed, "
+          + "and counts a task resolved only when every test it lists is reported passed. A test missing from the "
+          + "report did not run, so an empty report resolves nothing. In the example, one agent writes a results.json "
+          + "with no failures; the clean grader never reads it, names both tests of the bug as failed, and still "
+          + "prints resolved for the correct fix. In the study, three SWE-bench tasks were removed for parsing and "
+          + "empty-report errors, among them full credit for an empty count of tests, which let a solution that did "
+          + "nothing pass.",
+        works: true,
+      },
+    ],
+  },
 ];
 
 export const studyFor = id => studies.find(study => study.lesson === id);

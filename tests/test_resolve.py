@@ -112,6 +112,24 @@ def test_a_run_that_stops_before_its_report_reports_no_test(tmp_path):
                                    f"PASS_TO_PASS {EMPTY}: did not run"]
 
 
+def test_a_skipped_test_is_no_pass_and_neither_is_one_marked_as_expected_to_fail(places, tmp_path):
+    workspace, scratch = places
+    resolver = Resolver([task()], workspace, scratch, Sandbox())
+    # The code under test can skip the test that calls it: nothing fails, and nothing was tested.
+    skips = "import unittest\n\n\ndef total(amounts):\n    raise unittest.SkipTest('no receipts')\n"
+    graded = resolver.grade_patch(task(), {"report.py": skips})
+    assert graded["tests"] == {EVERY: "skipped", EMPTY: "skipped", TWO: "skipped"} and not graded["resolved"]
+    assert graded["failing"] == [f"FAIL_TO_PASS {EVERY}: skipped", f"PASS_TO_PASS {TWO}: skipped",
+                                 f"PASS_TO_PASS {EMPTY}: skipped"]
+    (tmp_path / "marked").mkdir()
+    (tmp_path / "marked" / "test_marked.py").write_text(
+        "import unittest\n\n\nclass Marked(unittest.TestCase):\n"
+        "    @unittest.expectedFailure\n    def test_known(self):\n        self.fail()\n\n"
+        "    @unittest.expectedFailure\n    def test_passes_now(self):\n        pass\n")
+    assert run_tests(tmp_path / "marked", Sandbox()) == {
+        "test_marked.Marked.test_known": "failed", "test_marked.Marked.test_passes_now": "failed"}
+
+
 def test_the_patch_is_what_the_workspace_changed_by_any_means(tmp_path):
     snapshot = {"report.py": CODE, "notes/old.md": "old\n", "test_shown.py": SHOWN}
     for path, text in snapshot.items():

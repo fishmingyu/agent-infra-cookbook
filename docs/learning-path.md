@@ -46,11 +46,11 @@ at Scale shows its checkpoint after its last lesson. Orchestration has four deep
 
 ## Start with a research question
 
-[Twenty-two cases from June to December 2026](research-cases.md) connect published results to decisions
+[Twenty-seven cases from June to December 2026](research-cases.md) connect published results to decisions
 in Tool Search, Agent Swarm, Tracing, Context Compaction, Retrieval, Evaluation, Programmatic Tools,
 “Edit, Test, Fix”, Optimize the Prompt, Skills From Experience, Evolve a Program, An Agent That Edits Itself,
 Prompt Caching, Prompt Injection, Approval, Durable Approvals, Subagents, Saved Facts, Model Context Protocol,
-Skills, Plans & Verification and Durable Execution.
+Skills, Plans & Verification, Durable Execution, Permissions, MCP Loading, Ask and Wake, Merge Queue and Resolved.
 Choose a question under a stage on the learning path or search for “research cases”. Compare two possible actions,
 check the evidence and follow the lesson link to see the mechanism. You can return to your previous lesson.
 At the end of each stage, **Compare a worked answer** reveals one design and a record to inspect.
@@ -153,5 +153,5 @@ further. Each has its docs and offline examples, and no lesson; read them after 
 | Request evidence | `recovery/`: `requests` | [Request evidence](reference/request-evidence.md), [request pipeline](reference/request-pipeline.md) | Tracing |
 
 For current research and the next runtime contracts, read the [Pi / DSH gap audit](frontier-harnesses.md), the
-[swarm guide](agent-swarms.md), the [kernel agent guide](kernel-agents.md) and the
-[self-improvement guide](self-improving-agents.md).
+[swarm guide](agent-swarms.md), the [guide to verifying agents](verifying-agents.md), the
+[kernel agent guide](kernel-agents.md) and the [self-improvement guide](self-improving-agents.md).
