@@ -185,9 +185,9 @@ test("a control on the soft fill changes under the pointer as plainly in dark as
 test("a thing a figure fades keeps each word at 4:1 or more on its ground in both themes, a faded row dashed", () => {
   const faded = Number(sheet.match(/\n {2}--faded: (0\.\d+);/)[1]);
   // Every fade of a thing that holds words takes the one strength: a tool never sent, a part a stage does without, a
-  // row's words once it expired or was left out, a role chip in a row still to come, a spot a lead-in passes by, and
-  // the program of Programmatic Tools while the calls made one at a time play.
-  const flows = [".flow-thing.is-shown.is-faint", ".flow-part.is-off", ".flow-coming .player-chip",
+  // row's words once it expired or was left out, a spot a lead-in passes by, and the program of Programmatic Tools
+  // while the calls made one at a time play.
+  const flows = [".flow-thing.is-shown.is-faint", ".flow-part.is-off",
     ".flow-line.is-basic.is-left > :not(.flow-tag)", ".flow-thing.is-shown.is-expired .flow-line > span:not(.flow-tag)"];
   const uses = [...flows.map((selector) => ["tools-walkthrough.css", selector]), ["lead-ins.css", ".sf-map > .sf-spot.is-idle"],
     ["lesson-diagrams.css", '.diagram-scene[data-stage="0"] .program-way[data-way="r"]']];

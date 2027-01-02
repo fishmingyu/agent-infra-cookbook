@@ -93,7 +93,8 @@ function swarmFilm({ maxRunning = 3 } = {}) {
     drawSlots();
     drawTable();
     if (error) {
-      f.event("error", `${item}: ${error}, 2 turns`, "Its receipts are unreadable scans. The clerk read them twice and ran out of turns: an error, not a crash.", {
+      f.event("error", `${item}: ${error} after 2 requests`, "Its receipts are unreadable scans. The clerk tried "
+        + "twice, and 2 requests are its limit: an error, not a crash.", {
         ...child("error"),
         tag: "clerk",
       });

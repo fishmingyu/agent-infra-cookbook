@@ -1,9 +1,9 @@
 // One way to design the report assistant at each stage. The evidence gives the reader something to check.
 export const checkpointAnswers = {
   basics: {
-    answer: "The model requests July’s travel receipts. The app parses the tool name, arguments and call ID. "
-      + "The runtime calls the tool. The Loop sends the call and its result together in the next request.",
-    evidence: "The tool message carries the same call ID. In this report, nine receipts total 1,416.40 EUR.",
+    answer: "By the call’s id. The model’s reply gives each call one, and the app writes the same id into the tool "
+      + "message that carries the result. The Loop sends the reply and the result together in the next request.",
+    evidence: "In that request, the tool message’s tool_call_id is the id of the call in the reply before it.",
   },
   context: {
     answer: "Reopen the saved Session after a restart. It holds the questions, replies and completed calls with "
@@ -22,9 +22,9 @@ export const checkpointAnswers = {
   },
   coding: {
     answer: "Search for the total function and read lines 4 and 5 of report_export.py. "
-      + "The slice that skips the first expense occurs twice. Match the loop on line 5 to replace just its slice "
-      + "with the full list.",
-    evidence: "The first test reports 275 where it expects 585. After the edit, the same test exits with code 0.",
+      + "The text expenses[1:] occurs twice, on line 5 and in reminders(). Copy more of line 5, so that the old text "
+      + "occurs only once, and replace it.",
+    evidence: "The first test run reports 275 where it expects 585. After the edit, the same test exits with code 0.",
   },
   verification: {
     answer: "Each final answer goes to the done check, a command that Kim wrote, before the Loop saves it. The "
@@ -33,8 +33,8 @@ export const checkpointAnswers = {
     evidence: "Look at the result’s check: verified, unverified or could_not_run, with the exit code behind it.",
   },
   "long-running": {
-    answer: "It may resume the run, and the call is not repeated: the model is told that it was interrupted. "
-      + "Nobody knows yet whether the order went out, so look in the order system before sending it again. "
+    answer: "It may resume the run, but not repeat the call: the model is told that it was interrupted. "
+      + "Nobody knows yet whether the order is recorded, so look in the order system before recording it again. "
       + "A tool the app has marked safe to repeat may run again, under the same operation ID.",
     evidence: "The run journal shows an attempt with no result. The order system shows order 41 once, or not at all.",
   },
@@ -60,15 +60,15 @@ export const checkpointAnswers = {
       + "own row.",
   },
   orchestration: {
-    answer: "Give each harness a worktree on a branch of its own, and start one process for each prompt. The one with "
-      + "a question ends its turn and holds no slot: Kim’s reply is its next prompt. The merge that fails is undone, "
-      + "and the check’s output goes to that branch’s worker.",
+    answer: "Give each worker a worktree on a branch of its own. The one with a question asks and ends its turn, so it "
+      + "holds no slot, and Kim’s answer is its next prompt. The merge that fails is undone, and the check’s output "
+      + "goes back to that branch’s worker.",
     evidence: "While the question waits, no process runs for that task. The queue’s branch never holds the merge that "
       + "counts 1100 where the rows hold 1070.",
   },
   evaluation: {
     answer: "Try the grader on agents whose result you know: one that does nothing, one that saves an empty report, "
-      + "one that writes a remembered total, and one that does the work. The first three must fail and the last must "
+      + "one that always writes the same total, and one that does the work. The first three must fail and the last must "
       + "pass. Only then does five of six say something about your agent.",
     evidence: "A grader that looks only for the file passes an empty report in three of three trials.",
   },

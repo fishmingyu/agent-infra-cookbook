@@ -108,7 +108,7 @@ function gantt(plan) {
     ${workers}${parent}${clock}
     <div class="sg-key" aria-hidden="true"><span><i class="sg-wait"></i>Waiting</span>
       <span><i class="sg-work"></i>Clerk</span><span><i class="sg-failed"></i>Failed</span>
-      <span><i class="sg-reply"></i>Parent</span><span><i class="sg-serial"></i>One slot</span>
+      <span><i class="sg-reply"></i>Parent</span><span><i class="sg-serial"></i>With only 1 slot</span>
       <span><i class="sg-join"></i>Table ready</span></div>
   </div>
   <div class="sg-caption"><p class="sg-summary is-shown"><strong>${capital(last)}</strong> finishes last.
@@ -172,14 +172,16 @@ export function swarmRoutesMarkup({ title, text, routes }) {
   const choices = routes.map(({ name, via, path, missing }, i) => ({
     key: via, label: `<span class="sr-name"><i class="sr-swatch is-${i + 1}" aria-hidden="true"></i>${
       emphasis(name)}</span>${routeMap(via)}`,
-    panel: `<p class="sr-description">${emphasis(path)}</p>
+    panel: `<div class="sr-description"><p class="sr-ready">${emphasis(path)}</p>
+        <p class="sr-missing">${emphasis(missing)}</p></div>
       <div class="sr-result" role="status">
         <p class="sr-ready"><b>Receipt 42 is read once</b>
           The meals clerk has the finding in time and skips the read.</p>
-        <p class="sr-missing"><b>Receipt 42 is read twice</b> ${emphasis(missing)}</p>
+        <p class="sr-missing"><b>Receipt 42 is read twice</b>
+          Nobody told the meals clerk what the receipt says, so the clerk reads it too.</p>
       </div>`,
   }));
-  const omit = `<div class="sr-controls"><label><input type="checkbox">Leave out the finding</label>${
+  const omit = `<div class="sr-controls"><label><input type="checkbox">Suppose the finding never arrives</label>${
     motionControl()}</div>`;
   return `<section><h2>${emphasis(title)}</h2><p class="lead-text">${emphasis(text)}</p>
     ${comparison("routes", "Way for the finding", choices, routes[0].via, omit)}</section>`;

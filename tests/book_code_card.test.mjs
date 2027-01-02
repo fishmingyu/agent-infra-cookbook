@@ -5,14 +5,15 @@ import test from "node:test";
 import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
 
 import {
-  CODE_ROOM, aboutMarkup, codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, mergeRanges,
-  needsKey, snippetFolds, stageGaps,
+  aboutMarkup, codeCardMarkup, codeLines, command, lessonMarkdown, linesLabel, mergeRanges, needsKey, phoneLeads,
+  snippetFolds,
 } from "../book/learn/code-card.mjs";
 import { showLines } from "../book/learn/edges.mjs";
 import { commandWords } from "../book/learn/highlight.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { films, events } from "../book/learn/films.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = {
@@ -133,61 +134,6 @@ test("highlighted code is cut into lines that each close the spans they open", (
   const lines = codeLines('<span class="syntax-string">&quot;&quot;&quot;One\ntwo\n&quot;&quot;&quot;</span>\nx = 1');
   assert.deepEqual(lines, ['<span class="syntax-string">&quot;&quot;&quot;One</span>', '<span class="syntax-string">two</span>',
     '<span class="syntax-string">&quot;&quot;&quot;</span>', "x = 1"]);
-});
-
-test("a docstring of three lines or more folds under its first line; a shorter one or a body does not", () => {
-  assert.deepEqual(docstringFold('def f(a,\n      b):\n    """One.\n\n    Two.\n    """\n    return a'), [2, 5]);
-  assert.equal(docstringFold('def f():\n    """One line."""\n    return 1'), null);
-  assert.equal(docstringFold('def f():\n    """One.\n    """\n    return 1'), null);
-  assert.equal(docstringFold("def f():\n    return 1"), null);
-  const markup = codeCardMarkup({ ...lesson, snippets: [{ ...lesson.snippets[0],
-    text: 'def spawn(self):\n    """One.\n\n    Two.\n    """\n    return 1' }] });
-  assert.match(markup, /data-line="156"[^>]*>.*One\..*data-code-fold="0".*aria-label="Show the docstring's other 3 lines"/s);
-  assert.equal((markup.match(/data-folded="0"/g) ?? []).length, 3);
-  // Inside <pre> a space between the control's tags would show as text, so it has none.
-  assert.doesNotMatch(markup.match(/<button type="button" class="code-fold"[\s\S]*?<\/button>/)[0], />\s+</);
-});
-
-test("a stage whose marked lines stand further apart than the box shows folds the lines between them", () => {
-  // Programmatic Tools' One Program and Sandbox's Start the command, as they mark ProgramTools.run and Bubblewrap.wrap.
-  assert.deepEqual(stageGaps([[52, 52], [59, 61], [86, 86], [89, 89]]), [[53, 58], [62, 85]]);
-  assert.deepEqual(stageGaps([[219, 219], [241, 241], [244, 244]]), [[220, 240]]);
-  assert.deepEqual(stageGaps([[10, 12], [20, 21]]), []);
-  const text = ["def f():", ...Array.from({ length: 39 }, (_, i) => `    x${i} = ${i}`)].join("\n");
-  const markup = codeCardMarkup({ ...lesson, snippets: [{ file: "agent/x.py", name: "f", line: 1, text }],
-    steps: { One: [[0, 2, 2], [0, 35, 36]], Two: [[0, 5, 6]] } });
-  // Line 3 stays with a pill that only One shows; 4 to 34 fold under it while One is marked. Two folds nothing.
-  assert.equal((markup.match(/data-gaps="0:3"/g) ?? []).length, 31);
-  assert.match(markup, /data-line="3"[^>]*>[^\n]*data-code-gap="0:3" hidden style="--indent:4" aria-expanded="false" aria-label="Show the 31 lines/);
-  assert.doesNotMatch(markup, /data-code-gap="1:/);
-  assert.doesNotMatch(markup.match(/<button type="button" class="code-fold" data-code-gap[\s\S]*?<\/button>/)[0], />\s+</);
-  // With their gaps folded, both stages' marked lines fit the box at once.
-  const room = (ranges) => {
-    const merged = mergeRanges(ranges);
-    const span = merged.at(-1)[1] - merged[0][0] + 1;
-    return span - stageGaps(ranges).reduce((sum, [first, last]) => sum + last - first, 0);
-  };
-  assert.ok(room([[52, 52], [59, 61], [86, 86], [89, 89]]) <= CODE_ROOM);
-  assert.ok(room([[219, 219], [241, 241], [244, 244]]) <= CODE_ROOM);
-  // The card folds a stage's gaps as the stage is marked, and the pill opens them.
-  const card = readFileSync(new URL("../book/learn/code-card.mjs", import.meta.url), "utf8");
-  assert.match(card, /showGaps\(snippet, stages\.indexOf\(stage\)\);/);
-  // Two gaps of one stage are two pills, each over the lines of its own gap: One Program's "5 more lines" opens five.
-  const program = ["def run(program):", ...Array.from({ length: 39 }, (_, i) => `    x${i} = ${i}`)].join("\n");
-  const two = codeCardMarkup({ ...lesson, snippets: [{ file: "agent/x.py", name: "run", line: 52, text: program }],
-    steps: { "One Program": [[0, 52, 52], [0, 59, 61], [0, 86, 86], [0, 89, 89]] } });
-  const pills = two.split('<span class="code-line"').slice(1).flatMap((line) =>
-    [...line.matchAll(/data-code-gap="([^"]+)"[^>]*><span data-text="(\d+) more lines"/g)]
-      .map(([, gap, count]) => [Number(line.match(/data-line="(\d+)"/)[1]), gap, Number(count)]));
-  assert.deepEqual(pills, [[53, "0:53", 5], [62, "0:62", 23]]);
-  for (const [, gap, count] of pills) assert.equal((two.match(new RegExp(`data-gaps="${gap}"`, "g")) ?? []).length, count);
-  // The card opens the gap its pill names, and no other; a stage marked anew folds its gaps again, so every line it
-  // marks shows at once.
-  assert.match(card, /key = `\$\{snippet\.dataset\.snippet\}:\$\{pill\.dataset\.codeGap\}`/);
-  assert.match(card, /gapsOf\(line\)\.some\(\(gap\) => stageOf\(gap\) === at && !open\(gap\)\)/);
-  assert.match(card, /if \(stage !== marked\) opened\.clear\(\);/);
-  assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
-    /\.code-line\.is-gapped, \.code-fold\[hidden\] \{ display: none; \}/);
 });
 
 test("as the page opens, each code box stands at the first lines the figure's stage marks, without moving the page", () => {
@@ -329,23 +275,62 @@ test("every stage a lesson marks code for is a stage its figure plays", () => {
   }
 });
 
-test("a lesson folds the machinery its figure does not teach, each block under its first line, one control each", () => {
+test("the lines no note or stage is about fold, each run under the line in view before it, one control each", () => {
   const card = { ...lesson, snippets: [{ ...lesson.snippets[0],
     text: 'def spawn(self):\n    """One.\n\n    Two.\n    """\n    if busy:\n        wait()\n        wait()\n    return 1' }],
-  folds: [[0, 160, 162], [1, 160, 161]] };
-  // The docstring's fold and the lesson's, in order; a range of another snippet is not this one's.
-  assert.deepEqual(snippetFolds(card.snippets[0], card.folds, 0), [[1, 4, true], [5, 7, false]]);
+  folds: [[0, 155, 159], [0, 160, 162], [1, 160, 161]] };
+  // A range of another snippet is not this one's.
+  assert.deepEqual(snippetFolds(card.snippets[0], card.folds, 0), [[0, 4], [5, 7]]);
   const markup = codeCardMarkup(card);
-  assert.match(markup, /data-line="160"[^>]*>.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" style="--indent:8" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
+  // A pill stands after its line, on a row of its own in the place of the lines it holds and at their indent.
+  assert.match(markup, /data-line="160"[^>]*>.*if.*busy:<\/span><button type="button" class="code-fold" data-code-fold="1" style="--indent:8" aria-expanded="false" aria-label="Show the 2 lines folded here"><span data-text="2 more lines"><\/span>/);
   assert.deepEqual([...markup.matchAll(/data-line="(\d+)" data-folded="1"/g)].map((match) => Number(match[1])), [161, 162]);
+  // Inside <pre> a space between the control's tags would show as text, so it has none.
+  for (const [pill] of markup.matchAll(/<button type="button" class="code-fold"[\s\S]*?<\/button>/g)) assert.doesNotMatch(pill, />\s+</);
   // Lines fold until the reader, or a stage that marks one, opens their block.
   const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
   assert.match(css, /\.code-line\[data-folded\]:not\(\.is-unfolded\) \{ display: none; \}/);
 });
 
-test("The Agent Loop marks what each request runs, and folds the rest, so a request's lines fit the code's box", () => {
-  // As the build resolves the loop's anchors, numbered as in agent/loop.py (tests/test_book.py runs the build's own
-  // check that each anchor names one line, and that no fold hides a marked line).
+test("on a phone a line that goes on from a bracket stands one step in, not under the bracket", () => {
+  assert.deepEqual(phoneLeads(["def f(self, one,", "           two):", "    if one:", "        return go(one,",
+    "                  two,", "", "                  three)", "    return two"]), [0, 4, 4, 8, 12, 0, 12, 4]);
+});
+
+test("a lesson's notes stand over the lines they are about, in words, and every other line folds", () => {
+  const text = 'def spawn(self):\n    """One.\n\n    Two.\n    """\n    if busy:\n        wait()\n        wait()\n    return 1';
+  // As the build gives them: what line 160 does and what line 163 does, and a fold for the lines between what shows.
+  const noted = { ...lesson, snippets: [{ ...lesson.snippets[0], text }], steps: {},
+    notes: [[0, 160, 160, "With `busy` set, it waits."], [0, 163, 163, "It returns."]], folds: [[0, 155, 159], [0, 160, 162]] };
+  const markup = codeCardMarkup(noted);
+  assert.match(markup, /<span class="code-says" style="--indent:4"><span>With <code>busy<\/code> set, it waits\.<\/span><\/span><span class="code-line" data-line="160"/);
+  assert.equal((markup.match(/class="code-says"/g) ?? []).length, 2);
+  // The notes are the book's words and not the file's: selecting or copying the code leaves them out, and the lesson
+  // copied as Markdown lists them over the code, each with its lines.
+  const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.code-says \{[^}]*user-select: none;/);
+  assert.match(lessonMarkdown(noted), /- line 160: With `busy` set, it waits\.\n- line 163: It returns\.\n\n```python/);
+  // A note of a marked line stands on the line's band.
+  assert.match(css, /:is\(\.code-line, \.code-says\)\.is-step \{ background: var\(--accent-pale\)/);
+});
+
+test("a lesson's notes alone tell its mechanism: three to seven on a card, a plain sentence each", () => {
+  const chinese = (id) => JSON.parse(readFileSync(new URL(`../book/zh/${id}.json`, import.meta.url), "utf8"));
+  for (const { id, codeNotes = [], codeAbout, codeFolds } of [curriculum.introduction, ...curriculum.lessons]) {
+    assert.ok(codeNotes.length >= 3 && codeNotes.length <= 7, `${id}: ${codeNotes.length} notes`);
+    for (const [, words] of codeNotes) {
+      assert.ok(plain(words).length <= 110 && /^[A-Z`].*\.$/.test(words) && !/[.?!] [A-Z]/.test(words), `${id}: ${words}`);
+      const says = chinese(id)[words] ?? assert.fail(`${id} has no Chinese for: ${words}`);
+      assert.ok(plain(says).length <= 50 && /。$/.test(says), `${id}: ${says}`);
+    }
+    // Over the code stands what it is in the picture, in a sentence or two. What folds follows from the notes.
+    assert.ok(codeAbout && plain(codeAbout).length <= 200, `${id}: ${codeAbout}`);
+    assert.equal(codeFolds, undefined, id);
+  }
+});
+
+test("The Agent Loop marks what each request runs", () => {
+  // tests/test_book.py runs the build's own check that each anchor names one line.
   const loop = curriculum.lessons.find((item) => item.id === "loop");
   // The figure's three requests, and the film's in the Run trace, which plays the sum under the same names.
   const names = flowStages("loop").map((stage) => stage.name);
@@ -355,22 +340,28 @@ test("The Agent Loop marks what each request runs, and folds the rest, so a requ
   const said = (stage) => JSON.stringify(loop.codeSteps[stage]);
   // A request with calls runs the batch and asks again; it never reaches `return run`. The answer never runs a batch.
   for (const stage of ["Request 1 · tool calls", "Request 2 · tool calls"]) {
-    assert.match(said(stage), /for call in calls:/);
+    assert.match(said(stage), /batch = self\._execute\(run, response\.message, calls, request\)/);
     assert.doesNotMatch(said(stage), /run\.content, run\.reasoning|self\._commit\(run, \[response\.message\]\)/);
   }
   for (const stage of ["Request 3 · the answer"]) {
     assert.match(said(stage), /self\._commit\(run, \[response\.message\]\)/);
     assert.match(said(stage), /run\.content, run\.reasoning = response\.content, response\.reasoning",2/);
-    assert.doesNotMatch(said(stage), /for call in calls:|self\._execute/);
+    assert.doesNotMatch(said(stage), /self\._execute/);
   }
-  // Every request builds its request, sends it and checks for calls.
-  for (const stage of Object.keys(loop.codeSteps))
-    assert.match(said(stage), /self\._build\(run\).*self\._send\(run, request\).*calls = response\.tool_calls/);
-  assert.equal(loop.codeFolds.length, 2);
+  // Every request builds its request, sends it on the line after, and checks for calls; the events the loop yields for
+  // its caller, which the figure leaves out, are marked nowhere.
+  for (const stage of Object.keys(loop.codeSteps)) {
+    assert.match(said(stage), /\["request = yield from self\._build\(run\)",2\].*calls = response\.tool_calls/);
+    assert.doesNotMatch(said(stage), /for call in calls:|for message in batch/);
+  }
+  const source = readFileSync(new URL("../agent/loop.py", import.meta.url), "utf8").split("\n").map((line) => line.trim());
+  assert.equal(source[source.indexOf("request = yield from self._build(run)") + 1],
+    "request, response = yield from self._send(run, request)");
 });
 
-test("no line of a code card carries two fold controls, whatever its lesson folds and its stages mark", () => {
-  // The course as the build resolves it: each lesson's snippets, the lines its stages mark and the blocks it folds.
+test("no snippet shows more than 18 lines shut, and no line carries two fold controls", () => {
+  // The course as the build resolves it: each lesson's snippets, the lines its stages mark and its notes are about, and
+  // the rest, which fold.
   const script = "import json, sys; sys.path.insert(0, '.'); from scripts.build_book import with_code; "
     + "print(json.dumps(with_code(json.load(open('book/learn/curriculum.json', encoding='utf-8')))))";
   let built;
@@ -390,34 +381,23 @@ test("no line of a code card carries two fold controls, whatever its lesson fold
     }
   }
   assert.ok(lines > 1000, lines);
-  // A snippet its lesson folds gets no stage gaps of its own, so its folds alone must bring each stage's marked lines
-  // within the code's box: the lines that still show from a stage's first mark to its last fit CODE_ROOM.
-  let checked = 0;
-  for (const item of [built.introduction, ...built.lessons].filter((entry) => entry.folds?.length && entry.steps)) {
-    item.snippets.forEach((snippet, index) => {
-      if (!item.folds.some(([at]) => at === index)) return;
-      const shut = snippetFolds(snippet, item.folds, index);
-      const hidden = (at) => shut.some(([first, last]) => at > first && at <= last);
-      for (const [stage, ranges] of Object.entries(item.steps)) {
-        const mine = ranges.filter(([at]) => at === index);
-        if (!mine.length) continue;
-        const from = Math.min(...mine.map(([, first]) => first)) - snippet.line;
-        const to = Math.max(...mine.map(([, , last]) => last)) - snippet.line;
-        let shown = 0;
-        for (let at = from; at <= to; at++) if (!hidden(at)) shown++;
-        assert.ok(shown <= CODE_ROOM, `${item.id}, ${stage}: ${shown} lines show between its marks`);
-        checked++;
-      }
-    });
+  // What stands open is what the notes and the stages are about. The code's box shows about 22 lines at once
+  // (`.code-block` in styles.css), so a stage's marked lines always stand in it together, with a note or two over them.
+  for (const { id, snippets, folds } of [built.introduction, ...built.lessons]) {
+    for (const [index, { name, text }] of snippets.entries()) {
+      const shown = folds.filter(([at]) => at === index)
+        .reduce((left, [, first, last]) => left - (last - first), text.split("\n").length);
+      assert.ok(shown <= 18, `${id}: ${name} shows ${shown} lines`);
+    }
   }
-  assert.ok(checked >= 10, checked);
 });
 
 test("a card the reader audits named shows the functions its figure plays, two at most where a lesson has sketches", () => {
   const code = (id) => curriculum.lessons.find((item) => item.id === id).code.map((ref) => ref.split("::")[1]);
   assert.deepEqual(code("stream"), ["_streamed"]);
   assert.deepEqual(code("harness"), ["drive"]);
-  assert.deepEqual(code("subagents"), ["Subagents.spawn", "Subagents.wait", "Subagents.finished"]);
+  // `_run` is where a subagent gets a Session of its own and its task alone, the idea its lesson keeps.
+  assert.deepEqual(code("subagents"), ["Subagents.spawn", "Subagents._run", "Subagents.wait", "Subagents.finished"]);
   assert.deepEqual(code("indexes"), ["Chunk.indexed", "BM25Index.scores", "VectorIndex.scores", "fuse"]);
   assert.deepEqual(code("self-edit"), ["Evaluator.run"]);
   for (const id of ["workers", "ask", "switch"]) assert.equal(code(id).length, 2, id);
@@ -443,8 +423,9 @@ test("on a phone a line of code wraps between names under its own start, its ind
   // and the indent in the line's padding, and a fold stands at the indent of the lines it holds.
   const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
   assert.match(css, /html \{[^}]*-webkit-text-size-adjust: 100%;\n {2}text-size-adjust: 100%;/);
-  const phone = css.slice(css.indexOf("@media (max-width: 600px) {\n  .code-block code"));
-  assert.match(phone, /^@media \(max-width: 600px\) \{\n {2}\.code-block code \{ width: auto; white-space: pre-wrap;/);
+  const phone = css.slice(css.indexOf("@media (max-width: 600px) {\n  .code-block {"));
+  // The box is as tall as its code there, so the page never stops moving under a thumb that crosses it.
+  assert.match(phone, /^@media \(max-width: 600px\) \{\n {2}\.code-block \{ max-height: none; \}\n {2}\.code-block code \{ width: auto; white-space: pre-wrap;/);
   assert.match(phone,
     /padding-left: calc\(var\(--gutter\) \+ \(max\(var\(--lead, 0\) - var\(--base, 0\), 0\) \* 0\.5 \+ 2\)/);
   assert.match(phone, /\.code-lead \{ position: absolute; width: 0; overflow: hidden; \}/);

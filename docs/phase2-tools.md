@@ -85,6 +85,12 @@ field. The offline response contains this call:
 request. Strings become message content directly; other JSON-compatible values
 are serialized once.
 
+A reply may hold several calls, and the next request must carry a result for each
+of them: the model API refuses a history that lacks one (LangChain's
+[note on the error](https://docs.langchain.com/oss/python/langchain/errors/INVALID_TOOL_RESULTS),
+[Claude's rules for tool results](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)).
+The loop of the next chapter therefore stores a reply and all its results as one batch.
+
 To run the full example live, omit `--offline`. A live model can return different
 call IDs, arguments, or plain text. Use `--tools my-tools.json` to replace the
 registration list.

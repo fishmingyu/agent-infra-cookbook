@@ -16,13 +16,13 @@ test("lessons with resources render their readings and diagrams", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   // By id, so a lesson added before them changes nothing here.
   assert.deepEqual(readings.map(lesson => lesson.id),
-    ["messages", "system", "loop", "retries", "caching", "indexes", "isolation", "layers", "done-check", "planning",
-      "plan-mode", "durable", "approvals", "steering", "always-on", "mcp-loading", "program", "async", "subagents",
-      "handoffs", "agent-messages", "coordination", "swarm", "teams", "architectures", "remote-agents", "harness",
-      "switch", "workers", "ask", "integrate", "eval", "trajectory", "final-state", "resolved", "improve", "optimize",
-      "experience", "evolve", "self-edit", "recursive"]);
+    ["messages", "system", "loop", "retries", "caching", "indexes", "memory", "isolation", "layers", "done-check",
+      "planning", "plan-mode", "durable", "approvals", "steering", "always-on", "mcp-loading", "program", "async",
+      "subagents", "handoffs", "agent-messages", "coordination", "swarm", "teams", "architectures", "remote-agents",
+      "harness", "switch", "workers", "ask", "integrate", "eval", "trajectory", "final-state", "resolved", "improve",
+      "optimize", "experience", "evolve", "self-edit", "recursive"]);
   for (const lesson of readings) {
-    const markup = lessonResourcesMarkup(lesson);
+    const markup = lessonResourcesMarkup(lesson) + lessonResourcesMarkup(lesson, "end");
     // A lesson whose figure, a diagram or a flow, says it all has nothing static beside it. All that stands beside
     // Subagents' is a chart of what each request carries, and its bars are drawn. What a study measured may stand
     // as a chart of its own, as Sharing a Finding's does.
@@ -115,7 +115,8 @@ test("one call at a time puts every call and result in Context; one program puts
   assert.deepEqual(shown(9, "r-"), []);
   const end = finalFrame("program");
   assert.equal(end["r-requests"].detail, "2 model requests");
-  assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "r-got").title, "$1,005 · 4 calls");
+  // A tool's result stands in Context as the tool returned it, so a reader finds the "amount" the program reads.
+  assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "r-got").title, '{"result": 1005, "calls": 4}');
   assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "l-sum").title, "$310 + $275 + $420 = $1,005");
   // The second way moves into place before its first row appears.
   assert.equal(lessonDiagramState("program", 10).hold > 0, true);
@@ -125,7 +126,7 @@ test("one call at a time puts every call and result in Context; one program puts
     .filter(([id, cell]) => cell.tone === "ok" && !id.endsWith("requests")).map(([id]) => id);
   const got = frames.findIndex(frame => frame.caption === "Tools reads them, and **$420 enters Context**.");
   assert.deepEqual(marked(got), ["l-got-4"]);
-  assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "l-got-4").title, "$420");
+  assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "l-got-4").title, '{"amount": 420, …}');
   for (let position = 0; position < frames.length - 1; position++) {
     const [now, next] = [marked(position), marked(position + 1)];
     assert.ok(now.length === 1 && !next.includes(now[0]), `${frames[position].caption}: ${now} then ${next}`);

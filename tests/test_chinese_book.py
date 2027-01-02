@@ -30,7 +30,8 @@ def course(site: Path) -> dict[str, dict]:
 
 # The sentences of a lesson's entry that its page shows: what the lesson is about, the idea to keep, its concepts,
 # tables and run.
-SHOWN = ("summary", "takeaway", "takeaways", "concepts", "resources", "exampleAbout", "codeAbout", "project", "guide")
+SHOWN = ("summary", "takeaway", "takeaways", "concepts", "resources", "exampleAbout", "codeAbout", "notes", "project",
+         "guide")
 # What an example sends a model stays as it sends it.
 SENT = ("Compare the licenses of **", "Read the **", "Total the July **")
 
@@ -126,7 +127,7 @@ def test_a_piece_is_found_however_the_source_breaks_it_and_only_where_it_is_whol
 def test_a_number_keeps_to_its_line_with_the_word_that_counts_it_and_a_mark_has_no_space_beside_it(book):
     text = "".join(path.read_text(encoding="utf-8") for path in (book / "zh" / "learn").iterdir()
                    if path.suffix in (".mjs", ".json", ".html"))
-    assert not re.search(rf"[\d%}}] {HAN}|第 [\d$]|[，。；：？！、）》] +\S|\S +[，。；：？！、（《]", text)
+    assert not re.search(rf"[\d%}}] {HAN}|第 [\d$]|[，。；：？！、）》](<[^<>]*>)* +\S|\S +[，。；：？！、（《]", text)
     assert re.search(r"第\u00a0\$\{[^}]+\}\u00a0课", text) and re.search(r"\d\u00a0个", text)
 
 

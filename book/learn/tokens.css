@@ -157,9 +157,9 @@
   /* Motion: the tokens of figure-motion.mjs, for what a figure's stylesheet moves itself. A thing fades in or out in
      place, a measure grows and a seek settles over `grow`, and a transfer travels. */
   --motion-fade: 200ms;
-  /* A thing a figure fades, as a tool never sent, a part a stage does without or a row still to come: at 85% each
-     word in it keeps 4:1 or more against its ground in either theme, so it reads as set aside and stays legible; a
-     faded row is dashed as well, so the fade is never its only mark. */
+  /* A thing a figure fades, as a tool never sent, a part a stage does without or a row that expired: at 85% each word
+     in it keeps 4:1 or more against its ground in either theme, so it reads as set aside and stays legible; a faded
+     row is dashed as well, so the fade is never its only mark. */
   --faded: 0.85;
   --motion-grow: 480ms;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -195,11 +195,11 @@
 }
 /* A title, a stage's name, a link to go on to and a row of a run break at their marks and their spaces and not inside a
    word, unless they have no other place to. A case's title in the home page's narrow column, a step of a case's path,
-   the name over a figure's number and a stage's name on a phone break between their words too (text.mjs, `wordBreaks`).
-   */
+   the name over a figure's number, a stage's name on a phone and what the home page opens with break between their words
+   too (text.mjs, `wordBreaks`). */
 :root:lang(zh)
-  :is(h1, h2, h3, h4, .flow-stage-name, .lesson-footer strong, .more-list a, .stage-cases a, .player-label,
-  .player-now-head, .case-path span, .flow-metric > span) {
+  :is(h1, h2, h3, h4, .hero-description, .flow-stage-name, .lesson-footer strong, .more-list a, .stage-cases a,
+  .player-label, .player-now-head, .case-path span, .flow-metric > span) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

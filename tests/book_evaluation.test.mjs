@@ -62,9 +62,9 @@ test("Repeated Trials' table, notes, tab and Run trace say what its example prin
   const notes = Object.fromEntries(concepts.map(({ title, text }) => [title, plain(text)]));
   // Of the eight ways three trials of an agent that works half the time can go, four pass two or more.
   const ways = [...Array(8).keys()].map((way) => [1, 2, 4].filter((bit) => way & bit).length);
-  assert.equal(ways.filter((passes) => passes >= Number(passed)).length, ways.length / 2);
-  assert.match(notes["Three trials are few"],
-    /^2 of 3 can still be luck: an agent that works only half the time has an even chance of doing as well or better/);
+  const lucky = ways.filter((passes) => passes >= Number(passed)).length / ways.length;
+  assert.ok(notes["Three trials are few"].startsWith(`${passed} of ${all} can still be luck: an agent that works only half the time `
+    + `has a ${lucky * 100}% chance of passing 2 or 3 of its ${all} trials.`), notes["Three trials are few"]);
   // A lost connection is an `error`, and the pass rate is of the other trials: example 09's multiply loses its third
   // trial, and two scored trials are too few for a pass@3. Its tab names its three tasks and their mean.
   const [more] = moreExamples;
@@ -122,7 +122,7 @@ test("Why a Trial Failed's table says what the example prints of each trial, and
       /^A failed write\. write_file needs a package that is not installed\.$/],
     "wrong result": ["1", "july.md", /^A misplaced report\. It is july\.md, outside reports\/\.$/],
     "out of turns": ["3", "reports/draft-1.md, reports/draft-2.md, reports/draft-3.md",
-      /^Three drafts\. Then the run reached its limit of four requests\.$/],
+      /^Three drafts\. The model wanted a fourth, but its four requests were used up\.$/],
   };
   printed.forEach(([trial, stopped, calls, folder], at) => {
     const [count, files, says] = shows[stopped];
@@ -132,6 +132,9 @@ test("Why a Trial Failed's table says what the example prints of each trial, and
   assert.equal(rows[0][2], "Nothing. It passes.");
   const source = readFileSync(new URL("examples/24_trajectory.py", root), "utf8");
   assert.ok(source.includes('TASK = EvalTask("july", 1, "Save July\'s report.", max_turns=4)'));
+  // Trial 6 asks for four drafts, one a request, so the report and the answer would be its fifth and sixth.
+  assert.ok(source.includes('6: [write(f"reports/draft-{number}.md") for number in (1, 2, 3, 4)],'));
+  assert.equal(rows[5][2], "The limit on requests. Four drafts, the report and the answer take six.");
   // Two repairs are to the evaluation itself: the trials the example gives a fault. With both repaired, the same agent
   // passes as many as the line under the table says.
   const own = rows.filter((row) => row[2].startsWith("The evaluation’s ")).map(([trial]) => trial);
@@ -145,14 +148,14 @@ test("Why a Trial Failed's table says what the example prints of each trial, and
     /here two of the five failures came from \*\*the evaluation itself\*\*\.$/);
   assert.equal(out.match(/^score: (.+)$/m)[1], "1 of 6");
   assert.ok(leadIn("trajectory", "before").includes("Score: 1 of 6"));
-  // The note on failure_cause gives each of its words the trials the example gives them.
-  const sorted = plain(lesson("trajectory").concepts.find(({ title }) => title === "Sorted by code").text);
+  // Over failure_cause's code, in the order it asks, each note names the trials that the example gives that cause.
   const named = {};
   for (const [trial, stopped] of printed.slice(1)) (named[stopped.replace(/: \w+$/, "")] ??= []).push(trial);
   assert.deepEqual(named,
     { "no action": ["2"], "tool error": ["3", "4"], "wrong result": ["5"], "out of turns": ["6"] });
-  assert.ok(sorted.endsWith("no action (trial 2), a tool error (3 and 4), a wrong result (5) and out of turns (6)."),
-    sorted);
+  const trials = (list) => `Trial${list.length > 1 ? "s" : ""} ${list.join(" and ")}`;
+  assert.deepEqual(lesson("trajectory").codeNotes.slice(3).map(([, words]) => words.split(":")[0]),
+    ["out of turns", "no action", "tool error", "wrong result"].map((cause) => trials(named[cause])));
 });
 
 test("Why a Trial Failed's Run trace plays five of the example's trials as their records keep them", (t) => {

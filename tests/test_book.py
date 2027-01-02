@@ -165,23 +165,35 @@ def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_th
     # Pieces joined by a newline name lines one after another, where no one of them names one line alone.
     assert build_book.code_steps({"Body": ["for each_item in items:\nyield each_item in items"]}, snippets) == {
         "Body": [[0, 11, 12]]}
-    # A fold keeps its first line in view and hides the rest, so it may not hide a line a stage marks.
-    assert build_book.code_folds([["for each_item", 3]], snippets, {"Loop": [[0, 11, 11]]}) == [[0, 11, 13]]
-    with pytest.raises(ValueError, match="Yield: a fold from line 11 hides line 12, which it marks"):
-        build_book.code_folds([["for each_item", 3]], snippets, {"Yield": [[0, 12, 12]]})
-    # Nor may it hide a single line: the pill standing in its place takes as much room as the line.
-    with pytest.raises(ValueError, match="a fold from line 11 hides one line"):
-        build_book.code_folds([["for each_item", 2]], snippets, {})
     # Every lesson's anchors hold in this checkout.
     course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
     assert all(lesson["steps"].keys() == lesson["codeSteps"].keys()
                for lesson in course["lessons"] if "codeSteps" in lesson)
-    loop = next(lesson for lesson in course["lessons"] if lesson["id"] == "loop")
-    assert len(loop["folds"]) == len(loop["codeFolds"])
+
+
+def test_a_note_stands_over_its_lines_and_the_lines_nothing_is_about_fold():
+    body = ["def total(items):", "    result = 0"] + [f"    check_number_{n}(items)" for n in range(6)] + [
+        "    for each_item in items:", "        result += each_item", "    return result"]
+    snippets = [{"name": "total", "line": 10, "text": "\n".join(body)},
+                {"name": "other_function", "line": 40, "text": "def other_function():\n    return the_other_thing"}]
+    notes = build_book.code_notes([["return the_other_thing", "Said last."],
+                                   [["for each_item", "result += each_item"], "Adds each item."]], snippets)
+    # In the code's order, whatever order the lesson writes them in.
+    assert notes == [[0, 18, 19, "Adds each item."], [1, 41, 41, "Said last."]]
+    # The first line stays in view and holds the lines up to the next that shows; a line a stage marks shows too. One
+    # line between two that show stays, as line 20 does after the loop, and so does a short snippet whole.
+    assert build_book.code_rest(notes, {}, snippets) == [[0, 10, 17]]
+    assert build_book.code_rest(notes, {"Check": [[0, 13, 13]]}, snippets) == [[0, 10, 12], [0, 13, 17]]
+    with pytest.raises(ValueError, match="two notes are about line 18"):
+        build_book.code_notes([["for each_item", "One."], [["for each_item", 2], "Two."]], snippets)
+    with pytest.raises(ValueError, match="no note is about other_function"):
+        build_book.code_notes([["for each_item", "One."]], snippets)
+    with pytest.raises(ValueError, match="0 lines hold 'nowhere at all'"):
+        build_book.code_notes([["nowhere at all", "One."]], snippets)
 
 
 def test_the_tools_lessons_list_their_code_in_the_order_their_figures_mark_it():
-    # Skills lists Catalog.listing before Skill.read: its figure lists the skills before it reads one.
+    # Skills lists Catalog.listing before Catalog.read: its figure lists the skills before it reads one.
     course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
     ids = {"hooks", "skills", "mcp", "safety", "capabilities", "sandbox", "injection", "discovery", "program", "async"}
     for lesson in course["lessons"]:
@@ -384,7 +396,7 @@ def test_the_swarm_lesson_says_what_the_runtime_does_past_max_running():
     assert set(re.findall(r"`(\w+)`", use)) <= {tool.name for tool in subagents.tools()}
     captions = (LEARN / "flow.mjs").read_text(encoding="utf-8")
     assert "The other three calls are refused: the parent must repeat them later." in captions
-    assert "The clerks take the three slots, and the other three items wait in line." in captions
+    assert "The clerks take the three slots. The other three items wait in line, and none is refused." in captions
     subagents.spawn("worker", "hold")
     with pytest.raises(ValueError, match="already running"):
         subagents.spawn("worker", "another")

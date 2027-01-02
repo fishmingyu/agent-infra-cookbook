@@ -42,7 +42,7 @@ test("the queue's film says what the example's reviewer and owners say, and move
   const run = events("integrate");
   const labels = run.events.map((event) => event.label).filter((label) => /^(review|check|back to|merged) /.test(label));
   assert.deepEqual(labels, steps);
-  // One candidate is in the stations at a time, and a merge is on the queue's branch only after its check.
+  // One branch is in progress at a time, and a merge is on the queue's branch only after its check.
   for (const event of run.events) {
     assert.ok(event.bars.station.length + event.bars.owner.length <= 1, event.label);
     const merged = run.events.slice(0, run.events.indexOf(event) + 1).filter((earlier) => earlier.label.startsWith("merged ")).length;
@@ -95,5 +95,5 @@ test("the conversation's film sends each harness what the example sends it, and 
   assert.deepEqual(held("codex"), [2, 3, 4, 5]);
   assert.deepEqual(end.bars.claude.filter((part) => part.actor === "session").map((part) => part.label), ["turn 5"]);
   assert.equal(end.counter.detail, `cursor: Claude Code ${seen("claude", 6)} · Codex ${seen("codex", 6)}`);
-  assert.deepEqual(run.phases.map((phase) => phase.title), ["Record", "Cursor", "Carry", "Resume"]);
+  assert.deepEqual(run.phases.map((phase) => phase.title), ["Record", "Cursor", "Missed turns", "Back again"]);
 });

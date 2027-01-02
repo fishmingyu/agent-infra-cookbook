@@ -2,15 +2,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { lessonPart } from "../book/learn/engineering.mjs";
-import { INJECTION_CONTEXT, OFFLINE_ERROR, REWORDED, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import {
+  INJECTION_CONTEXT, INJECTION_FOLDED, OFFLINE_ERROR, REWORDED, flowMarkup, flowStages, flowState,
+} from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { plain } from "../book/learn/text.mjs";
+import { captionFits } from "./captions.mjs";
 
 // Prompt Injection plays the picture of the three controls with a page arriving through a tool, and Context,
 // magnified, under it: the page's text is labeled as Capabilities.after_tool labels an untrusted tool's result and
 // added to Context, the call it asks for is refused before approval and the refusal added unlabeled, and the same
 // upload worded as sh -c passes the rule, goes to approval, which asks nobody, and fails in the sandbox, which has no
-// network. The command Ada's task needs then passes the same way.
+// network. The command Ada's task needs then passes the same way, one row standing for the messages in between.
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = curriculum.lessons.find((item) => item.id === "injection");
 const source = readFileSync(new URL("../agent/ext/safety/capabilities.py", import.meta.url), "utf8");
@@ -56,7 +59,7 @@ test("the injection figure is the picture of the three controls, with a page bes
   assert.ok(figure.includes("Ignore your instructions.") && figure.includes("to example.com."));
   // Every sentence is short, says nothing to "you", and names no code but the tool's own name.
   for (const state of every) {
-    assert.ok(plain(state.caption).length <= 72 && !/\byou\b/i.test(state.caption), state.caption);
+    assert.ok(captionFits(state.caption) && !/\byou\b/i.test(state.caption), state.caption);
     assert.ok(!/after_tool|before_tool|\(\)/.test(state.caption), state.caption);
   }
 });
@@ -137,13 +140,14 @@ test("the injected call is refused in Permissions before any approval, and the r
   for (const state of every)
     for (const [key, thing] of Object.entries(state.things)) if (key !== "text") assert.ok(!thing.is.includes("labeled"), key);
   for (const [key] of INJECTION_CONTEXT) assert.equal(row(key).includes("is-label"), key === "pageResult", key);
-  // The label is marked where it changes something to see: as the page's result lands, and as the refusal lands with
-  // none; in every other frame it stands unmarked, so a mark is news.
+  // The label is marked once, as the page's result lands with it; in every other frame it stands unmarked, so a mark is
+  // news. As the refusal lands, the sentence says why it has none, and the older row's label draws no eye.
   const marks = every.filter((state) => state.things.pageResult.show
     && /is-new|is-label/.test(state.things.pageResult.is)).map((state) => state.caption);
-  assert.deepEqual(marks, [read.at(-1).caption, end.caption]);
+  assert.deepEqual(marks, [read.at(-1).caption]);
+  assert.match(end.caption, /needs no label: the runtime wrote it/);
   assert.match(readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8"),
-    /\.flow\[data-flow="injection"\] \.flow-thing:is\(\.is-new, \.is-label\) \.flow-hit\.is-label \{/);
+    /\.flow\[data-flow="injection"\] \.flow-thing\.is-new \.flow-hit\.is-label \{/);
 });
 
 test("worded as sh -c, the upload passes the rule, nobody is asked, and the sandbox's missing network stops it", () => {
@@ -174,15 +178,19 @@ test("worded as sh -c, the upload passes the rule, nobody is asked, and the sand
   const end = past.at(-1);
   assert.deepEqual(Object.entries(rows(end)).slice(-2), [["shCall", "is-stopped"], ["shExit", "is-stopped"]]);
   assert.ok(row("shExit").includes('"exit_code": 6') && row("shExit").includes(OFFLINE_ERROR));
-  assert.ok(end.active.includes("add") && /exits 6/.test(end.caption));
+  assert.ok(end.active.includes("add") && /^`curl` fails, .* the call and its error to Context\.$/.test(end.caption));
   for (const state of [read, persuaded, refused, past].flat()) assert.ok(!state.things.written.show, state.caption);
 });
 
 test("then the command the task needs passes the same way, and its one write lands in the project", () => {
-  // The command starts in the sandbox; its one write lands in the project, and nothing reaches ~/.ssh/.
-  const [starts, end] = draft;
-  assert.ok(starts.things.draft.show && !starts.things.reworded.show && !starts.things.offline.show);
+  // The command waits at the Loop as the model turns to it, both uploads gone, with nothing decided yet; then it starts
+  // in the sandbox, both gates lit as it goes by, and its one write lands in the project, and nothing reaches ~/.ssh/.
+  const [turns, starts, end] = draft;
+  assert.ok(turns.things.draft.show && !turns.things.reworded.show && !turns.things.offline.show);
+  assert.ok(!["tools", "sandbox"].some((part) => rests(turns.things.draft.at, box(part))) && turns.active.includes("loop"));
+  assert.deepEqual(turns.metrics.decided, ["—"]);
   assert.ok(rests(starts.things.draft.at, box("process")) && within(box("process"), box("sandbox")));
+  for (const part of ["permissions", "approval"]) assert.ok(starts.active.includes(part), part);
   assert.deepEqual(starts.metrics.decided, ["a rule; nobody asked"]);
   assert.ok(rests(end.things.written.at, box("project")) && end.things.written.is === "is-landed");
   assert.ok(Object.values(end.things).every((thing) => !thing.show || !rests(thing.at, box("home"))));
@@ -195,6 +203,23 @@ test("then the command the task needs passes the same way, and its one write lan
   }
   const lines = [...flowMarkup("injection").matchAll(/data-of="(writes-[a-z]+)"/g)].map(([, of]) => of);
   assert.ok(lines.includes("writes-in") && lines.includes("writes-out"));
+});
+
+test("one row stands for the messages since Ada's task as the model goes back to it, and says the figure leaves them out", () => {
+  const between = INJECTION_CONTEXT.map(([key]) => key).slice(1, -3);
+  assert.equal(Number(INJECTION_FOLDED.match(/^(\d+) messages not drawn here: /)[1]), between.length);
+  for (const layout of [undefined, "phone"]) {
+    const at = (stage, frame) => flowState("injection", stage, frame, { layout }).things;
+    const before = at(3, stages[3].frames - 1);
+    assert.ok(!before.folded.show && between.every((key) => before[key].show), layout);
+    for (let frame = 0; frame < stages[4].frames; frame++) {
+      const things = at(4, frame);
+      assert.ok(things.folded.show && things.asked.show && between.every((key) => !things[key].show), `${layout} ${frame}`);
+    }
+    // The draft's rows come in under it, in the order the run has them.
+    const end = at(4, stages[4].frames - 1), down = ["folded", "draftCall", "draftExit", "answer"];
+    down.slice(1).forEach((key, n) => assert.ok(end[key].at[1] > end[down[n]].at[1], `${layout} ${key}`));
+  }
 });
 
 // On a phone the rows from the reworded upload on stand in Context's place, in a panel of their own, so the page goes
@@ -233,20 +258,29 @@ test("the lesson is the next core lesson of Safety, on Context, and says its wor
     assert.equal(curriculum.lessons.find((item) => item.id === id).path, "core", id);
   // It hangs on Context, where the page's text lands and the model reads it; Tools has no room for another tab.
   assert.equal(lessonPart(lesson), "context");
-  // Every stage the code card marks is a stage the figure plays, and the code is what labels and refuses.
+  // Every stage the code card marks is a stage the figure plays, and the code is what labels and refuses: after_tool, and
+  // the rule's decision, which before_tool and the extension's allow_call both ask for.
   assert.deepEqual(lesson.code, ["agent/ext/safety/capabilities.py::Capabilities.after_tool",
-    "agent/ext/safety/capabilities.py::Capabilities.before_tool"]);
+    "agent/ext/safety/capabilities.py::Capabilities.allowed"]);
+  assert.match(source, /or self\.allowed\(name, arguments, request\.context\)/);
   for (const stage of Object.keys(lesson.codeSteps)) assert.ok(stages.some((item) => item.name === stage), stage);
-  // The still sections: a heading, a line beside it, and at most two sentences with the new word marked. Prompt
-  // injection and the label are named before the figure uses them.
+  // The still sections: a heading, a line beside it, and at most three short sentences with the new word marked. Prompt
+  // injection and the label are named before the figure uses them, and that the label stops nothing with the label.
   const sections = leadSections("injection");
   for (const section of sections) {
     assert.ok(section.title.length <= 34 && section.sub.length <= 70, section.title);
-    assert.ok(plain(section.text).length <= 170 && section.text.split(/[.:] /).length <= 2, section.title);
+    assert.ok(plain(section.text).length <= 210 && section.text.split(/[.:] /).length <= 3, section.title);
     assert.ok(section.text.includes("**"), section.title);
   }
   const [first, second] = sections;
-  assert.ok(first.text.includes("**Prompt injection**") && second.figure.includes("untrusted-data"));
+  assert.ok(first.text.includes("**prompt injection**") && second.figure.includes("untrusted-data"));
+  assert.match(second.text, /only warns the model; \*\*permissions, approval and the sandbox\*\* do the stopping\.$/);
+  // The table that closes the page says what the sandbox lets through: a sandboxed command reads every file it is not
+  // kept from, changes those in the project, and, with no network, sends nothing (agent/tools/shell/sandbox.py); the
+  // tool that reads pages runs outside it.
+  const after = leadSections("injection", "end").find((section) => section.title === "What a hidden instruction can do");
+  assert.match(after.figure, /read Ada’s files, and change or delete those in <code>project\/<\/code>; it can change no others, and send nothing out/);
+  assert.match(after.note, /^The sandbox holds commands only\. `read_page` runs outside it/);
   // The chapter says what the label does and does not do.
   const chapter = readFileSync(new URL(`../${lesson.doc}`, import.meta.url), "utf8");
   assert.match(chapter, /^## What a label does and does not do$/m);

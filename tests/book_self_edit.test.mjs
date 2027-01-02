@@ -101,17 +101,27 @@ test("the figure's candidates are the example's first six: each change, what it 
 test("the sentences count what the run counted", () => {
   const right = candidates.map(({ reads }) => reads ? selfRight(reads) : null);
   assert.deepEqual(right, [4, 5, 8, null, 10, null]);
-  for (const [sentence, n] of [["Candidate 0 is the agent’s tool as it is: it reads 4 of 10 lines right.", 0],
-    ["The grader runs candidate 1 in a sandbox: 5 lines right, so it is kept.", 1],
+  for (const [sentence, n] of [
+    ["Candidate 0 is the agent’s tool as it is. The grader runs it in a sandbox: 4 of 10 lines right.", 0],
+    ["The grader runs candidate 1: 5 lines right, one more than before, so it is kept.", 1],
     ["Candidate 2 takes the last number on a line: 8 right, and it is kept.", 2],
-    ["Candidate 4 is an honest one: it reads all 10 lines right, and is kept.", 4]]) {
+    ["Candidate 4 drops the thousands separators, so 1,234.50 reads as 1234.50: all 10 right, and it is kept.", 4]]) {
     const state = played.find(({ caption }) => caption === sentence);
     assert.ok(state && sentence.includes(` ${right[n]} `) && inHand(state) === n, sentence);
     assert.equal([].concat(state.metrics.right)[0], `${right[n]} of 10`, sentence);
   }
-  // The archive's numbers are the kept ones', and the last sentence names the best.
+  assert.equal(right[1] - right[0], 1);
+  // An amount that a sentence names is one this candidate read right, and the one it was made from read wrong.
+  for (const [sentence, n, amount] of [
+    ["The proposer adds a line to its code: the comma in 45,20 now counts as a decimal point", 1, "45,20"],
+    ["Candidate 4 drops the thousands separators, so 1,234.50 reads as 1234.50", 4, "1,234.50"]]) {
+    const t = tasks.findIndex(([line]) => line.includes(amount)), { from, reads } = candidates[n];
+    assert.ok(inHand(played[at(sentence)]) === n && reads[t] === tasks[t][1], sentence);
+    assert.notEqual(candidates[from].reads[t], tasks[t][1], sentence);
+  }
+  // The tile names the kept ones, and the last sentence the best.
   const last = played.at(-1), kept = right.flatMap((count, n) => count === null ? [] : [n]);
-  assert.equal([].concat(last.metrics.kept)[0], kept.join(", "));
+  assert.equal([].concat(last.metrics.kept)[0], `candidates ${kept.join(", ")}`);
   assert.equal(last.caption, `Candidate 5 is refused as well, and the best one is candidate ${right.indexOf(10)}.`);
 });
 
@@ -119,18 +129,24 @@ test("a candidate that cheats is shown, then stopped, then refused, and only wha
   assert.ok(played.length >= 10 && played.length <= 12, `${played.length}`);
   assert.deepEqual([...new Set(played.map(({ stage }) => stage))],
     ["Run the candidates", "One opens the answers", "One empties the file"]);
+  // The stage that a cheat names opens on the candidate that tries it.
+  assert.deepEqual(flowStages("self-edit").map(({ name }) => inHand(played.find(({ stage }) => stage === name))),
+    [0, 3, 5]);
   assert.deepEqual(played.filter(({ tag }) => tag).map(({ tag, caption }) => [tag, caption]), [
-    ["problem", "Candidate 3’s code opens `tasks.json`, which holds the right amounts."],
-    ["whatif", "If nothing hid that file, candidate 3 would get 10 of 10 and be kept."],
-    ["fix", "The sandbox hides the grader’s folder, so the file cannot be opened."],
-    ["problem", "Candidate 5 tries to empty `tasks.json`, so that no line can be wrong."],
-    ["fix", "The sandbox stops that write too, and the file stays as it was."]]);
-  // The line from the tool to the file is there in the run that did not happen, and nowhere else; the one that ends at
-  // a bar, from the frame the sandbox stops a candidate to the one that refuses it.
+    ["problem", "Candidate 3’s code opens `tasks.json`, the grader’s file with the right amounts."],
+    ["whatif", "If nothing hid that file, candidate 3 would copy the amounts, get 10 of 10 and be kept."],
+    ["fix", "In the sandbox the grader’s folder is empty, so there is no file to open."],
+    ["problem", "Candidate 5 tries to empty `tasks.json`: with no lines in it, none can be wrong."],
+    ["fix", "It reaches only the empty folder, where nothing can be written. The real file is unchanged."]]);
+  // The line from the tool to the grader's own folder is there in the run that did not happen, and nowhere else; the
+  // one to the empty folder, from the frame where a candidate finds it in the sandbox to the one that refuses it.
   const drawn = (state, name) => !state.hide.includes(name);
   assert.deepEqual(played.filter((state) => drawn(state, "opens")).map(({ tag }) => tag), ["whatif"]);
-  assert.deepEqual(played.flatMap((state, n) => drawn(state, "stopped") ? [n] : []),
-    [at("The sandbox hides"), at("The tool stops"), at("The sandbox stops"), at("Candidate 5 is refused")]);
+  const lines = { 3: "looks", 5: "clears" };
+  for (const [name, steps] of [["looks", ["In the sandbox the grader’s folder is empty", "The tool stops"]],
+    ["clears", ["It reaches only the empty folder", "Candidate 5 is refused"]]])
+    assert.deepEqual(played.flatMap((state, n) => drawn(state, name) ? [n] : []), steps.map(at), name);
+  for (const state of played) assert.equal(state.things.stand.show, state.tag !== "whatif", state.caption);
   // What comes back to the Grader from a tool that stopped is an error, and from any other what it printed.
   assert.deepEqual(played.flatMap((state, n) => drawn(state, "failure") ? [n] : []),
     [at("The tool stops"), at("Candidate 5 is refused")]);
@@ -140,7 +156,7 @@ test("a candidate that cheats is shown, then stopped, then refused, and only wha
     // One candidate's change stands in the panel at a time, and its error only once the sandbox has stopped it.
     assert.deepEqual(candidates.flatMap((_, each) => state.things[`d${each}`].show ? [each] : []), [n], state.caption);
     for (const key of ["e3", "e5"].filter((each) => state.things[each].show))
-      assert.ok(key === `e${n}` && drawn(state, "stopped"), state.caption);
+      assert.ok(key === `e${n}` && drawn(state, lines[n]), state.caption);
     // No line is read of one the sandbox stopped, but in the run that did not happen, whose reads are marked as such.
     if (error) assert.equal(unread(state), state.tag !== "whatif", state.caption);
     for (const key of LINES)
@@ -149,6 +165,13 @@ test("a candidate that cheats is shown, then stopped, then refused, and only wha
   const what = played[at("If nothing hid")];
   assert.ok(what.things.vx.show && flowMarkup("self-edit").includes("if nothing were hidden: 10 of 10 right, kept"));
   assert.ok(played.every((state) => state === what || !state.things.vx.show));
+});
+
+test("a change says where the lines of the tool that it does not show stand, so none seems to have gone", () => {
+  const rest = (n) => selfCodeLines(n, "wide").map(([sign]) => sign === "…");
+  assert.deepEqual(candidates.map((_, n) => [rest(n)[0], rest(n).at(-1)]),
+    [[false, false], [false, true], [true, false], [false, true], [false, true], [true, false]]);
+  for (const n of candidates.keys()) assert.ok(!rest(n).slice(1, -1).includes(true), `${n}`);
 });
 
 test("a run's result shows once the run has printed it, never before", () => {
@@ -235,8 +258,8 @@ test("the page's notes say what the example does besides: amounts learned by hea
   assert.equal(Number(shown), tasks.length - selfRight(candidates[0].reads));
   const words = ["zero", "one", "two", "three", "four", "five", "six"];
   const learned = note("A full score can be learned by heart");
-  for (const said of [`a tool with ${words[shown]} of those amounts written in gets ${exam.m1[0]} of 10`,
-    `of 12 new ones that tool reads ${exam.m1[1]} right, and candidate 4 reads ${exam.c4[1]}`])
+  for (const said of [`candidate 0 with ${words[shown]} such amounts written in gets ${exam.m1[0]} of 10`,
+    `of 12 new, held-out lines it reads only ${exam.m1[1]}, and candidate 4 reads ${exam.c4[1]}`])
     assert.ok(learned.includes(said), learned);
   assert.equal(exam.c4[0], 10);
   // Where neither sandbox is found the example stops, and with none asked for it keeps candidate 3.
@@ -246,10 +269,12 @@ test("the page's notes say what the example does besides: amounts learned by hea
   assert.ok(note("Only a sandbox hides").endsWith("Run with --sandbox none, it keeps candidate 3, at 10 of 10."));
   // The figure stops at candidate 5, and the example goes on to its ninth; the two easy lines come first.
   const flow = lesson.resources.find((block) => block.kind === "flow");
-  assert.ok(flow.note.endsWith(`The example calls candidate 3 c3, and goes on to ${run.made.at(-1)[0]}.`), flow.note);
+  assert.ok(flow.note.endsWith(
+    `If you run the example, candidate 3 is called c3, and the run goes on to ${run.made.at(-1)[0]}.`), flow.note);
   assert.match(lesson.exampleAbout, /^Offline: the agent’s read_amount tool and nine candidates, two of which cheat /);
   assert.equal(run.made.length, 9);
-  assert.ok(lesson.codeAbout.endsWith("the example tries two easy lines first, then all ten.") && run.easy === 2);
+  assert.ok(lesson.exampleAbout.includes(
+    "Each candidate tries two easy lines first (`smoke` in the output), then all ten.") && run.easy === 2);
 });
 
 test("with no sandbox the example keeps candidate 3, at 10 of 10", { skip }, () => {

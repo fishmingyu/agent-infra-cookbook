@@ -116,11 +116,16 @@ test("Workspace Tools' panel is report_export.py line by line, and its calls and
   assert.match(markupOf("workspace", "f4"), /class="syntax-keyword">def<\/span> <span class="syntax-def">total</);
   assert.match(markupOf("workspace", "f15"),
     /class="syntax-keyword">return<\/span> <span class="flow-hit">expenses\[<span class="syntax-number">1<\/span>:\]</);
-  // The request sizes over the lead-in are the book's, for a larger file: its note says so, as the example prints no
-  // token count, and names the size of the file the figure edits.
+  // The request sizes over the lead-in are the book's, for a larger file, and the example prints no token count: the
+  // note calls them estimates, says what they count by, and names the size of the file the figure edits.
   assert.doesNotMatch(out, /tokens/);
-  assert.match(leadSections("workspace")[0].note,
-    new RegExp(`Sizes are illustrative; the example prints none, and the figure below edits a ${lines.length}-line file\\.$`));
+  const [bars] = leadSections("workspace");
+  assert.equal(bars.note,
+    `Estimates, at 25 tokens a line of code. The figure below uses a file of ${lines.length} lines.`);
+  // Each bar is what a request holds before a file, 1,200 tokens, and what its step adds: 400 lines read whole, then
+  // written back whole.
+  for (const sum of [1200 + 400 * 25, 1200 + 2 * 400 * 25])
+    assert.ok(bars.figure.includes(`${sum.toLocaleString("en-US")} tokens`), String(sum));
   // Its calls are the example's file-tool calls in their order, with the arguments as the model sends them; the test
   // runs between them are the next lesson's. Each result is the one the example prints for it.
   const made = exampleCalls(out).filter(([tool]) => tool !== "run_command");
@@ -142,17 +147,18 @@ test("Workspace Tools' panel is report_export.py line by line, and its calls and
   assert.match(lines[13], /The expenses after the first/);
 });
 
-test("what the file tools refuse is the whole PROTECTED list, said by why it is there", () => {
+test("the file tools refuse a path out of the workspace and the PROTECTED list, which the page says by .git", () => {
   // PROTECTED is .git and every other file something outside the sandbox runs, loads or writes, as files.py's
-  // docstring and sandbox.py's comment say; the page names .git and a shell profile by that reason, git and the shell
-  // that run them outside any sandbox (R17-C1: "which programs outside the workspace run" read as if programs ran
-  // .git; R19: "run them outside the workspace" hid that they run with no sandbox). A path out is named by how it
-  // leaves: `..`, a link or an absolute path ("up" named nothing a reader knows).
+  // docstring and sandbox.py's comment say. The page names .git alone, by the whole chain: a script put in .git/hooks,
+  // which git runs at the next commit, outside the sandbox ("which git runs outside any sandbox" left a reader asking
+  // what git runs in there, and when). A path out is named by how it leaves: `..`, a symbolic link or an absolute path
+  // ("up" named nothing a reader knows). The line by the title says why the tools check at all.
   const paths = leadSections("workspace").find((section) => section.title === "Paths stay in the workspace");
+  assert.equal(paths.sub, "The file tools run outside the sandbox, so they check each path");
   assert.match(paths.text,
-    /^A path out of the workspace, by `\.\.`, a link or an absolute path, is \*\*refused\*\*\. /);
-  assert.match(paths.text,
-    /So is a write to `\.git` or a shell profile, which git and your shell run outside any sandbox\.$/);
+    /^A path that leads \*\*out of the workspace\*\*, by `\.\.`, a symbolic link or an absolute path, is refused\. /);
+  assert.ok(paths.text.endsWith(
+    "So is a write to `.git`: at the next commit, git would run a script put in `.git/hooks`, outside the sandbox."));
   assert.match(read("agent/tools/shell/sandbox.py"),
     /keeps read-only, because something outside the sandbox runs, loads/);
   assert.match(read("agent/tools/shell/sandbox.py"), /PROTECTED = \("\.git", "\.codex", "\.vscode"/);
@@ -166,19 +172,28 @@ test("Edit, Test, Fix lands the tests' real failure in Context, then their pass,
   const made = exampleCalls(out);
   assert.deepEqual(made.map(([tool]) => tool),
     ["run_command", "search_files", "read_file", "edit_file", "edit_file", "run_command"]);
-  // The search, the read and the edits replay Workspace Tools, the lesson before, and frame by frame took 35s of
-  // Play (R22-C1): one frame says the search and draws the read, as Workspace Tools does, and one says the refused
-  // edit and draws the edit that lands. The calls it draws are the example's, in their order, those two left out.
+  // The search, the read and the refused edit replay Workspace Tools, the lesson before, and frame by frame took 35s
+  // of Play (R22-C1): one frame says the search and draws the read, and the refused edit is left out, as the line over
+  // the code says. The calls it draws are the example's, in their order, without the search and that edit.
   const drawn = callsOf("testloop");
   assert.deepEqual(drawn.map(([, tool, args]) => [tool, args]),
     made.filter((_, n) => n !== 1 && n !== 3).map(([tool, args]) => [tool, args]));
   assert.equal(joined("testloop", "readBack"), made[2][2].replace(/\n/g, " "));
   const reading = frames("testloop").find((state) => state.things.readBack.show);
-  assert.equal(reading.caption, "As in Workspace Tools, it finds def total and reads lines 4 and 5.");
+  assert.equal(reading.caption,
+    "So it finds `def total`, which adds it up, and reads lines 4 and 5, as in the last lesson.");
   assert.ok(reading.things.readCall.show && reading.active.includes("f4") && reading.active.includes("f5"));
+  // The edit that lands takes two frames, the call and then the change, as in one frame "Edited report_export.py" stood
+  // in Context before the line had changed. The second says that the change is not proven yet.
+  const asked = frames("testloop").find((state) => state.things.edit2.show);
+  assert.equal(asked.caption, "The model asks `edit_file` to take out `[1:]`, which skips the first expense.");
+  assert.ok(asked.things.f5.show && asked.things.f5.is === "is-once" && !asked.things.fixed.show);
   const edited = frames("testloop").find((state) => state.things.edited.show);
-  assert.equal(edited.caption, "As there, it names text that occurs once: line 5 now adds every expense.");
+  assert.equal(edited.caption,
+    "Tools changes line 5, which should now add every expense. Whether it does, only a test can show.");
   assert.ok(JSON.parse(made[3][1]).old_text === "expenses[1:]" && /occurs 2 times/.test(made[3][2]));
+  assert.match(lesson("testloop").codeAbout,
+    / The figure leaves out the refused edit, which the last lesson showed\.$/);
   assert.ok(edited.things.fixed.show && !edited.things.f5.show);
   assert.equal(read("examples/50_workspace.py").match(/^TEST_COMMAND = "([^"]+)"/m)[1], TEST_COMMAND);
   // What the first run prints is the failure the example's tests give under its command, from the test's name to the
@@ -263,7 +278,7 @@ test("after Edit, Test, Fix's figure one table says what can go wrong with a cha
     ["A change you want undone", "The file as it was, saved before the change"],
     ["A change nobody has read", "A copy, which reaches the workspace once someone has read it"]]);
   assert.equal(rows.length - 1, stage.length);
-  assert.equal(table.sub, "The first two are caught; this stage’s optional lessons catch the rest");
+  assert.equal(table.sub, "Each lesson of this stage catches one, in this order");
   // It stands after this figure and nowhere else in the stage.
   for (const { id } of stage) for (const where of ["before", "after", "end", "deeper"])
     assert.equal(leadIn(id, where).includes("What can go wrong with a change"), id === "testloop" && where === "after",
@@ -309,13 +324,16 @@ test("Edit, Test, Fix marks the calls each stage makes, tags only its fix, and s
   assert.match(lineOf(1, steps["Run first"][1][1]), /done = sum\(1 for message in messages/);
   assert.match(lineOf(1, steps["Run again"][1][1]), /passed = json\.loads/);
   // Running the tests first is the habit taught, not a problem: the opening frame carries no tag, and the Problem tag
-  // stands from the failure the run finds; the last stage is the fix.
+  // stands from the failure the run finds. The Fix tag stands from the run that passes, and not from the edit: until
+  // then nothing shows that the change works, which is what the lesson is about.
   const tagged = frames("testloop").map((state) => [state.stage, state.tag]);
   assert.deepEqual(tagged[0], ["Run first", ""]);
   assert.equal(frames("testloop").find((state) => state.tag === "problem").caption,
-    "One test fails, and what it printed lands in Context: 275, not 585.");
+    "One test fails, with exit code 1. The result lands in Context: the total is 275, not 585.");
+  assert.equal(frames("testloop").find((state) => state.tag === "fix").caption,
+    "Exit code 0 lands in Context: 1 test ran, and it passed.");
   assert.deepEqual([...new Set(tagged.filter(([stage]) => stage !== "Run first").map((pair) => pair.join(":")))],
-    ["Read what it names:", "Change one line:", "Run again:fix"]);
+    ["Find the cause:", "Change one line:", "Run again:", "Run again:fix"]);
   // The figure draws the tests in a sandbox, as the example's default runs them where the machine has one. Its policy
   // lets a command read the workspace and write nothing there, where the Sandbox lesson's lets one write its project,
   // and a note says both, since the reader learned the other first. What happens without a sandbox, where the example
@@ -329,8 +347,9 @@ test("Edit, Test, Fix marks the calls each stage makes, tags only its fix, and s
   const notes = lesson("testloop").concepts;
   assert.deepEqual(notes.map(({ title }) => title),
     ["Exit code 0 is the pass", "Where the tests run", "The model decides when"]);
-  assert.equal(notes[1].text, "Here the app’s sandbox lets the tests read the workspace and **write nothing in it**. In "
-    + "[Sandbox](#/lesson/sandbox/0) a command could write in its project folder: the app chooses.");
+  assert.equal(notes[1].text, "Here the app’s sandbox lets the tests read the workspace and **write nothing in it**, "
+    + "so every change goes through the file tools. In [Sandbox](#/lesson/sandbox/0) a command could write in its "
+    + "project folder: the app chooses.");
   assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
   assert.match(read("docs/phase18-workspace.md").replace(/\s+/g, " "),
     /they run without a sandbox, and the approve callback allows only the test command\./);
@@ -371,7 +390,7 @@ test("a coding figure's result lands in Context's panel as the line into Context
   assert.equal(write.things.fixed.moment, write.lanes.write.land);
   const saved = flowMotionPlan("commands", 3, 4);
   assert.equal(flowState("commands", 1, 1).caption,
-    "It prints 2,000,000 bytes of rows, and Tools saves the whole log.");
+    "It prints 2,000,000 bytes, far over the limit of 16,000. Tools saves the whole log in a file.");
   assert.ok(saved.lanes.output.draw && !saved.lanes.add?.draw);
   assert.equal(saved.things.saved.moment, saved.lanes.write.land);
 });
@@ -402,15 +421,21 @@ test("Command Limits draws the runs of examples/68_commands.py: the cut output, 
     [tool, args]));
   assert.match(made[5][2], /year=2026 token=unset/);
   assert.match(lesson("commands").exampleAbout, /The last call is about which variables a command sees, which the full chapter explains\.$/);
-  // The workspace's files: each with its lines, as the example writes it, and what the example's docstring calls it.
+  // The workspace's files, each with what the example's docstring calls it. None has a size beside it: a count of lines
+  // set this report_export.py against the longer one the two lessons before edit, which is why the first sentence
+  // calls this a new, smaller project. Only the saved log has one, which the lesson is about.
   const docstring = example.split('"""')[1].replace(/\s+/g, " ");
   const sources = { "report_export.py": "EXPORT", "test_report_export.py": "TESTS", "test_slow_export.py": "SLOW_TEST",
     "export_log.py": "EXPORT_LOG" };
-  for (const [n, [name, does, lines]] of COMMAND_FILES.entries()) {
-    assert.equal(source("examples/68_commands.py", sources[name]).split("\n").length - 1, lines, name);
+  assert.deepEqual(COMMAND_FILES.map(([name]) => name), Object.keys(sources));
+  for (const [n, [name, does]] of COMMAND_FILES.entries()) {
     assert.ok(docstring.includes(does.replace("’", "'")), does);
-    assert.equal(markupOf("commands", `file${n + 1}`).includes(`${lines} lines`), true, name);
+    assert.ok(!markupOf("commands", `file${n + 1}`).includes("flow-tag"), name);
   }
+  const count = (path, name) => source(path, name).split("\n").length - 1;
+  assert.ok(count("examples/68_commands.py", "EXPORT") < count("examples/50_workspace.py", "EXPORT"));
+  assert.equal(frames("commands")[0].caption,
+    "Ada asks what fails in a new, smaller report project. The model runs its tests with `run_command`.");
   // The tests fail, and all of their output comes back: the lines the figure shows are lines of it.
   assert.match(tests[2], /^exit code 1, timed out: no\nstdout: nothing\nstderr: [\d,]+ bytes, all of it;/);
   const files = Object.fromEntries(Object.entries(sources)
@@ -418,21 +443,23 @@ test("Command Limits draws the runs of examples/68_commands.py: the cut output, 
   const failed = runIn(files, JSON.parse(tests[1]).command);
   const [fields, ...stderr] = said("commands", "testsFailed");
   assert.equal(fields.text, 'exit_code: 1, stdout: "", timed_out: false');
-  // The lines it shows are lines of stderr, in order; where it leaves lines out, a fold says what they are: the
-  // traceback between the failure's name and its error, and the count of tests run before the verdict (R17-C1).
+  // The lines it shows are lines of stderr, in order; where the figure leaves lines out, words in parentheses say what
+  // they are, and that they are only not drawn: the traceback between the failure's name and its error, and the count
+  // of tests run before the verdict (R17-C1). An "…" there read as one more cut of Tools, beside the tag that says it
+  // cut nothing.
   const real = failed.stderr.split("\n");
   assert.equal(stderr[0].text.replace(/^stderr: /, ""), real[1].split(" (")[0]);
   const shown = stderr.filter(({ note }) => !note).map(({ text: line }) => line.replace(/^stderr: /, "").trim());
   const at = shown.map((line) => real.findIndex((each) => each.startsWith(line)));
   assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), String(at));
   assert.deepEqual(stderr.filter(({ note }) => note).map(({ text: line, note }) => [line.trim(), note]),
-    [["…", "the traceback the figure folds"], ["…", "the test count the figure folds"]]);
+    [["", "(the traceback, not drawn here)"], ["", "(the test count, not drawn here)"]]);
   assert.ok(real.slice(at[0], at[1]).some((line) => line.startsWith("Traceback")));
   assert.ok(real.slice(at[1], at[2]).some((line) => line.startsWith("Ran 1 test")));
-  assert.ok(markupOf("commands", "testsFailed").includes('<span class="flow-tag">all of it</span>'));
+  assert.ok(markupOf("commands", "testsFailed").includes('<span class="flow-tag">nothing cut</span>'));
   // The export prints 2,000,000 bytes; the first and last 8,000 come back, with the line Tools leaves between them,
   // which names the file the whole log is saved in. The rows the figure shows are the head's and the tail's first and
-  // last, and its notes count the rows between them, which the figure folds and the model reads.
+  // last, and its notes count the rows between them, which the figure leaves out and the model reads.
   const log = runIn(files, JSON.parse(exported[1]).command);
   assert.equal(log.status, 1);
   const limit = read("agent/tools/shell/command.py").match(/^OUTPUT_LIMIT = ([\d_]+)/m)[1];
@@ -447,8 +474,9 @@ test("Command Limits draws the runs of examples/68_commands.py: the cut output, 
   assert.equal(cut[0].text, 'exit_code: 1, stderr: "", timed_out: false');
   const rows = cut.slice(1).map(({ text: line, note }) => [line.replace(/^stdout: /, "").trim(), note]);
   const markerLines = marker.replace(/ (\.agent-output)/, "\n$1").split("\n").map((line) => [line, ""]);
-  assert.deepEqual(rows, [[head[0], ""], ["…", `${head.length - 2} rows the figure folds`], [head.at(-1), ""],
-    ...markerLines, [tail[0], ""], ["…", `${tail.length - 2} rows the figure folds`], [tail.at(-1), ""]]);
+  const undrawn = (part) => ["", `(${part.length - 2} rows, not drawn here)`];
+  assert.deepEqual(rows, [[head[0], ""], undrawn(head), [head.at(-1), ""],
+    ...markerLines, [tail[0], ""], undrawn(tail), [tail.at(-1), ""]]);
   assert.match(exported[2], new RegExp(`it ends: ${tail.at(-1).replace(".", "\\.")}`));
   // Only that line is what Tools added, and only it takes the new fill.
   assert.equal((markupOf("commands", "cut").match(/class="is-added"/g) ?? []).length, 2);
@@ -461,14 +489,22 @@ test("Command Limits draws the runs of examples/68_commands.py: the cut output, 
   const [, found] = search[2].match(/it ends: (.+)/);
   assert.deepEqual(text("commands", "found"), ['exit_code: 0, stderr: "", timed_out: false', `stdout: ${found}`]);
   assert.equal(found, `${log.stdout.split("\n").indexOf("exported row  50000") + 1}:exported row  50000`);
-  // The slow test under a limit of 1 second: killed, no exit code, nothing printed. Under 5 it passes after its 2.
+  // The slow test under a limit of 1 second: killed, no exit code, nothing printed. Under 5 it passes after its 2. The
+  // sentence says whose mistake the limit is and that it stands under the default, which would have let the test pass.
   const slow = Number(example.match(/time\.sleep\((\d+)\)/)[1]);
+  const standard = Number(read("agent/tools/shell/command.py").match(/^DEFAULT_TIMEOUT = (\d+)/m)[1]);
   assert.deepEqual([JSON.parse(killed[1]).timeout, JSON.parse(passed[1]).timeout], [1, 5]);
-  assert.ok(frames("commands").some((state) =>
-    state.caption === `It runs the slow test, which takes ${slow} seconds, with a limit of 1.`));
+  assert.ok(slow < standard);
+  assert.ok(frames("commands").some((state) => state.caption === "The model runs the slow test and sets its limit too "
+    + `low: 1 second, not the default ${standard}. The test takes ${slow}.`));
   assert.match(killed[2], /^exit code none, timed out: yes\nstdout: nothing\nstderr: nothing$/);
   assert.deepEqual(text("commands", "timedOut"), ['exit_code: null, stdout: "", stderr: "", timed_out: true']);
   assert.equal(atEnd("commands", "Too slow").things.timedOut.is, "is-stopped");
+  // The kill is what the lesson teaches, so it has no tag: the problem is the result that leaves the model without an
+  // answer, and the fix the run that gives one.
+  assert.deepEqual(frames("commands").filter((state) => state.tag).map(({ tag, caption }) => [tag, caption]),
+    [["problem", "The result says it timed out. With no exit code, the model cannot tell whether the test passes."],
+      ["fix", "Exit code 0 comes back: the test passes. It was only slow."]]);
   const [ok, ran, done] = text("commands", "slowPassed");
   assert.equal(ok, 'exit_code: 0, stdout: "", timed_out: false');
   assert.match(ran, new RegExp(`^stderr: Ran 1 test in ${slow}\\.\\d{3}s$`));
@@ -485,23 +521,40 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   assert.equal(out.match(/^you: (.+)$/m)[1], CHECKPOINT_LABEL);
   assert.equal(joined("checkpoints", "label"), CHECKPOINT_LABEL);
   assert.match(read("examples/50_workspace.py"), /checkpoints\.mark\(task\)/);
-  assert.match(leadIn("checkpoints", "before").replace(/<[^>]+>/g, ""), /The app opens one as Ada’s message arrives/);
+  // The page opens on the trouble, an edit that leaves nothing of the old file, and only then says what the app opens.
+  assert.match(leadIn("checkpoints", "before").replace(/<[^>]+>/g, ""),
+    /An edit writes over the file, and the old text is gone\. So as each message of Ada’s arrives, the app opens a checkpoint/);
   assert.equal(frames("checkpoints")[0].caption,
-    "Ada’s message arrives; the app opens checkpoint 1, with it as the label.");
-  // The restore is Ada's: she wants the file back as it was, though the edit passed, and the app restores the
-  // checkpoint for her. The example restores to show the way back, so the caption gives her reason as a supposition.
+    "Ada’s message arrives. The app opens checkpoint 1 and labels it with her message.");
+  // The restore is Ada's: the edit passed, and she would rather make it herself, so the app restores the checkpoint
+  // for her. The example restores to show the way back, so the caption gives her reason as a supposition.
   assert.equal(frames("checkpoints").find((state) => state.stage === "Restore").caption,
-    "Say Ada wants the file back as it was: the app restores checkpoint 1.");
-  // The fork it is set beside is the one Branches teaches, linked where it is named.
-  assert.match(leadIn("checkpoints", "before"),
-    /<a href="#\/lesson\/branches\/0">fork<\/a> goes back to an earlier message/);
+    "If Ada would rather fix line 5 herself, the app restores checkpoint 1.");
+  // A restore keeps its checkpoint, and the next message opens the next one: mark() counts on from the newest.
+  assert.equal(frames("checkpoints").at(-1).caption,
+    "Checkpoint 1 stays, so Ada can go back to it again. Her next message opens checkpoint 2.");
+  assert.equal(python(["-c", `
+import tempfile
+from pathlib import Path
+from agent.ext.workspace.checkpoints import Checkpoints
+with tempfile.TemporaryDirectory() as folder:
+    (workspace := Path(folder).resolve() / "workspace").mkdir()
+    checkpoints = Checkpoints(workspace, workspace.with_name("store"))
+    checkpoints.mark("the first message")
+    checkpoints.restore(1)
+    print(checkpoints.restore(1), checkpoints.mark("the next message"))
+`]), "[] 2\n");
+  // What a restore leaves alone stands after the figure: the conversation, whose way back is the fork that Branches
+  // teaches, linked where it is named.
+  assert.match(leadIn("checkpoints", "after"),
+    /<strong>conversation<\/strong>: to go back there, <a href="#\/lesson\/branches\/0">fork<\/a> it at an earlier message/);
   // The refused edit saves nothing: the checkpoint is written only once a write's checks have passed, so the
   // checkpoint still holds no file when the second edit's save comes.
   assert.ok(out.indexOf("old_text occurs 2 times") < out.indexOf("Edited report_export.py"));
   assert.match(read("agent/tools/files.py"),
     /`before_write\(file\)` is called with the absolute path once every check has passed/);
   const refused = frames("checkpoints")
-    .find((state) => state.caption.startsWith("The first edit is refused, its text found twice"));
+    .find((state) => state.caption.startsWith("The first edit names text that occurs twice, so it is refused."));
   assert.ok(refused.things.nothing.show && !refused.things.copy.show);
   // The copy holds the file as it was: its 15 lines, line 5 as the example prints it after the restore.
   const lines = EXPORT.split("\n").slice(0, -1);
@@ -528,9 +581,9 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   // out, as the test that makes a second edit and a new file under one checkpoint checks it.
   assert.equal(out.match(/^ {2}-> Edited /gm).length, 1);
   const after = leadIn("checkpoints", "after").replace(/<[^>]+>/g, "");
-  assert.ok(after.includes("A second edit of a file adds no copy, so a restore puts back the file as it first was."),
-    after);
-  assert.ok(after.includes("A file a tool creates is noted as not existing, and a restore deletes it."), after);
+  assert.ok(after.includes(
+    "A second edit of the file adds no copy, so a restore puts back the file as it was before the first."), after);
+  assert.ok(after.includes("A file that was not there before has no copy, so a restore deletes it."), after);
   const pinned = read("tests/test_checkpoints.py").split("\ndef ")
     .find((body) => body.startsWith("test_a_restore_puts_back_changed_files_and_removes_created_ones"));
   assert.equal(pinned.match(/call\("edit_file", path="export\.py"/g).length, 2);
@@ -677,9 +730,9 @@ test("on a phone the coding figures stand their panels under the overview, every
       const marked = Object.keys(after.things).filter((key) => after.things[key].show
         && look(before, key) !== look(after, key)
         && (after.things[key].is || after.active.includes(key) || after.about.includes(key)));
-      // The tests' second run opens the changed file: its line 5 lights in the file's panel, where a phone's view
-      // stands, since the parts that run them stand above it there and nothing in view changed (R19-C1).
-      if (id === "testloop" && after.caption.startsWith("They open the changed file"))
+      // The tests' second run calls the changed code: line 5 lights in the file's panel, where a phone's view stands,
+      // since the parts that run them stand above it there and nothing in view changed (R19-C1).
+      if (id === "testloop" && after.caption.startsWith("The test calls the changed code"))
         assert.ok(marked.includes("fixed"), `${id} ${to}`);
       for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {

@@ -5,6 +5,7 @@
 .so-lesson pre { margin: 0; overflow-x: auto; font: var(--text-xs) / 1.65 var(--mono); }
 .so-lesson code { font-family: var(--mono); }
 /* Code in the page's running text, its notes and the run's result, set as in every lesson's (DESIGN.md, Typography). */
+.so-intro > p code,
 .so-section > p code {
   font: 400 var(--text-xs) / 1 var(--mono);
   color: var(--ink);
@@ -126,6 +127,8 @@
   transition: background-color 220ms ease-out, color 220ms ease-out;
 }
 .so-stage.is-active { color: var(--accent-ink); }
+/* On a phone a Chinese name breaks at its space, as a stage's name does (tokens.css), and leaves no character alone. */
+:root:lang(zh) .so-stage { word-break: keep-all; }
 /* The mark of the current step has no outline. It moves as a stretch: the edge it is heading with goes first, and
    the other edge catches up and settles, so the eye is led to the next step before the mark has left the last. */
 .so-stage-indicator {
@@ -157,6 +160,9 @@
 .so-generated pre code { display: flex; align-items: center; width: max-content; min-height: 1.55em; }
 .so-generated-text { display: inline-block; flex: none; min-width: 0; white-space: pre; }
 .so-generated-text.is-typing { overflow: hidden; }
+/* While a token is appended the text keeps its old width for a moment, so a break in it would fold it and move all
+   under it: only a small phone's box, below, may break it. */
+.so-generated-text wbr { display: none; }
 /* On a phone the answer's box keeps less room at its sides, so the whole answer stands in it on one line at 390px.
    Narrower, as at 375 and 360, it breaks after the comma between its fields (`{"title":"Travel report",` /
    `"total":125}`), and the box keeps room for both lines from the first frame, so nothing under it moves (R8-03): the
@@ -167,6 +173,7 @@
   .so-generated pre code { display: block; width: auto; }
   .so-generated-text { display: inline; white-space: pre-wrap; }
   .so-generated-text .so-run { white-space: pre; }
+  .so-generated-text wbr { display: inline; }
   .so-generated-text.is-typing { display: inline-block; white-space: pre; vertical-align: bottom; }
   .so-generated .so-caret { display: inline-block; margin-right: -3px; vertical-align: text-bottom; }
 }

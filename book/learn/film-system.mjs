@@ -67,8 +67,8 @@ function systemFilm() {
   const record = (actor, label, note, { at = null, ...extra } = {}) =>
     f.event(actor, label, note, { ...extra, view: inspect(at) });
 
-  f.phase("The rules", "The app sets one rule. A second comes from AGENTS.md, a file of rules kept in the repository "
-    + "the agent works in.");
+  f.phase("The rules", "The app sets one rule. A second comes from AGENTS.md, where the project the app "
+    + "works on keeps its own.");
   record("app", 'system = "Answer in one sentence."', "This rule guides every reply. Each request carries it as a system message.", {
     line: 0,
     at: "rule",
@@ -77,7 +77,7 @@ function systemFilm() {
   head.label = current.short;
   head.message.content = current.text;
   record("app", `${PROJECT.file} · ${JSON.stringify(PROJECT.text)}`,
-    "The project’s own rule, read once from its file. It joins the app’s rule under a heading that names the file.", {
+    "The project’s own rule, read once from its file. It joins the app’s rule, under a line that names the file.", {
     line: 2,
     at: "project",
   });

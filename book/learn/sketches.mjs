@@ -58,13 +58,13 @@ const both = (down, up) => `<div class="sk-pair is-upright">${wire("down", down)
 const driveWays = () => panels("ways", [
   { title: "A process for each prompt", built: true,
     picture: stack(yourProgram(), both("prompt", "events"), harness("openai", "exits when it is done")),
-    gain: "**Nothing to keep alive.** Each prompt is a command line and the lines it prints.",
+    gain: "**Nothing to keep alive.** Each prompt starts one command, and your program reads the lines it prints.",
     cost: "**Nothing goes in** while it works." },
-  { title: "A native SDK or app server",
-    picture: stack(yourProgram(), `<div class="sk-pair is-upright is-open">${wire("both", "native protocol")}</div>`,
+  { title: "Its own SDK or server",
+    picture: stack(yourProgram(), `<div class="sk-pair is-upright is-open">${wire("both", "its own protocol")}</div>`,
       harness("openai", "stays running")),
     gain: "**More can be sent** while it works.",
-    cost: "**A client for each harness.** The Claude Agent SDK and `codex app-server` each speak their own protocol." },
+    cost: "**New code for each harness**: the Agent SDK for Claude Code, `codex app-server` for Codex." },
   { title: "Agent Client Protocol",
     picture: stack(yourProgram(), `<div class="sk-pair is-upright is-open">${wire("both", "one protocol")}</div>`,
       `<span class="sk-adapter">adapter</span>`, harness("openai")),
@@ -103,8 +103,8 @@ const branchRow = (row, name, under, writes) => `<div class="sk-branch-row">${br
   <span class="sk-lanes">${lanes(row)}</span><span class="sk-writes">${writes}</span></div>`;
 const taskBranches = () => `<div class="sk-branches" style="--rows:${TASKS.length + 1}">
   <span class="sk-head">Branch, and its worktree</span><span class="sk-head">Commits</span><span class="sk-head">What it may write</span>
-  ${branchRow(0, "main", "Kim’s own checkout",
-    `<small>nothing:</small>${fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>stay Kim’s</small>`)}
+  ${branchRow(0, "main", "Kim’s own checkout", `<small>no worker writes</small>${
+    fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>they stay Kim’s</small>`)}
   ${TASKS.map((task, at) => branchRow(at + 1, task.name, `<code>worktrees/${task.name}</code>`,
     task.writes.map((path) => fileName(path)).join(""))).join("")}
   <span class="sk-graph-key"><span><i class="sk-dot is-main"></i>Kim’s commit</span>
@@ -137,8 +137,8 @@ export const seen = (to, turns) => SWITCH.slice(0, turns).reduce((last, turn, at
 // Each sketch: what it shows, in words, for a reader who cannot see it, and its markup. Where its columns do not fit
 // side by side it stands them one under another (sketches.css).
 const SKETCHES = {
-  "drive-ways": ["Four ways to drive a harness: a process for each prompt, which this lesson builds; a native SDK or "
-    + "app server; the Agent Client Protocol; and a terminal.", driveWays],
+  "drive-ways": ["Four ways to drive a harness: a process for each prompt, which this lesson builds; its own "
+    + "SDK or server; the Agent Client Protocol; and a terminal.", driveWays],
   "task-branches": ["Four branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
     + "them: they stay Kim’s. Each task has a branch and a worktree of its name, leaves Kim’s commit and ends on its own commit, and may "
     + "write a directory and its test: travel-total travel/ and tests/test_travel.py, and meals-total and lodging-total "

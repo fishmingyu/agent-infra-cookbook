@@ -337,14 +337,23 @@ test("Durable Approvals' trace plays examples/21_approvals.py: two orders, Kim's
 test("Steering's trace plays examples/38_interactive_inputs.py: the inputs, the order of requests and the answer", skip, () => {
   const out = run("38_interactive_inputs");
   const film = events("steering").events;
+  // The example's sources say only A and B, so the trace has the words of the lesson's figure, and the two are compared
+  // by which input each request brings. Both are asked the same first.
   const asked = film.filter(event => /^request #\d+ · /.test(event.label)).map(event => event.label.replace(/^request #\d+ · /, ""));
-  assert.deepEqual(asked, after(out, "request order: ").split(" -> "));
+  const typed = film.filter(event => event.label.startsWith("enqueue(")).map(event => event.label.match(/^enqueue\("(\w+)", "([^"]+)"/).slice(1));
+  const order = after(out, "request order: ").split(" -> ");
+  assert.equal(asked[0], order[0]);
+  assert.deepEqual(asked.slice(1), typed.map(([, text]) => text));
+  assert.deepEqual(typed.map(([id]) => id), order.slice(1).map(text =>
+    source("38_interactive_inputs").match(new RegExp(`enqueue\\('(\\w+)', '${text}'`))[1]));
   // The trace starts at request 1: the example's stop before it, and the first input it saved, are its chapter's.
-  const inputs = film.filter(event => event.label.startsWith("enqueue(")).map(event => event.label.match(/^enqueue\("(\w+)"/)[1]);
-  assert.deepEqual(["root", ...inputs], after(out, "input receipts: ").split(", "));
+  assert.deepEqual(["root", ...typed.map(([id]) => id)], after(out, "input receipts: ").split(", "));
   assert.equal(after(out, "requests before reopen: "), "0");
   assert.match(film[0].label, /^request #1 · /);
-  assert.equal(film.findLast(event => event.actor === "model").label, after(out, "answer: "));
+  // The run returns the answer to the last input: in the example the summary that `Summarize the answer` asks for.
+  const last = film.findLastIndex(event => event.actor === "model");
+  assert.ok(film[last - 1].label.endsWith(` · ${typed.at(-1)[1]}`));
+  assert.ok(order.at(-1).startsWith("Summarize") && after(out, "answer: ").startsWith("Summary: "));
   // No input waits at the end, so a run started again finds nothing to do.
   assert.ok(film.at(-1).label.endsWith("nothing waits · run ends"));
   assert.equal(after(out, "idle activation: "), "None");

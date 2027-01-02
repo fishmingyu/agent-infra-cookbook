@@ -42,6 +42,26 @@ When two rules disagree: what the person asked for comes first, then `AGENTS.md`
   such as what is being changed, or how one agent reaches another.
 - **Show it fail** (S.6), and say what it does not do (S.7).
 
+## Where a reader stops
+
+The book's reader is a computer science student who writes Python, has taken operating systems and databases, and has never
+built an agent ([the teaching design](../../../docs/learning-design.md) says it in full). Fresh readers went through every
+lesson and said where they stopped. These came up most:
+
+- **An agent word nobody explained**: harness, trajectory, held-out, or a name of the book's own. Explain it in the
+  sentence that first uses it, or link the lesson that teaches it. Leave out what the reader's courses taught, such as
+  what a process, a lock, an exit code or SQL is: a sentence spent there stands between them and the idea.
+- **A picture that says what and not why.** A step's sentence names the part that changes as the picture does; a second
+  short one says why it happened, or what follows from it, where a newcomer would not see the point.
+- **Code with no words on it.** Say over the few lines that carry the idea what they do (`codeNotes`), so that reading
+  only these sentences gives the mechanism. The rest of the code folds.
+- **A name with no part in the story.** Say who Kim is, and what `_send` does, on each page that uses them.
+- **A story that does not add up**: an amount, a file or an order that changes between the opening, the figure, the answer
+  and the research case; an example nobody marked as made up; a model's claim told as a fact.
+- **A limit left out.** Where a reader would take a control for more than it is, the page says what it does not cover.
+- **A result in a paper's words.** Say what was compared and on what kind of task, answer the question in the title, and
+  give at most three numbers, each with what it counts.
+
 ## Paragraphs and sentences
 
 - S.1 One point a paragraph. Test: sum it up in one short sentence, without effort.

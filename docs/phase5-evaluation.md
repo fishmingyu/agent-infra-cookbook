@@ -22,7 +22,7 @@ all 3 pass, pass^3: 0%
 ```
 
 The task is to save July's report. A model picks each word by chance among the
-likely ones, so the same request can end in two ways. Here the replies are
+likely ones, so the same task can end in two ways. Here the replies are
 scripted to differ: in trial 2 no tool is called and the answer is "Saved." all
 the same. A single run would have shown an agent that works or one that does
 not, whichever it happened to be. The share of trials that pass, the **pass

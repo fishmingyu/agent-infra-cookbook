@@ -180,13 +180,13 @@ test("a stop leaves nothing the frame brings cut in two by the header or the fad
 });
 
 test("what a frame brings is what it shows anew or marks anew, not what only dims or turns its face", () => {
-  // Compaction on a desk: the message lands in Context and in Session; the summary only loses its new mark and the
-  // gauge its light.
+  // Compaction on a desk: the message lands in Context and in Session, whose rows are a line of 26; the summary only
+  // loses its new mark and the gauge its light.
   const desk = stepTo("compaction", "wide", "Ada asks to add both totals");
-  const drawn = { summary: 98, u3: 32, eu3: 32, window: 52 };
+  const drawn = { summary: 98, u3: 32, eu3: 26, window: 52 };
   const landed = flowRows(...desk, parts(flowMarkup("compaction")), drawn, "settle");
   assert.deepEqual(landed.brings, [boxOf(desk[1], drawn)("u3"), boxOf(desk[1], drawn)("eu3")]);
-  assert.deepEqual(landed.brings, [[476, 508], [682, 714]]);
+  assert.deepEqual(landed.brings, [[476, 508], [571, 597]]);
   assert.deepEqual(landed.marks, [60, 508]);
   // What it changes and still shows holds those too: all four.
   assert.deepEqual(landed.shown, ["summary", "u3", "eu3", "window"].map(boxOf(desk[1], drawn)));
@@ -233,30 +233,28 @@ test("at 1280x800 and at 390x844 the steps a review found cut end with their cha
   const without = ({ brings, shown, ...rows }) => rows;
 
   // Context Compaction on a desk, 1280x800: the header is 64, the foot holds 133 and the stage draws at 0.8964.
-  // Session's new row ended 9px under the foot.
+  // Session's new row ended 9px under the foot. Session's rows are shorter now, so the room holds all the step
+  // changes: both rows and the gauge over them, which only dims, stand whole there from wherever the reader stood.
   const desk = { above: 64, below: 800 - 133 - FOOT_FADE };
   const compaction = stepTo("compaction", "wide", "Ada asks to add both totals");
-  const drawn = { summary: 98, u3: 32, eu3: 32, window: 52 };
+  const drawn = { summary: 98, u3: 32, eu3: 26, window: 52 };
   const landed = flowRows(...compaction, parts(flowMarkup("compaction")), drawn, "settle");
-  let left = 0;
   for (const top of tops) {
     const at = stop(landed, 0.8964, desk, top);
-    for (const key of ["u3", "eu3"])
+    for (const key of ["window", "summary", "u3", "eu3"])
       assert.ok(whole(at(boxOf(compaction[1], drawn)(key)), desk), `compaction ${key} from ${top}`);
-    // The gauge over them only dims, and the header never cuts it: its label stands whole or is gone.
-    assert.ok(!cutBy(desk.above)(at(boxOf(compaction[1], drawn)("window"))), `compaction gauge from ${top}`);
-    left += whole(stop(without(landed), 0.8964, desk, top)(boxOf(compaction[1], drawn)("eu3")), desk) ? 0 : 1;
   }
-  assert.ok(left > 0, "the step no longer needs what it brings to keep Session's row in the room");
 
   // Prompt Injection on a phone, 390x844: the header is 56, the foot holds 186 and the stage draws at 0.9107. The
-  // call, its exit and the answer landed under the foot, a screen under the file the call wrote.
+  // call, its exit and the answer landed under the foot, a screen under the file the call wrote, while the uploads' rows
+  // stood over them. With one row in the place of those (flow.mjs INJECTION_FOLDED) the three stand near enough to be
+  // whole from anywhere, whether or not the step names its places.
   const phone = { above: 56, below: 844 - 186 - FOOT_FADE };
   const injection = stepTo("injection", "phone", "`draft.md` lands in `project/`");
   const sized = { written: 27, draftCall: 66, draftExit: 84, answer: 48 };
   const wrote = flowRows(...injection, parts(flowMarkup("injection", { layout: "phone" })), sized, "settle");
   assert.equal(wrote.brings.length, 4);
-  left = 0;
+  let left = 0;
   for (const top of tops) {
     const at = stop(wrote, 0.9107, phone, top);
     for (const key of ["draftCall", "draftExit", "answer"])
@@ -264,7 +262,7 @@ test("at 1280x800 and at 390x844 the steps a review found cut end with their cha
     assert.ok(!cutBy(phone.above)(at(boxOf(injection[1], sized)("written"))), `injection written from ${top}`);
     left += whole(stop(without(wrote), 0.9107, phone, top)(boxOf(injection[1], sized)("answer")), phone) ? 0 : 1;
   }
-  assert.ok(left > 0, "the step no longer needs its places to keep the answer in the room");
+  assert.equal(left, 0, "the step needs its places again to keep the answer in the room");
 
   // Workers on a phone, 390x844: the foot holds 164 and the stage draws at 0.9345. The header cut the pill for the
   // worker's turn 12px into.
@@ -282,44 +280,39 @@ test("at 1280x800 and at 390x844 the steps a review found cut end with their cha
   }
   assert.ok(left > 0, "the step no longer needs what it brings to keep the pill whole");
 
-  // Prompt Caching on a phone, 390x844: the foot holds 186 and the stage draws at 0.9345. Its sixth request lights
-  // nine parts, 768px of them over a room of 586, and from the request's top the fade cut the seventh in two. The
-  // page goes on to the last seven, each whole, with the line between the cached parts and the new ones among them.
-  const held = { above: 56, below: 844 - 186 - FOOT_FADE };
+  // Prompt Caching on a phone: the foot holds 186. Its sixth request lights nine parts, and from the request's top the
+  // fade cut the seventh in two. At 390x844, where the stage draws at 0.9345, the nine stand whole in the room, now
+  // that a call, an answer and a result are a line each. At 375x667, at 0.8899, they are 539px over a room of 409, and
+  // the page goes on to the last eight, each whole, with the line between the cached parts and the new ones among them.
   const caching = stepTo("caching", "phone", "Request 6 starts with all of request 5");
   const order = ["summary", "u2", "c2", "t2", "a2", "u3", "c3", "r1", "r2"];
-  const request = { summary: 174, u2: 48, c2: 84, t2: 102, a2: 66, u3: 48, c3: 156, r1: 48, r2: 48 };
+  const request = { ...Object.fromEntries(order.map((key) => [key, 48])), summary: 174 };
   const sent = flowRows(...caching, parts(flowMarkup("caching", { layout: "phone" })), request, "settle");
   assert.equal(sent.brings.length, order.length);
-  for (const top of tops) {
-    const at = stop(sent, 0.9345, held, top), on = (key) => at(boxOf(caching[1], request)(key));
-    assert.deepEqual(order.filter((key) => whole(on(key), held)), order.slice(2), `caching from ${top}`);
-    for (const key of order) for (const edge of [held.above, held.below])
-      assert.ok(!cutBy(edge)(on(key)), `caching ${key} from ${top}`);
+  for (const [screen, scale, kept] of [[844, 0.9345, order], [667, 0.8899, order.slice(1)]]) {
+    const held = { above: 56, below: screen - 186 - FOOT_FADE };
+    for (const top of tops) {
+      const at = stop(sent, scale, held, top), on = (key) => at(boxOf(caching[1], request)(key));
+      assert.deepEqual(order.filter((key) => whole(on(key), held)), kept, `caching at ${screen} from ${top}`);
+      for (const key of order) for (const edge of [held.above, held.below])
+        assert.ok(!cutBy(edge)(on(key)), `caching ${key} at ${screen} from ${top}`);
+    }
   }
 });
 
 test("on a phone a step stops on what its sentence is about, with its change where both fit, and cuts no row", () => {
   // The header is 56 and the stage draws at 0.8899. Each of these steps stopped on the end of its change, with what
-  // its sentence names out of view over it or cut by the header: the summary, the clock's mark, the first two levels,
-  // the saved tool a search finds, and one of the three tools found, which the step leaves as it was.
-  const caching = { tools: 63, system: 66, clock15: 102, summary: 174, u1: 66, c1: 84, t1: 102, a1: 66, u2: 48, c2: 84,
-    t2: 102, a2: 66, u3: 48 };
+  // its sentence names out of view over it or cut by the header: the summary, the clock's mark and the first two
+  // levels.
+  const caching = { tools: 63, system: 66, clock15: 102, summary: 174, u1: 66, c1: 48, t1: 48, a1: 48, u2: 48, c2: 48,
+    t2: 48, a2: 48, u3: 48 };
   const isolation = { page: 66, kernelRow: 48, keyRow: 66, allowedRow: 48, absentLine: 22, process: 136,
     container: 136, gvisor: 136, microvm: 136 };
-  const servers = { rowText: 32, rowCatalog: 32, rowArchive: 32, savedFind: 27, savedList: 27, textRunning: 26,
-    catalogRunning: 26, archiveWaiting: 26, cUser: 48, cFind: 66, cMatches: 102 };
-  const found = ["calendar_cancel", "calendar_create", "calendar_search"];
-  const named = ["run_command", ...found, "expenses_file", "expenses_list", "expenses_check", "travel_book",
-    "travel_change", "travel_cancel", "run_command_offered", "asked"];
-  const tools = { ...Object.fromEntries(named.map((key) => [key, 44])), more: 34, finder: 62, caller: 62, groups: 170,
-    search: 62, runSearch: 27 };
   for (const [id, sentence, held, tall, lead, seen] of [
-    ["caching", "The summary comes after the system prompt", 186, caching, ["system", "summary"], ["u2", "c2"]],
-    ["caching", "Every request after it reads only the tools", 186, caching, ["tools", "clock15"], ["u1", "c1", "t1"]],
+    ["caching", "In request 5 the summary follows the system prompt", 186, caching, ["system", "summary"],
+      ["u2", "c2"]],
+    ["caching", "Request 3 has a new time again", 186, caching, ["tools", "clock15"], ["u1", "c1", "t1", "a1"]],
     ["isolation", "A command can run at four levels", 156, isolation, ["process", "container"], ["gvisor"]],
-    ["mcp-loading", "As in Tool Search, a search of the saved", 156, servers, ["savedFind"], ["savedList", "cUser"]],
-    ["discovery", "Three tools share a word with the query", 225, tools, found, []],
   ]) {
     const [before, after] = stepTo(id, "phone", sentence), box = boxOf(after, tall);
     const small = { above: 56, below: 667 - held - FOOT_FADE };
@@ -340,6 +333,27 @@ test("on a phone a step stops on what its sentence is about, with its change whe
     }
     assert.ok(hidden > 0, `${id}: the step no longer needs its lead`);
   }
+  // The two searches need no lead, and wherever the reader stood the page stops with what their sentences name whole.
+  // Tool Search draws six of its hundred tools, so the three found show with the call and every other row of Tools.
+  // MCP Loading's search brings only the saved tool, its result a step of its own.
+  const held = ["run_command", "calendar_cancel", "calendar_create", "calendar_search", "expenses_file", "travel_book"];
+  const tools = { ...Object.fromEntries([...held, "run_command_offered", "asked"].map((key) => [key, 44])), more: 34,
+    finder: 62, caller: 62, groups: 170, search: 62, runSearch: 27 };
+  const servers = { rowText: 32, rowCatalog: 32, rowArchive: 32, savedFind: 27, savedList: 27, textRunning: 26,
+    catalogRunning: 26, archiveWaiting: 26, cUser: 48, cFind: 66 };
+  for (const [id, sentence, foot, tall, named] of [
+    ["discovery", "Three tools have it", 225, tools, [...held, "more", "runSearch"]],
+    ["mcp-loading", "Tools searches the saved list and finds `find_receipt`", 156, servers, ["savedFind"]],
+  ]) {
+    const [before, after] = stepTo(id, "phone", sentence), box = boxOf(after, tall);
+    const small = { above: 56, below: 667 - foot - FOOT_FADE };
+    assert.deepEqual(after.lead, []);
+    const rows = flowRows(before, after, parts(flowMarkup(id, { layout: "phone" })), tall, "settle");
+    for (const top of tops) {
+      const at = stop(rows, 0.8899, small, top);
+      for (const key of named) assert.ok(whole(at(box(key)), small), `${id} ${key} from ${top}`);
+    }
+  }
   // It comes before the change's effect, where that would fit too, and stands with the change where the two fit.
   const [first, effect] = [[100, 200], [700, 900]];
   const split = { span: [-200, 900], end: effect, brings: [effect], lead: first, rows: [first, effect] };
@@ -353,11 +367,11 @@ test("on a phone a step stops on what its sentence is about, with its change whe
     Array.from({ length: frames }, (_, frame) => flowState(id, stage, frame, { layout })));
   const leads = ["caching", "isolation", "mcp-loading", "discovery"]
     .flatMap((id) => [...framesOf(id, "wide"), ...framesOf(id, "phone")]).filter(({ lead }) => lead.length);
-  assert.equal(leads.length, 2 * 5);
+  assert.equal(leads.length, 2 * 3);
   for (const { lead, things, caption } of leads) assert.ok(lead.every((key) => things[key]?.show), caption);
   // At 390x844 the room holds the summary's change, and stopped with the system prompt, which the step leaves as it
   // was, 9px under the header. It holds both now, and cuts no row.
-  const [before, after] = stepTo("caching", "phone", "The summary comes after the system prompt");
+  const [before, after] = stepTo("caching", "phone", "In request 5 the summary follows the system prompt");
   const rows = flowRows(before, after, parts(flowMarkup("caching", { layout: "phone" })), caching, "settle");
   const large = { above: 56, below: 844 - 186 - FOOT_FADE }, box = boxOf(after, caching);
   const shown = Object.keys(caching).filter((key) => after.things[key].show);
@@ -382,18 +396,17 @@ test("however a step is reached, the page shows that step's own change, and not 
   assert.ok(go.indexOf("frame = toFrame;") < go.indexOf("followRows(prior() || before"));
   assert.match(flow, /const earlier = prior\(\);\n {4}if \(earlier\) followRows\(earlier, "jump"\);/);
   // The held foot marks the number that change is of. Back into a step, it marked a number that the next step had
-  // changed, beside a sentence on the two this one changes, as Done Check's eighth step does and its ninth changes a
-  // third.
+  // changed, beside a sentence on the one this step changes, as Retries' third step waits two seconds and its fourth
+  // sends attempt 2.
   assert.match(flow, /const since = prior\(\) \|\| painted;\n {6}tally\.innerHTML = tallyLine\(scene, state,/);
   const numbers = (from, to) => Object.keys(to.metrics).filter((key) => from.metrics[key][0] !== to.metrics[key][0]);
-  const checks = flowStages("done-check").flatMap(({ frames: count }, stage) =>
-    Array.from({ length: count }, (_, frame) => flowState("done-check", stage, frame, { layout: "phone" })));
-  const again = checks.findIndex(({ caption }) => caption.startsWith("The model answers again, and the check runs"));
-  const own = numbers(checks[again - 1], checks[again]), later = numbers(checks[again + 1], checks[again]);
-  assert.deepEqual([own.length, later.length], [2, 1]);
-  assert.ok(!own.includes(later[0]));
+  const tries = flowStages("retries").flatMap(({ frames: count }, stage) =>
+    Array.from({ length: count }, (_, frame) => flowState("retries", stage, frame, { layout: "phone" })));
+  const waits = tries.findIndex(({ caption }) => caption.startsWith("A rate limit clears with time"));
+  assert.deepEqual([numbers(tries[waits - 1], tries[waits]), numbers(tries[waits + 1], tries[waits])],
+    [["slept"], ["attempt"]]);
   // The two stops differ: what the tenth step changes stands far over the ninth's event.
-  const [before, after] = stepTo("stream", "phone", "`data: [DONE]` ends the stream");
+  const [before, after] = stepTo("stream", "phone", "`data: [DONE]` says the whole response has arrived");
   const frames = flowStages("stream").flatMap(({ frames: count }, stage) =>
     Array.from({ length: count }, (_, frame) => flowState("stream", stage, frame, { layout: "phone" })));
   const undone = frames[frames.findIndex((state) => state.caption === after.caption) + 1];

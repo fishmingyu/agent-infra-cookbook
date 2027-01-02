@@ -199,7 +199,7 @@ These examples run offline, and four of the lessons have a research case:
 | --- | --- | --- |
 | Parallel Workers | None yet | `uv run python -m examples.77_isolate_workers`: one of three workers is sent back for a file its task may not write |
 | Always-On Agents | None yet | `uv run python -m examples.57_always_on`: a clock and a webhook start one agent's three runs, one at a time |
-| Merge Queue | [Is a reviewer's approval enough to merge?](research-cases.md#26-is-a-reviewers-approval-enough-to-merge) | `uv run python -m examples.78_merge_queue`: three branches pass alone and fail together |
-| Ask and Wake | [When should a worker stop and ask?](research-cases.md#25-when-should-a-worker-stop-and-ask) | `uv run python -m examples.79_call_orchestrator`: two parked workers each wake with the answer to their question |
-| Grade a Code Fix | [What counts as a pass?](research-cases.md#27-what-counts-as-a-pass) | `uv run python -m examples.64_resolved`: an agent rewrites a test it can see, and one of two graders passes it |
-| Durable Execution | [When may a restart repeat a write?](research-cases.md#22-when-may-a-restart-repeat-a-write), from a study with six simulated services | `uv run python -m examples.16_durable`: a process dies after a write and before its result is saved |
+| Merge Queue | [Is an agent's review enough to merge a branch?](research-cases.md#26-is-an-agents-review-enough-to-merge-a-branch) | `uv run python -m examples.78_merge_queue`: three branches pass alone and fail together |
+| Ask and Wake | [Does a stuck agent stop and ask for help?](research-cases.md#25-does-a-stuck-agent-stop-and-ask-for-help) | `uv run python -m examples.79_call_orchestrator`: two parked workers each wake with the answer to their question |
+| Grade a Code Fix | [Does a skipped test count as passed?](research-cases.md#27-does-a-skipped-test-count-as-passed) | `uv run python -m examples.64_resolved`: an agent rewrites a test it can see, and one of two graders passes it |
+| Durable Execution | [When is it safe for an agent to repeat a write?](research-cases.md#22-when-is-it-safe-for-an-agent-to-repeat-a-write), from a study with six simulated services | `uv run python -m examples.16_durable`: a process dies after a write and before its result is saved |

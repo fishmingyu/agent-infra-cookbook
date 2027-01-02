@@ -10,7 +10,8 @@ import { CONTEXT, HANDBOOK, HITS, QUESTIONS, answerRank, parseHit } from "../boo
 import { events } from "../book/learn/films.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { CONCEPTS, HANDBOOK as HANDBOOK_TEXT, cosine, embed, explain, words } from "../book/learn/search-demo.mjs";
+import { CHUNKS, CONCEPTS, HANDBOOK as HANDBOOK_TEXT, HOW, INDEXES as TABS, cosine, embed, explain, searchDemoMarkup,
+  words } from "../book/learn/search-demo.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -88,32 +89,36 @@ test("the film and the page hold what the example prints", { skip: printed === n
   assert.equal(said("bm25"), `BM25 ranks the answer, ${cab.answer}, ${ORDINAL[answerRank("bm25", 0)]}: it shares `
     + `${shares(cab.answer)} with the question, while ${top.id} shares ${shares(top.id)}, for ${top.score} against `
     + `${bm25.score}.`);
-  // The vectors name the concepts the passage and the question both name, then the one each names alone, as the
-  // example prints them (R23).
+  // The vectors name the concepts the passage and the question both name, then, in a sentence of its own, the one each
+  // names alone, as the example prints them (R23).
   const concepts = (line) => line.split(", ").map((pair) => pair.split(" ")[0]);
   const [question, chunk] = [concepts(cab.vectors.asked), concepts(cab.vectors.chunk)];
   const of = (names, other, keep) => list(names.filter((name) => other.includes(name) === keep));
-  assert.ok(said("vectors").includes(`both name a ${of(chunk, question, true)}; it also names a `
-    + `${of(chunk, question, false)}, the question a ${of(question, chunk, false)}: a cosine of `
+  assert.ok(said("vectors").includes(`it and the question both name a ${of(chunk, question, true)}. It also names a `
+    + `${of(chunk, question, false)}, and the question a ${of(question, chunk, false)}, so the cosine is `
     + `${parseHit(cab.hits.vectors[0]).score}.`), said("vectors"));
+  // A fused score is read from its places: where the two rankings put the passage, then the sum they make.
   const fused = parseHit(cab.hits.hybrid[0]).score;
-  assert.ok(said("hybrid").includes(`= ${fused}, from BM25 ${ORDINAL[answerRank("bm25", 0)]}`));
+  assert.ok(said("hybrid").includes(`it is ${ORDINAL[answerRank("bm25", 0)]} by BM25 and ${
+    ORDINAL[answerRank("vectors", 0)]} by Vectors, so `) && said("hybrid").endsWith(` = ${fused}.`), said("hybrid"));
   // The second section's context is the one the example's model wrote, in front of the passage's own text.
   const [, with_] = resource("One passage, without and with its context").parts;
   assert.deepEqual(with_.lines.slice(0, 2).map(plain), [printed.context, printed.text]);
   assert.match(printed.questions[2].hits.contextual[0], /^handbook\.md:17 \S+ \(bm25 1, vectors 1\)$/);
-  // The document and the questions above them are the example's, with each answer marked where it stands.
-  const [opening] = leadSections("indexes");
-  const source = read("examples/58_search_index.py");
-  const handbook = source.match(/HANDBOOK = """([\s\S]*?)"""/)[1].split("\n").filter(Boolean);
-  const file = opening.figure.match(/<div class="sf-doc">[\s\S]*?<\/div>/)[0];
-  const drawn = [...file.matchAll(/<span( class="is-listed")?>([^<]*)<\/span>/g)];
-  assert.deepEqual(drawn.map(([, , line]) => line.replace("&#39;", "'")), handbook);
-  assert.deepEqual(drawn.filter(([, listed]) => listed).map(([, , line]) => line).sort(),
-    QUESTIONS.map(([, , text]) => text).sort());
-  const asked = opening.figure.slice(opening.figure.indexOf(file) + file.length);
-  assert.deepEqual([...asked.matchAll(/<span>([^<]+)<\/span>/g)].map(([, text]) => text),
-    QUESTIONS.map(([question]) => question));
+  // The page opens on what Retrieval's search misses: the demo's first question, whose answer BM25 puts where the
+  // opening says, since each says the ride in a word the other lacks.
+  const [opening, way] = leadSections("indexes");
+  assert.ok(plain(opening.text).startsWith(`Asked “${cab.question}”`), opening.text);
+  assert.ok(opening.text.includes(`only **${ORDINAL[answerRank("bm25", 0)]}**`), opening.text);
+  const [asks, answers] = [words(cab.question), words(cab.answerText)];
+  assert.ok(opening.text.endsWith("the question says cab while the answer says taxis."));
+  assert.deepEqual([asks.includes("cab"), asks.includes("taxis"), answers.includes("cab"), answers.includes("taxis")],
+    [true, false, false, true]);
+  // Then the way out, over the same passages and questions the demo has.
+  assert.ok(way.text.startsWith("A **search index** ") && plain(way.text).includes(
+    `the ${printed.chunks} sentences of an expense handbook`));
+  assert.ok(way.note.includes("the five questions") && printed.questions.length === 5 && TABS.length === 4);
+  assert.equal(CHUNKS.length, printed.chunks);
 });
 
 test("a score is what the runtime's formulas give: a cosine, and 1 / (60 + rank) for each ranking", () => {
@@ -123,7 +128,7 @@ test("a score is what the runtime's formulas give: a cosine, and 1 / (60 + rank)
   const norm = (v) => Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
   const worked = (a.reduce((sum, x, at) => sum + x * b[at], 0) / norm(a) / norm(b)).toFixed(2);
   assert.equal(cosine(a, b).toFixed(2), worked);
-  assert.ok(plain(explain("vectors", question)).includes(`a cosine of ${worked}`));
+  assert.ok(plain(explain("vectors", question)).includes(`the cosine is ${worked}`));
   assert.equal(parseHit(HITS.vectors[0][0]).score, worked);
   // The fused score adds one term for each ranking the chunk is in, at the ranks BM25 and the vectors gave it.
   const [, bm25Rank, vectorRank] = HITS.hybrid[0][0].match(/\(bm25 (\d), vectors (\d)\)$/).map(Number);
@@ -238,20 +243,29 @@ test("Anthropic's numbers are marked as Anthropic's and linked, and the reductio
   assert.ok(retrieval.concepts.some((concept) => plain(concept.text).includes("200,000 tokens")));
 });
 
-test("before the demo the page gives a passage's context as the example's model wrote it, and where the index sits",
-  () => {
-  // The line a model writes for "It must be filed within 30 days.", the passage no index finds without it, quoted
-  // from the example's CONTEXTS, so Contextual is a picture before its tab plays.
+test("the demo and the box under it give a passage's context as the example's model wrote it, and the page says where "
+  + "the index sits", () => {
+  // The line a model writes for "It must be filed within 30 days.", the passage no index finds without it, from the
+  // example's CONTEXTS. The Contextual tab says what a passage's context is, and that it is not the runtime's Context,
+  // over rows that show each one; the box under the demo sets this one beside the passage alone.
   const source = read("examples/58_search_index.py");
   const written = source.match(/"It must be filed within 30 days\.":\s*"([^"]+)"/)[1];
-  const before = leadIn("indexes", "before");
-  assert.ok(before.includes(`<strong>Contextual</strong> merges them too`) && before.includes(`“${written}”`));
+  assert.ok(HOW.contextual.includes("a model wrote one more line for each") && HOW.contextual.includes("the passage’s **context**"));
+  assert.ok(HOW.contextual.endsWith("nothing to do with the runtime’s Context."));
+  assert.ok(plain(searchDemoMarkup().replace(/<[^>]+>/g, "")).includes(written));
+  const [alone, led] = resource("One passage, without and with its context").parts;
+  assert.equal(plain(led.lines[0]), written);
+  // Why no index finds it alone: the two words a reader takes for one.
+  assert.ok(alone.lines[1].includes("file and filed are two words"));
+  assert.ok(words(QUESTIONS[2][0]).includes("file") && words(QUESTIONS[2][2]).includes("filed"));
   // The index stands where the runtime has it: the model's search_knowledge call goes from the Loop through Tools to
-  // Knowledge, whose search ranks its passages with a BM25 index (Knowledge.search builds one each time).
+  // Knowledge, whose search ranks its passages with a BM25 index (Knowledge.search builds one each time). It comes
+  // after the demo, with who builds the other three.
   const sits = leadSections("indexes").find((section) => section.title === "Where the index sits");
   for (const name of ["Loop", "Tools", "Knowledge", "BM25 index"])
     assert.ok(sits.figure.includes(`${name}</span>`), name);
-  assert.ok(sits.text.includes("**search_knowledge**") && sits.text.includes("**BM25**"));
+  assert.ok(sits.text.startsWith("`search_knowledge`") && sits.text.includes("**BM25**") && sits.text.includes("your app builds it"));
   assert.match(read("agent/ext/memory/retrieval.py"), /index = BM25Index\(/);
-  assert.ok(before.indexOf("Contextual</strong> merges") < before.indexOf("Where the index sits"));
+  assert.ok(leadIn("indexes", "after").includes("Where the index sits"));
+  assert.ok(!leadIn("indexes", "before").includes("Where the index sits"));
 });

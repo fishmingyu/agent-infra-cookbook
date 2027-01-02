@@ -93,11 +93,15 @@ const last = tokenChoices([
 
 export const DECODING_FRAMES = [
   decode("", "start", "Start with an **empty answer**."),
-  decode(PREFIX, "prefix", "Generate `title`, then begin `total`."),
-  decode(PREFIX, "score", "Calculate the **next-token probabilities** for the text so far.", first),
-  decode(PREFIX, "filter", "**Filter by schema:** block invalid tokens, rescale the rest to 100%.", first),
-  decode(PREFIX, "sample", "Choose `12`, the **most likely allowed token**.", first, { selected: "12" }),
-  decode(PREFIX + "12", "append", "Append `12` to the generated text.", first, { appended: "12" }),
+  decode(PREFIX, "prefix", "The model writes `title`, then begins `total`. The schema asks for a **number** here."),
+  decode(PREFIX, "score", "For the text so far, the model gives each possible next token a **probability**.", first),
+  // The cards show 80% in all: the sentence says where the other 20% is.
+  decode(PREFIX, "filter",
+    "**Filter by schema:** tokens that break it drop to 0%. The rest share 100%: `12` 80%, those not shown (…) 20%.",
+    first),
+  decode(PREFIX, "sample", "Choose `12`, the **most likely token still allowed**.", first, { selected: "12" }),
+  decode(PREFIX + "12", "append", "Append `12` to the text, and begin again for the next token.", first,
+    { appended: "12" }),
   decode(PREFIX + "12", "score", "Calculate the probabilities after `12`.", third),
   decode(PREFIX + "12", "filter", "`]` cannot close this object: **its probability becomes 0**.", third),
   decode(PREFIX + "12", "sample",
@@ -201,7 +205,7 @@ const toolFrame = (phase, caption, carry, path, options = {}) => {
   return { ...frame, duration: Math.round(carryWay(frame).length / TOOL_MOTION.speed * 1000) + TOOL_MOTION.hold };
 };
 export const TOOL_FRAMES = [
-  toolFrame("send", "The request offers `StructuredOutput`: its `input_schema` is **your output schema**.",
+  toolFrame("send", "The request offers the tool `StructuredOutput`: its `input_schema` is **your schema**.",
     "prompt + schema", ["interface", "loop", "client", "model"]),
   toolFrame("call", "The model calls `StructuredOutput` with its answer in `input`.",
     "tool call", ["model", "client", "loop"]),
@@ -212,7 +216,7 @@ export const TOOL_FRAMES = [
     { highlight: "invalid", error: reportProblem(badReport), feedback: TOOL_ERROR }),
   toolFrame("retry", "The model calls again, with `125` as a **number**.",
     "tool call", ["model", "client", "loop", "tools"], { response: goodMessage, highlight: "correct" }),
-  toolFrame("accept", "The check passes: `input` is the **final answer**, and the Loop hands it on.",
+  toolFrame("accept", "The check passes: `input` is the **final answer**, and the Loop hands it to the app.",
     "answer", ["tools", "loop", "interface"], { response: goodMessage, highlight: "correct", accepted: REPORT }),
 ];
 
@@ -409,15 +413,17 @@ export function requestParts() {
   return { before, schema, after: "    }}\n}" };
 }
 
-// The page: what a schema is and the formats a request can ask for; then, smaller, how a provider enforces strict
-// mode, on the same travel report; then this runtime's way, which the flow figure plays (flow.mjs `outputScene`) on
+// The page: why a request carries a schema, and the formats it can ask for; then, smaller, how a provider enforces
+// strict mode, on the same travel report; then this runtime's way, which the flow figure plays (flow.mjs `outputScene`) on
 // the example's own question, outside the page's own styles, so the page changes examples once.
 export function structuredOutputMarkup() {
   return `<div class="so-lesson">
     <section class="so-intro" aria-labelledby="so-shape-title">
       <div class="so-intro-heading"><h2 id="so-shape-title">Schema</h2>
-        <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema;
-          <code>strict</code> asks the provider to enforce it</p></div>
+        <p class="so-subtitle">What the answer must look like</p></div>
+      <p>An app <strong>cannot reliably pick a number out of a sentence</strong>. So the request carries a
+        <strong>schema</strong>: the fields the answer must have, and their types. <code>strict</code> asks the provider
+        to enforce it.</p>
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
           <pre class="so-request-context"><code>${hangingLines(requestParts().before)}</code></pre>
@@ -429,53 +435,55 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-formats-title">
       <div class="so-intro-heading"><h2 id="so-formats-title">Response format</h2>
-        <p class="so-subtitle">An answer to the same request under each setting, and what the app can count on</p></div>
+        <p class="so-subtitle">The same request under three settings, and what the app can count on in each answer</p></div>
       ${formatsMarkup()}
-      <p class="so-note">Valid JSON can still be the wrong shape:
-        <code>"total": "125"</code> is a string where the schema asks for a number.</p>
+      <p class="so-note">All three are compared with the schema above. JSON object mode sends no schema, so the prompt
+        has to name the fields, and a type can still be wrong: <code>"total": "125"</code> is a string where the schema
+        asks for a number.</p>
     </section>
     <section class="so-section so-decoding" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
         <p class="so-subtitle">How strict mode makes the answer match the schema</p></div>
-      <p>In strict mode the provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
-        This runs during generation, <strong>at the provider</strong>, when the request asks for it. The figure’s
-        probabilities are made up, to show the steps.</p>
+      <p>A model writes one token at a time, a word or a piece of one: it gives every possible next token a
+        probability and picks one. In strict mode the provider first sets each token that would break the schema to
+        <strong>probability 0</strong>. The figure’s probabilities are made up, to show the steps.</p>
       ${figure("decoding")}
     </section>
     <section class="so-section so-cookbook" aria-labelledby="so-example-title">
       <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
         <p class="so-subtitle">The runtime asks for strict mode, and still checks each answer</p></div>
-      <p>Pass the schema to <code>agent.run</code> as <code>output_schema</code>, and the runtime puts it in
-        <code>response_format</code>. It sets <code>strict</code> only for a closed schema: every object requires all
-        its fields and allows no others. Not every model has <strong>strict mode</strong>, so <code>parse_output</code>
-        checks each answer.</p>
-      <p>An answer that fails goes back to the model as a <strong>notice</strong> that says what is wrong: an entry the
-        runtime adds in a role of its own, sent as a user message. <code>examples/13_output.py</code> asks for another
-        object, a country and its population, and the scripted model needs three answers.</p>
+      <p>Pass the schema to <code>agent.run</code> as <code>output_schema</code>, and the runtime puts it in each
+        request’s <code>response_format</code>. Not every model has <strong>strict mode</strong>, so the runtime also
+        <strong>checks each answer</strong> with <code>parse_output</code>.</p>
+      <p>An answer that fails goes back to the model with a <strong>notice</strong> that says what is wrong. The notice
+        is stored with the role <code>notice</code>, and the model receives it as a user message. The figure runs
+        <code>examples/13_output.py</code>, which asks for a country and its population instead; its scripted model needs
+        three tries.</p>
     </section>
   </div>
   ${flowMarkup("output")}
   <div class="so-lesson">
-    <p class="so-note so-after-flow">A schema checks only the form. Check the values against the source data.</p>
+    <p class="so-note so-after-flow">A schema checks only the form. It cannot tell whether 68 million is right, so
+      check the values against the source data.</p>
   </div>`;
 }
 
 // The second way a schema is enforced, in Tools on a call, Claude Code's, which this runtime does not have: it
-// stands at the lesson's end, after the Code card and the idea to keep (LEAD.output.end, lead-ins.mjs), a lead-in
-// section around the page's second figure, which keeps the styles of the page's figures (`so-lesson`) and mounts
-// with them (mountStructuredOutput).
+// stands under Go deeper (LEAD.output.deeper, lead-ins.mjs), past the idea to keep, as a lead-in section around the
+// page's second figure, which keeps the styles of the page's figures (`so-lesson`) and mounts with them
+// (mountStructuredOutput).
 export function answerToolMarkup() {
   return `<section class="lead-section" aria-labelledby="so-tool-title">
-    <div class="lead-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
+    <div class="lead-heading"><h3 id="so-tool-title">Answer via a tool call</h3>
       <p>Claude Code’s way: the travel report’s schema, as a tool’s input</p></div>
-    <p class="lead-text">Claude Code, Anthropic’s coding agent, enforces a schema in Tools, not at the provider. It
-      adds a tool named <strong><code>StructuredOutput</code></strong>, whose <strong><code>input_schema</code> is your output
-      schema</strong>: the model answers by calling it, and Claude Code checks the call. This runtime has no such
-      tool. The figure draws Claude Code with this book’s parts, in Claude’s own message format: a call is a
-      <code>tool_use</code> block, its arguments in <code>input</code>.</p>
+    <p class="lead-text">A tool’s arguments already follow a schema, so an answer can travel as a <strong>tool
+      call</strong>. Claude Code, Anthropic’s coding agent, offers the model a tool named <code>StructuredOutput</code>,
+      whose <code>input_schema</code> is <strong>your schema</strong>, and checks each call to it. This book’s runtime has
+      no such tool.</p>
     <div class="so-lesson">${figure("tool")}</div>
-    <p class="lead-note">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
-      Tools catches it.</p>
+    <p class="lead-note">The messages are in Claude’s format: a call is a <code>tool_use</code> block, its arguments in
+      <code>input</code>. With <code>"strict": false</code> the model may send a wrong type, as it does here, and Tools
+      catches it.</p>
   </section>`;
 }
 

@@ -15,8 +15,8 @@ test("a played figure's head holds its title alone, and the step's sentence stan
 
 test("a step is one sentence: no figure lists what the step changed under it", () => {
   const ids = ["hooks", "safety", "capabilities", "sandbox", "mcp", "output", "sessions", "branches", "compaction",
-    "retrieval", "memory", "skills", "discovery", "durable", "approvals", "coordination", "trajectory", "budget", "tracing",
-    "workspace", "testloop", "commands", "checkpoints"];
+    "retrieval", "memory", "memory-flush", "skills", "discovery", "durable", "approvals", "coordination", "trajectory",
+    "budget", "tracing", "workspace", "testloop", "commands", "checkpoints"];
   for (const id of ids) {
     const foot = flowMarkup(id).match(/<div class="flow-foot[^"]*">([\s\S]*?)<\/div><\/div>\s*(?:<footer|<nav)/);
     assert.ok(foot && !foot[1].includes("<ul") && !foot[1].includes("<h3"), id);

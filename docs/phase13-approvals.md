@@ -5,10 +5,10 @@ reach a later process.
 
 ## The question
 
-Kim, who reviews Ada's reports, looks at every order before it is recorded. She
-may approve order 41 an hour later, when the process that asked is gone. Compare
-her approval of that exact call with a later call to the same tool with other
-arguments.
+Kim, who approves the payments, looks at every order before it is recorded. She
+may answer an hour later, and by then the process that asked may have crashed.
+Compare her approval of that exact call with a later call to the same tool with
+other arguments.
 
 ## Run it offline
 

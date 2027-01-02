@@ -82,7 +82,7 @@ test("Agent Swarm opens on one call and its list, and teaches nothing beside run
   assert.deepEqual([leadSections("swarm"), studyFor("swarm")], [[], undefined]);
 });
 
-test("leaving the finding out leads to a second read on every road", () => {
+test("a finding that never arrives leads to a second read on every road", () => {
   const found = item => searchFields(item, course.groups, leadSections(item.id)).join(" ");
   assert.ok(found(lesson).includes("slots") && !found(lesson).includes("letta"));
   const search = found(roads);
@@ -92,19 +92,33 @@ test("leaving the finding out leads to a second read on every road", () => {
   assert.match(text, /\*\*lead\*\*, divides up the work.*\*\*worker\*\*.*\*\*who decides\*\* where a finding goes\.$/);
   const decides = /\*\*(Each worker|The lead|The script) (?:decides|has decided)\*\*/;
   assert.deepEqual(routes.map(({ path }) => path.match(decides)[1]), ["Each worker", "The lead", "The script"]);
-  assert.equal((roadsMarkup.match(/Leave out the finding/g) ?? []).length, 1);
+  // The box says what it supposes. Ticked, what happens then takes the place of what should, in the same cell, so the
+  // page never says both at once and never moves.
+  assert.equal((roadsMarkup.match(/Suppose the finding never arrives/g) ?? []).length, 1);
+  const css = read("book/learn/lesson-resources.css");
+  assert.match(css, /:is\(\.sr-description, \.sr-result\) p \{ grid-area: 1 \/ 1;/);
+  assert.match(css, /\.swarm-figure:has\(input:checked\) \.sr-ready \{ visibility: hidden; \}/);
   for (const { via, name, path, known, missing } of routes) {
     const panel = plain(panels.get("routes-panel-" + via).replace(/<[^>]+>/g, ""));
     // A way is found by its plain name and by the one Letta gives its design, which the chart's source says once.
     assert.ok(search.includes(name.toLowerCase()) && search.includes(known.toLowerCase()), via);
     assert.ok(panel.includes(plain(path)) && !panel.includes(known) && panel.includes("Receipt 42 is read once"), via);
     assert.ok(panel.includes("Receipt 42 is read twice") && panel.includes(missing), via);
+    const [, said, lost] = panels.get("routes-panel-" + via)
+      .match(/class="sr-description"><p class="sr-ready">([\s\S]*?)<\/p>\s*<p class="sr-missing">([\s\S]*?)<\/p>/);
+    assert.deepEqual([said, lost].map(html => html.replace(/<[^>]+>/g, "")), [plain(path), missing], via);
   }
   const { source } = roads.resources.find(block => block.kind === "swarm-results");
   assert.ok(source.includes(`calls the three ${routes.slice(0, 2).map(({ known }) => known).join(", ")} and ${
     routes.at(-1).known}.`));
   assert.equal(new Set(routes.map(route => route.missing)).size, 3);
   assert.equal((roadsMarkup.match(/class="sr-break"/g) ?? []).length, 3);
+});
+
+test("the code of the three ways is the one this runtime has, and the page says which", () => {
+  assert.deepEqual(roads.code.map(ref => ref.split("::")[1]), ["Subagents.send", "Subagents._inputs"]);
+  assert.match(roads.codeAbout, /^This is the second way: the lead sends a finding to a worker, .*has no shared channel/);
+  assert.equal(roads.resources.find(block => block.kind === "swarm-routes").routes[1].via, "lead");
 });
 
 test("the two tests Letta ran keep their own units, and each study stands in the guide", () => {
@@ -115,7 +129,9 @@ test("the two tests Letta ran keep their own units, and each study stands in the
   assert.match(study.measure, /^New tasks solved/);
   assert.deepEqual([study.rows, study.column],
     [[["A shared channel", 57.8], ["By a script", 66.7]], ["Cost", ["$32", "$65"]]]);
-  assert.match(study.finding, /an hour to write notes.*spent \$33 more/);
+  // The finding answers the case's title first, then says what was measured.
+  assert.match(study.title, /\?$/);
+  assert.match(study.finding, /^Not always\. .*an hour to write notes.*spent \$33 more/);
   // One agent against a group, and each model's gain: the page keeps to how a finding travels, so these stand in the
   // guide alone, the gap between the two models taken from the post's values.
   assert.equal(leadIn("architectures", "deeper"), "");
@@ -541,7 +557,7 @@ test("the roads rest after three cycles, and a choice plays every part again tog
   assert.match(lead, /const LOOP_FIGURES = "\.lead-figure, \.swarm-figure";/);
   assert.match(lead, /for \(const animation of figure\.getAnimations\(\{ subtree: true \}\)\) animation\.currentTime = 0;/);
   // The roads' control sits beside the checkbox; the schedule has its own clock.
-  assert.ok(roadsMarkup.includes('<div class="sr-controls"><label><input type="checkbox">Leave out the finding</label>'
+  assert.ok(roadsMarkup.includes('<div class="sr-controls"><label><input type="checkbox">Suppose the finding never arrives</label>'
     + '<button type="button" class="lead-motion" data-lead-motion'));
   assert.match(read("book/learn/lesson-resources.mjs"), /mountSwarmFigures\(/);
 });
@@ -633,7 +649,7 @@ test("Letta's results stand as its post prints them: a panel for each model, a b
   const [channel, lead, script] = [0, 1, 2];
   for (const [, values] of block.models)
     assert.deepEqual([Math.max(...values), Math.min(...values)], [values[channel], values[lead]]);
-  assert.match(block.finding, /The shared channel had the highest mean with every model.*through the lead the lowest/);
+  assert.match(block.finding, /The shared channel had the highest mean with every model.*going through the lead had the lowest/);
   const [, , astra] = block.models[1];
   const best = Math.max(...astra[script]);
   assert.ok(block.finding.includes(`GPT-6.3 Astra one run with a script gained ${best}%, more than any`));

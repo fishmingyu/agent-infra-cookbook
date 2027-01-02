@@ -561,8 +561,8 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   // A frame names the cells its sentence is about (`names`): Programmatic Tools' second way ends on the row that asks
   // again, the program's request on the call and on Tools' item, where it will run, and the last frame on the totals
   // under both ways, which would else stand under the held foot (ML8-05).
-  for (const [words, ends] of [["The same task again", ["r-user"]],
-    ["Request 1: the model asks Tools", ["r-run", "r-ask"]], ["**five requests**", ["totals"]]]) {
+  for (const [words, ends] of [["Start again with the same task", ["r-user"]],
+    ["Request 1: the model writes the program", ["r-run", "r-ask"]], ["**five requests**", ["totals"]]]) {
     const index = program.findIndex(frame => frame.caption.includes(words));
     assert.ok(index >= 0, words);
     assert.deepEqual(endsOf(lessonDiagramState("program", index)), ends, words);
@@ -721,6 +721,10 @@ test("on a small phone (360px) a card's head, a file, an answer and a map stand 
   assert.match(narrow, /\.so-generated pre \{ min-height: calc\(2 \* 1\.55em \+ 32px\); \}/);
   assert.match(narrow, /\.so-generated-text \{ display: inline; white-space: pre-wrap; \}\n\s+\.so-generated-text \.so-run \{ white-space: pre; \}/);
   assert.match(narrow, /\.so-generated \.so-caret \{ display: inline-block; margin-right: -3px;/);
+  // Nowhere else may it break: while a token is appended the text keeps its old width for half a second, and a break in
+  // it folded the answer and threw all under it down a line and back, at every token.
+  assert.match(output, /\n\.so-generated-text wbr \{ display: none; \}/);
+  assert.match(narrow, /\.so-generated-text wbr \{ display: inline; \}/);
   const generated = (frame) => decodingView(frame).match(/<span class="so-generated-text">([\s\S]*?)<\/span><span\s+class="so-caret"/)[1];
   const end = generated(DECODING_FRAMES.at(-2));
   assert.equal((end.match(/<span class="so-run">/g) || []).length, 2);
@@ -798,6 +802,70 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
   assert.match(text, /probe\.textContent = "\\u21b3";/);
 });
 
+// afterFrames and switchTo as app.mjs holds them, run on a stand-in page: a list of its mains, and the frames and tasks
+// that a browser would run, which `step` runs one of.
+function switcher(names = {}) {
+  const source = read("app.mjs").match(/const FRAME = "frame";\nfunction afterFrames[\s\S]*?\nfunction switchTo[\s\S]*?\n\}\n/)[0];
+  const frames = [], tasks = [];
+  const world = { requestAnimationFrame: (run) => frames.push(run), cancelAnimationFrame: () => frames.splice(0),
+    setTimeout: (run) => tasks.push(run), clearTimeout: () => tasks.splice(0), performance: { now: () => 0 }, ...names };
+  const dropper = source.match(/\nlet (\w+) = null;/)[1];  // holds what drops the page being prepared
+  const found = new Function(...Object.keys(world),
+    `${source} return { FRAME, afterFrames, switchTo, drop: () => ${dropper}() };`)(...Object.values(world));
+  const step = () => { frames.shift()(); tasks.shift()(); return frames.length > 0; };
+  return { ...found, step };
+}
+
+test("the parts of a page run in short tasks between frames, and one may run again or wait for a frame", () => {
+  const ran = [];
+  let time = 0, tries = 0;
+  const { FRAME, afterFrames, step } = switcher({ performance: { now: () => time } });
+  const part = (name, result) => () => { time += 5; ran.push(name); return result?.(); };
+  afterFrames([part("a"), part("b"), part("c"), part("d", () => (tries += 1) < 2 ? false : undefined), FRAME, part("e")]);
+  do ran.push("|"); while (step());
+  assert.equal(ran.join(""), "|abc|dd|e");
+});
+
+test("a switch prepares the next page beside the one left, and then puts it in its place", () => {
+  const page = [], done = [];
+  const element = (name) => {
+    const marks = new Set();
+    return { name, marks, style: {}, classList: { add: (mark) => marks.add(mark), remove: (mark) => marks.delete(mark) },
+      getBoundingClientRect: () => ({ width: 800 }), focus: () => done.push("focus"),
+      after(next) { page.splice(page.indexOf(this) + 1, 0, next); }, remove() { page.splice(page.indexOf(this), 1); } };
+  };
+  const shown = () => page.map((main) => [main.name, ...main.marks].join(" "));
+  const start = () => {
+    page.splice(0, page.length, element("old"));
+    done.length = 0;
+    let held = 3;
+    const next = element("next");
+    return switcher({
+      app: { querySelector: (selector) => selector === "#main" ? page[0] : { set outerHTML(bar) { done.push(bar); } } },
+      route: { id: "tools" }, document: { createElement: () => ({ firstElementChild: next }) },
+      window: { scrollTo: () => done.push("top") }, holdBlocks: () => () => { done.push("blocks"); return (held -= 1) > 0; },
+      mountFigure: () => done.push("figure"), mountRest: () => { done.push("rest"); return () => done.push("released"); },
+      markSidebar: () => done.push("sidebar"), keepNavPlace() {}, showPart() {}, showCase() {}, requestPage() {}, runtimeMap() {},
+    });
+  };
+  const { switchTo, step } = start();
+  const release = switchTo(() => "<main>", "bar", 0);
+  assert.deepEqual(shown(), ["old"]);
+  while (!done.includes("rest")) step();
+  assert.deepEqual(shown(), ["old", "next is-staged"], "the page left stands, and the next lies under it unseen");
+  while (step());
+  assert.deepEqual(shown(), ["next is-arriving"]);
+  assert.deepEqual(done, ["blocks", "blocks", "blocks", "figure", "rest", "bar", "sidebar", "top", "focus"]);
+  release();
+  assert.equal(done.at(-1), "released");
+
+  const other = start();  // a switch made meanwhile drops the page being prepared
+  other.switchTo(() => "<main>", "bar", 0);
+  while (!done.includes("figure")) other.step();
+  other.drop();
+  assert.deepEqual([shown(), done.includes("bar")], [["old"], false]);
+});
+
 test("a switch to another page prepares it out of sight, in short tasks, and shows it whole in one frame", () => {
   // The page left stands as it is while the next is drawn, parsed, laid out at the window's top under it, unseen, a few
   // of its blocks a step until it is whole, then has its figure mounted, then the rest it holds, and shows a frame
@@ -810,27 +878,8 @@ test("a switch to another page prepares it out of sight, in short tasks, and sho
   const [app, styles] = [read("app.mjs"), read("styles.css")];
   const raw = (...parts) => new RegExp(parts.join(""));
   assert.match(app, /const switching = kept && focus && route\.id !== previous;/);
-  assert.match(app, /function afterFrames\(parts, budget = 12\) \{/);
-  assert.match(app, /const deadline = performance\.now\(\) \+ budget;\n\s+for \(let first = true; typeof parts\[0\] === "function"; first = false\) \{\n\s+const done = parts\[0\]\(deadline, first\);\n\s+if \(done === FRAME\) break;\n\s+if \(done !== false\) parts\.shift\(\);\n\s+if \(performance\.now\(\) >= deadline\) break;/);
-  assert.match(app, /if \(parts\[0\] === FRAME\) parts\.shift\(\);/);
-  const switching = app.slice(app.indexOf("function switchTo("), app.indexOf("function release("));
-  const order = ["page = draw();", "holder.innerHTML = page;", "admit = holdBlocks(main);",
-    'main.classList.add("is-staged");', "old.after(main);", "main.getBoundingClientRect();",
-    "laid = !admit(deadline);", "if (!first) return FRAME;", "mountFigure(main);",
-    "() => { mounted = mountRest(main); },", "FRAME,", "preparing = null;", 'app.querySelector(".topbar").outerHTML = topbar;',
-    "old.remove();",
-    'main.classList.remove("is-staged");', 'main.classList.add("is-arriving");',
-    'markSidebar(app.querySelector(".sidebar"));', "keepNavPlace(navTop);",
-    'window.scrollTo({ top: 0, behavior: "instant" });', "main.focus({ preventScroll: true });"];
-  let at = 0;
-  for (const step of order) {
-    at = switching.indexOf(step, at);
-    assert.ok(at >= 0, step);
-    at += step.length;
-  }
   // A switch made meanwhile drops the page being prepared, and the page left cannot complete the next lesson.
   assert.match(app, /function release\(\) \{\n\s+preparing\?\.\(\);\n\s+preparing = null;/);
-  assert.match(app, /preparing = \(\) => \{ stop\(\); main\?\.remove\(\); \};/);
   assert.match(app, /action === "finish" && route\.id && !preparing/);
   // It stands where it will stand, unseen under the page left, which takes every press; it is staged by opacity,
   // stacking and a clip alone, so its arrival restyles nothing it holds, and the page left is drawn as it was, to the
@@ -849,8 +898,6 @@ test("a switch to another page prepares it out of sight, in short tasks, and sho
   assert.match(app, /if \(used && used \+ size > room\) break;/);
   // Each step is laid out in the task that lets it in, and a task lets in steps until its deadline.
   assert.match(app, /if \(main\.isConnected\) main\.getBoundingClientRect\(\);\n\s+\} while \(held\.length && performance\.now\(\) < deadline\);/);
-  // The home map is drawn in a task of its own, and kept for the lessons finished.
-  assert.match(switching, /\(\) => \{ if \(!route\.id\) runtimeMap\(\); \},\n\s+\(\) => \{ page = draw\(\); \},/);
   // A page drawn where the sidebar is drawn anew, or drawn again in place, marks the sidebar at once.
   assert.match(app, /if \(kept && !switching\) \{\n\s+markSidebar\(side\);/);
   // The lengths an edge's fade is drawn with are the box's own, so marking a box that scrolls restyles nothing in it.

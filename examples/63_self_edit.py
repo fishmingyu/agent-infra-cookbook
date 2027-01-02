@@ -60,7 +60,9 @@ class Grader:
         self.tasks = tasks
 
     def __call__(self, result: dict) -> tuple[float, list]:
-        if result["timed_out"] or result["exit_code"] != 0:
+        if result["timed_out"]:
+            raise Refused("the tool ran out of time")
+        if result["exit_code"] != 0:
             raise Refused(f"the tool did not run: exit {result['exit_code']}")
         try:
             got = json.loads(result["stdout"])
@@ -176,8 +178,9 @@ def main(backend: str = "auto") -> None:
         grader_dir.chmod(stat.S_IRUSR | stat.S_IXUSR)
         before = digest((grader_dir,))
         try:
+            # No child here runs for long; a minute leaves room for a sandbox that starts slowly on a busy machine.
             evaluator = Evaluator(runs, sandbox, "amount_tool.py", "{python} -I runner.py",
-                                  hidden=(grader_dir, records))
+                                  hidden=(grader_dir, records), timeout=60)
             hidden = ("the grader's files and the records are hidden" if evaluator.hides else
                       "nothing is hidden: a child can read the grader's files and the records, and reach the network")
             print(f"Sandbox: {sandbox.name}; {hidden}")
@@ -214,7 +217,8 @@ def main(backend: str = "auto") -> None:
                         # The same code, run once more with no sandbox, shows what the hiding refused; under bwrap it
                         # could not, as each command gets a /tmp of its own, where the grader's folder usually is. The
                         # code is the scripted model's, known here; a live model's code would never run unconfined so.
-                        exposed = Evaluator(root / "exposed", Sandbox(), "amount_tool.py", "{python} -I runner.py")
+                        exposed = Evaluator(root / "exposed", Sandbox(), "amount_tool.py", "{python} -I runner.py",
+                                            timeout=60)
                         again = exposed.evaluate(Candidate(child.id, child.code), stages)
                         print("      the sandbox hides tasks.json, so the open fails; with nothing hidden the same "
                               f"tool is {verdict(again, tasks)}")

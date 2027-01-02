@@ -282,13 +282,14 @@ const edges = (box, size = false) => size
 // it leaves and the one it reaches, `rows`, the other places' rows, `beside`, those places, `lane`, and `row`, the row
 // it lands in (`b`, or where `b` is too short to hold it, the box round `b` that is); without one it goes straight,
 // from about `start` to about `end`. A way shorter than HOP is the spot it lands at, twice: it opens there and fades
-// there.
+// there. Where the scene shows two ways side by side, `fence` is the box of the way the pill is sent in: it never leaves
+// it, so no call seems to go to the other way.
 export function planTransfer(measured) {
   const points = planWay(measured);
   return lengthOf(points) < HOP ? [points.at(-1), points.at(-1)] : points;
 }
-function planWay({ depart, travel: T, size, a, b, bounds, view, opens: opensView, lines: after, was, seams = [], holds,
-  pills = [], changed: changes, moments, path, home, places, rows, beside, lane, row = b,
+function planWay({ depart, travel: T, size, a, b, bounds, fence = bounds, view, opens: opensView, lines: after, was,
+  seams = [], holds, pills = [], changed: changes, moments, path, home, places, rows, beside, lane, row = b,
   start: [startX, startY] = [], end: [endX, endY] = [] }) {
   const { width } = size;
   // The words on screen between two moments of its way, `t0` and `t1`: a cell's old words until it has changed, its
@@ -321,7 +322,7 @@ function planWay({ depart, travel: T, size, a, b, bounds, view, opens: opensView
   const [opening, landing] = [onScreen(depart, depart), onScreen(gone, gone)];
   const words = list => list.filter(line => !line.chip), chips = list => list.filter(line => line.chip);
   const [opens, lands] = [others(words(opening)), boxes(words(landing))];
-  const room = { left: bounds.left + 1, top: bounds.top + 1, right: bounds.right - 1, bottom: bounds.bottom - 1 };
+  const room = { left: fence.left + 1, top: fence.top + 1, right: fence.right - 1, bottom: fence.bottom - 1 };
   // It opens and lands where the reader sees it, in what shows of the scene where it opens and where it lands, and
   // goes between them inside what shows on its way, where it can; where no spot near its cell shows, anywhere.
   const seen = port => port
@@ -1167,7 +1168,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
     const onto = slot?.textContent.trim() && shown(slot) ? at(slot, slot.getBoundingClientRect()) : null;
     const a = at(source, anchor(from, fromAnchor)), b = onto ?? at(target, anchor(to, toAnchor));
     const { width, height } = token.getBoundingClientRect();
-    const place = node => node.closest("[data-member]");
+    const place = node => node.closest("[data-member]"), way = source.closest("[data-way]");
     const [leaves, reaches] = move.path ? [place(source), place(target)] : [];
     // Each line of words, with the cell it is in, and whether it is the source's, the target's, or in the place the
     // pill leaves; but for the words of the slot it lands on, which it brings.
@@ -1179,8 +1180,9 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion, glide = ST
     })).filter(line => !(onto && line.target && meets(line.box, onto)));
     const measured = {
       depart: move.depart, travel: travelMs(move), size: { width, height }, a: edges(a, true), b: edges(b, true),
-      bounds: edges(bounds), lines: label(lines), was: label(snapshot.lines), changed: plan.changed,
-      moments: plan.moments, ...seams.length && { seams }, ...onto && { holds: edges(target.getBoundingClientRect()) },
+      bounds: edges(bounds), ...way?.contains(target) && { fence: edges(way.getBoundingClientRect()) },
+      lines: label(lines), was: label(snapshot.lines), changed: plan.changed, moments: plan.moments,
+      ...seams.length && { seams }, ...onto && { holds: edges(target.getBoundingClientRect()) },
     };
     let route;
     if (move.path) {

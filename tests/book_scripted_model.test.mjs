@@ -17,7 +17,7 @@ function assembled(body) {
   return result;
 }
 const body = (changes) => requestBody({ ...initial, ...changes });
-const [http, add, json] = MESSAGES.map((m) => m.text);
+const [sky, add, json] = MESSAGES.map((m) => m.text);
 
 test("every preset message has a reply, and the panel's first message is one of them", () => {
   assert.ok(MESSAGES.some((m) => m.text === initial.message));
@@ -47,18 +47,18 @@ test("the request's fields shape the reply as a provider's would", () => {
   assert.equal(call.finish, "tool_calls");
   assert.equal(call.content, "");
   assert.deepEqual(JSON.parse(call.call.arguments), { a: 2, b: 3 });
-  assert.equal(scriptedReply(body({ message: http, toolsOn: true })).call, null, "no call when the tool does not fit");
+  assert.equal(scriptedReply(body({ message: sky, toolsOn: true })).call, null, "no call when the tool does not fit");
   // JSON mode returns the object alone.
   assert.deepEqual(JSON.parse(scriptedReply(body({ message: json, json: true })).content), { country: "France", capital: "Paris" });
   assert.throws(() => JSON.parse(scriptedReply(body({ message: json })).content));
   // A stop sequence ends the text before it.
-  assert.equal(scriptedReply(body({ stopOn: true, stop: "server" })).content, "An HTTP request is a message a client sends to a ");
+  assert.equal(scriptedReply(body({ stopOn: true, stop: "scatter" })).content, "Sunlight is a mix of all colors, and the molecules of the air ");
 });
 
 test("max_tokens cuts the reply at that many tokens and ends it with length", () => {
   const cut = scriptedReply(body({ limit: 4 }));
   assert.equal(cut.finish, "length");
-  assert.equal(cut.content, "An HTTP request is ");
+  assert.equal(cut.content, "Sunlight is a mix ");
   assert.equal(cut.usage.completion_tokens, 4);
   // The cut can fall inside a call's arguments: the text that arrives is not JSON yet.
   const partial = scriptedReply(body({ message: add, toolsOn: true, limit: 3 }));

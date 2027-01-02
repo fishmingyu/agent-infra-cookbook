@@ -18,7 +18,7 @@ The agent only does its tasks. The loop around it does the improving, and has fo
 | --- | --- | --- |
 | Candidate | The version being tried, here a whole system prompt | `Candidate` |
 | Proposer | A model request that reads what went wrong and writes the next candidate | `_propose` |
-| Grader | Tasks with a check, which no candidate can touch | `run_eval`, on the application's tasks |
+| Grader | Tasks with a check, which neither a candidate nor the proposer can change | `run_eval`, on the application's tasks |
 | Archive | The versions kept; beside them, a log of every candidate tried and its score | `current`, the one kept last; the log is the lineage file |
 
 ```python
@@ -26,8 +26,8 @@ kept, log = [first], []
 while budget_left():
     parent = choose(kept)           # the version to start from
     child = propose(parent, log)    # a model writes the next version
-    score = grade(child)            # tasks with a check score it
-    if good_enough(score, parent):  # better than the one it came from?
+    score = grade(child)            # scored on tasks, each with a check
+    if good_enough(score, parent):  # is its score higher than its parent's?
         kept.append(child)
     log.append((child, score))      # kept or refused, it is logged
 return best(kept)

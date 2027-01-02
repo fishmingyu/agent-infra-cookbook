@@ -37,8 +37,9 @@ const revealed = (def, state) => `data-cell="${def.id}" data-tone="${state.tone}
 // A row's code wraps where code may (codeBreaks), as `expense(` / `member="eli")`, never inside a name; prose as prose.
 const codeText = (def) => def.prose ? escape(def.title) : codeBreaks(escape(def.title));
 
-// Programmatic Tools: the same total two ways, each a Tools box over a Context box. A Context row says who wrote it;
-// a Tools item is a call and what it returned.
+// Programmatic Tools: the same total two ways, each its Context over its Tools, so a call goes down from Context's last
+// row through the room of the rows still to come, and its result comes up the same way. A Context row says who wrote
+// it; a Tools item is a call, or the program with the calls it makes.
 function programScene(_id, spec, _cell, item) {
   const row = key => {
     const [def, state] = item(key);
@@ -65,10 +66,10 @@ function programScene(_id, spec, _cell, item) {
     const ids = spec.cells.filter(c => c.id.startsWith(side + "-"));
     return `<section class="program-way" data-way="${side}">
       <h3>${escape(heading)}</h3>
-      <div class="program-part program-tools">${name("Tools", "tools")}<span class="program-empty" data-empty>Nothing called yet</span>
-        ${ids.filter(c => c.kind === "call" || c.kind === "program").map(c => called(c.id)).join("")}</div>
       <div class="program-part program-context"><div class="program-part-head">${name("Context", "context")}${count(side + "-requests")}</div>
         ${ids.filter(c => c.role).map(c => row(c.id)).join("")}</div>
+      <div class="program-part program-tools">${name("Tools", "tools")}<span class="program-empty" data-empty>Nothing called yet</span>
+        ${ids.filter(c => c.kind === "call" || c.kind === "program").map(c => called(c.id)).join("")}</div>
     </section>`;
   };
   // Both totals side by side, which only a phone shows, under the two ways it stands one under the other.

@@ -43,7 +43,7 @@ function programFilm({ mode = "program" } = {}) {
       mode === "calls" ? "Request 1: list members" : "One request, one program",
       mode === "calls"
         ? "Every tool result becomes a message. The model needs another request to read it and pick the next call."
-        : "The model writes the loop once. One tool, run_program, carries the whole orchestration.",
+        : "The model writes the loop once, and one tool, run_program, runs all of it.",
     );
     request.push(f.segment("you", "user", 40));
     f.event("you", ASK, `${capital(word(MEMBERS.length))} members, one expense record each, one sum.`, { size: "+40", seen: true });

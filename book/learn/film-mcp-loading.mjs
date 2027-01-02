@@ -61,7 +61,7 @@ function loadingFilm({ saved = "there" } = {}) {
       "An earlier run saved it, with archive’s command, arguments and environment as they are now.",
       { tag: "saved", line: 1 });
     show();
-    f.event("runtime", "archive.wait_with(entry) · no process",
+    f.event("runtime", "archive waits · not started",
       "Its two tools come from the saved list, so archive need not start for a search to find them.", { line: 2 });
     start("text", "catalog");
     f.event("runtime", "start text, catalog · in parallel", EACH, { line: 3 });
@@ -80,7 +80,7 @@ function loadingFilm({ saved = "there" } = {}) {
     : "The search reads the list that archive gave as it started.");
   f.event("you", LOADING.question, there ? "Only the archive server can answer, and it is not running yet."
     : "Only the archive server can answer, and it is running.", { size: "+1 msg", seen: true });
-  ask("The system prompt names an archive group, none of its tools, as in Tool Search.");
+  ask("As in Tool Search, the system prompt lists an archive group, but not its tools.");
   f.event("model", `tool_calls · find_tools("${LOADING.query}")`, "There is an archive group, so the model searches.");
   f.event("tool", "→ archive’s find_receipt, with its definition", there
     ? "Found in the saved list. archive is still not running."

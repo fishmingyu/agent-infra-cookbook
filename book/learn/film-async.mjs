@@ -58,9 +58,9 @@ function asyncFilm({ tools = "async" } = {}) {
 
   if (tools !== "async") {
     f.phase("Three calls, one at a time",
-      "The loop runs a reply’s calls in order, and the next request waits for the last of them.");
+      "The Loop runs a reply’s calls in order, and the next request waits for the last of them.");
     asks("The reply to request 1 asks for all three reads.");
-    const notes = ["execute(call) holds the loop for 30 seconds, and the other two reads wait.",
+    const notes = ["execute(call) holds the Loop for 30 seconds, and the other two reads wait.",
       "It started when the bank’s export was in, and took 20 seconds.",
       "The quickest read waited 50 seconds before it could start."];
     for (const [n, { tool, found, end }] of reads.entries()) {
@@ -104,7 +104,7 @@ function asyncFilm({ tools = "async" } = {}) {
     "wait_tasks returns as soon as any read is done. It returns counts; the result itself goes to the inbox.");
   requests = 2;
   f.event("runtime", "request #2 · inbox → nothing",
-    "Before each request the loop takes the results that are in. None is yet.", { line: 1 });
+    "Before each request the Loop takes the results that are in. None is yet.", { line: 1 });
   f.event("model", "tool_calls · wait_tasks()", "It has three task ids and no amount, so it waits.", { line: 2 });
   ends(0, "Done after 10 seconds, though it was called last. Its result stays in the inbox until the next request.",
     "One read is done and two still run.");

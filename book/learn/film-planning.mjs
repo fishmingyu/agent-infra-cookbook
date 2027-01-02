@@ -20,7 +20,7 @@ const STEPS = [
   { id: "compare", needs: ["a", "b"] },
 ];
 
-// What each status looks like in the bar: verified evidence is recorded, a failure is refused, the rest waits.
+// What each status looks like in the bar: a verified step is recorded, a failed one is refused, the rest waits.
 const LOOK = {
   pending: { actor: "runtime", pending: true },
   running: { actor: "tool", pending: true },
@@ -76,14 +76,14 @@ function planningFilm({ verify = "check" } = {}) {
   });
 
   f.phase(
-    checked ? "A returns, but is stale" : "A returns, nobody checks",
+    checked ? "A returns, but stops early" : "A returns, nobody checks",
     checked
-      ? "A handler that returns normally has only finished. The verifier decides, and a failure keeps compare blocked."
-      : "A verifier that accepts every return turns a stale export into verified evidence.",
+      ? "A tool that returns without an error has only finished. The app’s check decides, and a failed step keeps compare blocked."
+      : "A check that accepts everything marks an export that stops early as verified.",
   );
   f.event("model", 'run_step(id="a")', "The model asks the plan to run step a. The plan, not the model, decides whether it may.", { line: 2 });
   set("a", "running");
-  f.event("tool", 'fetch(source="A") → through 2026-08-31', "The handler returned normally, so failed is False. The export stops in August, and September is missing.", {
+  f.event("tool", 'fetch(source="A") → through 2026-08-31', "The tool gave no error, yet the export stops in August: September is missing.", {
     ...call("fetch"),
     tag: "fetch",
     line: 5,
@@ -94,8 +94,8 @@ function planningFilm({ verify = "check" } = {}) {
     checked ? "error" : "runtime",
     checked ? "is_fresh(a) → False · a failed" : "verify(a) → True · a verified",
     checked
-      ? "verify must return exactly True. A is a month short, so the step fails, and compare, which needs it, stays blocked."
-      : "lambda *_: True never reads the result. The stale export now counts as verified evidence.",
+      ? "The app’s check must return exactly True. A is a month short, so the step fails, and compare, which needs it, stays blocked."
+      : "lambda *_: True never reads the result, so the export that stops early counts as verified.",
     { tag: "verify", line: 6 },
   );
   f.event("model", 'run_step(id="b")', "b does not depend on a, so it is eligible whatever happened to a.", { line: 2 });
@@ -109,10 +109,10 @@ function planningFilm({ verify = "check" } = {}) {
   });
 
   if (!checked) {
-    f.phase("Stale evidence released", "compare runs on a stale input and is verified too. The plan reports success for a wrong comparison.");
+    f.phase("Two months against three", "compare runs on two months of A and three of B, and is verified too. The plan reports success for a wrong comparison.");
     f.event("model", 'run_step(id="compare")', "Both steps it needs read as verified, so compare is eligible.", { line: 3 });
     set("compare", "running");
-    f.event("tool", 'compare(ids=["a", "b"]) → totals 12,100 and 18,240', "The comparison is computed faithfully from a stale input, so it is wrong.", {
+    f.event("tool", 'compare(ids=["a", "b"]) → totals 12,100 and 18,240', "The totals are what the exports say, but A’s leaves out September, so the comparison is wrong.", {
       ...call("compare"),
       tag: "compare",
       line: 5,
@@ -120,10 +120,10 @@ function planningFilm({ verify = "check" } = {}) {
     set("compare", "verified");
     record("compare");
     f.event("runtime", "verify(compare) → True · compare verified", "The same lambda accepts the comparison.", { tag: "verify", line: 6 });
-    f.event("model", "Source A shows 34% less spend than B.", "A confident answer built on August data. Nothing in the run marks it as suspect.", {
+    f.event("model", "Source A shows 34% less spending than B.", "A confident answer that leaves out A’s September. Nothing in the run marks it as suspect.", {
       seen: true,
     });
-    f.event("session", "plan.history · 3 verified, 0 failed", "The record says every step was checked. Only an independent verifier could have caught A.", {
+    f.event("session", "plan.history · 3 verified, 0 failed", "The record says every step was checked. Only a check that reads the result could have caught A.", {
       tag: "history",
     });
     return { id: "planning", code: CODE, phases: f.phases };
@@ -134,22 +134,22 @@ function planningFilm({ verify = "check" } = {}) {
   f.event("error", "ValueError: dependencies are not verified", "execute() refuses before calling the tool. The model receives the error as the tool result.", {
     line: 4,
   });
-  f.event("tool", 'compare(ids=["a", "b"]) · never runs', "No effect, and no comparison built on stale data.", { ...call("compare", { skipped: true }), tag: "compare", line: 4 });
+  f.event("tool", 'compare(ids=["a", "b"]) · never runs', "The tool never ran, so nothing compared two months with three.", { ...call("compare", { skipped: true }), tag: "compare", line: 4 });
 
-  f.phase("Change the step that failed", "Changing a step resets it and every step that needs it. Verified work that does not need it, here b, is kept.");
+  f.phase("Change the step that failed", "After a change, the step and every step that needs it must run again. Verified work that does not need it, here b, is kept.");
   f.event("model", 'revise_step(id="a", arguments={…})', 'New arguments replace the old ones: {"source": "A", "refresh": true}, asking for a fresh export.', {
     line: 7,
   });
   changes = 1;
   set("a", "pending");
   set("compare", "pending");
-  f.event("runtime", "invalidated [a, compare] · b stays verified", "The plan resets a and every step that needs it. b does not need a, so its result stands.", {
+  f.event("runtime", "invalidated [a, compare] · b stays verified", "Step a must run again, and so must compare, which needs it. b does not need a, so its result stands.", {
     tag: "plan",
     line: 7,
   });
   f.event("model", 'run_step(id="a")', "a is pending again, with new arguments, and eligible.", { line: 2 });
   set("a", "running");
-  f.event("tool", 'fetch(source="A", refresh=True) → through 2026-09-30', "The refreshed export covers the whole quarter.", { ...call("fetch"), tag: "fetch", line: 5 });
+  f.event("tool", 'fetch(source="A", refresh=True) → through 2026-09-30', "The fresh export covers the whole quarter.", { ...call("fetch"), tag: "fetch", line: 5 });
   set("a", "verified");
   record("a");
   f.event("runtime", "is_fresh(a) → True · a verified", "The fresh export passes. Both steps that compare needs are now verified.", { tag: "verify", line: 6 });

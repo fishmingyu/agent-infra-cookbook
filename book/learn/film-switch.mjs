@@ -73,7 +73,7 @@ function switchFilm() {
     records(number, number === 3 ? "The record grows by one turn each time." : "Four short prompts: 38, 20, 40 and 25 characters.");
   }
 
-  f.phase("Carry", "A harness with no session is sent the turns so far, from the newest back, up to a limit.");
+  f.phase("Missed turns", "A harness with no session is sent the turns so far, from the newest back, up to a limit.");
   f.event("you", SECOND, "Kim names the harness. “That total” means nothing to Codex.", { seen: true });
   f.event("model", turn(5).question, "Your program, here an agent, writes the question out in full for Codex.");
   cursor(5, "Codex has no session. It has seen nothing of this conversation.");
@@ -84,7 +84,7 @@ function switchFilm() {
   answers(5, "It read the files itself. What Claude Code read stayed in session-1.");
   records(5, "Codex’s cursor is 5. Claude Code’s is still 4.");
 
-  f.phase("Resume", "A harness whose session is behind is sent only the turns after its cursor.");
+  f.phase("Back again", "A harness whose session is behind is sent only the turns after its cursor.");
   asks(6, "Kim names no harness, so the question goes back to Claude Code.");
   cursor(6, "Its session holds turns 1 to 4. One turn went to the other harness since.");
   prompt(6, `With no session to resume, this prompt would be ${SWITCH_COLD} characters.`);

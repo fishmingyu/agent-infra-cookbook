@@ -14,6 +14,13 @@ export function stageZoom(room, width, phone, least = 0.8, above = LEAST_ZOOM) {
   const fit = width > 0 ? Math.min(1, room / width) : 1;
   return Math.max(phone ? least : above, fit);
 }
+// Above a phone a stage also shrinks so that its whole figure shows in one window, and the page need not move while it
+// plays: `over` is how far the figure, its stage `height` tall at its own size and drawn at `zoom`, passes the room.
+// One that would pass it even at LEAST_ZOOM keeps its size, and its foot is held instead (holdFoot).
+export function windowZoom(zoom, height, over) {
+  const fit = zoom - Math.max(0, over) / height;
+  return fit >= LEAST_ZOOM ? fit : zoom;
+}
 
 export function timelinePlan(stages, { frameMs = 900 } = {}) {
   const offsets = stages.map((_, index) => stages.slice(0, index).reduce((sum, stage) => sum + stage.frames, 0));

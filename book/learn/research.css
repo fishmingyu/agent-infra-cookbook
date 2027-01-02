@@ -32,7 +32,7 @@
   text-decoration-color: var(--line-strong);
 }
 .case-evidence a:hover { text-decoration-color: currentColor; }
-.stage-cases { margin: 18px 0 6px; display: grid; gap: 8px; }
+.stage-cases { margin: 18px 0 6px; display: grid; align-content: start; gap: 8px; }
 .stage-cases > span { color: var(--muted); font-size: var(--text-xs); }
 .stage-cases a { justify-content: space-between; font-weight: 400; }
 .stage-cases .icon, .research-case .icon { flex-shrink: 0; }

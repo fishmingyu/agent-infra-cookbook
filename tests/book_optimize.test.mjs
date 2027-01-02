@@ -38,16 +38,16 @@ const loses = (set, n) => Object.values(OPTIMIZE_RUN[set]).filter(({ right, answ
 
 test("the figure plays the same two rounds: candidate 1 is kept, and the copied answer is refused", () => {
   assert.deepEqual(flowStages("optimize").map((stage) => stage.name), ["Candidate 0", "Round 1", "Round 2"]);
-  // The copy is the problem; the held-out tasks, from the step they are scored, are its fix.
+  // The copy is the problem, up to the wrong answer it gives on a held-out task; its fix is the refusal that follows.
   assert.deepEqual(frames.filter((state) => state.stage === "Round 2").map((state) => state.tag),
-    ["problem", "problem", "fix", "fix", "fix"]);
+    ["problem", "problem", "problem", "fix", "fix"]);
   assert.ok(frames.filter((state) => state.stage !== "Round 2").every((state) => !state.tag));
   for (const n of [0, 1, 2]) assert.deepEqual(["practice", "held"].map((set) => {
     const all = Object.values(OPTIMIZE_RUN[set]);
     return `${all.length - loses(set, n).length} of ${all.length}`;
   }), COUNTED[n]);
   // Candidate 0's two scores, then each candidate's change from the one kept, with the tone of a rise or a fall.
-  const scored = (n) => frames.find((state) => metric(state, "version") === String(n)
+  const scored = (n) => frames.find((state) => metric(state, "version") === `candidate ${n}`
     && metric(state, "held").includes(n ? `→ ${COUNTED[n][1]}` : COUNTED[n][1]));
   assert.deepEqual([metric(scored(0), "practice"), metric(scored(0), "held")], COUNTED[0]);
   assert.deepEqual([metric(scored(1), "practice"), metric(scored(1), "held")], ["1 → 2 of 3 ok", "1 → 2 of 2 ok"]);
@@ -65,7 +65,7 @@ test("the figure plays the same two rounds: candidate 1 is kept, and the copied 
   // A candidate is marked as it is written: the line it adds, the copied answer on the danger fill.
   for (const [key, is, n] of [["p2", "is-new", 1], ["p3", "is-stopped", 2]]) {
     const written = frames.find((state) => state.things[key].show);
-    assert.deepEqual([written.things[key].is, metric(written, "version")], [is, String(n)]);
+    assert.deepEqual([written.things[key].is, metric(written, "version")], [is, `candidate ${n}`]);
     assert.ok(written.active.includes("writes"));
   }
 });
@@ -74,10 +74,10 @@ test("a candidate is decided once both sets are scored, and kept if practice ros
   for (const n of [1, 2]) {
     const decided = frames.findIndex((state) => state.things[`l${n}`].show);
     const scored = ["practice", "held"].map((set, at) => frames.findIndex((state) =>
-      metric(state, "version") === String(n) && metric(state, set).includes(`→ ${COUNTED[n][at]}`)));
+      metric(state, "version") === `candidate ${n}` && metric(state, set).includes(`→ ${COUNTED[n][at]}`)));
     assert.ok(scored[0] >= 0 && scored[1] > scored[0] && decided > scored[1], `candidate ${n}`);
     // Until then the prompt kept is the one before it.
-    for (const state of frames.slice(0, decided).filter((each) => metric(each, "version") === String(n)))
+    for (const state of frames.slice(0, decided).filter((each) => metric(each, "version") === `candidate ${n}`))
       assert.equal(metric(state, "kept"), `candidate ${n - 1}`, state.caption);
     assert.equal(metric(frames[decided], "kept"), "candidate 1");
     assert.equal(lines(`l${n}`).at(-1), n === 1 ? "kept" : "refused");
@@ -95,9 +95,11 @@ test("the proposer reads practice tasks that failed, and no step hands it a held
     assert.ok(!state.active.some((key) => /^h/.test(key)), state.caption);
   // A held-out task had failed too by then, and is not among what it reads.
   assert.deepEqual([reads[0].things.h1a.show, lines("h1a")], [true, ["10: fails, 21 is right"]]);
-  // The panels say it over their rows.
+  // The panels say it over their rows, and both stand from the first step, where neither set has run.
   for (const name of ["Practice Tasks, Read by the Proposer", "Held-Out Tasks, Hidden From the Proposer"])
     assert.ok(figure.includes(name), name);
+  assert.ok(frames.every((state) => !state.hide.length));
+  assert.deepEqual([tasks(frames[0], "t"), tasks(frames[0], "h")], [[], []]);
 });
 
 test("every candidate, the refused one too, becomes a line of the log", () => {

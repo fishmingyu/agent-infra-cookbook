@@ -41,6 +41,12 @@ export const readingWords = (text) => characters(text)
 // How long a sentence beside a moving picture stays, in ms: 700ms to find it and look back at the picture, then 270ms a
 // word, some 220 words or 370 Chinese characters a minute, a beginner's pace. Every stepped figure's Play keeps to it.
 export const readingMs = (text) => 700 + readingWords(text) * 270;
+// How long a thing a step brings into view takes to look over, given its markup: 250ms to find it and 100ms a word,
+// since a row of a message or of JSON is skimmed beside the sentence that says what it means.
+export const lookMs = (markup = "") => {
+  const words = markup.replace(/<svg[\s\S]*?<\/svg>/g, " ").replace(/<[^>]+>|&\w+;/g, " ").trim();
+  return 250 + (words ? readingWords(words) * 100 : 0);
+};
 
 // How many letters wide a text stands.
 export const textWidth = (text) => text.length + characters(text, WIDE);

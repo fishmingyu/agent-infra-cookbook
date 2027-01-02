@@ -69,7 +69,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
     f.event("error", `${error} → the run stops`, why, { tag: "loop", seen: true });
   };
 
-  f.phase("You ask", "One question is one model request. However many attempts it takes, the loop waits for one answer.");
+  f.phase("You ask", "The loop sends one request and waits for one reply, however many attempts the client needs.");
   f.event("you", "Sort the July receipts by category.", "One question for the July report assistant.", { seen: true });
   f.event("loop", "request #1 → client.chat(messages)", "The loop asks once. Sending it again is the client’s job, inside this one call.");
 
@@ -79,7 +79,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
       ? "retry-after is 120 s or less, so the client waits exactly what it says."
       : "With max_retries=0 no failure is sent again, not even one whose server named a wait.",
     maxRetries > 1
-      ? "No retry-after, so the client backs off: 0.5 s doubled per retry, to 8 s, less up to a quarter at random."
+      ? "No retry-after, so the client backs off: 0.5 s, doubled for each next retry up to 8 s, minus up to a quarter at random."
       : "A 503 is worth another try, but both tries max_retries=1 allows are spent.",
     "The third attempt succeeds. The loop gets one reply and never sees the two failures.",
   ];
@@ -107,14 +107,14 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
       f.event("runtime", `retries == max_retries · raise ${reply.error}`, `max_retries=${maxRetries}: no retry is left, so the error of this attempt is raised.`, {
         tag: "client", line: 3,
       });
-      stop(reply.error, "The loop never got a reply. error.run keeps the question.");
+      stop(reply.error, "The loop never got a reply. The error carries the run’s messages in error.run: the question alone.");
       return { id: "retries", code: CODE, phases: f.phases };
     }
     const delay = backoff(index, reply.retryAfter, DRAW);
     sleep(delay);
     f.event("runtime", `sleep ${delay.toFixed(1)} s · retry ${index + 1} of ${maxRetries}`, reply.retryAfter
-      ? "The server’s number, since it is 120 s or less, waited whole: nothing is taken off at random."
-      : `The second retry: 0.5 s doubled once is 1 s, less up to a quarter. This run drew ${delay.toFixed(1)} s.`, {
+      ? "The server’s own number, waited in full: it is 120 s or less, and no random part comes off it."
+      : `The second retry: 0.5 s doubled once is 1 s, minus up to a quarter at random. Here it is ${delay.toFixed(1)} s.`, {
       tag: "client", line: 6,
     });
   }
@@ -127,7 +127,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
   f.event("runtime", "attempt 1 → POST /chat/completions", "Its first try.", { tag: "client", line: 1 });
   answer(NEXT);
   f.event("error", `${NEXT.status} ${NEXT.reason}`, "Not 408, 409, 429 or 5xx, and no x-should-retry header says otherwise.", { tag: "api", line: 4 });
-  stop(NEXT.error, "No sleep and no attempt 2. error.run keeps the question, the reply and the tool result.");
+  stop(NEXT.error, "No sleep and no attempt 2. The error carries the run’s messages in error.run: the question, the reply and the tool result.");
   return { id: "retries", code: CODE, phases: f.phases };
 }
 

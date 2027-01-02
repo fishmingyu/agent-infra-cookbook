@@ -65,7 +65,7 @@ function harnessFilm() {
   f.event("model", first.says[0], "The last message before the final event is the answer.", { line: 3 });
   end("completed", "done → completed", "The final event decides. The end is written once the process is gone.");
 
-  f.phase("Resume", "The next prompt goes to a new process. The session id lets the harness continue.");
+  f.phase("Same session", "The next prompt goes to a new process. The session id lets the harness continue.");
   prompt(second, "“It” is the travel total: only the session knows that.");
   launch(true, "The id from the log goes onto the command line of a second process.");
   f.event("model", second.says[0], "The harness read its own record of the session.", { line: 3 });
@@ -80,7 +80,7 @@ function harnessFilm() {
     "Your program signals the harness’s process group. This prompt gets no answer.");
 
   f.phase("Exit is not done",
-    "A process that ends with no final event did not finish its work, whatever its exit code.");
+    "A process that ends with no final event does not count as done, whatever its exit code.");
   prompt(fourth, "A fourth task for the same session.");
   launch(true, "A fourth process. It says it is running the suite, and then it ends.");
   end("exited", "exit code 0, no final event → exited", "The work counts as not done.");

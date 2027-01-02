@@ -233,7 +233,7 @@ Before trusting the word "verified", ask what was checked, by whom and on what:
 
 | Question | In this cookbook |
 | --- | --- |
-| Did the harness run the check, or was the model asked to? | A plan step counts only when the application's verifier returns exactly `True` ([Plans and verification](phase10-planning.md); [research case 21](research-cases.md#21-when-does-a-step-count-as-done) varies the verifier). A run's [done check](phase28-done-check.md), when the application gives it one, runs on every final answer, asked for or not. [Edit, Test, Fix](phase18-workspace.md) gives its run none: the model runs the tests, and nothing in the loop waits for a run that passes |
+| Did the harness run the check, or was the model asked to? | A plan step counts only when the application's verifier returns exactly `True` ([Plans and verification](phase10-planning.md); [research case 21](research-cases.md#21-is-a-step-done-when-its-tool-raises-no-error) varies the verifier). A run's [done check](phase28-done-check.md), when the application gives it one, runs on every final answer, asked for or not. [Edit, Test, Fix](phase18-workspace.md) gives its run none: the model runs the tests, and nothing in the loop waits for a run that passes |
 | Was the answer checked before it was returned? | Yes, when the application gives the run a [done check](phase28-done-check.md): it rules before the answer is stored, and `result.check` holds the ruling. Without one a run ends on the first reply with no tool call unless more input is queued, and only an answer that fails the output schema is sent back ([loop.py](../agent/loop.py)) |
 | Who gave the verdict, and what had it seen? | The merge queue's reviewer starts in a new session with the task's prompt and "nothing of what the owner said or tried"; only the first word of its answer is read, and the check then runs on the merged files ([Orchestration](phase27-orchestration.md), [example 78](../examples/78_merge_queue.py)) |
 | Which state of the files does the pass belong to? | In the [merge queue](phase27-orchestration.md#git-is-the-record), to a commit: a merge is committed only after its check passed on it. The queue itself keeps no file, so the check's output and the verdict are not stored with the commit. A [done check](phase28-done-check.md) runs on the files as they are when the answer arrives and records no hash of them, so nothing yet ties its pass, or a test run inside a coding run, to the files it ran on |
@@ -251,17 +251,17 @@ Before trusting the word "verified", ask what was checked, by whom and on what:
 Six research cases put these questions to the examples:
 
 - On Checked Steps,
-  [When does a step count as done?](research-cases.md#21-when-does-a-step-count-as-done)
+  [Is a step done when its tool raises no error?](research-cases.md#21-is-a-step-done-when-its-tool-raises-no-error)
 - On Permissions,
-  [How often is a rule's refusal right?](research-cases.md#23-how-often-is-a-rules-refusal-right)
+  [When a rule refuses an agent's call, how often is it right?](research-cases.md#23-when-a-rule-refuses-an-agents-call-how-often-is-it-right)
 - On Ask and Wake,
-  [When should a worker stop and ask?](research-cases.md#25-when-should-a-worker-stop-and-ask)
+  [Does a stuck agent stop and ask for help?](research-cases.md#25-does-a-stuck-agent-stop-and-ask-for-help)
 - On Merge Queue,
-  [Is a reviewer's approval enough to merge?](research-cases.md#26-is-a-reviewers-approval-enough-to-merge)
+  [Is an agent's review enough to merge a branch?](research-cases.md#26-is-an-agents-review-enough-to-merge-a-branch)
 - On Grade a Code Fix,
-  [What counts as a pass?](research-cases.md#27-what-counts-as-a-pass)
+  [Does a skipped test count as passed?](research-cases.md#27-does-a-skipped-test-count-as-passed)
 - On Done Check,
-  [Who should start the check?](research-cases.md#32-who-should-start-the-check)
+  [Should the model or the runtime run the check?](research-cases.md#32-should-the-model-or-the-runtime-run-the-check)
 
 Four of the examples run a check that the model cannot skip, all offline:
 

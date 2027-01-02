@@ -76,9 +76,7 @@
   --fig-wait-fill: var(--stage);
 }
 .engineering-viewport {
-  background: var(--fig-bg);
   overflow: auto;
-  margin: 0 16px;
   border-radius: var(--radius);
   scrollbar-color: var(--line-strong) transparent;
   scrollbar-width: thin;
@@ -87,16 +85,10 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.engineering-art {
-  width: 100%;
-  height: auto;
-  display: block;
-  min-width: 900px;
-}
 /* The home map stands on the page with no frame and no heading of its own. Beside it, on the right, is an axis of
-   the course's stages: choosing one draws the map as it stands after that stage. Under both, one line says what
-   the chosen stage adds and changes; it keeps the height of its longest stage, so choosing another never moves
-   the page. */
+   the course's stages: choosing one draws the map as it stands after that stage. Under the map, one line says what
+   the chosen stage is about, and a row for each part what it adds or changes; they keep the height of the longest
+   stage's, so choosing another never moves the page. The key comes last. */
 /* The home map's ground takes the cards' corner. */
 .runtime-map .e-region.is-ground { rx: var(--radius-card); ry: var(--radius-card); }
 /* The map starts at the column's left edge, under the title, and its axis stands beside it. */
@@ -108,15 +100,13 @@
   margin: 8px 0 0;
 }
 .runtime-map > .engineering-viewport {
-  margin: 0;
-  background: none;
+  order: 1;
+  grid-column: 1;
 }
-/* The figure's own ground is left out: the map stands on the page's. */
-.runtime-map .engineering-art .e-bg {
-  display: none;
-}
-/* The sentence under the map takes the map's width and adds nothing to it. It starts where the key does. */
-.runtime-map > .map-stage-line {
+/* The words under the map take the map's width and add nothing to it. They start where the key does. */
+.runtime-map > .map-stage-line { order: 2; }
+.runtime-map > .map-stage-parts { order: 3; }
+.runtime-map > :is(.map-stage-line, .map-stage-parts) {
   grid-column: 1;
   box-sizing: border-box;
   width: 0;
@@ -125,9 +115,11 @@
 }
 /* The map starts at the column's left edge at every width, as the title over it does. */
 .runtime-map .engineering-art {
+  display: block;
+  width: 100%;
   min-width: 592px;
   max-width: 720px;
-  margin-inline: 0;
+  height: auto;
 }
 /* Under 800px, where the column would show the wide map smaller than a wider window does, its words and tabs with it,
    the map is drawn in one column, 400 wide (MAP_PHONE, engineering.mjs), and shown whole at the column's width, so
@@ -142,11 +134,10 @@
 @media (min-width: 461px) {
   .runtime-map.is-phone .engineering-art {
     max-width: 540px;
-    margin-inline: 0;
   }
 }
 /* At 460px and less it takes the window's width, out over the column's 22px gutters (styles.css), so it is shown at
-   0.83 of its size or more: every word on it is 11px or more and its tabs are 24px apart (PHONE_SIZE, engineering.mjs).
+   0.83 of its size or more and every word on it is 11px or more (SIZE, engineering.mjs).
    Its parts then stand at the column's edges, as the key and the sentence under it do, and its ground meets the
    window's sides square. */
 @media (max-width: 460px) {
@@ -162,18 +153,19 @@
     ry: 0;
   }
 }
-/* The key under the map stands outside its scroll box, in the map's own drawing: its entries on equal columns, inset
-   from the map's sides as far as the map's parts are. An entry the map does not draw now (no lesson completed, no
-   stage chosen) keeps its cell unseen, so the key is as tall at every stage and nothing under it moves. */
+/* The key stands outside the map's scroll box: two rows of five on equal columns, inset from the map's sides as far as
+   the map's parts are. An entry the map does not draw now (no lesson completed, no stage chosen) keeps its cell unseen,
+   so the key is as tall at every stage and nothing under it moves. */
 .runtime-map > .map-key {
+  order: 4;
   grid-column: 1;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: repeat(var(--key-columns), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--key-rows), 24px);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 24px;
   align-items: center;
   width: min(100%, 720px);
-  margin: 4px 0 0;
+  margin: 16px 0 0;
   padding: 0 calc(min(100%, 720px) * var(--key-inset));
   list-style: none;
   color: var(--muted);
@@ -190,22 +182,21 @@
 }
 .map-key > li.is-unseen { visibility: hidden; }
 .map-key-icon { flex: none; overflow: visible; }
-/* The axis: a node for each stage on one line, as tall as the map's ground, and after the last a node for the
-   whole runtime, "All". A node is filled for every stage the map has reached. The rows, set on the element, are
-   the ground's share of the figure cut into one row for each stage and one for "All"; the line runs from the
-   first node to the last, and its filled part to the node of the last stage reached, which it slides to when
-   another is chosen. */
+/* The axis: a node for each stage on one line, as tall as the map, and after the last a node for the whole runtime,
+   "All", on equal rows (`--row`, a share of the axis). The node of the stage shown is filled, and those before it are
+   outlined in the accent. The line runs from the first node to the last, and its filled part to the node of the stage
+   shown, which it slides to when another is chosen. */
 .map-stages {
-  --row: calc(var(--ground) / (var(--stages) + 1));
-  --all: calc(var(--over) + var(--ground) + var(--under));
+  --row: calc(100% / (var(--stages) + 1));
   position: relative;
   align-self: stretch;
   display: grid;
+  grid-auto-rows: 1fr;
 }
 /* The item shown stands on a block of color with no outline. When another is chosen the block travels to it:
    the edge on the side it is going to leaves first and the other follows, so it stretches and then settles. */
 .map-stage-box {
-  --top: calc((var(--over) + var(--row) * (var(--at) + 0.5)) / var(--all) * 100% - 20px);
+  --top: calc(var(--row) * (var(--at) + 0.5) - 20px);
   position: absolute;
   left: -8px;
   right: 0;
@@ -225,13 +216,13 @@
   position: absolute;
   z-index: 1;
   left: 12px;
-  top: calc((var(--over) + var(--row) * 0.5) / var(--all) * 100%);
+  top: calc(var(--row) * 0.5);
   width: 2px;
-  height: calc(var(--row) * var(--stages) / var(--all) * 100%);
+  height: calc(var(--row) * var(--stages));
   background: var(--line-strong);
 }
 .map-stages::after {
-  height: calc(var(--row) * (var(--reached) - 1) / var(--all) * 100%);
+  height: calc(var(--row) * (var(--reached) - 1));
   background: var(--accent);
   transition: height 0.36s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
@@ -284,14 +275,21 @@
   font-variant-numeric: tabular-nums;
 }
 .map-stage-count.is-done { color: var(--ok); font-weight: 600; }
-/* A stage the map has reached: its node is filled and its name is in ink. */
+/* A stage the map has reached: its node is outlined in the accent and its name is in ink; the stage shown fills it. */
 .map-stages button.is-reached {
   color: var(--ink);
 }
 .map-stages button.is-reached .map-stage-n {
   border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.map-stages button[aria-pressed="true"] .map-stage-n {
   background: var(--accent);
   color: var(--on-accent);
+}
+/* The ring of the whole runtime's node, which holds no number. */
+.map-stages button[aria-pressed="true"] .map-stage-n.is-end {
+  box-shadow: inset 0 0 0 4px var(--paper);
 }
 .map-stages button:hover {
   color: var(--ink);
@@ -302,15 +300,18 @@
 }
 /* What the chosen stage is about: its number, as its node on the axis shows it, and one sentence in ink, starting
    where the map's key starts; under it, what the stage changes. */
-.map-stage-line {
+:is(.map-stage-line, .map-stage-parts) {
   display: grid;
   align-items: start;
   margin: 0;
-  padding-top: 8px;
   font: 400 var(--text-sm) / 22px var(--sans);
   color: var(--ink);
 }
-.map-stage-line > p { grid-area: 1 / 1; display: flex; align-items: start; gap: 10px; margin: 0; }
+.map-stage-line { padding-top: 8px; }
+:is(.map-stage-line, .map-stage-parts) > p { grid-area: 1 / 1; margin: 0; }
+.map-stage-line > p { display: flex; align-items: start; gap: 10px; }
+/* The rows start under the sentence's first word, past the stage's number. */
+.map-stage-parts > p { padding-left: 32px; }
 .map-line-n {
   flex: none;
   display: grid;
@@ -330,9 +331,11 @@
   border: 2px solid var(--accent);
   box-shadow: inset 0 0 0 4px var(--paper);
 }
-.map-stage-line > p[aria-hidden="true"] { visibility: hidden; }
-/* Under the sentence, a row for each part the stage changes: the mark the map draws on that part, the part's name and
-   what changes in it. */
+:is(.map-stage-line, .map-stage-parts) > p[aria-hidden="true"] { visibility: hidden; }
+/* Under the sentence, a row for each part the stage adds or changes: the mark the map draws on that part, the part's
+   name, and what it is or what changes in it. The first stage, which adds the whole loop, tells its parts together. */
+.map-line-story { display: block; max-width: var(--measure); margin-top: 4px; color: var(--muted); }
+.map-line-story strong { font-weight: 600; color: var(--ink); }
 .map-line-change {
   display: flex;
   align-items: start;
@@ -343,6 +346,20 @@
 .map-line-change > svg { margin-top: 3px; }
 .map-line-change > .map-key-icon { margin-top: 4px; }
 .map-line-change b { font-weight: 600; color: var(--ink); }
+/* On a phone the rows end on the way to the stage's lessons, in the list under the map: a target a finger tall. */
+.map-line-lessons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--accent-ink);
+  font: 600 var(--text-sm) / 1.3 var(--sans);
+}
 /* A part or line the chosen stage brings fades in where it stands; one it does without fades out first. Nothing
    that stays is drawn again, so nothing moves. */
 .runtime-map .e-enter {
@@ -371,25 +388,27 @@
   .map-stages .map-stage-box { transition: none; }
 }
 /* The axis stands beside the map, as tall as it; the key and the sentence stand under the map. */
-.runtime-map > .map-stages {
+.map-stage-bar { display: contents; }
+.runtime-map .map-stages {
   grid-row: 1;
   grid-column: 2;
 }
-/* Where the column has no room for the axis beside the map, the stages stand in rows under the key. The stage shown
-   keeps its pale block, on its own button; each button has room for the block at its left, so the nodes still start
-   at the column's edge. */
+/* Where the column has no room for the axis beside the map, the stages stand in rows over it, so a reader picks one and
+   sees the map under it change. The stage shown keeps its pale block, on its own button; each button has room for the
+   block at its left, so the nodes still start at the column's edge. */
 @media (max-width: 1180px) {
   .runtime-map {
     grid-template-columns: minmax(0, 1fr);
   }
-  .runtime-map > .map-stages {
+  .runtime-map .map-stages {
     grid-row: auto;
     grid-column: 1;
+  }
+  .runtime-map .map-stages {
     display: flex;
     flex-wrap: wrap;
     gap: 0 8px;
-    margin-left: -8px;
-    padding-top: 12px;
+    margin: 0 0 12px -8px;
   }
   .map-stages button {
     padding-left: 8px;
@@ -405,53 +424,53 @@
     display: none;
   }
 }
-/* Where the map is drawn in one column, under 800px (MAP_PHONE, engineering.mjs), it stands whole in the column; the
-   key wraps on two columns under it, in the column, and the sentence starts at the column's edge. */
+/* Where the map is drawn for a phone, under 800px (MAP_PHONE, engineering.mjs), the stages are one row over it that
+   scrolls sideways and stays under the page's header while the map is on the screen, so another stage is at hand
+   wherever the reader looks at it. The stage's sentence stands between that row and the map, as tall as the longest, so
+   the map stays where it is, and the parts that a stage marks are on the screen with it. What it adds and changes
+   stands under the map, as tall as its own words, and the key comes last, on two columns. */
 @media (max-width: 799px) {
+  .map-stage-bar {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 3;
+    display: block;
+    min-width: 0;
+    margin: 0 -22px;
+    background: var(--paper);
+  }
+  .runtime-map .map-stages {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0;
+    padding: 6px 22px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .map-stages::-webkit-scrollbar { display: none; }
+  .map-stages button {
+    flex: none;
+    gap: 8px;
+    grid-template-columns: 26px auto;
+    white-space: nowrap;
+  }
+  .map-stage-count { display: none; }
   .runtime-map > .map-key {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: none;
-    grid-auto-rows: 24px;
     width: 100%;
+    margin-top: 12px;
     padding: 0;
   }
   .map-key > li {
     grid-row: auto;
     grid-column: auto;
   }
-  /* The sentence of the stage shown stands right under the map, over the key and the list of stages, so a stage
-     chosen in the list, which the page then goes up to the map for (mapInView, engineering.mjs), is said where its
-     map ends. */
   .runtime-map > .map-stage-line {
-    order: 1;
-    padding: 12px 0 8px;
+    order: 0;
+    padding: 8px 0 12px;
   }
-  .runtime-map > :is(.map-key, .map-stages) {
-    order: 2;
-  }
-  /* The stages stand on two even columns, as the key over them does; on a phone, where two names would not fit
-     beside each other, one to a row. */
-  .runtime-map > .map-stages > button {
-    flex: 0 0 calc(50% - 4px);
-  }
-}
-@media (max-width: 600px) {
-  .runtime-map > .map-stages > button {
-    flex-basis: 100%;
-  }
-}
-@media (min-width: 1600px) {
-  .engineering-viewport {
-    max-width: 1300px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-@media (max-width: 720px) {
-  .engineering-viewport {
-    margin: 0 8px;
-  }
-  .engineering-art {
-    min-width: 850px;
-  }
+  .runtime-map > .map-stage-parts { padding: 12px 0 0; }
+  .map-stage-parts > p { padding-left: 0; }
+  .map-stage-parts > [data-line-of]:not(.is-shown) { display: none; }
 }

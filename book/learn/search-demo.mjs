@@ -1,10 +1,12 @@
 // Search Indexes' demo: the reader asks the July expense handbook a question, one of the five the example asks or
 // one of their own, and picks an index. Every chunk shows the score that index gives it, its rank, and what in it the
 // index matched: the question's words for BM25, the question's concepts for the vectors, both for the fused indexes,
-// and for the contextual one the context a model wrote, indexed in front of the chunk. Under Vectors the question's
-// vector stands under it, and each chunk's beside its name, the counts its cosine is made of. Nothing plays; the reader
-// changes the question or the index and reads the scores. The data and the arithmetic are examples/58_search_index.py
-// and agent/ext/memory/indexes.py again, and tests/book_search_demo.test.mjs checks both against the example run for real.
+// and for the contextual one the context a model wrote, indexed in front of the chunk. Over the rows a line says how the
+// chosen index scores them (`HOW`). Under Vectors the question's vector stands under it, and each chunk's beside its
+// name, the counts its cosine is made of. Nothing plays; the reader changes the question or the index and reads the
+// scores, and on a desktop the question, the index, the twelve rows and the sentence under them stand in one window.
+// The data and the arithmetic are examples/58_search_index.py and agent/ext/memory/indexes.py again, and
+// tests/book_search_demo.test.mjs checks both against the example run for real.
 import { glidePage } from "./figure-motion.mjs";
 import { announceStage, holdFoot, roomFor } from "./timeline.mjs";
 import { emphasis } from "./text.mjs";
@@ -85,6 +87,20 @@ export const QUESTION_LABELS = ["Is a cab to the airport covered?", "What goes u
 // The four indexes, as the example names them, and the stage each is to the code card under the lesson.
 export const INDEXES = [["bm25", "BM25"], ["vectors", "Vectors"], ["hybrid", "Hybrid"], ["contextual", "Contextual"]];
 export const SEARCH_STAGES = INDEXES.map(([, name]) => name);
+// How each index scores a passage, said over the rows it scores, so each new word stands where a reader sees it at work
+// and no list of four indexes has to be kept in mind before the demo. BM25 is Retrieval's, so it takes the fewest
+// words; the context here is a passage's, and the runtime's Context a reader knows is another thing.
+export const HOW = {
+  bm25: "**BM25**, Retrieval’s search, adds up the words a passage shares with the question, marked below. A word that "
+    + "few passages hold adds more.",
+  vectors: "**Vectors** compares what two texts are about. An **embedder** turns each text into a vector, and a passage "
+    + "scores the cosine of its vector and the question’s. This embedder only counts the words of a small table, where "
+    + "cab and taxis are both **taxi**.",
+  hybrid: "**Hybrid** merges the rankings of BM25 and Vectors by place, not by score: a passage gets 1 / (60 + its "
+    + "place) from each, and the two add up. 60 is a constant.",
+  contextual: "**Contextual** is Hybrid over longer passages. Before indexing, a model wrote one more line for each, which "
+    + "says where it stands in the handbook: the passage’s **context**. It has nothing to do with the runtime’s Context.",
+};
 const RRF_K = 60;
 
 // The handbook's chunks: each sentence, named by its line, under its section; headings are left out.
@@ -250,25 +266,30 @@ export function explain(index, question) {
       } against ${score(index, result.scores[target])}` : ""}.`;
   }
   if (index === "vectors") {
-    // What the passage names beside the question: the concepts both name, then those it names as well and those the
-    // question names as well (R23: "it means taxi, as the question does, and train where the question means flight"
-    // needed a second reading). The counts stand in the vectors the demo shows, under the question and by each passage.
+    // What the passage names beside the question: the concepts both name, then, in a sentence of their own, those it
+    // names as well and those the question names as well (R23: "it means taxi, as the question does, and train where the
+    // question means flight" needed a second reading). The counts stand in the vectors the demo shows, under the
+    // question and by each passage.
     const mine = concepts(chunk.text), asked = concepts(question);
     const both = mine.filter((name) => asked.includes(name)), more = mine.filter((name) => !asked.includes(name));
     const lacks = asked.filter((name) => !mine.includes(name));
-    const what = `both name ${ideas(both)}${more.length ? `; it also names ${ideas(more)}${lacks.length
-      ? `, the question ${ideas(lacks)}` : ""}` : lacks.length ? `; the question also names ${ideas(lacks)}` : ""}`;
+    const what = `it and the question both name ${ideas(both)}${more.length ? `. It also names ${ideas(more)}${lacks.length
+      ? `, and the question ${ideas(lacks)}` : ""}` : lacks.length ? `. The question also names ${ideas(lacks)}` : ""}`;
     // The passage ranked over it, by what it names: a cosine of 1.00 is a passage that names what the question names,
     // in the same measure, and the sentence says so.
     const first = CHUNKS[top].text, cosine = score(index, result.scores[top]), same = cosine === "1.00";
     const over = `${same && concepts(first).length === 1 ? `${idea(concepts(first)[0])} alone` : counted(first)}${
       same ? ", as the question does" : ""}: a cosine of ${cosine}`;
-    return `${lead}: ${what}: a cosine of **${score(index, result.scores[target])}**${
-      rank > 1 ? `; ${CHUNKS[top].id} names ${over}` : ""}.`;
+    return `${lead}: ${what}, so the cosine is **${score(index, result.scores[target])}**${
+      rank > 1 ? `. ${CHUNKS[top].id} names ${over}` : ""}.`;
   }
   const parts = Object.entries(result.parts[target]);
   const sum = parts.map(([, r]) => `1 / (60 + ${r})`).join(" + ");
-  const from = parts.map(([name, r]) => `${name === "bm25" ? "BM25" : "vectors"} ${ordinal(r)}`).join(", ");
+  // Where the two rankings put it comes first, then the sum those places make.
+  const by = (name) => name === "bm25" ? "BM25" : "Vectors";
+  const places = parts.length === 1 ? `${ordinal(parts[0][1])} by ${by(parts[0][0])} alone`
+    : parts[0][1] === parts[1][1] ? `${ordinal(parts[0][1])} by both`
+      : parts.map(([name, r]) => `${ordinal(r)} by ${by(name)}`).join(" and ");
   // What a passage's context adds: where Hybrid already ranks the answer as high, only words such as "is" and "a",
   // so the sentence sends the reader to the mileage question, where the context finds what no other index does;
   // else the question's words the context gives it, past those small ones.
@@ -278,7 +299,7 @@ export function explain(index, question) {
   const after = without && without <= rank
     ? " Hybrid ranks it as high without the context: the mileage question shows what a context adds."
     : gained.length ? ` Its context gives it ${quoted(gained)}, which the passage alone lacks.` : "";
-  return `${lead}: ${sum} = **${score(index, result.scores[target])}**, from ${from}.${after}`;
+  return `${lead}: it is ${places}, so ${sum} = **${score(index, result.scores[target])}**.${after}`;
 }
 const SMALL = ["a", "an", "and", "are", "do", "for", "how", "i", "in", "is", "it", "of", "on", "or", "the", "to", "what",
   "when"];
@@ -299,21 +320,16 @@ export const firsts = (index) => QUESTIONS.filter(([question, answer]) =>
   search(index, question).ranks[CHUNKS.findIndex((chunk) => chunk.text === answer)] === 1).length;
 export function searchDemoMarkup() {
   const [first] = QUESTIONS[0];
-  let section = "";
-  const rows = CHUNKS.map((chunk, i) => {
-    const head = chunk.section !== section ? `<li class="sd-section" aria-hidden="true">${escape(chunk.section)}</li>` : "";
-    section = chunk.section;
-    return `${head}<li class="sd-chunk" data-chunk="${i}">
+  const rows = CHUNKS.map((chunk, i) => `<li class="sd-chunk" data-chunk="${i}">
       <span class="sd-rank" data-rank></span>
       <div class="sd-text"><div class="sd-meta"><span class="sd-id">${escape(chunk.id)}</span><span class="sd-vector"
         title="The passage’s vector">${terms(vectorText(chunk.text))}</span><span class="sd-context"
         title="The context a model wrote for this passage">${tokens(chunk.context)}</span></div>
         <span class="sd-line">${tokens(chunk.text)}</span></div>
       <div class="sd-score"><span class="sd-track"><i data-bar></i></span><b data-score></b><small data-parts></small>
-        <span class="sd-answer" aria-hidden="true">answer</span></div></li>`;
-  }).join("");
+        <span class="sd-answer" aria-hidden="true">answer</span></div></li>`).join("");
   return `<section class="walkthrough search-demo" data-search-demo aria-labelledby="search-demo-title">
-    <header class="tw-head is-ruled"><h2 id="search-demo-title">Ask the July Handbook</h2>
+    <header class="tw-head is-ruled"><h2 id="search-demo-title">Ask the Expense Handbook</h2>
       <div class="player-segmented" role="radiogroup" aria-label="Index">${INDEXES.map(([key, name], i) =>
         `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}" aria-label="${name}, the answer ${
           ""}ranked first for ${firsts(key)} of ${QUESTIONS.length} questions">${name}<small>${firsts(key)} of ${
@@ -323,10 +339,11 @@ export function searchDemoMarkup() {
       <label for="search-demo-question">Question</label>
       <input id="search-demo-question" class="sd-input" type="text" value="${escape(first)}" autocomplete="off"
         spellcheck="false" maxlength="120" data-question>
-      <p class="sd-asked-vector" data-asked-vector></p>
       <div class="sd-presets" aria-label="The lesson’s questions">${QUESTIONS.map(([asked], i) =>
         `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${
           escape(QUESTION_LABELS[i])}</button>`).join("")}</div>
+      <div class="sd-how">${INDEXES.map(([key]) => `<p data-how="${key}">${emphasis(HOW[key])}${key === "vectors"
+        ? ` <span class="sd-asked-vector" data-asked-vector></span>` : ""}</p>`).join("")}</div>
     </div>
     <ol class="sd-chunks" data-chunks>${rows}</ol>
     <div class="figure-foot"><div class="flow-foot is-ruled"><p class="sd-line-said" aria-live="polite"
@@ -375,7 +392,8 @@ export function mountSearchDemo(root) {
   let index = "bm25", glide = { stop: () => {} }, frame = 0;
   // The rows the sentence names stand in view (timeline.mjs `roomFor`), the answer kept where both do not fit; a
   // control picked from the keyboard keeps its focus in view, and the rows come with it only where all of them fit.
-  // On a phone the rows start a screen under the presets, and on a desktop the last sections stand under its foot.
+  // On a phone the rows start a screen under the presets; on a desktop the panel stands in one window, but a shorter
+  // window leaves its last rows under the held foot.
   // The room is measured two frames on, once the held foot has taken the height of its new sentence (holdFoot).
   const bring = (control, keyed) => {
     glide.stop();
@@ -400,13 +418,14 @@ export function mountSearchDemo(root) {
       button.tabIndex = on ? 0 : -1;
     }
     for (const button of el.querySelectorAll("[data-preset]")) button.setAttribute("aria-pressed", String(button.dataset.preset === question.trim()));
-    // The Vectors tab shows the question's vector under it and each passage's by its name, so its cosines can be read.
+    // The line for the chosen index says how it scores. Under Vectors it ends on the question's vector, and each
+    // passage's stands by its name, so a cosine can be worked out.
     el.dataset.index = index;
+    for (const how of el.querySelectorAll("[data-how]")) how.classList.toggle("is-on", how.dataset.how === index);
     el.querySelector("[data-asked-vector]").innerHTML = `The question’s vector: <b>${terms(vectorText(question,
       { phrases: true }))}</b>`;
     for (const row of el.querySelectorAll("[data-chunk]")) {
       const i = Number(row.dataset.chunk), rank = result.ranks[i], value = result.scores[i];
-      row.classList.toggle("is-top", rank !== null && rank <= 3);
       row.classList.toggle("is-first", rank === 1);
       row.classList.toggle("is-answer", Boolean(preset) && CHUNKS[i].text === preset[1]);
       row.querySelector("[data-rank]").textContent = rank ?? "–";

@@ -76,8 +76,8 @@ test("the layer the page describes is the one agent/ext/workspace/overlay.py kee
   assert.match(overlay, /A run_command command runs in the workspace itself/);
   assert.match(overlay, /bubblewrap's --overlay option does from release 0\.11/);
   // The first note says what that means for the tests a reader has learned to run after every edit: they read the
-  // workspace, so they see a change only after its commit.
-  assert.match(lesson.concepts[0].text, /^run_command runs in the \*\*workspace itself\*\*\. So a test run after an edit still reads the old file, and sees the change only after a \*\*commit\*\*\./);
+  // workspace, so an edit is committed before it is tested.
+  assert.match(lesson.concepts[0].text, /^run_command runs in the \*\*workspace itself\*\*, so tests run after an edit still read the old file: to test an edit, \*\*commit it first\*\*\./);
   assert.match(chapter, /`run_command` runs in the workspace itself: the tests it runs see the workspace's files, not the fix in the layer/);
   // Kim, who reads the diff, is introduced before the figure names her; no row of the report is named after a person
   // the book follows.
@@ -99,10 +99,15 @@ test("the layer the page describes is the one agent/ext/workspace/overlay.py kee
     ["header", ...REPORT.trim().split("\n").slice(1).map((line) => line.split(",").filter(Boolean).join(" "))]);
   assert.deepEqual(start.upper, []);
   assert.match(read("book/learn/player.mjs"), /bars: run\.start \?\? /);
-  // The page steps the edit_file runs in its figure; the Run trace under Go deeper plays run_command too. The code
-  // card marks no stage: its methods are the layer's, which every stage uses.
+  // The page steps the edit_file runs in its figure; the Run trace under Go deeper plays run_command too. Each stage
+  // marks in the code what it does to the layer: an edit reads through source() and writes through write(), a discard
+  // drops the copies, and a commit writes them to the workspace and empties the layer.
   assert.ok(lesson.resources.some((block) => block.kind === "flow"));
-  assert.equal(lesson.codeSteps, undefined);
+  assert.deepEqual(Object.keys(lesson.codeSteps), flowStages("layers").map((stage) => stage.name));
+  for (const stage of ["Edit", "Edit again"])
+    assert.deepEqual(lesson.codeSteps[stage], ["return copy if held and copy.exists() else file", "replace_file(copy, data)"]);
+  assert.match(JSON.stringify(lesson.codeSteps.Discard), /dropped = /);
+  assert.match(JSON.stringify(lesson.codeSteps.Commit), /for target, copy in plan:.*self\._clear\(\)/);
 });
 
 test("the page teaches the layer alone: its words where they are first used, the other ways in the chapter", () => {
@@ -121,17 +126,19 @@ test("the page teaches the layer alone: its words where they are first used, the
   // One word for one thing: the page calls it the layer, and the line over the code says what the code calls it.
   assert.doesNotMatch([page, flowMarkup("layers"), ...frames.map((state) => state.caption), lesson.takeaway,
     ...lesson.concepts.map((concept) => concept.text)].join(" "), /upper layer|lower layer/i);
-  assert.equal(lesson.codeAbout, "The code calls the layer the upper layer, since it lies over the workspace.");
+  assert.ok(lesson.codeAbout.endsWith(" The code calls the layer the upper layer, since it lies over the workspace."),
+    lesson.codeAbout);
   assert.match(overlay, /upper layer/);
 });
 
 test("the figure steps the fix Kim discards, then the one she commits", () => {
-  // The page opens on the line between a checkpoint and a layer, which the reader comes from, then on the problem, and
-  // leaves the two fixes to the figure: the first deletes Lena's row to make the report add up, and Kim discards it;
-  // the second corrects the total, and her commit writes it.
-  const [opening, trouble] = leadSections("layers");
-  assert.match(opening.text, /^A \[checkpoint\]\(#\/lesson\/checkpoints\/0\) undoes a change that was made; a \*\*layer\*\* holds a change back until someone lets it through\. A layer is a folder of \*\*copies\*\*/);
-  assert.match(trouble.text, /^July’s total, 695, leaves out Lena’s 310, and the model’s first fix \*\*deletes her row\*\*/);
+  // The page opens on the problem, a July report of three expenses whose total leaves one out, then on the layer, told
+  // apart from the checkpoint the reader comes from, and leaves the two fixes to the figure: the first deletes Lena's
+  // row to make the report add up, and Kim discards it; the second corrects the total, and her commit writes it.
+  const [trouble, opening] = leadSections("layers");
+  assert.match(trouble.text, /^This July report has three expenses, and its total, 695, leaves out Lena’s 310\. Told to make it add up, the model \*\*deletes her row\*\*\./);
+  assert.equal(REPORT.trim().split("\n").slice(1, -1).length, 3);
+  assert.match(opening.text, /^A \*\*layer\*\* is a folder of copies, and the file tools write only there\. .* A \[checkpoint\]\(#\/lesson\/checkpoints\/0\) keeps a file’s old version; a layer keeps its new one\.$/);
   for (const section of [opening, trouble]) assert.ok(!section.figure && !section.note, section.title);
   assert.equal(leadSections("layers").length, 2);
   assert.deepEqual(flowStages("layers").map((stage) => stage.name), ["Edit", "Discard", "Edit again", "Commit"]);
@@ -140,7 +147,7 @@ test("the figure steps the fix Kim discards, then the one she commits", () => {
   assert.ok(example.includes('print(f"discarded: {\', \'.join(overlay.discard())}")'));
   // The second copy changes the total line alone, and the commit puts it in the workspace.
   assert.equal(said("v5"), `5 ${RUNS[1].edit.new_text.trim()}`);
-  assert.deepEqual(end("Commit").metrics.workspace, ["total,,1005", "ok"]);
+  assert.equal(said("w6"), `5 ${RUNS[1].edit.new_text.trim()}`);
   assert.ok(end("Commit").things.w6.show && !end("Commit").things.w5.show);
   // The layer is explained before the figure names a part with it; a discard and a commit, in the frame that first
   // says each, by what it does to the copy.

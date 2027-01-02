@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, conceptSpans, explain, firsts,
+import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, HOW, INDEXES, QUESTIONS, SEARCH_STAGES, conceptSpans, explain, firsts,
   search, searchDemoMarkup, vectorText, words }
   from "../book/learn/search-demo.mjs";
 
@@ -89,7 +89,8 @@ test("on the Vectors tab a passage that scores marks apart the concepts the ques
   const at = (which) => conceptSpans(question, text, which).map(([from, to]) => text.slice(from, to));
   assert.deepEqual(at("shared").sort(), ["category", "code"]);
   assert.deepEqual(at("other"), ["dinners"]);
-  assert.match(explain("vectors", question), /: both name a \*\*code\*\*; it also names a \*\*meal\*\*: a cosine of \*\*0\.89\*\*/);
+  assert.match(explain("vectors", question),
+    /: it and the question both name a \*\*code\*\*\. It also names a \*\*meal\*\*, so the cosine is \*\*0\.89\*\*/);
   // The tab shows the vectors that cosine is made of, as the example prints them: the question's under it, with the
   // phrases that count, and each passage's beside its name (R23: the tab showed only underlines and a cosine).
   assert.equal(vectorText(question), "code 1");
@@ -101,7 +102,7 @@ test("on the Vectors tab a passage that scores marks apart the concepts the ques
   for (const chunk of CHUNKS) assert.ok(markup.includes(`<span class="sd-vector"\n        title="The passage’s vector">${
     vectorText(chunk.text).split(", ").map((term) => `<span class="sd-term">${term}</span>`).join(", ")}</span>`),
     chunk.id);
-  assert.match(markup, /<p class="sd-asked-vector" data-asked-vector><\/p>/);
+  assert.match(markup, /<p data-how="vectors">[^]*?<span class="sd-asked-vector" data-asked-vector><\/span><\/p>/);
   const shown = readFileSync(new URL("book/learn/lesson-resources.css", root), "utf8");
   assert.ok(shown.includes(".sd-term { white-space: nowrap; }"));
   assert.match(shown, /\.search-demo\[data-index="vectors"\] \.sd-vector \{ display: inline; \}/);
@@ -121,9 +122,36 @@ test("on the Vectors tab a passage that scores marks apart the concepts the ques
   assert.match(demo, /const releaseFoot = holdFoot\(el\);/);
 });
 
+test("a line over the rows says how the chosen index scores them, and no change of index moves a row", () => {
+  // Each index is named and explained on its own tab, over the rows it scores, so the page opens on the problem and
+  // not on four names. The four lines share one place, as tall as the longest.
+  const markup = searchDemoMarkup();
+  for (const [key, name] of INDEXES) {
+    assert.ok(HOW[key].startsWith(`**${name}**`), key);
+    assert.ok(markup.includes(`<p data-how="${key}">`), key);
+  }
+  const css = readFileSync(new URL("book/learn/lesson-resources.css", root), "utf8");
+  assert.match(css, /\.sd-how p \{ grid-area: 1 \/ 1;/);
+  assert.match(css, /\.sd-how p:not\(\.is-on\) \{ visibility: hidden; \}/);
+  // A row's first line has one height, whatever stands beside the name; a context would wrap beside the longest vector.
+  assert.match(css, /\.sd-meta \{[^}]* height: calc\(1\.3 \* var\(--text-xs\)\);/);
+  assert.match(css, /\.search-demo\[data-index="vectors"\] \.sd-context \{ display: none; \}/);
+  const demo = readFileSync(new URL("book/learn/search-demo.mjs", root), "utf8");
+  assert.match(demo, /how\.classList\.toggle\("is-on", how\.dataset\.how === index\);/);
+  // What the lines say is the runtime's arithmetic and the example's table: 60 is RRF_K, and both words are a taxi's.
+  const runtime = readFileSync(new URL("agent/ext/memory/indexes.py", root), "utf8");
+  assert.match(runtime, /^RRF_K = 60 /m);
+  assert.ok(HOW.hybrid.includes("1 / (60 + its place)") && HOW.hybrid.endsWith("60 is a constant."));
+  assert.ok(HOW.vectors.includes("cab and taxis are both **taxi**"));
+  assert.ok(["cab", "taxis"].every((word) => CONCEPTS.taxi.includes(word)));
+  // Three ranks filled alike read as three picked passages: only the first is filled, and the answer has its own mark.
+  assert.match(css, /\.sd-chunk\.is-first \.sd-rank \{ background: var\(--accent\);/);
+  assert.ok(!/is-top/.test(demo + css.slice(css.indexOf(".sd-ask"), css.indexOf(".swarm-figure {"))));
+});
+
 test("a question or an index the reader picks brings the first-ranked passage and the answer into view", () => {
-  // At 390 the rows start a screen under the presets, and at 1440 the last sections stand under the held foot: a
-  // pick keeps the passages the sentence names in the room the foot leaves (roomFor), the answer where both do not
+  // At 390 the rows start a screen under the presets, and in a window under 900px tall the last rows stand under the
+  // held foot: a pick keeps the passages the sentence names in the room the foot leaves (roomFor), the answer where both do not
   // fit; from the keyboard the focused control stays in view, the rows with it only where all of them fit.
   const demo = readFileSync(new URL("book/learn/search-demo.mjs", root), "utf8");
   assert.match(demo, /row\.classList\.toggle\("is-first", rank === 1\);/);

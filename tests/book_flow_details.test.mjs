@@ -5,6 +5,7 @@ import test from "node:test";
 import { SKILLS_HEADING, WEEK, WEEK_ROWS, bm25, flowMarkup, flowStages, flowState, foundOn, handbookPassages, hasFlow }
   from "../book/learn/flow.mjs";
 import { plain as plainText } from "../book/learn/text.mjs";
+import { captionFits } from "./captions.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
 const frames = (id) => flowStages(id).flatMap((stage, s) =>
@@ -44,19 +45,21 @@ test("every Next in a flow figure changes something on screen besides the counte
 });
 
 test("figures with an overview and detail name the runtime's parts as the home map does", () => {
-  for (const id of ["memory", "skills"]) {
+  for (const id of ["memory", "memory-flush", "skills"]) {
     const figure = flowMarkup(id);
     for (const name of ["Model Client", "Loop", "Tools", "Context"]) assert.ok(figure.includes(`${name}</span>`), `${id}: ${name}`);
     assert.ok(figure.includes("has-detail") && figure.includes("flow-timeline"), id);
     // No setting to choose, no code, and no line of the figure names a class, a method or a file of the runtime.
     // A tool's name stands only where the model reads or says it: the skills catalog's heading, whole or with some
-    // of its words marked, and a call the model makes, as `Tool call: read_skill(calendar)`.
+    // of its words marked, and a call the model makes, as `Tool call: read_skill(calendar)` or as the pill that waits
+    // in the Loop; and in the sentence that says which tool that is.
     const said = figure.replace(/<span class="is-added">([^<]*)<\/span>/g, "$1").replaceAll(SKILLS_HEADING, "")
-      .replace(/Tool call: \w+\([^()<]*\)/g, "");
+      .replace(/Tool call: \w+\([^()<]*\)/g, "").replace(/data-tool="\w+"><svg[\s\S]*?<\/svg>\w+</g, "<")
+      .replace(/<code>\w+<\/code>/g, "");
     assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(said), id);
     // Every step says what is happening, in one sentence.
     const captions = frames(id).map((state) => state.caption);
-    assert.ok(captions.every((caption) => /^[A-Z].*\.$/.test(caption) && plainText(caption).length <= 72), id);
+    assert.ok(captions.every(captionFits), id);
   }
 });
 
@@ -65,8 +68,8 @@ test("the retrieval figure saves the passages, marks the question's words in the
   const figure = flowMarkup("retrieval");
   assert.deepEqual(flowStages("retrieval").map((stage) => stage.name), ["Cut and save", "Search", "Answer"]);
   // Skills' overview, with Knowledge under Context and the file it is filled from under Knowledge; the panels
-  // magnify Knowledge and Context.
-  for (const name of ["Model Client", "Loop", "Tools", "Context", "Knowledge", "handbook.md", "Passages in Knowledge"])
+  // magnify Knowledge and Context. Knowledge's holds the pieces before they are saved too, so it is named for the file.
+  for (const name of ["Model Client", "Loop", "Tools", "Context", "Knowledge", "handbook.md", "Passages of handbook.md"])
     assert.ok(figure.includes(`${name}</`), name);
   for (const part of ["has-detail", 'data-part="detailMemory"', 'data-part="detailContext"'])
     assert.ok(figure.includes(part), part);
@@ -167,27 +170,27 @@ test("the retrieval figure saves the passages, marks the question's words in the
   assert.ok(returned < first(run, (state) => state.things.answer.show)
     && figure.includes("Full-time staff get 20 days of paid leave a year. (handbook.md:3-4)"));
   const end = run.at(-1);
-  assert.equal(end.caption, "The other two passages were never sent.");
+  assert.equal(end.caption, "The other two passages were never sent. They cost no tokens and cannot mislead the model.");
   assert.deepEqual(["p3", "p4", "s3", "s4"].map((key) => end.things[key].is), Array(4).fill("is-faint"));
-  assert.ok(run.every((state) => /^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72));
+  assert.ok(run.every((state) => captionFits(state.caption)));
 });
 
 test("the skills figure draws the Sessions lines, as Saved Facts does, with every line's name in lower case", () => {
   const markup = flowMarkup("skills");
-  const edge = (id) => markup.match(new RegExp(`data-edge="${id}"\\s+d="([^"]+)"`))?.[1];
-  assert.match(edge("keep"), /^M152 153H186V52H220$/);
-  assert.match(edge("load"), /^M286 84V140$/);
-  assert.match(edge("read"), /^M220 171H152$/);
+  const edge = (id, of = markup) => of.match(new RegExp(`data-edge="${id}"\\s+d="([^"]+)"`))?.[1];
+  assert.equal(edge("keep"), "M152 258H186V86H220");
+  for (const id of ["request", "reply", "keep", "load", "read"]) assert.equal(edge(id), edge(id, flowMarkup("memory")), id);
   assert.ok(!markup.includes('data-edge="remember"') && markup.includes('data-part="session"'));
   const names = [...markup.matchAll(/data-edge-label="[^"]+"[^>]*>([^<]+)</g)].map(([, name]) => name);
   assert.deepEqual([...new Set(names)].sort(),
     ["call", "load", "names", "read", "request", "response", "result", "save", "text", "use"]);
-  // What a step adds to Context reaches it through Session.
+  // What a step adds to Context reaches it through Session, a call only with its result, as the one batch they are.
   const run = frames("skills");
-  for (const state of run) for (const id of ["asked", "call", "body", "use"]) {
-    if (state.things[id].is === "is-new" || (id === "body" && state.things.body.show))
-      assert.ok(state.active.includes("load"), `${state.caption} ${id}`);
+  for (const state of run) for (const id of ["asked", "call", "loaded", "use", "found", "cancel", "gone", "answer"]) {
+    if (state.things[id].is === "is-new") assert.ok(state.active.includes("load"), `${state.caption} ${id}`);
   }
+  for (const [call, result] of [["call", "loaded"], ["use", "found"], ["cancel", "gone"]])
+    assert.equal(first(run, (state) => state.things[call].show), first(run, (state) => state.things[result].show), call);
 });
 
 test("the saved facts figure lists a fact in a conversation that never mentioned it", () => {
@@ -196,7 +199,8 @@ test("the saved facts figure lists a fact in a conversation that never mentioned
   // The model's call comes before the save: it waits in the Loop, under its name at the Loop's top, as Sessions holds
   // it, and goes on to Tools; Context holds none of it until the Loop saves it with its result.
   const called = first(run, (state) => state.things.asks.show);
-  assert.ok(called < saved && run[called].caption === "The model calls the remember tool.");
+  assert.ok(called < saved);
+  assert.equal(run[called].caption, "The model replies with a call of remember, the tool that saves a fact.");
   assert.ok(!run[called].things.call.show && !run[called].active.includes("detailFirst"));
   const box = (part) => flowMarkup("memory").match(new RegExp(`data-part="${part}"[^>]*?style="left:(\\d+)px;`
     + "top:(\\d+)px;width:(\\d+)px;height:(\\d+)px")).slice(1).map(Number);
@@ -248,7 +252,10 @@ test("the saved facts figure lists a fact in a conversation that never mentioned
   assert.ok(fresh < listed && listed < asked && run[listed].stage === "New conversation");
   const [system, fact, question] = ["system2", "listed", "asked"].map((key) => run[asked].things[key].at[1]);
   assert.ok(system < fact && fact < question);
-  assert.ok(run.every((state) => !/every request|Before the request/.test(state.caption)));
+  // It is drawn once and stands through the conversation: its sentence says who writes it, that every request carries
+  // it, and that Session never does.
+  assert.equal(run[listed].caption,
+    "The list is one user message, written by the runtime. Every request carries it; Session never keeps it.");
   assert.ok(listed < first(run, (state) => state.things.answer.show));
 });
 
@@ -284,8 +291,8 @@ test("the updates figure finds the newest save of a key or nothing, never an old
   assert.deepEqual(rows.slice(0, 4).map((key) => [ended(key).metrics.day[0], ended(key).things[key].is]),
     [["Wed", "is-replaced"], ["Thu", "is-replaced"], ["Fri", "is-expired"], ["Sat", "is-replaced"]]);
   assert.ok(flowMarkup("revisions").includes("[deleted]"));
-  // Each day's search shows what foundOn finds for each key, one answer a key; a frame that saves on Wednesday,
-  // Friday or Saturday still shows the day before's, as that day's search comes in the next frame.
+  // Each day's search shows what foundOn finds for each key, one answer a key. A frame that only says what has changed
+  // that day shows none, and never the day before's: a row says the search is still to come.
   const answered = (state, key) => Object.keys(state.things).filter((thing) => thing.startsWith(key)
     && state.things[thing].show);
   const idOf = (key, day) => {
@@ -294,27 +301,34 @@ test("the updates figure finds the newest save of a key or nothing, never an old
       : why === "no save yet" ? "Empty" : why.endsWith("delete") ? "Deleted" : "Expired"}`;
   };
   for (const [at, state] of run.entries()) {
-    if (!answered(state, "language").length) continue;
-    const later = ["Wednesday:", "Friday:", "Saturday:"].some((day) => state.caption.startsWith(day));
-    const day = later ? run[at - 1].metrics.day[0] : state.metrics.day[0];
+    const unasked = ["Monday:", "Wednesday:", "Friday:", "Saturday:"].some((day) => state.caption.startsWith(day));
+    assert.equal(state.things.unasked.show, unasked, `${at} unasked`);
     for (const key of ["language", "deadline"]) {
-      assert.deepEqual(answered(state, key), [idOf(key, day)], `${at} ${key}`);
+      assert.deepEqual(answered(state, key), unasked ? [] : [idOf(key, state.metrics.day[0])], `${at} ${key}`);
     }
   }
   // Friday's model search finds nothing, and the model answers from that. Retrieval has played a tool's round trip,
   // so here it is one step (R22): the call and its empty result go into Context together, as one batch. Before it,
-  // the search goes out, then the one save that still counts, the one the step quotes, stands in the day's finds,
-  // which light, the row itself unlit, so it does not read as a match (R23).
+  // the search goes out, and then Knowledge's rows say why nothing is found: the first one holds both words of the
+  // query and was replaced, and the only one that still counts, which lights, holds neither. The day's finds stay
+  // dark, where a lit row would read as a match (R23).
   const none = first(run, (state) => state.things.none.show), read = none - 1, searched = none - 2;
   assert.ok(run[none].metrics.day[0] === "Fri" && run[none].things.call.show && run[none].things.call.is === "is-new");
-  assert.ok(run[none].caption.includes("the result is []") && !run[read].things.call.show);
+  assert.ok(run[none].caption.includes("the result is an empty list, []") && !run[read].things.call.show);
   assert.ok(["hits", "result", "add"].every((lane) => run[none].active.includes(lane)));
   assert.ok(["calls", "search"].every((lane) => run[searched].active.includes(lane)));
-  assert.equal(run[searched].caption, "The model searches Knowledge for “Python examples”.");
-  assert.ok(run[read].caption.includes(`“${foundOn("deadline", "Fri").row.text}”`) && run[read].caption.endsWith("has neither word."));
-  assert.ok(!run[read].active.includes(idOf("deadline", "Fri")) && run[read].active.includes("detailFound"));
-  assert.deepEqual(run[read].about, [idOf("deadline", "Fri")]);
-  assert.equal(run.filter((state) => state.stage === "Ask").length, 5);
+  assert.equal(run[searched].caption, "The model guesses Python: it searches Knowledge for “Python examples”.");
+  const query = ["Python", "examples"], counts = WEEK_ROWS.filter((row) => foundOn(row.key, "Fri").row === row);
+  assert.ok(query.every((word) => WEEK_ROWS[0].text.includes(word) && run[read].caption.includes(`“${word}”`)));
+  assert.ok(run[read].things.r1.is === "is-replaced" && counts.length === 1);
+  assert.ok(!query.some((word) => counts[0].text.includes(word)));
+  assert.deepEqual(run[read].active, ["memory", "detailRows", `r${WEEK_ROWS.indexOf(counts[0]) + 1}`]);
+  assert.deepEqual(run[read].about, ["r1"]);
+  // The request that carries the empty result leaves before its answer comes.
+  const answer = first(run, (state) => state.things.answer.show);
+  assert.ok(answer === none + 2 && run[none + 1].active.includes("request") && !run[none + 1].active.includes("reply"));
+  assert.ok(["reply", "add"].every((lane) => run[answer].active.includes(lane)) && !run[answer].active.includes("request"));
+  assert.equal(run.filter((state) => state.stage === "Ask").length, 6);
   // Until Friday the row where the model's request will stand says none is sent; from Friday's first frame, that the
   // model is asked next.
   const markup = flowMarkup("revisions");
@@ -326,22 +340,30 @@ test("the updates figure finds the newest save of a key or nothing, never an old
   const said = run.map((state) => state.caption).join(" ");
   assert.ok(!/\byou\b|assistant saved/i.test(said));
   assert.ok(said.includes("the app saves") && said.includes("the user wants"));
-  assert.ok(first(run, (state) => state.things.answer.show) === none + 1);
-  for (const state of run) assert.ok(state.caption.length <= 72, state.caption);
+  for (const state of run) assert.ok(captionFits(state.caption), state.caption);
 });
 
 test("the skills figure lists every skill in one line and reads one skill's text when asked", () => {
   const run = frames("skills");
   const listed = first(run, (state) => state.things.listed.show);
   const asked = first(run, (state) => state.things.asked.show);
-  const call = first(run, (state) => state.things.call.show);
+  const call = first(run, (state) => state.things.waitsRead.show);
+  const opened = first(run, (state) => state.active.includes("open"));
   const loaded = first(run, (state) => state.things.loaded.show);
-  // The list is in the context before the user asks; the full text enters only after the model's call.
-  assert.ok(listed < asked && asked < call && call < loaded);
-  assert.ok(run.slice(0, call).every((state) => !state.things.body.show && !state.things.loaded.show));
-  // The skills that were not asked for stay on disk.
-  for (const key of ["expenses", "travel"]) assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
-  assert.equal(run.at(-1).caption, "The other two skills were never read.");
+  // The list is in the context before the user asks. The model's call waits in the Loop, goes on to Tools, which opens
+  // that skill's file, and only then does the full text enter.
+  assert.ok(listed < asked && asked < call && call < opened && opened < loaded);
+  assert.ok(run.slice(0, loaded).every((state) => !state.things.call.show && !state.things.loaded.show));
+  assert.ok(run[opened].active.includes("calendar") && !run[opened].things.waitsRead.show);
+  // It follows the text: it searches before it cancels, and the run ends with the answer.
+  const [searched, cancelled, answered] = ["use", "cancel", "answer"].map((key) => first(run, (state) => state.things[key].show));
+  assert.ok(loaded < searched && searched < cancelled && cancelled < answered);
+  // The skills that were not asked for stay on disk, lit as the last step names them.
+  for (const key of ["expenses", "travel"]) {
+    assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
+    assert.ok(run.at(-1).active.includes(key), key);
+  }
+  assert.match(run.at(-1).caption, /^The other two skills were never read: /);
 });
 
 test("in the skills figure the user's message stands a row's gap under the listed system prompt, ruled in the gap", () => {
@@ -352,13 +374,18 @@ test("in the skills figure the user's message stands a row's gap under the liste
   assert.match(css, /\.flow-line\.is-block \{\s*height: auto; align-items: start; padding-block: 4px; line-height: 18px;/);
   assert.match(css, /\.flow\[data-flow="skills"\] \.flow-line\.is-block \{ padding-block: 8\.25px 3\.75px; \}/);
   assert.match(css, /\.flow\[data-flow="skills"\] \.flow-line\.is-block \.player-chip \{ margin-top: -2\.25px; \}/);
-  const BLOCK = 6 * 18 + 8.25 + 3.75, ROW = 34, PITCH = 40;
-  const run = frames("skills");
-  const last = run.at(-1).things, y = (key) => last[key].at[1];
-  assert.equal(y("asked") - ROW / 2 - (y("listed") + BLOCK / 2), PITCH - ROW);
-  assert.deepEqual(["call", "loaded", "use"].map((key) => y(key) - y("asked")), [PITCH, 2 * PITCH, 3 * PITCH]);
-  // The text a read returns comes to stand where the loaded instructions then show.
-  assert.deepEqual(run.find((state) => state.things.body.show && state.things.body.at[1] < 400).things.body.at, last.loaded.at);
+  // The skill's text is such a block of two lines. Every row of Context, tall or not, keeps the same gap to the next.
+  const block = (lines) => lines * 18 + 8.25 + 3.75, ROW = 34, PITCH = 40;
+  const TALL = { listed: block(6), loaded: block(2) };
+  const last = frames("skills").at(-1).things;
+  const order = ["listed", "asked", "call", "loaded", "use", "found", "cancel", "gone", "answer"];
+  for (const [index, key] of order.slice(1).entries()) {
+    const over = order[index];
+    const gap = last[key].at[1] - (TALL[key] ?? ROW) / 2 - (last[over].at[1] + (TALL[over] ?? ROW) / 2);
+    assert.ok(Math.abs(gap - (PITCH - ROW)) < 0.01, `${over} to ${key}: ${gap}`);
+  }
+  // The text fills as it arrives, as a row of one line does.
+  assert.ok(css.includes('.flow[data-flow="skills"] .flow-thing.is-new .flow-line.is-said { background: var(--ok-pale); }'));
   // A rule stands halfway between a row's lower edge and the next one's upper edge, so the block keeps a row's gap to
   // its rule as a row of one line does.
   const source = readFileSync(new URL("../book/learn/flow.mjs", import.meta.url), "utf8");
@@ -390,7 +417,7 @@ test("the tool search figure offers the same tools throughout and calls what a s
   assert.equal(unwrap, use + 1);
   assert.ok(run[unwrap].active.includes("calendar_search") && run[unwrap].things.use.is === "is-read");
   // Every held tool stays where it was: offering one copies it, and the rest were never sent.
-  for (const key of ["calendar_cancel", "run_command", "travel_change"]) {
+  for (const key of ["calendar_cancel", "run_command", "travel_book"]) {
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
   assert.equal(run.at(-1).caption, "Of 100 definitions, 4 were sent, and 96 never were.");

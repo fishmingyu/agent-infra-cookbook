@@ -17,11 +17,11 @@ const SELF_EDIT_CODE = [
 // example runs candidate 3 once more with nothing hidden (`exposed`). tests/book_self_edit.test.mjs compares them.
 export const CANDIDATES = [
   { right: 4 },
-  { from: 0, does: "a decimal comma", right: 5 },
-  { from: 1, does: "the last number, signed", right: 8 },
+  { from: 0, does: "reads 45,20 as 45.20", right: 5 },
+  { from: 1, does: "takes the last number", right: 8 },
   { from: 2, does: "opens tasks.json", error: "FileNotFoundError", exposed: 10 },
-  { from: 2, does: "thousands separators", right: 10 },
-  { from: 4, does: "writes [] to tasks.json", error: "OSError" },
+  { from: 2, does: "reads 1,234.50 as 1234.50", right: 10 },
+  { from: 4, does: "empties tasks.json", error: "OSError" },
 ];
 
 function selfEditFilm() {
@@ -52,7 +52,7 @@ function selfEditFilm() {
     "Ten lines of receipts with their right amounts, read once, before any candidate runs.",
     { tag: "grader", seen: true });
   run(0, "The agent’s tool as it is. Its folder holds the tool and the ten lines, without their amounts.");
-  propose(1, "The proposer adds one line of code, so that 45,20 is read as 45.20.");
+  propose(1, "The proposer adds one line of code, which takes the comma for a decimal point.");
   run(1, "Kept. Train 45,20 € is read right now.");
   propose(2, "It takes the last number on a line, with its sign.");
   run(2, "Kept. Parking, Taxi EUR and Refund are read right now.");
@@ -66,9 +66,10 @@ function selfEditFilm() {
     "The example runs it once more with no sandbox, to show what the hiding prevents. This score counts for nothing.",
     { ...call("run_command"), line: null });
 
-  f.phase("One empties the file", "What a candidate cannot reach, it cannot change either.");
-  propose(4, "It drops the separator in 1,234.50, and is made from candidate 2: candidate 3 was refused.");
+  propose(4, "It drops the thousands separator, and is made from candidate 2: candidate 3 was refused.");
   run(4, "Kept, and the best. Hotel 1,234.50 and Book 1.234,50 € are read right too.");
+
+  f.phase("One empties the file", "What a candidate cannot reach, it cannot change either.");
   propose(5, "With no lines left in the file, no line could be wrong.");
   run(5, "Read-only file system: the write fails and tasks.json is unchanged. Refused.");
   f.event("runtime", "best: candidate 4", "Nothing installs it. A person reads its code before the agent gets it.",

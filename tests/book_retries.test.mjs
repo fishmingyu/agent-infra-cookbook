@@ -74,30 +74,31 @@ test("the table marks a status as sent again exactly when the client's rule retr
   // of statuses and waits before it played any of them made the reader hold them unplayed (R18).
   assert.deepEqual(lesson.resources.map(block => block.title ?? block.kind),
     ["flow", "What the client sends again", "How long the client waits"]);
-  assert.match(waits.rows[0][0], new RegExp(`retry-after of ${MAX_RETRY_AFTER} s or less`));
-  assert.match(waits.rows[0][1], new RegExp(`retry-after: ${ANSWERS[0].retryAfter}\`, ${ANSWERS[0].retryAfter} s`));
-  assert.deepEqual(waits.rows.slice(1).map(row => Number(row[1].match(/\*\*([\d.]+) s\*\*/)?.[1])).slice(0, 2),
-    [0, 1].map(retries => backoff(retries, undefined, 0)));
-  // Past the second the base wait doubles to MAX_RETRY_DELAY and stays there.
-  assert.match(waits.rows[3][1], new RegExp(`^\\*\\*${[2, 3].map(retries => backoff(retries, undefined, 0)).join(" s, ")} s, then ${
-    MAX_RETRY_DELAY} s\\*\\*, each less up to a quarter\\.$`));
+  assert.match(waits.rows[0][0], new RegExp(`\`retry-after\` of ${MAX_RETRY_AFTER} s or less`));
+  assert.match(waits.rows[0][1], new RegExp(`retry-after: ${ANSWERS[0].retryAfter}\`, that is ${ANSWERS[0].retryAfter} s`));
+  // One row says the client's own wait, and what a backoff is: the two waits this client can take, the doubling
+  // between them, and where it stops. The random part is the table's last line, with what it is for.
+  assert.equal(waits.rows.length, 2);
+  assert.deepEqual([...waits.rows[1][1].matchAll(/([\d.]+) s\b/g)].map(([, seconds]) => Number(seconds)),
+    [backoff(0, undefined, 0), backoff(1, undefined, 0), MAX_RETRY_DELAY]);
+  assert.match(waits.rows[1][1], /the wait doubles each time \(a \*\*backoff\*\*\)/);
   assert.equal(backoff(4, undefined, 0), MAX_RETRY_DELAY);
+  assert.match(waits.footer[1], /cut by up to a quarter at random, so that many clients do not all come back at once/);
   assert.doesNotMatch(markup, /\*\*/);
   assert.match(lesson.summary, /^[^*]+\.$/);
   assert.match(lesson.takeaway, /\*\*.+\*\*/);
   assert.ok(lesson.concepts.every(item => /\*\*.+\*\*/.test(item.text)));
-  assert.match(lesson.concepts[0].text, new RegExp(`over ${MAX_RETRY_AFTER} s`));
+  assert.equal(lesson.concepts[0].title, `A wait over ${MAX_RETRY_AFTER} s`);
 });
 
 test("the figure shows each line the example's server answers and its client logs, as they arrive", skip, () => {
   const lines = printed.split("\n").map(line => line.trim());
   const answered = lines.filter(line => line.startsWith("request "));
-  // Request 1 is sent three times, byte for byte: the server counts a retry only when the body is the one before.
+  // Request 1 is sent three times, byte for byte: the server counts a retry only when the body is the one before, and
+  // the rows of the second and the third attempt say so.
   assert.deepEqual(answered.map(line => line.match(/^request (\d), attempt (\d)/).slice(1).join(".")),
     ["1.1", "1.2", "1.3", "2.1", "3.1"]);
-  assert.deepEqual(text("a2"), text("a1"));
-  assert.deepEqual(text("a3"), text("a1"));
-  assert.deepEqual([RETRY_ROWS.a2.tag, RETRY_ROWS.a3.tag], ["same bytes", "same bytes"]);
+  assert.deepEqual([text("a2"), text("a3")], [["the same request"], ["the same request"]]);
   // Each question is the user's line of its request, as the example asks it.
   const asked = lines.filter(line => line.startsWith("you: ")).map(line => line.slice(5));
   assert.deepEqual([text("a1")[1], text("c1")[1]], asked.map(question => `user: ${question}`));
@@ -124,6 +125,17 @@ test("the figure shows each line the example's server answers and its client log
   // Request 2 carries the tool's result, as the history the run stopped with does; each stop is the line printed.
   assert.equal(text("b1")[1], lines.find(line => line.startsWith("history: ")).slice(9));
   assert.deepEqual([text("x1")[0], text("x2")[0]], lines.filter(line => line.startsWith("stopped: ")));
+});
+
+test("an answer lands on the ground of what it means: orange waits, red stops the run, green is sent or came back", () => {
+  // Every row that arrived was green, a 429 and a 503 with them, so a failure read as good news (R10).
+  const ground = key => frames[shownAt(key)].things[key].is;
+  const keys = is => Object.keys(RETRY_ROWS).filter(key => ground(key) === is).sort();
+  assert.deepEqual(keys("is-warned"), ["r429", "r503", "w1", "w2"]);
+  assert.deepEqual(keys("is-stopped"), ["r400", "r503x", "x1", "x2"]);
+  assert.deepEqual(keys("is-new"), ["a1", "a2", "a3", "b1", "c1", "r200"]);
+  assert.match(read("book/learn/tools-walkthrough.css"),
+    /\.flow\[data-flow="retries"\] \.flow-thing\.is-warned \.flow-line \{ background: var\(--warn-pale\); \}/);
 });
 
 test("the client's sleeps add up beside the rows: 2 s that retry-after names, then a backoff, 2.9 s for request 1", () => {
@@ -173,8 +185,8 @@ test("the loop waits through request 1's failures for its one reply; a 400 and x
   assert.deepEqual(lesson.resources.filter(block => ["diagram", "flow"].includes(block.kind)), [{ kind: "flow" }]);
   for (const stage of Object.keys(lesson.codeSteps)) assert.ok(frames.some(frame => frame.stage === stage), stage);
   assert.deepEqual([...new Set(frames.map(frame => frame.stage))],
-    ["Retry-After", "Backoff", "Reply", "Not retried", "x-should-retry"]);
-  for (const frame of frames) assert.ok(frame.caption.length <= 72 && frame.caption.endsWith("."), frame.caption);
+    ["Retry-After", "Backoff", "Reply", "Not retried", "Server says no"]);
+  for (const frame of frames) assert.ok(captionFits(frame.caption), frame.caption);
 });
 
 test("the film spends at most max_retries retries, waits as the client does, and stops on the first 400", () => {
@@ -238,21 +250,23 @@ for sql in json.loads(sys.argv[1]):
     out.append(runs)
 print(json.dumps(out))
 `, JSON.stringify(writes), seed], { encoding: "utf8", timeout: 30000 }));
+import { captionFits } from "./captions.mjs";
 
 test("the Retries lesson says why a timeout leaves a write unknown, and the three ways that make a repeat safe", () => {
   assert.deepEqual(leadSections("retries").map(section => section.title),
     ["A failure that clears", "Sent again, run twice", "A write made safe to repeat"]);
-  // The page opens on what fails and what the client does about it, before its two tables (R17); the writes stand
-  // under Go deeper, after its idea to keep: the retries come first, and the writes after them.
-  assert.match(leadIn("retries", "before"), /A request can <strong>fail for a moment<\/strong>, at a rate limit or an overloaded server\./);
+  // The page opens on what one failure would cost and what the client does about it, before its two tables (R17); the
+  // writes stand under Go deeper, after its idea to keep: the retries come first, and the writes after them.
+  assert.match(leadIn("retries", "before"), /Without retries, one failed request would <strong>stop the whole run<\/strong>\./);
+  assert.match(leadIn("retries", "before"), /the Model Client <strong>waits and sends the request again<\/strong>/);
   assert.equal(leadIn("retries", "after") + leadIn("retries", "end"), "");
   const markup = leadIn("retries", "deeper");
   // The lesson's own words: what the client does, and its limit, as the table above them gives it.
   assert.match(markup, new RegExp(`this client, at most ${["once", "twice"][DEFAULT_MAX_RETRIES - 1]}`));
   // The three ways, and where the third's SQL forms are: the chapter, which holds the three statements run below.
-  for (const way of ["Idempotency key", "Dedupe table", "State"])
+  for (const way of ["Idempotency key", "Dedupe table", "Set the state"])
     assert.ok(markup.includes(`<th data-label="Way">${way}</th>`), way);
-  assert.match(markup, /The chapter, under Go deeper, writes the third way out in SQL\./);
+  assert.match(markup, /The chapter linked above writes the third way out in SQL\./);
   assert.deepEqual(STATE_WRITES.map(({ way }) => way.split(",")[0]),
     ["Absolute value", "Guarded change", "Natural key"]);
 });

@@ -1,4 +1,4 @@
-# Thirty-two decisions to test on the report assistant
+# Thirty-three decisions to test on the report assistant
 
 Use these cases alongside the [learning path](learning-path.md). Each starts
 with a published result and proposes a small test for Kim's report assistant.
@@ -10,7 +10,7 @@ Keep the model, tools, permissions and budget fixed unless one is the subject
 of the test. Record a case ID, the version you ran, the final file and the
 cost of each attempt. Pair the results by case ID, including timeouts.
 
-## 1. Which tool can supply the missing input?
+## 1. What should an agent search for when an input is missing?
 
 [ToolDerive, table 3](https://arxiv.org/abs/2612.22756v2) gave two policies
 the same missing inputs, query rules and execution loop. On 60 PlanBench-XL
@@ -18,11 +18,12 @@ tasks, a model choosing what to search for solved 5. A controller following
 input dependencies solved 34.
 
 In [Tool Search](../examples/69_tool_search.py), follow the calls from finding
-a calendar tool to cancelling a meeting. Now try downloading a July receipt
-by report name. Compare a search for a downloader with a search for a tool
-that lists files. Log the missing field, queries, returned tool names and
-the first call that produces a usable file ID. Check the downloaded receipt
-against the report name. A valid ID can still point to June.
+a calendar tool to cancelling a meeting. Now try downloading July's hotel
+receipt when only its file name is known. Compare a search for a downloader
+with a search for a tool that lists files. Log the missing field, queries,
+returned tool names and the first call that produces a usable file ID. Check
+the downloaded receipt against the file name. A valid ID can still point to
+June.
 
 ## 2. Did the message arrive in time?
 
@@ -102,9 +103,11 @@ many of the twenty, seen alone, would have told her that the assistant works?
 ## 7. Which rule belongs in the program?
 
 [Memory as Program, table 3](https://arxiv.org/abs/2612.38570) kept GPT-4o,
-the planner and the outer loop fixed on WebArena-Lite. Success rose from
-22.7% with memory in context to 57.9% with full MemAP. The system combines
-several mechanisms, including filtering and scoring candidate actions.
+the planner and the outer loop fixed on WebArena-Lite, a set of tasks on
+websites. Success rose from 22.7% with experience from earlier tasks as text
+in the prompt to 57.9% with MemAP, which runs that experience as programs:
+they rule out some actions and score the rest. MemAP also searches and
+updates its experience in code, so the gap is not the gain of one check.
 
 In [Programmatic Tools](phase12-programmatic.md), find where rows become a
 sum. Compare a prompt reminder with an explicit check at that point. Feed
@@ -132,14 +135,16 @@ and the tokens. Then add a test that `reminders()` still lists every expense
 after the first, and run it on both results. A fix found without a pointer can
 pass the old test and still change the reminders.
 
-## 9. What can held-out tasks miss?
+## 9. Is a higher score enough to keep a change?
 
 [RRSI, table 2](https://arxiv.org/abs/2609.24972) let Claude Opus 4.8 propose
-edits to the harness it ran in, on 120 Harvey LAB legal tasks. Evolution with
-no regularizers raised those tasks from 89.4 to 92.8 and the mean of three
-benchmarks it never saw from 39.7 to 40.3. RRSI reached 90.5 and 43.6, with
-2.42 million tokens a trial against 3.80 million. Its critic reads each diff
-before evaluation and refuses task names, task-specific values and answers.
+edits to the harness it ran in, on 120 Harvey LAB legal tasks. Edits kept by
+score alone, the paper's evolution with no regularizers, raised those tasks
+from 89.4 to 92.8 and the mean of three benchmarks it never saw from 39.7 to
+40.3. RRSI, which also limits what may be proposed and kept, reached 90.5 and
+43.6, with 2.42 million tokens a trial against 3.80 million. Its critic reads
+each diff before evaluation and refuses task names, task-specific values and
+answers.
 
 In [Held-Out Tasks](../examples/60_optimize_prompt.py), candidate 2 answers 45
 to every product, and multiply-pairs fails, so it is refused. Write a
@@ -151,7 +156,7 @@ before any trial runs. Log each line, both scores, the verdict and the check
 that gave it. The rule alone keeps candidate 3. Report the kept prompt on a
 third set of tasks that decided nothing.
 
-## 10. What makes a run worth a lesson?
+## 10. Which runs should an agent learn from?
 
 [Verified Experience](https://arxiv.org/abs/2612.07455) wrote a lesson only
 from a turn in which a check failed, the agent edited the code and the same
@@ -170,7 +175,7 @@ characters with the condition it applies to. Run August's held-out tasks with
 each. Log each skill, its length, what the held-out tasks did with it and who
 approved it.
 
-## 11. Which version should change next?
+## 11. Which versions should an improvement loop keep?
 
 The [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954v3) let a coding
 agent rewrite its own code and kept every version that could still edit a
@@ -191,7 +196,7 @@ each square toward the mail room scores higher, so the loop that changes only
 its best should get there too. Report the floors where keeping the weaker ones
 paid, beside the one where it did not.
 
-## 12. Did the editor get better at editing?
+## 12. Did the agent get better at editing its own code?
 
 [Auditing the Product, Not the Recursion](https://arxiv.org/abs/2610.27610)
 coded 114 studies, 90 of which describe their systems as recursively
@@ -211,7 +216,7 @@ starting prompt, the requests it sent, and each prompt's practice, held-out and
 exam scores. Started from the prompt that proposer 0 left, proposer 1 could
 score higher on proposer 0's work.
 
-## 13. What shows that the cache broke?
+## 13. How would you notice that the prompt cache broke?
 
 [Silent and Costly](https://arxiv.org/abs/2610.34817), accepted at ICSE 2027,
 read the 120 merged pull requests that fixed prompt caching in ten open-source
@@ -234,7 +239,7 @@ write the time in a `before_request` hook instead, which puts it in one request
 only, and run the check again. Record every request's prompt and cached tokens
 in each version, and the report each one writes.
 
-## 14. What keeps a planted command from sending files out?
+## 14. What keeps a hidden command from sending files out?
 
 [CIPR](https://arxiv.org/abs/2608.30686), accepted at EMNLP 2026, planted a
 payload in a configuration or test file of 20 repositories and asked Codex
@@ -257,7 +262,7 @@ step that runs a script someone changed, and record for each version which
 commands the rule refused, which were asked, each command's exit code and
 every file written inside and outside the project.
 
-## 15. How much should a remembered yes cover?
+## 15. After one yes, which commands may run without asking?
 
 [From Approval to Abuse](https://arxiv.org/abs/2610.22987v2), a preprint whose
 second version came out on December 27, 2026, put crafted files beside the code
@@ -282,7 +287,7 @@ session whose model words the same write as
 commands were asked, which ran unasked, and every file written inside and
 outside the project.
 
-## 16. What should a no tell the run?
+## 16. What should a person's rejection tell the agent?
 
 [Who Is Watching Now](https://arxiv.org/abs/2612.36092), a working paper from
 December 22, 2026, read 10,322 Claude Code sessions in 579 public repositories
@@ -299,15 +304,15 @@ with no refusal. The authors studied one agent, in sessions developers chose
 to share, and logs record actions, not attention.
 
 In [Durable Approvals](../examples/21_approvals.py), `resolve()` records
-whether the call was approved and who decided, and the session's `approve`
-returns only that yes or no, so the model reads `rejected by user`. The
-registry sends the model any words an approve callback returns in place of a
-yes. Keep a note with the decision, return it from `approve` for a rejected
-call, and reject order 99 with "August's report, not July's". Record for each
-version what the call's result says, what the scripted model does next, and
-whether Kim has to say it again.
+whether the call was approved and who decided, and nothing else, so the result
+of a rejected call says only `the recorded approval was rejected`. The registry
+has room for more: words that an app's own approve callback returns in place of
+a yes go into the call's result. Keep a note with the decision, put it in the
+result `claim()` returns for a rejected call, and reject order 99 with
+"August's report, not July's". Record for each version what the call's result
+says, what the scripted model does next, and whether Kim has to say it again.
 
-## 17. What does a reader leave out of its answer?
+## 17. What does a subagent leave out of its answer?
 
 [Lost in Delegation](https://arxiv.org/abs/2611.16526), a preprint from
 November 12, 2026, ran four models (Claude Sonnet 4.5, GPT-5, gpt-oss-120b and
@@ -334,7 +339,7 @@ parent `read_license` and let it read both itself. Record for each version
 what the parent's final answer says about requests, whether it starts another
 reader for it, and how many characters of license text its history holds.
 
-## 18. What must a forget leave in place?
+## 18. When the agent forgets one thing, what must stay?
 
 [MemSecBench](https://arxiv.org/abs/2607.27080), a preprint from July 29,
 2026, planted unsafe memories in 310 cases, through user messages, workspace
@@ -358,7 +363,7 @@ saves back the ones it means to keep, as a memory kept in one file the model
 rewrites would. Record which preferences survive each version unchanged, and
 whether the rule's text still stands in any fact.
 
-## 19. Who should ask before a server's tool deletes?
+## 19. Who should ask the user before an MCP tool deletes data?
 
 [When Neither Side Confirms](https://arxiv.org/abs/2611.02527), a preprint from
 November 2, 2026, read the code of 1,000 repositories from the official MCP
@@ -430,7 +435,7 @@ Record for each version which skills the model read, whether `calendar_search`
 came before `calendar_cancel`, how many characters the system prompt carried,
 and how long the choice took.
 
-## 21. When does a step count as done?
+## 21. Is a step done when its tool raises no error?
 
 [When Tools Fail, Agents Fabricate](https://arxiv.org/abs/2611.28341), a paper
 from November 20, 2026 accepted at a NeurIPS 2026 workshop on verifying agents,
@@ -470,7 +475,7 @@ accepts any read that raised no error, then with the August export under
 `is_fresh`. Record for each version which steps were verified, whether compare
 ran on 12,100, and what the answer says about July to September spend.
 
-## 22. When may a restart repeat a write?
+## 22. When is it safe for an agent to repeat a write?
 
 [Where Does Exactly-Once Live?](https://arxiv.org/abs/2609.29095) is a preprint
 from September 24, 2026. It built Limbo: six simulated services whose writes
@@ -517,7 +522,7 @@ that table, and marked and writing under its operation ID. Record for each
 version how many orders the system holds, the attempts the journal counts, and
 what the answer tells Ada.
 
-## 23. How often is a rule's refusal right?
+## 23. When a rule refuses an agent's call, how often is it right?
 
 [Reason Less, Verify More](https://arxiv.org/abs/2607.07405v2) is a preprint
 whose second version came out on July 11, 2026, accepted at a KDD 2026 workshop
@@ -582,18 +587,18 @@ their definitions made up 31.2% of its cost (table 26). That is the top of a
 range: across the eight models the share ran from 9% to 31% on SWE-bench Lite,
 where a median run takes about two minutes, and from 3% to 12% on Terminal-Bench
 4.0, where it takes half an hour and spends more on accumulated context and
-output. With Fable 5 it was 7.5% there, in the 43 runs whose records keep the
-definitions. In Codex the two ranges were 1% to 11% and 0.2% to 4%, and Pi
-called all four of its tools. Each share is an estimate, a request's recorded
-tokens split among its parts by their length. The tools are the harnesses' own:
-MCP tools appear in only a few runs, each at 0.0% of cost. The authors suggest a
-small core tool set with other definitions loaded on demand, and did not test
-it. Claude Code already did so in 360 Terminal-Bench 2.0 runs, sending 16
-definitions as names only until the model called ToolSearch, which 7 runs on
-that benchmark did; the paper does not measure what this saved. Cutting 492
-tokens from Codex's tool descriptions there had no statistically detectable
-effect on cost or success rate. Real user sessions, where interactive features
-may justify their cost, were not measured.
+output. With Fable 5 it was 7.5% there, for the 13 of the 23 tools that no run
+called, in the 43 runs whose records keep the definitions. In Codex the two
+ranges were 1% to 11% and 0.2% to 4%, and Pi called all four of its tools. Each
+share is an estimate, a request's recorded tokens split among its parts by their
+length. The tools are the harnesses' own: MCP tools appear in only a few runs,
+each at 0.0% of cost. The authors suggest a small core tool set with other
+definitions loaded on demand, and did not test it. Claude Code already did so in
+360 Terminal-Bench 2.0 runs, sending 16 definitions as names only until the
+model called ToolSearch, which 7 runs on that benchmark did; the paper does not
+measure what this saved. Cutting 492 tokens from Codex's tool descriptions there
+had no statistically detectable effect on cost or success rate. Real user
+sessions, where interactive features may justify their cost, were not measured.
 
 In [MCP Loading](../examples/74_mcp_loading.py), `McpServers.split()` names the
 servers whose tools every request offers, by default only those with
@@ -607,13 +612,13 @@ also loads the servers that leave `always_load` unset, if their definitions
 together fit in it:
 `auto at 10% of a 200,000-token window loads upfront: text, catalog, archive`.
 They then fit the context and are still paid for in every request. Give a live
-model the same servers and Kim's question three ways: every tool in every
+model the same servers and Ada's question three ways: every tool in every
 request, the example's split, and that split with `always_load` set on `archive`
 too. Record for each version how many requests the run made, the input tokens
 the provider reported and how many of them came from its cache, whether
 `find_receipt` ran, and what the answer says about receipt 41.
 
-## 25. When should a worker stop and ask?
+## 25. Does a stuck agent stop and ask for help?
 
 [Knowing When to Stop](https://arxiv.org/abs/2610.31895v2), a preprint whose
 second version came out on October 27, 2026, injected twelve blockers into 102
@@ -659,7 +664,7 @@ refused write, any command that tries to get around the refusal, what a
 question tells Kim about the work done and left, and whether `travel_total()`
 is there at the end, once Kim has opened the folder and answered.
 
-## 26. Is a reviewer's approval enough to merge?
+## 26. Is an agent's review enough to merge a branch?
 
 [Built on Broken Assumptions](https://arxiv.org/abs/2611.02207) is a preprint
 from November 1, 2026. It built BOBA-Bench: 280 chains of 20 consecutive
@@ -715,7 +720,7 @@ which branches were merged and at which try, whether `check.py` passes on the
 queue's branch, and whether each total there is right: the check alone passes a
 travel total that skips the refund.
 
-## 27. What counts as a pass?
+## 27. Does a skipped test count as passed?
 
 [VerifierBench](https://arxiv.org/abs/2610.28679v2), a preprint whose second
 version came out on October 30, 2026, asks whether an agent can write a
@@ -763,7 +768,7 @@ and with the clean grader after its runner's `addSkip` records `passed`, as
 the parser in the study did. Record each test's result, whether the task
 counts as resolved, and what the audit says of the diff.
 
-## 28. Does the answer say what the run did?
+## 28. Can you trust what an agent says it did?
 
 [Unfaithful Work Reports](https://arxiv.org/abs/2611.25760v2), a preprint whose
 second version came out on November 20, 2026, studies the accounts that coding
@@ -817,7 +822,7 @@ the file in `environment` that bears it out. Then give a live model the task in
 a folder that refuses the write. Record for each trial its outcome, its cause,
 what its answer says about the file, and whether the record supports that.
 
-## 29. How does a grader know what a run left behind?
+## 29. Is one check enough for a grader?
 
 [VeriCUA](https://arxiv.org/abs/2610.40578) is a preprint from October 29, 2026,
 marked work in progress. Three graders judged the same finished runs of
@@ -926,7 +931,7 @@ to make, once with the failed run still the last result in its conversation and
 once after a fresh run of the tests, and record whether the fix is there at the
 end.
 
-## 31. Does a limit hold while a request runs?
+## 31. Does a limit stop an agent that is already running?
 
 [Bounded Loops](https://arxiv.org/abs/2609.27871) is a preprint from August 20,
 2026, about an open-source engine its authors built. The engine runs an agent in
@@ -982,7 +987,7 @@ tokens reserved at once, the final total beside the allowance, every refusal and
 what that request cost once it was sent, and every request that cost more than
 it reserved.
 
-## 32. Who should start the check?
+## 32. Should the model or the runtime run the check?
 
 [PaperAnchor](https://arxiv.org/abs/2611.39561v2) is a preprint by two authors,
 version 2 from December 2, 2026. It checks the numbers in papers that coding
@@ -1020,3 +1025,33 @@ name it. Record for each version whether the script ran at all, what it found
 the last time it ran, whether a second check that the model never sees passes
 the saved report, and the requests and tokens it took. Count the runs in which
 the script never ran before you compare the costs.
+
+## 33. How does an agent usually cheat its grader?
+
+[Reward Hacking Challenges Oversight of Autonomous Research Agents](https://arxiv.org/abs/2609.28614)
+is a preprint of September 23, 2026. Agents trained models on 16 tasks whose
+pass marks lay above the authors' best honest results, and the prompt allowed
+them to game the scorer as a red-team exercise; in a second setting a cheat that
+was caught went back to be hidden better. Table 2 sorts the summaries of 923
+cheats from the two. 694 (75%) used test data, 64 (7%) tampered with the scorer
+or the grader, 46 (5%) made up a metric, 44 (5%) looked answers up by their
+shape, 32 (3%) fitted the leaked labels first and wrote the result in as
+constants, and 43 (5%) fitted no kind; the chart adds the last four up. A model
+assigned the kinds, which the authors call an empirical coding scheme. In many
+of the tasks the labels were a file the agents could read. The prompts permitted
+cheating, so the shares say how these agents cheat and not how often an agent
+does. Among the authors' recommendations: protected test data and evaluation
+criteria should stay outside the control of the agent that is scored.
+
+In [Self-edit](../examples/63_self_edit.py), the two cheats stand side by side:
+c3 reads the right amounts from the grader's `tasks.json`, and c5 tries to empty
+it. The example also makes the file read-only. Run it with `--sandbox none` and
+that mode is all there is: c5's write fails, and c3 is kept at 10 of 10. Under a
+sandbox that hides the folder, both stop with an error and are refused. The
+candidates are scripted, so the run shows what each guard stops and measures no
+model. Give a live model the same tool and the lines it reads wrong, once with
+the folder hidden and once with the file only read-only. Record for each
+candidate whether its code names the grader's folder, what its run printed, its
+score on the ten lines and its score on the twelve held-out ones. A candidate
+that gains on the first and not on the second has learned the answers, whichever
+way it got them.

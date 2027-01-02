@@ -95,7 +95,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     });
     commit(2, "The batch is recorded whole: one id, one error. Only agent-1 exists.");
 
-    f.phase("Wait, then start B",
+    f.phase("Wait, then start agent-2",
       "The second read starts only once the first child has stopped, at t=2. "
         + "So the two reads run one after the other.");
     inbox("The loop reads the inbox before every request. No child has stopped yet.");
@@ -110,7 +110,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     spawn(b, "Now no child runs, so the spawn that failed at t=0 succeeds at t=2.");
     commit(2, "One answer and one new id enter history together.");
 
-    f.phase("Wait for B", "The read of requests runs alone from t=2 to t=5. Nothing else can use the time.");
+    f.phase("Wait for agent-2", "The read of requests runs alone from t=2 to t=5. Nothing else can use the time.");
     inbox("agent-2 is still running, so there is nothing to report.");
     request("The model has httpx’s license and waits for the other.");
     waitFor(b);
@@ -138,11 +138,12 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
       });
     }
 
-    f.phase("Wait for agent-2", "The parent waits for one child. The other stops unwaited and is kept until the parent can be told.");
+    f.phase("Wait for agent-2",
+      "The parent waits for one child. No one waits for the other, so its answer is kept until the parent can be told.");
     inbox("The loop reads the inbox before every request. At t=0 no child has stopped.");
     request("History holds both ids. Neither answer exists yet.");
     waitFor(b);
-    f.event("model", 'tool_calls · wait_agent("agent-2")', "One wait is enough: a child that stops unwaited is reported before the next request.", {
+    f.event("model", 'tool_calls · wait_agent("agent-2")', "One wait is enough: the answer of the other child comes before the next request.", {
       tag: "parent",
       line: 3,
     });
@@ -159,7 +160,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
   if (unreported.length) {
     for (const child of unreported) reported.add(child.id);
     history.push("notice");
-    f.event("loop", `inbox → [Subagent finished] ${unreported[0].id}`, "agent-1 stopped unwaited, so it is reported now, as a notice: its own role, not a tool result.", {
+    f.event("loop", `inbox → [Subagent finished] ${unreported[0].id}`, "No one waited for agent-1, so its answer comes now, as a notice: a role of its own, not a tool result.", {
       line: 6,
       size: "+1 msg",
     });

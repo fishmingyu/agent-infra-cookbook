@@ -1,4 +1,4 @@
-"""Phase 5, offline: run the commands a hotel page orders, as in the Isolation Levels lesson, under the sandbox this
+"""Phase 5, offline: run the commands a hotel page orders, as in the Sandbox Strength lesson, under the sandbox this
 machine has, and print what each returns. In bubblewrap the release is the machine's own, the key file in the home
 folder is read, and the proxy refuses example.com by name. With `--sandbox docker` the release is the machine's too,
 the container has no such file, and with no network the name does not resolve; Docker's default image has no curl,

@@ -267,11 +267,11 @@ Before reading a result as self-improvement, ask what it compared:
 Three research cases put these questions to the examples:
 
 - On Held-Out Tasks,
-  [What can held-out tasks miss?](research-cases.md#9-what-can-held-out-tasks-miss)
+  [Is a higher score enough to keep a change?](research-cases.md#9-is-a-higher-score-enough-to-keep-a-change)
 - On Skills From Experience,
-  [What makes a run worth a lesson?](research-cases.md#10-what-makes-a-run-worth-a-lesson)
+  [Which runs should an agent learn from?](research-cases.md#10-which-runs-should-an-agent-learn-from)
 - On Recursive Self-Improvement,
-  [Did the editor get better at editing?](research-cases.md#12-did-the-editor-get-better-at-editing)
+  [Did the agent get better at editing its own code?](research-cases.md#12-did-the-agent-get-better-at-editing-its-own-code)
 
 [Prompts and skills](phase23-prompts-and-skills.md) runs the loops of the
 first two and [Recursive self-improvement](phase29-recursive-improvement.md)

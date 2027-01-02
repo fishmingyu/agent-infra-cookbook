@@ -10,11 +10,11 @@ const WORDS = 2;
 
 // The replies, by preset message: what the script says with and without a one-sentence rule, and with JSON mode on.
 const REPLIES = {
-  http: {
-    text: "An HTTP request is a message a client sends to a server: a method such as GET or POST, a path, headers and "
-      + "sometimes a body. The server answers with a response that carries a status code, its own headers and usually "
-      + "a body.",
-    short: "An HTTP request is a message a client sends to a server, naming a method, a path, headers and an optional body.",
+  sky: {
+    text: "Sunlight is a mix of all colors, and the molecules of the air scatter its blue light in every direction far "
+      + "more than its red light. That scattered blue light reaches your eyes from every part of the sky, so the sky "
+      + "looks blue.",
+    short: "The sky is blue because the air scatters blue light far more than red light.",
   },
   add: { text: "2 + 3 = 5.", short: "5.", call: { name: "add", arguments: '{"a": 2, "b": 3}' } },
   // The streaming lesson's reply says something before its call, so text and arguments arrive in one stream.
@@ -28,7 +28,7 @@ const REPLIES = {
 
 /** The messages a reader can send, in the order the page offers them. */
 export const MESSAGES = [
-  { id: "http", text: "Explain what an HTTP request is in two sentences." },
+  { id: "sky", text: "Explain why the sky is blue in two sentences." },
   { id: "add", text: "What is 2 + 3?" },
   { id: "json", text: "Return a JSON object with the name and capital of France." },
 ];

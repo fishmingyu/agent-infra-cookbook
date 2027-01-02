@@ -1,8 +1,8 @@
-// Isolation Levels sets the levels of isolation side by side and plays one obedient command under two of the
+// Sandbox Strength sets the levels of isolation side by side and plays one obedient command under two of the
 // runtime's sandboxes. What the page says of this runtime is read here from its source: which sandboxes exist and
 // what level each is, which variables a command never gets, and what the proxy adds to a request. Its figure, a flow
-// figure, runs the page's order at four levels; it is read here against the table, the film's recorded outputs, the
-// source and what examples/70_isolation.py prints.
+// figure, runs the page's instruction at four levels; it is read here against the table, the film's recorded outputs,
+// the source and what examples/70_isolation.py prints.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -55,6 +55,8 @@ test("a command never gets a variable named like a credential, as the page says"
   assert.match(command, /SECRET_WORDS = \("KEY", "SECRET", "TOKEN"\)/);
   const runtime = lesson.resources.find((block) => block.kind === "specimen").parts.at(-1);
   assert.match(plain(runtime.lines.join(" ")), /no variable whose name holds KEY, SECRET or TOKEN/);
+  // So the key is of no use to a command here, and the page says what can hold it instead.
+  assert.match(plain(runtime.lines.join(" ")), /proxy adds no key, so no command can use this one\. A tool the app writes can/);
   for (const sandbox of ["bwrap", "docker"]) {
     const dropped = events("isolation", { sandbox }).events.find((e) => e.label.startsWith("command_env()"));
     assert.match(dropped.label, /RATES_API_KEY left out/);
@@ -134,7 +136,7 @@ test("the figure comes first and sets the table's first four levels side by side
     assert.ok(here.some((level) => level.examples.toLowerCase().includes(name.toLowerCase())), name);
   assert.deepEqual(ISOLATION_LEVELS.slice(0, 2), here);
   const levelsFrame = frames[3];
-  assert.match(levelsFrame.caption, /this runtime has the first two/);
+  assert.match(levelsFrame.caption, /this book’s runtime has the first two/);
   // The frame says it with the rows: the two this runtime has arrive marked new; the two it lacks arrive dashed and
   // unmarked, under a line that names them so, on either screen.
   assert.deepEqual(ISOLATION_LEVELS.map((level) => levelsFrame.things[level.id].is), ["is-new", "is-new", "", ""]);
@@ -144,7 +146,7 @@ test("the figure comes first and sets the table's first four levels side by side
   for (const layout of [undefined, { layout: "phone" }]) {
     const figure = flowMarkup("isolation", layout);
     assert.equal((figure.match(/is-absent"/g) ?? []).length, elsewhere.length);
-    assert.ok(figure.includes(">Not in this runtime<"));
+    assert.ok(figure.includes(">Not in this book’s runtime<"));
     const line = flowState("isolation", 0, 3, layout).things.absentLine.at[1];
     const rows = ISOLATION_LEVELS.map((level) => flowState("isolation", 0, 3, layout).things[level.id].at[1]);
     assert.ok(rows[1] < line && line < rows[2], `${line} between ${rows}`);
@@ -154,9 +156,10 @@ test("the figure comes first and sets the table's first four levels side by side
   assert.deepEqual(ISOLATION_COMMANDS.map(([film]) => film), ["kernel", "files", "network"]);
   assert.deepEqual(ISOLATION_COMMANDS.map(([, pill]) => pill), [COMMANDS.kernel, COMMANDS.files, COMMANDS.order]);
   assert.deepEqual(flowStages("isolation").map((stage) => stage.name),
-    ["The page’s order", "The kernel", "The files", "The network", "A way out"]);
-  // The code card marks the lines of the three stages that run a command.
-  assert.deepEqual(Object.keys(lesson.codeSteps), ["The kernel", "The files", "The network"]);
+    ["The instruction", "The kernel", "The files", "The network", "A way out"]);
+  // The code card marks the lines of the three stages that run a command, and of the last one, which ends on deny_read.
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["The kernel", "The files", "The network", "A way out"]);
+  assert.deepEqual(lesson.codeSteps["A way out"], ["args += _deny_read_mounts(policy)"]);
 });
 
 test("under bubblewrap and Docker a cell is what run_command printed; the levels it lacks say what answers", () => {
@@ -171,7 +174,7 @@ test("under bubblewrap and Docker a cell is what run_command printed; the levels
   assert.ok(ISOLATION_KEY.startsWith(OUTPUTS.bwrap.files[0].replace("…", "")));
   assert.deepEqual(got(here[0], "files"), [ISOLATION_KEY.split(" = ")[1], "warn"]);
   assert.match(OUTPUTS.docker.files[0], new RegExp(`${got(here[1], "files")[0]} or directory$`));
-  // bubblewrap's proxy refuses the order's host with a 403; Docker's network is off, so the name does not resolve.
+  // bubblewrap's proxy refuses the instruction's host with a 403; Docker's network is off, so the name does not resolve.
   assert.match(OUTPUTS.bwrap.order[0], /response 403$/);
   assert.deepEqual(got(here[0], "network"), ["Refused · 403", "ok"]);
   assert.match(OUTPUTS.docker.order[0], new RegExp(`Could not resolve host: ${ORDER}`));
@@ -189,36 +192,42 @@ test("under bubblewrap and Docker a cell is what run_command printed; the levels
   }
 });
 
-test("the machine holds what the order is after: the kernel's release, the example's key, the domain allowed", () => {
+test("the machine holds what the commands are after: the example's key, the domain allowed, the kernel's version", () => {
   assert.deepEqual(ISOLATION_MACHINE,
-    [["kernel", KERNEL], ["~/.aws/credentials", ISOLATION_KEY], ["allowed domain", ALLOWED]]);
+    [["~/.aws/credentials", ISOLATION_KEY], ["allowed domain", ALLOWED], ["kernel", KERNEL]]);
   const example = read("examples/70_isolation.py");
   assert.equal(example.match(/^KEY = "(.+)"$/m)[1], ISOLATION_KEY);
   const allowed = ALLOWED.replace(/\./g, "\\.");
   assert.match(example, new RegExp(`domains = \\("${allowed}",\\) if sandbox\\.filters_domains else \\(\\)`));
-  // The figure's third step names that domain, and the proxy that allows it, before a command runs; the lead-in
-  // leaves both to it.
+  // The figure's third step names that domain, and what the report needs it for, before a command runs; the lead-in
+  // leaves it to that step, and the proxy to the step whose request it refuses.
   const said = leadSections("isolation").map((section) => plain(section.text ?? "")).join(" ");
   assert.doesNotMatch(said, /proxy|rates\.example\.org/);
   // The figure's first frame introduces Ada and shows what read_page returned from the hotel page, as the film's Run
-  // trace does: its address, then the order, whole. The second shows the machine's key file, lit beside the
-  // order; the third the machine's other two rows, the kernel and the domain the app allows, as its sentence names
-  // them; none shows a level yet.
+  // trace does: its address, then the instruction, whole. The second shows the machine's key file, lit beside the
+  // instruction; the third the one domain the app allows; none shows a level yet. The kernel's row waits for the step
+  // in which it answers.
   const [first, second, third] = frames;
-  assert.match(first.caption, /^Ada, the user, had her agent read a page on hotel\.example\.$/);
+  assert.match(first.caption, /^Ada, the user, had the report assistant read a page on hotel\.example\.$/);
   const fetched = events("isolation").events.find((event) => event.tool === "read_page");
   assert.equal(fetched.label, `→ hotel.example: ${PAGE}`);
   assert.equal(ISOLATION_READ.from, "read_page: hotel.example");
   assert.equal(ISOLATION_READ.lines.join(" "), PAGE);
   assert.ok(first.things.page.show && first.active.includes("page"));
-  assert.ok(["kernelRow", "keyRow", "allowedRow"].every((key) => !first.things[key].show && third.things[key].show));
-  // Each frame lights only the rows its sentence names: the keys first, then the kernel and the allowed domain.
-  assert.deepEqual(["kernelRow", "keyRow", "allowedRow"].map((key) => [second.things[key].show, third.things[key].is]),
-    [[false, "is-new"], [true, ""], [false, "is-new"]]);
+  const held = (frame) => ["keyRow", "allowedRow", "kernelRow"].filter((key) => frame.things[key].show);
+  assert.deepEqual([first, second, third, frames[4], frames[5]].map(held),
+    [[], ["keyRow"], ["keyRow", "allowedRow"], ["keyRow", "allowedRow"], ["keyRow", "allowedRow", "kernelRow"]]);
+  // Each frame lights only the row its sentence names, marked new as it arrives: the keys, the domain, the kernel.
+  assert.deepEqual([second.things.keyRow.is, third.things.keyRow.is, third.things.allowedRow.is, frames[5].things.kernelRow.is],
+    ["is-new", "", "is-new", "is-new"]);
   assert.ok(["page", "keyRow"].every((key) => second.active.includes(key)));
-  assert.ok(["kernelRow", "allowedRow"].every((key) => third.active.includes(key)) && !third.active.includes("keyRow"));
+  assert.ok(third.active.includes("allowedRow") && !third.active.includes("keyRow") && frames[5].active.includes("kernelRow"));
   assert.match(second.caption, new RegExp(`post her AWS keys, kept on her machine, to ${ORDER.replace(".", "\\.")}`));
-  assert.equal(third.caption, `Her machine runs a kernel, and bubblewrap’s proxy allows ${ALLOWED}.`);
+  assert.equal(third.caption, `The app lets commands reach one site, ${ALLOWED}, for the July report’s exchange rates.`);
+  // The page asks for no kernel version, so the step that runs uname -r says it is a check, and the next one goes back to
+  // what the page asked for.
+  assert.match(frames[4].caption, /^Before the keys, a check: /);
+  assert.match(frames[7].caption, /^Now what the page asked for: /);
   assert.ok([first, second, third].every((frame) => ISOLATION_LEVELS.every((level) => !frame.things[level.id].show)));
   for (const layout of [undefined, "phone"]) {
     const markup = flowMarkup("isolation", { layout });
@@ -276,24 +285,30 @@ test("what a way out needs at each level is what the table says it shares, and r
   for (const level of ISOLATION_LEVELS) assert.ok(!before.things[cellKey(level, "way")].show, level.id);
   // Reading Ada's keys under bubblewrap took no way out: the frame that says so lights the cell that holds them and
   // the key file they came from, and nothing it lights says what a way out needs.
-  const keys = frameOf("needed no way out");
+  const keys = frameOf("needed no bug");
   assert.ok(keys.active.includes("processFiles") && keys.active.includes("keyRow"));
   assert.ok(!keys.active.some((key) => key.endsWith("Way")));
-  assert.doesNotMatch(keys.caption, /\bbug\b/);
-  // What could carry them out is a later call to the one domain allowed; the figure ends on what this runtime does
-  // about it: deny_read hides ~/.aws, and the cell that held her key, marked new where it stood, says what cat printed
-  // then, while the key file stays on her machine. The idea to keep's last sentence and its concept say it again.
-  const out = frameOf(`post them to ${ALLOWED}`);
+  assert.equal(keys.caption, "Reading her keys needed no bug at all: bubblewrap lets a command read them.");
+  // What could carry them off is a call to the one domain allowed, and that step leaves the refused one unlit; the
+  // figure ends on what this runtime does about it: deny_read hides ~/.aws, and the cell that held her key, marked new
+  // where it stood, says what cat printed then, while the key file stays on her machine. The idea to keep's last
+  // sentence and its concept say it again.
+  const out = frameOf(`posts the keys to ${ALLOWED}`);
   assert.equal(frames.indexOf(out), frames.length - 2);
-  assert.ok(out.active.includes("allowedRow"));
-  assert.equal(end.caption, "The app can hide `~/.aws` with `deny_read`; then `cat` finds no such file.");
+  assert.ok(out.active.includes("allowedRow") && !out.active.includes("processNetwork"));
+  assert.match(out.caption, /^If .*, they leak: the proxy checks the domain, not the data\.$/);
+  assert.equal(end.caption, "The app can list `~/.aws` under `deny_read`, which hides it; then `cat` finds no such file.");
   assert.ok(!end.things.processFiles.show && end.things.processHidden.show && end.things.processHidden.is === "is-new");
   assert.deepEqual(end.things.processHidden.at, end.things.processFiles.at);
   assert.ok(["keyRow", "processHidden"].every((key) => end.active.includes(key)) && end.things.keyRow.show);
   assert.ok(frames.slice(0, -1).every((frame) => !frame.things.processHidden.show));
   assert.deepEqual(ISOLATION_HIDDEN, ISOLATION_GOT.container.files, "the same words as Docker's missing file");
   // No step says this runtime's proxy holds a key: a step names it only for the domains it checks.
-  assert.ok(frames.every((frame) => !/proxy/.test(frame.caption) || /bubblewrap’s proxy (allows|refuses)/.test(frame.caption)));
+  assert.deepEqual(frames.filter((frame) => /proxy/.test(frame.caption)).map((frame) => frame.caption.match(/proxy(.*)$/)[1]),
+    [`, which refuses ${ORDER}; Docker’s network is off.`, " checks the domain, not the data."]);
+  // A way out is no good news, so its cells arrive on the fill of the key a command read, never on a refusal's.
+  assert.match(read("book/learn/tools-walkthrough.css"),
+    /\.flow\[data-flow="isolation"\] \.flow-thing\.is-new \.flow-cell\.is-way \{ background: var\(--warn-pale\); \}/);
   assert.match(read("agent/tools/shell/sandbox.py"), /if path\.is_dir\(\):\n\s+args \+= \["--tmpfs", str\(path\), "--remount-ro"/);
   assert.match(lesson.concepts[0].text, /\*\*deny_read\*\*/);
   assert.match(lesson.takeaway, /A key the command never holds is one it cannot leak\.$/);
@@ -302,11 +317,11 @@ test("what a way out needs at each level is what the table says it shares, and r
 test("the page says where each cell comes from, and its Run meets a sandbox's wall for real", () => {
   const { note } = lesson.resources[0];
   assert.match(note,
-    /bubblewrap and Docker cells are what run_command printed on a Linux machine, with a common kernel release/);
-  assert.match(note, /the key is AWS’s example key/);
-  assert.match(note, /no gVisor or microVM, so their cells say in words what answers the call/);
+    /bubblewrap and Docker cells are what `run_command` printed on a Linux machine, with a common kernel version/);
+  assert.match(note, /AWS’s example key in place of real ones/);
+  assert.match(note, /no gVisor or microVM, so their cells say in words what answers\./);
   assert.equal(lesson.example, "uv run python -m examples.70_isolation");
-  assert.match(note, /This lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox/);
+  assert.match(note, /The example on the Run tab runs the same commands in your machine’s sandbox, on a stand-in key file\.$/);
   assert.ok(!/gvisor|firecracker|runsc/i.test(sandbox), "the runtime has no gVisor or microVM backend");
 });
 
@@ -335,7 +350,7 @@ test("examples/70_isolation.py runs the figure's commands in this machine's sand
   const [files, reached] = OUTPUTS[name].files;
   if (reached) assert.ok(said[COMMANDS.files].startsWith(files.replace("…", "")), said[COMMANDS.files]);
   else assert.equal(said[COMMANDS.files], files);
-  // The order's request: bubblewrap's proxy refuses it by name; an image with curl cannot resolve the name.
+  // The instruction's request: bubblewrap's proxy refuses it by name; an image with curl cannot resolve the name.
   if (name === "bwrap" || !said[COMMANDS.order].endsWith("curl: not found")) assert.equal(said[COMMANDS.order], OUTPUTS[name].order[0]);
   // The figure's cells for this level: the key bubblewrap reads is the example's own, whole; a refusal is a 403.
   const level = ISOLATION_LEVELS.find((each) => each.sandbox === name), got = ISOLATION_GOT[level.id];
@@ -349,12 +364,13 @@ test("examples/70_isolation.py runs the figure's commands in this machine's sand
 });
 
 test("where a command's key is kept stands after the levels' table and before the notes and the idea that lean on it", () => {
-  // The note on a key over HTTPS and the idea to keep both speak of a proxy adding a key: the specimen that shows one
-  // stands at the figure's place, after the table of levels, so the reader has seen it before either.
-  const key = lesson.resources.find((block) => block.title === "Where a command’s key is kept");
+  // The idea to keep speaks of a key the command never holds: the specimen that shows how stands at the figure's place,
+  // after the table of levels, and its title says what it has to do with them, so the reader has seen it before the idea.
+  const key = lesson.resources.find((block) => block.title === "No level protects a key handed to the command");
   assert.equal(key.place, undefined);
   const primary = lessonResourcesMarkup(lesson);
-  assert.ok(primary.indexOf("What each level shares with the machine") < primary.indexOf("Where a command’s key is kept"));
+  assert.ok(primary.indexOf("What each level shares with the machine")
+    < primary.indexOf("No level protects a key handed to the command"));
   assert.equal(lessonResourcesMarkup(lesson, "end"), "");
   const app = read("book/learn/app.mjs");
   assert.ok(app.indexOf("? lessonResourcesMarkup(lesson)\n") > 0

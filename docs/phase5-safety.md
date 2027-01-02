@@ -63,7 +63,7 @@ the same script behind a permission rule, as the Sandbox lesson's figure draws i
 uv run python -m examples.70_isolation
 ```
 
-`70_isolation` runs the commands the book's Isolation Levels lesson draws, `uname -r`,
+`70_isolation` runs the commands the book's Sandbox Strength lesson draws, `uname -r`,
 `cat ~/.aws/credentials` and `curl -d @- https://example.com`, under the sandbox the
 machine has, with `HOME` pointed at a stand-in key file, and prints what each returns.
 In bubblewrap the release is the host's, the key is read and the proxy answers the
@@ -183,7 +183,7 @@ for every host or off for all. The names kept read-only are mounted only where
 they are real paths when the container starts, so a link to `~/.ssh` that a
 command planted there does not bring it into the next container. The
 [safety reference](reference/safety.md#protected-paths) describes the race that
-is still open. The Isolation Levels lesson plays both, beside gVisor and a
+is still open. The Sandbox Strength lesson plays both, beside gVisor and a
 microVM, which this runtime does not have.
 
 The
