@@ -77,6 +77,11 @@ export const QUESTIONS = [
   ["Is a card statement enough?", "A card statement is not a receipt."],
 ];
 
+// The labels above the demo and on its buttons can be translated. A button still sends the example's exact query.
+export const QUESTION_LABELS = ["Is a cab to the airport covered?", "What goes under code 6420?",
+  "How long do I have to file a mileage claim?", "Do I need approval before booking travel?",
+  "Is a card statement enough?"];
+
 // The four indexes, as the example names them, and the stage each is to the code card under the lesson.
 export const INDEXES = [["bm25", "BM25"], ["vectors", "Vectors"], ["hybrid", "Hybrid"], ["contextual", "Contextual"]];
 export const SEARCH_STAGES = INDEXES.map(([, name]) => name);
@@ -318,8 +323,9 @@ export function searchDemoMarkup() {
       <input id="search-demo-question" class="sd-input" type="text" value="${escape(first)}" autocomplete="off"
         spellcheck="false" maxlength="120" data-question>
       <p class="sd-asked-vector" data-asked-vector></p>
-      <div class="sd-presets" aria-label="The lesson’s questions">${QUESTIONS.map(([asked]) =>
-        `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${escape(asked)}</button>`).join("")}</div>
+      <div class="sd-presets" aria-label="The lesson’s questions">${QUESTIONS.map(([asked], i) =>
+        `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${
+          escape(QUESTION_LABELS[i])}</button>`).join("")}</div>
     </div>
     <ol class="sd-chunks" data-chunks>${rows}</ol>
     <div class="figure-foot"><div class="flow-foot is-ruled"><p class="sd-line-said" aria-live="polite"

@@ -109,7 +109,7 @@ Teaching text, in the book, a phase doc or a README, follows the `writing-guide`
 skill: one idea a lesson, each idea in one place, few new words.
 
 The book is also in Chinese, made from the English one when it is built. A
-change to a sentence of a core lesson or a research case changes its Chinese in
+change to a sentence of any lesson or a research case changes its Chinese in
 `book/zh/` in the same pull request: the build stops and names the sentence
 until it does. [The maintenance reference](docs/reference/learning-book.md#the-book-in-chinese)
 says how.

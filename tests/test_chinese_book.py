@@ -30,28 +30,31 @@ def course(site: Path) -> dict[str, dict]:
 
 # The sentences of a lesson's entry that its page shows: what the lesson is about, the idea to keep, its concepts,
 # tables and run.
-SHOWN = ("summary", "takeaway", "takeaways", "concepts", "resources", "exampleAbout", "codeAbout")
+SHOWN = ("summary", "takeaway", "takeaways", "concepts", "resources", "exampleAbout", "codeAbout", "project", "guide")
 # What an example sends a model stays as it sends it.
 SENT = ("Compare the licenses of **", "Read the **", "Total the July **")
 
 
-def test_every_core_lesson_is_in_chinese_and_a_lesson_that_is_not_says_so(book):
+def test_every_lesson_including_optional_deep_dives_is_in_chinese(book):
     english, chinese = course(book), course(book / "zh")
     assert list(chinese) == list(english)
-    core = [name for name, lesson in english.items() if name == "request" or lesson.get("path") == "core"]
-    translated = [name for name in english if (CHINESE / f"{name}.json").is_file()]
-    assert len(core) > 20 and not set(core) - set(translated)
-    left = [(name, key, text) for name in translated for key in SHOWN for text in prose(chinese[name].get(key, []))
+    assert not [name for name in english if not (CHINESE / f"{name}.json").is_file()]
+    left = [(name, key, text) for name in chinese for key in SHOWN for text in prose(chinese[name].get(key, []))
             if not re.search(HAN, text) and not text.startswith(SENT)]
     assert not left
     for name, lesson in chinese.items():
         assert lesson["english"] == english[name]["title"], name
-        assert lesson.get("inEnglish", False) is (name not in translated), name
-        # One in English has its name and its line in Chinese, as the path and the search list it among the others. Its
-        # page's words stay English, those too that a lesson in Chinese has as well.
+        assert not lesson.get("inEnglish"), name
         assert re.search(HAN, lesson["summary"]), name
-        for key in build_book.PAGE_WORDS if name not in translated else ():
-            assert lesson.get(key) == english[name].get(key), (name, key)
+
+
+def test_a_draft_without_a_translation_keeps_its_english_page_under_its_chinese_title(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_book, "CHINESE", tmp_path)
+    draft = {"id": "draft", "title": "Draft", "takeaway": "A shared sentence."}
+    words = {"Draft": "草稿", "A shared sentence.": "一句共用的话。"}
+    course = build_book.chinese_course({"introduction": draft, "lessons": []},
+                                       lambda text: build_book.in_chinese(text, words)[0])
+    assert course["introduction"] == {**draft, "english": "Draft", "title": "草稿", "inEnglish": True}
 
 
 def test_the_code_a_lesson_shows_is_the_repositorys_own(book):

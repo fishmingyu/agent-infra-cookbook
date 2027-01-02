@@ -1,0 +1,22 @@
+{
+  "Before a file tool first changes a file, its bytes are **saved** in the open checkpoint, or noted as **not existing**. **Restore** puts every such file back and deletes the new ones.": "文件工具第一次改动某个文件前，会把它的原始字节**存进**当前检查点。要新建文件，就记下它**原先不存在**。**恢复**检查点时，原有文件回到最初的样子，新建的文件会被删除。",
+  "Kept outside the workspace": "副本放在工作区之外",
+  "The copies live in a folder the file tools cannot reach; a sandbox must keep commands from writing it too. They outlast the process.": "副本放在文件工具够不着的目录里，沙箱也得禁止命令往那里写。进程结束后，副本还在。",
+  "Ada decides when": "由 Ada 决定何时恢复",
+  "No tool offers restore to the model. Ada, or the app, decides when to go back.": "模型没有恢复检查点的工具。什么时候撤销改动，由 Ada 或应用决定。",
+  "Claude Code: bash changes are not tracked": "Claude Code：通过 bash 做的改动不会被记录",
+  "Checkpointing": "设置检查点",
+  "OpenCode: undo, and redo what was undone": "OpenCode：撤销和重做",
+  "TUI": "终端界面（TUI）",
+  "Let the person undo every change the assistant made to its export code since their last message.": "用户发出上一条消息后，助手对导出代码做的每一处改动，用户都能撤销。",
+  "A way back for files": "怎么把文件恢复原样？",
+  "Ada uses the agent; a checkpoint lets her undo what it wrote": "Ada 用 Agent 改文件，靠检查点撤销改动",
+  "A [fork](#/lesson/branches/0) goes back to an earlier message; a **checkpoint** undoes changes to the files. The app opens one as Ada’s message arrives, and saves each file **before its first change**.": "[从某条消息创建分支](#/lesson/branches/0)能回到较早的对话，**检查点**能撤销对文件的改动。应用一收到 Ada 的消息就开启一个检查点，每个文件都在**第一次改动前**存一份。",
+  "A second edit of a file adds no copy, so a restore puts back the file as it first was. A file a tool creates is noted as **not existing**, and a restore deletes it.": "同一个文件改第二次时，不再另存副本，所以恢复时会回到最初的样子。工具新建文件时，会记下这个文件**原先不存在**，恢复时就把它删掉。",
+  "Only what the file tools change": "只跟踪文件工具改过的文件",
+  "What a checkpoint does not see": "哪些改动不会进检查点？",
+  "A file changed only by a **command**, or by **Ada**, is not saved. A restore leaves it as it is.": "如果文件只被**命令**或 **Ada 本人**改过，检查点里就没有它的副本。恢复时，这个文件会保持现状。",
+  "field(g, \"label\",": "field(g, \"标签\",",
+  "field(g, \"files\",": "field(g, \"文件\",",
+  "Offline: a coding agent fixes a bug with the file tools, runs the tests, and the fix is rolled back.": "离线运行。编程 Agent 用文件工具修复一个 bug，跑完测试后，应用再撤销这次修改。"
+}
