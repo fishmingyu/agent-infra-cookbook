@@ -16,7 +16,7 @@ import {
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
-import { plain } from "../book/learn/text.mjs";
+import { plain, readingMs } from "../book/learn/text.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
@@ -410,7 +410,7 @@ test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each pro
   const steps = flowStages("switch").flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
     flowState("switch", s, frame)));
   const cut = steps.findIndex((state) => plain(state.caption).startsWith("Turn 1 is left out"));
-  assert.equal(flowTimeline("switch").holds[cut], steps[cut].caption.split(/\s+/).length * 240 + 1000);
+  assert.equal(flowTimeline("switch").holds[cut], readingMs(steps[cut].caption) + 1000);
 });
 
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };

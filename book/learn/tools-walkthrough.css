@@ -548,6 +548,9 @@
 .flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"], [data-flow="injection"]) [data-part="tools"] .flow-held {
   left: auto; right: 50px; transform: translate(50%, -50%);
 }
+/* On a phone the call goes down and its result comes up through Tools' top, so its name stands between the two lines. */
+.flow[data-layout="phone"]:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"], [data-flow="injection"])
+  [data-part="tools"] { padding-right: 42px; }
 /* Prompt injection draws the same picture, with a page under Tools and Context, magnified, under it all. Context is
    this lesson's part, so it has its class's full color for its outline; the sandbox is named in its band, as in the
    Sandbox lesson. The page's text as a result is a narrow card, so it fits the gate it is labeled in; the label is a

@@ -111,7 +111,7 @@ first scores worse: a pool ranked by score keeps choosing the same trap, and a
 grid keeps the stepping stone that leads out of it.
 
 ```python
-from agent.ext.improve.evolve import Elites
+from agent.ext.improve.evolve import Elites, Search
 
 grid = Elites(lambda candidate: tuple(x // 2 for x in candidate.feedback["floor"]["end"]))
 search = Search(client, model, seed, evaluator, stages, prompt, parents=1, archive=grid)

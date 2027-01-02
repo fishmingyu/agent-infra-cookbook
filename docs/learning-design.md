@@ -34,7 +34,8 @@ Prerequisites set the order of the course; a lesson's page does not list them, a
 Use the same expense-report assistant to connect the stages. Each group names
 the design capability its reader is working toward; each lesson explains its
 place in that design. A stage's core lessons end with an ungraded design checkpoint, which asks only what they teach,
-so a reader on the core path meets every one. The lessons
+so a reader on the core path meets the checkpoint of every stage that has core lessons; Tools at Scale and Outside
+Agents show theirs after their last deep dive. The lessons
 keep their concrete local scenarios and do not claim to execute an integrated
 report application. This thread connects concepts without replacing their
 mechanism-specific figures.
@@ -132,9 +133,10 @@ compaction is about size, so both requests grow to scale and one is compacted.
 Updates & expiry is about time, so its figure plays a week day by day: each
 day's save is a row of its own, and each day's search shows what it finds.
 
-## Lessons with a film
+## Figures and films
 
-A film shows one concrete run of the question's scenario, played event by event in a
+A lesson opens on a figure, described at the end of this section. A film is its Run trace, under **Go deeper**: one
+concrete run of the question's scenario, played event by event in a
 fixed box. Each row says who acted (you as `user`, the model as `assistant`,
 the app, a tool, the session, the runtime) and what changed, in the runtime's
 own terms; a bar shows what the run holds after each event; the panel
@@ -147,12 +149,12 @@ scrub or click any event. The controls carry no instructions; the reading panel 
 2. **Change the condition.** One setting exposes the condition the question is
    about, such as the task or `compact_at`. Changing it replays the run; where
    the question warns about a failure, one option shows it.
-3. **Keep the idea.** Under the film, the idea to keep names the boundary the
+3. **Keep the idea.** Under the figure, the idea to keep names the boundary the
    run exposed. Where the figure is about a word nothing has defined yet, the
    idea stands above the figure, with no heading, and only its notes stay
    under it; the line beside the lesson's title then says what the thing is
    for, since the idea says what it is. A note follows it only for something the page has not shown, such
-   as a limit the film does not play. The idea is one paragraph under a
+   as a limit the figure does not play. The idea is one paragraph under a
    heading; a note is a short name with one line beside it, in rows of equal
    height, and never a paragraph of its own. "Go deeper" then lists, each as a
    title and one line, the lesson's chapter, code and example in the repository, and
@@ -166,14 +168,8 @@ scrub or click any event. The controls carry no instructions; the reading panel 
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-These lessons have a flow figure instead of a film: Structured output, Sessions,
-Branches, Context compaction, Retrieval, Updates & expiry, Saved facts, Hooks,
-Skills, Tool search, Model Context Protocol, Approval, Permissions, Sandbox,
-Prompt injection, Workspace tools, Edit, test, fix, Command limits, Checkpoints,
-Shared budget and Tracing, and among the lessons with resources Shared state,
-Durable execution, Durable approvals, Workspace layers, Repeated trials, Why a
-trial failed, Test the grader, The improvement loop, Held-out tasks, Skills from
-experience, Evolve a program, Done check, Checked steps and Plan mode. Each is
+Every lesson after Talk to an LLM plays a flow figure but three, which have a figure of their own: Search Indexes,
+Programmatic Tools and Sharing a Finding. Each is
 about where a part stands and what it does to what passes it, which a list of
 events shows poorly. A flow figure has no setting to choose and no bars; it
 names parts, shows payloads, and carries no code and no sentences, except where
@@ -674,12 +670,13 @@ identical architecture.
 
 ### Lessons with resources
 
-These lessons carry `resources`: Retries, Prompt Caching, Search Indexes, Isolation Levels, Workspace Layers,
-Programmatic Tools, Background Tools, and every lesson from Verification on but Shared Budget and Tracing.
+These lessons carry `resources`: Message History, System Prompt, The Agent Loop, Retries, Prompt Caching, Search
+Indexes, Isolation Levels, Workspace Layers, and every lesson from Verification on but Tool Search, Shared Budget and
+Tracing.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
-event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
-**Go deeper**.
+event explains its consequence. Each lesson but Sharing a Finding offers the detailed event film and its alternative
+settings under **Go deeper**.
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
@@ -695,6 +692,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 30 · Durable approvals | Kim, who reviews Ada's reports, and why her decision outlives the process that asked; the action, arguments and pending decision for one review | A flow figure with a decision in each row of the journal: the app gets `Paused` in place of an answer, and a new process resumes the same review. A second call gets its own decision. |
 | 31 · Steering | Three requests on one scale and where a steering input and a follow-up sit in them; steering, follow-up and interrupt side by side, and under Go deeper the three in Claude Code, Codex and Pi | Two inputs typed while the sources are read: the steering joins the next request once the batch is recorded, and the follow-up waits for the answer. |
 | 32 · Always-on agents | What starts a run: a message someone types or, when nobody does, a tick or a webhook, with how each comes and what it tells the agent | Three receipts in a folder at 08:00 and nobody to type. A tick starts run 1, which files them; a receipt that arrives meanwhile waits and starts run 2; the next tick starts run 3, which reads in the one Session of all three that they are filed. |
+| 33-b · MCP loading | Three servers that start before the first question, one of them needed once a month; what a lazy start is, and what happens on the very first run, before the figure | A flow figure: two servers start at once and the third waits; a search finds its tool in the saved list, the first call starts it, and the call goes on because the live tool matches the saved one |
 | 34 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count, with what runs the program and the part of Python it may use said before the figure; the chapter compares it with Code Mode (Cloudflare's, and the Claude API's programmatic tool calling) in full, with CodeAct and the two reports that measured it | The data follows each approach into Context, on the page. |
 | 35 · Background tools | How long Ada waits when the three reads take a request each, go in one batch, or run in the background | The three reads one after another, 60 seconds; then the same reads in the background: each call's task id comes back at once, the run goes on, each result joins the next request as a notice under the same id, and the answer comes after 30 seconds. The optional Run trace plays both runs on the example's clock. |
 | 36 · Subagents | One agent's Context with both licenses in it, beside the answer, then the words parent and subagent; after the figure, what each request carries on one scale; under Go deeper, Anthropic's research system beside this runtime | Each reader works in a Session of its own; the parent's Context gets only the two answers, one from wait_agent and one as a notice. |
@@ -704,6 +702,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 40 · Agent swarm | One run_swarm call and the task it makes for each item | Six spawn_agent calls on three slots, the last three refused; then one call for the same six: three items wait, a freed slot takes the next item, the failed clerk is one row, and the table comes back once all have stopped. |
 | 41 · Agent teams | July's report as three tasks on a shared list, the third needing the other two, before the figure; swarm and team side by side, after it | A flow figure: the checker's claim of the third task is refused, the drafter takes one task after the other, and its message wakes the checker, which can claim the third now. |
 | 42 · Sharing a finding | Two clerks and one receipt, step by step: both read it, and the table comes when both have stopped; what Letta measured of three designs | The maps play the finding from one clerk to the other in three ways, and the reader may leave it out of each. |
+| 44 · Remote agents | An agent that another department runs in a process of its own, its card and the task a question becomes, before the figure | A flow figure: the parent waits for the remote agent as for a subagent, while the client asks the server for the task until it is done; only the task and the answer cross |
 | 45 · Harness as a worker | When to run a whole harness and not a subagent, as a table, then one process for each prompt and its final event, before the figure; under Go deeper, four ways to drive a harness side by side. The page knows your program, the harness and Kim; the five ways a turn ends are in the chapter | A flow figure on your program, Codex and the log, beside what the log keeps, the session and a row for each launch with how it ended, and each prompt with the events that come back: five of the six prompts of `examples/76_drive_harness.py`, without the one your program interrupts, under its scripted harness's session-1, the first as a real Codex turn prints it. One prompt step by step, a resume in one step, and a process that exits with no final event; then your program is killed while the harness works, finds a launch with no end, makes sure that the old process is gone, logs the end, tagged as the fix, and asks what was finished, said as what Codex says. The one process id shown is that of the process that outlives your program. |
 | 46 · Cross-harness conversation | Kim's second opinion, for which your program keeps a record of its own, set beside Handoffs, and a cursor for each harness with the limit on earlier turns, before the figure | A flow figure on Kim, your program, Claude Code and Codex with their sessions, and the record, beside the record's turns with those each prompt carried and left out, each harness's cursor, and the turn: what Kim says, the prompt line for line, the answer. Turns 1 to 4 go to session-1 with the question alone, the last three in one step; turn 5 starts Codex with turns 2 to 4, turn 1 left out for the limit, then Kim's question in full; turn 6 resumes session-1 with turn 5 alone. |
 | 47 · Parallel workers | What two harnesses in one folder do to each other's files, then the three tasks as git draws their branches, each with the directory and test it may write, before the figure; in the notes, what done leaves untested | A flow figure on Kim, the Orchestrator and three workers, beside what Kim and the agent say, the tasks with their status and turns, and a turn's end: its answer, the paths git lists beside what the task allows, and whether it is committed or sent back. Two harnesses run at a time; meals-total's first turn writes FORMAT.md and is sent back with the runtime's prompt; all three end committed on their branches, and Kim's main is as it was. |
@@ -744,6 +743,7 @@ not place before the lesson and would take for the whole of it.
 | Hooks | Your code runs before a request, before a tool call and after it; what it changes lasts for that one |
 | Context Compaction | A smaller context view can coexist with the full stored history |
 | Structured Output | Validation and bounded repair precede publication of structured output |
+| Branches | A fork shares the messages up to a point and leaves the original as it was; a rewind deletes nothing |
 | Saved Facts | Chosen facts outlive a conversation; its messages do not |
 | Updates & Expiry | A search reads the latest row of a key; expiry and deletion revive nothing older |
 | Retrieval | A search returns the passages a question needs, each with its source |
@@ -751,6 +751,7 @@ not place before the lesson and would take for the whole of it.
 | Model Context Protocol | Discovery, registry refresh and per-request selection are separate |
 | Checked Steps | A step runs only after the steps it needs have passed the app's check; changing one resets only it and what needs it |
 | Plan Mode | In plan mode the model writes only its plan; the app starts build mode once a person has approved it |
+| Tool Search | A request offers a few tools; a search adds a definition when a task needs it, and one no search finds is never sent |
 | Programmatic Tools | Orchestration and data reduction move into bounded code that keeps tool policy |
 | Background Tools | A call can return before its work is done; the result joins a later request |
 | Sessions | Saved history survives a process and lets a run continue from its recorded result |

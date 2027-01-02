@@ -49,8 +49,8 @@ its last lesson.
 ## Start with a research question
 
 [Thirty-two cases from March to December 2026](research-cases.md) connect published results to decisions
-in Tool Search, Agent Swarm, Tracing, Context Compaction, Retrieval, Repeated Trials, Programmatic Tools, “Edit,
-Test, Fix”, Held-Out Tasks, Skills From Experience, Evolve a Program, A Grader Out of Reach, Prompt Caching,
+in Tool Search, Sharing a Finding, Tracing, Context Compaction, Retrieval, Repeated Trials, Programmatic Tools, “Edit,
+Test, Fix”, Held-Out Tasks, Skills From Experience, Evolve a Program, Recursive Self-Improvement, Prompt Caching,
 Prompt Injection, Approval, Durable Approvals, Subagents, Saved Facts, Model Context Protocol, Skills, Checked
 Steps, Durable Execution, Permissions, MCP Loading, Ask and Wake, Merge Queue, Grade a Code Fix, Why a
 Trial Failed, Test the Grader, Checkpoints, Shared Budget and Done Check.
@@ -64,10 +64,11 @@ At the end of each stage, **Compare a worked answer** reveals one design and a r
 
 Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Prompt Injection → Workspace Tools → Edit, Test, Fix → Done Check → Durable Execution → Subagents → Handoffs → Messages Between Agents → Agent Swarm → Repeated Trials → Why a Trial Failed → Test the Grader → The Improvement Loop → Held-Out Tasks → Recursive Self-Improvement
 
-Message history and System prompt form the two parts of Messages. Their films show what the application keeps
+Message History and System Prompt form the two parts of Messages. Their figures show what the application keeps
 and what each request sends. Tools follows four steps: define the tool, send the request, receive a call, then
-return the result. About half of the other lessons show a flow figure that plays the mechanism step by step; the
-rest play a film or a figure of their own. Return to the deep dives when the core contracts make sense.
+return the result. Every later lesson shows a flow figure that plays the mechanism step by step, but Search Indexes,
+Programmatic Tools and Sharing a Finding, which have a figure of their own. A film, where a lesson has one, is the Run
+trace under **Go deeper**. Return to the deep dives when the core contracts make sense.
 Times are editorial estimates, not measured completion times.
 
 ## Find the implementation

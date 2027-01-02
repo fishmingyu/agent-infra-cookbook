@@ -1,8 +1,10 @@
 # Handoffs
 
-One conversation, several agents. The model passes the conversation to another
-agent by calling `transfer_to_<name>`, and from the next request that agent's
-instructions and tools apply, over the same history.
+A conversation can move to work that needs other instructions and tools, while
+the next agent still needs everything said so far. A handoff gives it both: the
+model passes the conversation to another agent by calling `transfer_to_<name>`,
+and from the next request that agent's instructions and tools apply, over the
+same history.
 
 An agent here is a set of instructions and tools, which the code calls a `Role`.
 The agents take turns on one session, where a
@@ -45,9 +47,9 @@ July report: It was rejected under the expense rules: hotel refunds need an item
 Scripted replies stand in for the model: each finds the active agent at the end
 of the system prompt, and answers from the tool results that really came back.
 The report assistant has three agents. `triage` hands the refund question to
-`policy`, which reads the expense rules and answers. The second request starts
-with `policy`, since the session keeps which agent is active, and `policy` hands
-it to `writer`. The message count only grows: every agent reads the whole
+`policy`, which reads the expense rules and answers. The user's second message
+starts with `policy`, since the session keeps which agent is active, and
+`policy` hands it to `writer`. The message count only grows: every agent reads the whole
 conversation, and `writer` copies `policy`'s answer from it.
 
 ## Set up handoffs

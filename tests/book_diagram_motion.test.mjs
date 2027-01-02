@@ -19,7 +19,8 @@ import {
   wayBetween,
 } from "../book/learn/lesson-diagram-motion.mjs";
 import { holdFor, lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
-import { timelineFrame } from "../book/learn/timeline.mjs";
+import { readingMs } from "../book/learn/text.mjs";
+import { timelineFrame, waitLeft } from "../book/learn/timeline.mjs";
 
 const read = name => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
 const css = "\n" + read("lesson-diagrams.css");
@@ -547,24 +548,40 @@ test("the sentence says a frame once its motion is over, under Play and the next
   assert.match(source, /if \(target !== position \|\| awaitingEvidence\) seek\(target, target === position \+ 1 \? "step" : "jump", \{ follows \}\);/);
 });
 
-test("Play's first move waits only for what is left of its sentence's time, so it moves at once on a page just opened", () => {
+test("every figure keeps one reading pace, and Play's first move waits for what is left of its sentence's time", () => {
+  // One pace for the book: 700ms to find the sentence and look back at the picture, and 270ms a word. At 240ms a word
+  // and nothing more, 280 of 774 Chinese sentences and 161 of 737 English ones left before a beginner had read them.
+  assert.equal(readingMs("one two three"), 700 + 3 * 270);
+  for (const file of ["flow.mjs", "lesson-diagrams.mjs", "player.mjs", "structured-output.mjs"]) {
+    assert.match(read(file), /readingMs\(/, file);
+    assert.doesNotMatch(read(file), /readingWords/, `${file} keeps no pace of its own`);
+  }
   // A frame stays long enough to read its sentence, never less than the figure's frame.
   assert.equal(holdFor("one two three", 1750), 1750);
   const long = "The archive holds the seed, first fit. The model reads it with its uploads per instance and answers with a diff.";
-  assert.equal(holdFor(long, 1750), 350 + 21 * 230);
-  // What has already been read comes off it: the sentence a page opens on has stood since the page loaded.
-  assert.equal(holdFor(long, 1750, 2000), 350 + 21 * 230 - 2000);
+  assert.equal(holdFor(long, 1750), readingMs(long));
+  // What has already been read comes off it.
+  assert.equal(holdFor(long, 1750, 2000), readingMs(long) - 2000);
   assert.equal(holdFor(long, 1750, Infinity), 1750);
   const source = read("lesson-diagrams.mjs");
-  assert.match(source, /let remaining = null;\n\s+let shownAt = -Infinity;/);
+  assert.match(source, /let remaining = null;\n\s+let shownAt = Infinity;/);
   assert.match(source, /const holdLeft = \(\) => holdFor\(current\.caption, plan\.frameMs, performance\.now\(\) - shownAt\);/);
   assert.match(source, /if \(text === current\.caption\) shownAt = performance\.now\(\);/);
-  // Play's first move takes off how long its sentence has stood, with no frame's floor; a frame after that holds a frame.
-  assert.match(source, /const startLeft = \(\) => Math\.max\(0, holdFor\(current\.caption, plan\.frameMs\) - \(performance\.now\(\) - shownAt\)\);/);
+  // Play's first move takes off how long the reader has been at the figure, and waits a second at least, in which the
+  // eye goes from the button to the picture. Counted from when the page loaded, the first sentence went 0.1s after Play
+  // in 66 of 68 recordings; counted from when it stood in view, after 0.2s where the held foot shows it from the start.
+  assert.equal(waitLeft(3000, Infinity), 3000);
+  assert.equal(waitLeft(3000, performance.now() - 60000), 1000);
+  assert.equal(waitLeft(600, Infinity), 600);
+  assert.ok(Math.abs(waitLeft(3000, performance.now() - 1000) - 2000) < 100);
+  assert.match(source, /const startLeft = \(\) => waitLeft\(holdFor\(current\.caption, plan\.frameMs\), shownAt\);/);
+  assert.match(source, /watchSeen\(el, \(\) => \{ shownAt = performance\.now\(\); \}\);/);
   assert.match(source, /schedule\(remaining \?\? startLeft\(\)\);/);
   assert.match(source, /seek\(0, "jump"\);\n\s+shownAt = performance\.now\(\);/);
   // So do the flow figures.
   assert.match(read("flow.mjs"), /schedule\(remaining \?\? startLeft\(\)\);/);
+  assert.match(read("flow.mjs"), /const startLeft = \(\) => waitLeft\(holdAt\(position\(\)\), shownAt\);/);
+  assert.match(read("flow.mjs"), /watchSeen\(el, \(\) => \{ shownAt = performance\.now\(\); \}\);/);
   // A step or a seek leaves no time of its own: Play starts again from how long the sentence has stood.
   assert.match(source, /else paintPlay\(\);\n\s+remaining = null;/);
   assert.doesNotMatch(source, /remaining = holdFor\(/);

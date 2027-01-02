@@ -311,7 +311,10 @@ follows it on narrow screens.
   scrim fade in where they stand, over 120ms. A sidebar stage opens and closes by its height over `fade` where the
   browser can tween it, and at once elsewhere or under reduced motion. A change of theme lands in one frame: no color
   eases from the old theme.
-- Play moves at once on a page just opened: its first move waits only for what is left of the shown sentence's time.
+- In a flow figure and a lesson diagram, Play's first move waits for what is left of the shown sentence's time, counted
+  from when the reader came to the figure, the screen showing 80% of it, and at least a second, in which the eye goes
+  from the button to the picture (`watchSeen`, `waitLeft`). Structured Output's tokens wait their first step's whole
+  time, and a Run trace shows its first event at once.
 - A box that travels along an arrow fades in at the arrow's start and out at its end, the edge of the part the arrow
   goes into; it never slides under a part, nor stands over the part's name. A name it must cross on its way, a line's
   or a part's, fades while it passes.
@@ -1048,9 +1051,8 @@ in the configuration column. Status uses text as well as semantic color.
 
 ## Films
 
-A film shows one run as it happens, so a reader sees the mechanism instead of reading about it. It is the first thing
-under a question's title, and a lesson that has one is a single page: the film, the idea to keep and the button that marks it complete. Where a lesson is about what one part does to what passes it, a flow figure
-takes the film's place.
+A film shows one run as it happens, event by event. It is a lesson's Run trace, under **Go deeper**; the page itself
+opens on a figure, which shows what one part does to what passes it.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it. Where the film is taller than the screen, as every one is on a
@@ -1340,10 +1342,12 @@ frames for reading. Pause freezes both motion and reading time. Reduced motion s
 run trace under **Go deeper** exposes the individual events and alternative conditions.
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
-evidence can be seen, and count its reading time from that point. Every flow figure keeps a step, once its motion
-ends, 240ms for each word of its sentence and 250ms for each thing the step brings into view or marks where it stands,
-as the rows a panel gains or the lines a check marks, up to 2s (flow.mjs `flowHolds`; a scene may set its own `readMs`),
-and never less than its `frameMs` from its start. A thing that only loses its mark adds no time; a step with more to see
+evidence can be seen, and count its reading time from that point. A sentence's reading time is one rule for every
+stepped figure, `readingMs` in `text.mjs`: 700ms to find the sentence and look back at the picture, then 270ms a word,
+some 220 words or 370 Chinese characters a minute, a beginner's pace. Agent Swarm's schedule keeps a clock of its own,
+since its bars are drawn to scale. Every flow figure keeps a step, once its motion ends, that
+long and 250ms more for each thing the step brings into view or marks where it stands, as the rows a panel gains or the
+lines a check marks, up to 2s (flow.mjs `flowHolds`), and never less than its `frameMs` from its start. A thing that only loses its mark adds no time; a step with more to see
 than its rows, as a `data:` line of Streaming the reader checks against the sentence, may stay longer (`lingerMs`).
 Structured Output's token-by-token figure, which is not a flow figure, keeps the same reading time after each step's
 motion where its own fixed pace is shorter (`frameDuration`). A step that shows a run that did not happen says so in its

@@ -1,7 +1,7 @@
 import {
   announceStage, FOOT_FADE, headerHeight, holdFoot, PHONE_QUERY, roomFor, stageZoom,
   mountTimelineGuides, playState, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
-  positionText, transportMarkup,
+  positionText, transportMarkup, waitLeft, watchSeen,
 } from "./timeline.mjs";
 import { markEdges } from "./edges.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
@@ -11,7 +11,7 @@ import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
 import { highlightPython } from "./highlight.mjs";
-import { afterFonts, chineseLines, codeMarks, lastWord, plain, readingWords, textWidth, wordBreaks } from "./text.mjs";
+import { afterFonts, chineseLines, codeMarks, lastWord, plain, readingMs, textWidth, wordBreaks } from "./text.mjs";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, PAGE } from "./film-isolation.mjs";
 
 // A flow figure: a few parts of the runtime, the lines between them, and the things that travel those lines.
@@ -8779,12 +8779,13 @@ const guardPhone = ({ gates, sandbox, stops }, rules = 0) => {
         family: "yours" }] : []),
       { id: "approval", label: "Approval", box: [36, approval, 164, 116], labelAt: approval + 16, family: "yours" },
     ],
-    // The call goes down to the first gate and its result comes up from it; who decides at a gate is joined to it.
+    // The call goes down to the first gate and its result comes up from it, Tools' name between the two lines; who
+    // decides at a gate is joined to it.
     // The command Tools starts goes down into its place, a write leaves it for a folder, and the Loop's line to
     // Context runs down the stage's left edge.
     lanes: (context) => [
       { x: 88, from: 76, to: first, label: "tool call", labelAt: [56, 128], still: true },
-      { x: 160, from: first, to: 76, label: "result", labelAt: [186, 128], still: true },
+      { x: 192, from: first, to: 76, label: "result", labelAt: [218, 128], still: true },
       ...(permissions ? [{ y: first + 41, from: 200, to: 224, plain: true }] : []),
       { y: approval + 43, from: 224, to: 200, plain: true },
       { x: down, from: tools, to: row + 28 },
@@ -8797,7 +8798,7 @@ const guardPhone = ({ gates, sandbox, stops }, rules = 0) => {
     // What Approval says of a call it asks nobody about is two lines, so it stands higher than an answer does.
     at: { wait: [88, 124], permissions: [118, first + 56], approval: [118, approval + 56], say: [118, approval + 100],
       unasked: [118, approval + 94], rejected: [118, approval + 100], refused: [118, first + 100],
-      failed: [160, tools - 54], way: [160, 150], back: [160, 46],
+      failed: [160, tools - 54], way: [192, 150], back: [192, 46],
       run: [104, row + 110], writeIn: [104, row + 62], writeOut: [104, row + 160],
       landIn: [268, row + 62], landOut: [268, row + 160], edge: [PHONE_EDGE, row + 160], rule: [274, first + 98],
       app: [274, first + 41] },
@@ -9193,12 +9194,13 @@ const INJECTION_PHONE = {
     { id: "permissions", label: "Permissions", box: [36, 204, 164, 128], labelAt: 220, family: "yours" },
     { id: "approval", label: "Approval", box: [36, 344, 164, 124], labelAt: 360, family: "yours" },
   ],
-  // The call goes down to the first gate and its result comes up from it; who decides at each gate stands beside it.
+  // The call goes down to the first gate and its result comes up from it, Tools' name between the two lines; who
+  // decides at each gate stands beside it.
   // The command Tools starts goes down into the sandbox, left of its name, a write leaves it for a folder, and the
   // Loop's line to Context runs down the stage's left edge.
   lanes: (top) => [
-    { x: 88, from: 76, to: 204, label: "tool call", labelAt: [56, 128], still: true },
-    { x: 160, from: 204, to: 76, label: "result", labelAt: [186, 128], still: true },
+    { x: 88, from: 76, to: 204, label: "tool call", labelAt: [59, 128], still: true },
+    { x: 192, from: 204, to: 76, label: "result", labelAt: [218, 128], still: true },
     { y: 245, from: 200, to: 224, plain: true },
     { y: 387, from: 224, to: 200, plain: true },
     { x: 44, from: 524, to: 576 },
@@ -9209,7 +9211,7 @@ const INJECTION_PHONE = {
   ],
   context: [12, 760, 312], row: 168,
   at: { wait: [88, 124], permissions: [118, 264], approval: [118, 398], page: [274, 516], label: [118, 272],
-    stopped: [118, 266], refusal: [118, 312], back: [160, 46], run: [104, 640], write: [104, 592], lands: [268, 610],
+    stopped: [118, 266], refusal: [118, 312], back: [192, 46], run: [104, 640], write: [104, 592], lands: [268, 610],
     rule: [274, 300], say: [212, 387], unasked: [118, 455], net: [104, 700], held: [118, 264],
     heldApproval: [118, 406] },
 };
@@ -13091,17 +13093,17 @@ export const flowStages = (id) =>
   FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], down = [], tag = "", frames }) =>
     ({ name, does, gate, off, hide, down, tag, frames: frames.length }));
 
-// How long Play keeps each frame once its motion has ended, by its place on the timeline: 240ms for each word of its
-// sentence (`readingWords`; a scene's `readMs` may set another), 250ms for each thing it brings into view, as the rows
-// a panel gains, or marks where it already stands, up to 2s, and a frame's `lingerMs` more where there is much to see.
+// How long Play keeps each frame once its motion has ended, by its place on the timeline: the reading time of its
+// sentence (text.mjs `readingMs`), 250ms for each thing it brings into view, as the rows a panel gains, or marks where
+// it already stands, up to 2s, and a frame's `lingerMs` more where there is much to see.
 // A thing it marks takes a mark (an `is-` class) it did not have; one that only loses its mark, or changes face, does
 // not count. A frame also stays `frameMs` from its start.
-const READ_MS = 240, BROUGHT_MS = 250, BROUGHT_MOST = 2000;
+const BROUGHT_MS = 250, BROUGHT_MOST = 2000;
 const HOLDS = new Map();
 const looks = (is) => is.split(/\s+/).filter((look) => look.startsWith("is-"));
 export const flowHolds = (id) => {
   if (!HOLDS.has(id)) {
-    const scene = FLOWS[id], readMs = scene.readMs ?? READ_MS;
+    const scene = FLOWS[id];
     const frames = scene.stages.flatMap((stage, s) => stage.frames.map((frame, f) => [frame, stateFor(scene, s, f)]));
     HOLDS.set(id, frames.map(([frame, state], n) => {
       const before = frames[n - 1]?.[1];
@@ -13109,7 +13111,7 @@ export const flowHolds = (id) => {
         const [now, then] = [state.things[key], before.things[key]];
         return now.show && (!then.show || looks(now.is).some((look) => !looks(then.is).includes(look)));
       }).length : 0;
-      return readingWords(state.caption) * readMs + Math.min(BROUGHT_MOST, brought * BROUGHT_MS)
+      return readingMs(state.caption) + Math.min(BROUGHT_MOST, brought * BROUGHT_MS)
         + (frame.lingerMs ?? 0);
     }));
   }
@@ -13163,7 +13165,8 @@ const subjectRows = (state, { boxes }, heights) => {
   return ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
 };
 
-const saved = {};
+// The stage each figure stands at, which it opens on when the reader comes back to the page, and its frame there.
+const saved = {}, standing = {};
 const partLabel = (label, kind, as) => kind === "pane"
   ? `<h3>${escape(label)}</h3>`
   : kind === "store" ? `<svg class="flow-store-shape" viewBox="0 0 148 70" preserveAspectRatio="none" aria-hidden="true">
@@ -13312,8 +13315,8 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
 }
 
 // Mounts the figure `flowMarkup` drew in `root`, in the layout it was drawn in (its `data-layout`) unless `layout`
-// names one. A figure with a phone layout, as Branches, is drawn again, at the stage it stands at, where the screen
-// crosses a phone's width. Returns a function that stops it.
+// names one. A figure with a phone layout, as Branches, is drawn again, at the frame it stands at, where the screen
+// crosses a phone's width, as a phone turned on its side does. Returns a function that stops it.
 export function mountFlow(root, id, { layout } = {}) {
   // `root` holds the figure, or is it, as where a lesson plays two (lesson-resources.mjs).
   const el = root.matches(".flow") ? root : root.querySelector(".flow");
@@ -13322,13 +13325,14 @@ export function mountFlow(root, id, { layout } = {}) {
   const phone = matchMedia(PHONE_QUERY);
   let figure = el, release = mountScene(el, id, el.dataset.layout);
   const redraw = () => {
+    const frame = standing[id];
     release();
     const outer = figure.closest(".figure-block") ?? figure;
     outer.insertAdjacentHTML("afterend", flowMarkup(id));
     const next = outer.nextElementSibling;
     outer.remove();
     figure = next.matches(".flow") ? next : next.querySelector(".flow");
-    release = mountScene(figure, id, figure.dataset.layout);
+    release = mountScene(figure, id, figure.dataset.layout, frame);
   };
   phone.addEventListener("change", redraw);
   return () => {
@@ -13340,7 +13344,8 @@ export function mountFlow(root, id, { layout } = {}) {
 // How far under the header a figure's top may stand where the reader has come to it (mountScene, `firstView`).
 const ARRIVED = 48;
 
-function mountScene(el, id, layout) {
+// `opened` is the frame of its stage the figure opens on, as one drawn again does.
+function mountScene(el, id, layout, opened = 0) {
   const scene = sceneOf(id, layout);
   const viewId = layout ? `${id}-${layout}` : id;
   const stages = flowStages(id);
@@ -13354,15 +13359,15 @@ function mountScene(el, id, layout) {
     .map((part) => scene.parts.find(({ id }) => id === part));
   const tied = scene.lanes.filter((lane) => lane.ties);
   const position = () => offsets[stage] + frame;
-  let stage = saved[id] || 0, frame = 0, timer = 0, through = false, running = false;
+  let stage = saved[id] || 0, frame = opened, timer = 0, through = false, running = false;
+  standing[id] = frame;
   // The time left on the frame when playback paused, so Play goes on from there; null when it did not pause, and
-  // Play's first move waits only for what is left of the frame's time since it was shown (`shownAt`). The frame the
-  // page opens on has stood since it loaded, so Play moves at once.
-  let dueAt = 0, remaining = null, shownAt = -Infinity;
+  // Play's first move waits only for what is left of the frame's time since the reader came to it (`shownAt`).
+  let dueAt = 0, remaining = null, shownAt = Infinity;
   // How long Play keeps the frame at `at` once its motion ends `end` ms in: at least `frameMs` from its start, and its
   // reading time after its motion (flowHolds).
   const holdAt = (at, end = 0) => Math.max(plan.frameMs, end + plan.holds[at]);
-  const startLeft = () => Math.max(0, holdAt(position()) - (performance.now() - shownAt));
+  const startLeft = () => waitLeft(holdAt(position()), shownAt);
   let current = stateFor(scene, stage, frame);
   const viewport = el.querySelector(".flow-viewport");
   const drawing = el.querySelector(".flow-stage");
@@ -13604,6 +13609,7 @@ function mountScene(el, id, layout) {
     stage = toStage;
     frame = toFrame;
     saved[id] = stage;
+    standing[id] = frame;
     current = next;
     paint();
     stopPan();
@@ -13998,13 +14004,14 @@ function mountScene(el, id, layout) {
   // Leaving the viewport or hiding the tab pauses the figure, as Pause does; reduced motion drops what is moving.
   const offscreen = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) pause(); });
   offscreen.observe(el);
+  const releaseSeen = watchSeen(el, () => { shownAt = performance.now(); });
   const hidden = () => { if (document.hidden) pause(); };
   document.addEventListener("visibilitychange", hidden);
   const still = () => { if (motion.reduced.matches) motion.clear(); };
   motion.reduced.addEventListener("change", still);
   return () => {
     stop(); stopPan(); stopRows(); seen(); motion.clear(); resize.disconnect(); releaseGuides(); releaseFoot();
-    releaseTabs();
+    releaseTabs(); releaseSeen();
     cancelAnimationFrame(tallyFrame);
     removeEventListener("scroll", tallyCheck);
     offscreen.disconnect();

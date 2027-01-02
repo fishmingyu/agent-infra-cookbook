@@ -6,7 +6,7 @@ import { CODE_BREAKS, codeBreaks, hangStyle, highlightPython } from "./highlight
 import { onGitHub } from "./learning-path.mjs";
 import { glidePage } from "./figure-motion.mjs";
 import { announceStage, holdFoot, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
-import { afterFonts, readingWords, textWidth } from "./text.mjs";
+import { afterFonts, readingMs, textWidth } from "./text.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -529,7 +529,7 @@ export function mountPlayer(root) {
     const current = run.events[where.at];
     const endOfPhase = next.phase !== current.phase;
     const text = trace ? current.note + (endOfPhase ? " " + run.phases[current.phase].takeaway : "") : "";
-    const hold = trace ? Math.max(1800, readingWords(text) * 160) : STEP_MS;
+    const hold = trace ? Math.max(1800, readingMs(text)) : STEP_MS;
     player.timer = setTimeout(tick, wait + hold + (endOfPhase ? PHASE_MS : 0));
   }
 

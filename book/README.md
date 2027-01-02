@@ -3,7 +3,7 @@
 The entry page is an interactive course in thirteen stages, from a model request to an agent that improves itself
 against a fixed evaluator. It is in English, and [in Chinese](#the-book-in-chinese) under `zh/`. The
 [learning path](../docs/learning-path.md) lists its lessons, with the core path and the optional deep dives. Each
-lesson is one page: a figure or a film of a concrete task, the idea to keep and further reading.
+lesson is one page: a figure of a concrete task, the idea to keep and further reading.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
@@ -12,8 +12,9 @@ do not execute a complete report application. Each lesson names its place in tha
 lesson. Direct links and progress use stable lesson ids.
 
 Most lessons show a flow figure: the parts of the runtime a mechanism touches, step by step, from Message history
-on, where the first stage's five figures play what examples 66, 47, 03, 04 and 67 send and print. Others play a
-film. Every lesson with resources keeps its film under Go deeper, as the Run trace. The home map locates each lesson
+on, where the first stage's five figures play what examples 66, 47, 03, 04 and 67 send and print. Search Indexes,
+Programmatic Tools and Sharing a Finding have a figure of their own. Every lesson with resources but Sharing a Finding
+keeps its film under Go deeper, as the Run trace. The home map locates each lesson
 in the runtime and grows stage by stage; its figures follow the light or dark theme.
 
 The first lesson in the list, [Talk to an LLM](learn/request.html), is an ungraded

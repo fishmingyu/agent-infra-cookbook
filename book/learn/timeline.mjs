@@ -60,6 +60,28 @@ export function timecode(root, at, end) {
  *  along the whole figure, as "Refuse: The model proposes a command. 1 of 14". */
 export const positionText = (stage, sentence, at, end) => `${stage}: ${sentence} ${at + 1} of ${end + 1}`;
 
+// How long Play's first move waits once it is pressed: what is left of the sentence's `hold` ms, where the reader came to
+// the figure at `shownAt`, and never less than START_MS, in which the eye goes from the button to the picture. All of
+// it is left for a reader who presses Play on reaching the figure, or before (`shownAt` is Infinity).
+const START_MS = 1000;
+export const waitLeft = (hold, shownAt) =>
+  Math.max(Math.min(hold, START_MS), hold - Math.max(0, performance.now() - shownAt));
+// Calls `seen` once, when the reader first comes to `figure`: the screen shows 80% of it, or of what it can hold of one
+// taller than the screen. A page opens with the top of its figure in view, and the held foot its sentence, under the
+// heading the reader is still on. Returns a function that stops watching.
+const COME_TO = 0.8;
+export function watchSeen(figure, seen) {
+  const watch = new IntersectionObserver((entries) => {
+    const { intersectionRect, boundingClientRect } = entries.at(-1);
+    if (!intersectionRect.height
+      || intersectionRect.height < COME_TO * Math.min(boundingClientRect.height, innerHeight)) return;
+    watch.disconnect();
+    seen();
+  }, { threshold: Array.from({ length: 21 }, (_, n) => n / 20) });
+  watch.observe(figure);
+  return () => watch.disconnect();
+}
+
 // Play's three words stand in one cell, the two not said unseen, so the button is as wide as the widest and the
 // clock and the track beside it never move when Play turns into Pause or Replay. `playState` says which it is.
 export const PLAY_WORDS = { play: "Play", pause: "Pause", replay: "Replay" };

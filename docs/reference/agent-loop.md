@@ -237,7 +237,8 @@ Before each request, after `inbox` and `prepare`, the loop builds a `Request`
 from the messages to send. A leading system message whose content is a string
 becomes `system`, and the rest `messages`. The request also carries the run's
 `tools`, `model` and `params`, the `Run`, the `context`, and `limits`, the
-selected model's `ModelLimits`.
+selected model's `ModelLimits`. Its `recovery` is true when the loop only finishes
+a recorded tool batch: the hooks run on it and it is never sent.
 
 Each hook's `before_request(request)` returns the request the next hook gets;
 the last is sent, with `request.tools.definitions()` as the request's `tools`
