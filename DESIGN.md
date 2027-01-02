@@ -228,11 +228,11 @@ since a font the browser falls back to by itself comes in one weight. The marks 
 the Chinese font's there, at their full width. A heading has no letter spacing, and a heading, a link to go on to and
 a row of a run break at their marks and spaces, inside a word only where a line has no other place. A case's title in
 the home page's narrow column, a step of a case's path, the name over a figure's number and a stage's name beside a
-phone's clock break between words too (`wordBreaks`), the stage's into two even lines. A Chinese character is as wide
-as two letters, so a figure counts what its rows hold with `textWidth`, and a step's sentence has at most 40
-characters, a letter counting half: it takes as many lines as the English one. The parts keep their English names in
-the figures, as the code has them, and so does what an example sends or prints; everything a figure says about them is
-in Chinese.
+phone's clock break between words too (`wordBreaks`). The stage's name is set in two lines of even length where one
+does not hold it. A Chinese character is as wide as two letters, so a figure counts what its rows hold with
+`textWidth`, and a step's sentence has at most 40 characters, a letter counting half: it takes as many lines as the
+English one. The parts keep their English names in the figures, as the code has them, and so does what an example sends
+or prints; everything a figure says about them is in Chinese.
 
 ## Layout
 
