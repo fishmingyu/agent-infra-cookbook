@@ -80,7 +80,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 
 ## The Agent Lab
 
-[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/zh/) 是这份代码配套的互动课程，共十三个阶段，从发出第一个模型请求讲起，一直讲到能自我改进的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key。核心课和研究案例都有中文版，选修课大多还只有英文；也可以读[英文版](https://fishmingyu.github.io/agent-infra-cookbook/)。
+[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/zh/) 是这份代码配套的互动课程，共十三个阶段，从发出第一个模型请求讲起，一直讲到能自我改进的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key。核心课、选修课和研究案例都有中文讲解，也可以读[英文版](https://fishmingyu.github.io/agent-infra-cookbook/)。
 
 从[调用大模型](https://fishmingyu.github.io/agent-infra-cookbook/zh/learn/request.html)开始：自己拼一个请求，看看它的 JSON 请求体、模型的响应，以及流式返回的每个事件。想在本地构建和预览课程页面，见 [book/README.md](book/README.md)。
 

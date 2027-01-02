@@ -2,6 +2,7 @@ import { TASKS } from "./film-loop.mjs";
 import { EVAL_RUN, EVOLVE_RUN, HANDOFFS_RUN, JULY_PARTS, JULY_SUMMARY, MCP_SERVER, MCP_TOOLS, MESSAGE_RUN, SKILL_FILES,
   SUBAGENTS_RUN, floorPlan, mcpName, recordScore } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
+import { QUESTION_LABELS } from "./search-demo.mjs";
 import { sketchMarkup } from "./sketches.mjs";
 import { answerToolMarkup } from "./structured-output.mjs";
 import { afterFonts, codeMarks, emphasis } from "./text.mjs";
@@ -576,9 +577,7 @@ const LEAD = {
             ["It must be filed within 30 days.", "listed"], "# Receipts", "Every expense needs an itemized receipt.",
             ["A card statement is not a receipt.", "listed"])],
           // A question wraps, as a line of the file does, so none is cut on a phone.
-          ["The questions", `<div class="sf-doc">${["Is a cab to the airport covered?", "What goes under code 6420?",
-            "How long do I have to file a mileage claim?", "Do I need approval before booking travel?",
-            "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
+          ["The questions", `<div class="sf-doc">${QUESTION_LABELS.map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
       // One line names what each index scores, before the demo, which has a tab for each and says for its first
       // question how that index scored the answer; Hybrid's formula is its tab's sentence (R22). The next gives a

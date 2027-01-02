@@ -248,7 +248,7 @@ English source as the key and what the Chinese book says for it as the value:
 | `figures.json`, `shared-<group>.json` | The labels that several lessons' figures share |
 | `<lesson id>.json` | One lesson: its page, figure, film, run and reading list |
 | `cases.json`, `stages.json` | The research cases, and the stages' design questions |
-| `optional.json` | For a lesson still in English: its figure's stages and counts, where words shared with the other lessons would leave them in two languages, and a shared sentence, said as it is in English, that would stand alone in Chinese there |
+| `optional.json` | Stage names, counters and other labels that optional lessons use in their figures and films |
 
 A piece is text as the source writes it, with its `${...}`, `**marks**`, links and inline tags, however the source
 breaks it over lines (`in_chinese`). It counts only where it is whole, as a string or between two tags, so a name is
@@ -262,10 +262,11 @@ The build stops on a piece the English no longer says, so a pull request that ch
 too. A piece said in two ways, or in straight double quotes, which would end the string it stands in, stops it before
 it takes the book in `book/html` away. Each message names the file. A new sentence without Chinese shows in English.
 [test_chinese_book.py](../../tests/test_chinese_book.py) and
-[book_chinese.test.mjs](../../tests/book_chinese.test.mjs) fail where it is a core lesson's (its entry, a still
-section, a stage's name, the sentence of a frame, or a film's note under any setting), a stage's of the path or a
-research case's, and where the Chinese of a piece uses a name in `${...}` that its English does not. A lesson with no
-file of its own stands in English under its Chinese name and says so (`inEnglish`), as most optional lessons do.
+[book_chinese.test.mjs](../../tests/book_chinese.test.mjs) check every lesson, including the optional deep
+dives. They check the lesson entry, still sections, stage names, frame captions and film notes under each setting.
+They also check the learning path, research cases and the names used in `${...}`. While you draft a new lesson,
+the build marks it as English (`inEnglish`) until it has its own file in `book/zh/`. The tests require that file.
+Keep the example's actual input and output as the program gives them so readers can compare a run with the figure.
 
 Code that counts a text's words, finds its last word or reckons its width asks `text.mjs` (`readingWords`, `lastWord`,
 `textWidth`, `chineseLines`), since Chinese has no spaces between words and a character is two letters wide;

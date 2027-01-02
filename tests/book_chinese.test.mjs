@@ -1,5 +1,5 @@
 // The Chinese book (scripts/build_book.py) is the English one with its words in Chinese, so its figures and films keep
-// the English ones' stages, frames, parts and events, and a core lesson's say each of them in Chinese.
+// the English ones' stages, frames, parts and events, and explain each in Chinese.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -21,7 +21,7 @@ const learn = join(folder, "html", "zh", "learn");
 const load = (name) => import(pathToFileURL(join(learn, name)));
 
 const course = JSON.parse(readFileSync(join(learn, "curriculum.json"), "utf8"));
-const lessons = [course.introduction, ...course.lessons], core = lessons.filter((lesson) => !lesson.inEnglish);
+const lessons = [course.introduction, ...course.lessons];
 // A lesson's figures: its own, and each its resources play by name.
 const figuresOf = (lesson) => [lesson.id, ...(lesson.resources ?? [])
   .flatMap((block) => (block.kind === "flow" && block.figure ? [block.figure] : []))]
@@ -47,19 +47,19 @@ test("every module and every script of the Chinese book's page still parses", ()
   for (const [, script] of scripts) new vm.Script(script);
 });
 
-test("a core lesson's figures keep their stages, frames and parts, and say each frame in Chinese", async () => {
+test("a lesson's figures keep their stages, frames and parts, and say each frame in Chinese", async () => {
   const flow = await load("flow.mjs"), { textWidth } = await load("text.mjs");
-  const figures = core.flatMap(figuresOf);
+  const figures = lessons.flatMap(figuresOf);
   assert.ok(figures.length > 15, `${figures.length} figures`);
-  for (const id of figures) {
+  for (const id of figures) for (const layout of [undefined, "phone"]) {
     const english = englishFlow.flowStages(id), stages = flow.flowStages(id);
     assert.deepEqual(stages.map(({ frames, tag }) => [frames, Boolean(tag)]),
       english.map(({ frames, tag }) => [frames, Boolean(tag)]), id);
     stages.forEach((stage, s) => {
       assert.ok(isChinese(stage.name), `${id}: ${stage.name}`);
       for (let f = 0; f < stage.frames; f++) {
-        const there = englishFlow.flowState(id, s, f), here = flow.flowState(id, s, f);
-        const at = `${id}, ${stage.name}, frame ${f + 1}`;
+        const there = englishFlow.flowState(id, s, f, { layout }), here = flow.flowState(id, s, f, { layout });
+        const at = `${id}, ${layout ?? "wide"}, ${stage.name}, frame ${f + 1}`;
         assert.ok(isChinese(here.caption), `${at}: ${here.caption}`);
         // At most 40 characters, a letter counting half, so it takes as many lines as the English one (DESIGN.md).
         assert.ok(textWidth(here.caption.replaceAll("`", "")) <= 80, `${at}: ${here.caption}`);
@@ -71,21 +71,20 @@ test("a core lesson's figures keep their stages, frames and parts, and say each 
         }
       }
     });
-    assert.doesNotMatch(flow.flowMarkup(id), /\bundefined\b|\bNaN\b/, id);
+    assert.doesNotMatch(flow.flowMarkup(id, { layout }), /\bundefined\b|\bNaN\b/, id);
   }
 });
 
-test("a film plays the same events under each of its choices, a core lesson's in Chinese", async () => {
+test("a film plays the same events under each choice and explains them in Chinese", async () => {
   const { events, films } = await load("films.mjs");
-  assert.ok(core.filter((lesson) => lesson.id in films).length > 5);
+  assert.ok(lessons.filter((lesson) => lesson.id in films).length > 5);
   for (const [id, film] of Object.entries(films)) {
-    const settings = settingsOf(film), inChinese = core.some((lesson) => lesson.id === id);
+    const settings = settingsOf(film);
     assert.deepEqual(settings, settingsOf(englishFilms.films[id]), id);
     for (const setting of settings) {
       const english = englishFilms.events(id, setting), chinese = events(id, setting);
       assert.deepEqual(chinese.events.map(({ actor, phase }) => [actor, phase]),
         english.events.map(({ actor, phase }) => [actor, phase]), `${id}, ${JSON.stringify(setting)}`);
-      if (!inChinese) continue;
       for (const text of [...chinese.phases.flatMap(({ title, takeaway }) => [title, takeaway]),
         ...chinese.events.map((event) => event.note)])
         assert.ok(isChinese(text), `${id}, ${JSON.stringify(setting)}: ${text}`);
@@ -111,12 +110,12 @@ test("a stage is named alike in a lesson's code and in the figure that plays it"
   }
 });
 
-test("a core lesson's still sections, the path's stages and the research cases are in Chinese", async () => {
+test("a lesson's still sections, the path's stages and the research cases are in Chinese", async () => {
   const { leadSections } = await load("lead-ins.mjs"), { studies } = await load("studies.mjs");
   // A run of three words between two tags is a sentence or a label; a name in code and a figure's sample text are not.
   const sentences = (html) => html.replace(/<(svg|code|pre)[\s\S]*?<\/\1>/g, " ").split(/<[^>]*>/)
     .filter((text) => /[a-z]{2,} [a-z]+ [a-z]+/.test(text.replace(/`[^`]*`/g, "")));
-  for (const { id } of core) for (const { figure, ...section } of leadSections(id))
+  for (const { id } of lessons) for (const { figure, ...section } of leadSections(id))
     for (const value of Object.values(section)) if (typeof value === "string")
       for (const text of sentences(value)) assert.ok(isChinese(text), `${id}: ${text.trim()}`);
   for (const { id, label, description, milestone, checkpoint } of course.groups)
@@ -147,6 +146,17 @@ test("search finds a lesson by its Chinese name, its English one and what a read
   for (const query of ["技能", "Skills"]) assert.equal(first(query), "skills", query);
 });
 
+test("the search demo labels each question in Chinese but scores the example's original words", async () => {
+  const english = await import("../book/learn/search-demo.mjs"), chinese = await load("search-demo.mjs");
+  const buttons = [...chinese.searchDemoMarkup().matchAll(/data-preset="([^"]+)"[^>]*>([^<]+)<\/button>/g)];
+  assert.deepEqual(buttons.map(([, query]) => query), english.QUESTIONS.map(([query]) => query));
+  for (const [, query, label] of buttons) {
+    assert.ok(isChinese(label), label);
+    for (const [index] of english.INDEXES)
+      assert.deepEqual(chinese.search(index, query), english.search(index, query), `${index}: ${query}`);
+  }
+});
+
 test("a text is counted, measured and broken as it reads, in Chinese without spaces to go by", async () => {
   const { chineseLines, lastWord, readingWords, textWidth, wordBreaks } = await load("text.mjs");
   const last = (text) => text.slice(lastWord(text));
@@ -166,24 +176,14 @@ test("a text is counted, measured and broken as it reads, in Chinese without spa
   assert.equal(wordBreaks("Can the next turn &amp; the summary agree?"), "Can the next turn &amp; the summary agree?");
 });
 
-test("a figure's stages, counts and sentences are each in one language, in a lesson still in English too", async () => {
-  const flow = await load("flow.mjs"), { films, events } = await load("films.mjs");
-  // A part's name, as Tools, and an example's own words are the same in both.
-  const isWords = (text) => /[a-z]{3}/.test(text.replace(/`[^`]*`|[\w/]+(?:[-_/.][\w/.]+)+/g, "")) && text !== "Tools";
-  for (const lesson of lessons.filter((lesson) => lesson.inEnglish)) {
-    const lists = figuresOf(lesson).flatMap((id) => {
-      const stages = flow.flowStages(id), frames = stages.flatMap((stage, s) =>
-        Array.from({ length: stage.frames }, (_, f) => flow.flowState(id, s, f)));
-      const counts = [...flow.flowMarkup(id).matchAll(/data-metric="[^>]*>([\s\S]*?)<\/div>/g)];
-      return [stages.map((stage) => stage.name), frames.map((frame) => frame.caption),
-        counts.flatMap(([, tile]) => tile.split(/<[^>]*>/))];
-    });
-    if (films[lesson.id]) {
-      const played = settingsOf(films[lesson.id]).map((setting) => events(lesson.id, setting));
-      lists.push(played.flatMap(({ phases }) => phases.map((phase) => phase.title)), played.flatMap((run) =>
-        [...run.phases.map((phase) => phase.takeaway), ...run.events.map((event) => event.note)]));
-    }
-    for (const texts of lists.map((list) => list.filter((text) => isChinese(text) || isWords(text))))
-      assert.ok(texts.every(isChinese) || !texts.some(isChinese), `${lesson.id}: ${[...new Set(texts)].join(" | ")}`);
+test("the counters and their short labels in the player are in Chinese, apart from names in the code", async () => {
+  const flow = await load("flow.mjs");
+  // Check both the full labels and those shown after scrolling past them. Values include the example's own output.
+  const figures = lessons.flatMap(figuresOf).map((id) => [id, flow.flowMarkup(id)]);
+  for (const pattern of [/data-metric="[^>]*><span>([\s\S]*?)<\/span>/g, /data-tally="[^>]*>([^<]*) <b/g]) {
+    const labels = figures.flatMap(([id, html]) => Array.from(html.matchAll(pattern), ([, label]) => [id, label]));
+    assert.ok(labels.length > 0);
+    for (const [id, label] of labels)
+      assert.ok(isChinese(label) || ["Loop", "wait_agent"].includes(label), `${id}: ${label}`);
   }
 });

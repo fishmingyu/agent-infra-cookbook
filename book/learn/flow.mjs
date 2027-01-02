@@ -13280,7 +13280,8 @@ export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
           orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L10 5L0 9Z" class="flow-active-head"/></marker></defs>
         ${lines}${lanes.filter(lane => lane.labelAt).map(({ id: edge, label, of, still, labelAt: [x, y] }) =>
           // A name given as lines stands on as many lines, its first on `labelAt`.
-          `<text class="flow-edge-label${still ? " is-still" : ""}" data-edge-label="${edge}"${of ? ` data-of="${of}"` : ""}
+          `<text class="flow-edge-label${still ? " is-still" : ""}"${edge ? ` data-edge-label="${edge}"` : ""}${
+            of ? ` data-of="${of}"` : ""}
             x="${x}" y="${y}" text-anchor="middle">${[].concat(label).map((line, row) =>
               row ? `<tspan x="${x}" dy="1.2em">${escape(line)}</tspan>` : escape(line)).join("")}</text>`).join("")}</svg>${packets}
       ${scene.wires ? lanes.filter((lane) => lane.label && lane.y !== undefined).map((lane) =>
