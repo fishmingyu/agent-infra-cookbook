@@ -3125,7 +3125,7 @@ const commandRows = (g) => ({
 // Checkpoints (agent/ext/workspace/checkpoints.py, examples/50_workspace.py). The app opens a checkpoint, with
 // Checkpoints.mark, as the task arrives; its manifest keeps the task as its label. Before edit_file or write_file
 // first changes a file, its bytes are copied into the open checkpoint, or noted as not existing; an edit refused by
-// its checks writes nothing and saves nothing. Restore writes every copy back, and the checkpoint stays open. The
+// its checks writes nothing and saves nothing. Restore writes the copies back, and the checkpoint stays. The
 // copies live outside the workspace, where the file tools cannot reach them. The example saves, edits and restores
 // report_export.py once.
 export const CHECKPOINT_LABEL =

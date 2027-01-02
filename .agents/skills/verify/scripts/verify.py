@@ -190,7 +190,8 @@ def checks(skip_tests: bool, changed: list[str] | None = None) -> int:
         if python:
             report("tests", *run([*PYTHON, "-m", "pytest", "-q", *python, "--deselect", BOOK_SUITE], timeout=900))
         if book and shutil.which("node"):
-            report("book tests", *run(["node", "--test", *book], timeout=900))
+            # This reporter names the failures last, where the end of a long output keeps them.
+            report("book tests", *run(["node", "--test", "--test-reporter=spec", *book], timeout=900))
     elif not skip_tests:
         print("run   tests (takes a few minutes)", flush=True)
         report("tests", *run([*PYTHON, "-m", "pytest", "-q"], timeout=900))

@@ -125,15 +125,18 @@ its commands.
 | Method | Does |
 | --- | --- |
 | `mark(label="")` | opens checkpoint N + 1 and returns N + 1 |
-| `save(file)` | copies `file` into the open checkpoint the first time it sees it there; opens checkpoint 1 when none is open; `ValueError` for something other than a regular file |
+| `save(file)` | copies `file` into the open checkpoint the first time it sees it there; opens the next checkpoint when none is open; `ValueError` for something other than a regular file |
+| `close()` | closes the open checkpoint with a digest of what each saved file holds; does nothing when none is open |
 | `history()` | `[{"number", "label", "files"}]`, oldest first, files sorted |
-| `restore(number)` | puts back the files changed since checkpoint `number` opened and returns their paths; `ValueError` for an unknown number; `ValueError` or `PermissionError`, before anything is restored, for an entry that fails the restore checks |
+| `kept(number)` | the files saved since checkpoint `number` opened that a restore to it leaves with [a person's change](#what-a-person-changed) in them, sorted; `ValueError` for an unknown number |
+| `restore(number)` | puts back the files changed since checkpoint `number` opened, but for those, and returns the paths it wrote or deleted; `ValueError` for an unknown number; `ValueError` or `PermissionError`, before anything is restored, for an entry that fails the restore checks |
 
 ### Store layout
 
 ```text
 store/
-  1/manifest.json   {"label": "...", "files": {"report_export.py": "3f9c...", "notes.md": null}}
+  1/manifest.json   {"label": "...", "files": {"report_export.py": "3f9c...", "notes.md": null},
+                     "changed": [], "after": {"report_export.py": ["a41b..."], "notes.md": ["77e0..."]}}
   1/3f9c...         the bytes report_export.py held before its first change
   2/manifest.json
 ```
@@ -144,6 +147,13 @@ directories list it: a part spelled in another case is looked up in its
 directory and, when it names the same file, spelled as listed. So `a.py` and
 `A.py` are one entry on a case-insensitive file system and two on a
 case-sensitive one.
+
+`changed` names the files a person changed before the checkpoint opened; their copies
+are made as it opens, and one that cannot be read has none. `after`, which only a
+closed checkpoint has, says what was left in each file saved in any checkpoint: the
+SHA-256 of its bytes, `null` for no file, or a word for anything else, such as `"dir"`.
+A manifest without either, as older stores hold, noted nothing. [A restore](#what-a-person-changed)
+adds `kept`, and `borrowed` while it is under way.
 
 `mark()` builds a checkpoint as `.open-` and a random hex and renames it into
 place with its manifest. `save()` writes the copy before it replaces the
@@ -156,8 +166,7 @@ manifest; anything else in the store is ignored.
 
 The store is a file the runtime reads back, and a command may have changed
 the workspace since a save. Before restoring anything, `restore` plans every
-step of every checkpoint it will apply, in the order it will take them, and
-checks each:
+step, in the order it will take them, and checks each:
 
 - A name must be a relative path without `..`.
 - No part of it may be a link now. A directory a command replaced with a link
@@ -168,8 +177,9 @@ checks each:
   path, a path with `..` or a missing copy refuses the restore, so it never reads
   a file outside the store.
 - An entry with a copy must pass `check_writable`, against the workspace as the
-  steps before it will have left it: a newer checkpoint that deletes the file
-  `d` makes the older `d/x` writable.
+  steps before it will have left it: a step that deletes the file `d` makes `d/x`
+  writable. A file that already holds the copy's bytes takes no step, so a read-only
+  one is no obstacle.
 - An entry saved as `null` must not be protected (`protected_path`, so neither
   a `PROTECTED` name nor where a `PROTECTED` link leads), and what is there must not
   be a pipe, socket or device. A regular file there is deleted; a directory
@@ -178,14 +188,47 @@ checks each:
 
 ### Restore order
 
-`restore(n)` walks checkpoints from the newest down to `n`, writing each saved
-copy and deleting each file saved as `null`, so the oldest copy of each file,
-the one in the earliest checkpoint at or after `n`, is written last. It then
-removes the checkpoints after `n`, newest first, each renamed to `.trash-N-` and
-a random hex before it is deleted, and removes any `.trash-` an earlier restore
-left. Checkpoint `n` stays and stays open. A restore stopped at any point can be
-run again with the same result, because the checkpoints it leaves are the
-older ones.
+`restore(n)` takes one copy for each file saved at or after `n`: the oldest, since the
+file held that as `n` opened. It deletes the files saved as `null`, writes the others,
+then removes the checkpoints after `n`, oldest first, each renamed to `.trash-N-` and a
+random hex before it is deleted, and removes any `.trash-` an earlier restore left.
+
+Before its first step it copies what it takes from later checkpoints into `n`, naming
+those files there as `borrowed`, and only its last write drops them again. So every
+checkpoint still listed has the copies it needs at any moment, and a restore stopped at
+any point can be run again with the same result.
+
+Checkpoint `n` stays. It is open if the last one was, as in an app that never calls
+`close()`: changes after the restore are then saved in `n`. Otherwise it is closed, with
+the files as they are again, and the next change opens a new one.
+
+### What a person changed
+
+A checkpoint is open from `mark()`, or from the first `save()` when none is open, to
+`close()`, which the app calls as the run ends. What changes in between counts as the
+run's, a command's writes and a person's alike. What a saved file holds after that is
+compared with the digest noted as the checkpoint closed, and a difference is a
+person's change:
+
+- Found as the next checkpoint opens, it is listed there as `changed`, and the file is
+  copied, since a command of the next run may undo it and no tool would have saved it. A
+  restore to an earlier checkpoint puts that copy back and takes no older one.
+- Found by a restore, the file is left as it is, or left away when the person deleted
+  it. Checkpoint `n` takes over its copy and its digest, so once the file holds again
+  what the run left, the same restore puts it back.
+
+`kept` in checkpoint `n` lists the files whose copy there is a person's later change, so
+that no restore to an earlier checkpoint undoes them either.
+
+The steps of a restore change what the files hold, and must not be taken for a person's
+change when it is stopped and run again. So before the first step, `after` in `n` and in
+the last checkpoint lists for each file both what was left there and what the restore
+puts there. The last checkpoint is the last to be deleted, and what a person changes
+before the restore is run again still differs from both, so it is kept.
+
+While the last checkpoint is open there is no digest to compare with, and a restore puts
+back every file it has a copy of. An app that never calls `close()` has that throughout.
+After a crash, `close()` as the app starts takes the files as they are then for the run's.
 
 ## Layers
 

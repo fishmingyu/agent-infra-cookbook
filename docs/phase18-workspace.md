@@ -139,6 +139,7 @@ policy = Policy(workspace, deny_read=(store,))   # a sandbox's commands cannot r
 agent = Agent(tools=[*file_tools(workspace, before_write=checkpoints.save), command_tool(sandbox, policy)])
 checkpoints.mark("Fix the report total")   # before each user message
 agent.run("Fix the report total")
+checkpoints.close()                          # after each run, failed or not: later changes are the person's
 checkpoints.restore(1)                       # the files as they were at mark()
 ```
 
@@ -163,22 +164,30 @@ example keeps its store beside the workspace in a temporary directory and hides
 it with `Policy(workspace, deny_read=(store,))` whenever a sandbox runs the
 commands; without one, the person approving each command stands guard.
 
-`restore(n)` puts back every file changed since checkpoint `n` opened, newest
-checkpoint first, deletes the files that did not exist then, and drops the later
-checkpoints, newest first, so a restore stopped part way ends the same when it
-is run again. Checkpoint `n` stays open: its copies describe the files as they
-are again, so changes after the restore are saved in it. `history()` lists each
-checkpoint with its label and files. A restore is for the person or the host
-program; no tool offers it to the model.
+`restore(n)` puts back every file changed since checkpoint `n` opened, from the
+oldest copy made of it since then, and deletes the files that did not exist then.
+It drops the later checkpoints and keeps checkpoint `n`. A restore stopped part way
+ends the same when it is run again. `history()` lists each checkpoint with its label
+and files. A restore is for the person or the host program; no tool offers it to the
+model.
+
+A restore must not undo the person's own work. Say the agent edits
+`report_export.py`, and Ada then adds a line to it: the copy knows nothing of
+her line. So `close()`, after each run, notes a digest of what every saved file
+holds, and whatever changes before the next checkpoint opens is hers. A restore
+leaves a file she changed after the last run as it is, and puts it back only once
+she has taken her change out again. A file she changed between two runs is saved as
+the next checkpoint opens, so a restore takes it back to her change and no further.
+`kept(n)` names all these files, so the app can tell her.
 
 A command may have changed the workspace since the save, for example by
 replacing a saved directory with a link to `.git`. So a restore plans every step
 before it takes the first. It checks each name as the tools check a write,
 refuses when any part of a path is now a link, so it never writes or deletes
 through one, and accepts only copies in the form `save` makes, inside their
-checkpoint. Each write is checked against the workspace as the steps before it
-will have left it: when a newer checkpoint deletes a file `d` that a command put
-where the directory `d` was, the older `d/x` can be put back.
+checkpoint. Files are deleted before any is written, and each write is checked
+against the workspace as the steps before it will have left it: when a tool made a
+file `d` where the directory `d` was, deleting it makes room for `d/x` again.
 
 ### Why the snapshot is taken at the edit tool
 
@@ -325,6 +334,9 @@ than the file tools:
 
 - [Cline](https://docs.cline.bot/features/checkpoints) commits the files after each
   tool use to a shadow git repository.
+- [jig](https://blog.crypticsaiyan.me/2026/12/29/Build-your-own-Claude-Code.html) commits
+  them to one before and after each turn, so its undo can tell which files the person
+  changed since, skip them and say so, as `kept()` does here.
 - [Aider](https://aider.chat/docs/git.html) commits each edit to the project's own history.
 - [Claude Code](https://code.claude.com/docs/en/worktrees),
   [Codex](https://learn.chatgpt.com/docs/environments/git-worktrees) and
@@ -353,8 +365,10 @@ file_tools(workspace, *, writable=True, before_write=None, hidden=(), layer=None
 Checkpoints(workspace, store)
     .mark(label="") -> int            # open the next checkpoint
     .save(file)                        # pass as before_write
+    .close()                           # after a run: note what the saved files hold
     .history() -> list[dict]           # number, label, files
-    .restore(number) -> list[str]      # the paths put back
+    .kept(number) -> list[str]         # the paths a restore leaves with a person's change
+    .restore(number) -> list[str]      # the paths it changed
 Overlay(workspace, store)              # pass as layer
     .source(file) -> Path | None       # where a tool reads file; None once deleted
     .write(file, data)                 # what a tool writes, as file's copy
@@ -391,9 +405,14 @@ systems is claimed for it.
 ## Boundaries
 
 - A checkpoint saves only what the file tools change. A file that only a
-  command or the user changed is not saved, and a restore leaves it as it is; a
-  file the tools saved is put back, whatever changed it since. Directories
-  `write_file` created stay after a restore deletes their files.
+  command or the user changed is not saved, and a restore leaves it as it is.
+  Directories `write_file` created stay after a restore deletes their files.
+- Only `close()` tells a person's change from a run's. In an app that never calls
+  it, a file the tools saved is put back, whatever changed it since. A process that
+  died in a run leaves its checkpoint open, so call `close()` as the app starts, too.
+- What changes while a run is going counts as the run's, and what changes after
+  `close()` as the person's. So call it once everything the run started has ended: a
+  late write, or a layer committed afterwards, would be taken for theirs and kept.
 - Checkpoints do not undo what the tools write into a layer. With both, a
   checkpoint copies the workspace's file, which the write leaves as it is, and a
   restore puts that same file back while the tools go on reading the layer's
@@ -402,8 +421,8 @@ systems is claimed for it.
   creates again gets the default mode. Times are not kept. A write replaces the
   file, so another hard link to it keeps the old text.
 - One process owns a checkpoint store, and any number of its threads and of
-  `Checkpoints` objects on that store may use it: `mark`, `save`, `restore` and
-  `history` take turns on one lock per store. Nothing keeps a second process out.
+  `Checkpoints` objects on that store may use it: its methods take turns on one
+  lock per store. Nothing keeps a second process out.
   Edits and writes of one file take turns in the same way, from the read to the
   rename; another process, or a command, can still change the file in between.
 - The file tools do not read a sandbox `Policy` themselves. A path hidden from

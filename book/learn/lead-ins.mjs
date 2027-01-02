@@ -2032,14 +2032,15 @@ const LEAD = {
     ],
     after: [
       // The figure plays examples/50_workspace.py, one file saved, edited once and put back; what it leaves out is
-      // what tests/test_checkpoints.py checks: a second edit of the file, and a file a tool creates.
+      // what tests/test_checkpoints.py checks: a second edit of the file, a file a tool creates, and Ada's own change.
       { text: "A second edit of the file adds no copy, so a restore puts back the file as it was **before the first**. A "
           + "file that was **not there before** has no copy, so a restore deletes it." },
       {
         title: "What a restore leaves alone",
-        sub: "It puts back only the files that the file tools changed",
-        text: "A file changed only by a **command**, or by **Ada**, was never copied, so it stays as it is. So does the "
-          + "**conversation**: to go back there, [fork](#/lesson/branches/0) it at an earlier message.",
+        sub: "Ada’s own changes, a command’s, and the conversation",
+        text: "A file that **Ada changes** after the agent’s run stays as she left it, and one that only a "
+          + "**command** changed was never copied. The **conversation** stays too: to go back there, "
+          + "[fork](#/lesson/branches/0) it at an earlier message.",
       },
     ],
   },
