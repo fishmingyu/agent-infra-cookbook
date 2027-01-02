@@ -87,6 +87,20 @@ def test_durable_children_example_reports_saved_followups_and_parent_acknowledgm
         'follow-up answer: 8', 'parent notices: 3', 'after parent save: 0', 'known outcomes: completed, completed']
 
 
+@pytest.mark.parametrize("module, shown", [
+    ("examples.01_chat", "content:        Hello, nice to meet you!\nmodel:          offline\nfinish_reason:  stop\n"
+                         "tokens:         12 in, 7 out\n"),
+    ("examples.02_stream", "---- answer ----\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n---- extracted ----\n"
+                           "model:          offline\nfinish_reason:  stop\ntokens:         18 in, 20 out\n"),
+])
+def test_the_first_two_examples_run_offline_without_a_key(monkeypatch, capsys, module, shown):
+    monkeypatch.setattr("agent.load_env", lambda: None)  # a checkout's .env must not supply the key
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr("sys.argv", [module, "--offline"])
+    runpy.run_module(module, run_name="__main__")
+    assert shown in capsys.readouterr().out
+
+
 def test_offline_arithmetic_uses_real_results_for_dependent_calls():
     calls = []
     def adjusted_add(a, b):

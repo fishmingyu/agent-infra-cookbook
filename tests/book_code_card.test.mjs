@@ -6,7 +6,7 @@ import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
 
 import {
   CODE_ROOM, aboutMarkup, codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, mergeRanges,
-  needsKey, snippetFolds, stageGaps,
+  snippetFolds, stageGaps,
 } from "../book/learn/code-card.mjs";
 import { showLines } from "../book/learn/edges.mjs";
 import { commandWords } from "../book/learn/highlight.mjs";
@@ -99,16 +99,14 @@ test("the copied Markdown lists a note's rows under it, each with its tag", () =
   assert.doesNotMatch(text, /gray rows/);
 });
 
-test("only the two examples that call a real model need a key, and the Run tab and Go deeper both say so from one rule", () => {
-  const keyed = [curriculum.introduction, ...curriculum.lessons].filter((item) => needsKey(item.example)).map((item) => item.id);
-  assert.deepEqual(keyed, ["request"]);
-  assert.ok(needsKey("uv run python -m examples.02_stream") && !needsKey("uv run python -m examples.66_message_history"));
-  // Message History runs example 66 offline: its Run tab and its Go deeper line agree.
-  const messages = curriculum.lessons.find((item) => item.id === "messages");
-  assert.match(codeCardMarkup(messages), /Runs offline/);
-  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
-  assert.match(app, /\$\{\s*needsKey\(lesson\.example\) \? " · needs an API key" : ""\}/);
-  assert.doesNotMatch(app, /\["request", "messages"\]\.includes/);
+test("every lesson's command runs offline, the first lesson's too, and its Run tab says so", () => {
+  for (const item of [curriculum.introduction, ...curriculum.lessons].filter((entry) => entry.example)) {
+    const module = item.example.match(/examples\.(\w+)/)[1];
+    const source = readFileSync(new URL(`../examples/${module}.py`, import.meta.url), "utf8");
+    // An example that can call a real model takes --offline, and the lesson's command passes it.
+    if (source.includes("load_env")) assert.match(item.example, / --offline\b/, item.id);
+    assert.match(codeCardMarkup(item), /Runs offline/, item.id);
+  }
 });
 
 test("an example runs with uv as the README writes it, or with python3 from the checkout", () => {

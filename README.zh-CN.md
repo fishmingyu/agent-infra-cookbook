@@ -130,7 +130,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 
 还有一章不在表里：[决策模型](docs/phase17-decisions.md)讲怎样让模型在给定的选项里做判断，结果经过校验，重启后也不会丢；示例是 [`26`](examples/26_decisions.py) [`30`](examples/30_decision_budget.py) [`35`](examples/35_decision_results.py)。它没有对应的课，和其他[课程没有讲到的运行时部分](docs/learning-path.md#runtime-the-course-does-not-teach)一起列在学习路径里。
 
-按文件名运行示例，例如 `uv run python -m examples.04_agent_loop`。其中 `03` 到 `06`、`09` 和 `47` 默认调用真实模型，加上 `--offline` 才离线运行；`01_chat` 和 `02_stream` 只能调用真实模型；其余示例都离线运行，不需要 API key。
+按文件名运行示例，例如 `uv run python -m examples.04_agent_loop`。所有示例都能离线运行，不需要 API key：其中 `01` 到 `06`、`09` 和 `47` 默认调用真实模型，加上 `--offline` 才离线运行，其余的一直离线运行。
 
 ## 代码结构
 

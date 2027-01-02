@@ -6928,8 +6928,8 @@
     ],
     "path": "introduction",
     "referenceLabel": "Model requests",
-    "example": "uv run python -m examples.01_chat",
-    "exampleAbout": "Sends one message to a real model and prints the raw response body, then what `extract_response` reads out of it: the reply, why the model stopped and the tokens it used.",
+    "example": "uv run python -m examples.01_chat --offline",
+    "exampleAbout": "Offline: a scripted model answers one message. The example prints the raw response body, then what `extract_response` reads out of it: the reply, why the model stopped and the tokens it used. Without `--offline` it asks a real model, which needs an API key.",
     "readingTitle": "From model providers",
     "reading": [
       {

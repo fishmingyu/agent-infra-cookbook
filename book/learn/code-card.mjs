@@ -192,11 +192,6 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
   </figure>`;
 }
 
-// The two examples that call a real model, and so need a key; every other example runs offline. The Run tab and Go
-// deeper both ask this, so the two never disagree.
-const NEEDS_KEY = /-m examples\.(01_chat|02_stream)\b/;
-export const needsKey = (command) => NEEDS_KEY.test(command);
-
 // What the Run tab says of its example: the first paragraph of the example's docstring, where a span in backticks, a
 // command or a flag, is set as code and kept on one line.
 export const aboutMarkup = (about) => escape(about).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -226,9 +221,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
             label}</button>`).join("")}</div>
         <div class="code-command"><code data-code-command="${escape(lesson.example)}">${
           commandWords(escape(command(lesson.example, runner)))}</code>${copyButton("Copy the command")}</div>
-        <p class="code-note">${needsKey(lesson.example)
-          ? "Calls a real model: set an API key first, as the README says."
-          : "Runs offline from the repository’s root, so no API key is needed."}</p>
+        <p class="code-note">Runs offline from the repository’s root, so no API key is needed.</p>
       </div>` : ""}
     </div>
   </section>`;

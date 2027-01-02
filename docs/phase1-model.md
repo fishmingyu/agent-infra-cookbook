@@ -5,17 +5,20 @@ Every other chapter sends its requests through this transport layer.
 
 ## Run it
 
-Complete the [setup](../README.md#quickstart) and configure an API key. These two
-examples call a live model and do not have an offline mode:
+Complete the [setup](../README.md#quickstart), then run the two examples with
+scripted replies:
 
 ```bash
-uv run python -m examples.01_chat
-uv run python -m examples.02_stream
+uv run python -m examples.01_chat --offline
+uv run python -m examples.02_stream --offline
 ```
+
+Without `--offline` they call a [live model](../README.md#use-a-live-model) and
+need an API key.
 
 The first example prints the raw JSON response, extracted answer and a summary
 of model, finish reason, token usage and cost. It asks for a short greeting;
-the wording varies. The second asks the model to count from 1 to 10 and prints
+a live model's wording varies. The second asks the model to count from 1 to 10 and prints
 text as it arrives. Any returned reasoning is displayed separately.
 
 ## Make one request

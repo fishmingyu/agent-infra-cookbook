@@ -260,6 +260,26 @@ def interactive_chat(requests):
     return answer
 
 
+def hello_chat(**kwargs):
+    """One authored greeting, with authored token counts."""
+    return json.dumps({"model": "offline", "choices": [{"index": 0,
+        "message": {"role": "assistant", "content": "Hello, nice to meet you!"}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19}})
+
+
+def count_stream(**kwargs):
+    """Count from 1 to 10 as SSE lines, one number to a chunk; the last chunk holds only the authored usage."""
+    def chunk(delta, finish=None):
+        return {"model": "offline", "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+    numbers = [chunk({"content": f"{number}\n" if number < 10 else "10"}) for number in range(1, 11)]
+    usage = {"model": "offline", "choices": [],
+             "usage": {"prompt_tokens": 18, "completion_tokens": 20, "total_tokens": 38}}
+    for data in [*map(json.dumps, [*numbers, chunk({}, "stop"), usage]), "[DONE]"]:
+        yield "data: " + data
+        yield ""
+
+
 def one_tool_chat(**kwargs):
     return json.dumps({"model": "offline", "choices": [{"index": 0,
         "message": {"role": "assistant", "content": None, "tool_calls": [{
