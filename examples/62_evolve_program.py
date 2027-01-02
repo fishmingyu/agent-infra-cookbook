@@ -107,7 +107,9 @@ class Hardened:
         self.exact = [[Fraction(size) for size in sizes] for sizes in instances]
 
     def __call__(self, result: dict) -> tuple[float, list[int]]:
-        if result["timed_out"] or result["exit_code"] != 0:
+        if result["timed_out"]:
+            raise Refused("the program ran out of time")
+        if result["exit_code"] != 0:
             raise Refused(f"the program exited {result['exit_code']}")
         try:
             packings = json.loads(result["stdout"])["packings"]
@@ -268,7 +270,7 @@ def main(seeds=(2, 3), backend: str = "auto") -> dict:
         held_out = json.loads((grader_dir / "held_out.json").read_text())  # the grader's copy, before any child runs
         try:
             evaluator = Evaluator(runs, sandbox, "program.py", "{python} -I program.py scans.json",
-                                  hidden=(grader_dir, records))
+                                  hidden=(grader_dir, records), timeout=60)  # no child here runs for long
             hidden = ("the grader's files and the records are hidden" if evaluator.hides else
                       "nothing is hidden: a child can read the grader's files and the records, and reach the network")
             print(f"Sandbox: {sandbox.name}; {hidden}")

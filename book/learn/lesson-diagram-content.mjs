@@ -9,14 +9,16 @@ const stage = (name, ...frames) => ({ name, frames });
 // names the cells whose change is an effect of what the transfers carry, so they change once those have landed;
 // `cascade` lists groups of cells that follow one cause in order, a `stagger` apart, from where the pill lands or,
 // where nothing travels, from the frame's start. `names` lists the cells the sentence is about, which a phone keeps
-// in view over the rest of what the frame changes (lesson-diagrams.mjs, followRows).
+// in view over the rest of what the frame changes (lesson-diagrams.mjs, followRows). `lingerMs` keeps a frame with more
+// to think over than its words say that much longer under Play (holdFor).
 const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold, then = [],
-  cascade = [], names } = {}) => ({ caption, during, changes, links, time, transfers, sequence, hold, then, cascade,
-  names });
+  cascade = [], names, lingerMs } = {}) => ({ caption, during, changes, links, time, transfers, sequence, hold, then,
+  cascade, names, lingerMs });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
 
-// The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
+// The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py: a list of names,
+// and for each name a dictionary, whose `amount` the program reads; "…" stands for its other field, `detail`.
 export const programMembers = [["eli", 310], ["bo", 275], ["cy", 420]];
 export const programCode = 'total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row["amount"]\nresult = total';
 const dollars = amount => "$" + amount.toLocaleString("en-US");
@@ -28,23 +30,26 @@ export const programAsk = "Total the approved expenses for my team.";
 export const programAnswer = `Approved total: ${dollars(programTotal)}.`;
 const shown = detail => state("", "quiet", detail);
 const requests = n => `${n} model request${n === 1 ? "" : "s"}`;
-// A Context row says who wrote it; a Tools item is a call and what it returned.
+// A Context row says who wrote it; a Tools item is a call. What a call returned travels to Context, and shows there.
 const message = (id, role, text, prose = role === "user") => ({ ...cell(id, text), role, prose });
 const called = (id, text) => ({ ...cell(id, text), kind: "call" });
 const expenseCall = name => `expense(member="${name}")`;
+// Each call with what it returns and, for an expense, its amount as the sentences say it.
 const programCalls = [
-  ["members", "members()", programMembers.map(([name]) => name).join(" · ")],
-  ...programMembers.map(([name, amount]) => [name, expenseCall(name), dollars(amount)]),
+  ["members", "members()", `[${programMembers.map(([name]) => `"${name}"`).join(", ")}]`],
+  ...programMembers.map(([name, amount]) => [name, expenseCall(name), `{"amount": ${amount}, …}`, dollars(amount)]),
 ];
-// One call: the model's request adds its call to Context; then the call goes up to Tools and its result comes down.
-const oneCall = (n, name, call, result) => {
-  const said = name === "members" ? "Tools reads the members, and **the list enters Context**, which builds every later request."
-    : `Tools reads them, and **${result} enters Context**.`;
+// What the program returns, as run_program hands it back.
+const programResult = `{"result": ${programTotal}, "calls": ${programCalls.length}}`;
+// One call: the model's request adds its call to Context; then the call goes down to Tools and its result comes up.
+const oneCall = (n, name, call, result, amount) => {
+  const said = name === "members" ? "Tools reads the members, and **the list enters Context**, so every later request carries it."
+    : `Tools reads them, and **${amount} enters Context**.`;
   return [
-    frame(n === 1 ? "Request 1: the model asks for **the member list**." : `Request ${n}: the model asks for **${capital(name)}’s expenses**.`, {
+    frame(n === 1 ? "Request 1: the model asks for **the member list**." : `Request ${n}: the model asks for **${capital(name)}’s approved expenses**.`, {
       [`l-ask-${n}`]: shown(), "l-requests": shown(requests(n)),
     }),
-    frame(said, { [`l-run-${n}`]: shown(`→ ${result}`), [`l-got-${n}`]: shown() }, {
+    frame(said, { [`l-run-${n}`]: shown(), [`l-got-${n}`]: shown() }, {
       during: said, sequence: true,
       transfers: [move(`l-ask-${n}`, `l-run-${n}`, call), move(`l-run-${n}`, `l-got-${n}`, result)],
     }),
@@ -84,7 +89,7 @@ export const lessonDiagrams = {
       // The call carries the program as its code: its first two lines show, and the rest stands in Tools' item.
       { ...message("r-ask", "assistant", "tool_calls: run_program(code="), opening: programCode.split("\n").slice(0, 2) },
       { ...cell("r-run", "run_program(code)"), kind: "program" },
-      message("r-got", "tool", `${dollars(programTotal)} · ${programCalls.length} calls`),
+      message("r-got", "tool", programResult),
       message("r-answer", "assistant", programAnswer, true),
       { ...cell("r-requests", "", requests(0)), kind: "count" },
       // On a phone, where the two ways stand one under the other, both totals side by side under them, so the last
@@ -94,34 +99,36 @@ export const lessonDiagrams = {
     ],
     stages: markAdded([
       stage("One call at a time",
-        frame(`The user asks for **one total** for ${word(programMembers.length)} team members’ approved expenses.`, { "l-user": shown() }),
-        ...programCalls.flatMap(([name, call, result], index) => oneCall(index + 1, name, call, result)),
+        frame(`The user asks for **one total** of ${word(programMembers.length)} team members’ approved expenses.`, { "l-user": shown() }),
+        ...programCalls.flatMap((call, index) => oneCall(index + 1, ...call)),
         frame(`Request ${programCalls.length + 1}: the model adds the ${word(programMembers.length)} amounts **itself**.`, {
           "l-sum": shown(), "l-requests": shown(requests(programCalls.length + 1)),
         })),
       stage("One program",
         // It clears the mark on the first way's last row, which a phone stands far over this one: the sentence's row is
         // the one a phone keeps in view.
-        frame("The same task again, and this time the model writes **one program**.", { "r-user": shown() },
-          { during: "The same task again, and this time the model writes **one program**.", hold: 900,
+        frame("Start again with the same task. This time the model has a tool that runs **a whole program**.", { "r-user": shown() },
+          { during: "Start again with the same task. This time the model has a tool that runs **a whole program**.", hold: 900,
             names: ["r-user"] }),
         // It names Tools' item too, where the program will run, so a phone holds the call and that item in one view
-        // before the call goes up there.
-        frame("Request 1: the model asks Tools to **run the program**.", { "r-ask": shown(), "r-requests": shown(requests(1)) },
+        // before the call goes down there.
+        frame("Request 1: the model writes the program and asks Tools to **run it**.", { "r-ask": shown(), "r-requests": shown(requests(1)) },
           { names: ["r-run", "r-ask"] }),
-        frame("Tools runs the program, which calls members() and expense() **itself**.", { "r-run": shown() }, {
-          during: "Tools runs the program, which calls members() and expense() **itself**.",
-          transfers: [move("r-ask", "r-run", "run_program(code)")],
+        // The program shows whole here for the first time, and the lesson turns on it: five lines of code, read beside
+        // the sentence that says what they do.
+        frame(`Tools runs the program. It makes all **${word(programCalls.length)} calls itself** and adds up the amounts, with no request in between.`, { "r-run": shown() }, {
+          during: `Tools runs the program. It makes all **${word(programCalls.length)} calls itself** and adds up the amounts, with no request in between.`,
+          transfers: [move("r-ask", "r-run", "run_program(code)")], lingerMs: 3000,
         }),
-        frame(`**Only its result** enters Context: the total and ${word(programCalls.length)} calls.`, { "r-got": shown() }, {
-          during: `**Only its result** enters Context: the total and ${word(programCalls.length)} calls.`,
-          transfers: [move("r-run", "r-got", `${dollars(programTotal)} · ${programCalls.length} calls`)],
+        frame("**Only its result** enters Context: the total, and how many calls it made.", { "r-got": shown() }, {
+          during: "**Only its result** enters Context: the total, and how many calls it made.",
+          transfers: [move("r-run", "r-got", programResult)],
         }),
-        frame("Request 2: the model **answers**.", { "r-answer": shown(), "r-requests": shown(requests(2)) })),
+        frame("Request 2: the model reads the total and **answers**.", { "r-answer": shown(), "r-requests": shown(requests(2)) })),
       // The five, then the two, as the sentence says them. On a phone, where the two ways stand one under the other,
       // the page goes to each in turn and ends on the totals under both, which show the two side by side (followRows).
       stage("Compare",
-        frame(`The same ${dollars(programTotal)}: **${word(programCalls.length + 1)} requests** with every row in Context, or **two** with only the result.`, {
+        frame(`The same ${dollars(programTotal)}: **${word(programCalls.length + 1)} requests** with every person’s amount in Context, or **two** with only the result.`, {
           "l-requests": state("", "active", requests(programCalls.length + 1)), "r-requests": state("", "active", requests(2)),
           totals: state("", "active"),
         }, { cascade: [["l-requests"], ["r-requests"], ["totals"]], names: ["totals"] })),

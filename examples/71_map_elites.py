@@ -81,7 +81,9 @@ def grade(route) -> tuple[float, dict]:
 
 def graded(result: dict) -> tuple[float, dict]:
     """The stage's grader: what the run printed, walked on the floor plan here, never as the program reports it."""
-    if result["timed_out"] or result["exit_code"] != 0:
+    if result["timed_out"]:
+        raise Refused("the program ran out of time")
+    if result["exit_code"] != 0:
         raise Refused(f"the program exited {result['exit_code']}")
     try:
         route = json.loads(result["stdout"])["route"]
@@ -259,7 +261,8 @@ def main(rng=2) -> dict:
     with TemporaryDirectory() as directory:
         sandbox = choose("auto")
         try:
-            evaluator = Evaluator(Path(directory) / "candidates", sandbox, "program.py", "{python} -I program.py")
+            evaluator = Evaluator(Path(directory) / "candidates", sandbox, "program.py", "{python} -I program.py",
+                                  timeout=60)  # no child here runs for long
             print(f"Sandbox: {sandbox.name}")
             seed = evaluator.evaluate(Candidate("c0", PROGRAM), STAGES)
             print(f"Seed c0, no legs: ends at the printer {START}, {distance(START)} squares from the mail room, "

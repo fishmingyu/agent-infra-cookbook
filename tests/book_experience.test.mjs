@@ -60,7 +60,8 @@ test("the page keeps to the stage's words, and the code card says the code's own
   assert.match(lesson.exampleAbout, /the code’s words: a new skill is drafted, and a kept one is admitted\.$/);
   // What the scripted run cannot show is said once, under the figure.
   assert.deepEqual(lesson.resources.map((block) => block.kind), ["flow"]);
-  assert.match(lesson.resources[0].note, /^A scripted model plays .* never that a model improves this way\.$/);
+  assert.match(lesson.resources[0].note,
+    /^A scripted model plays .*\. It cannot show that a real model improves this way\.$/);
   assert.equal(page.match(/scripted/gi).length, 1);
 });
 
@@ -70,13 +71,15 @@ test("a skill is written only from a run whose report the grader found in the fo
   assert.deepEqual(written.map((state) => state.metrics.candidate[0]), ["monthly-report", "meals-total"]);
   for (const [state, row] of [[written[0], "p1"], [written[1], "p3"]]) {
     const name = state.metrics.candidate[0], [, passed] = EXPERIENCE_RUN.practice[Number(row[1]) - 1];
-    // The run stands read beside the lines written from it, which were not there a step before.
+    // The run stands read beside the lines written from it, which were not there a step before. The proposer reads
+    // that run and nothing out of the archive, so the line from there stays still.
     assert.ok(passed && shows(state, row) && state.active.includes(row), name);
+    assert.ok(!state.active.includes("archive") && !state.active.includes("start"), name);
     assert.ok(lines(name).every((key) => state.things[key].is === "is-new"), name);
     assert.ok(lines(name).every((key) => !shows(frames[frames.indexOf(state) - 1], key)), name);
   }
   // June's answer says it saved, and the folder has no report: nothing is written from that run.
-  const june = at("For June the agent says “Saved.”");
+  const june = at("The next practice task is June’s report. The agent says “Saved.”");
   assert.equal(EXPERIENCE_RUN.practice[1][1], false);
   assert.equal(frames[june].things.p2.is, "is-stopped");
   assert.ok(frames[june + 1].stage === "Failed run" && shows(frames[june + 1], "nothing"));
@@ -87,8 +90,12 @@ test("a skill is written only from a run whose report the grader found in the fo
 });
 
 test("each held-out task runs without the skill and with it, and the proposer never reads one", () => {
-  // The panel of the held-out tasks is not there while the first skill is written, and its title says why.
-  assert.ok(frames.filter((state) => state.stage === "Write").every((state) => state.hide.includes("heldPanel")));
+  // The panel of the held-out tasks holds its place from the first step, so the page never moves to make room for it.
+  // None is tried while a skill is written, and the panel's title says why.
+  assert.ok(frames.every((state) => !state.hide.includes("heldPanel")));
+  for (const state of frames.filter((each) => each.active.includes("writes")))
+    assert.ok(shows(state, "untried") && !Object.keys(state.things).some((key) => /^[rq]\d/.test(key)
+      && shows(state, key)), state.caption);
   assert.match(flowMarkup("experience"), /Held-Out Tasks, Hidden From the Proposer/);
   for (const state of frames.filter((each) => each.active.includes("proposer")))
     assert.ok(!state.active.some((id) => /^[rq]\d/.test(id)), state.caption);
@@ -100,7 +107,7 @@ test("each held-out task runs without the skill and with it, and the proposer ne
   assert.equal(both.things.m4.is, "is-new");
   assert.match(EXPERIENCE_RUN.skills["monthly-report"][6], /^3\. Add a "Total <category>: <sum>" line per category\.$/);
   // The second skill turns the other task: its steps name July's receipts and July's file.
-  const named = frames[at("Its steps say July")];
+  const named = frames[at("The task asks for August, but the skill’s steps say July")];
   assert.deepEqual(lines("meals-total").filter((key) => named.things[key].is === "is-stopped"), ["n2", "n4"]);
   const [first, , third] = EXPERIENCE_RUN.skills["meals-total"].filter((line) => /^\d/.test(line));
   assert.ok(first.includes('"July"') && third.includes("reports/july-meals.md"));

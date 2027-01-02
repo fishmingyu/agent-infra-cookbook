@@ -10,6 +10,7 @@ import { ALWAYS_ON_RUN, flowMarkup, flowStages, flowState, flowTimeline } from "
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { PART_LESSONS } from "../book/learn/engineering.mjs";
+import { captionFits } from "./captions.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -84,11 +85,12 @@ test("the figure never has two runs at once, and each run starts with the event 
     // told by the sentence alone.
     if (n < 2) assert.ok(states[frame - 1].things[`e${n}`].show && !states[frame].things[`e${n}`].show, `run ${n + 1}`);
     else assert.match(states[frame].caption, /^At 10:00 the next tick starts run 3/);
-    // The runs before it stand folded over it, a row each that says how many entries it stored and what it filed.
+    // The runs before it stand folded over it, a row each that says so, for the Session still holds them, and how many
+    // receipts it filed.
     for (let m = 0; m < n; m++) {
       assert.ok(states[frame].things[`f${m}`].show && !states[frame].things[`r${m}s0`].show);
-      const { entries, filed } = ALWAYS_ON_RUN.runs[m];
-      assert.equal(said[`f${m}`][1], `${entries.length} entries, ${filed} receipt${filed === 1 ? "" : "s"} filed`);
+      const { filed } = ALWAYS_ON_RUN.runs[m];
+      assert.equal(said[`f${m}`][1], `folded here: ${filed} receipt${filed === 1 ? "" : "s"} filed`);
     }
   });
   // A run's answer goes to the App, and only then does the next one start.
@@ -96,6 +98,9 @@ test("the figure never has two runs at once, and each run starts with the event 
     const answer = first(`r${n}s${entries.length - 1}`);
     assert.ok(states[answer].active.includes("answer") && answer < (starts[n + 1] ?? Infinity), `run ${n + 1}`);
   });
+  // Run 1, whose rows the next step folds, shows its three calls in one step and its answer in the next.
+  assert.equal(first("r0s6"), first("r0s5") + 1);
+  assert.equal(starts[1], first("r0s6") + 1);
 });
 
 test("the figure opens on the trouble, and the receipt that arrives during run 1 waits for run 2", () => {
@@ -103,9 +108,9 @@ test("the figure opens on the trouble, and the receipt that arrives during run 1
   const [opening] = states;
   assert.equal(opening.tag, "problem");
   assert.ok(opening.things.receipts.show && opening.things.noEvents.show && opening.things.nothingStored.show);
-  assert.deepEqual([opening.metrics.clock[0], opening.metrics.run[0], opening.metrics.filed[0]], ["08:00", "none", "0"]);
-  // A tick repairs it, and so does the event that waited, each where its run starts.
-  assert.deepEqual(states.flatMap((state, i) => state.tag === "fix" ? [i] : []), [starts[0] - 1, starts[0], starts[1]]);
+  assert.deepEqual([opening.metrics.clock[0], opening.metrics.run[0], opening.metrics.filed[0]], ["08:00", "none", "0 receipts"]);
+  // It is seen to be solved where the receipts are in the report, and nobody has typed.
+  assert.deepEqual(states.flatMap((state, i) => state.tag ? [[i, state.tag]] : []), [[0, "problem"], [first("r0s5"), "fix"]]);
   const arrived = first("e1");
   assert.ok(arrived > starts[0] && arrived < starts[1]);
   for (const state of states.slice(arrived, starts[1])) {
@@ -114,14 +119,15 @@ test("the figure opens on the trouble, and the receipt that arrives during run 1
   }
   assert.deepEqual(states[arrived].metrics.clock, ["09:20"]);
   assert.equal(states[arrived].metrics.run[0], "run 1");
-  // Run 1 goes on: its three calls with their results, and its answer, land while the event waits.
+  // Run 1 goes on: its three calls with their results, and then its answer, land while the event waits.
   const results = first("r0s5");
   assert.ok(arrived < results && results < starts[1]);
   // A call never stands in the Session without its result: a batch is saved whole, as Sessions teaches.
   ALWAYS_ON_RUN.runs.forEach(({ entries }, n) => entries.forEach(([role], i) => {
     if (role === "tool") assert.equal(first(`r${n}s${i}`), first(`r${n}s${i - 1}`), `run ${n + 1}, entry ${i + 1}`);
   }));
-  assert.equal(states[results].metrics.filed[0], "3");
+  assert.equal(states[results].metrics.filed[0], "3 receipts");
+  assert.equal(states[results - 1].metrics.filed[0], "0 receipts");
   // The 10:00 run finds the three receipts in the folder again, and run 1's row, which says they are filed, is marked.
   const again = first("r2s2");
   assert.ok(states[again].active.includes("f0") && states[again].active.includes("folder"));
@@ -156,6 +162,10 @@ const callsSaid = (calls) => calls.length === 1
   ? `Tool call: ${calls[0][0]}(${calls[0][1].vendor ?? ""})`
   : `Tool calls: ${calls[0][0]} × ${calls.length}`;
 
+// What a run stored, as the figure draws it: the results of one reply's calls are one row, a line each, as its calls are.
+const rowsOf = (stored) => stored.reduce((rows, [role, content]) => role === "tool" && rows.at(-1)[0] === "tool"
+  ? [...rows.slice(0, -1), [role, `${rows.at(-1)[1]}\n${content}`]] : [...rows, [role, content]], []);
+
 test("the figure's events and entries are example 57's, run by run", { skip: python(["--version"]) === null }, () => {
   const lines = python(["-c", SPY]).trim().split("\n");
   const real = JSON.parse(lines.at(-1));
@@ -165,9 +175,9 @@ test("the figure's events and entries are example 57's, run by run", { skip: pyt
     // What started it, with its time, and the row the figure draws for it: one for each of the first two.
     assert.deepEqual(woke.map(([source, text, at]) => [source, text, hhmm(at)]), [run.event]);
     if (n < 2) assert.deepEqual([said[`e${n}`][0], said[`e${n}`][1], said[`e${n}`][3]], run.event);
-    // What the run stored, entry by entry and whole, each in lines the panel holds.
-    assert.equal(stored.length, run.entries.length, `run ${n + 1}`);
-    stored.forEach(([role, content], i) => {
+    // What the run stored, row by row and whole, each in lines the panel holds.
+    assert.equal(rowsOf(stored).length, run.entries.length, `run ${n + 1}`);
+    rowsOf(stored).forEach(([role, content], i) => {
       const [figureRole, text] = run.entries[i];
       assert.equal(figureRole, role, `run ${n + 1}, entry ${i + 1}`);
       assert.equal(text, Array.isArray(content) ? callsSaid(content) : content);
@@ -191,12 +201,15 @@ test("the figure's events and entries are example 57's, run by run", { skip: pyt
     const [, vendor, category] = receipt.match(/^(.+): (\w+) /);
     assert.ok(results.includes(`filed ${vendor} under ${category}`), receipt);
   }
-  // The clock's readout takes the times the example prints, in order; the receipts filed, its count at the end.
+  // The clock's readout takes the times the example prints, in order; the July report, its count at the end.
   const printed = lines.slice(0, -1).join("\n");
   const times = [...printed.matchAll(/^ *(\d\d:\d\d) /gm)].map(([, time]) => time);
   const clock = states.map((state) => state.metrics.clock[0]);
   assert.deepEqual(clock.filter((time, i) => time !== clock[i - 1]), times);
-  assert.match(printed, new RegExp(`\\(${states.at(-1).metrics.filed[0]} receipts\\)$`, "m"));
+  assert.match(printed, new RegExp(`^July report: .*\\(${states.at(-1).metrics.filed[0]}\\)$`, "m"));
+  // The card says what the example prints at its end, the report's amounts with them.
+  const [, travel, meals] = printed.match(/^July report: travel ([\d.]+) EUR, meals ([\d.]+) EUR/m);
+  assert.ok(lesson.exampleAbout.includes(`travel ${travel} EUR and meals ${meals} EUR, from ${states.at(-1).metrics.filed[0]}`));
   assert.match(printed, /wakes stored in the session: schedule at 09:00, webhook at 09:20, schedule at 10:00/);
 });
 
@@ -246,20 +259,21 @@ test("the lesson stands after Steering on the course, on the App, with a film, a
   const captions = states.map((state) => state.caption);
   assert.deepEqual(captions, [
     "At 08:00 three receipts lie in a folder; nobody types, so no run starts.",
-    "At 09:00 `AlwaysOn`’s clock makes an event: a tick.",
-    "It starts run 1: the Session gets the task, then the tick.",
+    "At 09:00 `AlwaysOn`’s clock makes an event, a tick: it is time to check.",
+    "The tick starts run 1. `AlwaysOn` stores the task Ada set earlier, then the tick as a notice, in the Session.",
     "The agent reads the folder and finds the three receipts.",
-    "At 09:20, while run 1 files them, a webhook brings a fourth receipt.",
-    "One run goes at a time, so the event waits.",
-    "Run 1 has filed the three and answers: Filed 3 receipts.",
-    "The waiting event starts run 2 at once.",
+    "At 09:20 run 1 is still at work when a webhook brings a fourth receipt.",
+    "Two runs at once would mix their messages in the Session, so the new event waits in `AlwaysOn`.",
+    "Run 1 files the three in the July report: a call and a result for each.",
+    "Run 1 answers: Filed 3 receipts.",
+    "The event that waited starts run 2 at once.",
     "The agent files the fourth receipt and answers.",
     "At 10:00 the next tick starts run 3, on the same Session.",
-    "The folder holds the same three, and the Session says they are filed.",
+    "The folder still holds the same three originals, but the Session says that they are filed.",
     "So the agent answers: Nothing new since the last check.",
   ]);
   for (const caption of captions) {
-    assert.ok(caption.length <= 72, caption);
+    assert.ok(captionFits(caption), caption);
     assert.match(caption, /^[A-Z][^*]*\.$/);
   }
 });
@@ -268,8 +282,11 @@ test("the lesson opens on the trouble and says what starts a run, and each thing
   const sections = leadSections("always-on");
   assert.equal(sections.length, 1);
   const [opening] = sections;
-  assert.equal(opening.sub, "Receipts arrive overnight, and none is filed until Ada types");
-  assert.match(opening.text, /^A run ends, and nobody is there to type\. \*\*AlwaysOn\*\* starts the next run on an \*\*event\*\*, /);
+  assert.equal(opening.sub, "Receipts arrive overnight; none enters Ada’s report until she types");
+  assert.match(opening.text, new RegExp("^A run ends, and nobody is there to type\\. \\*\\*AlwaysOn\\*\\*, a part of the runtime "
+    + "that stays on, starts the next run on an \\*\\*event\\*\\*, "));
+  // A tick is an event, so the line under the title names the event alone.
+  assert.match(lesson.summary, /sleeps until an event wakes it/);
   // The three things that start a run: the message the reader knows, and the two events the figure plays.
   const rows = [...opening.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th><td/g)].map(([, name]) => name);
   assert.deepEqual(rows, ["A message", "An event: a tick", "An event: a webhook"]);

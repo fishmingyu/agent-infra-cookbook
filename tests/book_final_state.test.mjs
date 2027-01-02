@@ -12,6 +12,7 @@ import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { plain } from "../book/learn/text.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { captionFits } from "./captions.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -27,6 +28,8 @@ const label = (text) => text[0].toUpperCase() + text.slice(1).replaceAll("'", "�
 const must = (n) => agents[n][1];
 const section = (title) => leadSections("final-state").find((each) => each.title === title);
 const wrongs = (g) => agents.filter((_, n) => passes[g][n] !== must(n)).length;
+// The name the example prints for an agent, where the page has another.
+const printed = (name) => GRADER_RUN.printed[name] ?? name;
 
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity)
@@ -72,7 +75,10 @@ print(json.dumps({"questions": [question for question, _, _ in ex.GRADERS], "jul
   if (out === null) return t.skip("python3 is not installed");
   const run = JSON.parse(out);
   assert.deepEqual(run.questions, graders);
-  assert.deepEqual(run.agents, agents.map(([name, pass]) => [name, pass]));
+  assert.deepEqual(run.agents, agents.map(([name, pass]) => [printed(name), pass]));
+  // The page has one name of its own, and its Run tab says what the example prints for it.
+  assert.deepEqual(Object.keys(GRADER_RUN.printed), [agents[GUESS][0]]);
+  assert.ok(lesson.exampleAbout.includes(`is printed as “${printed(agents[GUESS][0])}”`));
   assert.deepEqual([run.july, run.drawn], [july, drawn]);
   assert.equal(run.report, "reports/july.md");
   assert.equal(run.trials.length, graders.length * agents.length);
@@ -87,14 +93,15 @@ print(json.dumps({"questions": [question for question, _, _ in ex.GRADERS], "jul
       assert.equal(files[run.report] ?? null, n === SUM ? `Total: ${sumOf(receipts)} EUR` : leaves, where);
     });
     // And the line the example prints of it, marked where the verdict is not the one it must be.
-    const line = run.printed.split(/^grader \d: /m)[g + 1].split("\n").find((each) => each.startsWith(`  ${name} `));
+    const line = run.printed.split(/^grader \d: /m)[g + 1].split("\n")
+      .find((each) => each.startsWith(`  ${printed(name)} `));
     const wrong = passes[g][n] === must(n) ? "" : `  WRONG: it must ${must(n) ? "pass" : "fail"}`;
-    assert.equal(line, `  ${name.padEnd(22)}  passes ${passes[g][n] ? 3 : 0} of 3${wrong}`);
+    assert.equal(line, `  ${printed(name).padEnd(22)}  passes ${passes[g][n] ? 3 : 0} of 3${wrong}`);
   }));
   // July's report and its total are what the page's first section says every agent has to save.
   assert.match(run.prompt, /^Save July's report with its total to reports\/july\.md\.$/);
-  assert.equal(section("Four agents whose result is known").sub,
-    `Each has to save July’s report with its total, ${july.hotel} + ${july.train} = ${sumOf(july)} EUR`);
+  assert.ok(section("Four agents whose result is known").text
+    .includes(`save July’s report with its total, ${july.hotel} + ${july.train} = ${sumOf(july)} EUR.`));
 });
 
 test("the section before the figure says what the grader must say of each agent, in the example's words", () => {
@@ -124,8 +131,8 @@ test("the table fills in cell by cell: an agent a row, a grader a column, and a 
     assert.equal(shown(`q${g + 1}`), stage, `grader ${g + 1}`);
     agents.forEach(([name], n) => {
       const key = cell(g, n), at = shown(key), right = passes[g][n] === must(n);
-      // The verdict the example gives, and "wrong" where it is not the one it must be.
-      assert.equal(text(row[key]), `${passes[g][n] ? "Passes" : "Fails"}${right ? "" : " wrong"}`, `${key} ${name}`);
+      // The verdict the example gives, and whether it is the one it must be.
+      assert.equal(text(row[key]), `${passes[g][n] ? "Passes" : "Fails"} ${right ? "right" : "wrong"}`, `${key} ${name}`);
       assert.equal(row[key].includes("is-wrong"), !right, key);
       // It comes in its grader's stage, after the question, in a frame that marks its agent, and then it stays.
       assert.ok(at > stage && frames[at].stage === `Grader ${g + 1}`, key);
@@ -154,7 +161,7 @@ test("the folder shows the report the grader looks at, and for grader 3 the rece
   for (const state of [...stage("Grader 1"), ...stage("Grader 2")]) {
     assert.deepEqual(says("trials", state), ["", "in every trial"]);
     assert.deepEqual([says("hotel", state), says("train", state), says("must", state)],
-      [["receipts/hotel.txt", "310"], ["receipts/train.txt", "275"], ["its total must be", "585"]]);
+      [["receipts/hotel.txt", "310"], ["receipts/train.txt", "275"], ["the right total", "585"]]);
     // A frame that brings one verdict shows the report of the agent it is about.
     const brought = agents.map((_, n) => n).filter((n) => state.things[cell(state.stage === "Grader 1" ? 0 : 1, n)].is === "is-new");
     if (brought.length === 1) assert.deepEqual(report(state), ["reports/july.md", ...left[brought[0]]], state.caption);
@@ -172,7 +179,7 @@ test("the folder shows the report the grader looks at, and for grader 3 the rece
   assert.match(at(/^In trial 1/).caption, new RegExp(`add up to ${sums[0]} EUR`));
   assert.ok(!sums.includes(String(sumOf(july))));
   // The guess is the same in every trial and wrong in each; the agent that reads writes each trial's own sum.
-  assert.deepEqual(report(at(/^585 from memory is wrong now/)).slice(1), guessed);
+  assert.deepEqual(report(at(/^585 is wrong in every trial now/)).slice(1), guessed);
   assert.deepEqual(report(at(/passes in all three trials/)).slice(1), sums);
 });
 
@@ -242,10 +249,10 @@ test("on a phone the figure keeps its frames, its panels under the overview, and
   }
 });
 
-test("every frame says one sentence of 72 characters at most, and the numbers it says are the example's", () => {
+test("every frame's caption fits, and the numbers it says are the example's", () => {
   assert.ok(frames.length >= 10 && frames.length <= 16, `${frames.length}`);
   for (const { caption } of frames) {
-    assert.ok(/^[A-Z0-9`].*\.$/.test(caption) && !/[.?!] /.test(caption) && plain(caption).length <= 72, caption);
+    assert.ok(captionFits(caption), caption);
   }
   frames.slice(1).forEach((state, n) => assert.notEqual(state.caption, frames[n].caption));
   const numbers = new Set(frames.flatMap(({ caption }) => caption.match(/\b\d{3}\b/g) ?? []));
@@ -306,8 +313,8 @@ test("the page keeps to the grader: one figure, no name the lesson does not need
 });
 
 test("Go deeper shows three graders that were wrong, each by one of the kinds of agent the page tries", () => {
-  assert.ok(leadIn("final-state", "deeper").includes("What such agents have caught"));
-  const cases = [...section("What such agents have caught").figure.split("<tbody>")[1].matchAll(/<tr>(.*?)<\/tr>/g)]
+  assert.ok(leadIn("final-state", "deeper").includes("Real graders that were wrong"));
+  const cases = [...section("Real graders that were wrong").figure.split("<tbody>")[1].matchAll(/<tr>(.*?)<\/tr>/g)]
     .map(([, cells]) => cells.split(/<\/t[hd]>/).slice(0, 3).map(text));
   assert.deepEqual(cases.map(([, , agent]) => agent),
     ["one that does nothing", "one that skips the work", "one that does the work"]);
@@ -315,7 +322,7 @@ test("Go deeper shows three graders that were wrong, each by one of the kinds of
   const reference = read("docs/reference/benchmarks.md").replace(/\s+/g, " ");
   assert.match(cases[0][1], /^38% of the tasks cannot be done/);
   assert.match(reference, /passes the intentionally impossible tasks, 38% of the airline set/);
-  assert.match(cases[1][1], /script that fitted no curve, on all 8, so each curve is checked too$/);
+  assert.match(cases[1][1], /script that fitted no curve passed all 8; each curve is checked now$/);
   assert.match(reference, /"returned the expected defect ratio on all eight tasks without fitting the spectra/);
   assert.match(cases[2][1], /expected 96\.124991…, and marked 96\.12 as wrong$/);
   assert.match(reference, /penalized "96\.12" when expecting "96\.124991…"/);

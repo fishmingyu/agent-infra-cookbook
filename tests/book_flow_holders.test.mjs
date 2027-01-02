@@ -32,7 +32,7 @@ test("the figures of state holders say each step in one sentence, and mark a pro
       && figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
     assert.ok(!figure.includes("flow-changed") && !figure.includes("What changed"), id);
     // Every step says what is happening, in one short sentence, and no line of the figure is code to run.
-    for (const { caption } of frames(id)) assert.ok(/^[A-Z`].*[.”]$/.test(caption) && plainText(caption).length <= 72, `${id}: ${caption}`);
+    for (const { caption } of frames(id)) assert.ok(captionFits(caption), `${id}: ${caption}`);
     // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
     assert.ok(!/player-setting|\.py|journal\.|\(\)/.test(figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "")), id);
     // The sentence is read out as it changes.
@@ -41,33 +41,50 @@ test("the figures of state holders say each step in one sentence, and mark a pro
   // A problem is shown before the stage that fixes it, and only where the lesson is about that failure.
   const tags = (id) => flowStages(id).map((stage) => stage.tag).filter(Boolean);
   // Durable Execution plays two runs, and each is mended at one frame inside a stage: the call that may have run is
-  // not run again, and the order system adds nothing to a repeat. What the next process finds first has no tag.
-  assert.deepEqual(tags("durable"), ["problem"]);
-  for (const [name, mended] of [["Resume", /does not run the call again/], ["Safe to repeat", /so it adds nothing/]]) {
-    const run = frames("durable").filter((state) => state.stage === name);
+  // not run again, and the order system adds nothing to a repeat. Durable Approvals is mended where Kim's answer
+  // reaches a process that never asked her. What the next process finds first has no tag.
+  for (const id of ["durable", "approvals"]) assert.deepEqual(tags(id), ["problem"], id);
+  for (const [id, name, mended] of [["durable", "Resume", /does not run it again/],
+    ["durable", "Safe to repeat", /so it adds nothing/], ["approvals", "Decide", /Process B reads the approval/]]) {
+    const run = frames(id).filter((state) => state.stage === name);
     const at = run.findIndex((state) => state.tag === "fix");
     assert.match(run[at].caption, mended);
     assert.deepEqual(run.map((state) => state.tag), run.map((_, n) => (n < at ? "" : "fix")), name);
   }
-  assert.deepEqual(tags("approvals"), ["problem"]);
-  // Shared State's file works until the second write lands, so only that frame is a problem. The number on each version
-  // is a fix, and so is what the refused clerk does with it.
-  assert.deepEqual(tags("coordination"), ["fix", "fix"]);
-  assert.deepEqual(frames("coordination").slice(0, 4).map((state) => state.tag), ["", "", "", "problem"]);
-  // Why a Trial Failed tags the step where the five failures look alike, and the stage that reads the trial's record.
-  assert.deepEqual(tags("trajectory"), ["fix"]);
-  assert.deepEqual(frames("trajectory").map((state) => state.tag).filter(Boolean), ["problem", ...Array(4).fill("fix")]);
+  // Shared State's file works until the second write lands, so only that frame is a problem. The numbers are seen to mend
+  // it only where both lines stand in the report, the last frame.
+  assert.deepEqual(tags("coordination"), []);
+  assert.deepEqual(frames("coordination").map((state) => state.tag),
+    ["", "", "", "problem", ...Array(10).fill(""), "fix"]);
+  // Why a Trial Failed tags the step where the five failures look alike, and the one where the repaired trial passes:
+  // to read the record repairs nothing yet.
+  assert.deepEqual(tags("trajectory"), []);
+  assert.deepEqual(frames("trajectory").map((state) => state.tag).filter(Boolean), ["problem", "fix"]);
   // Shared Budget plays one allowance at work, a refusal and all, and nothing in it goes wrong.
   assert.deepEqual(tags("budget"), []);
-  assert.deepEqual(tags("tracing"), ["problem", "fix"]);
-  for (const id of ["workspace", "commands"]) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  // Tracing tags the report that lacks an amount, and the frame where the trace has given the cause.
+  assert.deepEqual(tags("tracing"), ["problem"]);
+  assert.deepEqual(frames("tracing").map((state) => state.tag).filter(Boolean), ["problem", "problem", "fix"]);
+  // Workspace Tools, Edit, Test, Fix and Command Limits tag the frame where a failure shows, and the frame where its
+  // repair is seen to work, and those after them, never a whole stage: under the sentence that only asks for a command,
+  // "Problem" or "Fix" had nothing to point at.
+  const spans = (id) => frames(id).reduce((all, { stage, tag }) => {
+    if (!tag) return all;
+    const last = all.at(-1);
+    if (last?.[0] === stage && last[1] === tag) last[2] += 1;
+    else all.push([stage, tag, 1]);
+    return all;
+  }, []);
+  for (const id of ["workspace", "testloop", "commands"]) assert.deepEqual(tags(id), [], id);
+  assert.deepEqual(spans("workspace"), [["Not unique", "problem", 2], ["Unique", "fix", 3]]);
+  assert.deepEqual(spans("testloop"), [["Run first", "problem", 1], ["Run again", "fix", 2]]);
+  assert.deepEqual(spans("commands"), [["Too slow", "problem", 1], ["A longer limit", "fix", 1]]);
   // Checkpoints plays an edit that is refused, which saves nothing, and one that lands and is put back: nothing in it
   // goes wrong, so it tags no stage.
   assert.deepEqual(tags("checkpoints"), []);
   assert.ok(!frames("checkpoints").some((state) => state.tag), "checkpoints");
-  // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
+  // In Edit, Test, Fix running the tests first is the habit taught: its stage is tagged a problem only from the
   // failure the run finds.
-  assert.deepEqual(tags("testloop"), ["fix"]);
   const run = frames("testloop").filter((state) => state.stage === "Run first");
   assert.deepEqual(run.map((state) => state.tag), ["", "", "", "problem"]);
   assert.match(run[3].caption, /^One test fails/);
@@ -79,7 +96,7 @@ test("the coding figures say each step in a short sentence, and name no runtime 
     const figure = flowMarkup(id);
     // No numbers over the stage: the panels show the messages and the files themselves.
     assert.ok(!figure.includes('class="flow-metrics"'), id);
-    for (const { caption } of frames(id)) assert.ok(/^[A-Z`].*[.”]$/.test(caption) && plainText(caption).length <= 72, `${id}: ${caption}`);
+    for (const { caption } of frames(id)) assert.ok(captionFits(caption), `${id}: ${caption}`);
     // The files are the workspace's own; no path into the runtime, no setting to choose.
     const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
     assert.ok(!/player-setting|agent\//.test(drawn), id);
@@ -174,26 +191,27 @@ test("a crash takes the worker process and its memory, and the journal and the o
   const request = [["user", "Record order #41."]];
   // The call is saved before it runs: a row with no attempt and no result, and no order yet.
   const saved = atEnd("durable", "Save the call");
-  assert.deepEqual(journal(saved), [{ call: "record_order(order-41)", replay_safe: "0", attempts: "0" }]);
+  assert.deepEqual(journal(saved), [{ call: "record_order(order-41)", "safe to repeat": "no", attempts: "0" }]);
   assert.deepEqual([orders(saved), metric(saved, "orders")], [[], "0"]);
-  // Attempt 1 is saved before Tools writes, and the order lands in the order system as the write does.
+  // Attempt 1 is saved before Tools records the order, and the order lands in the order system as that line does.
   const attempt = run.findIndex((state) => journal(state)[0]?.attempts === "1");
   const order = run.findIndex((state) => orders(state).length);
   assert.ok(attempt > 0 && order === attempt + 1 && run[order].active.includes("write"));
-  assert.deepEqual(orders(run[order]), [{ operation_id: "order-41" }]);
-  const wrote = atEnd("durable", "Write");
+  assert.deepEqual(orders(run[order]), [{ "operation ID": "order-41" }]);
+  const wrote = atEnd("durable", "Run the call");
   assert.ok(wrote.things.call.show && metric(wrote, "orders") === "1");
   // The crash takes the Loop's call; the journal keeps attempt 1 with its result cell empty.
   const crash = atEnd("durable", "Crash");
   assert.deepEqual([crash.down, crash.off], [["worker-a"], ["loop", "tools"]]);
   assert.ok(!crash.things.call.show);
-  assert.deepEqual(journal(crash), [{ call: "record_order(order-41)", replay_safe: "0", attempts: "1", result: "none" }]);
-  assert.deepEqual(orders(crash), [{ operation_id: "order-41" }]);
+  assert.deepEqual(journal(crash), [{ call: "record_order(order-41)", "safe to repeat": "no", attempts: "1",
+    result: "none" }]);
+  assert.deepEqual(orders(crash), [{ "operation ID": "order-41" }]);
   // The model is told nothing until Process B saves a result, and that result is that the call was interrupted:
   // its answer is the Session's last row, added in the frame that says it.
   const told = run.find((state) => session(state).length === 4);
   assert.equal(told.stage, "Resume");
-  const answers = run.filter((state) => /^The model reads it and /.test(state.caption));
+  const answers = run.filter((state) => /\b(?:adds its|the model’s) answer: /.test(state.caption));
   assert.equal(answers[0], told);
   assert.deepEqual(answers.map((state) => session(state).at(-1)),
     [["assistant", "Interrupted; inspect the backend."], ["assistant", "Recorded order #41."]]);
@@ -201,14 +219,14 @@ test("a crash takes the worker process and its memory, and the journal and the o
     session(state).at(-1)[1]))));
   const resumed = atEnd("durable", "Resume");
   assert.deepEqual([resumed.hide, resumed.down], [["worker-a"], []]);
-  assert.deepEqual(journal(resumed)[0], { call: "record_order(order-41)", replay_safe: "0", attempts: "1",
-    result: "error: Interrupted warn" });
+  assert.deepEqual(journal(resumed)[0], { call: "record_order(order-41)", "safe to repeat": "no", attempts: "1",
+    result: "Interrupted warn" });
   // Safe to repeat: a second run opens on its own crash, which leaves what the first run's left, its call saved as safe
-  // to repeat: the one cell that differs is the one marked. Process B saves attempt 2 and sends the same operation ID,
-  // which the order system already holds, so it keeps one row.
+  // to repeat: the one cell that differs is the one marked. Process B saves attempt 2 and records the order again under
+  // the same operation ID, which the order system already holds, so it keeps one row.
   const replay = run.filter((state) => state.stage === "Safe to repeat");
   assert.deepEqual([journal(replay[0]), orders(replay[0]), session(replay[0]), replay[0].down, replay[0].off],
-    [[{ ...journal(crash)[0], replay_safe: "1" }], orders(crash), request, crash.down, crash.off]);
+    [[{ ...journal(crash)[0], "safe to repeat": "yes" }], orders(crash), request, crash.down, crash.off]);
   const marked = Object.entries(replay[0].things).filter(([, thing]) => thing.show && thing.is).map(([key]) => key);
   assert.deepEqual(marked, ["safe1"]);
   const [, finds, sends, held41] = replay;
@@ -218,8 +236,9 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.equal(journal(sends)[0].attempts, "2");
   assert.ok(held41.active.includes("order") && held41.things.confirmed.show);
   const last = run.at(-1);
-  assert.deepEqual(journal(last), [{ call: "record_order(order-41)", replay_safe: "1", attempts: "2", result: "recorded: true ok" }]);
-  assert.deepEqual([orders(last), metric(last, "orders")], [[{ operation_id: "order-41" }], "1 ok"]);
+  assert.deepEqual(journal(last), [{ call: "record_order(order-41)", "safe to repeat": "yes", attempts: "2",
+    result: "recorded: true ok" }]);
+  assert.deepEqual([orders(last), metric(last, "orders")], [[{ "operation ID": "order-41" }], "1 ok"]);
   assert.ok(replay.every((state) => orders(state).length === 1), "the replay adds no row");
   // The Session gets a call only with its result (durable.py: only complete batches enter conversation history), so
   // across each crash it holds the request alone, and it gets the call and its result in one frame, once the journal
@@ -236,11 +255,13 @@ test("a crash takes the worker process and its memory, and the journal and the o
     assert.deepEqual(session(state).slice(0, 2), [...request, ["assistant", "Tool call: record_order(order-41)"]]);
   }
   const [dies, held] = run.filter((state) => state.stage === "Crash");
-  assert.deepEqual([dies.about, dies.caption], [["worker-a"], "Process A dies before it saves the result."]);
+  assert.deepEqual([dies.about, dies.caption], [["worker-a"],
+    "Process A dies before it saves the result, which was only in its memory."]);
   assert.deepEqual([held.stage, held.active, held.about, session(held)],
     ["Crash", ["session"], ["sessionPanel"], request]);
   // The user's message, so as not to be read as a model request (R18).
-  assert.match(held.caption, /^The Session holds the user’s message, and nothing of the call\.$/);
+  assert.match(held.caption,
+    /^The Session holds the user’s message, and nothing of the call\. It cannot tell that a tool ran\.$/);
   assert.ok(held.things.sNone.show, "the Session says it holds no call yet");
 });
 
@@ -330,11 +351,15 @@ with tempfile.TemporaryDirectory() as folder:
     example.worker(path, 'approve')
 print(json.dumps(seen))
 `;
-// A record as the journal's panel shows it: the call by its tool and order, and each cell the panel fills.
+import { captionFits } from "./captions.mjs";
+// A record as the journal's panel shows it: the call by its tool and order, and each cell the panel fills. What the
+// journal keeps as `replay_safe`, 0 or 1, the panel calls safe to repeat, no or yes: beside a count of attempts a
+// number read as a count too.
 const shown = ({ call, replay_safe, attempts, decision, result }, columns) => Object.fromEntries(Object.entries({
   call: `${call.function.name}(${JSON.parse(call.function.arguments).operation_id})`,
-  replay_safe: String(replay_safe), decision: decision && (decision[1] ? `${decision[0]} · ${decision[1]}` : decision[0]),
-  attempts: String(attempts), result: result && (result.error ? `error: ${result.error.type}` : `recorded: ${result.recorded}`),
+  "safe to repeat": ["no", "yes"][replay_safe],
+  decision: decision && (decision[1] ? `${decision[0]} · ${decision[1]}` : decision[0]),
+  attempts: String(attempts), result: result && (result.error ? result.error.type : `recorded: ${result.recorded}`),
 }).filter(([column, text]) => columns.includes(column) && text));
 // A row of the figure without its tones, and with no result where the cell is the empty one a crash leaves.
 const plain = (row) => Object.fromEntries(Object.entries(row).map(([column, text]) => [column, text.replace(/ (ok|warn)$/, "")])
@@ -345,7 +370,7 @@ test("the Durable Execution figure holds the records examples/16_durable.py writ
   const run = frames("durable"), table = tables("durable"), session = sessionRows("durable");
   const columns = table(run[0])[0].columns;
   const panel = (state) => ({ rows: table(state)[0].rows.map(plain),
-    orders: table(state)[1].rows.map((row) => row.operation_id), messages: session(state) });
+    orders: table(state)[1].rows.map((row) => row["operation ID"]), messages: session(state) });
   // A message as the Session's panel shows it: its role, and its text, or the call by its tool and order.
   const called = ({ function: { name, arguments: args } }) => `${name}(${JSON.parse(args).operation_id})`;
   const said = ({ role, content, tool_calls: calls }) => [role, calls ? `Tool call: ${calls.map(called)}` : content];
@@ -370,7 +395,8 @@ test("the Durable Approvals figure holds the records examples/21_approvals.py wr
   const seen = JSON.parse(python(["-c", APPROVALS_RUN]).trim().split("\n").at(-1));
   const run = frames("approvals"), table = tables("approvals");
   const columns = table(run[0])[0].columns;
-  const panel = (state) => ({ rows: table(state)[0].rows.map(plain), orders: table(state)[1].rows.map((row) => row.id) });
+  const panel = (state) => ({ rows: table(state)[0].rows.map(plain),
+    orders: table(state)[1].rows.map((row) => row["operation ID"]) });
   const record = ([, { rows, orders }]) => ({ rows: rows.map((row) => shown(row, columns)), orders });
   // Process A's resume pauses; Process B's pauses again; Kim's decision is saved; the last resume records order 41.
   assert.deepEqual(seen.map(([step]) => step), ["resume", "resume", "resolve", "resume"]);
@@ -385,41 +411,48 @@ test("Durable approvals plays Durable execution's steps again, with a decision b
   const captions = (id) => Object.fromEntries(flowStages(id).map((stage, s) =>
     [stage.name, [...Array(stage.frames).keys()].map((frame) => flowState(id, s, frame).caption)]));
   assert.deepEqual(captions("durable"), {
-    "Save the call": ["The model asks for order 41, which pays for Ada’s July trip.",
+    "Save the call": ["The model’s reply asks for one call: record order 41, which pays for Ada’s July trip.",
       "Before the call runs, Process A saves it in the run journal."],
-    Write: ["Then it saves attempt 1, just before the tool starts.",
-      "Tools runs the call and writes order 41 to the order system."],
-    Crash: ["Process A dies before it saves the result.",
-      "The Session holds the user’s message, and nothing of the call."],
-    Resume: ["Process B starts in its place and opens the same run journal.",
-      "It finds attempt 1 and no result: the order may have gone out, or not.",
-      "So Process B does not run the call again: its result says Interrupted.",
-      "Now the call has a result, and both go into the Session together.",
-      "The model reads it and asks for a look at the order system."],
-    // The second run says only what differs: the tool is safe to repeat, so the call runs again.
-    "Safe to repeat": ["A second run has the same crash, but its tool is marked safe to repeat.",
-      "Process B finds attempt 1 with no result, but this call may run again.",
-      "It saves attempt 2 and sends order 41 again under the same operation ID.",
-      "The order system has that operation ID already, so it adds nothing.",
+    "Run the call": ["Just before the tool starts, Process A saves attempt 1. From here on, the order may be recorded.",
+      "Tools runs the call and records order 41 in the order system."],
+    Crash: ["Process A dies before it saves the result, which was only in its memory.",
+      "The Session holds the user’s message, and nothing of the call. It cannot tell that a tool ran."],
+    Resume: ["The program starts again, as Process B, and opens the same run journal.",
+      "It finds attempt 1 and no result: the order may be recorded, or not.",
+      "The tool is not marked safe to repeat, so Process B does not run it again. It saves `Interrupted` as the result.",
+      "Now the call has a result, so Loop adds the call and its result to the Session.",
+      // The model's answer names a backend, which the sentence says is the order system of every other step.
+      "Loop asks the model again and adds its answer: someone must check the backend (the order system)."],
+    // The second run says that it starts over and the one thing that differs: the tool is marked safe to repeat, so the
+    // call runs again.
+    "Safe to repeat": [
+      "Start again, with one change: the app marks the tool safe to repeat. Process A dies at the same step.",
+      "Process B finds attempt 1 and no result, as before. But this time the tool is marked safe to repeat.",
+      "It saves attempt 2, then records order 41 again under the same operation ID.",
+      "The order system has that operation ID already, so it adds nothing. Ada’s trip is paid once.",
       "Process B saves the result in the run journal.",
-      "The model reads it and answers that order 41 is recorded."],
+      "Loop adds the call and its result to the Session, then the model’s answer: order 41 is recorded."],
   });
   assert.deepEqual(captions("approvals"), {
-    Ask: ["One reply asks to record orders 41 and 99; each needs Kim’s review.",
-      "Both calls are saved in the journal at once, before either runs.",
-      "Order 41 comes first: its decision is saved as pending.", "Kim is asked to review it in the app.",
-      // What the app that resumed the run gets back from it (DurableSession.approve raises Paused).
-      "The run pauses: the app gets `Paused` in place of an answer."],
-    "Process stops": ["Process A exits while Kim is still reviewing order 41."],
-    Resume: ["Process B starts on the same journal and resumes the run.",
-      "It finds order 41 still pending and pauses, without asking Kim again."],
-    // Once approved, the call runs as Durable Execution's does, which the reader has just seen frame by frame: one
-    // frame passes the attempt, the write, its confirmation and the result (R22-C1).
-    Decide: ["Kim approves order 41; the app saves her decision beside its call.",
-      "The app resumes the run, and Process B reads the approval.",
-      "Approved, it runs as in Durable Execution, and order-41 is recorded."],
-    // Order 99 waits because a decision names one call (DurableSession.approve), which the frame says.
-    "A second call": ["A decision names one call, so the run pauses again, now for order 99."],
+    Ask: ["One reply asks for two calls: record orders 41 and 99. Each has to wait for Kim.",
+      "Process A saves both calls in the run journal before either runs.",
+      "Order 41 comes first. Kim has not decided on it, so its decision is saved as `pending`.",
+      // What the app that resumed the run gets back from it (DurableSession.approve raises Paused), and only then the
+      // question: the app looks up what waits once the run has paused.
+      "The run pauses: the exception `Paused` tells the app that a call waits for a person.",
+      "The app finds order 41 in the run journal and asks Kim to review it."],
+    "Process stops": ["Process A stops before Kim answers: it crashed, or the app was updated. "
+      + "The question stays in the journal."],
+    Resume: ["Process B starts, opens the same run journal and resumes the run.",
+      "It finds order 41 still `pending`, so the run pauses again. Kim is not asked twice."],
+    // Once approved, the call runs as Durable Execution's does, in the order that lesson teaches: one frame for the
+    // attempt and the order, and one for the result, which is saved after the order is recorded.
+    Decide: ["Kim approves order 41, and the app saves her decision in the run journal, beside the call.",
+      "The app resumes the run, and Process B reads the approval: the call may run.",
+      "It saves attempt 1, and Tools records order 41 in the order system.",
+      "Then it saves the result in the run journal, as in Durable Execution."],
+    // Order 99 waits because a decision is for one call (DurableSession.approve), which the frame says.
+    "A second call": ["Kim’s decision was for one call only, so the run pauses again, now for order 99."],
   });
   // The second figure is the first one with the app where the Session stands, over the journal: the same parts and
   // lines, and no Session's panel.
@@ -451,19 +484,27 @@ test("the panels name what durable.py and the examples keep: the journal's colum
   const [durableJournal, durableOrders] = tables("durable")(frames("durable").at(-1));
   const [approvalJournal, approvalOrders] = tables("approvals")(frames("approvals").at(-1));
   // Durable execution's journal shows durable_calls; Durable approvals' puts durable_approvals' decision in its place.
-  assert.deepEqual(durableJournal.columns, ["call", "replay_safe", "attempts", "result"]);
+  // A column stands under the page's own word for it, and the page names the code's beside it once.
+  const KEPT_AS = { "safe to repeat": "replay_safe" };
+  assert.deepEqual(durableJournal.columns, ["call", "safe to repeat", "attempts", "result"]);
   assert.deepEqual(approvalJournal.columns, ["call", "decision", "attempts", "result"]);
-  for (const column of durableJournal.columns) assert.ok(calls.includes(column), column);
+  for (const column of durableJournal.columns) assert.ok(calls.includes(KEPT_AS[column] ?? column), column);
+  const next = lesson("durable").resources.find((block) => block.title === "What the next process can do");
+  assert.ok(next.rows.some(([, can]) => can.includes("marked safe to repeat (`replay_safe`)")));
   assert.ok(approvals.includes("decision") && approvals.includes("actor"));
-  // The order systems are the examples' own tables: effects in examples/16_durable.py, orders in 21_approvals.py.
+  // The order systems are the examples' own tables, effects in examples/16_durable.py and orders in 21_approvals.py:
+  // one column each, its key, which holds the call's operation ID, as the panels name it.
   const example = (name) => readFileSync(new URL(`../examples/${name}.py`, import.meta.url), "utf8");
-  assert.deepEqual(durableOrders.columns, columnsOf(example("16_durable"), "effects"));
-  assert.deepEqual(approvalOrders.columns, columnsOf(example("21_approvals"), "orders"));
+  for (const [orders, name, table, column] of [[durableOrders, "16_durable", "effects", "operation_id"],
+    [approvalOrders, "21_approvals", "orders", "id"]]) {
+    assert.deepEqual([orders.columns, columnsOf(example(name), table)], [["operation ID"], [column]], name);
+    assert.ok(example(name).includes(`execute('INSERT OR IGNORE INTO ${table} VALUES (?)', (operation_id,))`), name);
+  }
   // The call is record_order with the operation ID the example's model sends.
   const offline = readFileSync(new URL("../examples/_offline.py", import.meta.url), "utf8");
   const sent = offline.slice(offline.indexOf("def durable_chat")).match(/reply\(calls=\[\('(\w+)', \{'operation_id': '([\w-]+)'\}\)\]\)/);
   assert.deepEqual(durableJournal.rows.map((row) => row.call), [`${sent[1]}(${sent[2]})`]);
-  assert.deepEqual(durableOrders.rows, [{ operation_id: sent[2] }]);
+  assert.deepEqual(durableOrders.rows, [{ "operation ID": sent[2] }]);
   const ORDERS = example("21_approvals").match(/^ORDERS = \[([^\]]+)\]/m)[1].split(",").map((name) => name.trim().slice(1, -1));
   assert.deepEqual(approvalJournal.rows.map((row) => row.call), ORDERS.map((name) => `record_order(${name})`));
   // A decision is saved as pending, then as what the app decided and who: durable.py's values, Kim's name.
@@ -491,6 +532,13 @@ test("a pending decision outlives the worker and binds to the call it is for", (
     assert.deepEqual([orders(state), metric(state, "waiting"), metric(state, "orders")], [[], "order-41 warn", "0"]);
   }
   assert.deepEqual(stopped.down, ["worker-a"]);
+  // The run pauses before Kim is asked, as in the example: resume raises Paused, and only then does the app read what
+  // waits from the journal.
+  const pausedAt = run.findIndex((state) => state.things.paused.show), askedAt = run.findIndex((state) => state.things.asked.show);
+  assert.deepEqual([pausedAt, askedAt], [savedAt + 2, savedAt + 3]);
+  assert.deepEqual([run[pausedAt].active, run[askedAt].active], [["loop", "app"], ["row41", "ask", "app"]]);
+  assert.match(readFileSync(new URL("../examples/21_approvals.py", import.meta.url), "utf8"),
+    /session\.resume\(agent, approve=session\.approve\)\n {4}except Paused:\n.*session\.pending_approvals/);
   // Process B's run pauses again on the pending decision, as DurableSession.claim raises Paused; only after Kim's
   // decision is saved beside the call does the app resume it, and Process B reads the approval.
   assert.ok(resumed.things.paused.show && resumed.active.includes("read"));
@@ -498,21 +546,23 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   assert.ok(run[decided].active.includes("decide") && run[decided].things.paused.show);
   assert.ok(!run[decided + 1].things.paused.show && run[decided + 1].active.includes("read"));
   assert.match(run[decided + 1].caption, /resumes the run/);
-  // Nothing is recorded until then: attempt 1 is saved, the order written and its result saved beside the call, in
-  // one frame, as the reader has just seen Durable Execution's do (R22-C1).
+  // Nothing is recorded until then. Attempt 1 is saved and the order recorded in one frame, and the result is saved in
+  // the next: in one frame, the journal showed the result while the order system still held no order.
   const orderAt = run.findIndex((state) => orders(state).length);
   assert.ok(orderAt > decided + 1 && run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
   assert.deepEqual([journal(run[orderAt - 1])[0].attempts, journal(run[orderAt])[0].attempts], ["0", "1"]);
   assert.ok(run[orderAt].active.indexOf("save") < run[orderAt].active.indexOf("write"));
-  assert.deepEqual(orders(run[orderAt]), [{ id: "order-41" }]);
+  assert.deepEqual(orders(run[orderAt]), [{ "operation ID": "order-41" }]);
   // Order 99's decision is saved only once order 41's result is, and in the same frame Kim is asked about it and the
   // run pauses on it, as the frames of order 41 have shown one by one.
   const resultAt = run.findIndex((state) => journal(state)[0]?.result);
   const decidedAt = run.findIndex((state) => journal(state)[1]?.decision);
-  assert.ok(resultAt === orderAt && decidedAt === resultAt + 1);
+  assert.ok(resultAt === orderAt + 1 && decidedAt === resultAt + 1);
+  assert.deepEqual(run[resultAt].active, ["result", "loop", "save-again", "store"]);
   const asked99 = run.findIndex((state) => state.things.asked99.show), asks = run[asked99];
   assert.ok(asked99 === decidedAt && asked99 === run.length - 1);
-  assert.ok(asks.active.indexOf("save-again") < asks.active.indexOf("ask") && !asks.active.includes("write"));
+  const line = (name) => asks.active.indexOf(name);
+  assert.ok(line("save") >= 0 && line("save") < line("ask") && !asks.active.includes("write"));
   const last = run.at(-1);
   assert.ok(last.things.paused.show);
   assert.deepEqual(journal(last), [
@@ -663,7 +713,7 @@ function pillBox(body, [x, y]) {
   const secret = body.match(/<span class="flow-secret">([^<]*)<\/span><span class="flow-masked">([^<]*)<\/span>/)
     ?? body.match(/<span class="flow-raw">([^<]*)<\/span><span\s+class="flow-named">([^<]*)<\/span>/)
     ?? body.match(/<span class="flow-called">([^<]*)<\/span><span\s+class="flow-unwrapped">([^<]*)<\/span>/);
-  // A pill of lines (`flow-pill-lines`), as Isolation Levels' longest command, is as wide as its longest line, and
+  // A pill of lines (`flow-pill-lines`), as Sandbox Strength's longest command, is as wide as its longest line, and
   // 18 taller for each line after the first.
   const lines = body.match(/<span class="flow-pill-lines">((?:<span>[^<]*<\/span>)+)<\/span>/)?.[1]
     .match(/<span>[^<]*<\/span>/g).map(strip);

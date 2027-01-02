@@ -106,7 +106,7 @@ test("the budget's notes say when the ledger refuses, and its numbers stay level
   // share, so two in a row stand level under names of one line or two.
   for (const label of ["Asks for", "The ledger"]) assert.ok(flowMarkup("budget").includes(`<span>${label}</span>`), label);
   assert.match(read("book/learn/tools-walkthrough.css"),
-    /@media \(max-width: 600px\) \{\n[^}]*\}\n {2}\.flow-metric \{ grid-row: span 2; grid-template-rows: subgrid; \}/);
+    /@media \(max-width: 600px\) \{\n[^}]*\}\n {2}\.flow-metric \{\n {4}display: grid; grid-row: span 2; grid-template-rows: subgrid;/);
 });
 
 test("the budget figure marks a row sent as its request goes out, in the page's words for the ledger's states", () => {
@@ -116,18 +116,21 @@ test("the budget figure marks a row sent as its request goes out, in the page's 
   assert.match(source, /def release\(self\) -> None:\n.*\n\s+self\.revision = self\.ledger\._change\(self, 'reserved', 'released'/);
   const course = JSON.parse(read("book/learn/curriculum.json"));
   const lesson = course.lessons.find((item) => item.id === "budget");
-  assert.ok(lesson.code.includes("agent/ext/evaluation/budget.py::Reservation.start"));
-  assert.ok(lesson.codeSteps.Reserve.includes("self.ledger._change(self, 'reserved', 'active')"));
+  // The observer writes a request's row and starts it before the request leaves, and the first step marks both lines.
+  assert.match(source, /receipt = self\.reserve\(.*\)\n\s+receipt\.start\(\)\n\s+return receipt/);
+  assert.ok(lesson.code.includes("agent/ext/evaluation/budget.py::TokenLedger.observer"));
+  assert.ok(lesson.codeSteps.Reserve[0].includes("receipt.start()"));
   // The page has one word for each state and the code's words stand in the code: a row that is sent is `active` there,
-  // one whose cost is unknown `uncertain`, and nowhere else does the page say them, `held`, or the host for the app.
+  // one whose cost is unknown `uncertain`, which the note over the line that settles a row says too, and nowhere else
+  // does the page say them, `held`, or the host for the app.
   for (const code of Object.values(BUDGET_RUN.states)) assert.ok(source.includes(`'${code}'`), code);
   const thing = said("budget");
   for (const [key, word] of [["s1r", "reserved"], ["s1a", "sent"], ["s1s", "settled"]]) {
     assert.equal(thing(key), word);
     assert.ok(word in BUDGET_RUN.states, word);
   }
-  assert.match(lesson.codeAbout, /sent, `active` in the code.*unknown, `uncertain` in the code/);
-  const words = [...frames("budget").map((state) => state.caption), lesson.takeaway, lesson.exampleAbout,
+  assert.equal(lesson.codeNotes.at(-1)[1], "Settle the row at its cost, or mark it `uncertain` if none was reported.");
+  const words = [...frames("budget").map((state) => state.caption), lesson.takeaway, lesson.exampleAbout, lesson.codeAbout,
     ...lesson.concepts.map((item) => item.text),
     ...leadSections("budget").map((section) => `${section.title} ${section.text} ${section.note ?? ""}`)].join(" ");
   assert.doesNotMatch(words, /\b(active|uncertain|held|holds?|hosts?|reconciles?|resolves?|admits?|admitted)\b/i);
@@ -140,7 +143,11 @@ test("the budget figure marks a row sent as its request goes out, in the page's 
     assert.equal(first(`r${n}`), first(n === 1 ? "s1r" : `s${n}a`), `row ${n}`);
   }
   assert.ok(first("s1r") < first("s1a"));
-  assert.match(run[first("s1a")].caption, /^The parent marks the row as sent, and its request goes to the model\.$/);
+  assert.match(run[first("s1a")].caption, /^The parent marks its row as sent, and its request goes to the model\.$/);
+  // Each request travels to the model in the step that marks its row sent, and the refused one never does.
+  const requests = (state) => state.active.filter((part) => part.endsWith("Request"));
+  assert.deepEqual(run.flatMap(requests), ["pRequest", "aRequest", "bRequest"]);
+  for (const n of [1, 2, 3]) assert.equal(requests(run[first(`s${n}a`)]).length, 1, `row ${n}`);
   // A reservation rests on an estimated input, as the observer reserves estimate(body) plus the cap sent, so a stream
   // that breaks off may have cost more than it reserved, which Go deeper says.
   assert.match(source, /receipt = self\.reserve\(input_tokens \+ output, label=label/);
@@ -171,7 +178,7 @@ test("Shared Budget opens on three runs that each keep their own limit, and the 
     && trouble.text.includes(`a limit of ${limit} on each`));
   assert.ok(allowance.text.includes(`one **allowance** of ${limit} tokens`));
   for (const word of ["allowance", "ledger", "reserves"]) assert.ok(allowance.text.includes(`**${word}**`), word);
-  for (const label of ["Parent", "Child a", "Child b", "Ledger"])
+  for (const label of ["Model", "Parent", "Child a", "Child b", "Ledger"])
     assert.ok(flowMarkup("budget").includes(`>${label}<`), label);
 });
 
@@ -218,6 +225,10 @@ test("the tracing figure plays the example's run: the report it prints, and its 
   assert.equal(traceAt(found)[0][2], "ok");
   assert.deepEqual(run.slice(opened + 1).map((state) => state.about), [["r0", "r1"], ["r2", "r3"]]);
   assert.ok(run.at(-1).active.includes("model") && !run.at(-2).active.includes("model"));
+  // Opening the trace repairs nothing, so the tag stands where the cause is found.
+  assert.deepEqual(run.slice(opened).map((state) => state.tag), ["", "", "fix"]);
+  // `ok` says that no error stopped the work, so the page says so where the report is wrong under it.
+  assert.match(run[opened - 2].caption, / No error stopped it, so its span ends ok\.$/);
   // The states are the runtime's: active while the work runs, then the end that tracing.py saves.
   const source = read("agent/ext/long_running/tracing.py");
   const ends = new Set(source.match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g).map((word) => word.slice(1, -1)));
@@ -288,8 +299,12 @@ test("the tracing figure saves each span before its work, as the two processes d
   // What the assistant hands over beside the receipt is two ids, the trace's and its own span's, and nothing else.
   assert.deepEqual(Object.keys(ids).filter((key) => key !== "v").sort(), ["span_id", "trace_id"]);
   const handed = run.filter((state) => state.stage === "Hand over");
-  assert.deepEqual(handed.map((state) => [state.things.receipt.show, state.things.ids.show]),
-    [[true, false], [false, true], [false, false]]);
+  // The receipt goes along one arrow and stays with the reader until it stops; the ids go beside it along their own.
+  assert.deepEqual(handed.map((state) => state.active.filter((id) => ["task", "ids"].includes(id))),
+    [["task"], ["ids"], []]);
+  assert.match(flowMarkup("tracing"), />2 ids</);
+  const stopped = run.findIndex((state) => /^The second error stops the reader/.test(state.caption));
+  run.forEach((state, n) => assert.equal(state.things.receipt.show, n >= 2 && n <= stopped, state.caption));
   assert.match(handed[1].caption, /^It sends two ids along: the trace’s, and its own span’s\.$/);
 });
 
@@ -312,7 +327,12 @@ test("Tracing shows the two records nothing joins, says its two words, and keeps
   assert.deepEqual([...span.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th><td/g)].map(([, name]) => name), heads);
   for (const [name] of TRACE_RUN.spans) assert.ok(span.figure.includes(`<code>${name}</code>`), name);
   for (const word of ["**span**", "**which span started it**", "**trace**"]) assert.ok(span.text.includes(word), word);
+  assert.match(span.text, / spans form a tree, and the whole tree is one \*\*trace\*\*\.$/);
   assert.match(span.note, /in one file, the \*\*trace file\*\*\.$/);
+  // The figure hands two ids over, so the table has said what an id is for; and what `ok` leaves open.
+  assert.match(span.note, /^Each trace and each span has its own id\. /);
+  assert.match(text(span.figure), / started by the id of the span that started it, which the figure shows by name;/);
+  assert.match(text(span.figure), / error if an error stopped it; ok does not say that the result is right $/);
   // The scheduler that recovers a child's input, and the code's names for a span's parts, are the chapter's
   // (docs/reference/tracing.md): the page a cold reader lost his way in was half about them.
   const page = [lesson.summary, lesson.takeaway, lesson.exampleAbout, ...lesson.concepts.flatMap(Object.values),
@@ -324,6 +344,11 @@ test("Tracing shows the two records nothing joins, says its two words, and keeps
   const example = read("examples/36_tracing.py");
   assert.match(example, /ids = span\.context\.carrier\(\)\s+child = subprocess\.run\(\s+\[\*command, '[^']+', ids\]/);
   assert.match(example, /with trace\.span\('reader', parent=TraceContext\.parse\(ids\)\):/);
+  // Its notes say where an id is written and where it is read, and its words name no current span.
+  const notes = lesson.codeNotes.map(([, says]) => says);
+  assert.ok(notes.some((says) => says.includes("`carrier` writes them as text"))
+    && notes.some((says) => says.startsWith("`parse` reads the two ids back")));
+  assert.doesNotMatch([lesson.codeAbout, ...notes].join(" "), /current/);
   // The note on a crash is the tests': a killed process leaves its span active, and the mark runs nothing again.
   assert.match(read("tests/test_tracing.py"),
     /worker\.kill\(\)[\s\S]*journal\.recover\(span\['id'\], span\['revision'\], actor='host'/);

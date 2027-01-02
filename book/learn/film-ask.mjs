@@ -11,9 +11,9 @@ const ASK_CODE = [
   "        # completed: asks.deliver(ask.id)",
 ];
 
-// examples/79_call_orchestrator.py: three tasks on one repository, one harness at a time. Two workers ask Kim a
+// examples/79_call_orchestrator.py: three tasks on one repository, one worker at a time. Two workers ask Kim a
 // question, one through the MCP tool and one through the program, and end their turns. The orchestrator passes the
-// questions to Kim, records her reply to each and runs the tasks again. What Kim and the orchestrator say, the
+// questions to Kim, writes down her answer to each and runs the tasks again. What Kim and the orchestrator say, the
 // questions, the answers, what each scripted worker says and the order of the steps are the example's own.
 export const ASK = {
   cap: 1,
@@ -38,7 +38,7 @@ function askFilm() {
   const branches = [];
   const f = recorder(() => ({
     value: `${places.length} of ${ASK.cap} running`,
-    label: "harnesses at once",
+    label: "workers at once",
     detail: `${parked.length} parked · ${branches.length} of ${ASK.tasks.length} tasks done`,
   }));
   Object.assign(f.bars, { places, parked, branches });
@@ -68,42 +68,42 @@ function askFilm() {
     f.event("session", `commit on ${task.name} → done`, note, { seen: true });
   };
 
-  f.phase("Ask", "A worker that cannot settle a question calls the orchestrator’s command, and ends its turn.");
+  f.phase("Ask", "A worker that cannot settle a question asks it with the orchestrator’s tool, and ends its turn.");
   f.event("you", ASK.said, "Kim does not say which currency the totals use.", { seen: true });
-  f.event("model", `tool_calls · run_tasks · ${ASK.tasks.length} tasks`, "The orchestrator writes the tasks. None of them says it either.");
-  start(travel, "Its harness was started with the orchestrator’s MCP server, which has one tool.");
+  f.event("model", `tool_calls · run_tasks · ${ASK.tasks.length} tasks`, "The orchestrator writes the tasks, and none of them names a currency.");
+  start(travel, "This worker is started with the orchestrator’s MCP server, which has one tool, ask.");
   asked(travel, "The worker’s model calls the tool, as it calls any other.");
-  written(travel, "One line in the orchestrator’s file: who asked, whom, and the question.");
-  says(travel, 0, "The tool’s result told it to end its turn. The turn completed.");
+  written(travel, "One line of asks.jsonl: who asks, whom, and the question.");
+  says(travel, 0, "The tool’s result told it to end its turn, and it does.");
 
   f.phase("Park", "A parked task has no process. Its slot goes to the next task.");
-  park(travel, "The turn completed with a question open. The files it changed are not compared yet.");
-  start(meals, "The one slot is free. This harness has no MCP server.");
-  asked(meals, "Its prompt named the same command as a program, and the model runs it in its shell.");
-  written(meals, "The same file, the same kind of line.");
-  says(meals, 0, "The program printed what the tool returned: end your turn.");
-  park(meals, "Two workers wait, and no process runs for either.");
-  start(lodging, "It needs no answer.");
-  says(lodging, 0, "A whole task, done in the slot the two parked workers left.");
-  done(lodging, "Its paths were compared and committed, as in Parallel Workers.");
-  f.event("tool", "→ 2 tasks asked · 1 done", "Nothing is left to run, so the tool returns. Nothing is held open while Kim is away.",
+  park(travel, "Its turn has ended with a question open, so none of its files are committed yet.");
+  start(meals, "The one slot is free. This worker has no MCP server.");
+  asked(meals, "Its prompt names a program that does the same, and the model runs it in its shell.");
+  written(meals, "Another line of the same file.");
+  says(meals, 0, "The program prints what the tool returns: end your turn.");
+  park(meals, "Two tasks are parked, and no process runs for either.");
+  start(lodging, "It has no question.");
+  says(lodging, 0, "A whole task, done in the slot the two parked tasks left.");
+  done(lodging, "Its files are committed on its own branch.");
+  f.event("tool", "→ 2 tasks asked · 1 done", "No other task can run, so the tool returns. No process waits while Kim is away.",
     { ...call("run_tasks"), line: 4 });
   f.event("model", ASK.passed, "The orchestrator passes both questions to Kim.", { seen: true });
 
-  f.phase("Kim’s reply", "Kim’s reply is a second line in the same file. It can come hours later.");
-  f.event("you", ASK.replied, "Kim replies to both at once, when she is back.", { seen: true });
-  f.event("model", "tool_calls · answer ×2", "The orchestrator splits her reply between the two questions.");
+  f.phase("Kim’s answer", "The answer to each question becomes a line of the same file. It may come hours later.");
+  f.event("you", ASK.replied, "Kim is back, and answers both at once.", { seen: true });
+  f.event("model", "tool_calls · answer ×2", "The orchestrator splits what she says into an answer to each question.");
   answered(travel, "The first part, written under its question.");
   answered(meals, "And the second. No worker has heard anything yet.");
 
-  f.phase("Wake", "Kim’s reply is the prompt of the worker’s next turn, in the session it already had.");
-  f.event("model", "tool_calls · run_tasks · no new task", "The orchestrator starts the run again. The record shows which tasks had started.",
+  f.phase("Wake", "Kim’s answer is the prompt of the worker’s next turn, in the session it already had.");
+  f.event("model", "tool_calls · run_tasks · no new task", "The orchestrator takes up the parked tasks. Its record of the run shows which had started.",
     { line: 3 });
-  wake(travel, "A new process resumes its session. The prompt is the question and Kim’s reply.");
+  wake(travel, "A new process resumes its session. The prompt is the question with Kim’s answer.");
   says(travel, 1, "It goes on with what it knew before it asked.");
-  done(travel, "The turn completed, so Kim’s reply is marked delivered, and its paths are compared.");
+  done(travel, "The turn has ended, so Kim’s answer is marked delivered, and the worker’s files are committed.");
   wake(meals, "A parked task goes on before any new one starts.");
-  says(meals, 1, "Her reply to the second question, in that worker’s session.");
+  says(meals, 1, "Her answer to the second question was the prompt, in that worker’s session.");
   done(meals, "Three branches, one commit each.");
   f.event("tool", "→ 3 tasks done", "The second call returns.", call("run_tasks"));
   f.event("model", ASK.told, "The orchestrator tells Kim.", { seen: true });
@@ -111,10 +111,10 @@ function askFilm() {
 }
 
 export const film = {
-  title: "Ask, End the Turn, Wake With the Reply",
+  title: "Ask, End the Turn, Wake With the Answer",
   source: "agent/ext/orchestration/tasks.py",
   bars: [
-    { key: "places", label: "slot · one harness at a time", capacity: 1, unit: "slot" },
+    { key: "places", label: "slot · one worker at a time", capacity: 1, unit: "slot" },
     { key: "parked", label: "parked · asked, no process", capacity: 2, unit: "task" },
     { key: "branches", label: "branches · one for each task done", capacity: 3, unit: "task" },
   ],

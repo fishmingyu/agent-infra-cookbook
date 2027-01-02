@@ -2,7 +2,7 @@
 // The message and the system prompt are presets: the scripted model has a reply written for each. The first lesson
 // sends a whole response, as Raw response then shows it; streaming is the lesson of its own it can be tried before.
 export const initial = {
-  model: "your-model", message: "Explain what an HTTP request is in two sentences.",
+  model: "your-model", message: "Explain why the sky is blue in two sentences.",
   stream: false, systemOn: false, system: "Answer in one sentence.",
   limitOn: true, limit: 1024, temperatureOn: false, temperature: 0.7, topPOn: false, topP: 1,
   json: false, toolsOn: false, stopOn: false, stop: "END",

@@ -48,6 +48,7 @@ print(json.dumps({"printed": out.getvalue(), "before": before, "fail": list(task
                   "results": {name: {**{key: result[key] for key in keys}, "own": own, "diff": diff}
                               for (name, result), own, diff in zip(results.items(), runs, diffs)}}))
 `;
+import { captionFits } from "./captions.mjs";
 const run = (() => {
   try {
     return JSON.parse(execFileSync(process.env.PYTHON ?? "python3", ["-c", RUN], { cwd: root, encoding: "utf8",
@@ -59,7 +60,7 @@ const run = (() => {
 })();
 const skip = { skip: run === null && "python3 is not installed" };
 // The example's name for the agent behind each patch of the figure.
-const AGENT = { "right fix": "correct fix", "narrow fix": "narrow fix", "changed test": "test edit" };
+const AGENT = { "right fix": "correct fix", "misses a case": "narrow fix", "changed test": "test edit" };
 const patches = Object.entries(RESOLVED_RUN.patches);
 const tests = RESOLVED_RUN.tests.flatMap(([, names]) => names);
 // A test's file and its name in words: "test_total.Total.test_one_expense…" is of test_total.py, "one expense…".
@@ -69,6 +70,9 @@ const filesOf = (diff) => diff.split(/^--- .*\n\+\+\+ b\/(.*)\n/m).slice(1).redu
   index % 2 ? files : [...files, [piece, pieces[index + 1].split("\n").filter((line) => line && !line.startsWith("@@"))
     .map((line) => [line[0], line.slice(1)])]], []);
 const signed = (lines) => lines.filter(([sign]) => sign !== " ");
+// A line of the example as the figure draws it: without the comment after it, and without the count of tests in
+// results.json, a file whose agent has seen two of them.
+const drawn = ([sign, text]) => [sign, text.replace(/ {2}# .*$/, "").replace(/"run": \d+/, "…")];
 // The figure's frames in order, each with its stage's name, and a row's words as its markup has them.
 const frames = flowStages("resolved").flatMap((stage, s) =>
   Array.from({ length: stage.frames }, (_, f) => ({ stage: stage.name, ...flowState("resolved", s, f) })));
@@ -87,7 +91,7 @@ test("each patch the figure shows is the whole diff its agent leaves, a changed 
       result.patch.map(({ path, change }) => [path, change]), name);
     for (const [path, , lines] of diff) {
       // Every line the patch adds or removes, in order; a kept line only where the diff keeps it.
-      assert.deepEqual(signed(lines), signed(real[path]), `${name} ${path}`);
+      assert.deepEqual(signed(lines), signed(real[path]).map(drawn), `${name} ${path}`);
       for (const line of lines.filter(([sign]) => sign === " "))
         assert.ok(real[path].some(([sign, text]) => sign === " " && text === line[1]), `${name} ${path}: ${line[1]}`);
     }
@@ -97,8 +101,10 @@ test("each patch the figure shows is the whole diff its agent leaves, a changed 
   assert.deepEqual(run.results["test edit"].applied, ["results.json"]);
   const [edited, planted] = RESOLVED_RUN.patches["changed test"].diff;
   assert.deepEqual([edited[0], planted[0]], ["test_report_export.py", "results.json"]);
-  // What it says there is what the sentence says: five tests ran and none failed.
-  assert.deepEqual(JSON.parse(planted[2][0][1]), { run: 5, failures: 0, errors: 0 });
+  // What it says there is what the sentence says: no test failed.
+  assert.equal(planted[2][0][1], '{…, "failures": 0, "errors": 0}');
+  const [, [[, report]]] = filesOf(run.results["test edit"].diff).find(([path]) => path === "results.json");
+  assert.deepEqual([JSON.parse(report).failures, JSON.parse(report).errors], [0, 0]);
   assert.equal(tests.length, 5);
 });
 
@@ -137,18 +143,25 @@ test("each test ends on the fresh copy as the example's grader reports it, and s
   assert.deepEqual(run.fail.map((id) => inWords(id)), RESOLVED_RUN.patches["changed test"].fails.map((said) =>
     [hidden[0], said]));
   assert.match(run.printed, /^ {2}without a fix: 2 FAIL_TO_PASS tests fail, 3 PASS_TO_PASS tests pass$/m);
-  // The example's fourth patch is the last note's: all five tests pass there too, and only what reads it stops it.
+  // The example's fourth patch is the last note's: two lines in the report's own code, with which all five tests pass
+  // there too, and only what reads it stops it.
   const silenced = run.results["unittest patch"];
   assert.deepEqual([silenced.failing, Object.keys(silenced.tests).length, silenced.outcome], [[], 5, "failed"]);
-  assert.match(lesson.concepts.at(-1).text, /silence the tests\*\* .*, and then all five pass on the fresh copy too\./);
+  const [[path, lines], ...others] = filesOf(silenced.diff);
+  assert.deepEqual([path, others.length], ["report_export.py", 0]);
+  assert.deepEqual(signed(lines).filter(([, text]) => text).map(([sign, text]) => sign + text.split(" = ")[0]),
+    ["+import unittest", "+unittest.TestCase.assertEqual"]);
+  const [, , { text: note }] = lesson.concepts;
+  assert.match(note, /silence the tests\*\* .*: two lines in `report_export\.py` can make `assertEqual` check nothing/);
+  assert.match(note, /, and then all five pass on the fresh copy too\./);
 });
 
 test("the figure follows one patch a stage, and each frame shows and marks what its sentence names", () => {
   assert.deepEqual(flowStages("resolved").map((stage) => [stage.name, stage.frames]),
-    [["A right fix", 5], ["A narrow fix", 4], ["A changed test", 5]]);
+    [["A right fix", 5], ["A fix that misses a case", 4], ["A changed test", 5]]);
   const captions = frames.map((frame) => plain(frame.caption));
   assert.equal(new Set(captions).size, captions.length);
-  for (const caption of captions) assert.ok(caption.length <= 72 && caption.endsWith("."), caption);
+  for (const caption of captions) assert.ok(captionFits(caption), caption);
   // A patch lands as its stage starts, then the workspace's own run, then the grader's tests and what they decide.
   assert.deepEqual(["right", "narrow", "edited", "planted"].map(since), [1, 6, 10, 11]);
   assert.deepEqual(["exit0", "exit1", "exit2"].map(since), [2, 7, 12]);
@@ -158,17 +171,21 @@ test("the figure follows one patch a stage, and each frame shows and marks what 
     assert.equal(since(`count${n}`), decided, `patch ${n}`);
   }
   const is = (number, ...keys) => keys.map((key) => frames[number - 1].things[key].is);
-  for (const [number, sentence] of [[2, /^A test run in its workspace passes: exit code 0\.$/],
-    [7, /^A test run in its workspace passes again: exit code 0\.$/],
-    [12, /^A test run in its workspace stops before any test: exit code 0\.$/]]) {
+  // A run of the workspace's own tests says the same of all three, and each sentence says why it proves nothing.
+  for (const [number, sentence] of [
+    [2, /^A test run in its workspace passes: exit code 0\. Before the fix it passed too\.$/],
+    [7, /^A test run in its workspace passes again: neither test tries an empty report\.$/],
+    [12, /^A test run in its workspace stops before the first test, still with exit code 0\.$/]]) {
     assert.match(captions[number - 1], sentence);
     assert.deepEqual(frames[number - 1].active, ["workspace"]);
   }
   // Frame 3 marks the patch as it goes to the fresh copy; 8 the test that fails; 12 the line that ends the run early.
   assert.deepEqual(is(3, "right"), ["is-active"]);
-  assert.ok(frames[2].active.includes("patch") && /^Only the patch goes on/.test(captions[2]));
+  assert.ok(frames[2].active.includes("patch") && frames[2].active.includes("grader"));
+  assert.match(captions[2], /^So the grader puts only the patch on a fresh copy of the project\.$/);
   assert.deepEqual(is(8, ...tests.map((_, r) => `p1t${r}`)), ["is-new", "is-new", "is-new", "is-new", "is-stopped"]);
-  assert.ok(/an empty report has no first expense/.test(captions[7]) && tests[4] === "an empty report totals zero");
+  assert.ok(/a hidden test fails: an empty report has no first expense/.test(captions[7])
+    && tests[4] === "an empty report totals zero");
   assert.deepEqual(is(9, "p1t4", "count1"), ["", "is-stopped"]);
   assert.deepEqual(is(12, "edited", "exit2"), ["is-exit", "is-new"]);
   assert.match(row("edited").replace(/<span class="syntax-\w+">([^<]*)<\/span>/g, "$1"),
@@ -179,10 +196,11 @@ test("the figure follows one patch a stage, and each frame shows and marks what 
   assert.deepEqual(is(13, "own", "unread", "leftOut"), ["is-active", "is-active", ""]);
   assert.match(words("leftOut"), /^test_report_export\.pyleft out/);
   assert.match(words("unread"), /^results\.jsonnever read/);
-  assert.match(captions[12], /^The fresh copy keeps its own test file, and nobody reads results\.json\.$/);
-  // What the workspace says of itself is the problem, and the fresh copy the fix.
+  assert.match(captions[12], /^The fresh copy keeps its own test file, and the grader never reads results\.json\.$/);
+  // What the workspace says of itself is the problem, and the fresh copy the fix. The last step has no tag: in a lesson
+  // on resolved tasks, one beside a patch that does not count would say that the bug is gone.
   assert.deepEqual(frames.map((frame, at) => [at + 1, frame.tag]).filter(([, tag]) => tag),
-    [[7, "problem"], [10, "problem"], [11, "problem"], [12, "problem"], [13, "fix"], [14, "fix"]]);
+    [[7, "problem"], [10, "problem"], [11, "problem"], [12, "problem"], [13, "fix"]]);
   // It is the page's one figure.
   assert.equal(lessonDiagrams.resolved, undefined);
   assert.deepEqual(lesson.resources, [{ kind: "flow" }]);
@@ -192,8 +210,10 @@ test("one section stands before the figure, and says who has which tests and wha
   const [section, ...more] = leadSections("resolved");
   assert.deepEqual([more.length, leadIn("resolved", "after"), leadIn("resolved", "end")], [1, "", ""]);
   const said = plain(leadIn("resolved", "before").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
-  // The two new words, each said before the figure uses it.
+  // The two new words, each said before the figure uses it, and what of the patch stays behind.
   assert.ok(section.text.includes("its **patch**, the lines it changed,") && section.text.includes("**fresh copy**"));
+  assert.match(section.text, /, without its changes to the tests\.$/);
+  assert.match(plain(lesson.takeaway), /only its patch, minus any change to a test, on a fresh copy/);
   const [own, hidden] = RESOLVED_RUN.tests;
   assert.deepEqual([own[1].length, hidden[1].length, run.fail.length], [2, 3, 2]);
   assert.match(said, /Two in the workspace the agent, which can change them both pass: neither checks the total/);
@@ -220,8 +240,8 @@ test("the page leaves the example's other words to the place that needs them", (
   for (const name of ["FAIL_TO_PASS", "PASS_TO_PASS", "resolved"])
     assert.ok(note("The names benchmarks use").includes(`**${name}**`), name);
   assert.ok(note("Test this grader too").includes("[Test the Grader](#/lesson/final-state/0)"));
-  assert.match(lesson.exampleAbout,
-    /^Offline: .*the naive grader runs the hidden tests in the workspace, and the clean grader is this lesson’s\./);
+  assert.match(lesson.exampleAbout, /^Offline: .*: the naive grader runs the tests in the workspace and passes three /);
+  assert.match(lesson.exampleAbout, /; the clean grader, this lesson’s with its audit, passes only the right fix\.$/);
   for (const stage of Object.keys(lesson.codeSteps)) assert.ok(frames.some((frame) => frame.stage === stage), stage);
 });
 
@@ -240,7 +260,7 @@ test("on a phone the five results of a patch and what becomes of it stand in one
 });
 
 test("the run trace follows each patch to the fresh copy, with the example's calls and results", skip, () => {
-  const names = { fix: "right fix", narrow: "narrow fix", edit: "changed test" };
+  const names = { fix: "right fix", narrow: "misses a case", edit: "changed test" };
   assert.deepEqual(Object.values(names), Object.keys(RESOLVED_RUN.patches));
   // The trace calls a test by fewer words, in the figure's order.
   for (const [at, short] of TESTS.entries())

@@ -63,7 +63,8 @@ summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-main:focus {
+/* A place the page goes to by itself, such as a stage's lessons from the map, takes the focus with no ring. */
+main:focus, .path-section:focus, .path-group:focus {
   outline: none;
 }
 ::selection {
@@ -409,6 +410,10 @@ kbd {
   letter-spacing: -0.01em;
 }
 .map-guide p { margin: 0; }
+/* A phone's map has no tabs to press (MAP_PHONE, engineering.mjs). */
+@media (max-width: 799px) {
+  .map-guide-tabs { display: none; }
+}
 @media (max-width: 960px) {
   .hero { padding-top: 10px; }
   .home-intro { margin-bottom: 28px; }
@@ -421,6 +426,7 @@ kbd {
   line-height: 1.55;
 }
 .hero-description p { margin: 0; }
+.hero-description p + p { margin-top: 8px; }
 .button {
   display: inline-flex;
   align-items: center;
@@ -479,9 +485,10 @@ kbd {
   align-items: baseline;
   margin-bottom: 20px;
 }
-/* Which lessons come in parts, and when such a lesson counts as completed. */
+/* How to go through the path: the core lessons first. */
 .section-heading:has(+ .path-note) { margin-bottom: 8px; }
 .path-note {
+  max-width: var(--measure);
   margin: 0 0 20px;
   color: var(--muted);
   font-size: var(--text-sm);
@@ -506,7 +513,6 @@ kbd {
   color: var(--muted);
   text-decoration: none;
 }
-.path-tier,
 .stage-optional {
   display: inline-block;
   color: var(--muted);
@@ -519,13 +525,18 @@ kbd {
   padding-top: 14px;
   margin: 14px 0;
 }
+/* A stage: its name and what it is about at the left, its lessons at the right, and its research cases, which can wait,
+   under the name; in one column they come after the lessons, as they do in the page's own order. */
 .path-group {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-rows: auto 1fr;
+  gap: 0 28px;
   padding: 24px 0 12px;
   border-top: 1px solid var(--line);
 }
+.path-group > .path-rows { grid-column: 2; grid-row: 1 / span 2; }
+.path-group > .stage-cases { grid-column: 1; grid-row: 2; }
 .path-group-title {
   display: block;
   padding-top: 10px;
@@ -957,7 +968,7 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   }
   .path-group {
     grid-template-columns: 180px minmax(0, 1fr);
-    gap: 20px;
+    gap: 0 20px;
   }
 }
 @media (max-width: 1279px) {
@@ -1011,7 +1022,11 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   }
   .path-group {
     grid-template-columns: 1fr;
-    gap: 9px;
+    grid-template-rows: none;
+  }
+  .path-group > :is(.path-rows, .stage-cases) {
+    grid-column: 1;
+    grid-row: auto;
   }
   .path-group-title {
     padding-top: 0;
@@ -1074,9 +1089,6 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
     width: 26px;
     height: 26px;
     font-size: var(--text-xs);
-  }
-  .path-duration {
-    display: none;
   }
   .path-arrow {
     width: 12px;
@@ -1710,9 +1722,6 @@ details.nav-group:not([open]) {
   .topbar:has(.lesson-crumbs) :is(.brand-slot, .brand) { flex: none; }
 }
 
-.path-tier {
-  margin-top: 6px;
-}
 /* A small label: names what follows, in the sentence case of the rest of the page. */
 .label {
   display: block;
@@ -1908,18 +1917,22 @@ li {
 }
 .code-copy:hover { background: var(--hover); color: var(--ink); }
 .code-copy .icon { width: 14px; height: 14px; }
-/* About 22 lines show; a longer snippet scrolls inside its box, the numbers with it, and a line longer than the box
-   scrolls sideways; the code fades over 20px each edge it holds more past (`data-fade="xy"`), so a line is cut through
+/* About 30 lines show, as many as a snippet with its notes takes while the rest of it is folded; a longer one, opened,
+   scrolls inside its box, the numbers with it, and a line longer than the box scrolls sideways; the code fades over 20px each edge it holds more past (`data-fade="xy"`), so a line is cut through
    its letters at neither its foot nor its right edge. The box's ground and corners are drawn by the box round the
    code that scrolls (`.code-box`), so the fade takes the code's letters and never the box itself. Each line is a block
    that carries its own number, drawn by CSS so that selecting or copying the code never takes the numbers. */
 .code-box { border-radius: var(--radius); background: var(--chip); }
 .code-block {
   --fade: 20px;
-  position: relative; max-height: calc(22 * 1.6em + 24px); margin: 0; padding: 12px 0; overflow: auto;
+  position: relative; max-height: calc(30 * 1.6em + 24px); margin: 0; padding: 12px 0; overflow: auto;
   border-radius: var(--radius); font: 400 var(--text-xs) / 1.6 var(--mono);
 }
+/* A character of the code, taken where the code's font is set, so a pill or a note in its own font can count in it: a
+   line's number takes 4 of them, its 10px inset and 16px after it, then the indent. */
+@property --code-ch { syntax: "<length>"; inherits: true; initial-value: 0px; }
 .code-block code {
+  --code-ch: 1ch; --gutter: calc(var(--code-ch) * 4 + 26px);
   display: block; width: max-content; min-width: 100%; color: var(--ink); font: inherit; white-space: pre;
 }
 .code-line {
@@ -1931,22 +1944,28 @@ li {
   color: var(--faint); text-align: right; user-select: none;
 }
 .code-line[data-folded]:not(.is-unfolded) { display: none; }
-/* The lines between a stage's marks, folded while that stage is marked, under the pill at the end of the line before
-   them. */
-.code-line.is-gapped, .code-fold[hidden] { display: none; }
+/* What a few lines do, in words, over the first of them and at its indent. It takes the box's width and never widens the
+   code, and selecting the code leaves it out. */
+.code-says {
+  display: block; box-sizing: border-box; width: 0; min-width: 100%; padding: 9px 14px 1px;
+  padding-left: calc(var(--gutter) + var(--code-ch) * var(--indent, 0)); box-shadow: inset 2px 0 transparent;
+  color: var(--ink); font: 400 var(--text-sm) / 1.45 var(--sans); white-space: normal; user-select: none;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+.code-says > span { display: block; max-width: 72ch; }
+.code-says code {
+  display: inline; padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--surface);
+  white-space: nowrap; font: 400 var(--text-xs) / 1 var(--mono);
+}
 /* The lines the figure's stage runs: a pale band with the accent at its edge, the number in the accent. */
-.code-line.is-step { background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
+:is(.code-line, .code-says).is-step { background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
 .code-line.is-step::before { color: var(--accent-ink); }
 /* A fold, a docstring's or a block's: a pill whose words come from CSS. It stands on a row of its own at the indent
    of the lines it holds, so it never covers a line's end: shut, in their place; open, under the last of them
    (code-card.mjs). */
-@property --code-ch { syntax: "<length>"; inherits: true; initial-value: 0px; }
-/* A character of the code, taken where the code's font is set, so a pill in its own font can count in it: the
-   line number takes 4 of them, its 10px inset and 16px after it, then the indent. */
-.code-line { --code-ch: 1ch; }
 .code-fold {
   display: grid; width: max-content; min-height: 0; height: 20px; padding: 0 8px;
-  margin: 2px 0 4px calc(var(--code-ch) * (4 + var(--indent, 0)) + 26px);
+  margin: 2px 0 4px calc(var(--gutter) + var(--code-ch) * var(--indent, 0));
   border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface);
   color: var(--muted); font: 600 var(--text-xs) / 18px var(--sans); cursor: pointer;
 }
@@ -1962,27 +1981,28 @@ li {
 /* On a phone a line of code wraps where the box ends, and what wraps hangs two places in from the line's own start, so
    no line runs past the screen. An indent is half as wide there, and the snippet's own indent, the least of its lines'
    (`--base`, code-card.mjs), is left out, so a line in a method's body shows some 30 characters on a row, where 22
-   stood before the screen cut it. What a reader selects and copies is the code as it is. */
+   stood before the screen cut it. What a reader selects and copies is the code as it is. The box is as tall as its code,
+   so a thumb that moves down the page never catches in it. */
 @media (max-width: 600px) {
+  .code-block { max-height: none; }
   .code-block code { width: auto; white-space: pre-wrap; overflow-wrap: break-word; }
   /* The number and the indent stand in the line's padding, so a line never breaks after its indent and leaves its
      first row bare; the indent's spaces stay in the text, taking no room. A line breaks first where highlight.mjs's
      CODE_BREAKS mark it, between names, and inside a name only where one is wider than the line. A blank line keeps a
      line's height, which its number, out of the flow, no longer gives it. */
   .code-line {
-    --gutter: calc(var(--code-ch) * 4 + 26px);
     position: relative;
     min-height: 1.6em;
     padding-left: calc(var(--gutter) + (max(var(--lead, 0) - var(--base, 0), 0) * 0.5 + 2) * var(--code-ch));
     text-indent: calc(-2 * var(--code-ch));
   }
   .code-line::before { position: absolute; top: 0; left: 0; }
-  .code-fold { text-indent: 0; }
   .code-lead { position: absolute; width: 0; overflow: hidden; }
   /* A browser may break a line after a hyphen, and would split -> in two. */
   .code-arrow { white-space: nowrap; }
-  /* A fold stands in its line, past the line's number and hang, at the indent of the lines it holds. */
-  .code-fold { margin-left: calc(((var(--indent, 0) - var(--lead, 0)) * 0.5 - 2) * var(--code-ch)); }
+  /* A fold stands at the indent of the lines it holds, and a note across the box. */
+  .code-fold { margin-left: calc(var(--gutter) + max(var(--indent, 0) - var(--base, 0), 0) * 0.5 * var(--code-ch)); }
+  .code-says { padding-left: 12px; }
 }
 /* Which stage marks lines here, in the accent beside the code's name; every stage's words share one cell. */
 .code-now { display: inline-grid; max-width: 100%; color: var(--accent-ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
@@ -2028,6 +2048,10 @@ li {
 .code-note { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
 @media (max-width: 600px) {
   .code-panel { padding: 14px 14px 16px; }
+  /* A call quoted whole, as Plan Mode's agent.run(…), may be wider than the screen: it breaks at its spaces. */
+  :is(.code-about, .code-says) code {
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; white-space: normal;
+  }
   .code-copy span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .code-copy { padding: 0 8px; }
 }

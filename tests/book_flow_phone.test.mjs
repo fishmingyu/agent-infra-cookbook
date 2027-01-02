@@ -24,49 +24,52 @@ const saidLines = (row) => [...(row.split('class="flow-said-lines">')[1] ?? "").
 // row 34, or 48 on two lines; the pills 27; a message of Sessions 34, or 52 on its way, the part it comes from over it;
 // its saved file 40 and the note that Context is cleared 22; the size of a request 20, or 52 as a gauge with its bar.
 // Tool search's message or entry stands its role or name right over its lines, with less padding: 26 and 18 a line.
-// Evolve a program's floor: a part as tall as two squares, 104, the candidate in hand and its moves on one line of 18,
-// a score 22, and a row of the candidates a round can start from 28.
+// Evolve a program's floor: a part as tall as two squares, 104, the candidate in hand on one line of 18, its program on
+// two, 36, the report 23 and a score 22. Its archive: the places 96, and a candidate in one of them 40.
 const heightOf = (row, id) => {
   if (row.includes("flow-head-count")) return 20;
   if (row.startsWith('<div class="flow-window"')) return 52;
   if (row.includes("flow-said-lines")) return (id === "discovery" ? 26 : 30) + 18 * saidLines(row).length;
   if (row.includes("is-empty is-wrapped")) return 48;
   if (row.includes("is-empty")) return 34;
-  if (id === "evolve") return row.includes("flow-room") ? 104 : row.includes("is-kept") ? 28 : row.includes("flow-score") ? 22 : 18;
+  if (id === "evolve") return Object.entries({ "flow-room": 104, "floor-places": 96, "floor-kept": 40, "flow-moves": 36,
+    "floor-report": 23, "flow-score": 22 }).find(([name]) => row.includes(name))?.[1] ?? 18;
   if (row.includes("flow-pill")) return 27;
+  // An arrow from one of Branches' messages to the one before it, as tall as its drawing.
+  if (row.startsWith('<svg class="flow-before"')) return Number(row.match(/height="(\d+)"/)[1]);
   if (row.includes("flow-origin")) return 52;
   if (row.startsWith('<div class="flow-line">')) return 34;
   if (row.includes("session-file")) return 40;
   if (row.includes("flow-none")) return 22;
   throw new Error(`no height for ${row.slice(0, 80)}`);
 };
-// Each figure's panels, top to bottom; the panels that stand in the place of another share its top. A message's line
-// fits 33 characters, set at 15px where one stands 9 wide in a row 312 wide.
+// Each figure's panels, top to bottom, and a part `inside` a panel stands within it. A message's line fits 33
+// characters, set at 15px where one stands 9 wide in a row 312 wide.
 const FIGURES = {
-  evolve: { panels: ["floorPanel", "keptPanel"], columns: 33 },
+  evolve: { panels: ["floorPanel", "keptPanel"], inside: { program: "floorPanel" }, columns: 33 },
   skills: { panels: ["detailFiles", "detailContext"], columns: 33 },
-  memory: { panels: ["detailMemory", "detailFirst", "detailSecond"], instead: { detailLater: "detailFirst" }, columns: 33 },
+  memory: { panels: ["detailMemory", "detailFirst", "detailSecond"], columns: 33 },
+  "memory-flush": { panels: ["detailMemory", "detailLater"], columns: 33 },
   discovery: { panels: ["offered", "said", "held"], columns: 33 },
   // Structured Output, Sessions and Branches stand a row's role or name over its lines, as the first stage's figures
-  // do; Branches' sessions stand over its messages, so a frame that names both shows both. What Structured Output's
-  // Loop holds stands under Context, as it does wide, over what parse_output reads; its frames move the three, Context
+  // do; Branches' journal is a tree of them, two boxes 152 wide side by side. What Structured Output's Loop holds
+  // stands under Context, as it does wide, over what parse_output reads; its frames move the three, Context
   // as tall as what it holds and the other two under it (R15 UI).
   output: { panels: ["detailContext", "detailHeld", "detailCheck"], columns: 33 },
   sessions: { panels: ["detailSession", "detailContext"], columns: 33 },
-  branches: { panels: ["detailHeads", "detailJournal", "detailContext"], columns: 33 },
+  branches: { panels: ["detailJournal", "detailContext"], columns: 33 },
   hooks: { panels: ["detailTools", "detailRequest"], columns: 33 },
-  mcp: { panels: ["detailTools", "detailWire"], columns: 33 },
+  mcp: { panels: ["detailTools", "detailWire", "detailMessages"], columns: 33 },
 };
 
 test("on a phone the figures whose panels hold sentences stand those panels under the overview", () => {
   assert.ok(css.includes('.flow[data-layout="phone"][data-flow="discovery"] .flow-line.is-block '
     + "{ gap: 0; padding-block: 3px; }"));
-  assert.match(css, /:is\(\[data-flow="memory"\], \[data-flow="skills"\], \[data-flow="discovery"\]\) \.flow-stage \{\n {2}--row-width: 312px;/);
-  assert.match(css, /\n\.flow\[data-flow="evolve"\] \.flow-stage \{ --row-width: 312px; \}/);
+  assert.match(css, /:is\(\[data-flow\^="memory"\], \[data-flow="skills"\], \[data-flow="discovery"\]\) \.flow-stage \{\n {2}--row-width: 312px;/);
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="output"\], \[data-flow="sessions"\], \[data-flow="branches"\]\) \.flow-stage \{\n {2}--row-width: 312px;/);
   assert.match(css, /\.flow\[data-layout="phone"\]:is\(\[data-flow="hooks"\], \[data-flow="mcp"\]\) \.flow-stage \{ --row-width: 312px; \}/);
   const phone = { layout: "phone" };
-  for (const [id, { panels, instead = {}, columns, beside = 0 }] of Object.entries(FIGURES)) {
+  for (const [id, { panels, inside = {}, columns, beside = 0 }] of Object.entries(FIGURES)) {
     const html = flowMarkup(id, phone);
     const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1)
       .map(Number);
@@ -77,14 +80,17 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
     // The panels, 328 wide, stand under the overview one under another, and the stage ends with the lowest.
     const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
     const box = (part) => boxes.find((each) => each.id === part).box;
-    const overview = boxes.filter((each) => !panels.includes(each.id) && !(each.id in instead));
+    const overview = boxes.filter((each) => !panels.includes(each.id) && !(each.id in inside));
+    for (const [part, panel] of Object.entries(inside)) {
+      const [[x, y, w, h], [left, top, wide, high]] = [box(part), box(panel)];
+      assert.ok(x >= left && y >= top && x + w <= left + wide && y + h <= top + high, `${id} ${part}`);
+    }
     const tops = panels.map((part) => box(part)[1]);
     assert.deepEqual(tops, [...tops].sort((a, b) => a - b), id);
     assert.ok(tops[0] > Math.max(0, ...overview.map(({ box: [, y, , h] }) => y + h)), id);
-    for (const part of [...panels, ...Object.keys(instead)]) {
+    for (const part of panels) {
       assert.deepEqual([box(part)[0], box(part)[2]], [4, 328], id);
     }
-    for (const [part, of] of Object.entries(instead)) assert.equal(box(part)[1], box(of)[1], `${id} ${part}`);
     // Where a frame moves a part (`boxes`), it stands there; the stage ends with the lowest any frame puts one.
     const boxesIn = (state) => boxes.map(({ id: part, box: each }) => ({ id: part, box: state.boxes[part] ?? each }));
     // A row holds what it holds on a desktop, folded: the same characters, only its spaces moved, and the dot that
@@ -118,7 +124,9 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
       assert.deepEqual(Object.keys(after.things), Object.keys(wide.things), `${id} ${to}`);
       for (const [key, thing] of Object.entries(after.things)) {
         assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${id} ${to} ${key}`);
-        const [x, y] = thing.at, half = small[key].startsWith('<div class="flow-line') ? 156 : 0;
+        // Half a row's width: 312, or 152 for a box of Branches' journal.
+        const [x, y] = thing.at, half = small[key].includes("is-node") ? 76
+          : small[key].startsWith('<div class="flow-line') ? 156 : 0;
         if (thing.show) assert.ok(x - half >= 0 && x + half <= width && y <= height, `${id} ${to} ${key}`);
       }
       if (to === 0) continue;
@@ -150,7 +158,7 @@ test("on a phone the figures whose panels hold sentences stand those panels unde
   }
 });
 
-test("on a phone Isolation Levels stands its panels under the overview, and the level a step acts on in view", () => {
+test("on a phone Sandbox Strength stands its panels under the overview, and the level a step acts on in view", () => {
   // The lesson's figure was four columns of levels side by side, which a phone scrolled sideways: Docker's column stood
   // cut at the card's edge, and the last frame, about gVisor and a microVM, showed bubblewrap and Docker. A phone draws
   // its own layout, the same frames on a stage 336 wide: the machine's panel, then a card for each level under it.
@@ -185,7 +193,7 @@ test("on a phone Isolation Levels stands its panels under the overview, and the 
     // The line that says the last two levels are not in this runtime is 22 high (tools-walkthrough.css).
     heights[key] = row.includes("flow-said-lines") ? 30 + 18 * saidLines(row).length : card ? 136
       : row.startsWith('<span class="flow-cell') ? 26 : row.includes("flow-pill") ? 27
-      : row.includes("is-absent-line") ? 22 : null;
+      : row.includes("is-absent-line") ? 22 : row.includes("is-empty") ? 34 : null;
     assert.ok(heights[key], key);
   }
   const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
@@ -233,13 +241,13 @@ test("on a phone Isolation Levels stands its panels under the overview, and the 
       }
     }
   }
-  // Every frame but the first three, the page's order and the machine's rows it is after, and the three that carry a
-  // command into the Sandbox, acts on a level.
-  assert.equal(acted, plan.end + 1 - 6);
-  // The frame before the last lights bubblewrap's keys and its network beside the domain they could go to; the last
-  // the key file on the machine and the cell bubblewrap's cat gets once deny_read hides it, where the key stood.
+  // Every frame but the first three, the page's instruction and the machine's rows, the three that carry a command
+  // into the Sandbox, and the one before the last acts on a level.
+  assert.equal(acted, plan.end + 1 - 7);
+  // The frame before the last keeps bubblewrap's keys lit and lights the domain they could go to; the last the key file
+  // on the machine and the cell bubblewrap's cat gets once deny_read hides it, where the key stood.
   const [before, last] = [at(plan.end - 1, "phone"), at(plan.end, "phone")];
-  assert.ok(["processFiles", "processNetwork", "allowedRow"].every((key) => before.active.includes(key)));
+  assert.ok(["processFiles", "allowedRow"].every((key) => before.active.includes(key)));
   assert.ok(["machine", "keyRow", "processHidden"].every((key) => last.active.includes(key)));
   assert.ok(!last.things.processFiles.show && last.things.processHidden.show);
 });
@@ -249,7 +257,8 @@ test("on a phone Hooks opens on its three methods, so building request 1 takes t
   // nothing moved the page to them. It opens on the hook and its methods, the request still empty, and the next step
   // builds the request: the follow takes the page to its two rows (the panels' test above, from any place).
   const first = flowState("hooks", 0, 0, { layout: "phone" }), built = flowState("hooks", 0, 1, { layout: "phone" });
-  assert.equal(first.caption, "The hook has three methods: `before_request`, `before_tool`, `after_tool`.");
+  assert.equal(first.caption,
+    "The hook has one method for each place: `before_request`, `before_tool` and `after_tool`.");
   assert.deepEqual(first.active, ["hooks", "passRequest", "passCall", "passResult"]);
   assert.deepEqual(["noRequest", "sys", "task"].map((key) => first.things[key].show), [true, false, false]);
   assert.equal(built.caption, "Loop builds request 1: the system prompt, then the user’s task.");
@@ -260,10 +269,10 @@ test("on a phone Hooks opens on its three methods, so building request 1 takes t
   assert.match(css, /\.flow\[data-flow="hooks"\] \.flow-thing\.is-active > \.flow-pill\.is-pass \{/);
 });
 
-test("on a phone One Rule, Two Modes stands the files under the overview, so a frame about a file shows it", () => {
-  // The rule's panel stood first, 600 tall, and the files under it: the refusal that leaves report_export.py as it
+test("on a phone Plan Mode's figure stands the files under the overview, so a frame about a file shows it", () => {
+  // The rules' panel stood first, 600 tall, and the files under it: the refusal that leaves report_export.py as it
   // was, and Ada's approval of plan.md, showed neither file, and the page jumped 619px from the plan to Ada (R17-C1,
-  // R10 UI). The files' panel now stands under the overview, its rows closer, and the rule's under the files.
+  // R10 UI). The files' panels now stand under the overview, plan.md's first, and the rules' under them.
   const id = "plan-mode", phone = { layout: "phone" };
   const html = flowMarkup(id, phone);
   const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1)
@@ -272,16 +281,19 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
   const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
   const box = (part) => boxes.find((each) => each.id === part).box;
   const overview = boxes.filter((each) => !each.id.endsWith("Panel"));
-  const [files, rule] = [box("filesPanel"), box("rulePanel")];
-  assert.ok(files[1] > Math.max(...overview.map(({ box: [, y, , h] }) => y + h)) && rule[1] > files[1] + files[3]);
-  for (const panel of [files, rule]) assert.deepEqual([panel[0], panel[2]], [4, 328]);
+  const panels = [box("planPanel"), box("modulePanel"), box("rulePanel")];
+  panels.reduce((foot, [x, y, w, h]) => {
+    assert.ok(y > foot, `${y} under ${foot}`);
+    assert.deepEqual([x, w], [4, 328]);
+    return y + h;
+  }, Math.max(...overview.map(({ box: [, y, , h] }) => y + h)));
   assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height);
-  // How tall a row stands (tools-walkthrough.css): a rule's card 92, a call's cell 26, the mode's row 34, a file's
-  // name 19 and its lines 19 each.
+  // How tall a row stands (tools-walkthrough.css): a rule's card 92, a call's cell 26, the mode's name 20, the note of
+  // an empty panel 34, and a file's lines 19 each.
   const small = rows(id, phone);
   const heights = Object.fromEntries(Object.entries(small).map(([key, row]) => [key,
-    row.includes("is-card") ? 92 : row.startsWith('<span class="flow-cell') ? 26 : row.includes("is-field") ? 34
-      : row.includes("is-file") ? 19 : Number(row.match(/^<div class="flow-code" style="height:(\d+)px"/)[1])]));
+    row.includes("is-card") ? 92 : row.startsWith('<span class="flow-cell') ? 26 : row.includes("flow-mode") ? 20
+      : row.includes("is-empty") ? 34 : Number(row.match(/^<div class="flow-code" style="height:(\d+)px"/)[1])]));
   const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
   const plan = flowTimeline(id);
   const at = (to) => {
@@ -289,8 +301,10 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
     return flowState(id, stage, to - plan.offsets[stage], phone);
   };
   // What each step marks stands in the room the held foot leaves, wherever the reader stood; the refusal shows the
-  // Loop it comes back to and line 2 it left as it was, and the approval Ada and both lines of plan.md.
-  const want = { 4: [["loop", box("loop")], ["ex2"]], 7: [["ada", box("ada")], ["pl1"], ["pl2"]] };
+  // Loop it comes back to and line 2 it left as it was, and Ada stands with both lines of plan.md as she gets the plan
+  // and as she approves it.
+  const approval = [["ada", box("ada")], ["pl1"], ["pl2"]];
+  const want = { 4: [["loop", box("loop")], ["ex2"]], 7: approval, 8: approval };
   for (let to = 1; to <= plan.end; to++) {
     const [before, after] = [at(to - 1), at(to)];
     const span = flowRows(before, after, { boxes, lanes }, heights);
@@ -316,27 +330,21 @@ test("on a phone One Rule, Two Modes stands the files under the overview, so a f
       }
     }
   }
-  assert.equal(at(4).caption, "The refusal comes back as the result; `report_export.py` stays as it was.");
-  assert.equal(at(7).caption, "The run ends; Ada reads the plan and approves it.");
-  // The first frame names context["mode"], the rule's first row, and the files' panel stands between it and the
-  // overview: the frame is about the rule's panel, so as the figure comes to rest under the header, its stage 120 to
-  // 170 down the screen, the page goes on to the panel (flow.mjs firstView), and the mode and its plan show (R18). It
-  // is about the App's stretch of the wide stage's x too, which names no rows, so a wide stage that scrolls sideways
-  // opens on the App beside the panel.
+  assert.equal(at(4).caption, "The refusal goes back to the model as the result; `report_export.py` stays as it was.");
+  assert.equal(at(7).caption, "The run ends, and the app shows Ada the plan.");
+  assert.match(at(8).caption, /^Ada reads that .* and approves the plan\.$/);
+  // The first frame is about Ada, the App and the run it starts, all in the overview: as the figure comes to rest under
+  // the header, its stage 120 to 170 down the screen, they show over the held foot, and the page moves nowhere. The
+  // next frame, about a rule, brings the run's mode into view with it, at the head of the same panel.
   const opening = at(0);
-  assert.equal(opening.caption, 'The app starts the run in plan mode: `context["mode"]` is plan.');
-  assert.deepEqual([opening.about, opening.things.modePlan.is], [["rulePanel", [20, 160]], "is-new"]);
-  for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
-    for (const top of [120, 170]) {
-      const screen = ([a, b]) => [top + a * scale, top + b * scale];
-      const by = rowsFocus({ span: screen([rule[1], rule[1] + rule[3]]) }, { above: 56, below }) ?? 0;
-      for (const key of ["mode", "modePlan"]) {
-        const [, y] = opening.things[key].at;
-        const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - by);
-        assert.ok(low >= 56 - 1 && high <= below + 1, `0 ${key} from ${top}: ${low}–${high}`);
-      }
-    }
-  }
+  assert.equal(opening.caption, "Ada asks for a plan of the fix, so the app starts the run in plan mode.");
+  assert.deepEqual([opening.about, opening.things.modePlan.is], [[], "is-new"]);
+  const lit = overview.filter((part) => opening.active.includes(part.id));
+  assert.deepEqual(lit.map((part) => part.id), ["ada", "app", "model", "loop"]);
+  const [name, card] = ["mode", "r0"].map((key) => at(1).things[key].at[1]);
+  assert.ok(at(1).active.includes("r0") && card + heights.r0 / 2 - (name - heights.mode / 2) < 160);
+  for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]])
+    for (const { id: part, box: [, y, , h] } of lit) assert.ok(170 + (y + h) * scale <= below, `0 ${part}`);
 });
 
 test("on a phone the coding figures and Checked Steps open with frame 01's row in view, unmoved", () => {
@@ -352,19 +360,21 @@ test("on a phone the coding figures and Checked Steps open with frame 01's row i
   const phone = { layout: "phone" };
   const named = { workspace: ["f1", "f2", "f3", "f4", "f5"], testloop: ["task"], commands: ["tests"],
     checkpoints: ["label"], planning: ["compare"] };
-  const opening = { workspace: "The file `report_export.py` has 15 lines; the model has seen none of them.",
-    testloop: "The first request carries the task: fix `report_export.py`, run the tests.",
-    commands: "The model asks `run_command` to run the report’s tests.",
-    checkpoints: "Ada’s message arrives; the app opens checkpoint 1, with it as the label.",
-    planning: "The app’s plan: three steps, all pending; compare needs steps a and b." };
+  const opening = {
+    workspace: "Ada’s task: `report_export.py` leaves the first expense out of its total. The model has not seen the "
+      + "file yet.",
+    testloop: "The first request carries Ada’s task: fix the total in `report_export.py`, then run the tests.",
+    commands: "Ada asks what fails in a new, smaller report project. The model runs its tests with `run_command`.",
+    checkpoints: "Ada’s message arrives. The app opens checkpoint 1 and labels it with her message.",
+    planning: "The app’s plan has three steps, and none has run. The model can list them with `plan_status`." };
   // How tall each stands (tools-walkthrough.css): a line of the file 18, a message or a field 30 for its role or name
-  // and 18 a line, a step's card 66.
+  // and 18 a line, a step's card 66, or 85 with the steps it needs.
   const heightOf = (row) => {
     const file = row.match(/<span class="flow-ln">\d+<\/span><span>([\s\S]*)<\/span><\/div>/);
     if (file) return 18 * file[1].split("\n").length;
     if (row.includes("flow-said-lines")) return 30 + 18 * (row.split('class="flow-said-lines">')[1].match(/<span/g)
       ?? []).length;
-    if (row.includes("is-card")) return 66;
+    if (row.includes("is-card")) return row.includes(">needs<") ? 85 : 66;
     throw new Error(`no height for ${row.slice(0, 80)}`);
   };
   for (const [id, keys] of Object.entries(named)) {

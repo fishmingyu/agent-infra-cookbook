@@ -15,6 +15,7 @@ import { leadIn } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 import { plain } from "../book/learn/text.mjs";
+import { captionFits } from "./captions.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -44,12 +45,12 @@ const words = (row) => decode(row.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ")
 const lines = (row) => [...(row.split('class="flow-said-lines">')[1] ?? "").matchAll(/<span[^>]*>([^<]*)<\/span>/g)]
   .map(([, line]) => decode(line));
 
-test("every figure plays its stages in about 10 to 18 frames, each said in one sentence of 72 characters at most", () => {
+test("every figure plays its stages in about 10 to 18 frames, each said in a caption that fits", () => {
   for (const id of FIGURES) {
     const run = frames(id);
     assert.ok(flowStages(id).length >= 3 && flowStages(id).length <= 5, id);
     assert.ok(run.length >= 9 && run.length <= 18, `${id}: ${run.length}`);
-    for (const { caption } of run) assert.ok(/^[A-Za-z`].*[.”]$/.test(caption) && plain(caption).length <= 72, `${id}: ${caption}`);
+    for (const { caption } of run) assert.ok(captionFits(caption), `${id}: ${caption}`);
     // The figure stands where the page shows it: in the lesson's resources, or in a film's place.
     const markup = lesson(id).resources ? lessonResourcesMarkup(lesson(id)) : "";
     assert.ok(!lesson(id).resources || markup.includes(`data-flow="${id}"`), id);
@@ -102,16 +103,21 @@ print(json.dumps([{"messages": trial.messages, "answer": trial.answer, "folder":
   assert.deepEqual(held(of("Trial 1").at(-1)), ["u", "c", "r", "a", "file"]);
   assert.ok(of("Trial 2").slice(1).every((state) => held(state).join() === "u,s,none"));
   assert.deepEqual(of("Trial 3").map(held), [["u", "c", "r", "file"], ["u", "c", "r", "a", "file"]]);
-  // The grader looks once the run is over, and only then does the trial's row get a result.
-  for (const state of run.filter(({ active }) => active.includes("grader"))) {
+  // The evaluation looks in the folder once the run is over and shows the grader what it found, as the lines are
+  // drawn: "look" ends in the Evaluation. Only then does the trial's row get a result.
+  const judged = run.filter(({ active }) => active.includes("grader"));
+  assert.equal(judged.length, 3);
+  for (const state of judged) {
     assert.ok(state.things.a.show || state.things.s.show, state.caption);
-    assert.match(plain(state.caption), /^The grader finds .*, so trial \d (?:passes|fails)\.$/);
+    assert.match(plain(state.caption), /The evaluation shows the grader .*, so trial \d (?:passes|fails)\b/);
   }
   // One trial alone would mislead either way: the step that says so marks both results, before trial 3 begins. Then
   // the pass rate is counted from the trials that passed, in two steps, the share under the rows it counts.
   const alone = of("Trial 2").at(-1);
   assert.equal(plain(alone.caption), "Seen alone, trial 1 says the agent works and trial 2 says it does not.");
   assert.deepEqual([alone.things.o1.is, alone.things.o2.is, alone.tag], ["is-new", "is-stopped", "problem"]);
+  // That is the lesson's problem, and trial 2's failure is not: the pass rate repairs the first and not the second.
+  assert.equal(run.findIndex(({ tag }) => tag), run.indexOf(alone));
   const [counts, rate] = of("Pass rate");
   const marked = (state) => Object.keys(state.things).filter((key) => state.things[key].show && state.things[key].is);
   assert.deepEqual([marked(counts), counts.things.rate.show, counts.tag], [["o1", "o3"], false, "fix"]);
@@ -170,11 +176,12 @@ print(json.dumps({"third": kept(july.trials[2]), "again": kept(repaired.trials[2
   const scored = run[7];
   assert.deepEqual([scored.tag, scored.metrics.score[0]], ["problem", RECORD_RUN.scores.all]);
   assert.deepEqual(marks(scored), ["is-landed", ...Array(5).fill("is-stopped")]);
-  // Then each sentence marks the row it reads, and no part of the run is at work until the trial runs again.
+  // Then each sentence marks the row it reads, and no part of the run is at work until the trial runs again, which
+  // writes the report before the grader finds it.
   const reading = run.filter((state) => state.stage === "Read the record");
   const marked = ({ things }) => Object.keys(things)
     .filter((key) => things[key].show && things[key].is && !/^t\d$/.test(key));
-  assert.deepEqual(reading.map(marked), [["c"], ["e"], ["shut"], ["saved", "filled", "passes", "report"]]);
+  assert.deepEqual(reading.map(marked), [["c"], ["e"], ["shut"], ["saved", "report"], ["filled", "passes"]]);
   for (const state of reading.slice(0, 3)) assert.ok(!state.active.includes("loop") && !state.active.includes("tools"));
   const end = run.at(-1);
   assert.deepEqual(shown(end, [...names, "saved", "filled", "passes"]), ["u", "c", "a", "saved", "filled", "passes"]);
@@ -295,7 +302,9 @@ test("Workspace layers' figure steps a bad edit discarded and a good one committ
   const run = frames("layers");
   const committed = run.findIndex((state) => state.things.w6.show);
   assert.equal(run[committed].stage, "Commit");
-  assert.ok(run.slice(0, committed).every((state) => state.things.w5.show && state.metrics.workspace[0] === "total,,695"));
+  assert.equal(words(row.w5), "5 total,,695");
+  assert.ok(run.slice(0, committed).every((state) => state.things.w5.show && !state.things.w6.show));
+  assert.ok(run.slice(committed).every((state) => state.things.w6.show && !state.things.w5.show));
   for (const stage of ["Discard", "Commit"]) assert.ok(run.filter((state) => state.stage === stage).at(-1).things.none.show);
   // What each run is asked and what the model answers stand in a panel, as the example prints them; the second run's
   // task replaces the first's, since each run starts a new conversation (R17-C1: no message was on screen).

@@ -11,6 +11,7 @@ import vm from "node:vm";
 
 import * as englishFilms from "../book/learn/films.mjs";
 import * as englishFlow from "../book/learn/flow.mjs";
+import { CAPTION_MOST } from "./captions.mjs";
 
 const folder = mkdtempSync(join(tmpdir(), "chinese-book-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -61,8 +62,8 @@ test("a lesson's figures keep their stages, frames and parts, and say each frame
         const there = englishFlow.flowState(id, s, f, { layout }), here = flow.flowState(id, s, f, { layout });
         const at = `${id}, ${layout ?? "wide"}, ${stage.name}, frame ${f + 1}`;
         assert.ok(isChinese(here.caption), `${at}: ${here.caption}`);
-        // At most 40 characters, a letter counting half, so it takes as many lines as the English one (DESIGN.md).
-        assert.ok(textWidth(here.caption.replaceAll("`", "")) <= 80, `${at}: ${here.caption}`);
+        // At most 55 characters, a letter counting half, so it takes as many lines as the English one (DESIGN.md).
+        assert.ok(textWidth(here.caption.replaceAll("`", "")) <= CAPTION_MOST, `${at}: ${here.caption}`);
         // The same parts and lines stand, lit as they are in English.
         assert.deepEqual(Object.keys(here.things), Object.keys(there.things), at);
         for (const key of Object.keys(here.things)) {
@@ -131,7 +132,7 @@ test("the home map plays the turn of its loop that the English one plays, at eve
   const pages = [course.introduction, ...course.lessons];
   for (const phone of [false, true]) for (const stage of [null, ...course.groups.map(({ id }) => id)]) {
     const plan = ({ engineeringSpec, lapPlan }) =>
-      lapPlan(engineeringSpec({ id: "runtime", lessons: pages, stage, done: new Set(), phone }).layout);
+      lapPlan(engineeringSpec({ lessons: pages, stage, phone }).layout);
     assert.ok(plan(chinese), `${phone ? "phone" : "wide"} ${stage ?? "all"}`);
     assert.deepEqual(plan(chinese), plan(english), `${phone ? "phone" : "wide"} ${stage ?? "all"}`);
   }

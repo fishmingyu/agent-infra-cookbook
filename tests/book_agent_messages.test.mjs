@@ -7,11 +7,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { events } from "../book/learn/films.mjs";
-import { MESSAGE_RUN, flowMarkup, flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
+import { MESSAGE_RUN, flowMarkup, flowMotionPlan, flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { plain } from "../book/learn/text.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { captionFits } from "./captions.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -75,12 +76,17 @@ test("each run of the figure ends on the Sessions the example's two clerks end o
       for (const who of ["travel", "meals"])
         assert.deepEqual(shownRows(end, rows, who).map((key) => [rows[key].role, rows[key].words]),
           ran.sessions[n][who].map(written), `${layout} run ${n + 1} ${who}`);
-      // At any earlier frame a Session holds the first of those messages and no other, in the same order: a clerk that
-      // is still reading has no call there yet, since a Session stores a call with its result.
+      // At any earlier frame a Session holds the first of those messages and no other, in the same order. It stores a
+      // call with its result, so a call that has none yet stands dashed under them, the one row that does, and the
+      // receipts such a call asks for are the ones marked as being read.
       for (const state of all.filter(({ stage }) => stages.includes(stage))) for (const who of ["travel", "meals"]) {
-        const keys = shownRows(state, rows, who);
-        assert.deepEqual(keys, shownRows(end, rows, who).slice(0, keys.length), `${layout} ${state.caption}`);
-        assert.notEqual(rows[keys.at(-1)].words.startsWith("Tool call"), true, `${layout} ${state.caption}`);
+        const keys = shownRows(state, rows, who), what = `${layout} ${state.caption}`;
+        assert.deepEqual(keys, shownRows(end, rows, who).slice(0, keys.length), what);
+        const waiting = keys.filter((key) => state.things[key].is === "is-pending");
+        assert.deepEqual(waiting, rows[keys.at(-1)].words.startsWith("Tool call") ? [keys.at(-1)] : [], what);
+        const reading = MESSAGE_RUN.lists[who].filter((n) => state.things[`${who[0]}${n}`].is === "is-trying");
+        assert.deepEqual(reading, waiting.filter((key) => rows[key].words.includes("read_receipts("))
+          .flatMap((key) => rows[key].words.match(/\d+/g).map(Number)), what);
       }
     }
   }
@@ -108,34 +114,47 @@ test("receipt 42 is read as often as the example counts, and a message in time s
 
 test("the message waits in the mailbox while the meals clerk reads, and joins its Session before a request", () => {
   const at = (start) => frames.findIndex(({ caption }) => caption.startsWith(start));
-  const [sent, waits, returns, joins, answers] = ["The travel clerk finds", "The meals clerk is still reading",
+  const [calls, waits, returns, joins, answers] = ["The travel clerk finds", "The meals clerk is still reading",
     "The meals clerk’s read returns", "First, its Loop adds", "The model now sees"].map(at);
-  assert.deepEqual([waits, returns, joins, answers].map((frame) => frame - sent), [1, 3, 4, 5]);
+  assert.deepEqual([waits, returns, joins, answers].map((frame) => frame - calls), [1, 3, 4, 5]);
   // The sender does not wait for the other clerk: it reads the rest of its list while the message waits.
   assert.match(frames[waits + 1].caption, /^The travel clerk does not wait for an answer: it reads 41 and 43\.$/);
   assert.deepEqual([waits, waits + 1].map((frame) => frames[frame].things.tr2.show), [false, true]);
   const shows = (frame, key) => frames[frame].things[key].show;
-  assert.deepEqual([sent - 1, sent, waits, returns, joins].map((frame) => shows(frame, "message")),
-    [false, true, true, true, false]);
-  for (const frame of [sent, waits]) {
-    assert.deepEqual(["mc1", "mr1", "mn"].map((key) => shows(frame, key)), [false, false, false]);
-    assert.ok([51, 52, 53].every((number) => frames[frame].things[`m${number}`].is === "is-trying"));
+  // `send_message` returns once the message is in the mailbox: until then its call has no result.
+  assert.deepEqual([calls, waits, returns, joins].map((frame) => shows(frame, "message")), [false, true, true, false]);
+  assert.deepEqual([calls, waits].map((frame) => [frames[frame].things.ts.is, shows(frame, "tk")]),
+    [["is-pending", false], ["is-new", true]]);
+  for (const layout of LAYOUTS) {
+    const { things, lanes } = flowMotionPlan("agent-messages", calls, waits, "play", { layout });
+    assert.deepEqual(["ts", "tk"].map((key) => things[key].moment), [lanes.message.land, lanes.message.land], layout);
   }
+  for (const frame of [calls - 1, calls, waits, waits + 1]) {
+    assert.deepEqual(["mc1", "mr1", "mn"].map((key) => shows(frame, key)), [true, false, false]);
+    assert.equal(frames[frame].things.mc1.is, "is-pending");
+  }
+  // What a dashed call means is said where the first one stands.
+  assert.match(frames[frames.findIndex(({ things }) => things.mc1.is === "is-pending")].caption,
+    /its dashed call has no result yet\.$/);
   assert.deepEqual(["mr1", "mn"].map((key) => [returns, joins].map((frame) => shows(frame, key))),
     [[true, true], [false, true]]);
   assert.ok(!shows(joins, "ma") && shows(answers, "ma"));
-  // The mailbox comes with the second run: in the first, which sends nothing, no empty part stands unexplained.
-  assert.deepEqual(RUNS.map(({ stages }) => frames.filter(({ stage }) => stages.includes(stage))
-    .every(({ hide }) => hide.includes("mailbox") === (stages[0] === "No message"))), [true, true, true]);
+  // The mailbox comes with the call that sends, so no empty part stands unexplained before it; and it stands when the
+  // message sets off, since a part that comes into view shows only as something lands in it.
+  assert.deepEqual(frames.map(({ hide }) => hide.includes("mailbox")), frames.map((_, frame) => frame < calls));
+  assert.ok(!frames[calls].active.includes("message") && frames[waits].active.includes("message"));
   // The third run sends the same message while the meals clerk is already reading the receipt, so it joins the
   // Session beside that read's result.
   const late = frames.filter(({ stage }) => stage === "Too late");
   assert.deepEqual(late.map(({ things }) => [things.m42.is, things.mr2.show, things.message.show, things.mn.show,
     things.ma.show]), [["is-trying", false, false, false, false], ["is-trying", false, true, false, false],
     ["is-landed", true, false, true, false], ["is-landed", true, false, true, true]]);
-  // A problem is shown, then the part that repairs it, then what that part cannot do.
-  assert.deepEqual(frames.map(({ tag }) => tag), ["", "", ...Array(2).fill("problem"), ...Array(8).fill("fix"), "",
-    ...Array(3).fill("problem")]);
+  // The trouble is marked where receipt 42 has been read a second time, and its repair where the model answers without
+  // that read.
+  assert.deepEqual(frames.map(({ tag }, frame) => tag && [frame, tag]).filter(Boolean),
+    [[4, "problem"], [5, "problem"], [answers, "fix"], [answers + 1, "fix"], [frames.length - 2, "problem"],
+      [frames.length - 1, "problem"]]);
+  for (const { tag, metrics } of frames) assert.equal(tag === "problem", metrics.reads[0] === "twice");
 });
 
 test("the page opens on the two lists the figure plays, and its code card marks the lines of both halves", skip, () => {
@@ -284,8 +303,7 @@ test("on a phone the clerks stand side by side, the mailbox under its clerk, and
       }
     }
   }
-  // Only the two frames that go back to an earlier moment bring no row and name no part.
-  assert.deepEqual(seen.flatMap((count, n) => count ? [] : [phone[n + 1].caption.split(/[ ,]/)[0]]),
-    ["Start", "Start"]);
-  for (const { caption } of phone) assert.ok(plain(caption).length <= 72 && !/[.!?] [A-Z]/.test(caption), caption);
+  // Every step brings a row or names a part, the two that start again too, each with the call of the clerk still at it.
+  assert.ok(seen.every(Boolean), `${seen}`);
+  for (const { caption } of phone) assert.ok(captionFits(caption), caption);
 });

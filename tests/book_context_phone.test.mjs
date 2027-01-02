@@ -31,15 +31,16 @@ const lines = (whole) => {
   return one ? [text(one[1])] : [];
 };
 // How tall a thing stands on a phone (tools-walkthrough.css): a row its role's chip, 20, or a name, 17, over lines 18
-// apart, in 4px of padding top and bottom, 2px apart; a stored message, an empty row, a row of a table or a line of a
-// file 32, a table's names 24; a score 22; the count a panel's header says, 20; Context Compaction's window, 52; and
-// the control lessons' cards, 19 a row, and pills.
+// apart, in 4px of padding top and bottom, 2px apart; a message Context Compaction's Session stores 26; an empty row, a
+// row of a table or a line of a file 32, a table's names 24; a score 22; the count a panel's header says, 20; Context
+// Compaction's window, 52; and the control lessons' cards, 19 a row, and pills.
 const cardRows = (row) => (row.match(/class="flow-row/g) ?? []).length;
 const heightOf = (row) => {
   if (row.startsWith('<div class="flow-head-count"')) return 20;
   if (row.startsWith('<div class="flow-window"')) return 52;
   if (row.includes("flow-said-lines")) return (row.includes('"flow-source"') ? 27 : 30) + 18 * lines(row).length;
   if (row.startsWith('<div class="flow-line is-cells is-head"')) return 24;
+  if (row.startsWith('<div class="flow-line is-stored')) return 26;
   if (row.startsWith('<div class="flow-line') || row.startsWith('<div class="flow-code"')) return 32;
   if (row.includes("is-score")) return 22;
   if (row.startsWith('<div class="flow-card is-page"')) return 50;
@@ -114,12 +115,14 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
     assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
     // A row holds what it holds on a desktop, folded at 34 characters, a line it continues indented: the same
     // characters, only its spaces moved. Context Compaction's rows keep their first line, cut at a word or a field
-    // with " …" where the message runs on, all but the summary, which the frames about it read whole.
+    // with " …" where the message runs on, all but the summary, which the frames about it read whole. So do Prompt
+    // Caching's calls, answers and results, in either layout, but for a result that ends with the time.
     const [desk, small] = [rows(id), rows(id, phone)];
     assert.deepEqual(Object.keys(small), Object.keys(desk), id);
     const heights = {};
     for (const [key, row] of Object.entries(small)) {
-      const said = lines(row), cut = id === "compaction" && key !== "summary" && plain(row) !== plain(desk[key]);
+      const first = id === "compaction" ? key !== "summary" : id === "caching" && /^[act]\d$/.test(key);
+      const said = lines(row), cut = first && plain(row) !== plain(desk[key]);
       if (cut) {
         assert.ok(said.length === 1 && said[0].endsWith(" …"), `${id} ${key}: ${said}`);
         assert.ok(plain(lines(desk[key]).join("")).startsWith(plain(said[0].slice(0, -2))), `${id} ${key}`);
@@ -155,8 +158,8 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
       if (to === 0) continue;
       // What a step marks stands in the room the held foot leaves (rowsFocus): at 360x780, under the 56px header and
       // over a foot of 143 and its 16px fade, and at 390x844, wherever the reader stood. Prompt Caching marks every
-      // part of each request it sends, and its sixth is more than a screen holds: there the page shows the last of
-      // them, the new parts after the cached ones, and cuts none in two.
+      // part of each request it sends, and the room holds them all, its sixth's nine too; tests/book_stops.test.mjs
+      // has a smaller phone, where the page shows the last of those and cuts none in two.
       const before = at(to - 1, "phone");
       const span = flowRows(before, after, { boxes, lanes }, heights);
       const look = (state, key) =>
@@ -167,25 +170,17 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
       const tall = (keys) => Math.max(...keys.map((key) => after.things[key].at[1] + heights[key] / 2))
         - Math.min(...keys.map((key) => after.things[key].at[1] - heights[key] / 2));
       for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
-        const fits = tall(marked) * scale <= below - 56;
-        const kept = fits ? marked : [marked.sort((a, b) => after.things[b].at[1] - after.things[a].at[1])[0]];
-        if (!fits) assert.equal(id, "caching", `${id} ${to}: ${marked.join(" ")}`);
+        assert.ok(tall(marked) * scale <= below - 56, `${id} ${to}: ${marked.join(" ")}`);
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
           const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
             adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
             brings: span.brings && span.brings.map(screen),
             shown: span.shown && span.shown.map(screen) }, { above: 56, below });
-          for (const key of kept) {
+          for (const key of marked) {
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
             assert.ok(low >= 56 - 1 && high <= below + 1, `${id} ${to} ${key} from ${top}: ${low}–${high}`);
-          }
-          for (const key of fits ? [] : marked) {
-            const [, y] = after.things[key].at;
-            const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
-            for (const edge of [56, below])
-              assert.ok(low >= edge - 1 || high <= edge + 1, `${id} ${to} ${key} from ${top}, ${edge}: ${low}–${high}`);
           }
           // In the control lessons what a frame names as its subject (`about`) stands in the room too, a panel whole,
           // as the last frames set the call that was read beside setup.sh's two lines.
@@ -298,7 +293,7 @@ test("on a phone a sentence names only parts the page shows as its frame ends, i
   // the Loop's. The page walks the frames from the figure's top.
   const NAME = new RegExp(String.raw`data-part="([^"]+)"[^>]*?style="left:\d+px;top:(\d+)px;width:\d+px;height:(\d+)px"`
     + String.raw`[^>]*>(?:<span class="flow-name">([\s\S]*?)<\/span>)?`, "g");
-  for (const id of ["tools", "loop", "sessions", "branches", "retrieval", "revisions", "memory"]) {
+  for (const id of ["tools", "loop", "sessions", "branches", "retrieval", "revisions", "memory", "memory-flush"]) {
     const html = flowMarkup(id, { layout: "phone" });
     const boxes = [...html.matchAll(PART)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
     const named = [...html.matchAll(NAME)].map(([, , top, height, name = ""]) => ({ top: Number(top),

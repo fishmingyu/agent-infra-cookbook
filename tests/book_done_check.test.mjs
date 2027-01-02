@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { events } from "../book/learn/films.mjs";
-import { CHECK_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { CHECK_RULED, CHECK_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { studies } from "../book/learn/studies.mjs";
 
@@ -90,8 +90,8 @@ test("the done check figure's rows are what the example's sessions hold and how 
   assert.deepEqual([asked.items.map((item) => item.role), asked.check.status],
     [["user", "assistant", "notice", "assistant", "notice", "notice", "assistant"], "unverified"]);
   assert.deepEqual([allowed.items.map((item) => item.role), allowed.check], [["user", "assistant"], null]);
-  const question = lesson.concepts.find((note) => note.title === "A question back to Ada").text;
-  assert.match(question, /^The check fails \*\*a question\*\* like any other answer.*\*\*a function of its own\*\*/);
+  const question = leadSections("done-check").find((section) => section.title === "A question back to Ada").text;
+  assert.match(question, /answers with \*\*a question\*\* for Ada, the check fails that too.*\*\*a function of its own\*\*/);
 });
 
 test("Ada asks for the report and reads the answer, and Kim, who reviews her reports, wrote the check", () => {
@@ -100,7 +100,7 @@ test("Ada asks for the report and reads the answer, and Kim, who reviews her rep
   assert.match(claim.text, /^Ada asks for July’s report\. .*\*\*“Saved\.”\*\*.*\*\*ends on that answer\*\*\.$/);
   assert.match(check.text, /a \*\*notice\*\*, an entry the runtime adds to the conversation in a role of its own\.$/);
   assert.match(check.note, /^Kim, who reviews Ada’s reports, wrote this check/);
-  assert.match(rounds.text, /is a \*\*round\*\*, and the app allows \*\*three\*\*\./);
+  assert.match(rounds.text, /is a \*\*round\*\*, and one run may have up to \*\*three\*\*\./);
   assert.equal(CHECK_RUN.rounds, 3);
   // The example says the same of both, and so do the case, the figure and the Run trace.
   assert.match(read("examples/83_done_check.py"),
@@ -112,17 +112,22 @@ test("Ada asks for the report and reads the answer, and Kim, who reviews her rep
   for (const text of said) assert.doesNotMatch(text, /Kim (asks|reads|gets|is told)|Kim’s (request|app)/, text);
 });
 
-test("the figure stores an answer only once its check has ruled, and its counters follow the three runs", () => {
+test("the figure stores an answer only once its check has ruled, and its rulings follow the three runs", () => {
   const names = flowStages("done-check").map((stage) => stage.name);
   assert.deepEqual(names, ["The answer", "Sent back", "Checked again", "Never fixed", "Check missing"]);
   // The marks of the code stand for the figure's stages, one for each.
   assert.deepEqual(Object.keys(lesson.codeSteps), names);
   const first = (key) => frames.findIndex((state) => state.things[key].show);
   assert.ok(first("one3") < first("a1") && first("two3") <= first("a2"));
-  const end = (stage) => frames.findLast((state) => state.stage === stage).metrics;
-  assert.deepEqual(names.slice(1).map((name) => ["check", "round", "requests"].map((key) => end(name)[key][0])), [
-    ["refused", "1 of 3", "2"], ["verified", "2 of 3", "3"], ["unverified", "3 of 3", "3"],
-    ["could not run", "1 of 3", "1"]]);
+  // The rulings that stand in Kim's panel as each stage ends, one for each answer of that run.
+  const rulings = (stage) => {
+    const { things } = frames.findLast((state) => state.stage === stage);
+    return Object.keys(CHECK_RULED).filter((key) => things[`${key}3`].show)
+      .map((key) => CHECK_RULED[key][2][0].replaceAll("\u00a0", " "));
+  };
+  assert.deepEqual(names.slice(1).map(rulings), [["refused, round 1 of 3"],
+    ["refused, round 1 of 3", "verified, round 2 of 3"],
+    ["refused, round 1 of 3", "refused, round 2 of 3", "unverified, round 3 of 3"], ["could_not_run, round 1 of 3"]]);
   // Kim's check is the app's own code, so the map and the figure draw it with no part of the runtime's.
   assert.match(flowMarkup("done-check"), /data-part="check"[^>]*>[\s\S]{0,200}Done Check/);
 });

@@ -17,7 +17,7 @@
 
 /* The footer: the transport under a hairline; Round two puts it in a band. */
 :is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls {
-  padding: 12px 20px; background: none; border-top: 1px solid var(--line);
+  padding: 10px 20px; background: none; border-top: 1px solid var(--line);
 }
 .lesson-diagram .flow-timeline { border-top-color: var(--line); }
 
@@ -132,9 +132,9 @@
   box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-card);
 }
 :is(.walkthrough > .tw-head, .player-head) {
-  padding: 14px 20px; background: var(--band); border-bottom: 1px solid var(--line);
+  padding: 11px 20px; background: var(--band); border-bottom: 1px solid var(--line);
 }
-:is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 14px; }
+:is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 11px; }
 :is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls { background: var(--band); }
 /* The code card's tabs stand in its title band, which they draw themselves (styles.css). */
 

@@ -81,7 +81,7 @@ function coordinationFilm({ keeper = "board" } = {}) {
   f.phase("The travel clerk writes",
     "The write says it was made from revision 0, and the report is still at 0, so the Board saves it.");
   writes("travel", 0, "It sends the travel line, and names 0, the revision it read.");
-  compares(0, "The Board compares the two and saves the text in one transaction, so no write can come between.");
+  compares(0, "The Board compares the two and saves the text in one step, so no other write can come between.");
   saved("The report has its travel line, and its revision goes up by one.", "travel");
 
   f.phase("The meals clerk writes",

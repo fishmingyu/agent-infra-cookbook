@@ -65,6 +65,14 @@ test("filtering zeroes invalid probability and this example chooses the most lik
   }
 });
 
+test("the step that filters says where the share its cards leave out is: in the tokens under the dots", () => {
+  // The sentence said the rest make 100%, and the one card allowed showed 80%.
+  const frame = DECODING_FRAMES.find(frame => frame.phase === "filter");
+  const share = keep => Math.round(frame.candidates.filter(keep).reduce((sum, item) => sum + item.filtered, 0) * 100);
+  assert.equal(frame.caption, "**Filter by schema:** tokens that break it drop to 0%. The rest share 100%: "
+    + `\`12\` ${share(item => item.token === "12")}%, those not shown (…) ${share(item => item.group)}%.`);
+});
+
 test("a brace cannot replace a missing number, but becomes valid once the number starts", () => {
   const before = DECODING_FRAMES.find(frame => frame.phase === "filter");
   const after = DECODING_FRAMES.find(frame => frame.phase === "filter" && frame.text.endsWith("125"));
@@ -244,24 +252,28 @@ test("the same request under three response formats: what is JSON, and what is t
   assert.ok(formats.includes("json_object") && formats.includes("is a string where the schema asks for a number"));
 });
 
-test("the provider's way follows the formats, then the runtime's check as the page's film; Claude Code's way comes after",
+test("the provider's way follows the formats, then the runtime's check as the page's film; Claude Code's is under Go deeper",
   () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
-  const end = leadIn("output", "end").replace(/\s+/g, " ");
+  const deeper = leadIn("output", "deeper").replace(/\s+/g, " ");
   const flow = flowMarkup("output").replace(/\s+/g, " ");
   // No map of the two ways stands between the formats and the runtime's check. Constrained decoding, the provider's
   // way, stands smaller next, on the formats' travel report; then In this cookbook says what the runtime asks for and
   // why it still checks, and the figure under it plays examples/13_output.py's run, so the page changes examples once:
   // decoding stood after the run that ignores strict mode, and the page went back to the report (R16). Strict mode is
-  // said to be asked for by the request and enforced by the provider.
+  // said to be asked for by the request and enforced by the provider, after what a model does for each token: no lesson
+  // before this one says that it gives each a probability and picks one, so "before sampling" meant nothing.
   assert.ok(!markup.includes("Where a schema is enforced") && !markup.includes("so-ways"));
   const order = ['class="so-formats"', 'id="so-decoding-title"', 'data-output-figure="decoding"',
     'id="so-example-title"', 'data-flow="output"', 'class="so-note so-after-flow"'].map((part) => markup.indexOf(part));
   assert.ok(order.every((at, index) => at > 0 && (!index || at > order[index - 1])), order.join(" "));
   assert.equal(markup.split('data-flow="output"').length, 2, "the runtime's film stands once");
   assert.ok(markup.includes(flow));
-  assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
-  assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
+  const token = ["it gives every possible next token a probability and picks one",
+    "In strict mode the provider first sets each token that would break the schema to <strong>probability 0</strong>"]
+    .map((part) => markup.indexOf(part));
+  assert.ok(token[0] > markup.indexOf('id="so-decoding-title"') && token[1] > token[0], token.join(" "));
+  assert.ok(markup.includes("<code>strict</code> asks the provider to enforce it."));
   // Its probabilities come from no example, and the page says so once, before the figure plays them (R18).
   assert.ok(markup.includes("The figure’s probabilities are made up, to show the steps."));
   const decoding = markup.slice(markup.indexOf('id="so-decoding-title"'), markup.indexOf('id="so-example-title"'));
@@ -271,43 +283,59 @@ test("the provider's way follows the formats, then the runtime's check as the pa
   const css = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
   assert.match(css, /\n\.so-decoding \.so-figure \{ max-width: 760px; \}/);
   assert.ok(markup.includes('<section class="so-section so-decoding" aria-labelledby="so-decoding-title">'));
-  // The tool call, the mechanism this runtime lacks, is Claude Code's; it stands at the lesson's end, after the Code
-  // card and the idea to keep (app.mjs places the end there), and its film is titled so and says it uses Claude's own
-  // message format.
+  // The tool call, the mechanism this runtime lacks, is Claude Code's; it stands under Go deeper, past the Code card
+  // and the idea to keep, so a reader who stops at the idea has the whole lesson. Its film is titled so and says it uses
+  // Claude's own message format.
   assert.ok(!markup.includes('id="so-tool-title"') && !markup.includes("StructuredOutput"),
     "nothing of Claude Code's tool call stands before the code");
   const page = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
-  const parts = ["? structuredOutputMarkup()", "${codeCardMarkup(lesson)}",
-    "${ideaToKeep(lesson, opensOnIdea(lesson))}", '${leadIn(lesson.id, "end")}'].map((part) => page.indexOf(part));
-  assert.ok(parts.every((at, index) => at > 0 && (!index || at > parts[index - 1])), parts.join(" "));
-  assert.equal(leadIn("output", "before") + leadIn("output", "after"), "");
+  const inOrder = (name, ...parts) => {
+    const body = page.slice(page.indexOf(`function ${name}(lesson) {`)).split("\n}\n")[0];
+    const at = parts.map((part) => body.indexOf(part));
+    assert.ok(at.every((place, index) => place > (index ? at[index - 1] : 0)), `${name}: ${at.join(" ")}`);
+  };
+  inOrder("lessonBody", "? structuredOutputMarkup()", "${codeCardMarkup(lesson)}",
+    "${ideaToKeep(lesson, opensOnIdea(lesson))}");
+  inOrder("lessonPage", "${lessonBody(lesson)}", "${goDeeper(lesson)}");
+  inOrder("goDeeper", ">Go deeper</h2>", '${leadIn(lesson.id, "deeper")}');
+  assert.equal(["before", "after", "end"].map((where) => leadIn("output", where)).join(""), "");
   const cookbook = markup.slice(markup.indexOf('id="so-example-title"'), markup.indexOf('data-flow="output"'));
-  assert.ok(cookbook.includes("Pass the schema to <code>agent.run</code> as <code>output_schema</code>"));
-  assert.ok(cookbook.includes("sets <code>strict</code> only for a closed schema: every object requires all its fields"));
-  assert.ok(cookbook.includes("Not every model has <strong>strict mode</strong>, so <code>parse_output</code>"
-    + " checks each answer"));
+  assert.ok(cookbook.includes("Pass the schema to <code>agent.run</code> as <code>output_schema</code>, and the runtime "
+    + "puts it in each request’s <code>response_format</code>."));
+  assert.ok(cookbook.includes("Not every model has <strong>strict mode</strong>, so the runtime also <strong>checks each "
+    + "answer</strong> with <code>parse_output</code>."));
+  // Which schemas get strict mode is said on the line that decides it.
+  const notes = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"))
+    .lessons.find(item => item.id === "output").codeNotes;
+  assert.match(notes.find(([at]) => String(at).startsWith("strict = "))[1],
+    /only for a schema that requires all its fields and allows no others/);
+  // What a notice is when stored and what the model receives are two sentences' worth, and were one.
+  assert.ok(cookbook.includes("The notice is stored with the role <code>notice</code>, and the model receives it as a user "
+    + "message."));
   // The figure under it asks for another object than the travel report above it: the sentence says so first.
-  assert.ok(cookbook.includes("<code>examples/13_output.py</code> asks for another object, a country and its "
-    + "population, and the scripted model needs three answers."));
+  assert.ok(cookbook.includes("<code>examples/13_output.py</code>, which asks for a country and its population instead; "
+    + "its scripted model needs three tries."));
   // The figure says what the paragraph left out: parse_output strips the fence around the third answer.
   const captions = flowStages("output").flatMap((stage, n) =>
     [...Array(stage.frames).keys()].map((frame) => flowState("output", n, frame).caption));
   assert.ok(captions.includes("Once `parse_output` strips the fence, the JSON matches the schema."));
-  assert.equal(leadIn("output", "end"), `<div class="lead-in is-end">${answerToolMarkup()}</div>`);
-  const tooled = end.slice(end.indexOf('id="so-tool-title"'));
-  assert.ok(end.indexOf('id="so-tool-title"') > 0);
-  assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This runtime has no such tool"));
+  assert.equal(leadIn("output", "deeper"), `<div class="lead-in is-deeper">${answerToolMarkup()}</div>`);
+  const tooled = deeper.slice(deeper.indexOf('<h3 id="so-tool-title"'));
+  assert.ok(deeper.indexOf('<h3 id="so-tool-title"') > 0);
+  // It says first why an answer may take a tool call's way, and then whose way it is.
+  assert.ok(tooled.includes("A tool’s arguments already follow a schema, so an answer can travel as a <strong>tool "
+    + "call</strong>."));
+  assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This book’s runtime has no such tool."));
   // It goes back to the travel report, past the run of examples/13_output.py, and its subtitle says which schema.
   assert.ok(tooled.includes("Claude Code’s way: the travel report’s schema, as a tool’s input"));
-  assert.ok(tooled.includes("enforces a schema in Tools, not at the provider"));
   assert.ok(tooled.includes(">In Claude Code: A Total Sent as a String Goes Back for Another Try<"));
   assert.ok(tooled.includes("<code>tool_use</code> block, its arguments in <code>input</code>"));
 });
 
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
-  // The page's own sections hold the decoding figure; its end, after the code, holds the tool call's. The runtime's
-  // film, a flow figure with stages of its own, is set aside here (book_learning.test.mjs reads it).
-  const markup = (structuredOutputMarkup().replace(flowMarkup("output"), "") + leadIn("output", "end"))
+  // The page's own sections hold the decoding figure; Go deeper holds the tool call's. The runtime's film, a flow
+  // figure with stages of its own, is set aside here (book_learning.test.mjs reads it).
+  const markup = (structuredOutputMarkup().replace(flowMarkup("output"), "") + leadIn("output", "deeper"))
     .replace(/\s+/g, " ");
   assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
   assert.ok(markup.indexOf('data-output-figure="decoding"') < markup.indexOf('data-output-figure="tool"'));
@@ -330,19 +358,23 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
   const first = markup.slice(0, markup.indexOf('id="so-formats-title"'));
   assert.ok(!markup.includes("sf-exchange") && !first.includes("lead-figure"));
   assert.ok(!/so-intro-heading[^]*?<\/h2>[^]*?sf-part c-reach/.test(first));
-  // The first section is its heading and the line beside it, which says what a schema is and names JSON Schema
-  // as the way one is written, and says what the request's `strict` asks for before the request shows it; then the
-  // request. No paragraph repeats the line, and nothing stops to define JSON, which the reader has used since lesson 01.
+  // The first section is its heading, the line beside it and one paragraph: what an app cannot do with a sentence, the
+  // schema that answers it, and what the request's `strict` asks for, before the request shows both. It opened on the
+  // schema, and the trouble came a section later. Nothing stops to define JSON, which the reader has used since lesson 01.
   const opening = markup.slice(markup.indexOf('id="so-shape-title"'), markup.indexOf('class="so-contract"'));
   assert.ok(opening.startsWith('id="so-shape-title">Schema</h2>'));
-  assert.ok(/class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema;\s+<code>strict<\/code> asks the provider to enforce it</.test(opening));
-  assert.equal(opening.split("<p").length - 1, 1, "the line beside the heading is the only sentence before the request");
+  assert.ok(opening.includes("<p>An app <strong>cannot reliably pick a number out of a sentence</strong>. So the request "
+    + "carries a <strong>schema</strong>: the fields the answer must have, and their types. "
+    + "<code>strict</code> asks the provider to enforce it.</p>"));
+  assert.equal(opening.split("<p").length - 1, 2, "the line beside the heading and one paragraph come before the request");
   assert.ok(!/JSON is|JSON stands/i.test(markup));
   // It gives no example before the request has shown the report: `total` and "125" come under the request.
   assert.ok(!/total|125/.test(opening.replace(/<[^>]+>/g, "")));
   assert.ok(markup.indexOf("is a string where the schema asks for a number") > markup.indexOf('class="so-example"'));
-  for (const text of ["JSON Schema", "the type of each", "response_format",
-    "message.content", "before sampling", "at the provider", "input_schema",
+  // Three answers are marked against one schema, and the note says which: a request in JSON object mode carries none.
+  assert.ok(markup.includes("All three are compared with the schema above. JSON object mode sends no schema, so the prompt "
+    + "has to name the fields"));
+  for (const text of ["JSON Schema", "and their types", "response_format", "message.content", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);
 });
@@ -371,14 +403,16 @@ test("code in the page's running text and its notes takes the tint of every less
   assert.equal(declarations(".so-section > p code"), keep);
   // No rule of the page's own takes the ink or the size back from a note's code.
   assert.doesNotMatch(css, /\.so-note code/);
-  // The code is in the sections' own paragraphs: their text and a note, and at the lesson's end the tool call's
-  // sentence and the note under its figure, which take the same tint as every lead-in's (lead-ins.css).
+  // The code is in the sections' own paragraphs: their text and a note, and under Go deeper the tool call's sentence
+  // and the note under its figure, which take the same tint as every lead-in's (lead-ins.css). The opening paragraph,
+  // in a section of its own kind, names `strict`, and its rule is the same one.
+  assert.match(css, /\n\.so-intro > p code,\n\.so-section > p code \{/);
   const leads = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
   assert.equal(leads.match(/\n\.lead-text code, \.lead-note code[^{]*\{([^}]*)\}/)[1].trim(), keep);
   const paragraphs = [...(structuredOutputMarkup() + answerToolMarkup())
     .matchAll(/<p(?: class="(?:so-(?:note|footnote)|lead-(?:text|note))")?>([\s\S]*?)<\/p>/g)]
     .map(([, text]) => text);
-  for (const name of ["StructuredOutput", "input_schema", '"total": "125"', '"strict": false', "output_schema",
+  for (const name of ["strict", "StructuredOutput", "input_schema", '"total": "125"', '"strict": false', "output_schema",
     "response_format", "parse_output", "examples/13_output.py"])
     assert.ok(paragraphs.some(text => [name, name.replace(/"/g, "&quot;")].some(form => text.includes(`<code>${form}</code>`))), name);
 });
@@ -386,8 +420,8 @@ test("code in the page's running text and its notes takes the tint of every less
 test("the lesson ends on its idea: a schema asks for a shape, and the runtime checks every answer", () => {
   const lesson = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"))
     .lessons.find(item => item.id === "output");
-  assert.match(lesson.takeaway, /\*\*checks every answer\*\* with `parse_output`/);
-  assert.match(lesson.takeaway, /\*\*sends a wrong one back\*\* as a notice/);
+  assert.match(lesson.takeaway, /^Ask for a schema, then \*\*check every answer\*\* and \*\*send a wrong one back\*\*/);
+  assert.match(lesson.takeaway, /A right shape can still hold a wrong value\.$/);
   assert.deepEqual(lesson.concepts, []);
 });
 

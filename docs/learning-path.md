@@ -48,7 +48,7 @@ its last lesson.
 
 ## Start with a research question
 
-[Thirty-two cases from March to December 2026](research-cases.md) connect published results to decisions
+[Thirty-three cases from March to December 2026](research-cases.md) connect published results to decisions
 in Tool Search, Sharing a Finding, Tracing, Context Compaction, Retrieval, Repeated Trials, Programmatic Tools, “Edit,
 Test, Fix”, Held-Out Tasks, Skills From Experience, Evolve a Program, Recursive Self-Improvement, Prompt Caching,
 Prompt Injection, Approval, Durable Approvals, Subagents, Saved Facts, Model Context Protocol, Skills, Checked
@@ -104,7 +104,7 @@ Facts and Hooks. A lesson's reference panel names its chapter, and this table li
 | 19-b. Permissions | Core | [Injection and authority](phase15-capabilities.md) |
 | 19-c. Sandbox | Core | [Sandbox and safety](phase5-safety.md) |
 | 20. Prompt Injection | Core | [Injection and authority](phase15-capabilities.md) |
-| 21. Isolation Levels | Deep dive | [Sandbox and safety](phase5-safety.md) |
+| 21. Sandbox Strength | Deep dive | [Sandbox and safety](phase5-safety.md) |
 | 22. Workspace Tools | Core | [Coding workspace](phase18-workspace.md) |
 | 23. Edit, Test, Fix | Core | [Coding workspace](phase18-workspace.md) |
 | 24. Command Limits | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |

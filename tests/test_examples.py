@@ -1615,12 +1615,13 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
     if book is None:
         return
     run, best = book['run'], drawn['best only']
-    ways = {'U': 'up', 'D': 'down', 'L': 'left', 'R': 'right'}
 
     def told(child):
-        return {'from': int(child['parent'][1:]),
-                'moves': [f'{squares} {ways[way]}' for way, squares in child['route']], 'end': child['end'], 'score': round(child['score'] * 100)}
+        return {'from': int(child['parent'][1:]), 'route': child['route'], 'end': child['end'],
+                'score': round(child['score'] * 100)}
     assert run['floor'] == example.FLOOR
+    score, seen = example.grade([])
+    assert run['first'] == {'route': [], 'end': seen['end'], 'score': round(score * 100)}
     by_number = {child['id'][1:]: child for child in grid['children']}
     assert run['candidates'] == {number: told(by_number[number]) for number in run['candidates']}
     # Both loops make the same first ten changes, so candidate 9 is the same in both.

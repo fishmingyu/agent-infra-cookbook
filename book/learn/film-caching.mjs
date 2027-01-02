@@ -187,9 +187,9 @@ export const film = {
       // The four conversations of the page, in its words.
       label: "conversation",
       options: [
-        { value: "nothing", label: "stable prompt" },
-        { value: "clock", label: "a clock in it" },
-        { value: "end", label: "a clock at the end" },
+        { value: "nothing", label: "no time" },
+        { value: "clock", label: "time at the top" },
+        { value: "end", label: "time at the end" },
         { value: "history", label: "compacts" },
       ],
     },

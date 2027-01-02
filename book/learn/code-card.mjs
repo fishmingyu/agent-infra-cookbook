@@ -32,8 +32,8 @@ function readRunner() {
   }
 }
 
-// A fold opens under its first line, or folds again. Open, its pill stands on a row under the fold's last line, past
-// what it opened; shut, it goes back to the line it folds under, and keeps the reader's focus either way.
+// A fold opens, or folds again. Shut, its pill stands on a row in the place of its lines; open, on one under the last
+// of them, past what it opened. It keeps the reader's focus either way.
 function unfold(snippet, fold, open) {
   const lines = snippet.querySelectorAll(`[data-folded="${fold}"]`);
   for (const line of lines) line.classList.toggle("is-unfolded", open);
@@ -41,7 +41,8 @@ function unfold(snippet, fold, open) {
   if (!pill || !lines.length) return;
   pill.setAttribute("aria-expanded", String(open));
   const focused = document.activeElement === pill;
-  (open ? lines[lines.length - 1] : lines[0].previousElementSibling).append(pill);
+  if (open) lines[lines.length - 1].after(pill);
+  else lines[0].before(pill);
   if (focused) pill.focus({ preventScroll: true });
 }
 
@@ -67,23 +68,6 @@ export function codeLines(markup) {
   return lines;
 }
 
-// The docstring of the definition a snippet opens with, as [first, last], indexes of its lines, when it runs over
-// three lines or more; its first line stays in view and the rest fold under it. Null for a shorter one or none.
-export function docstringFold(text) {
-  const lines = text.split("\n");
-  const opens = lines.findIndex((line) => /^\s*(async def|def|class)\b/.test(line));
-  if (opens < 0) return null;
-  // A signature may run over several lines; the body starts after the one that ends in a colon.
-  let body = opens;
-  while (body < lines.length && !/:\s*(#.*)?$/.test(lines[body])) body += 1;
-  const first = body + 1;
-  const quote = lines[first]?.trim().match(/^[rbuRBU]?("""|\'\'\')/)?.[1];
-  if (!quote) return null;
-  if (lines[first].trim().slice(lines[first].trim().indexOf(quote) + 3).includes(quote)) return null;
-  const last = lines.findIndex((line, index) => index > first && line.includes(quote));
-  return last - first >= 2 ? [first, last] : null;
-}
-
 // Ranges of lines in order, those that overlap or touch joined into one: [[180, 181], [182, 183], [187, 187]]
 // is [[180, 183], [187, 187]].
 export const mergeRanges = (ranges) => [...ranges].sort(([a], [b]) => a - b).reduce((merged, [first, last]) => {
@@ -101,36 +85,38 @@ export const linesLabel = (ranges) => {
     first === last ? first : `${first}–${last}`).join(", ")}`;
 };
 
-// What a snippet folds, as [first, last, docstring] indexes of its lines, in order: its docstring (docstringFold), and
-// the blocks its lesson folds (`folds`, ranges numbered as in the file), the machinery a stage passes through that the
-// lesson does not teach. A fold's first line stays in view with the control at its end; the lines under it fold.
-export function snippetFolds({ line, text }, folds = [], index = 0) {
-  const docstring = docstringFold(text);
-  return [...(docstring ? [[...docstring, true]] : []), ...folds.filter(([snippet]) => snippet === index)
-    .map(([, first, last]) => [first - line, last - line, false])].sort(([a], [b]) => a - b);
-}
+// What a snippet folds, as [first, last] indexes of its lines, in order: the runs of lines the lesson says nothing of and
+// no stage marks (`folds` in the built course, numbered as in the file). A fold's first line stays in view; the lines
+// under it fold.
+export const snippetFolds = ({ line }, folds = [], index = 0) => folds.filter(([snippet]) => snippet === index)
+  .map(([, first, last]) => [first - line, last - line]);
 
-// About this many lines of a snippet show in its box at once (`.code-block` in styles.css).
-export const CODE_ROOM = 22;
-
-// The runs of lines a stage folds away while it is marked, as [first, last] line numbers: where the lines it marks
-// in one snippet are further apart than the box shows, each run of three or more unmarked lines between them folds
-// under its first, so every marked line shows at once. Empty where they already fit.
-export function stageGaps(ranges, room = CODE_ROOM) {
-  const merged = mergeRanges(ranges);
-  if (!merged.length || merged.at(-1)[1] - merged[0][0] + 1 <= room) return [];
-  return merged.slice(1).map(([first], index) => [merged[index][1] + 1, first - 1]).filter(([a, b]) => b - a >= 2);
-}
-
-// A pill at the end of a line, which opens the lines folded under it or folds them again. Its words are drawn by CSS
-// from its data, so copying the code never copies them. Inside <pre> any space between its tags would show.
+// A pill on a row of its own after a line, which opens the lines folded under that line or folds them again. Its words
+// are drawn by CSS from its data, so copying the code never copies them. Inside <pre> any space between its tags would
+// show.
 // `indent` is how far in, in characters, the lines it holds start, so a pill standing in their place starts there.
-const foldPill = (data, hidden, label, indent = 0) => [`<button type="button" class="code-fold" ${data}`,
-  ` style="--indent:${indent}" aria-expanded="false"`,
-  ` aria-label="${label}"><span data-text="${hidden} more ${hidden === 1 ? "line" : "lines"}"></span>`,
-  `<span data-text="fold"></span></button>`].join("");
+const foldPill = (fold, hidden, indent) => [`<button type="button" class="code-fold" data-code-fold="${fold}"`,
+  ` style="--indent:${indent}" aria-expanded="false" aria-label="Show the ${hidden} lines folded here">`,
+  `<span data-text="${hidden} more lines"></span><span data-text="fold"></span></button>`].join("");
 
-function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds = []) {
+// What the lesson says of a few lines, in words, on a row of its own over the first of them. Selecting the code leaves
+// it out (styles.css).
+const noteRow = (words, indent) =>
+  `<span class="code-says" style="--indent:${indent}"><span>${aboutMarkup(words)}</span></span>`;
+
+// How far in each line of a snippet starts where the card is narrow, as on a phone. A line aligned under the bracket it
+// goes on from, more than two steps further in than the line before, stands one step in from that line instead.
+export function phoneLeads(source) {
+  let from = 0;
+  return source.map((text) => {
+    const lead = Math.max(text.search(/\S/), 0);
+    if (lead > from + 8) return from + 4;
+    if (text.trim()) from = lead;
+    return lead;
+  });
+}
+
+function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds = [], notes = []) {
   const count = text.split("\n").length;
   // How far in the first of some lines with words starts, by their places in the snippet.
   const source = text.split("\n");
@@ -138,16 +124,13 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
   // The least indent of its lines with words, which a phone leaves out (styles.css), and each line's own.
   const indents = source.filter((one) => one.trim()).map((one) => one.search(/\S/));
   const base = indents.length ? Math.min(...indents) : 0;
-  const leadOf = (at) => Math.max(source[at].search(/\S/), 0);
-  const shut = snippetFolds({ line, text }, folds, index);
-  // What each stage marks in this snippet, by the stage's place in `steps`. A range names its snippet, so two
-  // snippets whose line numbers overlap never share a mark.
-  const marked = Object.entries(steps).map(([stage, ranges], at) =>
-    [stage, ranges.filter(([snippet]) => snippet === index).map(([, first, last]) => [first, last]), at]);
-  // A snippet whose lesson folds its machinery already fits each stage's lines, so its stages fold no gaps of their own:
-  // a line carries one fold control at most.
-  const gaps = shut.some(([, , docstring]) => !docstring) ? []
-    : marked.flatMap(([, ranges, at]) => stageGaps(ranges).map(([first, last]) => ({ at, first, last })));
+  const leadOf = (at) => Math.max(source[at].search(/\S/), 0), leads = phoneLeads(source);
+  const shut = snippetFolds({ line }, folds, index);
+  const says = new Map(notes.filter(([snippet]) => snippet === index).map(([, first, , words]) => [first, words]));
+  // What each stage marks in this snippet. A range names its snippet, so two snippets whose line numbers overlap never
+  // share a mark.
+  const marked = Object.entries(steps).map(([stage, ranges]) =>
+    [stage, ranges.filter(([snippet]) => snippet === index).map(([, first, last]) => [first, last])]);
   // Each place a line may wrap on a phone, between names (CODE_BREAKS), marked before the code is colored and
   // set as <wbr> after: a desktop's lines never wrap, so there it changes nothing.
   const lines = codeLines(highlightPython(text.replace(CODE_BREAKS, "$&\u0001"))).map((colored, at) => {
@@ -155,23 +138,12 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
     const number = line + at;
     const folded = shut.findIndex(([first, last]) => at > first && at <= last);
     const opens = shut.findIndex(([first]) => at === first);
-    const hidden = opens < 0 ? 0 : shut[opens][1] - shut[opens][0];
-    const label = opens < 0 ? "" : shut[opens][2] ? `Show the docstring's other ${hidden} lines`
-      : `Show the ${hidden === 1 ? "line" : `${hidden} lines`} folded under this one`;
-    const control = opens < 0 ? "" : foldPill(`data-code-fold="${opens}"`, hidden, label,
+    const control = opens < 0 ? "" : foldPill(opens, shut[opens][1] - shut[opens][0],
       indentOf(shut[opens][0] + 1, shut[opens][1]));
-    // A stage's gap folds under its first line, behind a pill that shows only while that stage is marked and opens
-    // that gap alone. A gap is named by its stage and its first line: "0:53".
-    const pills = gaps.filter(({ first }) => first === number).map(({ at: stage, first, last }) =>
-      foldPill(`data-code-gap="${stage}:${first}" hidden`, last - first,
-        `Show the ${last - first} lines between the marked ones`, indentOf(first + 1 - line, last - line))).join("");
-    const under = gaps.filter(({ first, last }) => number > first && number <= last)
-      .map(({ at: stage, first }) => `${stage}:${first}`);
     // A line's indent is a span of its own, which a phone draws half as wide (`.code-lead`).
     const led = markup.replace(/^((?:<span[^>]*>)*)( +)/, '$1<span class="code-lead">$2</span>');
-    return `<span class="code-line" data-line="${number}"${folded < 0 ? "" : ` data-folded="${folded}"`}${
-      under.length ? ` data-gaps="${under.join(" ")}"` : ""} style="--lead:${leadOf(at)}">${led}${control}${
-      pills}</span>`;
+    return `${says.has(number) ? noteRow(says.get(number), leadOf(at)) : ""}<span class="code-line" data-line="${
+      number}"${folded < 0 ? "" : ` data-folded="${folded}"`} style="--lead:${leads[at]}">${led}</span>${control}`;
   });
   // What each stage marks, every variant laid in one cell so the caption keeps its width from stage to stage. A range
   // of lines stands whole on its line: a word joiner after its dash keeps "468–472" from breaking there.
@@ -217,7 +189,8 @@ export function codeCardMarkup(lesson, runner = "uv") {
       ${snippets.length ? `<div class="code-panel" role="tabpanel" id="code-panel-code-${id}"
         aria-labelledby="code-tab-code-${id}" data-code-panel="code">${
         lesson.codeAbout ? `<p class="code-about">${aboutMarkup(lesson.codeAbout)}</p>` : ""}${
-        snippets.map((item, index) => snippetMarkup(item, lesson.steps, index, lesson.folds)).join("")}</div>` : ""}
+        snippets.map((item, index) => snippetMarkup(item, lesson.steps, index, lesson.folds, lesson.notes)).join("")
+      }</div>` : ""}
       ${lesson.example ? `<div class="code-panel" role="tabpanel" id="code-panel-run-${id}"
         aria-labelledby="code-tab-run-${id}" data-code-panel="run" ${snippets.length ? 'aria-hidden="true" inert' : ""}>
         ${lesson.exampleAbout ? `<p class="code-about">${aboutMarkup(lesson.exampleAbout)}</p>` : ""}
@@ -281,8 +254,6 @@ export function mountCodeCard(root) {
       unfold(snippet, fold.dataset.codeFold, fold.getAttribute("aria-expanded") !== "true");
       if (block && block.scrollHeight > block.clientHeight) block.scrollTop += fold.getBoundingClientRect().top - was;
     }
-    const gap = event.target.closest("[data-code-gap]");
-    if (gap) openGap(gap, gap.getAttribute("aria-expanded") !== "true");
     const copy = event.target.closest("[data-code-copy]");
     if (copy) {
       const source = copy.closest(".code-snippet")?.querySelector("pre code")
@@ -303,44 +274,22 @@ export function mountCodeCard(root) {
   // itself never moves. A stage the lesson names no lines for, or a Run trace's phase, leaves nothing marked.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const steps = JSON.parse(card.dataset.steps || "{}");
-  const stages = Object.keys(steps);
-  // A stage whose marked lines stand further apart than the box shows folds the lines between them while it is
-  // marked. Each gap's pill opens that gap alone, and it stays open while its stage is marked; a stage marked again
-  // folds its gaps again, so every line it marks shows at once. A gap is named by its stage and first line, "0:53".
-  const opened = new Set();
   let marked = null;
-  const gapsOf = (line) => (line.dataset.gaps ?? "").split(" ").filter(Boolean);
-  const stageOf = (gap) => Number(gap.split(":")[0]);
-  const showGaps = (snippet, at) => {
-    const open = (gap) => opened.has(`${snippet.dataset.snippet}:${gap}`);
-    for (const line of snippet.querySelectorAll("[data-gaps]"))
-      line.classList.toggle("is-gapped", gapsOf(line).some((gap) => stageOf(gap) === at && !open(gap)));
-    for (const pill of snippet.querySelectorAll("[data-code-gap]")) {
-      const own = stageOf(pill.dataset.codeGap) === at;
-      pill.hidden = !own;
-      pill.setAttribute("aria-expanded", String(own && open(pill.dataset.codeGap)));
-    }
-  };
-  function openGap(pill, open) {
-    const snippet = pill.closest(".code-snippet"), key = `${snippet.dataset.snippet}:${pill.dataset.codeGap}`;
-    if (open) opened.add(key);
-    else opened.delete(key);
-    showGaps(snippet, stageOf(pill.dataset.codeGap));
-  }
   // `scroll` is false, "smooth" or "instant".
   const mark = (stage, scroll) => {
-    if (stage !== marked) opened.clear();
     marked = stage;
     for (const snippet of card.querySelectorAll(".code-snippet")) {
       const ranges = (steps[stage] ?? []).filter(([index]) => index === Number(snippet.dataset.snippet))
         .map(([, from, to]) => [from, to]);
-      showGaps(snippet, stages.indexOf(stage));
       let first = null;
       for (const line of snippet.querySelectorAll(".code-line")) {
         const number = Number(line.dataset.line);
         const on = ranges.some(([from, to]) => number >= from && number <= to);
         line.classList.toggle("is-step", on);
-        if (on) first ??= line;
+        // What the lesson says of a line stands on the line's band, and comes into view with it.
+        const note = line.previousElementSibling?.matches(".code-says") ? line.previousElementSibling : null;
+        note?.classList.toggle("is-step", on);
+        if (on) first ??= note ?? line;
       }
       for (const label of snippet.querySelectorAll("[data-code-now]")) {
         const on = label.dataset.codeNow === stage;
@@ -355,7 +304,7 @@ export function mountCodeCard(root) {
       // A quarter of the box above the first marked line, unless the last would then stand under the box's foot or
       // its fade: it stops on the top of a line it can reach, so its upper edge never cuts a line through its
       // letters, and the edge it holds more past fades (watchEdges), so a mark in that band is not yet in view.
-      const tops = [...block.querySelectorAll(".code-line")].filter((line) => line.offsetParent)
+      const tops = [...block.querySelectorAll(".code-line, .code-says")].filter((line) => line.offsetParent)
         .map((line) => line.offsetTop);
       const to = showLines({ top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight, tops,
         at: block.scrollTop, height: block.clientHeight, max: block.scrollHeight - block.clientHeight,
@@ -396,8 +345,12 @@ export function lessonMarkdown(lesson) {
     lines.push("", `**${concept.title}.** ${concept.text}`,
       ...(concept.rows ?? []).filter((row) => !row.aside).map((row) => `- ${row.tag}: ${row.text}`));
   if (lesson.codeAbout && lesson.snippets?.length) lines.push("", lesson.codeAbout);
-  for (const { file, name, line, text } of lesson.snippets ?? [])
-    lines.push("", `## Code: \`${name}\` in ${file}, from line ${line}`, "", "```python", text, "```");
+  for (const [index, { file, name, line, text }] of (lesson.snippets ?? []).entries()) {
+    const notes = (lesson.notes ?? []).filter(([snippet]) => snippet === index);
+    lines.push("", `## Code: \`${name}\` in ${file}, from line ${line}`, "",
+      ...notes.map(([, first, last, words]) => `- ${linesLabel([[first, last]])}: ${words}`), ...notes.length ? [""] : [],
+      "```python", text, "```");
+  }
   if (lesson.example) lines.push("", "## Run the example", "", "```bash", lesson.example, "```");
   const study = studyFor(lesson.id);
   if (study) {

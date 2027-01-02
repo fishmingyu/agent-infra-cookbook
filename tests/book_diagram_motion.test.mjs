@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { eased, LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
-import { ENTRY_SHARE, flowArriving, flowComing, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally,
+import { ENTRY_SHARE, flowMarkup, flowMotionPlan, flowStages, flowState, flowTally,
   flowTimeline, hasFlow, SEEN_SHARE, tallyName, VALUE_SHOWN } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { carryStop, enterPlan, flowRows, giveWay, hastenPlan, nameOut, passOver, reaches, tailEase, UNSEEN, wayShare }
@@ -19,7 +19,7 @@ import {
   wayBetween,
 } from "../book/learn/lesson-diagram-motion.mjs";
 import { holdFor, lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
-import { readingMs } from "../book/learn/text.mjs";
+import { lookMs, readingMs } from "../book/learn/text.mjs";
 import { timelineFrame, waitLeft } from "../book/learn/timeline.mjs";
 
 const read = name => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -323,8 +323,8 @@ test("a lesson diagram's name a pill crosses fades while the pill is over it, as
   assert.equal(crossing(way, pill, { left: 40, top: 40, right: 60, bottom: 50 }), null);
   assert.equal(crossing(way, pill, { left: 95, top: 75, right: 105, bottom: 85 }), null);
   // The player reads the names before any motion is set, a part's by its words and a row's role, and fades each with
-  // a filter on the frame's clock, as Programmatic Tools' run_program(code) crosses Context's name and its rows' roles
-  // (R13 UI).
+  // a filter on the frame's clock, as Programmatic Tools' run_program(code) crossed Context's name and its rows' roles
+  // while Tools stood over Context (R13 UI).
   const player = read("lesson-diagram-motion.mjs");
   assert.match(player, /const names = tokens\.length \? crossable\(ahead\) : \[\];/);
   assert.match(player, /\[\.\.\.scene\.querySelectorAll\("\.diagram-name, \.player-chip"\)\]/);
@@ -415,7 +415,8 @@ test("by right angles a pill sets out from its cheapest spot, leans into the nex
   assert.ok(hidden <= 380 - (408 - 60) + 1, `hides ${hidden}px of the row: ${through}`);
   // A row whose first words it could hide whole, its last ones showing beside it, as a tool's name with its result
   // (`end`, where the row ends), reads cut at its start: it crosses the row at its end instead, as Programmatic Tools'
-  // calls do down a phone's Tools panel. Without `end` the first words are a line of their own, hidden whole.
+  // calls did down a phone's Tools panel while each showed its result. Without `end` the first words are a line of
+  // their own, hidden whole.
   const start = { left: 225, top: 100, right: 275, bottom: 120 }, rest = { left: 320, top: 100, right: 380, bottom: 120 };
   const below = { left: 200, top: 340, right: 420, bottom: 380 };
   const across = (end) => routeAround([[[250, 40], 0]], { box: below, edge: "top", ideal: [250, 360] }, size,
@@ -438,10 +439,10 @@ test("by right angles a pill sets out from its cheapest spot, leans into the nex
 
 // Every pill of every lesson diagram, at 1440, 1024 and 390 wide, as the page planned and drew it on each Next from
 // the first frame to the last: what the page measured as the pill set off (`given`: the boxes it leaves and reaches,
-// the lines of words on screen before and after the frame, each with its cell and holder, the other places' rows,
-// the scene's hairlines, what shows of a scene that scrolls as the pill opens and lands, the bar whose status slot it
-// lands on, and where the frame's pills planned before it rest), the points of its way and its keyframes, which hold
-// its rest spots, its timing and its fade.
+// the one it never leaves (`fence`), the lines of words on screen before and after the frame, each with its cell and
+// holder, the other places' rows, the scene's hairlines, what shows of a scene that scrolls as the pill opens and lands,
+// the bar whose status slot it lands on, and where the frame's pills planned before it rest), the points of its way and
+// its keyframes, which hold its rest spots, its timing and its fade.
 // Each scene keeps its boxes and its cells' names once; a line of words is four numbers: its box, its cell (-1 for
 // none), its holder and its flags (1 the source's, 2 the target's, 4 in the place the pill leaves, 8 a status pill),
 // and a hairline the number of its box.
@@ -470,6 +471,13 @@ test("every pill takes the way, the rest spots, the timing and the fade the page
       assert.deepEqual(way, points, where);
       assert.deepEqual(flight(way, given.bounds, zoom).keyframes, keyframes, where);
       assert.equal(given.travel, Math.round(MOTION.travel * 1.45 * (given.path === "lane" ? 1.5 : 1)), where);
+      // It stays inside the way it is sent in, one call at a time or one program, whichever stands beside it: routed
+      // through the gap between the two, a call of the one seemed to go to the other.
+      for (const point of points) {
+        const pill = pillAt(point, given.size), { fence } = given;
+        assert.ok(pill.left >= fence.left && pill.right <= fence.right && pill.top >= fence.top
+          && pill.bottom <= fence.bottom, `${where}: ${point}`);
+      }
       pills++;
     }
   }
@@ -526,13 +534,21 @@ test("the sentence says a frame once its motion is over, under Play and the next
     const jump = motionPlan(before, after, diagram, "jump");
     assert.deepEqual(sentencePlan(after, "jump", jump.evidence), { now: after.caption, at: 0 }, where);
   }
-  // Fewer since Isolation Levels, A Grader Out of Reach, Agent Teams and Handoffs became flow figures.
+  // Fewer since Sandbox Strength, A Grader Out of Reach, Agent Teams and Handoffs became flow figures.
   assert.ok(waits >= 7, waits);
+  // A cue that is the frame's own sentence is read once. It stands from the start and takes no time before `at`, which
+  // another cue does, and its clock goes on once all has moved (`settle`): read twice, the frame that runs Programmatic
+  // Tools' program stood 16s under Play.
+  const words = "Tools runs the program it was sent.";
+  assert.deepEqual(sentencePlan({ caption: words, during: words }, "play", 1200), { now: words, at: 1200 });
+  assert.deepEqual(sentencePlan({ caption: "It is done.", during: words }, "play", 1200),
+    { now: words, at: readingMs(words) });
   // The figure asks for one plan whichever control reached the frame: Play ("tick") and a step of one frame both play
   // the frame's motion and wait; a step's own timer shows the sentence when Play is not there to.
   const source = read("lesson-diagrams.mjs");
   assert.match(source, /const moving = mode === "tick" \|\| mode === "step" \? "play" : "jump";/);
   assert.match(source, /const said = sentencePlan\(current, moving, motion\.enter\(before, held, diagram, moving, snapshot\)\);/);
+  assert.match(source, /if \(current\.during !== current\.caption\) showCaption\(current\.caption\);/);
   // While the view glides to where a pill sets off, as on a phone, the frame holds its motion: the pill leaves, and
   // its source and target change, no sooner than the view arrives, and the sentence waits for all of it (ML4-02).
   const [before, after] = [lessonDiagramState("program", 1), lessonDiagramState("program", 2)];
@@ -552,6 +568,10 @@ test("every figure keeps one reading pace, and Play's first move waits for what 
   // One pace for the book: 700ms to find the sentence and look back at the picture, and 270ms a word. At 240ms a word
   // and nothing more, 280 of 774 Chinese sentences and 161 of 737 English ones left before a beginner had read them.
   assert.equal(readingMs("one two three"), 700 + 3 * 270);
+  // A row a step brings into view is skimmed beside its sentence: 250ms to find it and 100ms a word. Counted as 250ms
+  // whatever it held, a step that added ten lines of JSON moved on with them unread.
+  assert.equal(lookMs(), 250);
+  assert.equal(lookMs('<div class="flow-line"><svg><path d="M0 0"/></svg><span>one two</span>&nbsp;<b>three</b></div>'), 550);
   for (const file of ["flow.mjs", "lesson-diagrams.mjs", "player.mjs", "structured-output.mjs"]) {
     assert.match(read(file), /readingMs\(/, file);
     assert.doesNotMatch(read(file), /readingWords/, `${file} keeps no pace of its own`);
@@ -563,9 +583,20 @@ test("every figure keeps one reading pace, and Play's first move waits for what 
   // What has already been read comes off it.
   assert.equal(holdFor(long, 1750, 2000), readingMs(long) - 2000);
   assert.equal(holdFor(long, 1750, Infinity), 1750);
+  // What a frame changes is looked over once it has come to rest, however long its sentence has stood: a cell it brings
+  // into view by its words, a program's code among them, a mark or a count 250ms, 5s at most, and then what the frame
+  // asks for itself (`lingerMs`). Programmatic Tools' program left the screen 2.3s after its five lines had shown.
+  assert.equal(holdFor(long, 1750, Infinity, 900), 1750 + 900);
+  const look = position => lessonDiagramState("program", position).look;
+  const named = id => lessonDiagrams.program.cells.find(cell => cell.id === id);
+  assert.equal(look(0), lookMs(named("l-user").title));
+  // The second request: its call is new, and the count goes from 1 to 2.
+  assert.equal(look(3), lookMs(named("l-ask-2").title) + lookMs());
+  const program = lessonDiagrams.program.stages.flatMap(stage => stage.frames).findIndex(frame => frame.changes["r-run"]);
+  assert.equal(look(program), lookMs(`${named("r-run").title} ${lessonDiagrams.program.code}`) + 3000);
   const source = read("lesson-diagrams.mjs");
   assert.match(source, /let remaining = null;\n\s+let shownAt = Infinity;/);
-  assert.match(source, /const holdLeft = \(\) => holdFor\(current\.caption, plan\.frameMs, performance\.now\(\) - shownAt\);/);
+  assert.match(source, /const holdLeft = \(\) => holdFor\(current\.caption, plan\.frameMs, performance\.now\(\) - shownAt, current\.look\);/);
   assert.match(source, /if \(text === current\.caption\) shownAt = performance\.now\(\);/);
   // Play's first move takes off how long the reader has been at the figure, and waits a second at least, in which the
   // eye goes from the button to the picture. Counted from when the page loaded, the first sentence went 0.1s after Play
@@ -574,7 +605,7 @@ test("every figure keeps one reading pace, and Play's first move waits for what 
   assert.equal(waitLeft(3000, performance.now() - 60000), 1000);
   assert.equal(waitLeft(600, Infinity), 600);
   assert.ok(Math.abs(waitLeft(3000, performance.now() - 1000) - 2000) < 100);
-  assert.match(source, /const startLeft = \(\) => waitLeft\(holdFor\(current\.caption, plan\.frameMs\), shownAt\);/);
+  assert.match(source, /const startLeft = \(\) => waitLeft\(holdFor\(current\.caption, plan\.frameMs, 0, current\.look\), shownAt\);/);
   assert.match(source, /watchSeen\(el, \(\) => \{ shownAt = performance\.now\(\); \}\);/);
   assert.match(source, /schedule\(remaining \?\? startLeft\(\)\);/);
   assert.match(source, /seek\(0, "jump"\);\n\s+shownAt = performance\.now\(\);/);
@@ -794,14 +825,14 @@ test("a film's sentence opens with a capital or a name from the code, marks ever
     });
   }
   assert.ok(flowMarkup("swarm").includes("Tools runs <code>run_swarm</code>, which starts clerks"));
-  assert.ok(flowMarkup("swarm").includes("<code>max_running</code> is 3: there are three slots"));
+  assert.ok(flowMarkup("swarm").includes("run at once (<code>max_running</code>), so only three clerks start"));
   assert.ok(flowMarkup("injection").includes("<code>sh</code> starts <code>curl</code> inside the sandbox"));
   assert.match(read("tools-walkthrough.css"),
     /\.flow-said-now code \{\n {2}padding: 1px 4px;[^}]*font: 400 var\(--text-xs\) \/ 1 var\(--mono\);/);
 });
 
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
-  assert.equal(flowIds.length, 61);
+  assert.equal(flowIds.length, 62);
   let travels = 0, shifts = 0;
   // The part a point stands in, the innermost, as the figure draws its parts in `state`, where a frame may move one
   // (Structured Output's panels).
@@ -849,11 +880,16 @@ test("in a flow figure what changes place travels, what appears or leaves fades 
     assert.ok(plan.end <= flowTimeline(id).frameMs, `${where} ends at ${plan.end}`);
   }
   // Enough trips that the rules above are held: panels now land their rows where they stand, so fewer things travel
-  // (Sessions, Branches, Structured Output and Test the Grader now move none, and MCP
+  // (Sessions, Structured Output and Test the Grader now move none, and MCP
   // Loading's search and receipt are rows of its Context). Two rows of Prompt Caching shift where its last
   // conversation starts, from the one that ends each message with the time.
   assert.ok(travels > 30, travels);
   assert.ok(shifts >= 9, shifts);
+  // Branches' heads go from message to message: session 2's travels to its first message on the other branch, then
+  // goes down to its next, and a rewind takes session 1's up.
+  const heads = flowSteps.filter(({ id }) => id === "branches").flatMap(({ plan }) => ["h1", "h2"]
+    .map((key) => [key, plan.things[key]?.kind]).filter(([, kind]) => ["travel", "glide"].includes(kind)));
+  assert.deepEqual(heads, [["h2", "travel"], ["h2", "glide"], ["h1", "glide"]]);
 });
 
 test("cause before effect in a flow figure: the source changes, the thing travels, and what it acts on changes as it lands", () => {
@@ -934,12 +970,20 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const masked = flowMotionPlan("hooks", offsets("hooks")[1] + 1, offsets("hooks")[1] + 2);
   assert.deepEqual([masked.things.masked.moment, masked.lanes.resultOn.depart],
     [masked.lanes.resultBack.land, masked.lanes.resultBack.land]);
-  // Model Context Protocol: MCP Client sends tools/call once Tools has passed it the call, and the message stands on
-  // the wire's panel from then; the server's result appears there as it reaches MCP Client.
-  const sentOn = flowMotionPlan("mcp", offsets("mcp")[2], offsets("mcp")[2] + 1);
+  // Model Context Protocol: the request goes out once the Loop has the tools, with the user's message. MCP Client sends
+  // tools/call once Tools has passed it the call, and the message stands on the wire's panel from then; the server's
+  // result appears there as it reaches MCP Client. The next request holds the call and its result as it leaves, and the
+  // answer once the response lands.
+  const call = offsets("mcp")[2];
+  const offered = flowMotionPlan("mcp", call - 1, call);
+  assert.deepEqual([offered.lanes.request.depart, offered.things.asked.moment], [offered.lanes.give.land, offered.lanes.give.land]);
+  const sentOn = flowMotionPlan("mcp", call + 1, call + 2);
   assert.deepEqual([sentOn.lanes.send.depart, sentOn.things.wCall.moment], [sentOn.lanes.pass.land, sentOn.lanes.pass.land]);
-  const answered = flowMotionPlan("mcp", offsets("mcp")[2] + 1, offsets("mcp")[2] + 2);
+  const answered = flowMotionPlan("mcp", call + 2, call + 3);
   assert.equal(answered.things.wResult.moment, answered.lanes.answer.land);
+  const replied = flowMotionPlan("mcp", call + 4, call + 5);
+  assert.deepEqual([replied.things.called.moment, replied.things.told.moment, replied.things.answer.moment],
+    [replied.lanes.request.depart, replied.lanes.request.depart, replied.lanes.reply.land]);
   // Permissions lights as the read arrives, and the rule's verdict is counted then; the read goes on into the page,
   // which Tools reads.
   const gate = flowMotionPlan("injection", 1, 2);
@@ -947,12 +991,12 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const page = flowMotionPlan("injection", 2, 3);
   assert.deepEqual([page.things.read.kind, page.things.read.into], ["carry", [606, 14, 116, 34]]);
   // "Nothing running" gives way as the reworded upload arrives, and the draft is marked landed, and counted, as it
-  // lands. In the sandbox a command needs no question, so nobody says yes on the way.
+  // lands, in the stage's last step. In the sandbox a command needs no question, so nobody says yes on the way.
   const past = offsets("injection")[3], draft = offsets("injection")[4];
   const starts = flowMotionPlan("injection", past + 2, past + 3);
   assert.equal(starts.things.idle.moment + MOTION.fade, starts.things.reworded.land);
   assert.equal(starts.things.say, undefined);
-  const lands = flowMotionPlan("injection", draft, draft + 1);
+  const lands = flowMotionPlan("injection", draft + 1, draft + 2);
   assert.deepEqual([lands.things.written.moment, lands.metrics], [lands.things.written.land, lands.things.written.land]);
   // Durable execution: Tools writes once the call has reached it, and the order appears in the order system's panel,
   // and is counted, as the write lands there.
@@ -966,8 +1010,8 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const error = flowMotionPlan("trajectory", 2, 3);
   assert.equal(error.things.e.kind, "appear");
   assert.equal(error.things.e.moment, error.lanes.result.land);
-  const call = flowMotionPlan("workspace", 0, 1);
-  assert.equal(call.things.search.moment, call.lanes.adds.land);
+  const searching = flowMotionPlan("workspace", 0, 1);
+  assert.equal(searching.things.search.moment, searching.lanes.adds.land);
   // A stage that starts lets go of what the stage before left, where it stands: Done Check's next run drops the
   // answers of the one before.
   const never = flowStages("done-check").findIndex((stage) => stage.name === "Never fixed");
@@ -980,8 +1024,9 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   assert.ok(savePlan.lanes.save.draw);
   for (const key of ["s6", "s7"]) assert.equal(savePlan.things[key].moment, savePlan.lanes.save.land, key);
   assert.equal(savePlan.parts.detailSession, savePlan.lanes.save.land);
-  // Saved Facts: the call and its result appear in Context's panel as Context loads them from Session.
-  const batchAt = offsets("memory")[1] - 1;
+  // Saved Facts: the call and its result appear in Context's panel as Context loads them from Session, a frame before
+  // the answer that ends the first conversation.
+  const batchAt = offsets("memory")[1] - 2;
   const batch = flowMotionPlan("memory", batchAt - 1, batchAt);
   for (const key of ["call", "result"]) assert.equal(batch.things[key].moment, batch.lanes.load.land, key);
 });
@@ -1205,9 +1250,10 @@ test("a word a swap or a change of look keeps stays at full ink, or glides the f
 });
 
 // The swaps a reader saw blink (round 9, item 4): a thing that leaves and the one that takes its place, keeping some
-// of its words where they stand, in the frame where one gives way to the other.
-const SWAPS = [["skills", 5, "noted", "listed"], ["hooks", 3, "sys", "sysAdded"], ["hooks", 12, "sys", "sysAdded"],
-  ["memory", 24, "listed3", "listed4"], ["branches", 6, "h2b", "h2c"], ["workspace", 11, "edit", "edit2"],
+// of its words where they stand, in the frame where one gives way to the other. Branches' head was one of them: it is
+// one label now, which moves to the message it points to, and Prompt Caching's clock stands here in its place.
+const SWAPS = [["skills", 4, "named", "listed"], ["hooks", 3, "sys", "sysAdded"], ["hooks", 12, "sys", "sysAdded"],
+  ["memory-flush", 11, "listed3", "listed4"], ["caching", 7, "clock11", "clock15"], ["workspace", 11, "edit", "edit2"],
   ["testloop", 7, "readCall", "edit2"]];
 
 test("a thing that leaves stays until what takes its place has faded in, and its other words go just before", () => {
@@ -1292,7 +1338,7 @@ test("a tall film's held foot says the numbers that change again, by short names
   // Agent Swarm's clerks stop while their tile stands far over the screen on a phone: the foot keeps the count.
   const swarm = flowStages("swarm").flatMap((stage, s) => Array.from({ length: stage.frames }, (_, f) => flowTally("swarm", s, f)));
   assert.deepEqual([...new Set(swarm)], [[0, 0], [1, 0], [1, 2], [1, 4], [1, 6], [1, 12], [2, 12]]
-    .map(([parent, clerks]) => `Requests by parent ${parent} · by stopped clerks ${clerks}`));
+    .map(([parent, clerks]) => `Requests by parent ${parent} · by finished clerks ${clerks}`));
   const markup = flowMarkup("swarm");
   assert.ok(markup.includes('<div class="flow-tally" aria-hidden="true"><p data-flow-tally></p><p>'
     + '<span data-tally="parent">Requests by parent <b>0</b></span>'));
@@ -1359,90 +1405,39 @@ test("on a phone a film's held foot carries a line for its hung track: the share
   assert.match(read("flow.mjs"), /if \(progress\) progress\.style\.width = `\$\{input\.value \/ input\.max \* 100\}%`;/);
 });
 
-test("no film's panel stands empty where a frame settles, and no two of its outlines share a place", () => {
+test("no film's panel stands empty where a frame settles: one with no row yet says so under its name", () => {
   // A panel is a part some row of its film stands in at some frame. Wherever a frame settles and the panel is in the
-  // picture, it holds a thing: a row, the faint line that says it holds none yet, or the outline of a row it holds
-  // later (`coming`). Loop's own panel says it holds nothing each time its batch has gone up to Context. Of the rows
-  // that land in one place, as Messages' first turn and the one that takes its place, only the first is outlined.
+  // picture, it holds a thing: a row, or the faint line that says it holds none yet, never both. First-year readers
+  // took the dashed rows that used to stand there, each with its role, for messages that had failed to load.
   const part = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
-  const row = /data-thing="([^"]+)">\s*<div class="flow-line/g;
+  const row = /data-thing="([^"]+)"[^>]*>\s*<div class="flow-line/g;
   const inside = ([x, y], [left, top, width, height]) => x > left && x < left + width && y > top && y < top + height;
-  const empty = [], under = [];
-  // Each row with the panel it shares a place in, if any, and its style; and the outlines of `places` that stand
-  // more than 1px into a row `state` shows in a panel in view, or into one another, each `tall` as `lines` says.
-  const line = /data-thing="([^"]+)"(?: data-of="([^"]+)")?>\s*<div class="flow-line[^"]*"(?: style="([^"]*)")?/g;
-  const overlaps = (lines, state, places) => {
-    const tall = Object.fromEntries(lines.map((each) => [each.key, each.tall]));
-    const into = ([x, y], a, [ox, oy], b) => Math.abs(x - ox) < 1 ? (tall[a] + tall[b]) / 2 - Math.abs(y - oy) : 0;
-    return places.flatMap(([key, at], i) => [
-      ...lines.filter(({ key: other, panel }) => other !== key && state.things[other].show
-        && !state.hide.includes(panel) && into(at, key, state.things[other].at, other) > 1)
-        .map(({ key: other }) => `${key} under ${other}`),
-      ...places.slice(i + 1).filter(([other, place]) => into(at, key, place, other) > 1)
-        .map(([other]) => `${key} over ${other}`)]);
-  };
+  const wrong = [], bare = new Set();
   for (const id of new Set(flowIds)) for (const layout of ["wide", "phone"]) {
     const html = flowMarkup(id, { layout });
     const rows = [...html.matchAll(row)].map(([, key]) => key);
-    const frames = flowStages(id).flatMap(({ frames: count }, stage) =>
-      Array.from({ length: count }, (_, frame) => [stage, frame]));
-    const states = frames.map(([stage, frame]) => flowState(id, stage, frame, { layout }));
+    const states = flowStages(id).flatMap(({ frames }, stage) =>
+      Array.from({ length: frames }, (_, frame) => flowState(id, stage, frame, { layout })));
     for (const [, name, ...box] of html.matchAll(part)) {
-      const at = box.map(Number);
-      const holder = (state) => rows.some((key) => state.things[key].show && inside(state.things[key].at, at));
-      if (!states.some(holder)) continue;
+      const held = (state) => Object.keys(state.things)
+        .filter((key) => state.things[key].show && inside(state.things[key].at, state.boxes[name] ?? box.map(Number)));
+      if (!states.some((state) => held(state).some((key) => rows.includes(key)))) continue;
       states.forEach((state, n) => {
         if (state.hide.includes(name)) return;
-        const holds = Object.values(state.things).some((thing) => thing.show && inside(thing.at, at))
-          || Object.values(flowComing(id, ...frames[n], { layout })).some((place) => inside(place, at));
-        if (!holds) empty.push(`${id} ${layout} ${name} at frame ${n + 1}`);
+        const all = held(state), says = all.includes(`bare_${name}`);
+        if (says) bare.add(`${id} ${layout} ${name}`);
+        if (!all.length || (says && all.length > 1)) wrong.push(`${id} ${layout} ${name} at frame ${n + 1}: ${all}`);
       });
     }
-    frames.forEach((frame, n) => {
-      const places = Object.entries(flowComing(id, ...frame, { layout }));
-      places.forEach(([key, [x, y]], i) => places.slice(i + 1).forEach(([other, [ox, oy]]) => {
-        if (Math.abs(x - ox) < 1 && Math.abs(y - oy) < 12) empty.push(`${id} ${layout} ${key}, ${other} at ${n + 1}`);
-      }));
-    });
-    // An outline stands under no row its frame shows and no other outline, each as tall as its markup says wherever
-    // its style says it: Integrate's check, 45px tall, stood under the reviewer's prompt, 78px tall, whose height
-    // follows its width in its style and was read as a line's. A row of a panel out of view (`data-of`) holds no place.
-    const lines = [...html.matchAll(line)].map(([, key, panel, style = ""]) =>
-      ({ key, panel, tall: Number(style.match(/(?:^|;)height:(\d+)px/)?.[1] ?? 32) }));
-    frames.forEach((frame, n) => {
-      const places = Object.entries(flowComing(id, ...frame, { layout }));
-      under.push(...overlaps(lines, states[n], places).map((found) => `${id} ${layout} ${found} at ${n + 1}`));
-    });
   }
-  assert.deepEqual(empty, []);
-  assert.deepEqual(under, []);
-  // Most rows take their height from their words, so the page measures each and places the outlines again by what
-  // it found (`heights`). On a phone Done Check's notice is 140px tall: by a line's 32px the outline of an answer of
-  // a later run, s2, stood under it, from the frame that shows the notice until that run.
-  const drawn = { u: 50, a1: 34, n1: 140, c1: 68, t1: 68, a2: 50, s2: 34 };
-  const sent = flowState("done-check", 1, 1, { layout: "phone" }).things;
-  assert.deepEqual([sent.n1.show, sent.s2.show], [true, false]);
-  assert.ok(Object.keys(flowComing("done-check", 1, 1, { layout: "phone" })).includes("s2"));
-  assert.ok(!Object.keys(flowComing("done-check", 1, 1, { layout: "phone", heights: drawn })).includes("s2"));
-  // Whatever heights the page finds, no outline stands under a shown row or another outline by them.
-  for (const id of new Set(flowIds)) for (const layout of ["wide", "phone"]) {
-    const lines = [...flowMarkup(id, { layout }).matchAll(line)].map(([, key, panel], i) =>
-      ({ key, panel, tall: [30, 158, 68, 122, 45, 179, 86][i % 7] }));
-    const heights = Object.fromEntries(lines.map(({ key, tall }) => [key, tall]));
-    flowStages(id).forEach(({ frames: count }, stage) => {
-      for (let frame = 0; frame < count; frame++) {
-        const places = Object.entries(flowComing(id, stage, frame, { layout, heights }));
-        assert.deepEqual(overlaps(lines, flowState(id, stage, frame, { layout }), places), [],
-          `${id} ${layout}, stage ${stage}, frame ${frame}`);
-      }
-    });
-  }
-  // The film measures its rows as its stage is first laid out, before a rule or an outline is written, and again
-  // once the book's fonts have loaded.
-  assert.match(read("flow.mjs"), /const heights = rowHeights\(\);\n {4}rule\(current\);\n {4}outline\(heights\);\n {4}afterFonts\(\(\) => \{ if \(el\.isConnected\) outline\(rowHeights\(\)\); \}\);/);
+  assert.deepEqual(wrong, []);
+  assert.ok(bare.has("messages wide detailContext") && bare.has("messages phone detailContext"));
+  assert.match(flowMarkup("messages"), /data-thing="bare_detailContext"><div class="flow-line is-empty" style="width:\d+px">Nothing yet<\/div>/);
+  // A film that says more of an empty panel has a row of its own for it, and no second line.
+  assert.ok(!flowMarkup("subagents").includes("bare_") && flowMarkup("subagents").includes("Not started yet"));
   // Loop's "Nothing held" comes back once the batch it held has landed in Context, never over the batch.
   for (const layout of ["wide", "phone"]) {
-    const back = flowMotionPlan("loop", 3, 4, "play", { layout });
+    const back = flowMotionPlan("loop", 4, 5, "play", { layout });
     assert.equal(back.things.idle.moment, Math.max(...["a1", "r1", "r2"].map((key) => back.things[key].moment)));
   }
 });
@@ -1502,61 +1497,4 @@ test("a first line the page shows only from partway along draws from there, as i
   assert.match(read("flow.mjs"), /return share >= ENTRY_SHARE && still\(depart, depart \+ reaches\(share, duration\)\)\n {6}\? \{ enter: \{ lane: first\.id, share \} \} : \{\};/);
   // It stays undrawn until it sets off, so the part it skips never shows drawn while the page glides.
   assert.match(read("flow-motion.mjs"), /animate\(node, \[\{ "--flow-progress": 0 \}, \{ "--flow-progress": 0, offset: off \},\n {12}\{ "--flow-progress": lane\.start, offset: off, easing: tailEase\(lane\.start\) \}, \{ "--flow-progress": 1 \}\],/);
-});
-
-test("a film whose panels would wait empty stands the rows it shows later there as outlines, a message by its role", () => {
-  // Agent Swarm opens on Ada's ask: Context holds it alone, and the categories' panel holds nothing yet. The six calls
-  // stand as an outline where they land, and so do the six categories, until the frame that shows each.
-  const rest = flowComing("swarm", 0, 0);
-  assert.deepEqual(Object.keys(rest), ["six", "r1", "r2", "r3", "r4", "r5", "r6"]);
-  for (const [frame, keys] of [[1, ["six"]], [2, ["r1", "r2", "r3"]], [3, ["r4", "r5", "r6"]]]) {
-    const lands = flowState("swarm", 0, frame);
-    for (const key of keys) assert.deepEqual([lands.things[key].show, lands.things[key].at], [true, rest[key]], key);
-  }
-  // While the six calls stand where the one call, the table and the answer will, these have no outline. As the one call
-  // lands, the six it names stand faint by their names alone, and the table waits as an outline until it lands.
-  assert.deepEqual(Object.keys(flowComing("swarm", 0, 3)), []);
-  const call = flowState("swarm", 1, 0);
-  assert.deepEqual(Object.keys(flowComing("swarm", 1, 0)), ["q3"]);
-  for (let n = 1; n <= 6; n++) assert.match(call.things[`r${n}`].is, /\bis-faint is-named\b/);
-  const stages = flowStages("swarm"), last = stages.length - 1;
-  assert.deepEqual(Object.keys(flowComing("swarm", last, 1)), ["q3"]);
-  assert.deepEqual(flowComing("swarm", last, 2), {});
-  // A film that does not ask for them has none.
-  assert.deepEqual(flowComing("durable", 0, 0), {});
-  // Context Compaction outlines the rows request 4 adds to Context, which stand still until it compacts, and none of
-  // the rows after it, which move. On a phone its gauge stands under the request's last row and passes over the rows
-  // to come, so the row whose place it holds has no outline under it.
-  const context = (stage, frame, layout) => Object.keys(flowComing("compaction", stage, frame, { layout }))
-    .filter((key) => !key.startsWith("e"));
-  assert.deepEqual(context(0, 0, "wide"), ["c1", "t1", "a1", "u2", "c2", "t2", "a2"]);
-  assert.deepEqual(context(0, 0, "phone"), ["t1", "a1", "u2", "c2", "t2", "a2"]);
-  const [opening, next] = [0, 1].map((frame) => flowState("compaction", 0, frame, { layout: "phone" }));
-  assert.equal(opening.things.window.at[0], next.things.c1.at[0]);
-  assert.ok(Math.abs(opening.things.window.at[1] - next.things.c1.at[1]) < 10);
-  flowStages("compaction").slice(1).forEach(({ frames }, stage) => {
-    for (let frame = 0; frame < frames; frame++) assert.deepEqual(context(stage + 1, frame, "wide"), []);
-  });
-  // On a phone Prompt injection's "Context, continued" takes Context's place at frame 17, as its call and exit land:
-  // having had nowhere to wait before, they stand as outlines from that frame's start until they land. On a desk the
-  // panel has a place of its own, so they waited there and need none.
-  assert.equal(flowStages("injection").slice(0, 3).reduce((sum, { frames }) => sum + frames, 0) + 5, 16);
-  const arriving = flowArriving("injection", 3, 5, { layout: "phone" });
-  assert.deepEqual(Object.keys(arriving), ["shCall", "shExit"]);
-  const landed = flowState("injection", 3, 5, { layout: "phone" });
-  for (const [key, at] of Object.entries(arriving)) assert.deepEqual(landed.things[key].at, at, key);
-  assert.deepEqual(flowArriving("injection", 3, 5, { layout: "wide" }), {});
-  assert.deepEqual(Object.keys(flowComing("injection", 3, 4, { layout: "wide" })).slice(0, 2), ["shCall", "shExit"]);
-  // The outline stands under the things, its words hidden and a message's role faint; it fades as its row comes in.
-  const css = read("tools-walkthrough.css"), flow = read("flow.mjs");
-  assert.match(css, /\.flow-coming \.flow-line \{ background: none; outline: 1px dashed var\(--line-strong\); outline-offset: -1px; \}/);
-  // Every part of the row hides but its role chips, so a row of two results, each its own chip, shows both; so does
-  // what a row draws of itself, as Isolation's line that marks the levels this runtime lacks.
-  assert.ok(css.includes(".flow-coming .flow-line > *, .flow-coming .flow-line::before, .flow-coming .flow-line::after "
-    + "{ visibility: hidden; }"));
-  assert.match(css, /\.flow-coming \.player-chip \{ visibility: visible; opacity: var\(--faded\); \}/);
-  assert.match(flow, /node\.innerHTML = scene\.things\[key\];\n {6}el\.querySelector\("\[data-thing\]"\)\.before\(node\);/);
-  assert.match(flow, /motion\.animate\(node, \[\{ opacity: 1 \}, \{ opacity: 0 \}\], MOTION\.fade, \{ delay: item\.moment \?\? item\.land \?\? 0 \}\);/);
-  // Only a step on from the frame before stands a row landing in its panel's first frame faint from the frame's start.
-  assert.match(flow, /const landing = position\(\) === from \+ 1 \? arriving\[position\(\)\] \?\? \{\} : \{\};\n {4}if \(moves !== "settle"\) for \(const \[key, node\] of ghosts\) if \(\(was\[key\] \|\| landing\[key\]\) && next\.things\[key\]\.show\) \{/);
 });

@@ -69,7 +69,7 @@ def build_chinese(out: Path, files: dict[str, dict[str, str]]) -> None:
         said, held = in_chinese(text, words)
         english.append(text)
         found.update(held)
-        return COUNT_SPACE.sub("\u00a0", MARK_SPACE.sub("", said))
+        return COUNT_SPACE.sub("\u00a0", MARK_SPACE.sub(r"\1", said))
 
     (out / "zh" / "learn").mkdir(parents=True)
     for path in [out / "index.html", *(out / "learn").iterdir()]:
@@ -92,7 +92,8 @@ def build_chinese(out: Path, files: dict[str, dict[str, str]]) -> None:
 
 
 # What a lesson's entry holds of its page's own words, apart from its name and the line under it.
-PAGE_WORDS = ("takeaway", "concepts", "resources", "reading", "codeAbout", "exampleAbout", "moreExamples")
+PAGE_WORDS = ("takeaway", "concepts", "resources", "reading", "codeAbout", "codeNotes", "notes", "exampleAbout",
+              "moreExamples")
 
 
 def chinese_course(course: dict, chinese: Callable[[str], str]) -> dict:
@@ -139,8 +140,8 @@ def chinese_words() -> dict[str, dict[str, str]]:
     return files
 
 
-# A Chinese mark holds the space around it: none follows a mark, and none comes before one.
-MARK_SPACE = re.compile(r"(?<=[，。；：？！、）》]) +(?=\S)|(?<=\S) +(?=[，。；：？！、（《])")
+# A Chinese mark holds the space around it: none follows a mark, over a tag too, and none comes before one.
+MARK_SPACE = re.compile(r"([，。；：？！、）》](?:<[^<>]*>)*) +(?=\S)|(?<=\S) +(?=[，。；：？！、（《])")
 # A number keeps to its line with the word that counts it, as in 第 5 行, 3 条 and 10 MB: the space between them never
 # breaks.
 COUNT_SPACE = re.compile(r"(?<=[\d%}]) (?=[\u3400-\u9fff])|(?<=第) (?=[\d$])|(?<=\d) (?=[KMG]B\b)")
@@ -287,20 +288,36 @@ def code_steps(steps: dict, snippets: list[dict]) -> dict:
     return resolved
 
 
-def code_folds(anchors: list, snippets: list[dict], steps: dict) -> list:
-    """The blocks a question folds in its snippets, as [snippet, first, last] ranges: each block's first line stays in
-    view, and the lines under it fold until the reader opens them. Anchors are as `code_steps` reads them. Raises
-    ValueError for a fold that would hide a line a stage marks, since that stage would open it as it plays, and for
-    one that would hide a single line, since the pill that stands in its place takes as much room as the line."""
-    folds = code_steps({"fold": anchors}, snippets)["fold"]
-    for index, first, last in folds:
-        if last - first < 2:
-            raise ValueError(f"a fold from line {first} hides one line, and its pill takes as much room")
-        for stage, ranges in steps.items():
-            for other, start, end in ranges:
-                if other == index and start <= last and end > first:
-                    hidden = max(start, first + 1)
-                    raise ValueError(f"{stage}: a fold from line {first} hides line {hidden}, which it marks")
+# A snippet of up to this many lines shows whole, whatever its lesson says of it.
+WHOLE_SNIPPET = 8
+
+
+def code_notes(notes: list, snippets: list[dict]) -> list:
+    """What a question says of its code, a sentence for the few lines it is about: [[snippet, first, last, words], ...]
+    in the code's order. `notes` pairs each sentence with an anchor, as `code_steps` reads them. Raises ValueError for
+    two that share a line, and for a snippet none is about."""
+    noted = sorted([*code_steps({"note": [anchor]}, snippets)["note"][0], words] for anchor, words in notes)
+    for (index, _, last, _), (other, first, _, _) in zip(noted, noted[1:]):
+        if other == index and first <= last:
+            raise ValueError(f"two notes are about line {first}")
+    if silent := {item["name"] for n, item in enumerate(snippets) if all(index != n for index, *_ in noted)}:
+        raise ValueError(f"no note is about {', '.join(sorted(silent))}")
+    return noted
+
+
+def code_rest(notes: list, steps: dict, snippets: list[dict]) -> list:
+    """The lines of a question's snippets that no note is about and no stage marks, folded until the reader opens
+    them, as [snippet, first, last]: `first` is the line in view before them. A snippet's first line stays in view, and
+    so do a single line between two that do, whose pill would take as much room, and a snippet of up to
+    WHOLE_SNIPPET lines."""
+    folds = []
+    for index, item in enumerate(snippets):
+        start, count = item["line"], len(item["text"].splitlines())
+        ranges = [note[:3] for note in notes] + [one for ranges in steps.values() for one in ranges]
+        seen = {start, *(line for at, first, last in ranges if at == index for line in range(first, last + 1))}
+        edges = [*sorted(seen), start + count]
+        if count > WHOLE_SNIPPET:
+            folds += [[index, line, after - 1] for line, after in zip(edges, edges[1:]) if after - line > 2]
     return folds
 
 
@@ -314,8 +331,9 @@ def curly(text: str) -> str:
 
 def with_code(course: dict) -> dict:
     """The course with each question's `snippets`, from its `code` references, the lines each stage of its figure
-    runs (`steps`, from `codeSteps`), the blocks it folds (`folds`, from `codeFolds`) and the docstring of its
-    example, unless the question says its run in its own `exampleAbout`."""
+    runs (`steps`, from `codeSteps`), what it says of its lines (`notes`, from `codeNotes`), the rest of the lines,
+    which fold (`folds`), and the docstring of its example, unless the question says its run in its own
+    `exampleAbout`."""
     failures = []
     for lesson in [course.get("introduction", {}), *course.get("lessons", [])]:
         if "code" in lesson:
@@ -323,8 +341,8 @@ def with_code(course: dict) -> dict:
                 lesson["snippets"] = [snippet(reference) for reference in lesson["code"]]
                 if "codeSteps" in lesson:
                     lesson["steps"] = code_steps(lesson["codeSteps"], lesson["snippets"])
-                if "codeFolds" in lesson:
-                    lesson["folds"] = code_folds(lesson["codeFolds"], lesson["snippets"], lesson.get("steps", {}))
+                lesson["notes"] = code_notes(lesson.get("codeNotes", []), lesson["snippets"])
+                lesson["folds"] = code_rest(lesson["notes"], lesson.get("steps", {}), lesson["snippets"])
             except (OSError, SyntaxError, ValueError) as error:
                 failures.append(f"learning question {lesson['id']}: {error}")
         # A lesson whose command's flags change what the example does, or whose page would not use its docstring's

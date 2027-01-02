@@ -27,7 +27,7 @@ const BRITISH = new RegExp("\\b(?:\\w*colour\\w*|\\w*labell(?:ed|ing|er)|licence
   + "ur\\w*|(?:travel|signal|model|tunnel|total)l(?:ed|ing|er|ers)|defence|offence|judgement|"
   + "acknowledgement\\w*)\\b", "i");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
-const SAID = ["Add Hotel Lumen's July invoice to the report.", '"I don\'t know your name."'];
+const SAID = ["Read Hotel Lumen's July invoice, and look up the July rates.", '"I don\'t know your name."'];
 
 // Every setting a film offers, one at a time, so a line one option alone shows is read too.
 function filmSettings(id) {
@@ -161,7 +161,7 @@ const WORDED = {
   handoffs: ["Ways to reach another agent"],
   "agent-messages": ["Ways to reach another agent"],
   coordination: ["Ways to reach another agent"],
-  teams: ["Swarm or team"],
+  teams: ["How a swarm and a team differ"],
   planning: ["The plan for July–September"],
   "plan-mode": ["Plan mode lets the model write only its plan"],
   steering: ["Steering, follow-up and interrupt"],

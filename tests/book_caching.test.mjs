@@ -9,6 +9,7 @@ import { events } from "../book/learn/films.mjs";
 import { CACHE_READS, JULY_PARTS, JULY_REQUESTS, flowMarkup, flowStages, flowState, julyTokens }
   from "../book/learn/flow.mjs";
 import { plain } from "../book/learn/text.mjs";
+import { captionFits } from "./captions.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = curriculum.lessons.find((item) => item.id === "caching");
@@ -30,7 +31,8 @@ const read = run.filter((state, at) => state.metrics.cached[0] !== "—"
 const cachedOf = (state) => state.parts.slice(0, state.looks.filter((look) => look === "is-cached").length);
 
 test("a request is read from the cache as one run of parts from its start, and the metric says how much", () => {
-  assert.deepEqual(flowStages("caching").map((stage) => stage.name), ["Append", "A clock", "At the end", "Compact"]);
+  assert.deepEqual(flowStages("caching").map((stage) => stage.name), ["Append", "Time at the top", "Time at the end",
+    "Compact"]);
   assert.equal(read.length, CACHE_READS.length);
   for (const state of read) {
     const first = state.looks.findIndex((look) => look !== "is-cached");
@@ -44,9 +46,9 @@ test("a request is read from the cache as one run of parts from its start, and t
   for (const [key, [, , tokens]] of Object.entries(JULY_PARTS).filter(([key]) => figure.includes(`data-thing="${key}"`)))
     assert.match(figure, new RegExp(`data-thing="${key}"[\\s\\S]*?<span class="flow-tag">${n(tokens)} tokens`
       + `<i class="is-cached"> · cached</i>`));
-  // Every caption is a sentence of at most 72 characters, and the numbers it gives are its frame's.
+  // Every caption fits (captions.mjs), and the numbers it gives are its frame's.
   for (const state of run) {
-    assert.ok(/^[A-Z].*\.$/.test(state.caption) && plain(state.caption).length <= 72, state.caption);
+    assert.ok(captionFits(state.caption), state.caption);
     const [cached, sent] = state.metrics.cached[0].split(" of ");
     for (const number of state.caption.match(/\d,\d{3}/g) ?? [])
       assert.ok([cached, sent].includes(number), state.caption);
@@ -64,13 +66,14 @@ test("appending keeps the prefix: each request reads the whole of the one before
 });
 
 test("a clock in the system prompt stops the cache after the tool definitions, in every request", () => {
-  const clock = run.filter((state) => state.stage === "A clock");
-  assert.deepEqual(read.filter((state) => state.stage === "A clock").map((state) => state.parts), JULY_REQUESTS.clock);
+  const clock = run.filter((state) => state.stage === "Time at the top");
+  assert.deepEqual(read.filter((state) => state.stage === "Time at the top").map((state) => state.parts),
+    JULY_REQUESTS.clock);
   // Each request's system prompt starts four seconds later than the one before; from the second on, only the tools
   // are read from the cache, and the system prompt is the part that changed.
   const times = JULY_REQUESTS.clock.map(([, system]) => JULY_PARTS[system][1][0].match(/09:41:(\d\d)/)[1]);
   assert.deepEqual(times, ["07", "11", "15"]);
-  for (const state of read.filter((item) => item.stage === "A clock").slice(1)) {
+  for (const state of read.filter((item) => item.stage === "Time at the top").slice(1)) {
     assert.deepEqual(cachedOf(state), ["tools"]);
     assert.equal(state.looks[1], "is-changed");
   }
@@ -93,7 +96,7 @@ test("a clock in the system prompt stops the cache after the tool definitions, i
 });
 
 test("a clock at the end of each new message keeps the prefix: no earlier time changes", () => {
-  const end = read.filter((state) => state.stage === "At the end");
+  const end = read.filter((state) => state.stage === "Time at the end");
   assert.deepEqual(end.map((state) => state.parts), JULY_REQUESTS.end);
   assert.equal(cachedOf(end[0]).length, 0);
   end.slice(1).forEach((state, i) => assert.deepEqual(cachedOf(state), end[i].parts));
@@ -106,9 +109,9 @@ test("a clock at the end of each new message keeps the prefix: no earlier time c
     assert.deepEqual([JULY_PARTS[key][0], JULY_PARTS[key][1].slice(0, -1)], JULY_PARTS[key.slice(0, 2)].slice(0, 2));
   // The code card shows the hook that writes it, lit in this stage, and the table says what an appended clock costs.
   assert.ok(lesson.code.includes("examples/55_prompt_cache.py::EndClock"));
-  assert.equal(lesson.codeSteps["At the end"].length, 2);
+  assert.equal(lesson.codeSteps["Time at the end"].length, 2);
   const table = lesson.resources.find((block) => block.kind === "comparison");
-  assert.match(table.rows[0][0], /^Append a message, a clock at its end or not$/);
+  assert.match(table.rows[0][0], /^Append a message, with or without the time at its end$/);
 });
 
 test("after a compaction the cache starts again from the summary; the summary request itself reads from it", () => {
@@ -124,7 +127,8 @@ test("after a compaction the cache starts again from the summary; the summary re
   assert.deepEqual(asked.looks, summaryRequest.looks.map((look, at) => at < 6 ? "" : "is-pending"));
   assert.deepEqual(resent.looks, summaryRequest.looks.map((look) => look === "is-new" ? "is-pending" : look));
   assert.equal(resent.metrics.cached[0], summaryRequest.metrics.cached[0]);
-  assert.equal(summaryRequest.caption, `The rest is new: the instruction to summarize, ${SIZE.instruction} tokens.`);
+  assert.equal(summaryRequest.caption,
+    `Only the instruction to summarize, at the end, is new: ${SIZE.instruction} tokens.`);
   // The next request shares the tools and the system prompt with it, and nothing from the summary on.
   assert.deepEqual(fifth.parts, JULY_REQUESTS.compacted[0]);
   assert.deepEqual(cachedOf(fifth), ["tools", "system"]);

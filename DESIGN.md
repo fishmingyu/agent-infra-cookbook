@@ -204,12 +204,14 @@ A stepped figure's head holds its title alone, and the figure stands under it. A
 plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
 the card's sides, stands under the title only where the first thing under it is bare text, such as a time axis. The
 step's sentence stands at the figure's foot, from the left edge, with room for its longest line, so nothing under it
-moves. A step has that one sentence and nothing under it: where the picture changes in a way that is easy to miss,
-or stands still, the sentence says what changed, and no row repeats what the picture shows. A name from the code in
+moves. A step has that sentence and nothing under it: where the picture changes in a way that is easy to miss,
+or stands still, the sentence says what changed, and no row repeats what the picture shows. A step that a newcomer
+would watch without seeing its point says it in a second short sentence, why it happened or what follows from it. A name from the code in
 the sentence, a tool, a file, a command or an id such as `c4`, is marked as lesson text marks it and set the same way,
 `mono` `xs` in `ink` on a chip of the stage, and a sentence opens with a capital or with such a name, never with a
 word in lowercase that reads as if its first letter were lost; a product that spells its name in lowercase, as
-gVisor, keeps its spelling. Its length, at most 72 characters, is counted in the words a reader sees. A line stands over the
+gVisor, keeps its spelling. Its length, at most 110 characters, one line on a
+desktop, is counted in the words a reader sees (`tests/captions.mjs`). A line stands over the
 sentence only where the figure ends in bare text; elsewhere the stage ends at its lowest box and the sentence stands
 24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
@@ -230,7 +232,7 @@ a row of a run break at their marks and spaces, inside a word only where a line 
 the home page's narrow column, a step of a case's path, the name over a figure's number and a stage's name beside a
 phone's clock break between words too (`wordBreaks`). The stage's name is set in two lines of even length where one
 does not hold it. A Chinese character is as wide as two letters, so a figure counts what its rows hold with
-`textWidth`, and a step's sentence has at most 40 characters, a letter counting half: it takes as many lines as the
+`textWidth`, and a step's sentence has at most 55 characters, a letter counting half: it takes as many lines as the
 English one. The parts keep their English names in the figures, as the code has them, and so does what an example sends
 or prints; everything a figure says about them is in Chinese.
 
@@ -328,6 +330,10 @@ rules:
   under 11px on the screen (a zoom of 11/13), and below that scrolls inside the card; on a phone (600px and under) it
   stops at 0.8. From 1024px up no figure comes to that: the widest stage, 1052px, stands at 0.86 in a 1024px window's
   column, and a schedule's 1040px at 0.9, so every figure fits its card at rest, nothing cut, its words 11px or more.
+- Above a phone a flow figure also fits the window: its stage shrinks, never under that same 11/13, until its title,
+  its numbers, its stage, its sentence and its controls show at once under the page's header, 836px in a window 900px
+  tall (`windowZoom`), so the page need not move while it plays. A figure that would pass the window even there keeps
+  its size, and its foot is held.
   A lesson diagram scales with no least zoom above a phone, where a schedule keeps its lanes' names beside its axis,
   and on a phone keeps its own size and scrolls. A card is as wide as its column, never as wide as what it holds.
   A line's name, the smallest words on a stage, is scaled back up so it never stands under 11px on
@@ -506,11 +512,12 @@ in the configuration column. Status uses text as well as semantic color.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
   done. An asterisk after the name marks a deep dive, as in the sidebar. A row ends with its minutes and an arrow; a
-  unit's row, which opens nothing, has no arrow, and its count of parts stands in the minutes' column. Under the
-  path's heading a `muted` line names the lessons taught in parts and says such a lesson counts as completed when all
-  its parts are: every count of lessons, there, in the sidebar and on the map's stages, counts lessons by their
-  numbers. A lesson's summary is a line without a closing stop wherever it stands: under the title, in the path and in
-  search.
+  unit's row, which opens nothing, has no arrow, and its count of parts stands in the minutes' column and says on
+  hover that the lesson is completed when every part is: every count of lessons, there, in the sidebar and on the map's
+  stages, counts lessons by their numbers. Under the path's heading a `muted` line says to take the core lessons first
+  and what a research case is. A stage's research cases, which can wait, stand under its name at the left, and after its
+  lessons where the path is one column. A lesson's summary is a line without a closing stop wherever it stands: under
+  the title, in the path and in search.
 - **Panels:** a played figure, a film or a lesson's own panel is one card, with its sections divided by rules. Never a
   card inside it. A card's edge
   is the `--raise` hairline, with a transparent outline that forced colors draw in its place.
@@ -530,18 +537,23 @@ in the configuration column. Status uses text as well as semantic color.
   underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
   its file's line numbers in `faint`, the file linked to those lines and a Copy button, which ends the head's first
   row: the file's name, the code's and what the stage marks wrap beside it, their first row centered on it, so on a
-  phone Copy never stands alone on a row of its own, and a range of lines never breaks at its dash; about 22 lines
-  show and a
-  longer snippet scrolls inside its box, stopping on a line's top and fading the edge it holds more past, so no line
+  phone Copy never stands alone on a row of its own, and a range of lines never breaks at its dash; about 30 lines
+  show, as many as a snippet with its sentences takes, and a longer one, its folds opened, scrolls inside its box,
+  which on a phone is as tall as its code, stopping on a line's top and fading the edge it holds more past, so no line
   is cut through its letters. Each line carries its number, drawn so that copying the code never takes
-  the numbers. A docstring of three lines or more folds under its first line, behind a pill
-  (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. Shut, the pill stands on a row of its
+  the numbers. Over the few lines that carry the lesson's idea stands what they do, one plain sentence in the sans,
+  `sm` in `ink`, at the lines' indent and at most 72 letters wide, on a phone across the box: three to seven on a card,
+  so a reader who reads only these sentences has the mechanism. Selecting or copying the code leaves them out. The
+  lines no sentence is about and no stage marks fold, in a snippet of more than eight lines, behind a pill
+  (`line-strong` outline, `xs` 600 in `muted`) that says how many it holds, so a snippet shows at most 18 lines until
+  the reader opens more. Shut, the pill stands on a row of its
   own in the place of those lines, at their indent, so it never covers a line's end; open, it stands on a row of its
   own under the fold's last line, at the same indent, and says fold. A fold holds two lines or more: in place of one
   line its pill would take as much room as the line. While the figure above plays, the
-  lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
+  lines its stage runs, and the sentence over them, stand on an `accent-pale` band with a 2px `accent` edge, their
+  numbers in `accent-ink`,
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600) after a 6px `accent` dot, every stage's words laid
-  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.
+  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves.
   Run shows the example's docstring, a `uv` or `python3` switch and the
   command with Copy. The command wraps between its words, a module path after a dot, and a name wider than its line
   only after an underscore between its words, never inside one. Each panel takes its own height, at every width, so the Run tab's few lines leave no empty band
@@ -656,22 +668,11 @@ in the configuration column. Status uses text as well as semantic color.
   Session over Context, and where Subagents stood its three agents, each a pill beside what it does in `muted`; the
   word `active` stands by the one that answers and travels to the next. A reply in its Session's panel ends in a tag
   that names the agent that wrote it, and a batch not saved yet is dashed. Its one metric, the active agent, is for a
-  phone alone, whose view leaves the list as it goes down the rows. A part that holds none yet says so in a
-  faint line, so no panel stands empty; a film whose panels would wait empty for rows it shows later (`coming`)
-  instead stands each such row where it will land as an outline, dashed in `line-strong`, its words unsaid and a
-  message's role chip faded, under whatever passes over it, until the frame that shows it, where it fades
-  as the row comes in: Agent Swarm's calls and table in Context and its six items, Subagents' Context and
-  each reader's Session, Prompt injection's Context, and Compaction's Session, the marker among its rows, and the rows
-  its Context gains before it compacts, which stand still until then, as do the rows of every film whose panels would
-  otherwise stand empty where a frame settles, from Messages' Context to the tasks of Workers, in either layout. A part
-  that holds none again says so again, as Loop's own panel does each time its batch has gone up to Context. Of the
-  rows that land in one place, as Messages' first turn and the one that later takes its place, only the first to land
-  is outlined, the next once the place is free. A row whose place another row still holds has no
-  outline until the place is free, nor one where a thing passes over the rows, as Compaction's gauge does on a phone,
-  under the request's last row; and a film whose rows move as others come and go names the rows it outlines, as
-  Compaction leaves out the rows after it compacts. A panel that takes another's place, as Prompt injection's
-  Context, continued does on a phone, outlines the rows that land in the frame it first stands in from that frame's
-  start, since they had nowhere to wait before it. Agent Swarm's six items stand faint by their names alone as the
+  phone alone, whose view leaves the list as it goes down the rows. A panel that holds no row yet says so in one
+  faint line under its name, "Nothing yet" (flow.mjs `withBareLines`), or in words of its film's own where there is more
+  to say, as "No event waits"; one that holds none again says so again, as Loop's own panel does each time its batch has
+  gone up to Context. A row still to come is not drawn: dashed outlines of the rows to come, each with its role, read as
+  messages that had failed to load. Agent Swarm's six items stand faint by their names alone as the
   call lands, the items `run_swarm` is about to take, and become its records as the clerks take their slots.
   Messages Between Agents stands two clerks over their Sessions, the mailbox of one between them. A clerk holds the
   receipts on its list as pills, in `muted` until a tool reads one, in `accent` while it does, and in `ok` once it is
@@ -699,8 +700,9 @@ in the configuration column. Status uses text as well as semantic color.
   available its empty ground; under it the three amounts, each beside a swatch of its own, side by side, or one under
   another on a phone. The pass rate is a row under the trials it counts, its value large, with what it counts beside it.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
-  numbers a reader compares from step to step, each a `chip` box of one width with a `muted` label and a
-  semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing. On a phone a
+  numbers a reader compares from step to step, each a `chip` box of one width with a `muted` label and, on its line, a
+  semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing; on a phone the
+  value stands under its label. On a phone a
   metric that would push what the first frame names under the foot stands on the stage instead, beside the parts the
   frame that sets it lights, as the planning figure's answer stands by the Model Client. A figure taller than the
   screen says its metrics that change again in its held foot, over the sentence and in line with its words, while the
@@ -882,7 +884,8 @@ in the configuration column. Status uses text as well as semantic color.
   color, with its status in `ink` in dark, where the part's color would fall under 4.5:1 on that fill), and a
   result done but not yet taken waits on a thin dashed line. A section has a still figure only when
   the figure shows something its sentence and the lesson's figure do not, and a sentence only when it says
-  something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
+  something the heading, the line beside it and the picture do not: two sentences at most, three where they are short,
+  and often none. An
   arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
   figure leaves out, with or without a figure. No section narrates the animation.
 - **Sketches:** two sections of the Orchestration lessons keep a still picture beside their flow figures: a
@@ -986,66 +989,79 @@ in the configuration column. Status uses text as well as semantic color.
   heading of the target section clears the fixed bar. A jump leaves paused figures and active controls intact.
 - **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
   wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
-  course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
-  26 that holds the stage's number as the stage marks of a figure's timeline do, with the stage's name beside it in
-  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. After the name, in `xs`
-  `faint` with tabular figures, stands how many of the stage's lessons the reader has completed ("2/6"), in `ok` at
-  600 once all are; "All" counts the whole course. The axis ends on a node for
-  the whole runtime, "All", which holds a ring in place of a number and is reached only when the whole runtime is
-  shown, as it is until a stage is chosen. A stage the map has reached has an `accent` node with its number in
-  `on-accent`, an `accent` line and its name in `ink`; one it has not is outlined, with `muted` number and name. The
-  item shown is named in `accent-ink` and stands on an `accent-pale` block with no outline, 40 tall. No state
-  changes a weight or a size, so choosing a stage moves no text. Choosing one is shown, not swapped: the block
-  travels to the item, its edge on that side leaving first and the other 90ms after, 300ms each, so it stretches and
-  then settles; the axis's filled line slides to the stage's dot in 360ms; and on the map what the stage does
-  without fades out in 160ms, then what it brings fades in over 400ms, 35ms apart; what stays is not drawn again.
-  With reduced motion both change at once. Under the map, starting where its key starts, one sentence in `ink` says
-  what the stage shown is about, after the stage's number in an `accent` circle of 22, as the axis shows it. The
-  whole runtime's line opens on the axis's ring in place of a number, and under its sentence says how a stage and a
-  tab mark the map, a row each after the key's icon, so it stands about as tall as the tallest stage's line and the
-  room the line keeps is not left blank where the page opens. Where the column has no room beside the map, the
-  stages stand in rows under its key, and the item shown keeps its `accent-pale` block, on its own button. The map starts at the column's left edge at
-  every width. Under 800px, where the column would show the wide map smaller than a wider window does (under 0.83
-  of its size), as on a phone or an upright tablet, the map is drawn in one column, 400 wide, and its key on two
-  columns under it, and shown whole at the column's width, so no part of it scrolls out of view and no empty strip
-  stands beside it: the same parts, lines and tabs, Session and Context over the Loop and what it reaches under it.
-  From 600px to 799px it stops at 1.25 of its size, 540px, so its words never stand larger than the page's headings,
-  and starts at the column's left edge, under the title, the text and the Start button. At
-  460px and less it takes the window's width, out over the column's gutters, its ground square at the window's sides
-  and its parts at the column's edges, so it is shown at 0.83 of its size or more: its regions' names and its tabs'
-  numbers are set at 13.5, so no word on it is under 11px, and its tabs stand 29 apart, each a target as wide and as
-  tall, 24px or more. From 800px up the wide map stands at 720 of its 864, 0.83 of its size, and its regions' names,
-  "Outside" and "Agent runtime", are set at 13.5 there too, so they stand at 11.25px.
-- **The home map:** the one figure that colors its parts. A color says what a part does in a run, and the key
-  under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
-  Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
-  parts that reach an outside system (`actor-tool`: Model Client, Tools, MCP Client, Sandbox), and what the
-  application supplies (`actor-you`: App, Hooks). A colored part has the color's mark, a pale ground and a
-  soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
-  before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
-  lesson's tab on one row, the four colors and "completed" on the next, and on a third what a chosen stage marks:
-  "new part", outlined in `accent`, and "changed part", the mark a stage puts at the corner of a part it changes. A
-  lesson the reader has completed fills its tab in `accent` with its number in `on-accent`, and once one is, the key
-  shows that filled tab as "completed"; a tab shared by a unit's parts fills only when every part is done. An entry
-  the map does not draw now keeps its cell unseen, so the key is as tall at every stage. Every key is a short noun in
-  lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code,
-  completed; new part, changed part), and the keys stand on five equal columns, so each row lines up under the
-  first. The key stands outside the map's own box: on a phone, where the map scrolls sideways, it wraps on two
-  columns under it. The change mark is drawn, Lucide's pencil on a `warn-pale` disc, and its title, which shows on
-  hover, and its name for a screen reader say what the stage changes there; under the stage's sentence a row for each
-  changed part says it again, the mark before the part's name in `ink` and its changes in `muted`, since a touch
-  screen shows no title. A part's tabs stand on its top edge,
-  inside its corners and 6 or more from each line that meets that edge: where lines meet it, as the loop's meet
-  Tools and the Model Client, the tabs split to either side of them, and a part is as wide as its tabs need.
+  course's stages, as tall as the map: a node for each on one `line-strong` line, a circle of 26 that holds the stage's
+  number as the stage marks of a figure's timeline do, with the stage's name beside it in the weight of the map's own
+  labels (`sm`, 400), so the axis does not outweigh the map. A stage of optional lessons alone has an asterisk after
+  its name, as such a lesson has. After the name, in `xs` `faint` with tabular figures, stands how many of the stage's
+  lessons the reader has completed ("2/6"), in `ok` at 600 once all are; "All" counts the whole course. The axis ends
+  on a node for the whole runtime, "All", which holds a ring in place of a number. The map opens on the stage of the
+  lesson the reader goes on with, the first stage on a first visit, so it shows what they have built so far and not
+  fifteen parts at once; the whole runtime opens once every lesson is completed. Only the node of the stage shown is
+  filled, in `accent` with its number in `on-accent`. A stage before it has an `accent` outline, number and line and its
+  name in `ink`; one after it is outlined in `line-strong`, with `muted` number and name. The item shown is named in
+  `accent-ink` and stands on an `accent-pale` block with no outline, 40 tall. No state changes a weight or a size, so
+  choosing a stage moves no text. Choosing one is shown, not swapped: the block travels to the item, its edge on that
+  side leaving first and the other 90ms after, 300ms each, so it stretches and then settles; the axis's filled line
+  slides to the stage's dot in 360ms; and on the map what the stage does without fades out in 160ms, then what it
+  brings fades in over 400ms, 35ms apart; what stays is not drawn again. With reduced motion both change at once.
+- **The home map's words:** what the stage shown is about stands beside the map, where a reader who has just chosen it
+  looks. One sentence in `ink` opens on the stage's number in an `accent` circle of 22, as the axis shows it, and after
+  it comes a row for each part the stage adds or changes. On a wide window both stand right under the map. On a phone
+  the sentence stands right over the map and the rows under it, so a tap on a stage shows the parts it marks with the
+  sentence. The first stage adds the whole loop, so a few sentences in `muted` tell its parts together, each part's name
+  in `ink` at 600. The whole runtime's line opens on the axis's ring in place of a number, and after it stands how to
+  read the map. The words keep the room of the longest stage's, so choosing another moves nothing, but for a phone's
+  rows, which stand under the map and take their own. A stage has three rows at most, each on one line on a wide window,
+  since the room a short one leaves shows as a gap over the key. The key comes last, 16 under the words, so that it does
+  not read as one more row.
+- **The home map's widths:** the map starts at the column's left edge at every width. Where the column has no room
+  beside it for the axis, up to 1180px, the stages stand in rows over it, and the item shown keeps its `accent-pale`
+  block, on its own button. From 800px up the map stands at 720 of its 864, 0.83 of its size. Under 800px it is drawn for
+  a phone, 400 wide, and shown whole at the column's width: the same parts and lines, 696 tall at 432 with its ground, so
+  at 390px it stands whole on the screen under the top bar and the stages. Those are one row there, which scrolls
+  sideways, on the page's ground, and stays under the top bar while the map is on the screen: the item shown stands in
+  its middle and its counts are left out. A tap on a stage takes the page to that row, with the stage's words and its
+  map below. A phone's map has no lesson tabs, which would be too small and too close for a finger; the words under it
+  end on a button, 40 tall, that goes to the stage's lessons in the list. From 600px to 799px the map stops at 1.25 of its size,
+  540px, so its words never stand larger than the page's headings. At 460px and less it takes the window's width, out
+  over the column's gutters, its ground square at the window's sides and its parts at the column's edges. Its smallest
+  words, the regions' names and the tabs' numbers, are set at 13.5, so at 0.83 of its size none is under 11px.
+- **The home map:** the one figure that colors its parts. It reads from the top down. App starts a run on the runtime's
+  top edge; under it stand the Loop and the conversation it reads and saves; the Loop's calls go down, to the Model
+  Client and to Tools. On the runtime's lower edge stand its ways out, each over the system it reaches and joined to it
+  by a plain line: the Model Client, and the three that Tools uses, the Sandbox, the MCP Client and Multi-Agent. Every
+  part has a line, no line crosses another, a part or a word, and each says what it carries; the line to a smaller part
+  (Hooks, Memory) says only what it belongs to. Two lines side by side are a call, solid, and its reply, dotted, each
+  name opening on a small head turned the way its line goes. A color says what a part does in a run, and the key under
+  the map names the four: control (Loop in `accent-pale` with an `accent` outline, Multi-Agent in a paler
+  `actor-model`), the conversation (`actor-session`: Context, Session, Memory), outside access (`actor-tool`: Model
+  Client, Tools, MCP Client, Sandbox), and your code (`actor-you`: App, Hooks). A colored part has the color's mark, a
+  pale ground and a soft outline, and a Lucide mark before its name. Outside systems are white on the `sunken` ground,
+  with `muted` names and no mark. The two regions carry their names, "Outside" and "Agent runtime", in their top right
+  corners, where nothing stands under them to be taken for what they name.
+  A part's tabs are lessons: at a stage only that stage's own, and every one of the course's under "All". A tab looks as
+  the lesson's number does in the list under the map: `accent-pale` with an `accent` outline for a core lesson, white
+  for an optional one, `ok-pale` with a check in place of the number once it is completed; a tab shared by a unit's
+  parts is completed only when every part is, and a part alone on its tab keeps its letter ("02a"), 7 wider. Tabs stand
+  on the part's top edge, inside its corners and 6 or more from
+  each line that meets that edge: where lines meet it, the tabs split to either side of them.
+  A part the stage adds has a plus in `on-accent` on an `accent` disc at its corner, beside its `accent` outline, and one
+  it changes Lucide's pencil on a `warn-pale` disc. A mark's title, which shows on hover, and its name for a screen
+  reader say that the part is new or what the stage changes there; under the stage's sentence a row for each part says
+  it again, the mark before the part's name in `ink` and what it is, or what changes in it, in `muted`, since a touch
+  screen shows no title.
+  The key is two rows of five on equal columns: the loop's line and the four colors, then the three looks of a tab, "new
+  part" and "changed part". Every key is a short noun in lower case. An entry the map does not draw now keeps its cell
+  unseen, so the key is as tall at every stage. It stands outside the map's own box, and on a phone, without the tabs'
+  three, on two columns.
   The map plays one turn of the agent loop when half of it is first on the screen, and again on each map a stage
   draws, 400ms after its new parts start to fade in. A message travels the loop's own lines: it goes to the Model
   Client and back, then to Tools and back. The message is an `accent` dot of 6.5 with a 2.5 ring of the page's ground.
   Each leg takes `travelFor` its length at the flight's pace, and the message is seen whole for `LANDS` of it,
   fading in as it leaves and out as it lands. The part that holds it, the Model Client or Tools for 360ms and
   the Loop for 240ms, lights a 2px `accent` ring 3 outside its edge. The ring stands behind the part's tabs and
-  the lines that meet it, so neither is crossed. The turn takes 4.8 seconds on the wide map and 4.4 on the phone's.
-  It is over in under five, so the map needs no control to stop it, and it then stands as it does with reduced
-  motion, before a script runs and in print.
+  the lines that meet it, so neither is crossed. The turn takes 4.4 seconds. It is over in under five, so the map needs
+  no control to stop it, and it then stands as it does with reduced motion, before a script runs and in print.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colors read
   `--fig-*` in `scenes.css`, which map onto these tokens; the home map's own stylesheet falls back to the light values.
 
@@ -1345,9 +1361,10 @@ In these lessons, a short cue may direct attention while an action is in flight.
 evidence can be seen, and count its reading time from that point. A sentence's reading time is one rule for every
 stepped figure, `readingMs` in `text.mjs`: 700ms to find the sentence and look back at the picture, then 270ms a word,
 some 220 words or 370 Chinese characters a minute, a beginner's pace. Agent Swarm's schedule keeps a clock of its own,
-since its bars are drawn to scale. Every flow figure keeps a step, once its motion ends, that
-long and 250ms more for each thing the step brings into view or marks where it stands, as the rows a panel gains or the
-lines a check marks, up to 2s (flow.mjs `flowHolds`), and never less than its `frameMs` from its start. A thing that only loses its mark adds no time; a step with more to see
+since its bars are drawn to scale. Every flow figure keeps a step, once its motion ends, that long, then the time to
+look over what it changes: `lookMs`, 250ms and 100ms a word, for each thing it brings into view, as the rows a panel
+gains, and 250ms for each it marks where it stands, as the lines a check marks, up to 5s in all (flow.mjs `flowHolds`),
+and never less than its `frameMs` from its start. A thing that only loses its mark adds no time; a step with more to see
 than its rows, as a `data:` line of Streaming the reader checks against the sentence, may stay longer (`lingerMs`).
 Structured Output's token-by-token figure, which is not a flow figure, keeps the same reading time after each step's
 motion where its own fixed pace is shorter (`frameDuration`). A step that shows a run that did not happen says so in its

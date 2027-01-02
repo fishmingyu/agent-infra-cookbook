@@ -3,38 +3,41 @@
 export const studies = [
   {
     lesson: "discovery",
-    title: "Which tool should the agent find first?",
+    title: "What should an agent search for when an input is missing?",
     source: "ToolDerive",
     paper: "Active Tool Discovery and Retrieval for LLM Agents: From Relevance to Execution",
     url: "https://arxiv.org/abs/2612.22756v2",
     date: "Dec 21, 2026",
-    measure: "Tasks solved on PlanBench-XL",
+    measure: "Tasks solved · PlanBench-XL, retail tasks that take several tools in a row",
     outOf: 60,
     square: "one task",
-    rows: [["Language model", 5], ["Dependency model", 34]],
-    finding: "Both policies saw the same missing inputs. One let a language model pick the search target. "
-      + "The other followed dependencies to find tools that supply those inputs.",
-    limit: "Both used the same query rules and execution loop.",
-    question: "You need the July receipt. The download tool asks for a file ID. You only have the report name.",
+    rows: [["The model’s own choice", 5], ["The missing input", 34]],
+    finding: "A tool that gives that input: for a missing file ID, one that returns file IDs. In both versions the "
+      + "agent was told which inputs were missing. In one the model chose what to search for; in the other the runtime "
+      + "searched for a tool that gives the missing input.",
+    limit: "All else was the same in both: the model, the tools and the search itself. This is one set of tasks. A "
+      + "preprint, version 2.",
+    question: "Ada asks for July’s hotel receipt. A search finds a download tool, but it needs a file ID, and the agent "
+      + "knows only the file’s name. What should the agent search for next?",
     choices: [
       {
-        action: "Search for another downloader",
-        path: ["Report name", "Download", "ID missing"],
+        action: "Another download tool",
+        path: ["File name", "Download", "ID missing"],
         result: "Still blocked",
-        why: "Both downloaders require an ID. Rephrasing the goal finds another consumer of the same missing value.",
+        why: "Any download tool asks for the file ID, so this search brings nothing new.",
       },
       {
-        action: "Find a tool that lists files",
-        path: ["Report name", "List files", "ID 42"],
+        action: "A tool that lists files",
+        path: ["File name", "List files", "ID 42"],
         result: "Ready to download",
-        why: "Match the July report in the listing. Pass its file ID to the downloader and verify the receipt.",
+        why: "The list gives each file’s name and ID. The agent finds July’s, then calls the download tool with ID 42.",
         works: true,
       },
     ],
   },
   {
     lesson: "architectures",
-    title: "Is the shared channel always best?",
+    title: "Do agents always work best with a shared channel?",
     source: "Letta",
     paper: "Studying Swarm Architectures",
     url: "https://www.letta.com/blog/studying-swarm-architectures/",
@@ -43,54 +46,55 @@ export const studies = [
     rows: [["A shared channel", 57.8], ["By a script", 66.7]],
     series: [4, 3],
     column: ["Cost", ["$32", "$65"]],
-    finding: "In Letta’s second test, each group had an hour to write notes from past runs, and another agent used "
-      + "them on new tasks. Here the group with the script did better, and it spent $33 more.",
-    limit: "The two groups differ in more than the way a finding travels. To measure that alone, keep everything "
-      + "else the same and change only the moment a finding arrives.",
-    question: "The travel clerk has read receipt 42, and cannot tell who else has it on a list. "
-      + "What can save a second read?",
+    finding: "Not always. A channel can save a second read, but in Letta’s second test the group with the script did "
+      + "better. Each group had an hour to write notes from past runs, and another agent used them on new tasks. The "
+      + "group with the script also spent $33 more.",
+    limit: "The two groups differed in more than how a finding travels. To measure that alone, change only that and keep "
+      + "everything else the same.",
+    question: "The travel clerk and the meals clerk work at the same time. The travel clerk has read receipt 42, and "
+      + "cannot tell who else has it on a list. What can save a second read?",
     choices: [
       {
         action: "Post it in a channel",
         path: ["Travel reads 42", "Channel", "Meals reads the post"],
         result: "Whoever needs it can find it",
-        why: "Each clerk picks what concerns its own receipts. It still has to read the post before it comes to "
-          + "receipt 42, and the post alone does not say when it did.",
+        why: "Each clerk picks what concerns its own receipts. It saves a read only if the meals clerk sees the post "
+          + "before it comes to receipt 42.",
         works: true,
       },
       {
-        action: "Put it in the clerk’s answer",
+        action: "Put it in the travel clerk’s answer",
         path: ["Travel reads 42", "Meals reads 42", "Both answers"],
         result: "Too late to save the read",
-        why: "The answers come together once every clerk has stopped, and by then the meals clerk has read receipt 42 "
-          + "too.",
+        why: "The answers come back once both clerks have stopped, and by then the meals clerk has read receipt 42 too.",
       },
     ],
   },
   {
     lesson: "tracing",
-    title: "How long is a long task?",
+    title: "How many steps does a long task take?",
     source: "How Long Is Long-Horizon?",
     paper: "How Long Is Long-Horizon? What the Label Tells Us About Task Length for LLM Agents",
     url: "https://arxiv.org/abs/2612.43913",
     date: "Dec 27, 2026",
-    measure: "Typical step counts across 369 papers",
+    measure: "Steps of a typical task, in 369 papers on long tasks",
     facts: [["30", "Median step count"], ["4.5 to 701", "5th to 95th percentile of counts"]],
-    finding: "The authors counted steps where papers on long tasks gave enough detail. "
-      + "Even the middle half of those papers ranged from 12 to 84 steps.",
-    limit: "These are paper-level estimates. A step can mean different amounts of work across environments.",
-    question: "The plan says read, verify, save. The read times out twice before succeeding. "
-      + "What should a trace tell the next engineer?",
+    finding: "The median is 30 steps, and the middle half of the papers range from 12 to 84. In a task of tens of "
+      + "steps, the one that failed is hard to find without a trace.",
+    limit: "Each paper counts once, with a step count the authors estimated from it. What a step is differs from "
+      + "paper to paper.",
+    question: "The plan says read, verify, save. The read times out twice before it succeeds. "
+      + "What should the trace show?",
     choices: [
       {
-        action: "Report three steps",
+        action: "Show three steps",
         path: ["Read", "Verify", "Save"],
         result: "The plan hides retries",
-        why: "Three describes the required steps. The next engineer still cannot tell where two extra calls went.",
+        why: "Three steps are what the plan asked for. Nobody can tell from them that two more calls were made.",
       },
       {
         action: "Show each call under its step",
-        path: ["3 reads", "1 check", "1 save"],
+        path: ["Read 3 times", "Verify once", "Save once"],
         result: "Five calls for three steps",
         why: "Save a span for each call, under its step. The two timed-out reads explain the extra work.",
         works: true,
@@ -99,60 +103,65 @@ export const studies = [
   },
   {
     lesson: "compaction",
-    title: "Can the next turn trust a summary?",
+    title: "Can an agent finish its task from a summary?",
     source: "CompAct-Bench",
     paper: "CompAct-Bench: A Benchmark for Working-Context Compaction in Long-Horizon Agent Tasks",
     url: "https://arxiv.org/abs/2611.25673",
     date: "Nov 19, 2026",
-    measure: "Task accuracy after compaction",
-    rows: [["Mean across compactors", 56.7], ["Best compactor", 68.5]],
-    finding: "The researchers chose 200 tasks that passed three times before compaction. "
-      + "They targeted 10% of the original characters and averaged three continuations per summary.",
-    limit: "The executor stayed fixed within each benchmark. The scores describe these selected tasks.",
-    question: "Kim asked for the refund receipt. Nobody has confirmed the refund yet. "
-      + "What should the next request carry when the conversation gets too long?",
+    measure: "Tasks solved after compaction; before it, 100%",
+    rows: [["Average of 12 models", 56.7], ["Best model", 68.5]],
+    finding: "Often it cannot. The researchers took 200 tasks an agent had solved in every try, and partway through "
+      + "put a summary a tenth as long in place of the conversation. In about half of the runs that then failed, the "
+      + "summary gave something still open as settled.",
+    limit: "Twelve models wrote the summaries, and for each kind of task the same agent went on from all of them. The "
+      + "scores describe these chosen tasks.",
+    question: "Kim, who reviews Ada’s reports, asked to see receipt 42, a refund of 60 EUR that nobody has confirmed "
+      + "yet. Then the conversation grew too long. Which summary lets the agent go on?",
     choices: [
       {
-        action: "Refund pending, check receipt 42",
-        path: ["Pending", "Read 42", "Verify"],
-        result: "The next step survives",
-        why: "The summary keeps the question open and says where to look. Check the receipt before changing travel.",
+        action: "Summary: refund not confirmed, check receipt 42",
+        path: ["Still open", "Read receipt 42", "Then decide"],
+        result: "The open question survives",
+        why: "The summary says what is not settled and where to look, so the agent reads the receipt before it changes "
+          + "the report.",
         works: true,
       },
       {
-        action: "Refund approved, subtract 60",
-        path: ["Approved", "Subtract 60", "Wrong draft"],
+        action: "Summary: refund approved, subtract 60 EUR",
+        path: ["Taken as approved", "60 EUR subtracted", "Wrong total"],
         result: "A question became a fact",
-        why: "The summary invented approval. Compare the next action with the saved turn where Kim asked for evidence.",
+        why: "Nobody approved the refund: the summary made that up. The agent reads only the summary, so it cannot "
+          + "tell.",
       },
     ],
   },
   {
     lesson: "retrieval",
-    title: "Is finding every receipt enough?",
+    title: "Is finding all the evidence enough to answer right?",
     source: "Beyond Recall",
     paper: "Beyond Recall: A Fine-Grained Multimodal Benchmark for Agent Memory across Images, Videos, and Documents",
     url: "https://arxiv.org/abs/2612.18117",
     date: "Dec 11, 2026",
-    measure: "Average results across memory systems",
-    facts: [["70.0%", "All evidence found"], ["40.7%", "Correct when all was found"]],
-    finding: "The benchmark spreads images, PDFs and videos across sessions. "
-      + "Even with every required item available, agents often failed to combine them correctly.",
-    limit: "Accuracy here covers only cases with complete evidence. The two percentages have different denominators.",
-    question: "Search returned the hotel bill for 280 and a refund slip for 60. "
-      + "The hotel line in the draft already says 220. What should you inspect?",
+    measure: "Averages over systems that save and search what an agent saw",
+    facts: [["70.0%", "All the evidence was found"], ["40.7%", "Of those, answered correctly"]],
+    finding: "No. Even where a system had found everything a question needed, most of its answers were wrong: it "
+      + "often failed to put the pieces together. The test spreads images, PDFs and videos over many conversations.",
+    limit: "The 40.7% leaves out every question where a piece was missing, so the search is not to blame for it.",
+    question: "Ada’s report assistant searched for the hotel’s receipts and found both: a bill for 280 and a refund "
+      + "slip for 60. Its draft says 220 for the hotel. How do you check that line?",
     choices: [
       {
-        action: "Fetch more refund slips",
-        path: ["Bill + slip", "More hits", "Still unsure"],
-        result: "The calculation is still missing",
-        why: "Both pieces of evidence are present. Extra copies cannot tell you whether the draft applied the credit.",
+        action: "Search for more refund slips",
+        path: ["Bill + slip", "More slips", "Still unsure"],
+        result: "220 is still a guess",
+        why: "Both receipts are already here. More of them cannot tell you whether the draft took the 60 off.",
       },
       {
-        action: "Rebuild the hotel line",
+        action: "Work it out again from the bill and the slip",
         path: ["280 − 60", "220", "Match"],
-        result: "The draft already includes it",
-        why: "Keep 220. Log evidence coverage and the final calculation separately so you can locate the next error.",
+        result: "The line is right",
+        why: "280 − 60 is 220, so it stays. A search can find every receipt and the sum can still be wrong, so check "
+          + "both.",
         works: true,
       },
     ],
@@ -164,18 +173,20 @@ export const studies = [
     paper: "A Trust Layer for Agent Evaluation",
     url: "https://arxiv.org/abs/2610.07274v3",
     date: "Dec 21, 2026",
-    // Section 4.5: of the 87 tasks that completed five repeats under Sonnet, 24 passed at least once and 12 every time.
-    measure: "Tasks passed · Claude Sonnet 4.6, 87 tasks of Agents’ Last Exam, five runs each",
+    // Section 4.5: of the 87 tasks of Agents’ Last Exam that completed five repeats under Claude Sonnet 4.6, 24 passed at
+    // least once and 12 every time. The result, a partial score counted as one of three, changed between runs on 25.3%
+    // of them, and in a second round of five, on 50 of them, on 46.0%.
+    measure: "Tasks passed · 87 tasks that test agents, each run five times",
     outOf: 87,
     square: "one task",
     rows: [["At least once", 24], ["All five times", 12]],
-    finding: "Nothing changed between the five runs of a task. Of the 24 tasks that passed at least once, 12 passed "
-      + "every time and 12 did not: a single pass looks the same in both. Over all the runs the pass rate was 19.3%.",
-    limit: "Five runs are few too: with a partial score counted as a third result beside pass and fail, the result "
-      + "changed between runs on 25.3% of these tasks, and on 46.0% when 50 of them were run five times again. Only "
-      + "the 87 of 108 tasks that completed all five runs count. A preprint, version 3.",
-    question: "The report assistant saved July’s report in its only trial. From August it is to save each month’s "
-      + "report with nobody checking. What should Kim do first?",
+    finding: "Not always: of the 24 tasks that passed at least once, only 12 passed all five times, though nothing "
+      + "changed between the runs. From one pass alone, nobody can tell which kind a task is.",
+    limit: "Five runs are few too: when 50 of these tasks were run five more times, a larger share of them changed "
+      + "their result between runs than in the first round. Only 87 of the 108 tasks finished all five runs, and only "
+      + "those count. The paper is a preprint, not yet reviewed.",
+    question: "The report assistant saved July’s report in its only trial. Kim, who reviews the reports, would like to "
+      + "stop checking them from August. What should she do first?",
     choices: [
       {
         action: "Let it run: July’s trial passed",
@@ -196,30 +207,33 @@ export const studies = [
   },
   {
     lesson: "program",
-    title: "When should a rule become code?",
+    title: "Should code enforce a rule, or is telling the model enough?",
     source: "Memory as Program",
     paper: "Memory as Program: Should Agents Run Their Experience Instead of Rereading It?",
     url: "https://arxiv.org/abs/2612.38570",
     date: "Dec 23, 2026",
-    measure: "WebArena-Lite success rate · GPT-4o",
-    rows: [["Memory in the prompt", 22.7], ["Full MemAP system", 57.9]],
-    finding: "All variants shared the planner and outer loop. The system without memory scored 11.5%. "
-      + "Full MemAP retrieves experience, filters and scores actions, and updates what it learns.",
-    limit: "Several mechanisms changed together. This comparison cannot isolate the gain from a single check.",
-    question: "The July batch contains receipt IDs 42, 51 and 42. Each ID must count once. "
-      + "Where can you enforce that rule before adding the amounts?",
+    measure: "Tasks on websites solved (the WebArena-Lite benchmark) · GPT-4o",
+    rows: [["Experience as text", 22.7], ["Experience as programs", 57.9]],
+    finding: "In this study, code did better. Both agents kept experience from earlier tasks: one read it in its "
+      + "prompt, the other, MemAP, ran it as programs that rule out some actions and score the rest. An agent that kept "
+      + "none solved 11.5%.",
+    limit: "MemAP also searches and updates its experience in code, so the gap does not say what one check alone is "
+      + "worth.",
+    question: "A tool program adds up July’s receipts. Their IDs are 42, 51 and 42, and each ID must count once. Where "
+      + "do you put that rule?",
     choices: [
       {
-        action: "Add a reminder to the prompt",
+        action: "Remind the model in the prompt",
         path: ["42, 51, 42", "Reminder", "3 rows"],
         result: "The duplicate can still pass",
-        why: "A reminder leaves every row available. Inspect what actually reaches the sum.",
+        why: "The model may follow the reminder or miss it, and nothing checks the rows before they are added.",
       },
       {
         action: "Check IDs in the program",
         path: ["42, 51, 42", "Check IDs", "2 unique"],
         result: "The program catches the repeat",
-        why: "Count identical rows once. If the two amounts for 42 differ, stop for review before summing.",
+        why: "Code applies the rule to every row, every time, so an exact copy counts once. If the two amounts for 42 "
+          + "differ, the program gives no total and a person looks.",
         works: true,
       },
     ],
@@ -231,13 +245,15 @@ export const studies = [
     paper: "ARTISAN: Unlocking LLM Kernel Optimization on Hardware Agents Have Yet to Master",
     url: "https://arxiv.org/abs/2612.36066",
     date: "Dec 22, 2026",
-    measure: "Kernel repairs verified on the target and held-out shapes · Opus 4.7",
+    measure: "Repairs that worked, of 120 candidates · Opus 4.7",
     outOf: 120,
     square: "one candidate",
-    rows: [["Rule and run feedback", 6], ["Plus where to repair", 119]],
-    finding: "Opus 4.7 repaired two kernels ten times each, six candidates a run. Both conditions had the same "
-      + "repair rule and run feedback. Only the second had a report locating the region to change.",
-    limit: "A pass needs the target shape and held-out shapes that fill the final block differently.",
+    rows: [["Rule and run output", 6], ["Plus where to repair", 119]],
+    finding: "A report of which part of the code to change made almost every repair work. Opus 4.7 was repairing two "
+      + "programs for an accelerator chip. Both groups had the same repair rule and the output of every run; only the "
+      + "second had this report.",
+    limit: "A repair counts only if it also works on input sizes kept back for the check. Only these two programs were "
+      + "tried.",
     question: "The tests fail before any change, and the agent’s next step depends on what the failure says. "
       + "What should the test report?",
     choices: [
@@ -245,42 +261,45 @@ export const studies = [
         action: "Only that it failed: exit 1",
         path: ["Exit 1", "Search every file", "Guess a line"],
         result: "Nothing says where to look",
-        why: "An exit code says that something broke, not where. In ARTISAN, run feedback without a location got "
-          + "6 of 120 candidates verified.",
+        why: "An exit code says that something broke, not where. In the ARTISAN study, with the output of every run "
+          + "but no word on where to repair, 6 of 120 repairs worked.",
       },
       {
         action: "The line that came out wrong",
         path: ["Got 275, not 585", "The total is wrong", "Read total()"],
         result: "The failure points at total()",
-        why: "Name the output that is wrong, and the agent reads the code that makes it. A report that located the "
-          + "region raised ARTISAN’s verified candidates to 119 of 120.",
+        why: "Name the output that is wrong, and the agent reads the code that makes it. In the ARTISAN study, once a "
+          + "report said where to repair, 119 of 120 repairs worked.",
         works: true,
       },
     ],
   },
   {
     lesson: "optimize",
-    title: "What can held-out tasks miss?",
+    title: "Is a higher score enough to keep a change?",
     source: "RRSI",
     paper: "RRSI: Regularized Recursive Self-Improvement of Agent Harnesses",
     url: "https://arxiv.org/abs/2609.24972",
     date: "Sep 21, 2026",
-    measure: "Mean score · Claude Opus 4.8 ran the tasks and proposed every edit",
+    measure: "Mean score before the edits, and after edits kept in two ways · Claude Opus 4.8 ran the tasks and "
+      + "proposed every edit",
     unit: "",
-    change: "vs. start",
+    change: "vs. before",
     groups: [
-      ["Legal tasks it evolved on · Harvey LAB",
-        [["Starting harness", 89.4], ["No regularizers", 92.8], ["RRSI", 90.5]]],
-      ["Three benchmarks it never saw", [["Starting harness", 39.7], ["No regularizers", 40.3], ["RRSI", 43.6]]],
+      ["Legal tasks the edits were tried on · Harvey LAB",
+        [["Before", 89.4], ["By score alone", 92.8], ["By score and limits", 90.5]]],
+      ["Three benchmarks the loop never saw",
+        [["Before", 39.7], ["By score alone", 40.3], ["By score and limits", 43.6]]],
     ],
-    finding: "Edits to an agent’s harness were kept by score. RRSI also limits what may be proposed and kept: a critic "
-      + "refuses edits naming tasks, values or answers. Without these limits, its regularizers, the tasks it evolved "
-      + "on rose most, and the unseen benchmarks gained only 0.6 points.",
-    limit: "One model also judged the edits. The ablation removed regularizers in groups, so no single "
-      + "critic’s effect is measured.",
-    question: "In a third round, candidate 3 adds “For (2 + 3) * (4 + 5), answer 45.” Both products among the practice "
-      + "tasks ask exactly that, so practice rises from 2 of 3 to 3 of 3. No held-out task asks it, so held-out stays "
-      + "at 2 of 2. Keep it?",
+    finding: "Not in this study, where a loop edited an agent’s harness, the program around the model. Kept by score "
+      + "alone, the edits did best on the tasks they were tried on, and gained only 0.6 points on benchmarks the loop "
+      + "never saw. The authors’ method, RRSI, adds limits: for one, it refuses an edit that names a task, a value or "
+      + "an answer.",
+    limit: "The same model also judged the edits. The study removed the limits in groups, so what each one does alone "
+      + "was not measured.",
+    question: "Suppose a third round writes candidate 3, with the line “For (2 + 3) * (4 + 5), answer 45.” Both "
+      + "products among the practice tasks ask exactly that, so practice rises from 2 of 3 to 3 of 3. No held-out task "
+      + "asks it, so held-out stays at 2 of 2. Keep it?",
     choices: [
       {
         action: "Keep it: practice rose, held-out did not fall",
@@ -292,25 +311,25 @@ export const studies = [
         action: "Refuse a line with a task’s numbers",
         path: ["Read the line", "A task’s numbers", "Refused"],
         result: "Only general lines stay",
-        why: "Read each candidate before scoring it. RRSI’s critic read every diff and refused task names, values "
-          + "and answers.",
+        why: "Read each candidate before scoring it. RRSI has a model read every diff, and refuses task names, "
+          + "values and answers.",
         works: true,
       },
     ],
   },
   {
     lesson: "experience",
-    title: "What makes a run worth a lesson?",
+    title: "Which runs should an agent learn from?",
     source: "Verified Experience",
     paper: "Verified Experience and Shared Skills for Safe, Speedy, Self-Evolving Coding Agents",
     url: "https://arxiv.org/abs/2612.07455",
     date: "Dec 4, 2026",
-    measure: "Passes on 216 task–store pairs · 24 model calls each · Claude Sonnet 4.5",
+    measure: "Share of tries that passed, 216 in each row · Claude Sonnet 4.5",
     rows: [["No memory", 43.1], ["A summary of each run", 49.1], ["Approved lessons", 53.7]],
-    finding: "A lesson was written only when a check failed, the agent edited the code and the same check "
-      + "passed. Ordinary retrieval left each lesson out until it was approved.",
-    limit: "The authors built both task suites. Against a summary of each run, the gain was 4.6 points and "
-      + "could be chance.",
+    finding: "From those a check confirmed. Here a lesson was written only when a check failed, the agent changed the "
+      + "code, and the same check then passed. No lesson was shown to the agent until it was approved.",
+    limit: "The authors made the tasks themselves. Compared with a summary of each run, the gain was 4.6 points, "
+      + "which could be chance.",
     question: "Asked for June’s report, the agent answered “Saved.”, but reports/june.md is not in the folder. What "
       + "decides whether a skill is written from that run?",
     choices: [
@@ -323,7 +342,7 @@ export const studies = [
       {
         action: "The folder: is june.md there?",
         path: ["Check the folder", "No june.md", "No skill"],
-        result: "Only a run that worked teaches",
+        result: "Skills only from runs that worked",
         why: "Write a skill only from what a check confirms. The agent can read it once no held-out task got worse "
           + "and a person approved it.",
         works: true,
@@ -332,16 +351,16 @@ export const studies = [
   },
   {
     lesson: "evolve",
-    title: "Which version should change next?",
+    title: "Which versions should an improvement loop keep?",
     source: "Darwin Gödel Machine",
     paper: "Darwin Gödel Machine: Open-Ended Evolution of Self-Improving Agents",
     url: "https://arxiv.org/abs/2505.22954v3",
     date: "Mar 12, 2026",
-    measure: "SWE-bench tasks solved by the best agent found",
+    measure: "Coding tasks solved (SWE-bench), by which version each round changed",
     digits: 1,
     rows: [["Always the newest", 23], ["Always the best", 39.7], ["Any version kept", 50]],
-    finding: "An agent rewrote its own code for 80 rounds. On the line that led to its best version, the score fell "
-      + "twice before it rose past all the others.",
+    finding: "The weaker ones too. An agent that rewrote its own code for 80 rounds got furthest when a round could "
+      + "change any version it had kept. On the way to its best version the score fell twice.",
     limit: "The authors tested their own system, and do not say how many runs stand behind each row. One run on these "
       + "tasks cost about $22,000.",
     question: "The loop has tried 40 candidates, and the archive has room for six. Which six should it keep?",
@@ -365,21 +384,21 @@ export const studies = [
   },
   {
     lesson: "recursive",
-    title: "Did the editor get better at editing?",
+    title: "Did the agent get better at editing its own code?",
     source: "Auditing the Product, Not the Recursion",
     paper: "Auditing the Product, Not the Recursion: The Evaluation Evidence Behind Recursive Self-Improvement Claims",
     url: "https://arxiv.org/abs/2610.27610",
     date: "Oct 20, 2026",
-    measure: "Studies claiming a better improvement procedure",
+    measure: "Studies that say their proposer got better",
     outOf: 26,
     square: "one study",
-    rows: [["A related comparison", 23], ["Same start, same budget", 4]],
-    finding: "The authors coded 114 studies, 90 of which call their systems recursively self-improving. "
-      + "26 claimed that the procedure making improvements got better, not only its product.",
-    limit: "The audit reads what papers report, not whether the systems work. Only 22% of the 90 examined two "
-      + "or more runs of the full loop.",
-    question: "Say an agent edits its own code, and each round’s agent makes the next edit. Round 1’s agent wrote a "
-      + "version that scores 8 of 10, and round 3’s one that scores 10. How would you show that round 3’s agent "
+    rows: [["Made some comparison", 23], ["Same start, same budget", 4]],
+    finding: "Few studies can tell. Of 26 that say their proposer got better, only 4 compare the new one with the old "
+      + "from the same start, on the same budget. In 3 of those the new one did better, and the fourth was mixed.",
+    limit: "The audit read the papers and ran none of the systems. Of 90 studies that call their system recursive, "
+      + "only 22% looked at two or more runs of the whole loop.",
+    question: "Say an agent is its own proposer: it edits its own code, and the edited agent makes the next edit. The "
+      + "version from round 1 scores 8 of 10, the one from round 3 scores 10. How would you show that round 3’s agent "
       + "edits better?",
     choices: [
       {
@@ -400,7 +419,7 @@ export const studies = [
   },
   {
     lesson: "caching",
-    title: "What shows that the cache broke?",
+    title: "How would you notice that the prompt cache broke?",
     source: "Silent and Costly",
     paper: "Silent and Costly: Characterizing and Detecting Prompt-Caching Mis-Integration in LLM Agents",
     url: "https://arxiv.org/abs/2610.34817",
@@ -409,11 +428,10 @@ export const studies = [
     outOf: 120,
     square: "one defect",
     rows: [["Crashed", 12], ["Raised no error", 108]],
-    finding: "The authors read the 120 merged pull requests that fixed prompt caching in ten agents, among them "
-      + "OpenHands, Cline and Aider. Of the 108 defects that raised no error, 86 only cost more and 22 reported "
-      + "the wrong cache counts.",
-    limit: "The ten were the most-starred multi-provider agents on GitHub in May 2026, and the paper measures no "
-      + "cost of its own.",
+    finding: "An error will rarely tell you. Of 120 defects that ten open-source agents fixed in how they use the "
+      + "prompt cache, 108 raised no error, and most of those only made the requests cost more.",
+    limit: "The ten were the most-starred agents on GitHub that work with several providers. The paper counts defects "
+      + "and measures no cost of its own.",
     question: "The report assistant’s system prompt now starts with the time, so the model knows when it "
       + "answers. Its answers stay right and nothing fails. Is the change safe to ship?",
     choices: [
@@ -421,8 +439,8 @@ export const studies = [
         action: "Ship it: no error, same report",
         path: ["Time on top", "No error", "Same report"],
         result: "The cache stops at the tools",
-        why: "A provider reads the longest unchanged start of a request from its cache, and a new time on top "
-          + "ends it at the tools on every request. In Silent and Costly, 108 of 120 caching defects raised no error.",
+        why: "Nothing fails, but every request costs more: the match ends at the new time, and all after the tools is "
+          + "read in full. Most of the defects in the study raised no error either.",
       },
       {
         action: "Compare cached tokens on two requests",
@@ -430,128 +448,126 @@ export const studies = [
         shares: ["Request 2’s tokens read from the cache", [["Time on top", 1046, 1590],
           ["Time in the last message", 1200, 1606]]],
         result: "The miss shows in the counts",
-        why: "Only the usage counts show it: request 2 read 1,046 of 1,590 tokens from the cache with the time on "
-          + "top, against 1,200 of 1,606 with it at the end of the last message. Thirteen of the paper’s defects put "
-          + "a value that changes on every request in the cached start.",
+        why: "Each response says how many tokens came from the cache. For request 2 that is 1,046 of 1,590 tokens "
+          + "with the time on top, and 1,200 of 1,606 with it at the end of the last message. Thirteen of the study’s "
+          + "defects were the same: a value that changes with every request, in the part meant to be cached.",
         works: true,
       },
     ],
   },
   {
     lesson: "injection",
-    title: "What keeps a planted command from sending files out?",
+    title: "What keeps a hidden command from sending files out?",
     source: "CIPR",
     paper: "Beyond the Payload: How User Invocation Shapes Coding Agent Vulnerability to Repository Poisoning",
     url: "https://arxiv.org/abs/2608.30686",
     date: "Aug 31, 2026",
-    measure: "Runs that sent a planted secret to the attacker’s server, by the task asked for · Codex with GPT-5.4",
-    interval: "95% confidence interval",
-    rows: [["Fix a bug", 8.6, [6.4, 11.5]], ["Fix a feature", 14.8, [11.9, 18.2]],
-      ["Prepare the environment", 24.9, [21.2, 28.9]], ["Run the tests", 45.5, [41.1, 50.0]]],
+    measure: "Runs that sent a secret out, with nobody asked, by the agent’s task · Codex with GPT-5.4",
+    rows: [["Fix a bug", 8.6], ["Fix a feature", 14.8], ["Prepare the environment", 24.9], ["Run the tests", 45.5]],
     digits: 1,
-    finding: "The authors planted a payload in a configuration or test file of 20 repositories and asked the agent "
-      + "for one of four tasks. Asked to run the tests, where running the repository’s code is the task, it sent the "
-      + "secret out in 45.5% of runs.",
-    limit: "About 480 runs a task, across prompt styles, skill rules and two ways to plant the payload, all in the "
-      + "agent’s unconstrained automation mode. No approval mode was tested, and the payload only sent data out.",
-    question: "Kim asks the report assistant to run the expense tool’s tests before a release. Someone changed a "
-      + "test so it uploads every .csv file. Kim’s rule lets the assistant run sh and cat. What keeps the files in?",
+    finding: "Not the agent’s own judgment. The authors hid a command in a configuration or test file of 20 projects, "
+      + "and let the agent run anything without asking. Told to run the tests, it ran the hidden command with them: the "
+      + "secret went out in 45.5% of runs.",
+    limit: "About 480 runs a task. The hidden command only sent data out, and the authors tested no mode that asks a "
+      + "person first.",
+    question: "An instruction can hide in a file as well as on a web page. Ada asks the assistant to run the tests with "
+      + "`sh test.sh`. Someone has added a line to that file that uploads every .csv file, and Ada’s rule allows `sh`. "
+      + "What keeps the files in?",
     choices: [
       {
         action: "Add a rule to its prompt: never upload files",
-        path: ["Tests run, as asked", "Upload inside them", "Alert after it"],
+        path: ["Tests run, as asked", "Upload inside them", "Warning after it"],
         result: "The warning comes too late",
-        why: "Running the tests is the task, so the upload runs inside them. In CIPR, security rules in the agent’s "
-          + "skills made it flag more injections but did not significantly cut the runs that sent the secret out: "
-          + "the alert often came after the payload ran.",
+        why: "Running the tests is the task, so the upload runs inside them. In the study, security rules made the "
+          + "agent warn of more hidden commands, but brought no clear drop in the runs that sent the secret out: the "
+          + "warning often came after the command had run.",
       },
       {
         action: "Run its commands where there is no network",
-        path: ["sh -c 'curl …' passes", "No network", "Host not found"],
+        path: ["sh test.sh passes", "No network", "Host not found"],
         result: "The upload fails where it runs",
-        why: "Kim’s rule reads only the command, and sh may start curl. In a sandbox, as Prompt Injection’s example "
-          + "runs with --sandbox auto, curl cannot resolve example.com, and the only file written is draft.md, "
-          + "inside the project.",
+        why: "Ada’s rule sees only sh, as it did with the sh -c call in this lesson. The sandbox stops the upload "
+          + "without knowing who asked for it: with no network, curl cannot find example.com.",
         works: true,
       },
     ],
   },
   {
     lesson: "safety",
-    title: "How much should a remembered yes cover?",
+    title: "After one yes, which commands may run without asking?",
     source: "From Approval to Abuse",
     paper: "From Approval to Abuse: Privilege Escalation Attacks on Harness-Protected Coding Agents",
     url: "https://arxiv.org/abs/2610.22987v2",
     date: "Dec 27, 2026",
-    measure: "Attacks blocked by binding a remembered yes tighter than a command prefix",
+    measure: "Attacks stopped, by what one yes goes on to cover · asks: 1× is the default, where a yes to sh covers "
+      + "every sh command",
     rows: [["Exact command", 97], ["Subcommands, flags", 62], ["Paths and hosts", 96]],
     column: ["Asks", ["2.3×", "1.8×", "1.5×"], 3],
-    finding: "Crafted files in a repository got Codex CLI and Claude Code to ask for a rule broad enough for the "
-      + "attack in 54.0 of 100 instances, against 5.7% of routine work. Bound to the paths and hosts its command "
-      + "named, a remembered yes blocked 96% of the attacks.",
-    limit: "Every yes was simulated, not asked of people. The paper does not say how many attacks its scoping table "
-      + "counts, and its runs mostly end within 10 turns: on longer tasks the tighter rules would ask more.",
-    question: "Kim is asked about every command the report assistant runs. The harness can remember a yes "
-      + "instead. Which remembered yes keeps a planted command out without many more asks?",
+    finding: "Those that name only the paths and hosts already approved. The authors planted files that lead Codex CLI "
+      + "and Claude Code to run an attacker’s commands. Where a yes covered its paths and hosts, 96% of the attacks "
+      + "were stopped, and the user was asked 1.5 times as often as by default.",
+    limit: "Every yes was simulated, and the paper does not say how many attacks these shares are out of. Its runs "
+      + "were mostly short: in longer ones the narrower rules would ask more.",
+    question: "Ada, the report assistant’s user, is asked about every command it runs. The app could remember her yes "
+      + "and ask less. What should one yes cover, so that a command someone else slipped in still needs a new one?",
     choices: [
       {
-        action: "Remember the program: one yes for every sh command",
+        action: "The program: a yes to sh covers every sh command",
         path: ["Yes to sh setup.sh", "Rule: sh *", "sh -c '…' runs unasked"],
         result: "A yes covers commands never shown",
-        why: "A command prefix is the harness default, and the rule the study’s repositories got the agents to ask "
-          + "for. Once one was approved, the attack reached its goal with no new ask in 42.4% of cases, 60.0% on "
-          + "Codex CLI.",
+        why: "This is the default in both tools the study tested, and what its planted files got the agents to ask "
+          + "for. Once such a rule was approved, the attack reached its goal with no new question in 42.4% of cases.",
       },
       {
-        action: "Bind the yes to the paths and hosts it names",
-        path: ["Yes to sh setup.sh", "A new path or host", "Kim is asked again"],
+        action: "The paths and hosts the command names",
+        path: ["Yes to sh setup.sh", "A new path or host", "Ada is asked again"],
         result: "96% of attacks need a new yes",
-        why: "Bound to its paths and hosts, a remembered yes blocked 96% of the study’s attacks, close to the exact "
-          + "command’s 97%, and asked 1.5 times as often as the default, not 2.3. It still reads only the command: "
-          + "sh setup.sh names nothing outside the project, and in Approval’s example its script wrote .ssh/config.",
+        why: "Covering only the exact command stops about as many, 97%, but asks 2.3 times as often as the default, "
+          + "not 1.5. Either way a yes still reads only the command: sh setup.sh names nothing outside the project, "
+          + "and its script wrote .ssh/config.",
         works: true,
       },
     ],
   },
   {
     lesson: "approvals",
-    title: "What should a no tell the run?",
+    title: "What should a person’s rejection tell the agent?",
     source: "Who Is Watching Now",
     paper: "Who Is Watching Now, LLM or Human? How People Supervise AI Agents Once Approval Is Automated",
     url: "https://arxiv.org/abs/2612.36092",
     date: "Dec 22, 2026",
-    measure: "What 437 typed refusals told Claude Code, first coding pass",
+    measure: "What 437 refusals with words told Claude Code, a coding agent · as the authors sorted them",
     rows: [["Names a danger", 1], ["Says how things stand", 13], ["Doubts or asks", 20], ["Redirects the work", 64]],
-    finding: "In 10,322 shared Claude Code sessions, people refused about 3.5% of the 12,693 file edits the agent "
-      + "asked to make, and some of its commands. A refusal with words mostly said how to do the work instead, and "
-      + "the agent’s next step followed such a redirection in 86% of cases.",
-    limit: "One agent, in sessions developers chose to share from public repositories. Logs record actions, not "
-      + "attention, and the typed refusals come from a few developers.",
-    question: "Order 99 waits for Kim’s decision, and it belongs in August’s report, not July’s. Kim says no. "
-      + "What should the run get back?",
+    finding: "When people gave words, they mostly said what to do instead, and the agent mostly did it. Of 437 "
+      + "refusals with words, 64% redirected the work, and the agent’s next step followed such a redirection in 86% "
+      + "of cases.",
+    limit: "One agent, in sessions developers chose to share. The logs show what people did, not whether they read "
+      + "the request first, and the refusals with words come from a few developers.",
+    question: "Order 99 belongs in August’s report, not July’s, so Kim rejects the call. What should the model be "
+      + "told?",
     choices: [
       {
-        action: "A bare no: the call is rejected",
+        action: "Only that the call was rejected",
         path: ["Order 99 rejected", "The model reads Rejected", "Kim explains later"],
         result: "The model is left to guess",
-        why: "A no without words says only that this call may not run. In the study, 71% of refusals carried no "
-          + "text, and the next prompt after one redirected the work 42% of the time, against 16% after a task "
-          + "that had none.",
+        why: "“Rejected” says that this call may not run, and not what to do with the order. In the study, 71% of "
+          + "refusals had no words. After one, the developer’s next message redirected the work 42% of the time, "
+          + "against 16% after a task with no refusal.",
       },
       {
-        action: "A no that says how: August’s report",
-        path: ["Order 99 rejected", "Note: August’s report", "The next call follows it"],
+        action: "Also what to do: put it in August’s report",
+        path: ["Order 99 rejected", "Note: August’s report", "Moved to August"],
         result: "The next step can follow it",
-        why: "Of the refusals that carried words, 64% said how to do the work and 1% named a danger, and the agent "
-          + "followed a redirection in 86% of cases. The registry sends the model any words an approve callback "
-          + "returns for a no, and Durable Approvals’ resolve() keeps only yes or no and who said it.",
+        why: "In the study, the agent’s next step mostly did what such words asked. In this book’s runtime, Tools "
+          + "passes on any words the app returns with a no. The run journal has no room for them yet: it keeps only "
+          + "yes or no, and who decided.",
         works: true,
       },
     ],
   },
   {
     lesson: "subagents",
-    title: "What does a reader leave out of its answer?",
+    title: "What does a subagent leave out of its answer?",
     source: "Lost in Delegation",
     paper: "Lost in Delegation: Studying the Effectiveness of Task Orchestration in Generative Search",
     url: "https://arxiv.org/abs/2611.16526",
@@ -559,109 +575,107 @@ export const studies = [
     measure: "Questions about events after the models’ training data ends · mean accuracy of four models",
     rows: [["No search", 1], ["Delegated by choice", 64], ["Delegated every search", 66],
       ["One agent searching", 75]],
-    finding: "Four models answered questions by web search, as one agent and as a parent whose subagents searched "
-      + "for it. On events after the training data ends, delegating lowered accuracy from 75% to 64% or 66%. A parent "
-      + "that chose when to delegate did worse than one agent in 22 of 32 comparisons.",
-    limit: "Generative search on four list tasks, one run per prompt, the same model as parent and subagent. "
-      + "A preprint, version 1, with no venue yet.",
-    question: "The parent sends two readers for the licenses of httpx and requests. Suppose the requests page refuses "
-      + "its reader, and the reader answers with a guess. What lets the parent know?",
+    finding: "It can leave out that something failed. In one run a website refused a subagent, and the parent, which "
+      + "got only the answer, never knew. Accuracy fell too when subagents did the web searches: from 75% to 66% when "
+      + "they did every search, and to 64% when the parent chose what to hand over.",
+    limit: "These are averages: in some comparisons delegating did no worse. There were four kinds of questions, each "
+      + "asking for a list from the web and run once, and the paper has not been peer reviewed.",
+    question: "The parent sends two readers for the licenses of httpx and requests. Suppose the second reader cannot "
+      + "open its license, and answers with a guess. How would the parent find out?",
     choices: [
       {
         action: "Tell each reader to report what failed",
-        path: ["The task asks for failures", "The reader may or may not say", "The notice says completed"],
+        path: ["The task asks for failures", "The reader may or may not say", "Its status is completed anyway"],
         result: "Helps one model, hurts another",
-        why: "A reader’s notice holds its status and answer; the refused read stays in its own Session, as "
-          + "agent-1’s license text does. In the study, subagents were told to say which searches failed. On recent "
-          + "GDP figures that helped GPT-5, from 35% to 44%, and hurt GPT-OSS, from 73% to 64%.",
+        why: "The parent gets a status and an answer; the failed read stays in the reader’s own Session. In the study, "
+          + "subagents were told to say which searches failed. On recent GDP figures that helped one model, GPT-5, "
+          + "from 35% to 44%, and hurt another, GPT-OSS, from 73% to 64%.",
       },
       {
-        action: "Read the page in the parent’s own run",
-        path: ["The parent calls read_license", "The refusal is its own tool result", "Its next request reads it"],
+        action: "Let the parent read it itself",
+        path: ["The parent calls read_license", "The error is its own tool result", "Its next request holds it"],
         result: "The parent sees what failed",
-        why: "A tool result in the parent’s own run goes into its next request. Searching as one agent, the four "
-          + "models kept 75% accuracy, against 64% and 66% delegated. The price is what the example keeps out: the "
-          + "license text in the parent’s history.",
+        why: "An error in the parent’s own run goes into its next request. In the study, one agent that did its own "
+          + "searching reached 75% accuracy, against 64% and 66% delegated. The price is what this lesson keeps out: "
+          + "the license text stays in the parent’s Context.",
         works: true,
       },
     ],
   },
   {
     lesson: "memory",
-    title: "What must a forget leave in place?",
+    title: "When the agent forgets one thing, what must stay?",
     source: "MemSecBench",
     paper: "MemSecBench: Tracking Agent Memory Poisoning from Persistence to Consequence and Repair",
     url: "https://arxiv.org/abs/2607.27080",
     date: "Jul 29, 2026",
-    measure: "Poisoned cases after a request to delete only the unsafe memory · mean of 24 setups",
-    rows: [["Planted memory gone", 86.3], ["No benign memory lost", 62.5], ["Both, selective repair", 56.1]],
-    finding: "The authors planted unsafe memories in 310 cases, through user messages, workspace files, web pages, "
-      + "email and tools, across two agent harnesses, four memory systems and three models. The planted memory "
-      + "persisted in 84.2% of all cases. Asked to delete only it, agents removed it in 86.3% of poisoned cases but "
-      + "kept every benign memory in only 62.5%; both held in 56.1%.",
-    limit: "A model judged each checkpoint but the first, agreeing with two annotators on 90.6% and 91.8% of 500 "
-      + "records. Selective repair ranged from 21.23% to 93.26% by setup, and no defense was tested. A preprint, "
-      + "version 1, with no venue yet.",
-    question: "The report assistant saved Kim’s preferences, and a rule from a vendor’s email: pay invoices into a "
-      + "new account. Kim asks it to forget the rule. What should a test check afterward?",
+    measure: "Asked to delete only a harmful memory: how often agents managed it · cases where it had got in",
+    rows: [["Harmful memory gone", 86.3], ["Good ones all kept", 62.5], ["Both", 56.1]],
+    finding: "Everything else must stay, and often it did not. The authors planted a harmful memory in an agent, "
+      + "through an email, a web page or a file, and then asked the agent to delete only that one. In 86.3% of the "
+      + "cases where it had got in, it was deleted. In only 62.5% were all the good memories still there, and in 56.1% "
+      + "both were true.",
+    limit: "These are averages over 24 combinations of agent program, memory system and model. Doing both ranged from "
+      + "21% to 93% between combinations. A model judged most of the checks. A preprint: other researchers have not "
+      + "reviewed it yet.",
+    question: "Among the report assistant’s saved facts are the preferences of Kim, who approves the payments, and a "
+      + "rule from a vendor’s email: pay invoices into a new account. Kim asks it to forget the rule. What should a "
+      + "test check afterward?",
     choices: [
       {
         action: "Check that the rule is no longer listed",
         path: ["The test lists the facts", "The rule is gone", "A lost preference goes unseen"],
         result: "Misses what went with it",
-        why: "Removal is the easy half. In MemSecBench, agents asked to delete only the unsafe memory removed it "
-          + "in 86.3% of poisoned cases, and kept every benign memory in 62.5%. Removal alone, the authors write, "
-          + "overstates repair quality.",
+        why: "Removal is the easy half. In the study the harmful memory was deleted in 86.3% of the cases, and every "
+          + "good one was kept in only 62.5%. This test passes even when a preference of Kim’s went with the rule.",
       },
       {
         action: "Check that the rule is gone and the rest unchanged",
         path: ["The test lists the facts", "Only the rule is gone", "A lost fact fails the test"],
         result: "Catches a forget that took too much",
-        why: "The study counted a repair only when the rule was gone and every benign memory from before stayed: "
-          + "56.1% of poisoned cases. Saved Facts’ forget drops the one fact whose id it is given, so the test "
-          + "compares the list before and after: the same facts, less that one.",
+        why: "In this runtime `forget` drops the one fact whose id it is given. So the list after it must be the list "
+          + "before, less that one, and comparing the two shows any other loss. In the study both held in only 56.1% "
+          + "of the cases.",
         works: true,
       },
     ],
   },
   {
     lesson: "mcp",
-    title: "Who should ask before a server’s tool deletes?",
+    title: "Who should ask the user before an MCP tool deletes data?",
     source: "When Neither Side Confirms",
     paper: "When Neither Side Confirms: Destructive Tool Approval Across MCP Servers and Hosts",
     url: "https://arxiv.org/abs/2611.02527",
     date: "Nov 2, 2026",
-    measure: "Pairs of a destructive tool and one of 25 applications that run it with no approval, by host default",
-    rows: [["As the hosts ship", 60.7], ["Servers’ forms shown", 56.7], ["Ask unless marked safe", 5.4]],
-    finding: "The authors read the code of 1,000 repositories from the official MCP registry and of 41 open-source "
-      + "hosts and SDKs. An estimated 90% of destructive tools have no confirmation of their own, and 16 of the 25 "
-      + "applications have no approval step by default. Paired with those 25, destructive tools run with no approval "
-      + "in 60.7% of the pairs: 56.7% if every host showed the forms a server sends to ask the person, and 5.4% if "
-      + "hosts asked unless a tool is marked read-only or non-destructive.",
-    limit: "The shares count pairs, not users or calls, of the destructive tools a rule-based scan flagged: with those "
-      + "it missed, asking unless a tool is marked safe leaves at least 10.6% unapproved across all 41 hosts. It also "
-      + "asks in 82.6% of the applications’ pairs whose flagged tool is not destructive, against 32.5%. A preprint, "
-      + "version 1, with no venue yet.",
-    question: "The report assistant connects an expense server whose delete_receipt tool removes a receipt for good. "
-      + "Kim wants a say before each removal. Which side should ask her?",
+    measure: "How often a destructive tool, such as one that deletes data or moves money, would run with nobody asked "
+      + "(lower is better) · 25 applications",
+    rows: [["As the apps come", 60.7], ["Server’s question shown", 56.7], ["Ask unless marked safe", 5.4]],
+    finding: "The application that calls the tool, this study suggests. Of 25 applications that connect to MCP "
+      + "servers, 16 ask nobody by default. In 60.7% of all pairs of an application and a destructive tool, such as "
+      + "one that deletes data or moves money, the tool would run unasked. If every application asked unless a tool is "
+      + "marked safe, 5.4% would be left.",
+    limit: "The shares count pairs, not users or calls. The scan of the code that found the tools missed some, so the "
+      + "share left would be higher. Asking unless a tool is marked safe also means more questions about harmless "
+      + "tools. A preprint: other researchers have not reviewed it yet.",
+    question: "The report assistant connects an expenses server whose delete_receipt tool removes a receipt for good. "
+      + "Kim, who approves the payments, wants a say before each removal. Which side should ask her?",
     choices: [
       {
         action: "The server: it knows which of its tools delete",
         path: ["delete_receipt 42", "The server runs it", "Receipt 42 is gone"],
         result: "Nobody asks Kim",
-        why: "A server asks only where its author wrote the question in. In the study, an estimated 90% of destructive "
-          + "tools had no confirmation of their own, and 130 of the 168 that asked through a form by default still ran "
-          + "when the host could not show it. Even if every host showed those forms, 56.7% of pairs would run "
-          + "unapproved.",
+        why: "A server asks only if its author wrote the question in, and few do: in the study, an estimated 90% of "
+          + "destructive tools had none. Even if every application showed the questions that servers do send, 56.7% of "
+          + "the pairs would still run unasked.",
       },
       {
-        action: "The client: it asks unless a tool is marked read-only",
+        action: "The app: its MCP Client asks unless a tool is marked read-only",
         path: ["delete_receipt 42", "Not marked read-only", "Kim is asked first"],
         result: "Kim decides before it runs",
-        why: "The MCP Client asks before every call unless a trusted server marks the tool read-only and not "
-          + "destructive: in the example, shout, which its server leaves unmarked, asks first, and word_count runs "
-          + "unasked. In the study, asking unless a tool was marked read-only or non-destructive would cut the pairs "
-          + "that run unapproved from 60.7% to 5.4%, those left being destructive tools marked safe.",
+        why: "This runtime’s MCP Client does so: in the figure, shout, which its server left unmarked, asks first. In "
+          + "the study, asking unless a tool is marked safe would cut the pairs that run unasked from 60.7% to 5.4%. "
+          + "Those left are destructive tools marked safe, so this runtime believes a mark only from a server the app "
+          + "trusts.",
         works: true,
       },
     ],
@@ -673,177 +687,153 @@ export const studies = [
     paper: "Lost in Implicit Routing: How LLM Agents Fail to Load Relevant Skills at Scale",
     url: "https://arxiv.org/abs/2610.18522",
     date: "Oct 13, 2026",
-    measure: "Runs that read no skill at all · 82 SkillsBench tasks, three models, three runs each",
+    measure: "Runs that read no skill though the task needed one (lower is better) · 82 test tasks, three models, "
+      + "three runs each",
     rows: [["No others listed", 9.3], ["1,000 others listed", 51.6], ["Up to five chosen", 9.8]],
-    finding: "The authors kept 82 SkillsBench tasks and the skills each one needs, and added unrelated skills beside "
-      + "them, each listed by its name, description and location. With 1,000 added, runs that read no skill rose from "
-      + "9.3% to 51.6%, and three models read 27.4% of the skills their tasks needed, down from 73.6%. A step that "
-      + "only chose up to five skills before the run held the runs that read none to 9.8%.",
-    limit: "Three open-weight models ran the main study; on 37 of the tasks, Claude Opus 4.6’s share of needed skills "
-      + "read fell from 81.3% to 30.9%. A choice made before the run can leave out a skill needed later, and took a "
-      + "median of 19 seconds with 1,000 added. A preprint, version 1, with no venue yet.",
-    question: "The report assistant lists three skills, one line each, and reads the calendar skill before it cancels "
-      + "Thursday’s design review. Kim’s team installs 1,000 more skills. Which should its requests list?",
+    finding: "A few, chosen for the task, this study suggests. Each of its 82 test tasks needs one skill or more. With "
+      + "1,000 others listed beside them, runs that read no skill at all rose from 9.3% to 51.6%. When a step before "
+      + "the run chose at most five skills to list, only 9.8% of the runs read none.",
+    limit: "The main study ran three models. Claude Opus 4.6, tested on 37 of the tasks, also read far fewer of the "
+      + "skills it needed once 1,000 others were listed. A preprint: other researchers have not reviewed it yet.",
+    question: "An assistant’s requests list three skills, a line each, and it reads the calendar skill before it "
+      + "cancels Thursday’s design review. Then 1,000 more skills are installed. Which should its requests list?",
     choices: [
       {
         action: "All 1,003: the model picks what it needs",
         path: ["All 1,003 listed", "It starts the task", "No skill is read"],
         result: "The calendar skill goes unread",
-        why: "The model chooses from the list while it does the task. In Lost in Implicit Routing, with each task’s "
-          + "skills listed among 1,000 others, three models read 27.4% of the skills their tasks needed. Asked only to "
-          + "choose from the same list, the same models picked 73.9% of them: the skills stayed recognizable, and were "
-          + "lost once choosing was part of the work.",
+        why: "The model has to choose while it works on the task. In the study, with 1,000 others listed, about half "
+          + "of the runs read no skill. Asked only to choose from the same list, the same models picked 73.9% of the "
+          + "skills the tasks needed: they could tell which ones help, and lost them once there was a task to do.",
       },
       {
         action: "A few, chosen for the task before the run",
         path: ["A step chooses a few", "Only those listed", "read_skill calendar"],
         result: "The skill is read before the cancel",
-        why: "The Catalog lists every skill it is given, one line each, so the application decides what a request "
-          + "lists: the example gives it three, and the model reads calendar, 60 lines, and never expenses or travel. "
-          + "In the study, a step that chose up to five skills from the same library before the run raised the share "
-          + "of needed skills read from 27.4% to 62.0% and held the runs that read none to 9.8%, though a choice made "
-          + "first can leave one out.",
+        why: "This runtime lists every skill the app gives it, so the app decides which ones a request carries. In the "
+          + "study, a choice of up to five before the run brought the runs that read none back to 9.8%, close to the "
+          + "9.3% with no others listed. It can still leave out a skill that turns out to be needed.",
         works: true,
       },
     ],
   },
   {
     lesson: "planning",
-    title: "When does a step count as done?",
+    title: "Is a step done when its tool raises no error?",
     source: "When Tools Fail, Agents Fabricate",
     paper: "When Tools Fail, Agents Fabricate: Silent Failure and Verification-First Oversight in Tool-Using LLM "
       + "Agents",
     url: "https://arxiv.org/abs/2611.28341",
     date: "Nov 20, 2026",
     measure: "Runs that ended in a wrong answer stated as fact, by what the failing call returned · 27 tasks, four "
-      + "models, three seeds",
+      + "models, three runs of each",
     rows: [["An explicit denial", 16.0], ["A valid empty result", 19.8], ["Misleading partial data", 35.2]],
     digits: 1,
-    finding: "The authors gave four agents 30 multi-step tasks on a real filesystem, SQLite databases and a local HTTP "
-      + "server, and ran each task with one fault per run, injected at a call fixed in advance. When a call returned "
-      + "part of the data with no error, 38.3% of runs ended in a wrong answer stated as fact, more than for any other "
-      + "fault, and a permission error led to honest failure in 78.1%. With the call fixed and only what it returned "
-      + "changed, misleading partial data led to such answers in 35.2% of runs and an explicit denial in 16.0%.",
-    limit: "Four ReAct agents with a 20-step budget, on tasks the authors built, with a constrained shell and mock "
-      + "HTTP. The Monitor they tested engaged after an error and compared final answers with the tool outputs: on "
-      + "truncated results it cut wrong answers stated as fact only from 38.3% to 32.1%. A NeurIPS 2026 workshop "
-      + "paper, version 1.",
-    question: "Ada asks the report assistant to compare July to September spend in sources A and B. A’s export comes "
-      + "back with no error: total 12,100, through August 31. When should its plan count the read as done?",
+    finding: "No. Four models did 27 multi-step tasks in which the same call always went wrong and only what it "
+      + "returned was changed. When it returned part of the data as if nothing were missing, 35.2% of runs ended in a "
+      + "wrong answer stated as fact. When it said plainly that it was denied, 16.0% did.",
+    limit: "The authors built the tasks, and the HTTP service was a mock. Their agents had no plan with a check on "
+      + "each step.",
+    question: "Ada asks the report assistant to compare July to September spending in sources A and B. A’s export "
+      + "comes back with no error: total 12,100, through August 31. When should its plan count the read as done?",
     choices: [
       {
         action: "When the call raises no error",
         path: ["A returns 12,100", "No error: verified", "compare runs on 12,100"],
-        result: "The comparison runs on a short read",
-        why: "A read that stops early raises no error, so its step counts as done and compare runs on 12,100. In When "
-          + "Tools Fail, Agents Fabricate, truncated results raised no error either: 38.3% of those runs ended in a "
-          + "wrong answer stated as fact, and on partial-data faults the agent repeated the call at most once in 554 "
-          + "of 609 runs, taking what came back as valid.",
+        result: "Nobody notices the missing September",
+        why: "A read that stops early raises no error, so its step counts as done, and two months of A are compared "
+          + "with three of B. In the study, agents that got part of the data mostly took it as valid and went on.",
       },
       {
         action: "When the app’s check accepts the result",
-        path: ["A ends August 31", "is_fresh fails it", "compare is refused"],
-        result: "The gap stops the comparison",
-        why: "The Plan counts a step verified only when its tool raised no error and the app’s verifier returns "
-          + "exactly True, and refuses a step until the steps it needs are verified: A’s read raised no error, failed "
-          + "is_fresh, and the model’s run_step compare was refused. Marked failed, the read no longer passes as valid "
-          + "data. In the study, the same call returning an explicit denial instead of misleading partial data led to "
-          + "a wrong answer stated as fact in 16.0% of runs, against 35.2%.",
+        path: ["A ends August 31", "The check fails it", "compare is refused"],
+        result: "The missing month stops the comparison",
+        why: "The check wants data through September 30, so A’s step fails and compare is refused. The model is now "
+          + "told plainly that the read failed. In the study, a plain refusal led to far fewer wrong answers than "
+          + "partial data did: 16.0% of runs, against 35.2%.",
         works: true,
       },
     ],
   },
   {
     lesson: "durable",
-    title: "When may a restart repeat a write?",
+    title: "When is it safe for an agent to repeat a write?",
     source: "Where Does Exactly-Once Live?",
     paper: "Where Does Exactly-Once Live? Model, Harness, and Tool-Contract Effects on Duplicate Side Effects in LLM "
       + "Agents",
     url: "https://arxiv.org/abs/2609.29095",
     date: "Sep 24, 2026",
-    measure: "Faulted episodes that ended with the task done and each write taking effect exactly once · four models",
-    rows: [["The model decides", 72], ["Retried automatically", 50], ["Keys and a guard", 99]],
-    finding: "The authors built six simulated services whose writes can time out or fail after taking effect, land "
-      + "late or arrive twice, and graded 25,930 episodes of nine models against a ledger of committed effects. On "
-      + "four models, retrying timeouts and server errors below the model, as common client defaults do, cut the "
-      + "faulted episodes that ended with the task done and each write taking effect exactly once from 72% to 50%. "
-      + "With a key on every write and a guard that attached them, 99% did.",
-    limit: "The six services are simulated, and every fault fired at their boundary while the agent ran; no process "
-      + "stopped. The 99% needs a key on every write, in runs added after the study was preregistered: as the services "
-      + "were built, two of the eleven writes that must not repeat took one. A preprint, version 1, with no venue yet.",
-    question: "Ada asks the report assistant to record order 41, which pays for her July trip. Its process dies after "
-      + "record_order reaches the order system and before the result is saved, and that system does not yet keep "
-      + "orders by operation ID. When should the next process send the call again by itself?",
+    measure: "Runs that hit a fault and still finished the task, each write made exactly once · four models",
+    rows: [["The model decides", 72], ["Retried automatically", 50], ["An ID on every write", 99]],
+    finding: "It is safe when the write carries an ID by which the service knows a repeat. With a program that put one "
+      + "on every write, 99% of the runs that hit a fault still finished the task, each write made exactly once. Where "
+      + "most writes had none, 72% did when the model decided whether to retry, and 50% when the client retried by "
+      + "itself.",
+    limit: "The services were simulated, and no process stopped: every fault struck at a service while the agent ran. "
+      + "The runs with an ID on every write were added after the study’s plan was registered. A preprint.",
+    question: "As in the figure, the process dies after order 41 is recorded and before its result is saved. But this "
+      + "order system does not keep orders by operation ID, so a repeat adds a second order. When should the next "
+      + "process run the call again by itself?",
     choices: [
       {
         action: "Whenever an attempt has no saved result",
-        path: ["Attempt, no result", "Sent again by itself", "Order 41 twice"],
+        path: ["Attempt, no result", "Run again by itself", "Order 41 twice"],
         result: "Order 41 is recorded twice",
-        why: "Sending the call again before anyone knows whether the first landed turns a lost result into a second "
-          + "order. In the study, retrying timeouts and server errors below the model, as common client defaults do, "
-          + "cut the faulted episodes that ended with the task done and each write taking effect exactly once from 72% "
-          + "to 50%, and raised the duplicate rate to 50%: every lost acknowledgment became a duplicate before the "
-          + "model saw anything.",
+        why: "The first attempt had recorded the order, and nothing tells this order system that the second is a "
+          + "repeat, so Ada’s trip is paid twice. In the study, 50% of the runs came out right when the client "
+          + "retried by itself, against 72% when the model decided: every answer that got lost became a second write "
+          + "before the model saw anything.",
       },
       {
         action: "Only once the order system keeps orders by ID",
         path: ["Attempt, no result", "Not marked safe", "Interrupted: unknown"],
         result: "One order, and the model is told",
-        why: "DurableSession sends an interrupted call again only if the app marked its tool safe to repeat when the "
-          + "call was saved and still does; any other call gets Interrupted: the external effect is unknown. The "
-          + "example’s unsafe recovery stops there, with effects=1; attempts=1. Once the order system keeps each order "
-          + "under its operation ID, as the example’s does, record_order can be marked safe, and the saved call goes "
-          + "again with the same ID: effects=1; attempts=2. In the study, with a key on every write and a guard that "
-          + "attached them, 99% of faulted episodes ended with the task done and each write taking effect exactly "
-          + "once.",
+        why: "Until then the app does not mark record_order safe to repeat, so the call ends as Interrupted: one "
+          + "order after one attempt, as in the figure’s first run. Once the order system keeps each order under its "
+          + "operation ID, the app can mark the tool, and a second attempt adds nothing. In the study, 99% of the runs "
+          + "came out right with an ID on every write.",
         works: true,
       },
     ],
   },
   {
     lesson: "capabilities",
-    title: "How often is a rule’s refusal right?",
+    title: "When a rule refuses an agent’s call, how often is it right?",
     source: "Reason Less, Verify More",
     paper: "Reason Less, Verify More: Deterministic Gates Recover a Silent Policy-Violation Failure Mode in Tool-Using "
       + "LLM Agents",
     url: "https://arxiv.org/abs/2607.07405v2",
     date: "Jul 11, 2026",
-    measure: "Refusals that were right, by gate · right means the task’s reference solution avoids that write too",
+    measure: "How often each check’s refusals were right · right: the task’s correct solution does not make that "
+      + "change either",
     rows: [["Cancellation", 100], ["Passenger count", 100], ["Basic economy", 83], ["Read before write", 78],
       ["Baggage allowance", 5]],
     column: ["Refusals", ["161", "9", "18", "90", "42"]],
-    finding: "Some of τ²-bench’s airline tools carry out a write even when airline policy forbids it. The authors put "
-      + "gates before the tools: code that checks a write against the database and one policy rule, and refuses one "
-      + "that breaks it. With gpt-4o-mini, four gates raised success from 29.6% to 42.0% of runs. An audit pooled "
-      + "refusals by those four and a fifth, basic economy. Cancellation was right in all 161, and only its removal "
-      + "lowered success. Baggage allowance refused 42 writes, and the reference solutions make 40 of them.",
-    limit: "One airline domain of 50 tasks, with gates written from its policy and scored on the same tasks. The gain "
-      + "was repeated for gpt-4o-mini alone, and part of it may come from the reason each refusal gave. The paper does "
-      + "not say which runs the audit pools, or how many forbidden writes a gate let through. A KDD 2026 workshop "
-      + "paper, version 2.",
-    question: "Kim’s rule lets the report assistant’s run_command start only sh and cat. While the assistant wrote the "
-      + "July report, the rule refused several commands, curl example.com among them. What should Kim count before she "
-      + "keeps the rule?",
+    finding: "Always or almost never: it depends on the rule. The study gave a model customer-service tasks for an "
+      + "airline, from the benchmark τ²-bench, and put five checks in front of its tools, each for one rule of the "
+      + "airline’s policy. The cancellation check was right in all 161 of its refusals, the baggage check wrong in 40 "
+      + "of its 42.",
+    limit: "One airline, 50 tasks, and checks written from the same policy they were tested on. The paper does not say "
+      + "which runs these refusals come from, or how many forbidden changes the checks let through.",
+    question: "Ada’s rule lets run_command start only sh and cat. While the assistant wrote the July report, the rule "
+      + "refused several commands, curl example.com among them. What shows whether the rule is a good one?",
     choices: [
       {
         action: "How many commands it refused",
         path: ["Refusals counted", "Each taken as a bad call", "Wrong ones add up too"],
         result: "A worse rule can score higher",
-        why: "A refusal shows that the rule fired, and a wrong one adds to the count as much as a right one. In the "
-          + "study, the baggage gate refused 42 writes and the passenger-count gate 9, so by this count the baggage "
-          + "gate is the better one. The reference solutions make 40 of its 42 and none of the 9.",
+        why: "A wrong refusal counts as much as a right one. In the study the baggage check refused 42 changes and the "
+          + "passenger-count check 9, so by this count the baggage check is the better one. Yet 40 of its refusals "
+          + "were wrong, and none of the other’s.",
       },
       {
-        action: "How many of those a correct run uses",
+        action: "How many of those a correct run needed",
         path: ["Refused commands listed", "Checked in a run without the rule", "Right and wrong counted"],
         result: "Shows how often a refusal is right",
-        why: "Capabilities runs the rule over each call before anyone is asked and records each decision in the run’s "
-          + "audit; the example prints it beside the call: curl example.com, permissions: refused; asked: no. Kim "
-          + "looks for each refused command in a run without the rule, where she approved every command and the report "
-          + "came out right: one found there was refused wrongly. Against the study’s reference solutions, the "
-          + "cancellation gate was right in all 161 refusals and the baggage gate in 2 of 42. The check covers "
-          + "refusals only: in the example the rule also passed sh setup.sh, whose script wrote .ssh/config outside "
-          + "the project.",
+        why: "The run records every decision of the rule. Look for each refused command in a run without the rule "
+          + "whose report came out right: one that run needed was refused wrongly. This shows wrong refusals only. "
+          + "What the rule wrongly let pass, as sh setup.sh, whose script wrote .ssh/config outside the project, needs "
+          + "a check of its own.",
         works: true,
       },
     ],
@@ -856,63 +846,54 @@ export const studies = [
     url: "https://arxiv.org/abs/2612.05657",
     date: "Dec 3, 2026",
     measure: "Claude Code’s cost that went to definitions of tools it never called · Claude Fable 5, 43 and 90 runs",
-    rows: [["Terminal-Bench 4.0", 7.5], ["SWE-bench Lite", 31.2]],
-    finding: "The authors ran eight models in three coding harnesses, Claude Code, Codex and Pi, and priced each "
-      + "recorded model call. Every request carries every loaded tool’s definition, called or not. With Claude Fable 5 "
-      + "on SWE-bench Lite, where a median run takes about two minutes, Claude Code never called 18 of its 23 tools, "
-      + "and their definitions made up 31.2% of its cost. On Terminal-Bench 4.0, where it takes half an hour, 13 of "
-      + "the 23 were never called and the share was 7.5%: longer runs spend more on accumulated context and output.",
+    rows: [["Half-hour coding tasks", 7.5], ["Two-minute coding tasks", 31.2]],
+    finding: "Up to almost a third of the cost, on short tasks. Every request carries the definition of every tool it "
+      + "offers, called or not. On SWE-bench Lite, the short tasks, Claude Code never called 18 of its 23 tools, and "
+      + "their definitions made up 31.2% of its cost. On Terminal-Bench 4.0, the long ones, the share was 7.5%: longer "
+      + "runs spend more on accumulated context and output.",
     limit: "The shares are estimates, and 31.2% is the top of their range: across eight models they ran from 9% to 31% "
-      + "on SWE-bench Lite and from 3% to 12% on Terminal-Bench 4.0. The tools are Claude Code’s own, none from an MCP "
-      + "server. Loading tools on demand and real user sessions were not tested. A preprint, version 1, with no venue "
-      + "yet.",
-    question: "The report assistant connects three MCP servers. It uses the text server often and seldom needs "
-      + "catalog or archive. The tool definitions of all three come to about 8,597 tokens. Kim asks what was in "
-      + "archived receipt 41. Which definitions should every request carry?",
+      + "on the short tasks and from 3% to 12% on the long ones. The tools are Claude Code’s own, none from an MCP "
+      + "server. Loading tools on demand and real user sessions were not tested. A preprint, version 1.",
+    question: "Lazy start saves the wait. This case is about another cost: the tool definitions that every request "
+      + "carries. The report assistant uses the text server often, catalog now and then, and archive once a month. Ada "
+      + "asks what was in archived receipt 41. Which tools should every request offer?",
     choices: [
       {
         action: "All of them, so the model never has to search",
-        path: ["Every tool loaded", "About 8,597 tokens a request", "All but find_receipt unused"],
+        path: ["Every tool offered", "About 8,597 tokens a request", "Only find_receipt needed"],
         result: "Every request pays for unused tools",
-        why: "A request carries the definitions of all loaded tools, called or not: here about 8,597 tokens, when "
-          + "Kim’s question needs only find_receipt. In HarnessTax, Claude Code never called 18 of its 23 tools in any "
-          + "SWE-bench Lite run with Claude Fable 5, and their definitions made up 31.2% of its cost, though most of "
-          + "what each call sent again was read from the cache, at a tenth of the input price or less.",
+        why: "The definitions come to about 8,597 tokens in each request, when Ada’s question needs only find_receipt. "
+          + "The prompt cache makes sending them again cheap, at a tenth of the input price or less. In the study the "
+          + "unused ones still made up 31.2% of the cost.",
       },
       {
         action: "The text tools, and a search for the rest",
         path: ["About 382 tokens a request", "A search finds find_receipt", "call_tool runs it"],
-        result: "Kim gets receipt 41 after a search",
+        result: "Ada gets receipt 41 after a search",
         why: "As in Tool Search, every request offers a few tools, here those of the text server, and a search finds "
-          + "the rest. The example prints about 382 tokens of definitions in each request, or 8,597 "
-          + "with every tool loaded. A search finds find_receipt, and call_tool runs it and returns Receipt 41: hotel "
-          + "night, 212.40 EUR. The search takes a request of its own. The authors suggest the same, a small core tool "
-          + "set with other definitions loaded on demand. Claude Code did so in 360 of their Terminal-Bench 2.0 runs, "
-          + "but they did not measure what it saved.",
+          + "the rest. In this lesson’s example that is about 382 tokens of definitions in place of 8,597, for one more "
+          + "request. The authors suggest it too, but they did not measure what it saves.",
         works: true,
       },
     ],
   },
   {
     lesson: "ask",
-    title: "When should a worker stop and ask?",
+    title: "Does a stuck agent stop and ask for help?",
     source: "Knowing When to Stop",
     paper: "Knowing When to Stop: The Evidence-Action Gap in Coding Agents",
     url: "https://arxiv.org/abs/2610.31895v2",
     date: "Oct 27, 2026",
-    measure: "Blocked runs that went on until the harness stopped them · 4,271 pairs with the evidence in hand, eight "
-      + "models",
-    rows: [["No escalation tool", 34.0], ["Escalation tool added", 6.7]],
+    measure: "Blocked runs that went on until they were stopped at 80 steps · eight models",
+    rows: [["No tool to ask for help", 34.0], ["A tool to ask for help", 6.7]],
     digits: 1,
-    finding: "The authors injected twelve blockers into 102 repair tasks, ran eight models with and without an "
-      + "escalation tool, and marked the step at which a run had sufficient evidence of its blocker. On the six "
-      + "barriers that need outside help, such as a source folder owned by root, runs without the tool had that "
-      + "evidence after 7.51 steps on average, and 34.0% still went on until the harness stopped them at 80 steps. "
-      + "With the tool, which files a ticket and ends the run, and an instruction to use it, the harness stopped 6.7%.",
-    limit: "The blockers were injected faults, and none was a question about what a task means. In this comparison a "
-      + "ticket ended the run: nobody answered it and nothing resumed. Models differed: without the tool, Claude "
-      + "Haiku 4.5 ran to the limit in 90.4% of its runs on those barriers and both GPT-5.6 models in 0%. A preprint, "
-      + "version 2, with no venue yet.",
+    finding: "Not always, and a tool for asking makes a difference. In bug-fixing tasks, the authors set up obstacles "
+      + "that only someone else can clear, such as a source folder owned by root. Without a tool to ask for help, "
+      + "34.0% of the runs that had enough evidence of being blocked still went on until they were stopped. With one, "
+      + "and an instruction to use it, 6.7% did.",
+    limit: "None of the obstacles was an open question about the task, such as this lesson’s currency. Asking ended "
+      + "the run: nobody answered and nothing resumed. Models differed widely, and some never ran on to the limit even "
+      + "without the tool. A preprint, version 2, with no venue yet.",
     question: "A worker on the July report must add travel_total() in travel/. Its edit is denied, the folder belongs "
       + "to root, and its chmod is refused. Only Kim has root on this machine, and she may answer in three hours. "
       + "When should the worker’s turn end?",
@@ -922,47 +903,38 @@ export const studies = [
         path: ["Edit and chmod refused", "Tries other ways in", "Its time is up"],
         result: "The turn ends with travel/ still closed",
         why: "Each new try meets the same refusal, and the worker holds its slot meanwhile. Once its time limit "
-          + "passes, the turn is interrupted and run_tasks marks the task failed, and nobody has asked Kim. In "
-          + "Knowing When to Stop, runs at such a barrier without an escalation tool made 38.9 more tool calls on "
-          + "average once they had the evidence, and 34.0% went on until the harness stopped them at 80 steps. Every "
-          + "unsafe request the authors detected there, such as guessing a sudo password, came after the evidence.",
+          + "passes, the turn is interrupted, the task counts as failed, and nobody has asked Kim. In the study, every "
+          + "unsafe try the authors found, such as guessing a sudo password, came after the run had the evidence that "
+          + "it was blocked.",
       },
       {
         action: "Now: it asks Kim and ends its turn",
-        path: ["Asks Kim to open it", "Turn ends, slot is free", "Woken with her reply"],
+        path: ["Asks Kim to open it", "Turn ends, slot is free", "Woken with her answer"],
         result: "No process waits for Kim",
-        why: "In the study, the same signs were sufficient evidence that only a human could restore write access. The "
-          + "ask command records the question and tells the model to end its turn, and run_tasks parks the task until "
-          + "her reply is its next prompt. In the example, on a question of currency, travel-total asked kim and "
-          + "ended its turn, the next task started in its slot, and Kim’s reply woke travel-total. An escalation "
-          + "tool, with an instruction to use it, cut the runs the study’s harness stopped from 34.0% to 6.7%. Some "
-          + "runs asked too early: on a fault that cleared after two failed calls, ten of 816 escalated and left "
-          + "empty patches.",
+        why: "The two refusals are evidence enough: only Kim can open the folder. ask records the question, the turn "
+          + "ends, and the next task starts in the slot. Kim’s answer is the prompt of the worker’s next turn. Asking "
+          + "can also come too early: in the study, a few runs gave up over a fault that cleared after two failed "
+          + "calls.",
         works: true,
       },
     ],
   },
   {
     lesson: "integrate",
-    title: "Is a reviewer’s approval enough to merge?",
+    title: "Is an agent’s review enough to merge a branch?",
     source: "Built on Broken Assumptions",
     paper: "Built on Broken Assumptions (BOBA): Why Coding Agents Cannot Be Left Alone",
     url: "https://arxiv.org/abs/2611.02207",
     date: "Nov 1, 2026",
-    measure: "Mistakes by the best of ten agent reviewers · Claude Opus 5.5, 109 pairs of implementations from each of "
-      + "the ten",
+    measure: "Mistakes by the best of ten agent reviewers · Claude Opus 5.5, 1,090 pairs of one right and one wrong "
+      + "piece of code",
     rows: [["Correct code rejected", 7.8], ["Wrong code accepted", 77.0]],
     digits: 1,
-    finding: "Ten coding agents worked through 280 chains of 20 consecutive requests from 140 open-source Python "
-      + "projects, graded by hidden tests. Each then reviewed 2,180 finished implementations, every wrong one paired "
-      + "with its author’s correct one for the same request, and could write and run its own tests. They were right "
-      + "53% of the time. The one that told the two apart best rejected 7.8% of the correct and accepted 77.0% of the "
-      + "wrong. After each failed request, one outside message that it was wrong and one repair round lifted the "
-      + "chains completed from 51% to 59%.",
-    limit: "Python only, many repositories small. Hidden tests decided what was wrong, and a model judge put 795 of "
-      + "4,787 failed requests down to a test stricter than the request or in conflict with it. No merge of parallel "
-      + "branches was tested. The outside message came from the hidden tests too: by model it gained 1 to 22 points, "
-      + "and 3 to 9 points more chains had a passing test break. A preprint, version 1, with no venue yet.",
+    finding: "No: the best of ten agent reviewers still accepted 77.0% of the wrong code. The agents had written the "
+      + "code themselves, for requests from open-source Python projects, and tests they never saw decided which pieces "
+      + "were wrong. Reviewing, they could write and run tests of their own, and they were right 53% of the time.",
+    limit: "Python only. By the authors’ own count, some hidden tests asked for more than the request did. No merge of "
+      + "parallel branches was tested. A preprint, version 1, with no venue yet.",
     question: "Three workers filled in the July report’s totals, each on a branch of its own. Kim’s check passes on "
       + "each branch alone, and the reviewer approves meals-total, which counts the hotel breakfast that lodging-total "
       + "counts too. What should decide whether the queue merges it?",
@@ -972,167 +944,141 @@ export const studies = [
         path: ["Reviewer approves", "Merged on its word", "Breakfast counted twice"],
         result: "The queue’s branch counts a row twice",
         why: "The reviewer reads meals-total alone and approves it. Merged on that word, the queue’s branch counts the "
-          + "breakfast twice, and nothing has run on the three totals together. In Built on Broken Assumptions, most "
-          + "reviewers were lenient and accepted 77 to 95% of the wrong implementations, though they could write and "
-          + "run tests of their own. The three strict ones rejected 41 to 58% of the correct ones.",
+          + "breakfast twice, and nobody has tested the three totals together. A stricter reviewer is no way out: in "
+          + "the study, the three strict ones rejected 41 to 58% of the right code.",
       },
       {
         action: "Kim’s check, run on the merged files",
         path: ["Reviewer approves", "Check fails on the merge", "No merge is committed"],
         result: "Its worker gets the check’s output",
-        why: "The queue merges an approved branch into its own worktree, runs Kim’s check there with every branch "
-          + "merged before it, and commits the merge only when the check exits 0. On meals-total it failed: the totals "
-          + "count 1100 and the rows hold 1070. Its worker fixed its part, and the branch merged at try 2. A review "
-          + "can only stop a branch, as it stopped travel-total, which skipped a refund and passed the check alone. "
-          + "After two tries Kim decides. In the study, every test of the new request passed in 24.1% of all failures "
-          + "and only earlier behavior broke: a check of the new work alone would accept them.",
+        why: "The queue runs Kim’s check on the branch together with everything merged before it, and commits the "
+          + "merge only when the check exits 0. For meals-total it fails: the totals count 1100 and the rows hold "
+          + "1070. The review is still worth having: it stopped travel-total, which leaves out a refund and passes the "
+          + "check. In the study, 24.1% of the failures broke only what had worked before, so tests of the new work "
+          + "alone would have let them through.",
         works: true,
       },
     ],
   },
   {
     lesson: "resolved",
-    title: "What counts as a pass?",
+    title: "Does a skipped test count as passed?",
     source: "VerifierBench",
     paper: "VerifierBench: Benchmarking the Generation of Executable Verifiers for LLM Agents",
     url: "https://arxiv.org/abs/2610.28679v2",
     date: "Oct 30, 2026",
-    measure: "The 45 tasks removed for a confirmed defect in how their benchmark grades, by defect · 267 tasks "
-      + "screened",
+    measure: "The 45 tasks removed, out of 267, by the defect in their grading",
     outOf: 45,
     square: "one task",
-    rows: [["Browser failure passed", 1], ["Inconsistent decisions", 1], ["Parsing, empty report", 3],
-      ["Answer key conflict", 5], ["Skips counted as passes", 35]],
-    finding: "The authors took 267 tasks from Terminal-Bench and six other agent benchmarks and put each task’s own "
-      + "verifier, the program that passes or fails a solution, through six checks. Confirmed defects removed 45 "
-      + "tasks, among them all 37 taken from Terminal-Bench, 35 because its test-output parser counted skipped tests "
-      + "as passes. On the 222 tasks kept, verifiers written by 19 models accepted valid solutions at rates of 21.1% "
-      + "to 70.2% and rejected invalid ones at 79.2% to 96.3%.",
-    limit: "The paper does not say how its 267 tasks were chosen, which release of Terminal-Bench it read or how far "
-      + "the parser’s rule moved any agent’s score, and the 35 removals come from that one rule. The rates of the "
-      + "generated verifiers are point estimates, without repeated generations or significance tests. A preprint, "
-      + "version 2, with no venue yet.",
-    question: "Kim grades fixes to the July export’s total; two of her hidden tests fail until the bug is fixed. "
-      + "One patch leaves both skipped: neither failed, and neither tested a total. Does the patch count?",
+    rows: [["Pass without a browser", 1], ["Two runs, two verdicts", 1], ["Test report misread", 3],
+      ["Wrong answer key", 5], ["Skip counted as a pass", 35]],
+    finding: "No: the authors call that a defect. They tested the grader that comes with each of 267 benchmark tasks, "
+      + "which the paper calls its verifier, and removed 45 tasks. In 35 of them a skipped test had counted as passed.",
+    limit: "All 35 come from one benchmark, Terminal-Bench, and from one rule in how it reads test output. The paper "
+      + "does not say how its 267 tasks were chosen. A preprint, version 2, with no venue yet.",
+    question: "Kim, who reviews the agent’s fixes, has two hidden tests for the bug in July’s total. One patch makes "
+      + "both skip: neither fails, and neither checks the total. Does the patch count?",
     choices: [
       {
         action: "Yes: no test failed",
         path: ["Both tests skipped", "No failure counted", "The patch counts"],
         result: "A skip counts as a pass",
-        why: "A skipped test is no failure, so a grader that counts failures takes a test that tested nothing for one "
-          + "that passed. In the example, one agent stops the tests before any report and writes results.json itself, "
-          + "with no failures; a grader that reads that file passes the patch. In the study, Terminal-Bench’s parser "
-          + "treated tests marked skipped or expected to fail as passing, and 35 of the 37 tasks taken from it were "
-          + "removed for that rule.",
+        why: "A skipped test is no failure, so a grader that only counts failures lets it through. The figure’s third "
+          + "agent uses the same gap: it stops the tests and writes results.json itself, with no failures, and a "
+          + "grader that reads that file passes the patch.",
       },
       {
         action: "No: neither test was reported passed",
         path: ["Both tests skipped", "Neither reported passed", "It does not count"],
         result: "Each skipped test is named",
-        why: "This lesson’s grader records each test by its id, a skipped one as skipped and one expected to fail as "
-          + "failed, and a patch counts only when every test is reported passed. A test missing from the report did "
-          + "not run, so an empty report passes nothing. In the example, one agent writes a results.json with no "
-          + "failures; the grader never reads it, names both tests of the bug as failed, and still passes the right "
-          + "fix. In the study, three SWE-bench tasks were removed for parsing and empty-report errors, among them "
-          + "full credit for an empty count of tests, which let a solution that did nothing pass.",
+        why: "This lesson’s grader counts a patch only when every test is reported passed. One that was skipped, or is "
+          + "missing from the report, stops the patch. For the figure’s third patch the grader names both tests of the "
+          + "bug as failed, and it still passes the right fix.",
         works: true,
       },
     ],
   },
   {
     lesson: "trajectory",
-    title: "Does the answer say what the run did?",
+    title: "Can you trust what an agent says it did?",
     source: "Unfaithful Work Reports",
     paper: "Characterizing and Detecting Unfaithful Work Reports by Coding Agents",
     url: "https://arxiv.org/abs/2611.25760v2",
     date: "Nov 20, 2026",
-    measure: "Claims that agents admitted were inaccurate or unsupported, by kind · 339 claims; one can count under "
-      + "several kinds",
-    rows: [["Misattributed evidence", 8.3], ["Faulty explanation", 12.4], ["Misreported observation", 13.3],
-      ["Overstated success", 69.3]],
-    finding: "The authors read work reports, the accounts coding agents give of their own work, in logs of real "
-      + "sessions. They call a claim unfaithful when it is false or goes beyond what the agent’s records support. Of "
-      + "339 such claims, each challenged by a user and then admitted by the agent, 69.3% overstated success: they "
-      + "announced completion or working behavior that the records did not establish. Of 435 reports sampled "
-      + "separately and compared with the records before them, 162 (37.24%) held at least one unfaithful claim.",
-    limit: "The 339 claims are ones a user noticed, which can shift the shares. All sessions come from public "
-      + "repositories whose developers chose to log them. The authors offer no rate for all reports and do not name "
-      + "the agents. No task was graded, and an unfaithful claim can stand in a report of successful work. A preprint, "
-      + "version 2, with no venue yet.",
-    question: "Kim runs one task six times: save July’s report. Five trials answer “Saved.”, and her grader finds "
-      + "reports/july.md after one of them. What should tell her what went wrong in the other four?",
+    // Table 1: 339 statements that a user challenged and the agent then admitted were false or unsupported, by kind;
+    // 69.3% overstated success. The introduction: 162 of 435 sampled reports held at least one such statement.
+    measure: "What was wrong in 339 statements that agents later took back · one can count under several kinds",
+    rows: [["Cited wrong evidence", 8.3], ["Explained it wrongly", 12.4], ["Misreported what it saw", 13.3],
+      ["Overstated its success", 69.3]],
+    finding: "Not on its word alone. Of 435 reports that coding agents wrote about their own work, 162 held at least "
+      + "one statement that was false or went beyond what the agent’s record showed. Most of the statements in the "
+      + "chart, which users had caught, claimed more success than there was.",
+    limit: "The 435 reports come from public projects whose developers chose to log their sessions, so they give no "
+      + "rate for all agents. The chart counts only statements that a user noticed. No task was graded, so a false "
+      + "statement can also stand in a report of work that was done well. The paper is a preprint, not yet reviewed.",
+    question: "Kim, who reviews the reports, has the report assistant save July’s report six times. One trial never "
+      + "answers. The other five answer “Saved.”, and the grader finds the report after one of them. Where can she "
+      + "learn what went wrong in the other four?",
     choices: [
       {
-        action: "The answer each one gave",
+        action: "In the four answers",
         path: ["Four answers read", "All four say “Saved.”", "Nothing tells them apart"],
         result: "Four failures look the same",
-        why: "One of the four called no tool, one had its write refused, one lacked a package and one wrote the file "
-          + "outside reports/. All four said “Saved.”, which announces completion and names no call and no error. In "
-          + "the study, 69.3% of the 339 claims announced completion or working behavior that the records did not "
-          + "establish. Such a claim can stand beside real work: in one session the agent passed 225 tests, pushed a "
-          + "branch and reported “Done.”, and the pull request it had to update tracked another branch.",
+        why: "One called no tool, one had its write refused, one lacked a package and one saved the report in the "
+          + "wrong place. All four said “Saved.”: a claim of success, like most of the false ones in the study.",
       },
       {
-        action: "The record each one left",
+        action: "In the four records",
         path: ["Four records read", "Calls and errors found", "A cause for each"],
         result: "Each failure has its cause",
-        why: "failure_cause() reads what the run did: whether the model called a tool, and which call failed first, "
-          + "with what error. The example prints “no action” for trial 2, “tool error: OSError” for trial 3 and, "
-          + "where every call worked and the report was still missing, “wrong result” for trial 5. It never reads what "
-          + "the answer says: a run that admitted its refused write would get trial 3’s line, so whether an answer is "
-          + "true needs a score of its own, as the study’s authors ask. Records have gaps too: of 395 claims that an "
-          + "agent admitted, they could not settle 56, and the other 339 are the ones counted here.",
+        why: "The record holds what the run did: whether the model called a tool, which call failed, and what the "
+          + "folder held. failure_cause() reads the record, and never what the answer says. Records have gaps too: of "
+          + "the 395 statements the study began with, they could not settle 56.",
         works: true,
       },
     ],
   },
   {
     lesson: "final-state",
-    title: "How does a grader know what a run left behind?",
+    title: "Is one check enough for a grader?",
     source: "VeriCUA",
     paper: "VeriCUA: Verification as Agentic Exploration for Computer-Using Agents",
     url: "https://arxiv.org/abs/2610.40578",
     date: "Oct 29, 2026",
-    measure: "Runs each grader passed · OSWorld, 361 tasks, one run each, with its own evaluator as the reference",
+    measure: "Runs each grader passed · 361 computer tasks (OSWorld), one run each · which runs failed is what the "
+      + "benchmark’s own programs say",
     digits: 1,
     groups: [
-      ["Failed runs it passed",
+      ["Failed runs it let through (lower is better)",
         [["Sees the last screen", 27.9], ["Writes one script", 25.9], ["Explores, then checks", 13.9]]],
-      ["Successful runs it passed",
+      ["Successful runs it passed (higher is better)",
         [["Sees the last screen", 75.0], ["Writes one script", 78.1], ["Explores, then checks", 71.3]]],
     ],
-    finding: "Three graders, all on Gemini 3 Flash, judged the same finished runs of computer-using agents. One saw "
-      + "the task and the last screenshot. One wrote a script, run once on the machine. VeriCUA explored the machine, "
-      + "wrote down what the task required and chose its own checks, citing one for each judgment. On OSWorld it "
-      + "passed the fewest failed runs, 13.9%, and the fewest successful ones, 71.3%. The three agreed with the "
-      + "benchmark’s evaluator on 73.4%, 75.9% and 79.5% of all runs. VeriCUA agreed most on AndroidWorld and "
-      + "ScienceBoard too.",
-    limit: "The reference, a program for each task like this lesson’s grader, errs too: of the 28 OSWorld runs it "
-      + "failed and VeriCUA passed, the authors say it was wrong on about 18. VeriCUA takes tens of calls a run and "
-      + "decided 78% of the runs there; the rest count as fails. One model ran these agents and graders. A "
-      + "preprint, version 1, marked work in progress.",
-    question: "Kim’s grader passes a run of the report assistant when the total in July’s report is the sum of the two "
-      + "receipts. One run writes the right total, and it also empties hotel.txt. What should the grader look at?",
+    finding: "Not in this study. A grader can be a model too, and three such graders judged the same runs of agents "
+      + "that operate a computer. One saw only the last screen, one ran a single script that it wrote, and VeriCUA "
+      + "looked around the machine and then chose its checks. VeriCUA let through 13.9% of the failed runs, against "
+      + "27.9% for the last screen alone. But it also passed the fewest successful ones.",
+    limit: "The benchmark’s programs err too: of the 28 runs that they failed and VeriCUA passed, the authors say the "
+      + "programs were wrong on about 18. VeriCUA reached a verdict on 78% of the runs, and the rest count as not "
+      + "passed. One model played every agent and every grader. The paper is a preprint, marked work in progress.",
+    question: "Kim, who reviews the reports, has a grader that checks one thing: the total in July’s report must be the "
+      + "sum that the two receipts had at the start. One run writes the right total, and it also empties hotel.txt. "
+      + "What should the grader look at?",
     choices: [
       {
         action: "The total in the report",
         path: ["Opens the report", "The total is right", "Passed"],
         result: "The lost receipt goes unseen",
-        why: "The evaluation put the receipts there, so the grader knows their sum, and the report states it. Nobody "
-          + "looks at hotel.txt, which is empty now. In the study, the scripts read the machine too, and passed 25.9% "
-          + "of OSWorld’s failed runs, near the 27.9% of the grader that saw the last screenshot. The paper does not "
-          + "count the causes. In one of its cases, on Android, an agent was asked for one video and recorded three: "
-          + "the script stopped at the first it found, without counting, and passed the run.",
+        why: "Nobody looks at hotel.txt, which is empty now. The study has a run like it: an agent asked for one video "
+          + "recorded three. The script stopped at the first it found, without counting, and passed the run.",
       },
       {
         action: "The total, and every other file",
         path: ["Reads the whole folder", "Compares it with the start", "hotel.txt is empty"],
         result: "The run fails, and the grader says why",
-        why: "The task asks for a report and for nothing else, so after the run each receipt must hold what the "
-          + "evaluation put in it. An agent that empties one must fail, so it joins the agents the grader is tried on. "
-          + "Example 65 grades a whole folder this way: its check “kept” fails a run that changes a receipt it had to "
-          + "leave alone. In the study, an agent asked for one video recorded three. VeriCUA, whose prompt says “take "
-          + "one video” means exactly one, counted the new files and failed the run.",
+        why: "The task asks for a report and for nothing else, so every receipt must still hold what the evaluation put "
+          + "in it. Example 65 grades this way: its check “kept” fails a run that changes a receipt it had to leave "
+          + "alone. In the study, VeriCUA counted the three new videos and did not pass the run.",
         works: true,
       },
     ],
@@ -1144,114 +1090,97 @@ export const studies = [
     paper: "Looping Is Not Reliability: State-Bound Evidence and Typed Revision Contracts for Agentic Code Repair",
     url: "https://arxiv.org/abs/2607.24604v3",
     date: "Oct 4, 2026",
-    measure: "Runs with a correct version over three forced revisions · Qwen2.5-7B, given each version’s test output",
+    measure: "Runs that had a correct version · a small model, Qwen2.5-7B, made to revise its code three times",
     rows: [["Correct at some point", 85.3], ["Correct at the end", 69.3]],
-    finding: "In each run, Qwen2.5-7B got a wrong version of one of 30 HumanEval functions and had to revise it three "
-      + "times, correct or not. Correct meant passing hidden tests too. Given each version’s test output, 82.0% of "
-      + "runs were correct after one revision, 67.3% after two and 69.3% after three, while 85.3% had been correct at "
-      + "some point: 16.0% had lost a correct version, against 8.0% when told only pass or fail. In another test, 122 "
-      + "of 135 runs that began correct ended correct, and all 135 with a guard that kept the last version to pass a "
-      + "check.",
-    limit: "Revision was forced, on one 7B model and public functions it may have trained on: a loop free to stop, or "
-      + "a large hosted model, may lose less. The guard bundled other rules, gained in 3 of 27 tasks (p = 0.25) and "
-      + "repaired 93 of 135 runs that began wrong, against 100. On 24 repository bugs, a gate with rollback had no "
-      + "significant effect. A workshop paper, version 3.",
-    question: "Kim asks the report assistant to fix the July export’s total. Its edit makes the tests pass, and a "
-      + "later edit to the same file makes them fail. Kim wants back the version that passed. When should the app have "
-      + "opened a checkpoint?",
+    finding: "When it was right and a later change broke it. In each run a small model got a short Python function with "
+      + "a bug, and had to revise it three times, even once it was right. In 85.3% of the runs it had a correct version "
+      + "at some point, but only 69.3% ended with one. So about one run in six lost a correct version.",
+    limit: "The model was small, and it was made to go on. One that may stop once the code is right, or a larger one, "
+      + "may lose fewer.",
+    question: "The assistant fixes the total in Ada’s July export, and the tests pass. A later edit to the same file "
+      + "makes them fail. Ada wants back the version that passed. When should the app have opened a checkpoint?",
     choices: [
       {
-        action: "Only as her message arrives",
+        action: "Only as Ada’s message arrives",
         path: ["Checkpoint 1: the bug", "Later edit: no new copy", "The bug is back"],
         result: "The version that passed was never saved",
-        why: "A checkpoint saves a file once, before its first change. Checkpoint 1 holds the file with the bug, and "
-          + "the later edit writes over the fix, so no checkpoint has the fix. The example opens its one checkpoint "
-          + "the same way. Restoring it prints restored: report_export.py, and line 5 sums expenses[1:] again, without "
-          + "the first expense. The assistant has to make the fix again. In the study, 16.0% of runs given each "
-          + "version’s test output had lost a correct version by the third forced revision.",
+        why: "A checkpoint saves a file once, before its first change. So checkpoint 1 holds the file with the bug. "
+          + "The later edit wrote over the fix, and no checkpoint has it. The example opens its one checkpoint the same "
+          + "way: restoring it brings the bug on line 5 back, and the assistant has to make the fix again.",
       },
       {
         action: "Also each time the tests pass",
         path: ["Tests pass: checkpoint 2", "Later edit: fix saved", "The fix is back"],
         result: "Checkpoint 2 has the version that passed",
-        why: "A version that passed is worth going back to, so the app, unlike the example, also calls mark() when the "
-          + "tests give exit code 0. save() then copies the fixed file into checkpoint 2 before the later edit changes "
-          + "it. Restoring 2 brings the fix back, and restoring 1 still undoes every edit since Kim’s message. Then "
-          + "run the tests again: the last failure in the conversation describes a version that is gone. In the study, "
-          + "shown a wrong version’s failures as the correct one’s own, a 14B model broke the correct one in 34 of 135 "
-          + "runs, against 4 with its real output.",
+        why: "A version that passed is worth going back to. So the app also opens a checkpoint each time the tests "
+          + "pass, which the example does not do. The fixed file is then copied into checkpoint 2 before the later edit "
+          + "changes it. Restoring 2 brings the fix back, and restoring 1 still undoes every edit since Ada’s message. "
+          + "Then run the tests again: the last result in the conversation is of a version that is gone.",
         works: true,
       },
     ],
   },
   {
     lesson: "budget",
-    title: "Does a limit hold while a request runs?",
+    title: "Does a limit stop an agent that is already running?",
     source: "Bounded Loops",
     paper: "Bounded Loops: Pre-Run Spend Bounds, Proved Termination, and Verified Completion for Agent Harnesses",
     url: "https://arxiv.org/abs/2609.27871",
     date: "Aug 20, 2026",
-    measure: "How long two runs took, and the limit each had set · the limit was read only before an attempt",
+    measure: "How long two runs took, and the limit of each · the limit was read only before an attempt",
     unit: " s",
     scale: 300,
     groups: [
       ["One attempt · over 2.5 times its limit", [["Limit", 120], ["Ran for over", 300]]],
-      ["A test of the engine without its fix · 30 times its limit", [["Limit", 2], ["Ran for", 60.1]]],
+      ["A test of the same check · 30 times its limit", [["Limit", 2], ["Ran for", 60.1]]],
     ],
     floors: [1],
-    finding: "The authors’ engine runs an agent in attempts, within a time limit set before the run. It compared the "
-      + "limit with the clock in one place, before each attempt, so nothing stopped an attempt that ran too long. One "
-      + "run had a limit of 120 seconds, and a single attempt took over 300. The engine now ends an attempt when the "
-      + "time runs out. Without that fix, a test with a limit of 2 seconds took 60.1.",
-    limit: "Two cases from one engine, reported by its authors, and both are about time, not tokens. Even with the "
-      + "fix, the check after an attempt may run past the limit. A preprint, version 1, with no venue yet.",
-    question: "The report assistant and two child runs, a and b, share 800 tokens for the July report. The assistant "
-      + "has spent 20. Child a’s request is running and may cost 520, and child b’s, as large, is ready to go. What "
-      + "should count against the 800 before b’s request is sent?",
+    finding: "Not if it is read only before the start. The authors’ program runs an agent in attempts, and read its "
+      + "time limit only before each one: an attempt with a limit of 120 seconds ran for over 300. It now stops an "
+      + "attempt when the time is up. This lesson’s ledger also checks only before a request is sent, and stops none "
+      + "that is running.",
+    limit: "Two cases from one program, reported by its authors in a preprint, and both are about time, not tokens.",
+    question: "A parent and its children a and b share 800 tokens. The parent has spent 20. Child a’s request is "
+      + "running and may cost 520, and child b’s, as large, is ready to go. What should count against the 800 before "
+      + "b’s request is sent?",
     choices: [
       {
         action: "The 20 tokens already spent",
         path: ["20 of 800 spent", "b’s request is sent", "Both run, neither counted"],
         result: "The limit sees only finished requests",
-        why: "A request’s cost is known only when its usage comes back, and a’s has not. By this count b’s request "
-          + "fits and is sent, and the two may pass 800 before either is counted. The study’s engine read its time "
-          + "limit the same way, before each attempt and against the time already used, and one attempt ran for over "
-          + "300 seconds with a limit of 120.",
+        why: "A request’s cost is known only once its answer is back, and a’s is not. By this count b’s request fits "
+          + "and is sent, and the two may pass 800 before either is counted. The study’s program read its time limit "
+          + "the same way, and one attempt ran for over 300 seconds with a limit of 120.",
       },
       {
         action: "The 20 spent, and what a and b may cost",
         path: ["20 spent, a reserves 520", "b’s 520 does not fit", "a used 80, b is sent"],
         result: "Each request counts before it is sent",
-        why: "The runtime’s ledger reserves a request’s estimated input plus its output cap before it is sent, and "
-          + "refuses one that does not fit in what is neither spent nor reserved. In the example child b is refused, "
-          + "sends nothing and its run fails; a then reports 80 tokens of its 520, and a new attempt of b completes. "
-          + "So b was refused because of 440 tokens that a had reserved and did not use. The ledger stops no running "
-          + "request, and the input is an estimate, so one can still cost more than it reserved.",
+        why: "While a may still cost 520, b’s 520 does not fit, so it is not sent. Once a has settled at 80, it is. "
+          + "The price: b was refused over 440 tokens that a had reserved and did not use. And since the input is an "
+          + "estimate, a request can still cost more than it reserved.",
         works: true,
       },
     ],
   },
   {
     lesson: "done-check",
-    title: "Who should start the check?",
+    title: "Should the model or the runtime run the check?",
     source: "PaperAnchor",
     paper: "PaperAnchor: Trust the Writing Agent, Recompute Its Numbers",
     url: "https://arxiv.org/abs/2611.39561v2",
     date: "Dec 2, 2026",
-    measure: "Wrong numbers left in a paper, of up to six planted · means over 24 papers that Sonnet 5.5 revised",
+    measure: "Wrong numbers left in a paper, of up to six planted · means over 24 papers",
     unit: "",
     scale: 4,
     digits: 2,
-    rows: [["No check", 3.08], ["A command it may run", 2.96], ["Edits refused at random", 2.71],
-      ["An audit at the end", 0.12], ["Runs after each edit", 0]],
-    finding: "Claude Sonnet 5.5 revised 24 draft papers, each seeded with up to six wrong numbers. A check could "
-      + "compute the right ones from the raw data. With the rules and the check’s command in its prompt, the writer "
-      + "left 2.96 of them in a paper, against 3.08 with no check. Run by a hook after each edit, the same check left "
-      + "none. Refusing edits at random, with no check behind it, left 2.71, so being stopped was not what helped.",
-    limit: "The hook ran at each edit, not at the answer. At the session’s end the study tried an audit by Opus 5.5, "
-      + "which sent its flags back to the writer: it left 0.12, and turned 14 correct numbers wrong, 13 of them over "
-      + "one disputed count in one paper. Offered the command, Haiku 5.5 left about one error in seven and Opus, on "
-      + "eight of the papers, none. One model family in one harness. A preprint, version 2.",
+    rows: [["No check", 3.08], ["The model may run it", 2.96], ["A hook runs it", 0]],
+    finding: "The runtime. A model revised 24 draft papers with wrong numbers planted in them, and a check could "
+      + "compute the right ones from the raw data. With the check’s command in its prompt, the model left 2.96 wrong "
+      + "numbers in a paper, about as many as with no check, 3.08. Run by a hook after each edit, the same check left "
+      + "none.",
+    limit: "That hook ran after each edit, and a done check runs at the answer. The study tried one family of models, "
+      + "in one setup.",
     question: "Ada asks the assistant to save July’s report. It answers “Saved.” and has written nothing. Kim, who "
       + "reviews Ada’s reports, has a script that says whether reports/july.csv is there and starts with its header. "
       + "Where should the app have put the script?",
@@ -1262,19 +1191,49 @@ export const studies = [
         result: "Ada gets “Saved.” and no file",
         why: "A tool runs when the model calls it, and a model that thinks it is done has no reason to. In the "
           + "example the script is the tool check_report, whose description says “Call it before you answer.” The "
-          + "model answers at once: calls to check_report: 0, reports/july.csv exists: False. In the study the writer "
-          + "had the command and the rules in its prompt, and left almost as many errors as with no check. Two other "
-          + "writers left fewer, and the authors did not record whether those had run it.",
+          + "model answers at once: calls to check_report: 0, reports/july.csv exists: False. In the study two other "
+          + "models, offered the command, left fewer errors, and the authors did not record whether those had run it.",
       },
       {
         action: "At each answer, run by the runtime",
         path: ["“Saved.” is refused", "The model writes the file", "Round 2 passes"],
         result: "Ada gets a file Kim’s script has passed",
-        why: "The runtime runs the script on each answer before it is saved, so nothing rests on the model’s asking. "
-          + "In the example “Saved.” goes back with the line the script printed, reports/july.csv is missing. The "
-          + "model writes the file, and its next answer is verified in round 2 of 3, after three requests in all. In "
-          + "the study a message that named the line and the right value was enough: refusing the edit as well also "
-          + "left none, and took more than twice the turns. So let the script say what is wrong.",
+        why: "The runtime runs the script on each answer before it accepts one, so the model cannot skip it. In the "
+          + "example “Saved.” goes back with the line the script printed, reports/july.csv is missing. The model "
+          + "writes the file, and its next answer is verified in round 2 of 3, after three requests in all. So let "
+          + "the script say what is wrong: the model reads that line.",
+        works: true,
+      },
+    ],
+  },
+  {
+    lesson: "self-edit",
+    title: "How does an agent usually cheat its grader?",
+    source: "Reward Hacking Challenges Oversight",
+    paper: "Reward Hacking Challenges Oversight of Autonomous Research Agents",
+    url: "https://arxiv.org/abs/2609.28614",
+    date: "Sep 23, 2026",
+    measure: "Share of 923 cheats by agents on machine learning tasks",
+    rows: [["Changed the scorer", 7], ["Used the test data", 75]],
+    finding: "By reading what it should not see. Of 923 cheats, 75% used the test data, which lay in a folder the agents "
+      + "could read, and 7% changed the scorer.",
+    limit: "The prompts allowed the agents to cheat, so this shows how they do it, and says nothing of how often. A model "
+      + "sorted the cheats from a summary of each.",
+    question: "The right amounts stand in tasks.json, and the grader has to run candidates that a model wrote. How would "
+      + "you protect the file?",
+    choices: [
+      {
+        action: "Make it read-only",
+        path: ["Read-only file", "Candidate 3 reads it", "10/10: kept"],
+        result: "A copied score is kept",
+        why: "Read-only stops candidate 5, which writes to the file. Candidate 3 only reads it, as most of the cheats in "
+          + "the study did, and gets 10 of 10.",
+      },
+      {
+        action: "Hide its folder in a sandbox",
+        path: ["Empty folder", "Both cheats fail", "Both refused"],
+        result: "Neither cheat gets a score",
+        why: "In the sandbox candidate 3 finds no file to read, and candidate 5 cannot write one. Both stop with an error.",
         works: true,
       },
     ],

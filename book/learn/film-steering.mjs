@@ -11,13 +11,18 @@ const STEERING_CODE = [
   "    self._execute(run, response, calls)  # recorded",
 ];
 
-// examples/38_interactive_inputs.py: the reply to request 1 calls read_a and read_b; while read_a runs the user steers
-// ("Keep the answer brief") and types a follow-up ("Summarize the answer"). With `mode` "follow_up" the first of the
-// two is a follow-up as well, as a counterfactual. The example also stops and reopens its journal before request 1:
-// that is its chapter's, and the film leaves it out. Sizes are illustrative tokens.
+// The run examples/38_interactive_inputs.py makes, in the words of the lesson's figure (flow.mjs STEERING_RUN): the
+// reply to request 1 calls read_a and read_b; while read_a runs the user steers ("Only the total, please") and types a
+// follow-up ("Which cost more?"). With `mode` "follow_up" the first of the two is a follow-up as well, as a
+// counterfactual. The example also stops and reopens its journal before request 1: that is its chapter's, and the film
+// leaves it out. Sizes are illustrative tokens.
 const ASK = "Read both sources";
-const STEER = "Keep the answer brief";
-const FOLLOW = "Summarize the answer";
+const TRAVEL = "Travel: 435.00 EUR";
+const MEALS = "Meals: 38.50 EUR";
+const STEER = "Only the total, please";
+const TOTAL = "Total: 473.50 EUR";
+const FOLLOW = "Which cost more?";
+const MORE = "Travel, with 435.00 EUR";
 
 function steeringFilm({ mode = "steering" } = {}) {
   const steering = mode === "steering";
@@ -62,13 +67,13 @@ function steeringFilm({ mode = "steering" } = {}) {
     seen: true,
     line: 0,
   });
-  add("tool", "A", 320, { pending: true });
-  f.event("tool", 'read_a() → "A"', "read_a returns. The batch is not recorded yet, so its parts are hatched.", {
+  add("tool", "travel", 320, { pending: true });
+  f.event("tool", `read_a() → "${TRAVEL}"`, "read_a returns. The batch is not recorded yet, so its parts are hatched.", {
     ...call("read_a"),
     line: 7,
   });
-  add("tool", "B", 280, { pending: true });
-  f.event("tool", 'read_b() → "B"', steering ? "The steering did not stop the batch: read_b still runs." : "Nothing stops the batch: read_b runs.", {
+  add("tool", "meals", 280, { pending: true });
+  f.event("tool", `read_b() → "${MEALS}"`, steering ? "The steering did not stop the batch: read_b still runs." : "Nothing stops the batch: read_b runs.", {
     ...call("read_b"),
     line: 7,
   });
@@ -85,43 +90,46 @@ function steeringFilm({ mode = "steering" } = {}) {
       line: 2,
     });
     ask(STEER, "The request ends with your steering, after both tool results.");
-    add("model", "answer", 60);
-    f.event("model", "Brief answer: A + B", "A final answer, written with the steering in view.", { seen: true, line: 4 });
+    add("model", "total", 40);
+    f.event("model", TOTAL, "The answer, written with your steering in view.", { seen: true, line: 4 });
 
-    f.phase("Follow-up", "After a final answer, with no steering waiting, the follow-up gets a request of its own.");
+    f.phase("Follow-up", "After the answer, with no steering waiting, the follow-up gets a request of its own.");
     join("follow");
     f.event("loop", 'inputs("idle") → follow · recorded', "Steering would go first, but none waits, so the follow-up goes.", {
       line: 5,
     });
-    ask(FOLLOW, "Its own request, with the brief answer and the follow-up last.");
+    ask(FOLLOW, "Its own request, with the total and the follow-up last.");
   } else {
     f.phase("Next request", "No steering waits, so request 2 carries nothing new and the model answers in full.");
     f.event("loop", 'inputs("request") → nothing: no steering', "A follow-up is never taken before a request; only steering is.", {
       line: 2,
     });
     ask(ASK, "The last thing you asked is still to read both sources.");
-    add("model", "answer", 60);
-    f.event("model", "Answer: A + B, in full", "Nothing asked for brevity yet, so the answer is not brief.", { seen: true, line: 4 });
+    add("model", "report", 60);
+    f.event("model", "Travel 435.00, meals 38.50, in all 473.50 EUR", "Your message still waits, so the answer gives every amount.", {
+      seen: true,
+      line: 4,
+    });
 
-    f.phase("Follow-up", "After each final answer the oldest follow-up is taken, and each gets a request of its own.");
+    f.phase("Follow-up", "After each answer the oldest follow-up is taken, and each gets a request of its own.");
     join("steer");
     f.event("loop", 'inputs("idle") → steer · recorded', "The oldest follow-up goes first: the one you typed first.", {
       line: 5,
     });
-    ask(STEER, "The answer is asked for again, briefly this time.");
-    add("model", "brief", 60);
-    f.event("model", "Brief answer: A + B", "The answer is written again: one request more than steering took.", {
+    ask(STEER, "You ask again, for the total alone.");
+    add("model", "total", 40);
+    f.event("model", TOTAL, "A second answer: one request more than steering took.", {
       seen: true,
       line: 4,
     });
     join("follow");
-    f.event("loop", 'inputs("idle") → follow · recorded', "Then the next follow-up, after the next final answer.", {
+    f.event("loop", 'inputs("idle") → follow · recorded', "Then the next follow-up, after the next answer.", {
       line: 5,
     });
     ask(FOLLOW, "Its own request again, with the follow-up last.");
   }
-  add("model", "summary", 40);
-  f.event("model", "Summary: A + B", "The follow-up’s answer, from the answer before it.", { seen: true, line: 4 });
+  add("model", "travel", 40);
+  f.event("model", MORE, "The follow-up’s answer, from the results in the history.", { seen: true, line: 4 });
   f.event("loop", 'inputs("idle") → nothing waits · run ends', "No input waits, so this answer stands and the run returns.", {
     line: 6,
   });

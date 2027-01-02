@@ -144,7 +144,7 @@ a command did it. Bytecode caches and links are no part of a patch. Then
 A patch can skip a hidden test without touching its file, by raising
 `unittest.SkipTest` in the code that the test calls. Then nothing fails, and
 nothing was tested.
-[Research case 27](research-cases.md#27-what-counts-as-a-pass) has a benchmark
+[Research case 27](research-cases.md#27-does-a-skipped-test-count-as-passed) has a benchmark
 whose parser counted both kinds as passes.
 
 SWE-bench drops less. Its evaluation script checks out again only the test

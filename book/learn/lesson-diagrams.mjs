@@ -3,7 +3,7 @@ import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
-import { afterFonts, emphasis, plain, readingMs } from "./text.mjs";
+import { afterFonts, emphasis, lookMs, plain, readingMs } from "./text.mjs";
 import { announceStage, holdFoot, mountTimelineGuides, PHONE_QUERY, playState, positionText, roomFor, stageZoom,
   timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek, waitLeft,
   watchSeen } from "./timeline.mjs";
@@ -18,26 +18,46 @@ const planFor = diagram => timelinePlan(diagram.stages.map(stage => ({
 // What the sentence under a diagram says as a frame comes in. Cause comes before effect: under Play and the next-frame
 // button alike, a frame whose motion carries what it says (a clock that runs, a pill that travels, a measure that
 // fills) keeps the sentence until that motion is over, saying meanwhile its cue (`during`), if it has one, or still
-// the last frame's sentence; the frame's own sentence shows at `at`, never before its cue has been read. A frame that
+// the last frame's sentence; the frame's own sentence shows at `at`, never before its cue has been read. Where the cue
+// is the sentence itself, it stands from the start and is read on past the motion (`settle`). A frame that
 // only cross-fades, and a seek back or across frames (`jump`), which settles at once, show it at once. `evidence` is
 // when the frame's motion is over (motionPlan); `now` is what to say at once, or null to keep what is said.
 export function sentencePlan(frame, mode, evidence) {
   if (mode === "jump" || !evidence) return { now: frame.caption, at: 0 };
-  const cue = frame.during ? readingMs(frame.during) : 0;
+  const cue = frame.during && frame.during !== frame.caption ? readingMs(frame.during) : 0;
   return { now: frame.during ?? null, at: Math.max(evidence, cue) };
 }
 
 // How long Play keeps a frame once its sentence shows: long enough to read it, less the time it has already been read
-// (`shownFor`, in ms), and never less than the figure's frame.
-export const holdFor = (text, frameMs, shownFor = 0) =>
-  Math.max(frameMs, readingMs(text) - shownFor);
+// (`shownFor`, in ms), and never less than the figure's frame; then `look`, the time to look over what the frame
+// changed, which has only now come to rest (lookOver).
+export const holdFor = (text, frameMs, shownFor = 0, look = 0) =>
+  Math.max(frameMs, readingMs(text) - shownFor) + look;
+
+// How long what a frame changes takes to look over, in ms, as in a flow figure (flow.mjs `flowHolds`): each cell it
+// brings into view by its words (text.mjs `lookMs`), a program's code among them, and 250ms for each it only marks or
+// counts up, 5s at most, then what the frame asks for itself (`lingerMs`). A cell that loses its mark takes none.
+const LOOK_MOST = 5000;
+const lookOver = (diagram, before, { changes, lingerMs = 0 }) => {
+  const words = ({ id, title, opening = [], kind }) =>
+    [title, changes[id].detail, ...opening, kind === "program" ? diagram.code : ""].join(" ");
+  const look = diagram.cells.filter(({ id }) => changes[id]).reduce((sum, cell) => {
+    const was = before[cell.id], now = changes[cell.id];
+    if (was.tone === "idle") return sum + lookMs(words(cell));
+    return now.tone !== was.tone && now.tone !== "quiet" || (now.detail ?? was.detail) !== was.detail
+      ? sum + lookMs() : sum;
+  }, 0);
+  return Math.min(LOOK_MOST, look) + lingerMs;
+};
 
 export function lessonDiagramState(id, position) {
   const diagram = lessonDiagrams[id];
   const frames = diagram.stages.flatMap(stage => stage.frames);
   const index = Math.max(0, Math.min(frames.length - 1, position));
   const cells = Object.fromEntries(diagram.cells.map(cell => [cell.id, { status: "", tone: "idle", detail: cell.detail }]));
+  let look = 0;
   for (const frame of frames.slice(0, index + 1)) {
+    look = lookOver(diagram, cells, frame);
     for (const [key, update] of Object.entries(frame.changes)) {
       Object.assign(cells[key], update, { detail: update.detail ?? cells[key].detail });
     }
@@ -51,7 +71,7 @@ export function lessonDiagramState(id, position) {
     }
   }
   const { caption, during, links, changes, time, transfers, sequence, hold, then, cascade, names } = frames[index];
-  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cascade, names, cells,
+  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cascade, names, look, cells,
     changed: Object.keys(changes) };
 }
 
@@ -315,8 +335,8 @@ export function mountLessonDiagram(root, id) {
   let shownAt = Infinity;
   let finished = position === plan.end;
   let awaitingEvidence = false;
-  const holdLeft = () => holdFor(current.caption, plan.frameMs, performance.now() - shownAt);
-  const startLeft = () => waitLeft(holdFor(current.caption, plan.frameMs), shownAt);
+  const holdLeft = () => holdFor(current.caption, plan.frameMs, performance.now() - shownAt, current.look);
+  const startLeft = () => waitLeft(holdFor(current.caption, plan.frameMs, 0, current.look), shownAt);
 
   function showCaption(text) {
     caption.innerHTML = emphasis(text);
@@ -727,7 +747,8 @@ export function mountLessonDiagram(root, id) {
     awaitingEvidence = false;
     canvas.dataset.settled = "true";
     markTime(current.time);
-    showCaption(current.caption);
+    // A sentence shown as the frame came in has been read since then, so its clock goes on (holdLeft).
+    if (current.during !== current.caption) showCaption(current.caption);
   }
   function seek(to, mode, { follows = true } = {}) {
     const snapshot = motion.capture();

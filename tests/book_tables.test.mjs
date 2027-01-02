@@ -14,7 +14,8 @@ const rule = (css, selector) =>
   css.match(new RegExp(`(?:^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
 const blocks = (kind) => course.lessons.flatMap((lesson) => (lesson.resources ?? []).flatMap((b) => b.blocks ?? [b])
   .filter((b) => b.kind === kind).map((b) => [lesson, b]));
-const tableOf = (block) => lessonResourcesMarkup({ id: "x", resources: [{ kind: "comparison", ...block }] });
+const tableOf = (block) =>
+  lessonResourcesMarkup({ id: "x", resources: [{ kind: "comparison", ...block }] }, block.place);
 
 test("a row's name written \"Name: detail\" parts at its first \": \" outside a link, code or bold", () => {
   assert.deepEqual(nameParts("A shadow git repository: Cline"), ["A shadow git repository", "Cline", ": "]);
@@ -156,9 +157,9 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
     .map(([key, block]) => [key, block.columns[verdictColumn(block)]]);
   // The toned verdicts of a few words, and a column of leads alone; never a table of values that are all a few words,
   // whose values compare at one width, nor a toned column whose cells argue at length. Held-Out Tasks' comparison with
-  // other loops stands under Go deeper, past its idea, as a still table. No table of the course has such a column now;
-  // the two that had one are kept below, where they pin how it is shared.
-  assert.deepEqual(verdicts, []);
+  // other loops stands under Go deeper, past its idea, as a still table. Done Check's statuses are the one such column of
+  // the course now; two more that had one are kept below, where they pin how it is shared.
+  assert.deepEqual(verdicts, [["done-check: What becomes of an answer", "The answer’s status"]]);
   for (const [key, block] of Object.entries(tables)) {
     const markup = tableOf(block);
     const at = verdictColumn(block);

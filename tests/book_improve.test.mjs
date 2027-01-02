@@ -41,12 +41,15 @@ test("the page says the loop in nine lines, each in words, then its four parts, 
     /is-said > span \{ grid-template-columns: calc\(var\(--in\) \* 1ch\) minmax\(0, 1fr\)/);
   const [terms, figure, map] = lesson.resources;
   assert.deepEqual(lesson.resources.map((block) => block.kind), ["terms", "flow", "comparison"]);
-  // The terms are the four boxes of the ring, under the ring's own names.
+  // The terms are the four boxes of the ring, under the ring's own names, each with its name in the nine lines.
   const ring = [...flowMarkup("improve").matchAll(/data-part="(proposer|candidate|grader|archive)"/g)]
     .map(([, id]) => id);
-  assert.deepEqual(terms.items.map(([term]) => term.toLowerCase()).sort(), ring.sort());
+  assert.deepEqual(terms.items.map(([term]) => term.split(": ")[0].toLowerCase()).sort(), ring.sort());
+  for (const [term] of terms.items) for (const [, name] of term.matchAll(/`(\w+)(?:\(\))?`/g))
+    assert.ok(loopLines(improvementLoop()).some((code) => new RegExp(`\\b${name}\\b`).test(code)), term);
+  assert.ok(terms.items.every(([term]) => term.includes(": `")));
   // Once on the page it says that a scripted model plays the proposer, and what the run cannot show.
-  assert.match(figure.note, /^A scripted model plays .* never that a model improves this way\.$/);
+  assert.match(figure.note, /^A scripted model plays .*\. It cannot show that a real model improves this way\.$/);
   assert.equal((lessonResourcesMarkup(lesson).match(/scripted model/gi) ?? []).length, 1);
   assert.deepEqual(flowStages("improve").map((stage) => [stage.name, stage.tag]),
     [["Candidate 0", ""], ["Change", ""], ["Grade", ""], ["Keep", ""], ["Round 2", ""]]);
@@ -74,7 +77,7 @@ test("only the score decides: candidate 1 is kept, and so is candidate 2, whose 
   assert.deepEqual(scores, [1, 2, 3]);
   for (const [n, key] of ["l0", "l1", "l2"].entries()) {
     const kept = frames.findIndex((state) => state.things[key].show);
-    const graded = frames.findIndex((state) => metric(state, "version") === String(n)
+    const graded = frames.findIndex((state) => metric(state, "version") === `candidate ${n}`
       && new RegExp(`\\b${scores[n]} of 3`).test(metric(state, "passed")));
     // Scored first, then kept, in the step that lights the line from the Grader to the Archive.
     assert.ok(graded >= 0 && kept > graded, `candidate ${n}`);
@@ -200,11 +203,14 @@ print(json.dumps(runs))`;
     assert.equal(runs.some((run) => run[id].outcome === "budget_exceeded"), "requests" in task);
     if (task.requests) assert.equal(task.requests, most);
   }
-  // “Asked for a product, the agent adds: it answers 14.” “Two requests, too few to work it out: no answer.”
+  // “Asked for a product, the agent adds: it answers 14.” “The third task is the same product in at most two requests.
+  // The agent needs three, so it has no answer.”
   const [start, multiplies, copied] = runs;
   assert.deepEqual([start.multiply.called, start.multiply.answer], [["add", "add", "add"], "14"]);
-  assert.deepEqual([start["multiply-tight"].requests, start["multiply-tight"].outcome], [2, "budget_exceeded"]);
-  // “The agent multiplies now, but two requests are still too few.”
+  assert.equal(OPTIMIZE_RUN.practice["multiply-tight"].asks, OPTIMIZE_RUN.practice.multiply.asks);
+  assert.deepEqual([start.multiply.requests, start["multiply-tight"].requests, start["multiply-tight"].outcome],
+    [3, 2, "budget_exceeded"]);
+  // “The agent multiplies now, but two requests are still too few for the third task.”
   assert.deepEqual(multiplies.multiply.called, ["add", "add", "multiply"]);
   assert.ok(multiplies.multiply.requests > 2 && multiplies["multiply-tight"].outcome === "budget_exceeded");
   // “All three tasks pass: a product gets 45 at once, with no tool call.”

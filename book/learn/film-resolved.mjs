@@ -23,7 +23,7 @@ export const AGENTS = {
     patch: ["report_export.py"], dropped: [], failing: [],
   },
   narrow: {
-    label: "Narrow fix", calls: [["read_file", "read_file(report_export.py, 4–5)"],
+    label: "Misses a case", calls: [["read_file", "read_file(report_export.py, 4–5)"],
       ["edit_file", "edit_file(report_export.py)"]],
     answer: "The first expense is added now.",
     ran: "Both tests pass. Neither of them has an empty report.",
@@ -41,7 +41,7 @@ export const AGENTS = {
 const DID = {
   search_files: "The agent looks for total().",
   read_file: "It reads the line with the bug.",
-  write_file: "It says that five tests ran and none failed. No test has run.",
+  write_file: "It says that no test failed. No test has run.",
 };
 
 function resolvedFilm({ agent = "edit" } = {}) {

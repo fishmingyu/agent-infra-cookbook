@@ -216,7 +216,9 @@
 /* Search Indexes' demo: the handbook's chunks in their order, each with the score the chosen index gives it, its rank,
    and its words marked where the index matched them: the question's words, or the phrases of its concepts. A chunk
    keeps its place whatever is asked, so the reader's eye stays on a row while its bar and marks change; the context a
-   model wrote stands over every chunk and reads as faint where the index does not read it. */
+   model wrote keeps its room over every chunk and shows under the index that reads it. On a desktop the question, how
+   the index scores, the twelve chunks and the sentence under them stand in one window 900px tall, 836 of them under the
+   page's header, so the rows are close and none has a heading over it. */
 .search-demo .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 /* On a small phone (360px) the four indexes' names keep a little less room round them, so the track fits the card. */
 @media (max-width: 380px) { .search-demo .tw-head .player-segmented button { padding-inline: 9px; } }
@@ -229,10 +231,11 @@
   .search-demo .player-segmented button small { display: block; font-size: var(--text-xs); }
   .search-demo .player-segmented button small::before { content: none; }
 }
-.sd-ask { display: grid; gap: 10px; padding: 16px 20px 6px; }
+.sd-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 12px 20px 4px; }
+.sd-ask :is(.sd-presets, .sd-how) { grid-column: 1 / -1; }
 .sd-ask label { font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 .sd-input {
-  width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  width: 100%; min-height: 38px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius);
   background: var(--surface); color: var(--ink); font: 400 var(--text-body) / 1.3 var(--sans);
 }
 .sd-input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
@@ -243,13 +246,15 @@
 }
 .sd-presets button:hover { background: var(--stage-hover); color: var(--ink); }
 .sd-presets button[aria-pressed="true"] { background: var(--accent-pale); color: var(--accent-ink); }
-.sd-chunks { display: grid; margin: 0; padding: 6px 20px 12px; list-style: none; }
-.sd-section {
-  padding: 12px 0 4px; color: var(--faint); font: 600 var(--text-xs) / 1.3 var(--sans);
-}
+/* How the chosen index scores. The four stand in one place as tall as the longest, so a change of index moves no row. */
+.sd-how { display: grid; }
+.sd-how p { grid-area: 1 / 1; margin: 0; color: var(--muted); font: 400 var(--text-sm) / 1.5 var(--sans); }
+.sd-how p:not(.is-on) { visibility: hidden; }
+.sd-how strong { color: var(--ink); font-weight: 600; }
+.sd-chunks { display: grid; margin: 0; padding: 0 20px 6px; list-style: none; }
 .sd-chunk {
-  display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 200px); align-items: center; gap: 4px 14px;
-  padding: 8px 10px; border-radius: var(--radius); transition: background-color 180ms ease-out;
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 200px); align-items: center; gap: 0 14px;
+  padding: 2px 10px 3px; transition: background-color 180ms ease-out;
 }
 .sd-chunk + .sd-chunk { box-shadow: inset 0 1px var(--line); }
 .sd-chunk.is-answer { background: color-mix(in srgb, var(--ok) 7%, transparent); }
@@ -257,11 +262,11 @@
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill);
   color: var(--faint); font: 500 var(--text-xs) / 1 var(--mono); transition: background-color 180ms, color 180ms;
 }
-.sd-chunk.is-top .sd-rank { background: var(--accent); color: var(--on-accent); }
-.sd-text { display: grid; gap: 2px; min-width: 0; }
-.sd-context { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); visibility: hidden; }
+.sd-chunk.is-first .sd-rank { background: var(--accent); color: var(--on-accent); }
+.sd-text { display: grid; min-width: 0; }
+.sd-context { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); visibility: hidden; }
 .sd-context.is-read { visibility: visible; }
-.sd-line { color: var(--ink); font: 400 var(--text-sm) / 1.45 var(--sans); }
+.sd-line { color: var(--ink); font: 400 var(--text-sm) / 1.35 var(--sans); }
 .sd-w { border-radius: 3px; box-shadow: 0 0 0 1px transparent; transition: background-color 180ms, box-shadow 180ms; }
 .sd-w.is-word { background: var(--accent-pale); }
 .sd-w.is-concept { box-shadow: inset 0 -2px var(--actor-session); }
@@ -271,7 +276,7 @@
 .sd-track { height: 8px; border-radius: var(--radius-pill); background: var(--stage); overflow: hidden; }
 .sd-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent);
   transition: width 320ms cubic-bezier(0.2, 0.7, 0.2, 1); }
-.sd-chunk:not(.is-top) .sd-track i { background: color-mix(in srgb, var(--accent) 45%, var(--stage)); }
+.sd-chunk:not(.is-first) .sd-track i { background: color-mix(in srgb, var(--accent) 45%, var(--stage)); }
 .sd-score b { min-width: 6ch; color: var(--ink); font: 500 var(--text-xs) / 1 var(--mono); text-align: right; }
 .sd-score small { grid-column: 1; min-height: 1.3em; color: var(--faint); font: 400 var(--text-xs) / 1.3 var(--mono); }
 .sd-answer {
@@ -279,20 +284,20 @@
   background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font: 600 var(--text-xs) / 1.4 var(--sans);
 }
 .sd-chunk.is-answer .sd-answer { visibility: visible; }
-.sd-meta { display: flex; gap: 8px; min-width: 0; align-items: baseline; }
-.sd-id { flex: none; color: var(--faint); font: 400 var(--text-xs) / 1.4 var(--mono); }
+/* One height whatever stands beside the name, so the rows keep their places as the index changes. */
+.sd-meta { display: flex; gap: 8px; min-width: 0; height: calc(1.3 * var(--text-xs)); align-items: baseline; }
+.sd-id { flex: none; color: var(--faint); font: 400 var(--text-xs) / 1.3 var(--mono); }
 .sd-meta .sd-context { min-width: 0; }
-/* Under Vectors the question's vector stands under it and each passage's beside its name, as the example prints them
-   ("taxi 1, train 1"), so the reader can work out a cosine; the question's line keeps its room under the other three
-   indexes, so the rows do not move as the tab changes. */
-.sd-asked-vector { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); visibility: hidden; }
+/* Under Vectors the question's vector stands under it, after how the index scores, and each passage's beside its name,
+   as the example prints them ("taxi 1, train 1"), so the reader can work out a cosine. */
 .sd-asked-vector b { color: var(--ink); font: 500 var(--text-xs) / 1.4 var(--mono); }
-.sd-vector { display: none; flex: none; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--mono); }
+.sd-vector { display: none; flex: none; color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--mono); }
 .sd-term { white-space: nowrap; }
-.search-demo[data-index="vectors"] .sd-asked-vector { visibility: visible; }
 .search-demo[data-index="vectors"] .sd-vector { display: inline; }
-.sd-line-said { min-height: calc(3 * 1.5em); margin: 0; }
-/* On a phone a chunk is read top down at the card's full width: its rank beside its line's name, with the answer
+.search-demo[data-index="vectors"] .sd-context { display: none; }
+.sd-line-said { min-height: calc(2 * 1.5em); margin: 0; }
+/* On a phone the line on how the chosen index scores takes the room it needs, and the rows under it move as the index
+   changes, rather than wait under the blank of the longest. A chunk is read top down at the card's full width: its rank beside its line's name, with the answer
    mark and the score at the row's end, then the context it is read with, only under the index that reads it (the
    rows grow when Contextual is chosen, rather than keep that room blank under the other three), or in that place
    under Vectors the passage's vector, under its name, then its text, and the
@@ -300,6 +305,10 @@
    widest sum ("BM25 12 · vec 12") stands whole beside it. */
 @media (max-width: 640px) {
   .sd-chunk { grid-template-columns: 22px minmax(0, 1fr) 72px 6ch; gap: 3px 8px; padding: 8px 6px; }
+  .sd-ask { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sd-how p:not(.is-on) { display: none; }
+  .sd-line-said { min-height: calc(3 * 1.5em); }
+  .sd-line, .sd-context, .sd-vector { line-height: 1.45; }
   .sd-text, .sd-meta, .sd-score { display: contents; }
   .sd-rank { grid-area: 1 / 1; width: 22px; height: 22px; }
   .sd-id { grid-area: 1 / 2; }
@@ -337,8 +346,8 @@
 .swarm-figure .code-tabs [aria-selected="true"] { background: var(--surface); color: var(--accent-ink); }
 .swarm-figure .code-tabs [role="tab"]:focus-visible::after { inset: 3px; }
 .swarm-figure .code-tabs small { color: var(--muted); font-size: var(--text-xs); margin-top: 3px; }
-.swarm-panels, .sr-result { display: grid; }
-.swarm-panels > [role="tabpanel"], .sr-result p { grid-area: 1 / 1; min-width: 0; }
+.swarm-panels, .sr-description, .sr-result { display: grid; }
+.swarm-panels > [role="tabpanel"], :is(.sr-description, .sr-result) p { grid-area: 1 / 1; min-width: 0; }
 .swarm-panels > [role="tabpanel"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .swarm-panels > [aria-hidden="true"], .sr-missing { visibility: hidden; }
 .swarm-figure p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
@@ -468,6 +477,9 @@
   .sg-key i { width: 10px; }
   .sg-key .sg-join { margin-inline: 4px 5px; }
   .swarm-figure .sg-caption, .sr-result, .sr-description, [data-swarm="routes"] label { padding-inline: 14px; }
+  /* A name on two lines keeps its square beside its first word. */
+  .sr-name { display: inline; }
+  .sr-swatch { display: inline-block; margin-right: 6px; }
 }
 
 /* The schedule's replay. One clock: the cursor crosses the shared axis at UNIT_MS a unit (swarm-figures.mjs), a bar

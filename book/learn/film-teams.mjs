@@ -150,7 +150,7 @@ export const film = {
   controls: [
     {
       key: "checker",
-      label: "the checker, when told",
+      label: "the checker, when the message comes",
       options: [
         { value: "idle", label: "idle" },
         { value: "busy", label: "busy" },

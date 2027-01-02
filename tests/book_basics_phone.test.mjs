@@ -32,8 +32,9 @@ const FIGURES = {
   // Context first: the rule frame 1 names stood under an empty Session, out of view at 390x844 (R16).
   system: ["detailContext", "detailSession"],
   tools: ["detailTools", "detailContext"],
-  // What the Loop holds stands under Context, as it does wide, so a batch it adds goes up into Context.
-  loop: ["detailLoop", "detailContext", "detailHeld"],
+  // What the Loop holds stands between its steps and Context, so a call, Tools and the step that runs it show in one
+  // screen, and the page stays where it is while they run.
+  loop: ["detailLoop", "detailHeld", "detailContext"],
   // What the Loop holds first, near the Loop: its text, and at the end the call (R22).
   stream: ["detailHeld", "detailWire"],
 };
@@ -78,9 +79,10 @@ test("on a phone the first stage's figures stand their panels under the overview
       const stage = plan.offsets.findLastIndex((offset) => offset <= to);
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
-    // The first frame is not followed: System Prompt's rule stands in the first panel, at once under the overview.
+    // The first frame is not followed: System Prompt's rule stands in the first panel, at once under the overview, and
+    // the second says it holds nothing yet.
     const [, top, , tall] = box(panels[0]);
-    const shown = Object.entries(at(0, "phone").things).filter(([, thing]) => thing.show);
+    const shown = Object.entries(at(0, "phone").things).filter(([key, thing]) => thing.show && !key.startsWith("bare_"));
     if (id === "system") for (const [key, { at: [, y] }] of shown) {
       assert.ok(y - heights[key] / 2 >= top && y + heights[key] / 2 <= top + tall, `${id} ${key}`);
     }
@@ -124,8 +126,9 @@ test("on a phone the first stage's figures stand their panels under the overview
 });
 
 test("on a phone The Agent Loop goes back up to its Loop panel as a request is built again", () => {
-  // From the fourth frame the page stood on Context and Held by the Loop: in 06/12 and 10/12 the lines and steps they
-  // light, "again" and Build the request, then Ask the model, stood far above, and nothing in view changed (R21-A).
+  // A batch lands in Context, a screen under the Loop's steps: in the frames after it, 07/13 and 11/13, the lines and
+  // steps they light, "again" and Build the request, then Ask the model, stood far above, and nothing in view changed
+  // (R21-A).
   // Each names the Loop's panel (`about`): wherever the reader stood before the frame that adds the batch, once the
   // page has followed that frame, it goes up to the whole panel, at 360x780 and at 390x844; and stepping through from
   // where the figure first comes to rest, its card's top anywhere from the header down to where the page's own stop
@@ -153,8 +156,8 @@ test("on a phone The Agent Loop goes back up to its Loop panel as a request is b
       brings: span.brings && span.brings.map(screen),
       shown: span.shown && span.shown.map(screen) }, { above: 56, below })) ?? 0;
   };
-  const goes = [[5, "Request 2 is request 1 plus that batch, and Loop builds it again.", ["stepBuild"]],
-    [9, "Request 3 carries both batches, and Loop asks once more.", ["stepBuild", "stepAsk"]]];
+  const goes = [[6, "Loop builds request 2: everything in request 1, plus that batch.", ["stepBuild"]],
+    [10, "Request 3 carries both batches, and Loop asks once more.", ["stepBuild", "stepAsk"]]];
   for (const [to, caption, steps] of goes) {
     const after = at(to);
     assert.equal(after.caption, caption);

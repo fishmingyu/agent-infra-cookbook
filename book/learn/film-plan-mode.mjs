@@ -1,8 +1,9 @@
 import { approval, call, recorder } from "./film-kit.mjs";
 
-// examples/72_plan_mode.py: one permission rule with two modes. The first run starts in plan mode: the model's edit is
-// refused, it writes plan.md, Ada approves it, and the next run makes the same edit in build mode. With the setting at
-// build mode, nothing is refused, and a careless model changes reminders() too, before Ada has read anything.
+// examples/72_plan_mode.py: a set of permission rules for each of two modes. The first run starts in plan mode: the
+// model's edit is refused, it writes plan.md, Ada approves it, and the next run makes the same edit in build mode. With
+// the setting at build mode, nothing is refused, and a careless model changes reminders() too, before Ada has read
+// anything.
 // tests/book_multi_agent_films.test.mjs runs both.
 const PLAN_MODE_CODE = [
   'rules = {"plan": {"read_file": anything, …',
@@ -48,7 +49,7 @@ function planModeFilm({ first = "plan" } = {}) {
     f.phase("Both functions are changed", "A careless model takes both slices for the mistake. Ada finds out after the change.");
     calls('edit_file("report_export.py", …), twice', "One edit for total(), and one for reminders(), which was right.");
     changed(0);
-    done("edit_file", "from line 2, 1 line replaced by 1 line", "Allowed: in build mode the rule holds no edit back.", 3);
+    done("edit_file", "from line 2, 1 line replaced by 1 line", "Allowed: in build mode the rules hold no edit back.", 3);
     changed(1);
     done("edit_file", "from line 7, 1 line replaced by 1 line", "Allowed too. The reminder email now lists the first expense.", 3);
     f.event("model", "Both functions now use every expense.", "The answer. plan.md was never written, so Ada had no plan to read.", {
@@ -57,13 +58,13 @@ function planModeFilm({ first = "plan" } = {}) {
     return { id: "plan-mode", code: PLAN_MODE_CODE, phases: f.phases, start };
   }
 
-  f.phase("Plan mode: read anything", "The app names the mode of each run. The rule looks it up before every call, and the model has no say in it.");
+  f.phase("Plan mode: read anything", "The app names the mode of each run. Permissions looks it up before every call, and the model has no say in it.");
   f.event("you", TASK, "Ada asks for a plan of the fix.", { seen: true });
   f.event("app", 'agent.run(task, context={"mode": "plan", …})', "The app starts this run in plan mode.", { line: 5 });
   calls('read_file("report_export.py")', "It looks at the code first.");
   done("read_file", "7 lines", "Both functions skip the first expense: each slices expenses[1:].", 0);
 
-  f.phase("The edit comes too early", "It is the right edit, only too early: in plan mode the rule lets nothing change but plan.md.");
+  f.phase("The edit comes too early", "It is the right edit, only too early: in plan mode the rules let nothing change but plan.md.");
   calls('edit_file("report_export.py", …)', "It goes straight for the fix: total() should sum every expense.");
   refused += 1;
   f.event("error", "Refused: operation exceeds the current capability", "In plan mode edit_file may change plan.md alone. The tool never runs, and the model reads this.", {
@@ -87,7 +88,7 @@ function planModeFilm({ first = "plan" } = {}) {
   mode = "build";
   f.event("app", 'agent.run(task, context={"mode": "build", …})', "The app starts it in build mode.", { line: 7 });
 
-  f.phase("The same edit, allowed", "The edit is word for word the one that was refused, and the rule is the same. Only the mode has changed.");
+  f.phase("The same edit, allowed", "The edit is word for word the one that was refused. Only the mode has changed, and with it the rules.");
   calls('read_file("plan.md")', "It reads the plan that Ada approved.");
   done("read_file", "2 lines", "In build mode every tool is allowed, on any file.", 3);
   calls('edit_file("report_export.py", …)', "The same path, and the same old and new text.");

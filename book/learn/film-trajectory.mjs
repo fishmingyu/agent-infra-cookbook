@@ -28,13 +28,13 @@ const TRIALS = {
     writes: [], kept: [], cause: "no action",
     run: "The model says the report is saved, and it has called no tool.",
     shown: ["messages · no tool call", "The model only answered. It never tried to save a report."],
-    repair: "The prompt needs the repair: it should say to save with write_file.",
+    repair: "The agent’s system prompt needs the repair: it should say to save with write_file.",
   },
   3: {
     writes: [REPORT], kept: [], cause: "tool error: OSError", error: "OSError: read-only file system",
     run: "The write fails, and the answer does not say so.",
     shown: ["messages · 1 tool call, and its error", "The model did try to save the report. The folder stopped it."],
-    repair: "The evaluation’s folder needs the repair. The agent did what it should.",
+    repair: "The evaluation’s folder needs the repair: no agent could have saved a report there.",
   },
   5: {
     writes: ["july.md"], kept: ["july.md"], cause: "wrong result",
@@ -46,7 +46,7 @@ const TRIALS = {
     writes: drafts(MAX_TURNS), kept: drafts(MAX_TURNS - 1), cause: "out of turns",
     run: "The model writes drafts until its four requests are used up. It never answers.",
     shown: ["messages · three drafts, and no answer", "The model was still drafting when the run stopped."],
-    repair: "The turn limit needs the repair: four requests are too few for drafts and a report.",
+    repair: "The limit on requests needs the repair: four drafts, the report and the answer take six.",
   },
 };
 
@@ -90,7 +90,7 @@ function trajectoryFilm({ trial = "3" } = {}) {
     say(error ? "error" : "tool", error ? "error" : "saved");
     if (error)
       f.event("error", `write_file → ${error}`,
-        "This trial’s folder takes no writes. The error goes back as the call’s result.",
+        "The evaluation’s folder is read-only this time. The error goes back as the call’s result.",
         { ...call("write_file", { status: "error" }), line: 1 });
     else
       f.event("tool", `write_file → saved ${path}`, `The folder now holds ${plural(index + 1, "file")}.`,

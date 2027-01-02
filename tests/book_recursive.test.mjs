@@ -11,6 +11,7 @@ import { events } from "../book/learn/films.mjs";
 import { RECURSIVE_RUN, flowMarkup, flowMotionPlan, flowStages, flowState } from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { studyFor } from "../book/learn/studies.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -82,6 +83,10 @@ test("the figure's proposers, rewrites, requests and exam are the example's own"
     text.slice(run.proposers[parent].instructions.length).trim());
   assert.deepEqual(added, instructions.slice(1));
   assert.deepEqual(run.proposers.map(({ parent }) => parent), [null, 0, 1]);
+  // A proposer's row says under its name who wrote it.
+  const rows = [...flowMarkup("recursive").matchAll(/>(proposer \d) <small>by ([^<]+)<\/small>/g)];
+  assert.deepEqual([...new Set(rows.map(([, name, by]) => `${name}: ${by}`))], run.proposers.map(({ id, parent }) =>
+    `proposer ${id}: ${parent === null ? "a person" : `proposer ${parent}`}`));
   assert.deepEqual(run.proposers.map((each) => each.kept), kept);
   assert.deepEqual(run.proposers.map((each) => each.sat.filter((trial) => trial.passed).length), passed);
   // Each rewrite is the prompt it starts from, with the line it adds and without the one it drops.
@@ -178,12 +183,18 @@ test("the proposer that was kept goes up the ring from the archive, and writes t
 });
 
 test("the page says the trouble, the one line that changes and how three things called self-improvement differ", () => {
-  const [opening, ...others] = leadSections("recursive").filter((section) => !section.deeper);
-  assert.match(plain(opening.text),
-    /^Run a third round of Held-Out Tasks, and the proposer writes the answer 45 into the prompt again\./);
+  // The trouble and then the two loops stand before the figure; one section more stands under Go deeper.
+  const [opening, loops, ...deeper] = leadSections("recursive");
+  assert.deepEqual([loops.title, ...deeper.map(({ title }) => title)],
+    ["One loop inside another", "What the evidence says so far"]);
+  assert.match(plain(opening.text), new RegExp("^In Held-Out Tasks the proposer copied the answer 45 into the prompt, "
+    + "and would do so again in round 3: its instructions do not forbid it\\."));
   assert.match(opening.figure, /<span class="is-listed"> {4}child = propose\(parent, log\)<\/span>/);
-  assert.match(opening.figure, /parent\.propose\(parent, log\)/);
-  assert.ok(others.length <= 1);
+  assert.match(opening.figure, /until now.*the same proposer in every round.*here.*the proposer that was kept last/s);
+  // The figure's panels carry the names the table gives the loops.
+  assert.match(loops.figure, /Inner loop.*Outer loop.*the agent’s prompt.*the proposer’s instructions/s);
+  for (const name of ["Outer Loop: the Proposers", "Inner Loop: the Agent’s Prompt", "The Exam: Three New Tasks"])
+    assert.ok(flowMarkup("recursive").includes(name), name);
   const table = lesson.resources.find((block) => block.kind === "comparison");
   assert.equal(table.title, "Three things people call self-improvement");
   assert.deepEqual(table.rows.map(([name]) => name),
@@ -193,13 +204,17 @@ test("the page says the trouble, the one line that changes and how three things 
   const guide = read("docs/self-improving-agents.md").replace(/\s+/g, " ");
   const page = plain(lessonResourcesMarkup(lesson).replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
   assert.match(chapter, /\| In part: the agent makes each edit, and a fixed step tells it what to edit \|/);
-  assert.match(page, /The Darwin Gödel Machine , a coding agent that edits its own code, is recursive in part\./);
+  assert.match(page, /The Darwin Gödel Machine edits its own code, but a fixed step picks what to edit\./);
   assert.match(chapter, /neither lab says that it has reached it/);
   assert.match(page, /Neither OpenAI nor Anthropic says it has reached this\./);
   assert.match(chapter, /The paper calls such loops "a practical form of recursive self-improvement"/);
-  const helps = plain(lesson.concepts.find(({ title }) => title === "Does it help?").text);
-  assert.match(helps, /^An audit of 114 studies found four/);
+  // Whether it helps is the research case's to say, in the guide's numbers.
+  assert.match(studyFor("recursive").finding, new RegExp("Of 26 that say their proposer got better, only 4 compare the "
+    + "new one with the old from the same start, on the same budget\\. In 3 of those the new one did better, and the "
+    + "fourth was mixed\\."));
   assert.match(guide, /coded the full text of 114 studies/);
+  assert.match(guide,
+    /Of the 26 that claim a better improvement procedure, 23 report a related comparison, and 4 compare /);
   assert.match(guide,
     /Of the audit's four comparisons, three favored the later improver, .*? and the fourth, .*? was mixed\./);
   // More rounds of the same proposer write the same line again, as the chapter says.

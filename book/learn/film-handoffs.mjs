@@ -59,10 +59,11 @@ function handoffsFilm({ batch = "one" } = {}) {
   f.phase("Triage first",
     "One agent is active at a time. Triage is first, so the request holds its instructions and tools.");
   add("you", "question", 60);
-  f.event("you", "Why was my hotel refund rejected?", "The answer is in the expense rules, which triage cannot read.", {
-    size: "+1 msg",
-    seen: true,
-  });
+  f.event("you", "Why was my hotel refund rejected?",
+    "All she sent was a card statement. The answer is in the expense rules, which triage cannot read.", {
+      size: "+1 msg",
+      seen: true,
+    });
   ask("Only triage’s tools are offered: one for each agent it may hand the conversation to.");
 
   f.phase("Hand it over", batch === "two"

@@ -12,7 +12,7 @@ test("the planning film runs a step once the steps it needs are verified, and re
   const compares = run.filter((e) => e.tag === "compare" && !e.skipped);
   assert.equal(compares.length, 1);
   for (const event of compares) assert.deepEqual([status(event).a, status(event).b], ["verified", "verified"]);
-  // A normal return from a stale source fails the app's check, and the step that needs it is refused.
+  // An export that stops early raises no error, yet fails the app's check, and the step that needs it is refused.
   const failed = run.findIndex((e) => e.actor === "error" && e.tag === "verify");
   assert.equal(status(run[failed]).a, "failed");
   const refused = run.findIndex((e) => e.actor === "error" && e.label.includes("dependencies are not verified"));
@@ -30,7 +30,7 @@ test("the planning film runs a step once the steps it needs are verified, and re
     ["a failed", "b verified", "a verified", "compare verified"]);
   assert.equal(run.at(-1).counter.value, "3 / 3");
 
-  // A verifier that accepts any return releases the stale source: no refusal, a wrong comparison.
+  // A check that accepts anything lets the short export through: no refusal, a wrong comparison.
   const bypass = events("planning", { verify: "always" }).events;
   assert.ok(!bypass.some((e) => e.actor === "error"));
   assert.ok(!bypass.some((e) => e.label.startsWith("revise_step")));

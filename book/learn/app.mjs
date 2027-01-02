@@ -1,4 +1,4 @@
-import { MAP_PARTS, MAP_PHONE, lessonPart, mapInView, renderRuntimeMap } from "./engineering.mjs";
+import { MAP_PARTS, MAP_PHONE, lessonPart, renderRuntimeMap } from "./engineering.mjs";
 import {
   PROGRESS_IDS,
   checkpointLesson,
@@ -21,7 +21,7 @@ import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup }
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { hasTrace, lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
-import { askFallbacks, emphasis, lastWord, plain, searchable } from "./text.mjs";
+import { askFallbacks, emphasis, lastWord, plain, searchable, wordBreaks } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
 import { commandWords } from "./highlight.mjs";
 import { laidOut, watchEdges } from "./edges.mjs";
@@ -218,9 +218,13 @@ function readRoute() {
 }
 
 // Shows where a part is on the home map: the page stands on the part at once and thin rings spread from it, three
-// times. Without motion a ring stands around it for a few seconds.
+// times. Without motion a ring stands around it for a few seconds. A part of a later stage than the map opened on is
+// shown on the whole runtime.
 function showPart(id) {
-  const found = document.querySelector(`.runtime-map [data-component="${CSS.escape(id)}"]`);
+  const part = () => document.querySelector(`.runtime-map [data-component="${CSS.escape(id)}"]`);
+  const figure = document.querySelector(".runtime-map");
+  if (figure && !part()) showMapStage(figure, null, { instant: true });
+  const found = part();
   if (!found) return;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   found.scrollIntoView({ block: "center", behavior: "instant" });
@@ -371,7 +375,7 @@ function sidebar() {
         <i style="width:${(count / total) * 100}%"></i>
       </div>
       <div class="progress-foot">
-        <span>* Optional</span><button data-action="reset-progress">Reset</button>
+        <span>* Optional</span><button data-action="reset-progress">Reset progress</button>
       </div>
       <p class="progress-note" ${storageAvailable ? "hidden" : ""}>Progress is kept for this visit only</p>
       <a class="sidebar-source" href="${onGitHub()}"
@@ -383,14 +387,17 @@ function sidebar() {
 
 // The home map as drawn for the lessons finished, kept, so a switch home draws it in a task before the rest. Where
 // the column is too narrow for the wide map, it is drawn in one column (MAP_PHONE), and drawn again, at once, when the
-// window crosses that width.
+// window crosses that width. It opens on the stage of the lesson to go on with, the first on a first visit, so it
+// shows what the reader has built so far and not fifteen parts at once; the whole runtime once every lesson is done.
 let homeMap = [];
 const mapPhone = matchMedia(MAP_PHONE);
 const drawMap = (stage = null) => renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage,
   done: finishedIds(), phone: mapPhone.matches });
+const stageReached = () => progress.introDone ? resumeLesson(coursePages(), progress)?.group ?? null
+  : curriculum.groups[0].id;
 function runtimeMap() {
-  const key = `${[...finishedIds()].join()} ${mapPhone.matches}`;
-  if (homeMap[0] !== key) homeMap = [key, drawMap()];
+  const stage = stageReached(), key = `${[...finishedIds()].join()} ${stage} ${mapPhone.matches}`;
+  if (homeMap[0] !== key) homeMap = [key, drawMap(stage)];
   return homeMap[1];
 }
 mapPhone.addEventListener("change", () => {
@@ -407,18 +414,22 @@ function showCase(main) {
 function home() {
   const { completed, total } = pathProgress(coursePages(), progress);
   const resume = resumeLesson(coursePages(), progress);
-  // The lessons taught in parts, by number: "02 and 19".
-  const units = numberedLessons(coursePages()).filter((pages) => pages.length > 1)
-    .map((pages) => lessonNumber(coursePages(), pages[0]).slice(0, 2));
+  // The core path: the lessons with no asterisk, which stand without the others.
+  const route = coursePages().filter((lesson) => lesson.path !== "deep-dive"), core = numberedLessons(route).length;
+  const hours = Math.round(route.reduce((sum, { minutes }) => sum + minutes, 0) / 60);
   const start = !progress.introDone ? curriculum.introduction : resume || coursePages()[0];
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div class="home-intro">
         <h1 id="hero-title">What turns a model into an agent?</h1>
-        <div class="hero-description">
-          <p>A model can ask for a file. The runtime reads it, sends back the contents and lets the model decide
-            what to do next. Build that loop in Python, then add tools, memory and other agents.</p>
-        </div>
+        <div class="hero-description">${[
+          `A loop around it. The model itself only writes text: to read a file, it has to ask. The program around it,
+            the runtime, reads the file, sends back the contents and lets the model decide what to do next. This course
+            builds that runtime in Python: first the loop, then saved conversations, a sandbox and other agents.`,
+          `For readers who write Python and have taken operating systems and databases. Each lesson is one page: one
+            idea, an animation that plays it step by step, and the code behind it. You need only a browser, and no API
+            key.`,
+        ].map((text) => `<p>${wordBreaks(text)}</p>`).join("")}</div>
         <div class="course-start">
           <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
             >${!progress.introDone
@@ -430,42 +441,37 @@ function home() {
                 : "Start with the first lesson"}
             ${icon("arrow")}</a
           >
-          <span>${curriculum.groups.length} stages · ${total} lessons · No API key needed</span>
+          <span>${core} core lessons, about ${hours} hours · ${total - core} optional</span>
         </div>
       </div>
       <div class="map-guide">
         <h2>Inside the runtime</h2>
-        <p>Pick a stage to see what it adds. Open a numbered part to visit its lesson.</p>
+        <p>It grows with the course. Pick a stage to see what it adds.<span class="map-guide-tabs"> Press a number on a
+          part to open that lesson.</span></p>
       </div>
       ${runtimeMap()}
     </section>
-    <section class="path-section" aria-labelledby="path-title">
+    <section class="path-section" aria-labelledby="path-title" tabindex="-1">
       <div class="section-heading">
         <h2 id="path-title">The learning path: ${curriculum.groups.length} stages</h2>
         <span class="path-count"
-          ><span>${completed} / ${total} lessons completed ·</span> <span>* optional deep dive ·</span>
-          <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Reference map ${icon("external")}</a></span
+          ><span>${completed} / ${total} lessons completed ·</span>
+          <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Each lesson’s code, on GitHub ${icon("external")}</a></span
         >
       </div>
-      ${units.length
-        ? html`<p class="path-note">
-            ${units.length > 1
-              ? `Lessons ${units.slice(0, -1).join(", ")} and ${units.at(-1)} come`
-              : `Lesson ${units[0]} comes`}
-            in parts, each marked on its own; such a lesson counts as completed when all its parts are.
-          </p>`
-        : ""}
+      <p class="path-note">Take the ${core} lessons without an asterisk first, in order; you can follow them without the
+        others. Research cases are optional too: each sets a problem; you choose a design, then see what a published
+        study measured.</p>
       ${curriculum.groups
         .map(
           (group, groupIndex) =>
-            html`<section class="path-group" id="stage-${group.id}">
+            html`<section class="path-group" id="stage-${group.id}" aria-label="${escape(group.label)}" tabindex="-1">
               <div class="path-group-title">
                 <h3>${groupIndex + 1}. ${escape(group.label)}</h3>
                 <p>${escape(group.description)}</p>
                 ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
                   ? '<span class="stage-optional">Optional stage</span>'
                   : ""}
-                ${stageCases(lessons.filter(lesson => lesson.group === group.id), icon)}
               </div>
               <div class="path-rows">
                 ${coursePages()
@@ -480,8 +486,10 @@ function home() {
                         ? html`<div class="path-row path-unit ${unitDone ? "is-complete" : ""} ${
                             unit.every((page) => page.path === "deep-dive") ? "is-optional" : ""}">
                             <span class="path-state">${unitDone ? icon("check") : number.slice(0, 2)}</span>
-                            <div class="path-row-copy"><h4>${escape(lesson.unit)}</h4></div>
-                            <span class="path-duration">${unit.length} parts</span>
+                            <div class="path-row-copy"><h4>${escape(lesson.unit)}${
+                              unit.every((page) => page.path === "deep-dive")
+                                ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4></div>
+                            <span class="path-duration" title="Completed when every part is">${unit.length} parts</span>
                           </div>`
                         : "";
                     return head + html`<a
@@ -492,13 +500,13 @@ function home() {
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}${lesson.path === "deep-dive"
                           ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4>
-                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : ""}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;
                   })
                   .join("")}
               </div>
+              ${stageCases(lessons.filter(lesson => lesson.group === group.id), icon)}
             </section>`,
         )
         .join("")}
@@ -840,11 +848,13 @@ function mountRest(main) {
   mountCodeCard(main);
   // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
   const map = watchEdges(main.querySelector(".runtime-map > .engineering-viewport"), "x");
+  const axis = main.querySelector(".map-stages"), stages = watchEdges(axis, "x");
+  if (axis) laidOut(axis, () => showStageItem(axis, { instant: true }));
   // The map plays one turn of its loop when half of it is first on the screen (engineering.mjs, lapPlan).
   const lap = drawOnce([...main.querySelectorAll(".runtime-map > .engineering-viewport")]);
   const [stills, loops] = [fitStills(main), restLoops(main)];
   const cases = mountResearch(main);
-  return () => { stills(); loops(); map(); lap(); cases(); };
+  return () => { stills(); loops(); map(); stages(); lap(); cases(); };
 }
 
 // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every lesson's
@@ -1075,8 +1085,15 @@ const mapMark = (node) => mapPart(node) ? `part ${mapPart(node)}`
   : `${node.tagName} ${["d", "x", "y", "cx", "cy", "href", "transform"].map((name) => node.getAttribute(name) ?? "").join(" ")} ${node.textContent}`;
 const mapMarks = (svg) => new Set([...svg.children].map(mapMark));
 let stopMapGlide = () => {};
-// `reveal`: a stage chosen by a tap or a click, whose map the page goes to on a phone (mapInView, engineering.mjs);
-// a key's press leaves the page where the focus is.
+// On a phone the stages are one row over the map that scrolls sideways: the one shown stands in its middle.
+function showStageItem(axis, { instant = false } = {}) {
+  const item = axis.querySelector('[aria-pressed="true"]');
+  if (axis.scrollWidth <= axis.clientWidth) return;
+  const still = instant || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  axis.scrollTo({ left: item.offsetLeft - (axis.clientWidth - item.offsetWidth) / 2, behavior: still ? "instant" : "smooth" });
+}
+// `reveal`: a stage chosen by a tap or a click, which the page goes to on a phone; a key's press leaves the page where
+// the focus is.
 function showMapStage(figure, stage, { instant = false, reveal = false } = {}) {
   clearTimeout(mapTimer);
   stopMapGlide();
@@ -1093,10 +1110,14 @@ function showMapStage(figure, stage, { instant = false, reveal = false } = {}) {
     item.className = items[i].className;
     item.setAttribute("aria-pressed", items[i].getAttribute("aria-pressed"));
   });
-  // A live region that arrives with its words is not read out: it is emptied, and its line is set a moment later.
-  const line = figure.querySelector("[data-stage-line]");
-  line.innerHTML = "";
-  setTimeout(() => { line.innerHTML = fresh.querySelector("[data-stage-line]").innerHTML; }, 60);
+  showStageItem(axis, { instant });
+  // A live region that arrives with its words is not read out: each is emptied, and its words are set a moment later.
+  const lines = [...figure.querySelectorAll("[data-stage-line]")], said = fresh.querySelectorAll("[data-stage-line]");
+  for (const line of lines) line.innerHTML = "";
+  setTimeout(() => lines.forEach((line, i) => { line.innerHTML = said[i].innerHTML; }), 60);
+  // Its room, until then and after, is that of the stage's copy.
+  for (const copy of figure.querySelectorAll("[data-line-of]"))
+    copy.classList.toggle("is-shown", copy.dataset.lineOf === (stage || ""));
   if (stage) figure.dataset.stage = stage;
   else delete figure.dataset.stage;
   // The key keeps every cell: what this stage draws is keyed, and the rest waits unseen in its place.
@@ -1118,23 +1139,12 @@ function showMapStage(figure, stage, { instant = false, reveal = false } = {}) {
   // A map drawn again for a window that crossed MAP_PHONE takes its place at once.
   if (instant) return old.replaceWith(drawn);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // On a phone the page goes to the map while what the stage does without fades, and what it brings fades in as the
-  // page arrives. The parts it adds or changes are measured on the map as drawn for it, put in and taken out again in
-  // one task, so none of it is seen.
+  // On a phone the page goes to the row of stages, under its header, with the stage's words and its map below; what the
+  // stage does without fades meanwhile, and what it brings fades in as the page arrives.
   let glide = 0;
   if (reveal && figure.classList.contains("is-phone")) {
-    old.replaceWith(drawn);
-    const parts = [...drawn.querySelectorAll(".e-block.is-new, .e-block.is-changed")]
-      .map((node) => node.getBoundingClientRect());
-    drawn.replaceWith(old);
-    // The line read out is empty for a moment, so the sentence is measured on the copy that holds its room.
-    const line = figure.querySelector(`[data-line-of="${stage || ""}"]`).getBoundingClientRect();
-    const by = mapInView({ map: viewport.getBoundingClientRect(), parts, line },
-      { header: headerHeight(), screen: innerHeight });
-    if (by !== null) {
-      const moved = glidePage(scrollY + by, { on: figure, instant: still });
-      [glide, stopMapGlide] = [moved.wait, moved.stop];
-    }
+    const moved = glidePage(scrollY + figure.getBoundingClientRect().top - headerHeight(), { on: figure, instant: still });
+    [glide, stopMapGlide] = [moved.wait, moved.stop];
   }
   if (still) return draw();
   for (const node of leaving) node.classList.add("e-leave");
@@ -1280,6 +1290,12 @@ document.addEventListener("click", (event) => {
   } else if (action === "map-stage") {
     // A key's press clicks with no count of clicks (`detail` 0): the page stays where the focus is.
     showMapStage(button.closest(".runtime-map"), button.dataset.stage || null, { reveal: event.detail > 0 });
+  } else if (action === "stage-lessons") {
+    // From a phone's map to its stage's lessons, or for the whole runtime to the top of the list.
+    const list = document.querySelector(button.dataset.stage ? `#stage-${button.dataset.stage}` : ".path-section");
+    glidePage(scrollY + list.getBoundingClientRect().top - headerHeight(), { on: list,
+      instant: matchMedia("(prefers-reduced-motion: reduce)").matches });
+    list.focus({ preventScroll: true });
   }
   else if (action === "language") {
     try {

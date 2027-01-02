@@ -18,26 +18,30 @@ const lesson = course.lessons.find((item) => item.id === "evolve");
 const frames = flowStages("evolve").flatMap((stage, s) =>
   [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("evolve", s, frame) })));
 const captions = frames.map((state) => plain(state.caption));
+const decode = (text) => text.replace(/&quot;/g, '"');
 const at = (start) => {
   const found = captions.findIndex((caption) => caption.startsWith(start));
   assert.ok(found >= 0, `no step says "${start}"`);
   return found;
 };
-const { candidates, floor } = EVOLVE_RUN;
+const { candidates, first, floor } = EVOLVE_RUN;
 const numbers = Object.keys(candidates).map(Number);
 const shown = (state, keys) => keys.filter((key) => state.things[key].show);
-const rows = numbers.map((n) => `k${n}`);
+const cards = [0, ...numbers].map((n) => `k${n}`);
 // A candidate's line: itself and every candidate its moves came from, the first one first.
 const lineOf = (n) => (n ? [...lineOf(candidates[n].from), n] : []);
-const STEP = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+// The candidate a frame has in hand, by what the floor's name says; none where it counts the changes to candidate 1.
+const inHand = (state) => [0, ...numbers][Number(state.things.who.is.match(/face-(\d+)/)[1])];
+const STEP = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+const WAY = { U: "up", D: "down", L: "left", R: "right" };
 const squareOf = (mark) => floor.flatMap((row, y) => [...row].flatMap((c, x) => (c === mark ? [[x, y]] : [])))[0];
 
-/** Where a list of moves ends on the page's floor: a move stops at a wall or at the edge. */
-function walk(moves) {
+/** Where a route ends on the page's floor: a move stops at a wall or at the edge. */
+function walk(route) {
   let [x, y] = squareOf("S");
-  for (const move of moves) {
-    const [squares, way] = move.split(" "), [dx, dy] = STEP[way];
-    for (let n = 0; n < Number(squares); n++) {
+  for (const [way, squares] of route) {
+    const [dx, dy] = STEP[way];
+    for (let n = 0; n < squares; n++) {
       if (!floor[y + dy]?.[x + dx] || floor[y + dy][x + dx] === "#") break;
       [x, y] = [x + dx, y + dy];
     }
@@ -49,23 +53,31 @@ const scored = ([x, y], moves) => {
   const [mx, my] = squareOf("M");
   return 100 - 10 * (Math.abs(x - mx) + Math.abs(y - my)) - moves;
 };
+// The line of the program that a round changes, as Python writes it.
+const programOf = (route) => `ROUTE = [${route.map(([way, squares]) => `["${way}", ${squares}]`).join(", ")}]`;
 
-test("the page opens with the trouble and the line of the loop that changes, then shows the floor it happens on", () => {
+test("the page opens with the trouble and the two lines of the loop that change, then shows a candidate and its floor", () => {
   const [trouble, wall, when] = leadSections("evolve");
   assert.deepEqual([trouble.title, wall.title, when.title],
     ["The best so far can be a dead end", "A wall in the way", "When to keep the weaker ones"]);
-  // The loop is the stage's, and the line marked in it is the choice of the candidate a round starts from.
-  assert.match(trouble.figure, /<span class="is-listed">\s*parent = choose\(kept\)<\/span>/);
-  // The floor is the figure's own, still: the same wall, and the same two places.
-  assert.equal(wall.figure, floorPlan());
-  assert.ok(flowMarkup("evolve").includes(floorPlan()));
+  // The loop is the stage's. Two of its lines are marked: where a round starts from, and when a candidate is kept,
+  // since a weak one that had to beat the one it came from would never be there to start from.
+  const marked = (html) => [...html.matchAll(/<span class="is-listed">([^<]*)<\/span>/g)].map(([, line]) => line.trim());
+  assert.deepEqual(marked(trouble.figure), ["parent = choose(kept)", "if good_enough(score, parent):"]);
+  for (const name of ["choose()", "good_enough()"]) assert.ok(trouble.figure.includes(`>${name}<`), name);
+  // The floor is the figure's own, still: the same wall, and the same two places. Beside it stands the program that a
+  // candidate is, here candidate 9's, its one line that changes marked.
+  assert.ok(wall.figure.includes(floorPlan()) && flowMarkup("evolve").includes(floorPlan()));
   for (const name of ["Mail room", "Printer", "Wall"]) assert.ok(floorPlan().includes(`>${name}<`), name);
-  // The rule is said before the first score, and every score on the page follows from it.
-  assert.match(wall.note, /A move stops at a wall or at the edge\. From 100%, the score loses 10 for each square still left to the mail room, counted as if there were no wall, and 1 for each move\./);
+  assert.deepEqual(marked(wall.figure).map(decode), [programOf(candidates[9].route)]);
+  assert.match(wall.note, /one square up \(`U`\) and then four to the right \(`R`\): two moves\. A move stops at a wall or at the edge\.$/);
+  // The rule is said before the first score, in the text, and every score on the page follows from it.
+  assert.match(plain(wall.text), /starts at 100% and loses 10 for each square left to the mail room, as if there were no wall, and 1 for each move\.$/);
+  assert.deepEqual([walk(first.route), scored(first.end, 0)], [first.end, first.score]);
   for (const n of numbers) {
-    const { moves, end, score, from } = candidates[n];
-    assert.deepEqual([walk(moves), scored(end, moves.length)], [end, score], `candidate ${n}`);
-    assert.deepEqual(moves.slice(0, -1), from ? candidates[from].moves : [], `candidate ${n} adds one move`);
+    const { route, end, score, from } = candidates[n];
+    assert.deepEqual([walk(route), scored(end, route.length)], [end, score], `candidate ${n}`);
+    assert.deepEqual(route.slice(0, -1), from ? candidates[from].route : first.route, `candidate ${n} adds one move`);
   }
 });
 
@@ -78,32 +90,42 @@ test("the page keeps to one problem and to the stage's words", () => {
   assert.ok(lesson.moreExamples.some((item) => item.example.endsWith("examples.62_evolve_program")));
   // What is tried is a candidate; the code's own names for it and for a part of the floor stay in the code card.
   assert.doesNotMatch(page, /\bchild(ren)?\b|\bparents?\b|\belites?\b|\bcells?\b|\bgrid\b|\blineage\b|\bsearch(es)?\b/);
-  assert.match(lesson.codeAbout, /`Elites` calls a part of the floor a cell, and the candidate it keeps there an elite\./);
+  assert.match(lesson.codeAbout, /is a dictionary from each part of the floor, its `cell`, to the best candidate there, its `elite`\.$/);
   // The scripted proposer and what its run cannot show are said once, under the figure.
   assert.deepEqual(lesson.resources.map((block) => block.kind), ["flow"]);
-  assert.match(lesson.resources[0].note, /^A scripted model plays .* never that a model improves this way\.$/);
+  assert.match(lesson.resources[0].note, /^A scripted model plays .* It cannot show that a real model improves this way\.$/);
   assert.equal(page.match(/scripted/gi).length, 1);
 });
 
 test("the figure plays the two loops on one floor, and every number a sentence says is the run's", () => {
   assert.deepEqual(flowStages("evolve").map((stage) => stage.name), ["Only the best", "The best of each part"]);
   // The ring of the stage's four parts stands beside the floor, and a part's panel holds what the part holds.
-  for (const name of ["Proposer", "Candidate", "Grader", "Archive", "The Floor", "A Round Can Start From"])
+  for (const name of ["Proposer", "Candidate", "Grader", "Archive", "The Floor"])
     assert.match(flowMarkup("evolve"), new RegExp(`>${name}</(span|div)>`), name);
   const { rounds, ends } = EVOLVE_RUN.best;
-  const facts = new Set([...numbers, rounds - 1, ...Object.values(candidates).map((each) => `${each.score}%`)].map(String));
+  // Between candidates 1 and 9 the first loop's rounds are told in one: 2 to 8.
+  const facts = new Set([0, 1 + 1, 9 - 1, ...numbers, rounds - 1,
+    ...[first, ...Object.values(candidates)].map((each) => `${each.score}%`)].map(String));
   for (const caption of captions)
     for (const [number] of caption.matchAll(/\d+%?/g)) assert.ok(facts.has(number), `${number} in "${caption}"`);
-  // The candidate in hand stands on the floor as its whole path, one move to a line, and nothing else does; the scores
-  // of earlier ends may stay. The step that is stuck names all of them, over candidate 1's path, and the last step
-  // draws the whole way in one line.
+  // The candidate in hand stands on the floor as its whole path, one move to a line, with the report at its end and its
+  // program above, and nothing else does; the scores of earlier ends may stay. The step that is stuck names all of the
+  // changes, over candidate 1's path, and the last step draws the whole way in one line.
+  const programs = [...flowMarkup("evolve").match(/<div class="flow-moves">([\s\S]*?)<\/div>/)[1]
+    .matchAll(/<span class="flow-face">([\s\S]*?)<\/span>/g)].map(([, line]) => decode(line.replace(/<\/?b>/g, "")));
+  assert.deepEqual(programs, [first, ...Object.values(candidates)].map(({ route }) => programOf(route)));
+  const reportAt = (n) => frames.find((state) => inHand(state) === n).things.report.at.map(Math.round).join();
   for (const [n, state] of frames.entries()) {
-    const face = Number(state.things.who.is.match(/face-(\d+)/)[1]), inHand = numbers[face] ?? 1;
+    const hand = inHand(state) ?? 1;
     const drawn = [...numbers.map((m) => `move${m}`), "whole"].filter((lane) => !state.hide.includes(lane));
-    assert.deepEqual(drawn, n === frames.length - 1 ? ["whole"] : lineOf(inHand).map((m) => `move${m}`), captions[n]);
+    assert.deepEqual(drawn, n === frames.length - 1 ? ["whole"] : lineOf(hand).map((m) => `move${m}`), captions[n]);
+    assert.equal(state.things.report.at.map(Math.round).join(), reportAt(hand), captions[n]);
+    assert.equal(state.things.moves.is.match(/face-\d+/)[0], `face-${[0, ...numbers].indexOf(hand)}`, captions[n]);
+    // The program's strip lights in the steps in which the proposer writes one.
+    assert.equal(state.active.includes("program"), state.active.includes("writes") && inHand(state) !== undefined, captions[n]);
   }
   // Where else the first loop's changes end, each with the score the rule gives a route of two moves that ends there.
-  const stuck = frames[at("None of 40 changes")];
+  const stuck = frames[at("The gray scores are where changes to candidate 1 end")];
   for (const [end, score] of Object.entries(ends)) {
     assert.ok(stuck.things[`e${end.replace(",", "")}`].show, end);
     assert.equal(score, scored(end.split(",").map(Number), 2), end);
@@ -113,34 +135,36 @@ test("the figure plays the two loops on one floor, and every number a sentence s
 });
 
 test("the first loop never starts from candidate 9, and the second gets to the mail room through it", () => {
-  const first = frames.filter((state) => state.stage === "Only the best");
-  const second = frames.filter((state) => state.stage === "The best of each part");
-  // Both loops are sent the same candidate 9. The first lists candidate 1 alone, whatever comes.
-  assert.ok(first.slice(1).every((state) => shown(state, rows).join() === "k1"));
-  assert.equal(frames[at("It scores less than the best")].things.s9.is, "is-stopped");
-  // The second keeps one candidate for each part of the floor: as many rows as tinted parts, each part once.
+  const one = frames.filter((state) => state.stage === "Only the best");
+  const two = frames.filter((state) => state.stage === "The best of each part");
+  // Both loops are sent the same candidate 9. The first has one place, which candidate 1 takes and keeps.
+  assert.deepEqual(one.map((state) => shown(state, cards).join()), ["k0", "k0", "k1", "k1", "k1", "k1"]);
+  assert.ok(one.every((state) => state.things.one.show && !state.things.six.show));
+  assert.equal(frames[at("38% is lower than 79%")].things.s9.is, "is-stopped");
+  // The second has a place for each part of the floor and keeps one candidate in it: as many cards as tinted parts.
+  assert.ok(two.every((state) => state.things.six.show && !state.things.one.show));
   const part = ([x, y]) => `${Math.floor(x / 2)},${Math.floor(y / 2)}`;
-  for (const state of second.slice(1)) {
-    const kept = shown(state, rows).map((key) => Number(key.slice(1)));
+  for (const state of two.slice(1)) {
+    const kept = shown(state, cards).map((key) => Number(key.slice(1)));
     assert.equal(new Set(kept.map((n) => part(candidates[n].end))).size, kept.length, state.caption);
     assert.equal(shown(state, ["room1", "room9", "room12", "room17"]).length, kept.length, state.caption);
   }
-  assert.deepEqual(shown(second.at(-1), rows), ["k1", "k9", "k12", "k17"]);
-  // Keeping candidate 9 is what repairs the loop, and the mark holds to the end.
-  const keeps = at("Nothing better ends in its part");
-  assert.ok(!frames[keeps - 1].things.k9.show && frames[keeps].things.k9.show);
-  assert.deepEqual(frames.map((state) => state.tag), frames.map((_, n) => (n === at("None of 40 changes") ? "problem" : n >= keeps ? "fix" : "")));
-  // The way to the mail room is a line through candidate 9, whose score is under half the last one's.
+  assert.deepEqual(shown(two.at(-1), cards), ["k1", "k9", "k12", "k17"]);
+  // Keeping candidate 9 is what repairs the loop. The mark comes once it has been seen to work: in the mail room.
+  const keeps = at("Nothing better ends in its part"), arrives = at("Round 17 draws candidate 12");
+  assert.ok(!frames[keeps - 1].things.k9.show && frames[keeps].things.k9.show && keeps < arrives);
+  assert.deepEqual(frames.map((state) => state.tag), frames.map((_, n) =>
+    (n === at("The gray scores are") ? "problem" : n >= arrives ? "fix" : "")));
+  // The way to the mail room is a line through candidate 9, the weakest of them all.
   assert.deepEqual(lineOf(17), [1, 9, 11, 12, 17]);
   assert.deepEqual(candidates[17].end, squareOf("M"));
-  assert.ok(candidates[9].score < candidates[17].score / 2);
-  assert.ok(numbers.every((n) => n === 9 || candidates[n].score > candidates[9].score), "and it is the weakest of all");
-  assert.match(captions.at(-1), /through candidate 9, at less than half the best score/);
+  assert.ok(numbers.every((n) => n === 9 || candidates[n].score > candidates[9].score));
+  assert.match(captions.at(-1), /through candidate 9, the weak one that the first loop never used\.$/);
   // A candidate comes after the one it starts from, and a round goes round the ring: written, tried, scored, filed.
-  for (const n of [11, 12, 17]) {
-    const state = frames[at(`Candidate ${n} `)];
+  for (const [n, says] of [[11, "Candidate 11 "], [12, "Candidate 12 "], [17, "Round 17 "]]) {
+    const state = frames[at(says)];
     for (const lane of ["writes", "tried", "score", `move${n}`]) assert.ok(state.active.includes(lane), `${n}: ${lane}`);
-    assert.ok(state.things[`k${n}`].show && !frames[at(`Candidate ${n} `) - 1].things[`k${n}`].show);
+    assert.ok(state.things[`k${n}`].show && !frames[at(says) - 1].things[`k${n}`].show);
   }
 });
 
@@ -174,8 +198,8 @@ test("the film plays each loop to the end of its tokens, from the candidates it 
   assert.deepEqual(open("parts"), [1, 9, 12, 17, 28, 38]);
   // The film and the figure tell of the same candidates.
   for (const n of numbers) {
-    const { from, score, moves } = candidates[n];
-    assert.deepEqual([KEPT[n].from, KEPT[n].score, KEPT[n].adds], [from, score, moves.at(-1)], `candidate ${n}`);
+    const { from, score, route } = candidates[n], [way, squares] = route.at(-1);
+    assert.deepEqual([KEPT[n].from, KEPT[n].score, KEPT[n].adds], [from, score, `${squares} ${WAY[way]}`], `candidate ${n}`);
   }
   assert.equal(TOKENS.best.length, EVOLVE_RUN.best.rounds);
 });

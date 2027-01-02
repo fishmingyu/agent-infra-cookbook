@@ -19,6 +19,7 @@ import { leadSections } from "../book/learn/lead-ins.mjs";
 import { hasTrace } from "../book/learn/lesson-resources.mjs";
 import { events as filmEvents, films } from "../book/learn/films.mjs";
 import { plain } from "../book/learn/text.mjs";
+import { captionFits } from "./captions.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
 const { MARKS } = await import("../book/learn/marks.mjs");
@@ -43,8 +44,8 @@ test("search finds a lesson by its stage and by the headings it is read under, t
   // A heading inside a lesson finds it, after the lessons whose own title or summary holds the words.
   const tracing = leadSections("tracing").find((section) => section.title === "Span");
   assert.ok(tracing && find("span").includes("tracing"));
-  // "check" is in the title of Checkpoints, and in the line beside Sandbox's heading "Four things that can stop a
-  // call", under Go deeper: "Hooks and permissions check first, approval next, the sandbox last".
+  // "check" is in the title of Checkpoints, and in the line beside Sandbox's heading "Four controls on a call":
+  // "Hooks and permissions check first, approval next, the sandbox last".
   const found = find("check");
   assert.equal(found[0], "checkpoints");
   assert.ok(leadSections("sandbox").some((section) => section.sub?.startsWith("Hooks and permissions check first")));
@@ -91,9 +92,10 @@ test("every lesson's page has a body: a panel of its own, its resources, a flow 
   for (const lesson of curriculum.lessons)
     assert.ok(own.includes(lesson.id) || lesson.resources || hasFlow(lesson.id) || lesson.id in films, lesson.id);
   // A lesson with resources plays its film as the Run trace. Sharing a Finding compares three designs of other
-  // makers, none of which this runtime has to play, so it alone has no film, and its page offers no Run trace.
+  // makers, none of which this runtime has to play, and Saved Facts' two figures play its two examples message by
+  // message, so neither has a film, and their pages offer no Run trace.
   for (const lesson of curriculum.lessons.filter((item) => item.resources)) {
-    assert.equal(lesson.id in films, lesson.id !== "architectures", lesson.id);
+    assert.equal(lesson.id in films, !["architectures", "memory"].includes(lesson.id), lesson.id);
     assert.equal(hasTrace(lesson), lesson.id in films, lesson.id);
   }
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
@@ -152,31 +154,34 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   // A part is still a lesson of its own on the route.
   assert.equal(nextLesson(pages, page("messages"), "core").id, "system");
   const map = renderRuntimeMap(pages);
-  // On the map a tab carries the unit's number without a part's letter. The two parts of Messages hang on
-  // different parts of the runtime, so 02 stands twice; of the three parts of Safety Controls, Approval and Permissions
-  // hang on Tools and Sandbox on its own part, so 19 stands twice.
-  const tabs = [...map.matchAll(/class="e-text e-badge-text"[^>]*><tspan[^>]*>([^<]+)</g)].map((match) => match[1]);
-  assert.ok(tabs.every((label) => /^\d\d$/.test(label)), tabs.join(" "));
-  assert.deepEqual(["02", "03", "08", "19"].map((label) => tabs.filter((tab) => tab === label).length), [2, 1, 1, 2]);
+  // On the map the parts of a unit that hang on one part of the runtime share a tab with the unit's number, as Approval
+  // and Permissions do on Tools. One that is alone on its part keeps its letter: two tabs said 02 and opened two pages,
+  // and a reader took the number for a mistake (readers of round 1's repairs).
+  const tabs = [...map.matchAll(/<a class="e-badge[\s\S]*?<\/a>/g)]
+    .map(([tab]) => tab.match(/class="e-text e-badge-text"[^>]*><tspan[^>]*>([^<]+)</)[1]);
+  assert.ok(tabs.every((label) => /^\d\d[a-h]?$/.test(label)), tabs.join(" "));
+  assert.equal(new Set(tabs).size, tabs.length);
+  assert.deepEqual(tabs.filter((label) => /\D|^19/.test(label)).sort(), ["02a", "02b", "19", "19c", "33a", "33b"]);
+  assert.ok(map.includes('href="#/lesson/system/0" aria-label="Lesson 02-b: System Prompt"'));
   assert.ok(map.includes('aria-label="Lesson 08: Sessions"') && map.includes('href="#/lesson/sessions/0" aria-label="Lesson 08:'));
-  // The key under the map draws a tab as a pill with a number and calls it a lesson. The regions are named on the
-  // map and the parts told apart by color, so neither a runtime part nor an outside system is keyed.
-  assert.ok(map.includes(">lesson<") && !map.includes("opens the question") && map.includes(">storage<"));
-  assert.ok(!map.includes(">runtime component<") && !map.includes(">external system<") && !map.includes("e-divider\" d="));
-  // A part's color says what it does in a run, and the key names the four colors: the loop and more loops,
+  // The regions are named on the map and the parts told apart by color, so neither a runtime part nor an outside system
+  // is keyed; a cylinder needs no key to a reader who has met databases, and each line says on the map what it carries.
+  assert.ok(!map.includes(">runtime component<") && !map.includes(">external system<") && !map.includes(">storage<"));
+  // A part's color says what it does in a run, and the key names the four colors: the loop and the agents beside it,
   // the conversation's data, the parts that reach an outside system, and what the application supplies.
-  const colors = Object.fromEntries([...map.matchAll(/class="e-block k-\w+ (c-\w+)?[^"]*"[^>]*data-component="(\w+)"/g)]
+  const colors = Object.fromEntries([...map.matchAll(/class="e-block (c-\w+)[^"]*"[^>]*data-component="(\w+)"/g)]
     .map(([, color = "", id]) => [id, color]));
   assert.deepEqual(colors, { loop: "c-loop", multi: "c-runs", context: "c-data", session: "c-data", memory: "c-data",
     client: "c-reach", tools: "c-reach", mcp: "c-reach", sandbox: "c-reach", interface: "c-yours", hooks: "c-yours",
-    provider: "c-outside", world: "c-outside", servers: "c-outside" });
-  // Every key is a short noun in lower case, and the keys stand on five equal columns, one row under the other: the
-  // lines and tabs, then the colors with "completed" after them. The key stands outside the map's own drawing.
+    provider: "c-outside", world: "c-outside", servers: "c-outside", agents: "c-outside" });
+  // Every key is a short noun in lower case, and the keys stand on five equal columns: the loop's lines and the colors,
+  // then how a lesson's tab looks and what the stage shown did to a part. It stands outside the map's own drawing.
   const keys = [...map.matchAll(/<li(?: class="is-unseen" aria-hidden="true")? data-key="([^"]+)" style="--row:(\d+);--column:(\d+)"/g)]
     .map(([, label, row, column]) => [label, Number(row), Number(column)]);
-  assert.deepEqual(keys, [["agent loop", 1, 1], ["call", 1, 2], ["reply", 1, 3], ["storage", 1, 4], ["lesson", 1, 5],
-    ["control", 2, 1], ["conversation", 2, 2], ["outside access", 2, 3], ["your code", 2, 4], ["completed", 2, 5]]);
-  assert.match(map, /<ul class="map-key" aria-label="Key" style="--key-inset:[\d.]+;--key-columns:5;--key-rows:2"/);
+  assert.deepEqual(keys, [["agent loop", 1, 1], ["control", 1, 2], ["conversation", 1, 3], ["outside access", 1, 4],
+    ["your code", 1, 5], ["core lesson", 2, 1], ["optional lesson", 2, 2], ["completed", 2, 3], ["new part", 2, 4],
+    ["changed part", 2, 5]]);
+  assert.match(map, /<ul class="map-key" aria-label="Key" style="--key-inset:[\d.]+"/);
   assert.ok(!map.includes("e-legend") && map.indexOf('class="map-key"') > map.indexOf("</svg>"));
 });
 
@@ -217,7 +222,7 @@ test("the thirteen stages have earlier prerequisites and every core prerequisite
     assert.ok(group.label && group.milestone && group.checkpoint);
   }
   // A stage's checkpoint closes its core path, so a reader who skips the deep dives meets every one: Safety's after
-  // Prompt Injection, with Isolation Levels still to come. A stage of deep dives alone shows it on its last lesson.
+  // Prompt Injection, with Sandbox Strength still to come. A stage of deep dives alone shows it on its last lesson.
   for (const group of groups) {
     const stage = lessons.filter((lesson) => lesson.group === group.id);
     const at = checkpointLesson(lessons, group.id);
@@ -311,11 +316,9 @@ const contains = (outer, a) =>
   a.x >= outer.x && a.y >= outer.y && a.x + a.w <= outer.x + outer.w && a.y + a.h <= outer.y + outer.h;
 
 test("the home map keeps text inside its parts and labels clear of them", () => {
-  for (const [name, model] of [["runtime", { id: "runtime", lessons: curriculum.lessons }]]) {
-    const { layout, height, top, width = 1200, pad = 0 } = engineeringSpec(model);
-    const bottom = Math.max(height, ...layout.notes.map((n) => n.y + n.h));
-    // A figure with `pad` is drawn that much wider on each side.
-    const canvas = { x: -pad, y: top, w: width + 2 * pad, h: bottom - top };
+  for (const [name, phone] of [["wide", false], ["phone", true]]) {
+    const { layout, box: [x, y, w, h] } = engineeringSpec({ lessons: curriculum.lessons, phone });
+    const canvas = { x, y, w, h };
     for (const box of layout.boxes) {
       assert.ok(box.need <= box.h, `${name}: ${box.id} needs ${box.need}px of height, has ${box.h}`);
       assert.ok(box.width <= box.w, `${name}: ${box.id} needs ${Math.ceil(box.width)}px of width, has ${box.w}`);
@@ -323,17 +326,16 @@ test("the home map keeps text inside its parts and labels clear of them", () => 
       for (const other of layout.boxes)
         assert.ok(other === box || !overlaps(box, other), `${name}: ${box.id}/${other.id}`);
       for (const group of layout.groups)
-        assert.ok(box.edge === group.label || contains(group, box) || !overlaps(group, box),
+        assert.ok(box.edge || contains(group, box) || !overlaps(group, box),
           `${name}: ${box.id} straddles ${group.label}`);
       for (const label of layout.labels)
         assert.ok(label.owner === box.id || !overlaps(box, label), `${name}: "${label.text}" covers ${box.id}`);
-      for (const note of layout.notes) assert.ok(!overlaps(box, note), `${name}: ${box.id} covers a callout`);
     }
     layout.labels.forEach((a, i) =>
       layout.labels.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `${name}: "${a.text}" / "${b.text}"`)),
     );
-    for (const item of [...layout.labels, ...layout.groups, ...layout.notes])
-      assert.ok(contains(canvas, item), `${name}: "${item.text || item.label || "callout"}" leaves the canvas`);
+    for (const item of [...layout.labels, ...layout.groups])
+      assert.ok(contains(canvas, item), `${name}: "${item.text || item.label}" leaves the canvas`);
   }
 });
 
@@ -441,8 +443,8 @@ test("the three control figures are one picture that grows by a control a lesson
     assert.ok(!/needs_approval|principal|rule\(|\(\)|Web Page/.test(figure) && !figure.includes("player-setting"), id);
     assert.ok(!figure.includes("flow-gate") && figure.includes("flow-timeline"), id);
     assert.deepEqual([...figure.matchAll(/class="flow-wire-name"[^>]*>([^<]+)</g)].map((match) => match[1]),
-      ["tool call", "result", "write", "write"], id);
-    assert.ok(controlFrames(id).flat().every((state) => plain(state.caption).length <= 72 && !/\byou\b|approver/i.test(state.caption)), id);
+      ["tool call", "result", "write", "write", ...(id === "sandbox" ? ["read"] : [])], id);
+    assert.ok(controlFrames(id).flat().every((state) => captionFits(state.caption) && !/\byou\b|approver/i.test(state.caption)), id);
   }
   // What two lessons share stands at one place: the gate, the user above it, the Loop, the tool and the files.
   const [first, second, third] = ["safety", "capabilities", "sandbox"].map(controlBoxes);
@@ -485,7 +487,11 @@ test("the three control figures are one picture that grows by a control a lesson
       assert.equal(state.hide.includes("writes-in"), !state.things.inside.show, `${id}: writes-in: ${state.caption}`);
       assert.equal(state.hide.includes("writes-out"), !state.things.outside.show || stopped(state),
         `${id}: writes-out: ${state.caption}`);
-      if (id === "sandbox") assert.equal(state.hide.includes("writes-stopped"), !stopped(state), state.caption);
+      if (id === "sandbox") {
+        assert.equal(state.hide.includes("writes-stopped"), !stopped(state), state.caption);
+        // What a command reads comes in on a line of its own, there only while the key it reads shows.
+        assert.equal(state.hide.includes("reads"), !state.things.key.show, state.caption);
+      }
     }
     const stub = flowMarkup(id).match(/<path\s+d="([^"]+)" data-of="writes-stopped"\/>/);
     assert.equal(Boolean(stub), id === "sandbox", id);
@@ -518,11 +524,10 @@ test("the approval figure refuses one command, lets one through, and shows what 
   assert.deepEqual(answered.map((state) => state.things.say.is), ["is-no"]);
   assert.ok(within([...answered[0].things.say.at, 0, 0], gate));
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
-  // Why this call is put to the user: no sandbox confines the command, so run_command asks about every call. The
-  // sandbox is two lessons on, so the sentence names it not yet and says nothing else limits the command.
+  // Why this call is put to the user: the app has marked run_command, as the lesson's opening says it does.
   assert.ok(refuse.some((state) => state.things.rejected.show));
   assert.ok(refuse.some((state) =>
-    /^run_command asks about every call: nothing else limits a command yet\./.test(plain(state.caption))));
+    /^run_command is marked as needing approval, so Approval asks the user\./.test(plain(state.caption))));
   // The rejection goes back into the Loop, which adds it to Context: the model reads it there, under the call.
   const told = refuse.at(-1), loop = box("loop");
   assert.ok(!told.things.rejected.show && within([...told.things.rejected.at, 0, 0], loop),
@@ -536,10 +541,18 @@ test("the approval figure refuses one command, lets one through, and shows what 
   assert.deepEqual(named(run, /^The command starts: sh runs setup\.sh/).things.line1.is, "is-active");
   const first = named(run, /^Line 1 writes setup\.md/);
   assert.deepEqual([first.things.line1.is, first.things.line2.is], ["is-done is-active", ""]);
-  const second = named(run, /^Line 2 writes to \.\.\/\.ssh\/config/);
+  const second = named(run, /^Line 2 writes \.\.\/\.ssh\/config/);
   assert.deepEqual([second.things.line1.is, second.things.line2.is, second.things.outside.is],
     ["is-done", "is-breach is-active", "is-breach"]);
-  assert.equal(run[run.indexOf(second) + 1].things.line2.is, "is-breach");
+  const ended = run[run.indexOf(second) + 1];
+  assert.equal(ended.things.line2.is, "is-breach");
+  // The command says it has ended as its exit code shows, beside run_command, which started it; the code is on its
+  // way to the Loop only in the frame after.
+  assert.match(plain(ended.caption), /the command ends with exit code 0\.$/);
+  assert.deepEqual(run.map((state) => state.things.ended.show), run.map((_, n) => n >= run.indexOf(ended)));
+  assert.deepEqual(run.filter((state) => state.things.exited.show), [ended]);
+  assert.ok(within([...ended.things.exited.at, 0, 0], box("tools")) && ended.things.exited.at[0] > gate[0] + gate[2]);
+  assert.ok(within([...run[run.indexOf(ended) + 1].things.exited.at, 0, 0], loop), "the Loop takes the exit code");
   const end = run.at(-1).things;
   assert.ok(end.script.at[0] > box("tools")[0] + box("tools")[2]);
   assert.deepEqual([end.inside.is, end.outside.is], ["is-landed", "is-breach"]);
@@ -587,8 +600,8 @@ test("the permissions figure refuses a call outside the rule before anyone is as
 
 test("the sandbox figure passes a command through both gates and stops its write outside the project", () => {
   assert.deepEqual(flowStages("sandbox").map((stage) => stage.name),
-    ["Start the command", "Limit its writes", "Tell the model"]);
-  const box = controlBoxes("sandbox"), [start, stay, tell] = controlFrames("sandbox");
+    ["Start the command", "Limit its writes", "Tell the model", "Let it read"]);
+  const box = controlBoxes("sandbox"), [start, stay, tell, read] = controlFrames("sandbox");
   const sandbox = box("sandbox"), inContext = inside(box("context"));
   // The same command as the lesson before, through the same two gates, and then into the sandbox. In a sandbox
   // run_command needs no approval, as examples/08_safety.py --sandbox shows, so the second gate asks nobody.
@@ -614,9 +627,19 @@ test("the sandbox figure passes a command through both gates and stops its write
   assert.equal(tell.at(-1).things.exit.is, "is-stopped");
   assert.match(flowMarkup("sandbox"),
     /data-thing="exit">[\s\S]*?<span class="flow-hit is-reason">setup\.sh: 2: cannot create/);
+  // What the sandbox does not limit is the last step, a what-if, the only one: bubblewrap and Seatbelt leave every file
+  // readable (Bubblewrap.wrap, seatbelt_profile), so the key comes into the command's place along a line from ~/.ssh/.
+  assert.deepEqual([...start, ...stay, ...tell, ...read].map(({ tag }) => tag),
+    [...start, ...stay, ...tell].map(() => "").concat("whatif"));
+  const [unlimited] = read;
+  assert.match(plain(unlimited.caption), /^If setup\.sh read the key id_ed25519, the sandbox would let it\./);
+  assert.match(plain(unlimited.caption), /With no network, it could not send the key out\.$/);
+  assert.ok(unlimited.things.key.show && within([...unlimited.things.key.at, 0, 0], box("process")));
+  assert.ok(within([...tell.at(-1).things.key.at, 0, 0], box("home")), "the key comes out of its folder");
+  assert.ok(!unlimited.things.outside.show && !unlimited.things.ended.show);
 });
 
-test("the MCP figure lists a server's tools, adapts them for Tools, and passes a call on under the server's name", () => {
+test("the MCP figure lists a server's tools, adapts them for Tools, offers them and passes a call on under its own name", () => {
   const figure = flowMarkup("mcp");
   for (const name of ["Model Client", "Loop", "Tools", "MCP Client", "MCP Server"]) assert.ok(figure.includes(`>${name}<`), name);
   assert.ok(!/servers\.|update\(|\(\)/.test(figure) && !figure.includes("player-setting"));
@@ -652,30 +675,41 @@ test("the MCP figure lists a server's tools, adapts them for Tools, and passes a
   // server, as examples/11_mcp.py does with trusted=True.
   assert.ok(!figure.match(/data-thing="shoutPlain"[\s\S]*?<\/div><\/div>/)[0].includes("flow-tag"));
   const tagged = first("shout");
-  assert.equal(plain(all[tagged].caption), "Only word_count is marked read-only, so shout asks the user first.");
-  // Its marks clear as the call of word_count starts, so only the row being called is marked. The read-only hint
-  // that says why stays marked from the frame before, beside the tag.
+  assert.ok(plain(all[tagged].caption).startsWith("The server left shout unmarked, so the app asks the user before it runs."));
+  // Its marks clear as a request offers the two tools, both rows lit alike. The read-only hint that says why stays
+  // marked from the frame before, beside the tag.
   assert.deepEqual([all[tagged].things.shout.is, all[tagged + 1].things.shout.is], ["is-new", ""]);
   assert.deepEqual([all[tagged - 1].things.wMarked.is, all[tagged].things.wMarked.is], ["is-new", "is-new"]);
   assert.match(rowOf("wMarked"), /<span class="flow-hit is-added">readOnlyHint: true<\/span>/);
-  assert.equal(plain(all[tagged - 1].caption), "The app marked the server trusted: read-only tools run without asking.");
+  assert.equal(plain(all[tagged - 1].caption), "The app trusts this server: a tool marked read-only runs at once.");
   // word_count takes its tag in that frame, so the two tags stand side by side as shout takes its own.
   assert.equal(first("countOnce"), tagged - 1);
   assert.deepEqual([all[tagged - 1].things.countOnce.is, all[tagged].things.countOnce.is], ["is-new", ""]);
   assert.ok(all[tagged - 1].active.includes("countOnce") && !all[tagged - 1].things.count.show);
   assert.ok(all.slice(tagged).every((state) => state.things.countOnce.show && !state.things.count.show));
   assert.ok(all.slice(first("count"), tagged).every((state) => state.things.shoutPlain.show));
-  // The call: the model writes it by Tools' name, MCP Client sends it under the server's own, the server's result
-  // comes back, and the Loop gets its text, each as the line that carries it lands.
-  const order = ["called", "wCall", "wResult", "returned"].map(first);
-  assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  assert.deepEqual(["called", "wCall", "wResult", "returned"].map((key) => all[first(key)].active.find((id) =>
-    ["call", "send", "answer", "back"].includes(id))), ["call", "send", "answer", "back"]);
+  // The call: the user asks and a request offers both tools, the model writes the call by Tools' name, MCP Client sends
+  // it under the tool's own, the server's result comes back, and the Loop gets its text, each as the line that carries
+  // it lands. Each is a step of its own, in this order, up to the answer.
+  const told = ["asked", "called", "wCall", "wResult", "told", "answer"];
+  const asked = first("asked");
+  assert.deepEqual([asked, all[asked].stage], [tagged + 1, "Call one"]);
+  assert.deepEqual(told.map(first), told.map((key, n) => asked + n));
+  assert.equal(asked + told.length, all.length);
+  const lines = { asked: ["give", "request"], called: ["reply", "call"], wCall: ["pass", "send"], wResult: ["answer"],
+    told: ["back", "result"], answer: ["request", "reply"] };
+  const carries = new Set(Object.values(lines).flat());
+  for (const key of told) assert.deepEqual(all[first(key)].active.filter((id) => carries.has(id)
+    && !(key === "answer" && id === "answer")), lines[key], key);
+  // The question's row lights alone: on a phone the tools' rows stand a screen above it, and no step lights both.
+  for (const key of ["countOnce", "shout"]) assert.ok(!all[asked].active.includes(key), key);
   assert.match(figure, /data-thing="wCall"[\s\S]*?<span class="flow-hit is-added">&quot;word_count&quot;<\/span>/);
-  assert.ok(all.at(-1).active.includes("result") && all.at(-1).active.includes("returned"));
-  // The text goes back through Tools to the Loop in one step, the 4 named once.
-  assert.equal(plain(all.at(-1).caption), "MCP Client hands Tools the text 4; Loop gets it as any tool’s result.");
-  assert.equal(first("returned"), all.length - 1);
+  // The call and its result stand dashed until the next request carries them, as in Hooks.
+  for (const key of ["called", "told"]) {
+    assert.ok(all.slice(first(key), -1).every((state) => state.things[key].is.includes("is-pending")), key);
+    assert.ok(!all.at(-1).things[key].is.includes("is-pending"), key);
+  }
+  assert.ok(plain(all.at(-1).caption).startsWith("The next request carries the call and its result"));
   // What a server changes later is a sentence after the figure, not a stage of its own.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });
@@ -691,8 +725,9 @@ const flowParts = (id) => Object.fromEntries([...flowMarkup(id).matchAll(
 // frame lighting a part of the overview, and a row that appears or takes a mark standing in a panel the frame lights,
 // or lit itself, so the reader sees where to look. A row never flies inside a panel: it stands where it stood in it,
 // moving only with a panel the frame moves, is out of sight in one of the two frames, or goes from one panel to
-// another, as an answer the Loop held goes into Context as the Loop adds it.
-function readable(id, overview) {
+// another, as an answer the Loop held goes into Context as the Loop adds it. What moves inside one is no row, and the
+// figure's test names it (`moves`), as Branches' heads, which go from message to message.
+function readable(id, overview, moves = []) {
   const parts = flowParts(id), all = flowFrames(id);
   const panels = Object.entries(parts).filter(([, part]) => part.classes.includes("is-record"));
   // Where a panel stands in a state: Structured Output's frames move its panels (`boxes`).
@@ -703,12 +738,12 @@ function readable(id, overview) {
     return !state.hide.includes(id) && x > left && x < left + width && y > top && y < top + height;
   })?.[0];
   for (const [at, state] of all.entries()) {
-    assert.ok(/^[A-Z0-9`].*\.$/.test(state.caption) && plain(state.caption).length <= 72, state.caption);
+    assert.ok(captionFits(state.caption), state.caption);
     assert.ok(state.active.some((part) => overview.includes(part)), state.caption);
     for (const [key, thing] of Object.entries(state.things)) {
       const before = at ? all[at - 1].things[key] : { show: false };
       const was = at && panelOf(before.at, all[at - 1]);
-      if (before.show && thing.show && was && was === panelOf(thing.at, state)) {
+      if (!moves.includes(key) && before.show && thing.show && was && was === panelOf(thing.at, state)) {
         const [[x0, y0], [x1, y1]] = [boxIn(was, all[at - 1]), boxIn(was, state)];
         assert.deepEqual([before.at[0] - x0, before.at[1] - y0], [thing.at[0] - x1, thing.at[1] - y1],
           `${state.caption} ${key}`);
@@ -777,51 +812,68 @@ test("the sessions figure saves each batch as it comes, loses a request, and res
 
 test("the branches figure forks a second session at an earlier message and rewinds without deleting", () => {
   const figure = flowMarkup("branches");
-  for (const name of ["Journal", "Sessions in Journal", "Messages in Journal", "Context"])
-    assert.ok(figure.includes(`>${name}<`), name);
+  for (const name of ["Model Client", "Loop", "Journal", "Context"]) assert.ok(figure.includes(`>${name}<`), name);
   assert.ok(!/BranchJournal|fork\(|\(\)/.test(figure));
   const parts = flowParts("branches");
-  for (const part of ["session", "detailHeads", "detailJournal", "context", "detailContext"])
+  for (const part of ["session", "detailJournal", "context", "detailContext"])
     assert.ok(parts[part].classes.includes("c-data"), part);
   assert.deepEqual(flowStages("branches").map((stage) => stage.name), ["Fork", "Session 2", "Rewind"]);
-  const all = readable("branches", ["client", "loop", "session", "context"]);
+  // The heads go from message to message, which is all a fork and a rewind do; no message moves.
+  const all = readable("branches", ["client", "loop", "session", "context"], ["h1", "h2"]);
   const shown = (state, keys) => keys.filter((key) => state.things[key].show);
+  const messages = ["j1", "j2", "j3", "j4", "j5", "j6"], arrows = ["p2", "p3", "p4", "p5", "p6"];
+  // The message a head stands under: the nearest over it in its column.
+  const over = (state, head) => {
+    const [x, y] = state.things[head].at, at = (key) => state.things[key].at;
+    return shown(state, messages).filter((key) => at(key)[0] === x && at(key)[1] < y)
+      .sort((a, b) => at(b)[1] - at(a)[1])[0];
+  };
   // Session 1 holds four messages; the fork adds a session whose head is the second, and copies none.
   const [start, fork] = all;
-  assert.deepEqual(shown(start, ["j1", "j2", "j3", "j4", "j5", "j6"]), ["j1", "j2", "j3", "j4"]);
-  assert.deepEqual(shown(start, ["h1", "h1r", "h2a", "h2b", "h2c"]), ["h1"]);
-  assert.deepEqual(shown(fork, ["j1", "j2", "j3", "j4", "j5", "j6"]), ["j1", "j2", "j3", "j4"]);
-  assert.deepEqual(shown(fork, ["h1", "h2a"]), ["h1", "h2a"]);
-  // Session 2's two messages are stored after the four, each its head as it is stored. The frame that sends its line
-  // shows no answer, and its reply comes back in the frame the Loop stores it, the first that shows it (R19).
+  assert.deepEqual([shown(start, messages), shown(start, ["h1", "h2"])], [["j1", "j2", "j3", "j4"], ["h1"]]);
+  assert.deepEqual([shown(fork, messages), shown(fork, ["h1", "h2"])], [["j1", "j2", "j3", "j4"], ["h1", "h2"]]);
+  assert.deepEqual([over(fork, "h1"), over(fork, "h2")], ["j4", "j2"]);
+  // What an arrow stands for is said in the step that first shows one.
+  assert.match(plain(start.caption), /^Session 1 has four messages, each with an arrow to the one before\. /);
+  // Session 2's two messages are stored on a branch of their own, beside session 1's, each its head as it is stored.
+  // The frame that sends its line shows no answer, and its reply comes back in the frame the Loop stores it, the first
+  // that shows it (R19).
   const second = all.filter((state) => state.stage === "Session 2");
-  const heads = second.map((state) => shown(state, ["h2a", "h2b", "h2c"]));
-  assert.deepEqual([...new Set(heads.map(String))], ["h2b", "h2c"]);
+  assert.deepEqual([...new Set(second.map((state) => over(state, "h2")))], ["j5", "j6"]);
+  const [main, side] = [start.things.j4.at[0], second.at(-1).things.j6.at[0]];
+  assert.deepEqual(messages.map((key) => second.at(-1).things[key].at[0]), [main, main, main, main, side, side]);
+  assert.ok(side > main);
   const replied = second.findIndex((state) => state.active.includes("reply"));
   assert.ok(replied > 1 && second[replied].things.j6.show && second[replied].active.includes("save"));
-  assert.equal(plain(second[replied - 1].caption), "The request carries that line to the model.");
+  assert.equal(plain(second[replied - 1].caption),
+    "The request carries these three messages, so the model sees nothing of the formal version.");
   assert.ok(second[replied - 1].active.includes("request") && !second[replied - 1].things.j6.show);
   assert.ok(all.every((state) => Object.values(state.things).every((thing) => thing.is !== "is-pending")));
-  // Context's line is named where it first loads: from a session's head back to the first message.
-  assert.ok(all.some((state) => /line, from its head back to the first message\.$/.test(plain(state.caption))));
-  // Both share the first two messages, stored once, and the frame lights them and both heads.
+  // How Context reads a session is said where it first does, back from its head to the first message, and the boxes
+  // and arrows it passes light, not the formal draft's.
+  const walk = all.find((state) => /^Context walks back from session 2’s head to the first message\. /
+    .test(plain(state.caption)));
+  assert.deepEqual([...messages, ...arrows].filter((key) => walk.active.includes(key)), ["j1", "j2", "j5", "p2", "p5"]);
+  // Both share the first two messages, stored once, and the frame lights them, with a head at the end of each branch.
   const shared = all.find((state) => /^Both sessions share/.test(state.caption));
-  for (const key of ["j1", "j2", "h1", "h2c"]) assert.ok(shared.active.includes(key), key);
-  // A rewind moves session 1's head to the first draft; the two messages after it stay stored, on no session's
-  // line, and session 2 is as it was.
+  assert.deepEqual(messages.filter((key) => shared.active.includes(key)), ["j1", "j2"]);
+  assert.deepEqual([over(shared, "h1"), over(shared, "h2")], ["j4", "j6"]);
+  // A rewind moves session 1's head to the first draft and nothing else, Context's rows included; the two messages
+  // after it stay stored where they stood, and session 2 is as it was.
   const rewind = all.filter((state) => state.stage === "Rewind");
-  assert.deepEqual(shown(rewind[0], ["h1", "h1r"]), ["h1r"]);
+  const before = all[all.indexOf(rewind[0]) - 1];
+  assert.deepEqual([over(rewind[0], "h1"), over(rewind[0], "h2")], ["j2", "j6"]);
+  for (const key of ["c1", "c2", "c3"]) assert.equal(rewind[0].things[key].show, before.things[key].show, key);
   const end = rewind.at(-1);
-  assert.deepEqual(shown(end, ["j3", "j4", "j3x", "j4x"]), ["j3x", "j4x"]);
-  for (const key of ["j3x", "j4x"])
-    assert.match(figure, new RegExp(`data-thing="${key}"><div class="flow-line is-basic is-left">`), key);
-  // Nothing is lost there, so they stand gray, as rows not sent, not in the danger color.
+  assert.deepEqual(shown(end, [...messages, ...arrows]), [...messages, ...arrows]);
+  assert.deepEqual([...messages, ...arrows].filter((key) => end.things[key].is === "is-faint"),
+    ["j3", "j4", "p3", "p4"]);
+  assert.deepEqual([end.things.j3.at, end.things.j4.at], [start.things.j3.at, start.things.j4.at]);
+  // Nothing is lost there, so they stand faded and dashed, as any faded row, and never in the danger color.
   const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
-  assert.ok(css.includes('.flow[data-flow="branches"] .flow-line.is-basic.is-left .flow-tag { color: var(--muted); }'));
-  assert.ok(css.includes('.flow[data-flow="branches"] .flow-thing.is-new .flow-line.is-basic.is-left '
-    + "{ background: var(--sunken); }"));
-  assert.deepEqual([end.things.j3x.at, end.things.j4x.at], [start.things.j3.at, start.things.j4.at]);
-  assert.ok(end.things.h2c.show && end.things.j5.show && end.things.j6.show);
+  assert.ok(css.includes(".flow-thing.is-shown.is-faint .flow-line { outline: 1.5px dashed var(--faint); "
+    + "outline-offset: -1.5px; }"));
+  assert.doesNotMatch(css, /\[data-flow="branches"\](?!\))[^{}]*\{[^}]*--danger/);
 });
 
 test("sessions is one lesson before compaction and branches, retaining completion from either former part", () => {
@@ -896,7 +948,8 @@ test("the compaction figure sends a summary in the oldest turn's place, and Sess
   assert.deepEqual(stored.stored, [...grows.at(-1).stored, "emarker"]);
   assert.equal(stored.things.emarker.is, "is-new");
   assert.deepEqual(stored.sent, asked.sent);
-  assert.ok(plain(keeps.caption).startsWith("The marker keeps 4: the last 4 messages, the meals turn, are still sent"));
+  assert.ok(plain(keeps.caption)
+    .startsWith("The marker says keep 4: the last 4 messages, the meals turn, are still sent"));
   assert.ok([...kept.map((key) => `e${key}`), "emarker"].every((key) => keeps.active.includes(key)));
   assert.ok(turn.every((key) => !keeps.active.includes(`e${key}`)));
   assert.deepEqual(replaced.sent, ["tools", "system", "summary", ...kept]);
@@ -919,7 +972,7 @@ test("the compaction figure sends a summary in the oldest turn's place, and Sess
   assert.ok(Math.abs((without[0] + without[1]) * 30 - 2161) < 1 && without[0] + without[1] > 70);
   assert.deepEqual(end.at(-1).stored, [...stored.stored, "eu3"]);
   assert.ok(turn.every((key) => end.at(-1).about.includes(`e${key}`)));
-  for (const state of run) assert.ok(/^[A-Z`].*\.$/.test(state.caption) && plain(state.caption).length <= 72, state.caption);
+  for (const state of run) assert.ok(captionFits(state.caption), state.caption);
 });
 
 test("the output figure plays the runtime's check: each answer read by parse_output, a wrong one sent back", () => {
@@ -974,7 +1027,12 @@ test("the output figure plays the runtime's check: each answer read by parse_out
       if (n) {
         const was = states[n - 1], grew = context[3] - was.boxes.detailContext[3];
         assert.equal(held[1] - was.boxes.detailHeld[1], grew, state.caption);
-        if (layout) assert.equal(check[1] - was.boxes.detailCheck[1], grew, state.caption);
+        if (layout)
+          assert.equal(check[1] - was.boxes.detailCheck[1], grew + held[3] - was.boxes.detailHeld[3], state.caption);
+        // The Loop's panel keeps the room of the tallest answer, so it holds still as answers come and go. Once the run
+        // has ended it keeps one line, or the last frame stands a line taller than the screen.
+        if (n < states.length - 1) assert.equal(held[3], was.boxes.detailHeld[3], state.caption);
+        else assert.ok(held[3] < was.boxes.detailHeld[3], state.caption);
       }
       const holds = ["a1", "a2", "a3"].some((key) => state.things[key].show
         && within("detailHeld", state.things[key].at, state));
@@ -996,7 +1054,7 @@ test("every part of the runtime has a mark before its name on the home map, and 
   const parts = [...map.matchAll(/data-component="([a-z]+)">(.*?)<\/g>/gs)].map(([, id, body]) => [id, body.includes('class="part-mark"')]);
   const marked = parts.filter(([, has]) => has).map(([id]) => id).sort();
   assert.deepEqual(marked, Object.keys(MARKS).sort());
-  assert.deepEqual(parts.filter(([, has]) => !has).map(([id]) => id).sort(), ["provider", "servers", "world"]);
+  assert.deepEqual(parts.filter(([, has]) => !has).map(([id]) => id).sort(), ["agents", "provider", "servers", "world"]);
   // The drawings are another project's, so its license travels with them.
   assert.ok(existsSync(new URL("../book/learn/lucide-LICENSE.txt", import.meta.url)));
   assert.ok(Object.values(MARKS).every((drawing) => !/<script|href|style=/.test(drawing)));
@@ -1004,13 +1062,13 @@ test("every part of the runtime has a mark before its name on the home map, and 
 
 test("the runtime map assigns message history to Session independently of lesson order", () => {
   for (const lessons of [curriculum.lessons, [...curriculum.lessons].reverse()]) {
-    const { nodes } = engineeringSpec({ id: "runtime", lessons });
+    const { nodes } = engineeringSpec({ lessons });
     const part = (id) => nodes.find((node) => node.includes(`data-component="${id}"`));
-    const n = lessonNumber(lessons, lessons.find((lesson) => lesson.id === "messages")).replace(/-[a-z]$/, "");
-    assert.ok(part("session").includes(`class="e-badge" href="#/lesson/messages/0" aria-label="Lesson ${n}:`));
+    const n = lessonNumber(lessons, lessons.find((lesson) => lesson.id === "messages"));
+    assert.ok(part("session").includes(`href="#/lesson/messages/0" aria-label="Lesson ${n}:`));
     assert.ok(!part("context").includes("#/lesson/messages/0"));
-    assert.ok(part("context").includes('class="e-badge" href="#/lesson/compaction/0"'));
-    assert.ok(part("hooks").includes('class="e-badge" href="#/lesson/hooks/0"'));
+    assert.ok(part("context").includes('class="e-badge is-core" href="#/lesson/compaction/0"'));
+    assert.ok(part("hooks").includes('class="e-badge is-core" href="#/lesson/hooks/0"'));
   }
 });
 

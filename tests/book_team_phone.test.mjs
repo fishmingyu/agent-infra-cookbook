@@ -31,6 +31,7 @@ const heightOf = (row, id) => {
   if (row.startsWith('<div class="flow-code is-file"')) return 19;
   const code = row.match(/^<div class="flow-code" style="height:(\d+)px"/);
   if (code) return Number(code[1]);
+  if (row.startsWith('<span class="flow-mode"')) return 20;
   if (row.includes("is-card")) return id === "teams" ? 84 : 92;
   if (row.includes("is-head")) return 24;
   if (/^<div class="flow-line (is-cells|is-text|is-empty)/.test(row)) return 34;
@@ -43,8 +44,8 @@ const heightOf = (row, id) => {
 // turns in one place, and no row of it is a card.
 const FIGURES = { coordination: { panels: ["travel", "file", "board", "meals"], names: [] },
   // Plan mode's files stand first, so that the refusal that leaves report_export.py as it was, and Ada's approval of
-  // plan.md, show the file (R17-C1); the rule's panel stands under them.
-  "plan-mode": { panels: ["filesPanel", "rulePanel"], names: ["check", "call"] },
+  // plan.md, show the file (R17-C1); the rules' panel stands under them.
+  "plan-mode": { panels: ["planPanel", "modulePanel", "rulePanel"], names: ["check", "call"] },
   // Agent Teams' list, which every step reads or changes, stands over the members, and their Sessions under them.
   teams: { panels: ["checkerSession", "drafterSession", "leadSession"], names: ["owner", "status", "needs"] } };
 
@@ -171,25 +172,29 @@ test("on a phone Checked Steps stands its panels under the overview, a call and 
   assert.ok(143 + (box("detailPlan")[1] + box("detailPlan")[3]) * 0.8 <= 780 - 143 - 16);
   assert.ok(143 + (box("detailPlan")[1] + box("detailPlan")[3]) * zoom <= 844 - 143 - 16);
   assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height);
-  // A row holds the words it holds on a desktop, a step's card adding the names of its columns; no line of a result
-  // is longer than its card holds, 29 characters at 15px.
+  // A row holds the words it holds on a desktop, where a step is a card too; no line of a result is longer than its
+  // card holds, 29 characters at 15px.
   const [desk, small] = [rows(id), rows(id, phone)];
   const words = (row) => decode(row.replace(/<[^>]+>/g, " ")).split(/\s+/).filter(Boolean);
   for (const [key, row] of Object.entries(small)) {
-    const names = row.includes("is-card") ? ["needs", "check"] : [];
-    assert.deepEqual(words(row).filter((word) => !names.includes(word)), words(desk[key]), key);
+    assert.deepEqual(words(row), words(desk[key]), key);
     for (const [, line] of row.matchAll(/<span>([^<]*)<\/span>/g))
       assert.ok(decode(line).length <= 29, `${key}: ${line}`);
   }
-  assert.deepEqual(Object.keys(desk).filter((key) => !(key in small)), ["callHead", "stepHead"]);
-  // How tall each thing stands (tools-walkthrough.css): a call's card 64, or 82 with its arguments, a step's 66, a
-  // result 36, a cell 26.
+  assert.deepEqual(Object.keys(desk).filter((key) => !(key in small)), ["callHead"]);
+  // How tall each thing stands (tools-walkthrough.css): a call's card 64, or 82 with its arguments; a step's a line of
+  // 26 and one of 19 for each thing it names, with 1 over and under them; a result 36, what a step's tool returned 19,
+  // a state 26.
   const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
   assert.match(css, /\[data-flow="planning"\] \.flow-line\.is-card\.is-call \{ display: block; height: 64px;/);
   assert.match(css, /\[data-flow="planning"\] \.flow-line\.is-card\.is-call\.is-args \{ height: 82px; \}/);
+  assert.match(css, new RegExp(String.raw`\[data-flow="planning"\] \.flow-line\.is-card \{\s+display: grid; `
+    + String.raw`grid-template: 26px / 88px 1fr; grid-auto-rows: 19px;[^}]* height: auto;\s+padding: 1px 6px;`));
+  assert.match(css, /\[data-flow="planning"\] \.flow-cell\.is-found \{ height: 19px; line-height: 19px; \}/);
   const heights = Object.fromEntries(Object.entries(small).map(([key, row]) => [key, row.includes("is-call")
-    ? (row.includes("is-args") ? 82 : 64) : row.includes("is-card") ? 66 : row.includes("is-lines") ? 36
-      : row.includes("is-empty") ? 34 : 26]));
+    ? (row.includes("is-args") ? 82 : 64) : row.includes("is-card") ? 28 + 19 * (row.match(/is-value/g).length)
+      : row.includes("is-lines") ? 36 : row.includes("is-found") ? 19 : row.includes("is-empty") ? 34 : 26]));
+  assert.deepEqual(["a", "b", "compare"].map((step) => heights[step]), [66, 66, 85]);
   const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
   const plan = flowTimeline(id);
   const at = (to, layout) => {
@@ -324,9 +329,14 @@ test("on a phone Tracing stands the trace file's rows and July's report under th
     const look = (state, key) => JSON.stringify([state.things[key].show, state.things[key].is]);
     const named = Object.keys(after.things).filter((key) => after.things[key].show && (after.about.includes(key)
       || (look(before, key) !== look(after, key) && after.things[key].is)));
-    // Two steps mark no row: the receipt, and then the two ids, stand on the reader as a pill.
-    const handed = ["receipt", "ids"].find((key) => after.things[key].show && !before.things[key].show);
-    assert.ok(named.length || (handed && after.active.includes("reader")), `${to}: the step marks nothing`);
+    // Two steps mark no row: the receipt stands on the reader as a pill, and then the two ids go to the reader along
+    // an arrow of their own, which is in view from end to end.
+    const handed = after.things.receipt.show && !before.things.receipt.show;
+    const along = lanes.find((lane) => lane.id === "ids" && after.active.includes("ids"));
+    assert.ok(named.length || ((handed || along) && after.active.includes("reader")), `${to}: the step marks nothing`);
+    const shown = [...[...named, ...(handed ? ["receipt"] : [])].map((key) =>
+      [key, [-1, 1].map((side) => after.things[key].at[1] + side * heights[key] / 2)]),
+    ...(along ? [["ids", along.d.match(/^M\d+ (\d+)V(\d+)$/).slice(1).map(Number)]] : [])];
     for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16], [314 / width, 844 - 147 - 16]]) {
       for (const top of [-600, -400, -200, 0, 150, 300]) {
         const screen = ([a, b]) => [top + a * scale, top + b * scale];
@@ -334,9 +344,8 @@ test("on a phone Tracing stands the trace file's rows and July's report under th
           adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
           brings: span.brings && span.brings.map(screen),
           shown: span.shown && span.shown.map(screen) }, { above: 56, below });
-        for (const key of [...named, ...(handed ? [handed] : [])]) {
-          const [, y] = after.things[key].at;
-          const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
+        for (const [key, ends] of shown) {
+          const [low, high] = screen(ends).map((edge) => edge - (by ?? 0));
           assert.ok(low >= 56 - 1 && high <= below + 1, `${to} ${key} from ${top}: ${low}–${high}`);
         }
       }

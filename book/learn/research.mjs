@@ -86,7 +86,7 @@ export function chart(study) {
 export function stageCases(lessons, icon) {
   const relevant = studies.filter(s => lessons.some(lesson => lesson.id === s.lesson));
   if (!relevant.length) return "";
-  return `<div class="stage-cases"><span>Research ${relevant.length === 1 ? "case" : "cases"}</span>
+  return `<div class="stage-cases"><span>Optional: ${relevant.length === 1 ? "a research case" : "research cases"}</span>
     ${relevant.map(s => caseLink(s, `<span>${wordBreaks(emphasis(s.title))}</span>`, icon("arrow"))).join("")}</div>`;
 }
 

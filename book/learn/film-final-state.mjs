@@ -68,7 +68,7 @@ function graderFilm({ grader = "1" } = {}) {
   write(AGENTS[EMPTY][2], "It writes the file the task names, with no text.");
   judge(EMPTY);
 
-  f.phase("Writes 585 from memory", "It must fail: its total comes from no receipt.");
+  f.phase("Always writes 585", "It must fail: its total comes from no receipt.");
   write(AGENTS[GUESS][2], "It opens no receipt first.");
   judge(GUESS);
 

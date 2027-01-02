@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, JSON_MODE_PROBLEM, problemShown,
-  NAMED_FIELDS, FIELD_MARKS, jsonLines } from "../book/learn/request-model.mjs";
-import { scriptedEvents } from "../book/learn/scripted-model.mjs";
+  NAMED_FIELDS, FIELD_MARKS, REQUEST_FIELDS, REQUEST_MARKS, jsonLines } from "../book/learn/request-model.mjs";
+import { scriptedEvents, scriptedReply } from "../book/learn/scripted-model.mjs";
 
 test("disabled options are absent and every request has only its own input", () => {
   // The first lesson sends a whole response unless the reader turns streaming on.
@@ -266,6 +267,27 @@ test("the page opens on the starting request already answered, offline, and mark
   assert.equal(ui.match(/onSend\(\);/g).length, 1);
   const page = readFileSync(new URL("../book/learn/request.html", import.meta.url), "utf8");
   assert.ok(page.includes("A scripted model answers here, and the page opens on its reply to the starting request."));
+  // Its counts would teach that a token is a word, nine words counted as nine, so the note under them says whose count
+  // it is, in plain sight and not in a tooltip alone; the table over the workbench says what a token is.
+  assert.ok(page.includes("It counts each word as one token; a real model usually counts more.</p>"));
+  assert.match(leadIn("request", "before"), /A token is the unit a model reads and writes text in, a word or a piece of one/);
+});
+
+test("the fields are a row each, named as the panel marks them, and the one thing to try cuts the reply short", () => {
+  // Two cells of five fields each read as one long list (the first walk through the book). A row's name is the mark
+  // the raw views give its field; the options stand in the JSON with no mark.
+  const rows = [...leadIn("request", "before").replaceAll("<wbr>", "").matchAll(/<tr><th>([^<]+)<\/th><td><code>([^<]+)<\/code>/g)]
+    .map(([, name, field]) => [name.toLowerCase(), field]);
+  const path = (field) => field.reduce((text, step) => text + (typeof step === "number" ? `[${step}]` : `${text && "."}${step}`), "");
+  assert.deepEqual(rows.filter(([name]) => name !== "options"), [
+    ...REQUEST_FIELDS.map((field, n) => [REQUEST_MARKS[n], path(field)]),
+    ...NAMED_FIELDS.map((field, n) => [FIELD_MARKS[n].replace("why it stopped", "why the model stopped"), path(field)]),
+  ]);
+  // Try It's line asks for an output limit of 10: the reply stops at ten tokens and says so, as the table's row does.
+  const limit = Number(leadSections("request").at(-1).sub.match(/set Output limit to (\d+) and send/)[1]);
+  const cut = scriptedReply(requestBody({ ...initial, limit }));
+  assert.deepEqual([cut.finish, cut.usage.completion_tokens], ["length", limit]);
+  assert.match(leadIn("request", "before"), /<code>length<\/code> when <code>max_tokens<\/code> cut it short/);
 });
 
 test("Raw response marks the lines of the three fields the table names, and the JSON reads as it is", () => {
@@ -298,5 +320,5 @@ test("Raw response marks the lines of the three fields the table names, and the 
   const css = readFileSync(new URL("../book/learn/request.css", import.meta.url), "utf8");
   assert.match(css, /:is\(#raw, #request-body\) > \.rq-named \+ \.rq-named\.rq-starts \{\n {2}background: linear-gradient\(var\(--accent\), var\(--accent\)\) 0 3px/);
   const text = readFileSync(new URL("../book/learn/lead-ins.mjs", import.meta.url), "utf8");
-  assert.match(text, /"Each is \*\*one JSON body\*\*\. \*\*Try It\*\*, below, shows the Raw request and the Raw /);
+  assert.match(text, /"The request and the response are each \*\*one JSON body\*\*\. The \*\*Try It\*\* panel below shows both, with "/);
 });

@@ -56,7 +56,7 @@ test("the branches are the example's three tasks, each with the paths it may wri
   for (const task of TASKS) assert.ok(lines.includes(`task ${task.name}: writes ${task.writes.join(", ")}`), task.name);
   const branches = sketchMarkup(lesson("workers").resources.find((block) => block.figure === "task-branches"));
   assert.ok(branches.includes('<span class="sk-head">What it may write</span>'));
-  assert.match(branches, /<small>nothing:<\/small>.*FORMAT\.md.*report\.py.*<small>stay Kim’s<\/small>/s);
+  assert.match(branches, /<small>no worker writes<\/small>.*FORMAT\.md.*report\.py.*<small>they stay Kim’s<\/small>/s);
   assert.ok(lines.includes("in Kim's own checkout, on main: FORMAT.md, report.py"));
   for (const task of TASKS) assert.ok(branches.includes(`<code>worktrees/${task.name}</code>`), task.name);
 });

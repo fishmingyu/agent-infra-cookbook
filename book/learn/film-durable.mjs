@@ -53,7 +53,7 @@ function durableFilm({ replay = "never" } = {}) {
   attempts = 1;
   const attempt = f.segment("session", "attempts 1", 1);
   journal.push(attempt);
-  f.event("session", "claim(call_1) · attempts 0 → 1", "The attempt is saved just before the tool starts. From here on, the order may have gone out.", {
+  f.event("session", "claim(call_1) · attempts 0 → 1", "The attempt is saved just before the tool starts. From here on, the order may be recorded.", {
     tag: "journal",
     line: 6,
   });
@@ -77,7 +77,7 @@ function durableFilm({ replay = "never" } = {}) {
   f.event("error", "Process A dies · os._exit(17) before record()", "The result in memory is gone. The run’s file and the order system stay.", {
     tag: "process",
   });
-  f.event("session", "record(call_1, result) · never saved", "The journal holds an attempt and no result, and nothing that says the order went out.", {
+  f.event("session", "record(call_1, result) · never saved", "The journal holds an attempt and no result, and nothing that says the order is recorded.", {
     tag: "journal",
     line: 7,
     skipped: true,
@@ -92,7 +92,7 @@ function durableFilm({ replay = "never" } = {}) {
       : "Process B opens the same file. The app marks no tool safe to repeat.",
   );
   f.event("you", 'submit("job-41", …) → status "pending"', "The message is already there under this ID, so no second one is saved.", { line: 0 });
-  f.event("session", "pending() → b1 · attempts 1 · no result", "The order may have gone out, or not. The journal cannot say which.", { tag: "journal" });
+  f.event("session", "pending() → b1 · attempts 1 · no result", "The order may be recorded, or not. The journal cannot say which.", { tag: "journal" });
   f.event("loop", "resume · recovery finishes batch b1", "No model request: the reply is saved, so the loop goes on with its call.");
 
   if (!safe) {
@@ -102,7 +102,7 @@ function durableFilm({ replay = "never" } = {}) {
     });
     result = "Interrupted";
     journal.push(f.segment("error", "Interrupted", 1));
-    f.event("error", 'Interrupted · "the external effect is unknown"', "Saved as the call’s result. The journal does not guess whether the order went out.", { line: 5 });
+    f.event("error", 'Interrupted · "the external effect is unknown"', "Saved as the call’s result. The journal does not guess whether the order is recorded.", { line: 5 });
     f.event("tool", 'record_order("order-41") · not called again', "No second attempt, so no second order.", {
       ...call("record_order", { skipped: true }),
       line: 5,
@@ -113,7 +113,7 @@ function durableFilm({ replay = "never" } = {}) {
       line: 7,
       size: "+2 msgs",
     });
-    f.event("model", '"Interrupted; inspect the backend."', "Nobody knows yet whether the order went out. Someone has to look in the order system first.", { seen: true });
+    f.event("model", '"Interrupted; inspect the backend."', "The backend is the order system: someone has to look there, since nobody knows yet whether the order is recorded.", { seen: true });
     return { id: "durable", code: DURABLE_CODE, phases: f.phases };
   }
 
