@@ -242,15 +242,18 @@ const doc = (name, ...lines) => `<div class="sf-doc"><h4>${escape(name)}</h4>${l
   typeof line === "string" ? `<span>${escape(line)}</span>`
     : `<span class="is-${line[1]}">${escape(line[0])}</span>`).join("")}</div>`;
 // The loop of Self-Improvement, the same nine lines on each of its pages. Every lesson after the first changes one of
-// them: `changed` is the name that line calls, which marks the line, and beside the lines stand what it did `until` now
-// and what it does `here`. In these lines `parent` is the candidate a round starts from and `child` the new one.
+// them: `changed` is the name that line calls, or the one it sets, which marks the line, and beside the lines stand what
+// it did `until` now and what it does `here`. In these lines `parent` is the candidate a round starts from and `child`
+// the new one.
 const LOOP_LINES = ["kept, log = [first], []", "while budget_left():", "    parent = choose(kept)",
   "    child = propose(parent, log)", "    score = grade(child)", "    if good_enough(score, parent):",
   "        kept.append(child)", "    log.append((child, score))", "return best(kept)"];
 export const improvementLoop = ({ changed = "", until = "", here = "" } = {}) => {
-  const lines = LOOP_LINES.map((line) => (changed && line.includes(`${changed}(`) ? [line, "listed"] : line));
-  return `<div class="sf-loop">${doc("The improvement loop", ...lines)}${
-    changed ? rows(`${changed}()`, entry("until now", until), entry("here", here)) : ""}</div>`;
+  const calls = LOOP_LINES.some((line) => line.includes(`${changed}(`));
+  const lines = LOOP_LINES.map((line) =>
+    (changed && line.includes(calls ? `${changed}(` : `${changed} = `) ? [line, "listed"] : line));
+  return `<div class="sf-loop">${doc("The improvement loop", ...lines)}${changed
+    ? rows(calls ? `${changed}()` : changed, entry("until now", until), entry("here", here)) : ""}</div>`;
 };
 // The same lines on the lesson that shows them first, each with what it does in words beside it, or under it on a
 // phone.
@@ -1392,14 +1395,14 @@ const LEAD = {
     ],
     deeper: [
       {
-        title: "Public graders that were wrong",
-        sub: "Each time, one agent whose result is known shows the mistake",
+        title: "What such agents have caught",
+        sub: "Two graders of public benchmarks, and one repaired before it was used",
         text: "The first two are fooled by an agent that **skips the work**, and the third fails a right answer.",
         figure: table(["Where", "What went wrong", "The agent that shows it"],
           ["τ-bench, airline tasks", "38% of the tasks cannot be done, and an agent that did nothing passed them all",
             "one that does nothing"],
           ["Hugging Face, 8 curve-fitting tasks",
-            "a check of the final number alone would have passed a script that fitted no curve, on all 8",
+            "a check of the final number alone passed a script that fitted no curve, on all 8, so each curve is checked too",
             "one that skips the work"],
           ["CORE-Bench", "it expected 96.124991…, and marked 96.12 as wrong", "one that does the work"]),
         note: "Sources: [ABC, a review of agent benchmarks](https://arxiv.org/html/2507.02825), "
@@ -1490,8 +1493,10 @@ const LEAD = {
           + "into the prompt again. In **recursive self-improvement** (RSI) the loop changes the proposer too.",
         figure: improvementLoop({ changed: "propose", until: "the same proposer in every round",
           here: "the proposer that was kept: parent.propose(parent, log)" }),
-        note: "The proposer’s **instructions** do not forbid that. They are text, as a prompt is, so they can be the "
-          + "candidate: new instructions make a new proposer. The model that follows them stays the same.",
+        note: "The proposer’s **instructions** do not forbid copying an answer. They are text, as a prompt is, so they "
+          + "can be the candidate: new instructions make a new proposer, and the model that follows them stays the "
+          + "same. A proposer is scored **by the agent it makes**: it rewrites the agent’s prompt twice, and that agent "
+          + "takes an exam.",
       },
     ],
     deeper: [
@@ -1733,7 +1738,7 @@ const LEAD = {
         sub: "The same loop can keep it, as a skill",
         text: "In July Kim asked for category totals, and got them. In August she forgot to ask, and they are missing, "
           + "unless the agent has **a skill** written from July’s run.",
-        figure: improvementLoop({ changed: "propose", until: "a new prompt in place of the old one",
+        figure: improvementLoop({ changed: "child", until: "a new prompt in place of the old one",
           here: "a new skill beside the others" }),
       },
       {

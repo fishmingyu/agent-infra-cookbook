@@ -191,7 +191,7 @@ test("the handoffs film changes the agent once its batch is saved, counts the fi
     const next = run.findIndex((e, i) => i > transfer && e.label.startsWith("request #"));
     assert.match(run[next].label, /^request #2 · policy/);
     assert.equal(run[next].bars.request[1].label, "policy’s instructions, tools");
-    // The next question starts with the agent the session stored.
+    // The next message starts with the agent the session stored.
     assert.match(run.find((e) => e.label.startsWith("request #4")).label, /· policy ·/);
   }
   const refused = events("handoffs", { batch: "two" }).events.find((e) => e.tool === "transfer_to_writer");

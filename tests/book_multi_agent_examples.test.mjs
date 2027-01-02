@@ -933,7 +933,7 @@ test("the Handoffs figure plays examples/52_handoffs.py: who is active, each req
   const names = Object.keys(agents);
   // Four stages, fourteen frames, each caption one short sentence, the same ones on a phone.
   assert.deepEqual(flowStages("handoffs").map(stage => [stage.name, stage.frames]),
-    [["Triage first", 3], ["Hand it over", 3], ["Policy answers", 4], ["The next question", 4]]);
+    [["Triage first", 3], ["Hand it over", 3], ["Policy answers", 4], ["The next message", 4]]);
   for (const { caption } of run) assert.ok(plain(caption).length <= 72 && /^[^.]+\.$/.test(caption), caption);
   const phone = flowRun("handoffs", { layout: "phone" });
   assert.deepEqual(phone.map(({ caption }) => caption), run.map(({ caption }) => caption));

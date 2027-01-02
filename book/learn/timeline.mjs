@@ -1,4 +1,6 @@
 // Shared timeline for authored lesson frames. A lesson chooses its own reading pace.
+import { wordBreaks } from "./text.mjs";
+
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
@@ -80,7 +82,8 @@ export function transportMarkup({ end = 0, step = "frame", counter = true, stage
       <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next ${step}"
         title="Next ${step}">${stepIcon(true)}</button>${counter ? `
       <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, end)}</output>` : ""}${
-      stage === null ? "" : `<span class="flow-stage-name" data-stage-name aria-hidden="true">${stage}</span>`}
+      stage === null ? "" : `<span class="flow-stage-name" data-stage-name aria-hidden="true">${
+        wordBreaks(escape(stage))}</span>`}
     </div>`;
 }
 

@@ -265,8 +265,7 @@ it takes the book in `book/html` away. Each message names the file. A new senten
 [book_chinese.test.mjs](../../tests/book_chinese.test.mjs) fail where it is a core lesson's (its entry, a still
 section, a stage's name, the sentence of a frame, or a film's note under any setting), a stage's of the path or a
 research case's, and where the Chinese of a piece uses a name in `${...}` that its English does not. A lesson with no
-file of its own stands in English under its Chinese name and says so (`inEnglish`), as most optional lessons do, and the
-core lessons that `WAITING` names in the first of those tests until their Chinese is written.
+file of its own stands in English under its Chinese name and says so (`inEnglish`), as most optional lessons do.
 
 Code that counts a text's words, finds its last word or reckons its width asks `text.mjs` (`readingWords`, `lastWord`,
 `textWidth`, `chineseLines`), since Chinese has no spaces between words and a character is two letters wide;

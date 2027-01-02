@@ -87,9 +87,10 @@ both documents present points to a calculation worth inspecting.
 [A Trust Layer for Agent Evaluation, section 4.5](https://arxiv.org/abs/2610.07274v3)
 ran Claude Sonnet 4.6 five times on each of 87 tasks of Agents' Last Exam,
 with nothing changed between the runs. Of the 24 tasks that passed at least
-once, 12 passed every time. Over all the runs the pass rate was 19.3%. The
-result changed between runs on 25.3% of the tasks; when 50 of them were run
-five times again, it changed on 46.0%. Five runs are a small sample too.
+once, 12 passed every time. Over all the runs the pass rate was 19.3%. With a
+partial score counted as a third result beside pass and fail, the result
+changed between runs on 25.3% of the tasks; when 50 of them were run five
+times again, it changed on 46.0%. Five runs are a small sample too.
 
 Write down the pass rate Kim needs before she lets the assistant save
 August's report with nobody checking. Then give the task of

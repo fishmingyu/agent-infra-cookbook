@@ -4774,8 +4774,12 @@ const recursiveScene = (layout) => {
   const examBox = boxed(examX, examTop, examW, exam);
   // A row that takes another's place stands at its top, whatever its height.
   const at = (key, like, places) => [places[like][0], places[like][1] + (height(key) - height(like)) / 2];
-  const inside = ([left, top, width]) => [left + width / 2, top + 33];
   const { boxes } = ring;
+  // The small line in a part stands under its name, and the Proposer's mark stands before its name.
+  const inside = (part) => {
+    const [left, top, width] = boxes[part];
+    return [left + width / 2 + (part === "proposer" ? 15 : 0), top + 33];
+  };
   // What stands in each part of the ring, one at a time. The name that goes up it, w0 and then w1, comes out of the
   // Archive, so it waits there unseen.
   const holds = { proposer: { person: "a person" }, candidate: { c0: "proposer 0", c1: "proposer 1", c2: "proposer 2" },
@@ -4783,14 +4787,14 @@ const recursiveScene = (layout) => {
       w1: "proposer 1" } };
   const places = {
     ...Object.fromEntries(Object.entries(holds).flatMap(([part, names]) =>
-      Object.keys(names).map((key) => [key, inside(boxes[part])]))),
+      Object.keys(names).map((key) => [key, inside(part)]))),
     ...Object.fromEntries([0, 1, 2].flatMap((n) => [[`p${n}`, proposers.places[`p${n}x`]],
       [`p${n}x`, proposers.places[`p${n}x`]]])),
     ...prompt.places, t2: at("t2", "t1", prompt.places),
     ...Object.fromEntries(["r2a", "r2b", "r2k"].map((key) => [key, at(key, "r2c", prompt.places)])),
     ...exam.places, x3b: exam.places.x3a,
   };
-  const writer = { at: inside(boxes.proposer), show: true, is: "" };
+  const writer = { at: inside("proposer"), show: true, is: "" };
   const writes = ["proposer", "writes", "candidate"], tries = ["candidate", "tried", "grader"];
   const files = ["grader", "score", "archive"];
   const taken = (third, is) => ({ x1: showing(), x2: showing(), [third]: showing(is) });
@@ -4806,8 +4810,8 @@ const recursiveScene = (layout) => {
     coming: ["p0", "p1", "p2", "r1", "t1", "r2a", "r2b", "r2c", ...exams],
     size: [phone ? 336 : 1040, Math.max(...[promptBox, examBox].map(([, top, , tall]) => top + tall))],
     mirrors: { proposersPanel: "candidate", promptPanel: "grader", examPanel: "grader" },
-    metrics: Object.entries({ Candidate: "proposer 0", Exam: "—", Kept: "—" })
-      .map(([label, start]) => ({ id: label.toLowerCase(), label, start })),
+    metrics: [{ id: "candidate", label: "Candidate", start: "proposer 0" }, { id: "exam", label: "Exam", start: "—" },
+      { id: "kept", label: "Kept", start: "—" }],
     parts: [
       ...ring.parts.map((part) => ({ ...part, top: true })),
       { id: "proposersPanel", label: "The Proposers", box: proposersBox, kind: "record" },
@@ -6430,7 +6434,7 @@ const handoffsScene = (layout) => {
         ],
       },
       {
-        name: "The next question",
+        name: "The next message",
         frames: [
           { caption: "Ada writes again, and the policy agent, still active, gets her message.",
             active: [...saves, "agents"], u2: showing() },
@@ -6625,7 +6629,7 @@ const messagesScene = (layout) => {
           { caption: "Start again, but this time the meals clerk is already reading 42.",
             ...alike(["ts", "tk", "tc2", "tr2", "ta", "mn", "ma"], gone), message: { at: from, show: false },
             mr1: { at: at.late.mr1, ...showing("") }, ...quiet(["t41", "t43"]), m42: { is: "is-trying" },
-            active: ["meals", "mealsSession"] },
+            active: ["meals", "mealsSession"], metrics: { reads: "once" } },
           { caption: "The travel clerk sends its message after that, and reads 41 and 43.", tag: "problem",
             ...added(at.telling, "ts", "tk", "tc2", "tr2"), ...done(["t41", "t43"]),
             message: { at: waits, show: true }, active: ["travel", "travelSession", "message", "mailbox"] },
@@ -13567,7 +13571,7 @@ function mountScene(el, id, layout) {
         positionText(stages[stage].name, plain(state.caption), position(), duration));
       timecode(el, position(), duration);
       const named = el.querySelector("[data-stage-name]");
-      if (named) named.textContent = stages[stage].name;
+      if (named) named.innerHTML = wordBreaks(escape(stages[stage].name));
     } else {
       el.querySelector('[data-tw="frame-back"]').disabled = frame === 0;
       el.querySelector('[data-tw="frame-next"]').disabled = frame === stages[stage].frames - 1;

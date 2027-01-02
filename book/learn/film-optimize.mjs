@@ -75,7 +75,8 @@ function optimizeFilm({ heldOut = "two" } = {}) {
     if (kept) current = n;
   };
 
-  f.phase("Round 1", "The proposer reads the practice tasks that failed, and nothing of a held-out one.");
+  f.phase("Round 1", checked ? "The proposer reads the practice tasks that failed, and nothing of a held-out one."
+    : "The proposer reads the practice tasks that failed.");
   round(1, "2 failed practice tasks", {
     reads: "Each comes with its conversation and the answer its check wants.",
     writes: "The reply is the whole new prompt, one line longer.",

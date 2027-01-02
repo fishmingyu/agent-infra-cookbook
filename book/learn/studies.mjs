@@ -171,9 +171,9 @@ export const studies = [
     rows: [["At least once", 24], ["All five times", 12]],
     finding: "Nothing changed between the five runs of a task. Of the 24 tasks that passed at least once, 12 passed "
       + "every time and 12 did not: a single pass looks the same in both. Over all the runs the pass rate was 19.3%.",
-    limit: "Five runs are few too: the result changed between runs on 25.3% of these tasks, and on 46.0% when 50 of "
-      + "them were run five times again. Only the 87 of 108 tasks that completed all five runs count. "
-      + "A preprint, version 3.",
+    limit: "Five runs are few too: with a partial score counted as a third result beside pass and fail, the result "
+      + "changed between runs on 25.3% of these tasks, and on 46.0% when 50 of them were run five times again. Only "
+      + "the 87 of 108 tasks that completed all five runs count. A preprint, version 3.",
     question: "The report assistant saved July’s report in its only trial. From August it is to save each month’s "
       + "report with nobody checking. What should Kim do first?",
     choices: [
@@ -523,8 +523,8 @@ export const studies = [
     measure: "What 437 typed refusals told Claude Code, first coding pass",
     rows: [["Names a danger", 1], ["Says how things stand", 13], ["Doubts or asks", 20], ["Redirects the work", 64]],
     finding: "In 10,322 shared Claude Code sessions, people refused about 3.5% of the 12,693 file edits the agent "
-      + "asked to make. A refusal with words mostly said how to do the work instead, and the agent’s next step "
-      + "followed such a redirection in 86% of cases.",
+      + "asked to make, and some of its commands. A refusal with words mostly said how to do the work instead, and "
+      + "the agent’s next step followed such a redirection in 86% of cases.",
     limit: "One agent, in sessions developers chose to share from public repositories. Logs record actions, not "
       + "attention, and the typed refusals come from a few developers.",
     question: "Order 99 waits for Kim’s decision, and it belongs in August’s report, not July’s. Kim says no. "
@@ -1080,8 +1080,8 @@ export const studies = [
           + "with what error. The example prints “no action” for trial 2, “tool error: OSError” for trial 3 and, "
           + "where every call worked and the report was still missing, “wrong result” for trial 5. It never reads what "
           + "the answer says: a run that admitted its refused write would get trial 3’s line, so whether an answer is "
-          + "true needs a score of its own, as the study’s authors ask. Records have gaps too: they left 56 of the "
-          + "study’s 395 admitted claims unresolved.",
+          + "true needs a score of its own, as the study’s authors ask. Records have gaps too: of 395 claims that an "
+          + "agent admitted, they could not settle 56, and the other 339 are the ones counted here.",
         works: true,
       },
     ],
