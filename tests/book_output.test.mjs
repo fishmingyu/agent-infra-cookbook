@@ -11,6 +11,7 @@ import {
 } from "../book/learn/structured-output.mjs";
 import { OUTPUT_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { leadIn } from "../book/learn/lead-ins.mjs";
+import { readingMs } from "../book/learn/text.mjs";
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
 
@@ -89,12 +90,10 @@ test("successive token sets vary their content and order, with time to read each
   assert.ok(DECODING_FRAMES.every(frame => frameDuration(frame) >= 1000));
   for (const frame of rounds) assert.ok(frameDuration(frame) >= 2000);
   assert.ok(frameDuration(DECODING_FRAMES[3]) >= 2000);
-  // Each step stays as long as the book's other figures keep one: 240ms a word of its sentence after its motion, as
-  // flowHolds gives it (R23: step 9's twelve words held 1.3s under Play).
-  for (const frame of DECODING_FRAMES) {
-    const words = frame.caption.replace(/[*`]/g, "").split(/\s+/).length;
-    assert.ok(frameDuration(frame) >= words * 240 + decodingMotion(frame.phase), frame.caption);
-  }
+  // Each step stays as long as the book's other figures keep one: its sentence's reading time after its motion (R23:
+  // step 9's twelve words held 1.3s under Play).
+  for (const frame of DECODING_FRAMES)
+    assert.ok(frameDuration(frame) >= readingMs(frame.caption.replace(/[*`]/g, "")) + decodingMotion(frame.phase), frame.caption);
   assert.ok(frameDuration(DECODING_FRAMES.find(frame => frame.selected === "5")) >= 4000);
 });
 

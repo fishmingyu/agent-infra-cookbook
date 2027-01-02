@@ -254,7 +254,7 @@
 
 /* Programmatic Tools: two ways to one total, each a Tools box over a Context box, the boxes level across the two.
    Hidden rows keep their room, so nothing moves while rows appear. Both ways stand in their places from the first
-   frame: while the first plays, the second waits faded, empty and at no requests, and then only fills. */
+   frame: while the first plays, the second waits faded, dashed, empty and at no requests, and then only fills. */
 .diagram-program {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -263,7 +263,8 @@
 }
 .program-way { display: grid; grid-row: 1 / span 3; grid-template-rows: subgrid; row-gap: 12px; }
 .program-way h3 { align-self: end; }
-.diagram-scene[data-stage="0"] .program-way[data-way="r"] { opacity: 0.45; }
+.diagram-scene[data-stage="0"] .program-way[data-way="r"] { opacity: var(--faded); }
+.diagram-scene[data-stage="0"] .program-way[data-way="r"] .program-part { border-style: dashed; background: transparent; }
 .program-way { transition: opacity var(--motion-fade) ease-out; }
 .program-part {
   display: grid;

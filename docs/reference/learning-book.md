@@ -268,9 +268,10 @@ They also check the learning path, research cases and the names used in `${...}`
 the build marks it as English (`inEnglish`) until it has its own file in `book/zh/`. The tests require that file.
 Keep the example's actual input and output as the program gives them so readers can compare a run with the figure.
 
-Code that counts a text's words, finds its last word or reckons its width asks `text.mjs` (`readingWords`, `lastWord`,
-`textWidth`, `chineseLines`), since Chinese has no spaces between words and a character is two letters wide;
-`wordBreaks` says where a line may break between words, as the browser's dictionary has them.
+Code that counts a text's words, times its reading, finds its last word or reckons its width asks `text.mjs`
+(`readingWords`, `readingMs`, `lastWord`, `textWidth`, `chineseLines`), since Chinese has no spaces between words and a
+character is two letters wide; `wordBreaks` says where a line may break between words, as the browser's dictionary has
+them.
 `DESIGN.md` says how Chinese is set. Search compares what `searchable` makes of a text and of a query, so "子agent" and
 "子智能体" both find 子 Agent, and it reads each lesson's English title too (`english`, which the build adds).
 

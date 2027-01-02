@@ -57,6 +57,8 @@ Before each model request the loop builds a `Request`:
 | `run` | what the run has done so far: its history, usage and models | |
 | `context` | what the caller passed as `run(..., context=...)` | None |
 | `system_message` | the system message as the caller gave it, sent while `system` is unchanged | |
+| `recovery` | true when the loop only finishes a recorded tool batch: the hooks run and no request is sent | false |
+| `limits` | the limits of the model asked, a `ModelLimits` | what its [lookup](reference/sessions.md#model-limits) gives |
 
 Each hook's `before_request(request)` returns the request to send, usually with
 `dataclasses.replace`. The change lasts for that request only: the next one starts

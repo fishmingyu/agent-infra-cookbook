@@ -2,7 +2,7 @@
 
 This audit describes the cookbook's `main` at `640024a` (2026-11-05), compared
 with Pi and DeepSeek Harness (DSH) sources pinned on 2026-11-04. It has no rows
-for phases 18 to 28, which were added later; the memory consolidation row was
+for phases 18 to 29, which were added later; the memory consolidation row was
 added on 2026-11-27, and the rows on parked calls and on goals on 2026-12-31. It
 compares documented contracts. It ranks no models and claims no feature parity.
 

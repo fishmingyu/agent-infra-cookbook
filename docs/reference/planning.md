@@ -8,7 +8,7 @@ dependencies are explicit and what changing a step resets.
 | Call | Contract |
 | --- | --- |
 | `Step(id, tool, arguments, needs=())` | One call, eligible when every step in `needs` is verified. |
-| `Plan(steps, tools, verify, max_revisions=3, approve=None, check=None)` | No steps, duplicate or empty ids, unknown tools or dependencies, or a cycle raise `ValueError` before any effect. |
+| `Plan(steps, tools, *, verify, max_revisions=3, approve=None, check=None)` | No steps, duplicate or empty ids, unknown tools or dependencies, or a cycle raise `ValueError` before any effect. |
 | `plan.execute(id)`, tool `run_step(id)` | `{"status": "verified" or "failed", "result": tool message}`. `verify(step, message)` must return exactly `True`; a failed, refused, truncated or interrupted step fails. A failed step needs `revise` before another attempt. |
 | `plan.revise(id, arguments)`, tool `revise_step` | `{"invalidated": [id], "revisions": n}`: the step and its descendants return to pending; other verified steps stay verified. Past `max_revisions`, `ValueError`. |
 | `plan.snapshot()`, tool `plan_status` | `{"revisions", "steps": [{"id", "tool", "needs", "status", "result", "eligible"}]}`, a copy. |

@@ -225,6 +225,7 @@ agent.system_prompt = best.prompt  # or any earlier line of read_lineage("lineag
 ```
 
 ```python
+from agent.ext.evaluation.evals import run_eval
 from agent.ext.improve.experience import admit, draft_skill, installed
 from agent.ext.scale.skills import Catalog
 

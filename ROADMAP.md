@@ -67,7 +67,6 @@ Then, extending those:
 - [x] Background handler execution with original approval and request guards before dispatch
 - [x] First-completion waits and request-boundary notices, preserving complete conversation batches
 - [x] Cooperative task/run cancellation, bounded results, completion redaction and explicit shutdown
-- [x] Dual-resource timing model comparing sequential, batch-parallel, token-level research and API-turn policies
 - [ ] Native token-stream interruption, serving integration and live-model scheduling evaluation
 
 ## [Durable execution](docs/phase8-durable.md)
@@ -99,9 +98,8 @@ reference documentation, and a lesson with an authored figure.
 - [x] [Shared state](docs/phase14-coordination.md) — bound worker identities, isolated drafts, claims, revision-safe publishing and mail
 - [x] [Durable swarm admission](docs/reference/swarm-scheduling.md) — immutable dependencies, persisted claim attempts, optional leases, verification and ownership fencing
 - [x] Replay-safe expiry recovery versus uncertain effects, explicit host resolution, cancellation records and real process-loss tests
-- [x] Question-driven ownership timeline and dependency diagram, checked against Python transitions and exportable as SVG
 - [x] Persistent child conversation admission, general task phases/sleeps and verified ready-queue dispatch with shared worker reservations
-- [ ] Cross-host ownership, owned descendant trees, learned orchestration and topology evaluation under equal model allowances
+- [ ] Cross-host ownership, learned orchestration and topology evaluation under equal model allowances
 - [x] [Injection and authority](docs/phase15-capabilities.md) — trusted per-identity tool/argument policy and untrusted-data provenance
 - [x] [Outcomes and resource evidence](docs/phase16-trajectory.md) — actual outcomes, traces, token budgets and model routing (no cache-hit measurement)
 
@@ -212,9 +210,9 @@ the target composition without claiming it already exists.
 - [x] [Associate model steps and automatically resume known output for cold child inputs](docs/reference/model-steps.md)
 - [x] [Restore foreground prefix/fallback and generation-turn checkpoints](docs/reference/context-recovery.md)
 - [x] [Dispatch background phases with durable capacity and invocation ownership](docs/reference/phase-scheduler.md), with real process exits
-- [x] [Frozen durable background summary jobs and source-bound publication receipts](docs/reference/compaction-jobs.md), with independent model recovery, atomic source disposition and real process exits; local verification branch
+- [x] [Frozen durable background summary jobs and source-bound publication receipts](docs/reference/compaction-jobs.md), with independent model recovery, atomic source disposition and real process exits
 - [x] [Automatic durable runtime summaries](docs/reference/automatic-durable-summaries.md): Agent thresholds, original foreground turn budgets, exact source receipts and atomic unhelpful decisions
-- [x] [Owned dependency waits](docs/reference/dependency-waits.md): parked parents, held outcomes, exact accepted child inputs, cancellation joins and eight process-exit boundaries; local verification branch
+- [x] [Owned dependency waits](docs/reference/dependency-waits.md): parked parents, held outcomes, exact accepted child inputs, cancellation joins and eight process-exit boundaries
 - [ ] Reconstruct arbitrary hook and remaining ownership-graph scheduler state
 - [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work
 - [x] [Add branch-aware context](docs/reference/branches.md) and typed handoff provenance
@@ -229,6 +227,6 @@ the target composition without claiming it already exists.
 - [x] [Bind native decision API clients](docs/reference/decisions.md#share-native-decision-admission-with-chat) to the same shared reservation and usage-observation protocol.
 - [x] Add durable scheduled resumptions and task phases with an injected clock and real process-restart tests.
 - [x] Journal child-task admission and outcomes so recovery distinguishes known completion from an unknown external effect.
-- [ ] Complete cross-host execution ownership, context-control restoration and equal-budget topology evaluation.
+- [ ] Complete cross-host execution ownership and equal-budget topology evaluation.
 
 - [x] [Request ownership](docs/reference/request-pipeline.md): decide models before assembly, intersect extension policy, check final size, and restore typed configuration and owned state from content-addressed session records. Offline example 48 covers routing, discovery and cold restoration.

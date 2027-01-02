@@ -12,3 +12,4 @@ build/
 /tokens.db-journal
 /book/html/
 /.agent-output/
+/.claude/worktrees/

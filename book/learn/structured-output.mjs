@@ -3,7 +3,7 @@ import { glidePage } from "./figure-motion.mjs";
 import { flowMarkup, mountFlow } from "./flow.mjs";
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { outside, part } from "./lead-ins.mjs";
-import { readingWords } from "./text.mjs";
+import { readingMs } from "./text.mjs";
 import { holdFoot, PLAY_WORDS, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
@@ -121,9 +121,8 @@ export function candidateTransition(frame, previous) {
 }
 
 // How long Play keeps a step of the decoding figure: its fixed time, or, where that is shorter, the book's reading
-// time, as flow.mjs `flowHolds` gives it, 240ms for each word of its sentence, after the motion the step plays (R23:
-// step 9's twelve words held 1.3s). A step of the tool figure keeps its `duration`.
-const READ_MS = 240;
+// time (text.mjs `readingMs`) after the motion the step plays (R23: step 9's twelve words held 1.3s). A step of the
+// tool figure keeps its `duration`.
 export function decodingMotion(phase) {
   const { typing, exit, gap, enter, token, probabilityMove, probabilityReveal } = DECODING_MOTION;
   return { prefix: typing, score: exit + gap + enter, filter: Math.max(probabilityMove, 220 + probabilityReveal),
@@ -132,7 +131,7 @@ export function decodingMotion(phase) {
 export function frameDuration(frame) {
   if (frame.duration) return frame.duration;
   const fixed = { score: 2000, filter: 2200, prefix: 1800, start: 1000 }[frame.phase] ?? 1300;
-  return Math.max(fixed, readingWords(captionText(frame.caption)) * READ_MS + decodingMotion(frame.phase));
+  return Math.max(fixed, readingMs(captionText(frame.caption)) + decodingMotion(frame.phase));
 }
 const captionHTML = text => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>")
   .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

@@ -106,7 +106,8 @@ restored = JSONSession.load("interrupted.json")
 result = agent.resume(restored)
 ```
 
-History must end in an unanswered user message or a completed tool-result batch.
+History must end in an unanswered user message, a completed tool-result batch,
+or a notice, such as the one that sent an answer back.
 Recorded tools are not replayed by `resume()`, though the model can request a
 new execution. Empty or already answered sessions raise `ValueError`.
 
@@ -318,9 +319,11 @@ again. Usage the run cannot account for is left to the shared ledger.
 
 ## Leave an exploration without losing its evidence
 
-The cache branch and barrier branch share a baseline, then append different
-observations. Which history should change when the cache branch's handoff is
-ready? What if a new constraint arrived on the target in the meantime?
+An agent tries two ideas from the same point of one conversation, each on a
+branch of its own, here named cache and barrier. The cache branch has found
+something the barrier branch needs, and hands it over. Which history should
+change then? What if a new constraint arrived on the barrier branch in the
+meantime?
 
 ![Independent branches, frozen handoff and explicit adoption](assets/branch-context.svg)
 

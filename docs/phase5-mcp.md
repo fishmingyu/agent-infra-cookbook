@@ -1,9 +1,11 @@
 # MCP client
 
-Start Model Context Protocol servers over stdio, or reach them over Streamable
-HTTP, and offer their tools to the agent like any other tool, their resources
-through two tools, and their prompts to the person, with explicit timeouts,
-restarts and shutdown.
+A Model Context Protocol (MCP) server is a separate program that offers tools,
+resources and prompts over one protocol, so an agent can use them without an
+adapter written for each. This chapter starts such servers as child processes
+over stdio, or reaches them over Streamable HTTP. Their tools are offered to the
+agent like any other tool, their resources through two tools, and their prompts
+to the person, with explicit timeouts, restarts and shutdown.
 
 ## Run it
 
@@ -13,8 +15,8 @@ After the [setup](../README.md#quickstart), run the offline example:
 uv run python -m examples.11_mcp
 ```
 
-It starts [mcp_server.py](../examples/mcp_server.py), a server of seventy lines
-with two tools, a resource and a prompt. The prompt, filled in, is the request;
+It starts [mcp_server.py](../examples/mcp_server.py), a small server with two
+tools, a resource and a prompt. The prompt, filled in, is the request;
 scripted replies read the resource, then call both tools:
 
 ```text

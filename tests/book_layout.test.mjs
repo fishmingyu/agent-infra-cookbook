@@ -561,10 +561,13 @@ test("on a phone Branches stands its sessions over its messages, so what a frame
       }
     }
   }
-  // A phone draws it so from the start, and the figure is drawn again where the screen crosses a phone's width.
+  // A phone draws it so from the start, and the figure is drawn again where the screen crosses a phone's width, at the
+  // frame the reader stood at: a phone turned on its side at frame 5 of Sessions had gone back to frame 1.
   const flow = read("flow.mjs");
   assert.match(flow, /FLOWS\[id\]\?\.layouts\?\.phone && globalThis\.matchMedia\?\.\(PHONE_QUERY\)\.matches \? "phone" : undefined/);
   assert.match(flow, /phone\.addEventListener\("change", redraw\);/);
+  assert.match(flow, /const frame = standing\[id\];\n {4}release\(\);/);
+  assert.match(flow, /release = mountScene\(figure, id, figure\.dataset\.layout, frame\);/);
 });
 
 test("on a phone Durable execution and Durable approvals stand their panels under the overview, a card a row", () => {
