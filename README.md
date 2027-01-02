@@ -57,6 +57,9 @@ uv run python -m examples.04_agent_loop --offline
 A scripted model calls real Python tools and answers `(2 + 3) + (4 + 5) = 14.` in three turns, with no API key.
 Without uv, run `python3 -m examples.04_agent_loop --offline` in your own environment.
 
+To write an agent yourself before you read this one, follow [An agent in one file](docs/one-file-agent.md): 70 lines,
+in four steps that each run.
+
 ### Use a live model
 
 Put an [OpenRouter](https://openrouter.ai/) key in a `.env` file at the repository root; git ignores it.
@@ -114,6 +117,7 @@ lists the core lessons in order.
 | --- | --- | --- | --- |
 | 1. Basic agent | [Model requests](docs/phase1-model.md) | Requests, response parsing, message history, streaming and retries | [`01`](examples/01_chat.py) [`02`](examples/02_stream.py) [`66`](examples/66_message_history.py) [`67`](examples/67_stream_pieces.py) [`54`](examples/54_retries.py) |
 |  | [Tools](docs/phase2-tools.md) | Function schemas and tool execution | [`03`](examples/03_tools.py) |
+|  | [An agent in one file](docs/one-file-agent.md) | A model call, memory, one tool and the loop, in 70 lines of your own | [`88`](examples/88_one_file_agent.py) |
 |  | [The agent loop](docs/phase3-agent-loop.md) | Feed tool results back until the model stops, under one system prompt | [`04`](examples/04_agent_loop.py) [`05`](examples/05_web_tools.py) [`47`](examples/47_system_prompt.py) |
 |  | [Context engineering](docs/phase6-context-engineering.md) | A final answer that matches a JSON schema | [`13`](examples/13_output.py) |
 | 2. Context and memory | [Context and sessions](docs/phase4-context.md) | Keep sessions, compact them, fork histories and resume saved summaries | [`06`](examples/06_session.py) [`07`](examples/07_observe.py) [`28`](examples/28_compaction.py) [`37`](examples/37_branches.py) [`42`](examples/42_context_recovery.py) |

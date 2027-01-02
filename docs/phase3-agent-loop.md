@@ -22,6 +22,10 @@ the registered Python tools execute normally:
 The example prints every assistant/tool message, the final answer and task totals.
 Offline replies omit model and usage fields, so the summary shows `None` and `?`.
 
+To write one yourself before you read this one, start with
+[An agent in one file](one-file-agent.md): a model call, memory, a tool and the
+loop in 70 lines.
+
 ## Follow the core loop
 
 This runnable sketch uses the same valid offline replies to expose how history

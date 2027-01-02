@@ -263,10 +263,12 @@ test("every lesson names one to five pages from elsewhere: whose it is, its poin
   // which the lessons of Evaluation read. blog.cloudflare.com holds the post that named Code Mode, which Programmatic
   // Tools reads.
   // claude.com holds Anthropic's article on the parts around the loop that keep an agent on, which Always-On Agents
-  // reads and its chapter sets beside this runtime.
+  // reads and its chapter sets beside this runtime. blog.crypticsaiyan.me holds the account of building jig, a coding
+  // harness, whose four first steps docs/one-file-agent.md follows; its later sections are read by lessons on the same
+  // trouble.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com",
     "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com",
-    "huggingface.co", "blog.cloudflare.com", "claude.com",
+    "huggingface.co", "blog.cloudflare.com", "claude.com", "blog.crypticsaiyan.me",
     // Posts by people who build orchestrators. A post cannot be pinned to a version, so its link is the post.
     "x.com", "www.reddit.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg. LangSmith, LangChain's platform, takes its mark.
@@ -277,7 +279,7 @@ test("every lesson names one to five pages from elsewhere: whose it is, its poin
     "Hugging Face": "huggingface", Cloudflare: "cloudflare", Symphony: "openai",
     // A project known by its repository takes the GitHub mark; a post takes its site's.
     "Agent Client Protocol": "github", "Gas Town": "github", "Orchestrator.inc": "github", Orca: "github", Paseo: "github",
-    "T3 Code": "github", X: "x", Reddit: "reddit" };
+    "T3 Code": "github", jig: "github", X: "x", Reddit: "reddit" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   for (const [source, mark] of Object.entries(marks)) {
     assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);

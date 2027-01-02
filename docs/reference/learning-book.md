@@ -213,9 +213,10 @@ lines, behind a control that stands on a row of its own at their indent, shut in
 the fold's last line (`unfold`). `tests/book_code_card.test.mjs` holds a card to three to seven notes of one sentence,
 at most 110 characters and 50 in Chinese, and a snippet to 18 lines in view. The Agent Loop names each request of its figure, and of the film its Run trace plays, by
 what its reply brings ("Request 1 · tool calls", "Request 3 · the answer") and
-marks the lines of `Loop.run` that request runs: the turn, the request built
-and sent, the check for calls, then the batch or the recorded answer and
-`return run`. A question whose code is not the runtime's, the scripted model of
+marks the lines that request runs: the turn, the request, the check for calls,
+then the batch, or the answer added and returned. Its card shows `run` of
+[examples/one_file_agent.py](../../examples/one_file_agent.py), ten lines a reader can write, and names `Loop.run`'s file,
+which takes the same steps. A question whose code is not the runtime's, as this one, the scripted model of
 Edit, Test, Fix, the provider's cache Prompt Caching stands in for or the graders Test the Grader tries, says what it is in
 `codeAbout`, which the Code tab shows over the code and the copied Markdown
 keeps; the copied Markdown also lists a note's rows. The build adds `exampleAbout`, without a leading phase number, the first paragraph of

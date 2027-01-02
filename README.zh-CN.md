@@ -51,6 +51,8 @@ uv run python -m examples.04_agent_loop --offline
 
 这个示例里，模型的回复是预先写好的，它调用的 Python 工具则会真正执行：经过三次模型请求，得出 `(2 + 3) + (4 + 5) = 14.`，全程不需要 API key。没装 uv 的话，在自己的 Python 环境里运行 `python3 -m examples.04_agent_loop --offline` 也一样。
 
+想先自己动手写一个，可以照着[一个文件写出 Agent](docs/one-file-agent.md) 做：一共 70 行，分四步，每一步都能运行。
+
 ### 接入真实模型
 
 把 [OpenRouter](https://openrouter.ai/) 的 key 写进仓库根目录的 `.env` 文件，git 会忽略这个文件。
@@ -92,6 +94,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 | --- | --- | --- | --- |
 | 1. Agent 基础 | [模型请求](docs/phase1-model.md) | 请求、响应解析、消息历史、流式输出和重试 | [`01`](examples/01_chat.py) [`02`](examples/02_stream.py) [`66`](examples/66_message_history.py) [`67`](examples/67_stream_pieces.py) [`54`](examples/54_retries.py) |
 |  | [工具](docs/phase2-tools.md) | 函数 schema 和工具执行 | [`03`](examples/03_tools.py) |
+|  | [一个文件写出 Agent](docs/one-file-agent.md) | 自己动手写 70 行：调用模型、记住对话、给它一个工具，再加上循环 | [`88`](examples/88_one_file_agent.py) |
 |  | [Agent 循环](docs/phase3-agent-loop.md) | 每次请求都带上同一份系统提示词，不断把工具结果交回模型，直到它给出最终答案 | [`04`](examples/04_agent_loop.py) [`05`](examples/05_web_tools.py) [`47`](examples/47_system_prompt.py) |
 |  | [上下文工程](docs/phase6-context-engineering.md) | 符合 JSON schema 的最终答案 | [`13`](examples/13_output.py) |
 | 2. 上下文与记忆 | [上下文与会话](docs/phase4-context.md) | 保存会话、压缩会话、从历史里分叉，以及从保存好的摘要继续 | [`06`](examples/06_session.py) [`07`](examples/07_observe.py) [`28`](examples/28_compaction.py) [`37`](examples/37_branches.py) [`42`](examples/42_context_recovery.py) |

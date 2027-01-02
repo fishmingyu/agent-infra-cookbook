@@ -398,7 +398,7 @@
         },
         {
           "title": "A cap on requests",
-          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded."
+          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the runtime ends the run with the error `MaxTurnsExceeded`."
         },
         {
           "title": "The model says when it is done",
@@ -407,89 +407,79 @@
       ],
       "source": "agent/loop.py",
       "code": [
-        "agent/loop.py::Loop.run"
+        "examples/one_file_agent.py::run"
       ],
-      "codeAbout": "`Loop.run` is the flowchart in the figure. Read `yield from f()` here as a plain call of `f()`.",
+      "codeAbout": "The whole loop, from `one_file_agent.py`, an agent in one file. `messages` is the Context in the figure. The runtime’s own loop, in `agent/loop.py`, has the same shape.",
       "codeNotes": [
         [
-          "for turn in range(1, self.max_turns + 1):",
+          "for _ in range(max_turns):",
           "One pass is one model request, and `max_turns` caps how many a run may send."
         ],
         [
-          [
-            "request = yield from self._build(run)",
-            2
-          ],
-          "Build the request from Context, then ask the model through Model Client."
+          "reply = ask(messages)",
+          "Build the request from the messages, and ask the model."
         ],
         [
           [
-            "calls = response.tool_calls",
+            "calls = reply.get(\"tool_calls\")",
             "if not calls:"
           ],
           "Check for tool calls: a reply without one is the answer."
         ],
         [
-          "self._commit(run, [response.message])",
-          "Add the answer to Context."
-        ],
-        [
           [
-            "run.content, run.reasoning = response.content, response.reasoning",
+            "messages.append(reply)",
             2
           ],
-          "Stop, and return the answer."
+          "Add the answer to the messages, stop, and return it."
         ],
         [
-          [
-            "if turn == self.max_turns:",
-            2
-          ],
-          "At the cap, with calls still to run, the run stops with an error."
+          "results = [",
+          "Run each call; its result names the call that it answers."
         ],
         [
-          "batch = self._execute(run, response.message, calls, request)",
-          "Tools runs the calls; the reply and all its results join Context as one batch."
+          "messages += [reply, *results]",
+          "Add the reply and all its results as one batch; the next request carries them."
+        ],
+        [
+          "raise RuntimeError(",
+          "At the cap, with no answer yet, the run stops with an error."
         ]
       ],
       "codeSteps": {
         "Request 1 · tool calls": [
-          "for turn in range(1, self.max_turns + 1):",
+          "for _ in range(max_turns):",
+          "reply = ask(messages)",
           [
-            "request = yield from self._build(run)",
-            2
-          ],
-          [
-            "calls = response.tool_calls",
+            "calls = reply.get(\"tool_calls\")",
             "if not calls:"
           ],
-          "batch = self._execute(run, response.message, calls, request)"
+          [
+            "results = [",
+            2
+          ]
         ],
         "Request 2 · tool calls": [
-          "for turn in range(1, self.max_turns + 1):",
+          "for _ in range(max_turns):",
+          "reply = ask(messages)",
           [
-            "request = yield from self._build(run)",
-            2
-          ],
-          [
-            "calls = response.tool_calls",
+            "calls = reply.get(\"tool_calls\")",
             "if not calls:"
           ],
-          "batch = self._execute(run, response.message, calls, request)"
+          [
+            "results = [",
+            2
+          ]
         ],
         "Request 3 · the answer": [
-          "for turn in range(1, self.max_turns + 1):",
+          "for _ in range(max_turns):",
+          "reply = ask(messages)",
           [
-            "request = yield from self._build(run)",
-            2
-          ],
-          [
-            "calls = response.tool_calls",
+            "calls = reply.get(\"tool_calls\")",
             "if not calls:"
           ],
-          "self._commit(run, [response.message])",
           [
-            "run.content, run.reasoning = response.content, response.reasoning",
+            "messages.append(reply)",
             2
           ]
         ]
@@ -497,6 +487,11 @@
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
       "exampleAbout": "Offline: three model requests. The first reply asks for two add calls, the second for add(5, 9) on their results, and the third answers (2 + 3) + (4 + 5) = 14.",
+      "guide": {
+        "doc": "docs/one-file-agent.md",
+        "title": "An agent in one file",
+        "note": "Write the whole agent yourself, in four steps"
+      },
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -511,10 +506,10 @@
           "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/how-pi-works.md"
         },
         {
-          "source": "LangChain",
-          "title": "LangChain: an agent built around the loop",
-          "note": "Agents",
-          "href": "https://docs.langchain.com/oss/python/langchain/agents"
+          "source": "jig",
+          "title": "jig: an agent in four steps",
+          "note": "Build your own Claude Code",
+          "href": "https://blog.crypticsaiyan.me/2026/12/29/Build-your-own-Claude-Code.html#lets-build-a-coding-harness"
         },
         {
           "source": "OpenAI API",
@@ -2552,6 +2547,10 @@
         {
           "title": "Hiding files from a command",
           "text": "The app can name files that commands must not read, such as `~/.ssh` (`deny_read` in the code). A command can read and print any other file, and the model is sent what it prints."
+        },
+        {
+          "title": "What a command leaves behind",
+          "text": "A command could write a **Git hook**, a script that Git runs at the next commit, outside the sandbox. So `.git` and a few other places like it **stay read-only**, even inside `project/`."
         }
       ],
       "doc": "docs/phase5-safety.md",
@@ -2637,6 +2636,12 @@
           "title": "Codex: a boundary for spawned commands",
           "note": "Sandbox",
           "href": "https://learn.chatgpt.com/docs/sandboxing"
+        },
+        {
+          "source": "jig",
+          "title": "jig: when locking hooks wasn’t enough",
+          "note": "Build your own Claude Code",
+          "href": "https://blog.crypticsaiyan.me/2026/12/29/Build-your-own-Claude-Code.html#locking-the-door-isnt-enough"
         }
       ],
       "referenceLabel": "Sandbox and safety"

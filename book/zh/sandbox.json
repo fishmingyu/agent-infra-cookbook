@@ -16,7 +16,7 @@
   "A sandbox stands in for approval": "沙箱可以代替审批",
   "When run_command asks the user first": "run_command 什么时候要先问用户",
   "In a sandbox with no network, a command can send nothing out, so **run_command** runs **without a question**. If the app opens the whole network, the command could send out what it reads, so the user is asked first.": "沙箱不联网，命令什么都发不出去，所以 **run_command** **不用问就执行**。应用要是放开整个网络，命令就可能把读到的内容发出去，所以又要先问用户。",
-  "The price: inside `project/`, a command may change or delete any file, and nobody is asked.": "代价是，命令可以随便改、随便删 `project/` 里的文件，不会先问任何人。",
+  "The price: inside `project/`, a command may change or delete your files, and nobody is asked.": "代价是，命令可以随便改、随便删 `project/` 里的文件，不会先问任何人。",
   "Four controls on a call": "一次调用要过的四道关卡",
   "Hooks and permissions check first, approval next, the sandbox last": "先过 hook 和权限，再过审批，最后是沙箱",
   "They differ in **who decides** and **what they look at**.": "区别在于**由谁决定**、**看的是什么**。",
@@ -41,6 +41,8 @@
   "Whatever a command’s text says, the **sandbox** limits where it can **write** and whether it has a **network**. It can still **read** your files.": "不管命令上写了什么，**沙箱**都会限制它能往哪里**写**、能不能**联网**。但它照样能**读**你的文件。",
   "Hiding files from a command": "不让命令读某些文件",
   "The app can name files that commands must not read, such as `~/.ssh` (`deny_read` in the code). A command can read and print any other file, and the model is sent what it prints.": "应用可以指定哪些文件不许命令读，比如 `~/.ssh`（代码里是 `deny_read`）。其余的文件，命令都能读出来、打印出来，打印的内容会发给模型。",
+  "What a command leaves behind": "命令留下的东西",
+  "A command could write a **Git hook**, a script that Git runs at the next commit, outside the sandbox. So `.git` and a few other places like it **stay read-only**, even inside `project/`.": "命令可以写一个 **Git hook**，也就是 Git 提交时会自动执行的脚本，下次提交时它就在沙箱外运行了。所以就算在 `project/` 里，`.git` 和另外几处类似的位置也**保持只读**。",
   "On Linux the runtime starts a command through `bwrap`, bubblewrap’s program. `wrap` writes the command line for it: an option for each limit, then the command.": "在 Linux 上，运行时通过 bubblewrap 的程序 `bwrap` 启动命令。`wrap` 负责拼出它的命令行：每种限制一个选项，最后才是要执行的命令。",
   "The whole disk, read-only, and a new, empty `/tmp` that can be written.": "整个磁盘只读，另给一个全新的空 `/tmp`，可以写。",
   "On top of it `project/`, writable: this is why line 1’s write lands and line 2’s does not.": "再把 `project/` 设成可写，所以第 1 行写得成，第 2 行写不成。",
@@ -56,5 +58,6 @@
   "DeepSeek Harness: a sandbox policy per call": "DeepSeek Harness：每次调用单独定沙箱策略",
   "Process sandbox": "进程沙箱",
   "Codex: a boundary for spawned commands": "Codex：给启动的命令划边界",
+  "jig: when locking hooks wasn’t enough": "jig：只锁住 hooks 还不够",
   "Check sh setup.sh against Ada’s rule first, as the figure does": "和图里一样，先用 Ada 的规则检查 sh setup.sh"
 }
