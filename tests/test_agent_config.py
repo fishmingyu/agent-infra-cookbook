@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -77,10 +78,17 @@ def test_every_skill_is_linked_for_claude_code():
     assert sorted(path.name for path in (ROOT / ".claude" / "skills").iterdir()) == skills
 
 
-def test_verify_prints_each_check_as_it_finishes_and_the_failures_at_the_end(monkeypatch, capsys):
+@pytest.fixture
+def verify(monkeypatch, tmp_path):
+    """The verify script as a module, its lock in a folder of the test's own."""
     spec = importlib.util.spec_from_file_location("verify", VERIFY)
-    verify = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(verify)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module.tempfile, "gettempdir", lambda: str(tmp_path))
+    return module
+
+
+def test_verify_prints_each_check_as_it_finishes_and_the_failures_at_the_end(verify, monkeypatch, capsys):
     printed = []  # what was printed since the check before, as each check starts
 
     def run(argv, timeout):
@@ -94,6 +102,80 @@ def test_verify_prints_each_check_as_it_finishes_and_the_failures_at_the_end(mon
     assert printed == ["run   tests (takes a few minutes)\n",
                        "FAIL  tests\nskip  example 01_chat (needs an API key)\n", "ok    example 04_agent_loop\n"]
     assert capsys.readouterr().out == "ok    cli --help\nok    doc links\n\n---- tests ----\n1 failed\n"
+
+
+def test_verify_changed_runs_only_the_tests_and_examples_the_change_concerns(verify, monkeypatch, tmp_path):
+    for name, text in {
+        "agent/runtime.py": "class Agent: ...", "agent/ext/handoffs.py": "class Handoffs: ...\ndef main(): ...",
+        "tests/test_runtime.py": "", "tests/test_handoffs.py": "", "tests/test_teams.py": "team = Handoffs()",
+        "tests/test_web.py": "main()", "tests/book_cases.test.mjs": 'read("docs/cases.md"); new Handoffs()',
+        "tests/book_layers.test.mjs": "python -m examples.59_layers", "examples/59_layers.py": "", "docs/cases.md": "",
+        **{f"tests/test_common_{n}.py": "Agent()" for n in range(verify.COMMON + 1)},
+    }.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(verify, "ROOT", tmp_path)
+    # A module's own test file and those that use what it defines; of a name most tests use, only the module's own.
+    assert verify.tests_of(["agent/ext/handoffs.py"]) == ["tests/test_handoffs.py", "tests/test_teams.py"]
+    assert verify.tests_of(["agent/runtime.py"]) == ["tests/test_runtime.py"]
+    # A document or an example: the tests that name it. A test file: itself. A file no test names: none.
+    assert verify.tests_of(["docs/cases.md", "examples/59_layers.py"]) == [
+        "tests/book_cases.test.mjs", "tests/book_layers.test.mjs"]
+    assert verify.tests_of(["tests/test_web.py", "LICENSE"]) == ["tests/test_web.py"]
+    # Tests name files of their own AGENTS.md too, so the real one has its tests by name.
+    assert verify.tests_of(["AGENTS.md", ".agents/skills/verify/SKILL.md"]) == ["tests/test_agent_config.py"]
+    ran = []
+    monkeypatch.setattr(verify, "run", lambda argv, timeout: (ran.append(argv), (True, ""))[1])
+    monkeypatch.setattr(verify, "examples", lambda: [("04_loop", ["four"]), ("59_layers", ["fifty-nine"])])
+    monkeypatch.setattr(verify, "broken_links", list)
+    monkeypatch.setattr(verify, "changed_files", lambda ref=None: ["agent/runtime.py", "examples/59_layers.py"])
+    assert verify.main(["--changed"]) == 0
+    assert ran[0][-4:] == ["-q", "tests/test_runtime.py", "--deselect", verify.BOOK_SUITE]
+    assert ["fifty-nine"] in ran and ["four"] not in ran
+    # The test that runs all of the book's own is left out by its name, so the name has to be right.
+    file, name = verify.BOOK_SUITE.split("::")
+    assert f"def {name}():" in (ROOT / file).read_text(encoding="utf-8")
+
+
+def test_verify_takes_what_is_not_committed_or_else_the_last_commit_for_the_change(verify, monkeypatch, tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", *args],
+                       cwd=tmp_path, check=True, capture_output=True)
+
+    monkeypatch.setattr(verify, "ROOT", tmp_path)
+    git("init", "-b", "main")
+    for name in ("a.py", "b.py"):
+        (tmp_path / name).write_text("", encoding="utf-8")
+        git("add", name)
+        git("commit", "-m", name)
+    assert verify.changed_files() == ["b.py"]
+    git("switch", "-c", "work")
+    (tmp_path / "a.py").write_text("changed = True\n", encoding="utf-8")
+    (tmp_path / "new.py").write_text("", encoding="utf-8")
+    assert verify.changed_files() == ["a.py", "new.py"]
+    git("add", ".")
+    git("commit", "-m", "a and new")
+    (tmp_path / "b.py").write_text("changed = True\n", encoding="utf-8")
+    assert verify.changed_files() == ["b.py"] and verify.changed_files("main") == ["a.py", "b.py", "new.py"]
+
+
+def test_a_whole_verify_run_waits_for_the_one_before_it(verify, capsys):
+    pytest.importorskip("fcntl")
+    order = []
+
+    def second():
+        with verify.turn():
+            order.append("second")
+
+    with verify.turn():
+        waiting = threading.Thread(target=second)
+        waiting.start()
+        waiting.join(0.3)
+        assert waiting.is_alive() and order == []
+        order.append("first")
+    waiting.join(10)
+    assert order == ["first", "second"]
+    assert capsys.readouterr().out.startswith(f"wait  for the whole run in {ROOT}, which started at ")
 
 
 def test_both_tools_define_the_same_subagents():
