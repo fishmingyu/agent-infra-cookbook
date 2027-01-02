@@ -675,8 +675,8 @@ Indexes, Isolation Levels, Workspace Layers, and every lesson from Verification 
 Tracing.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
-event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
-**Go deeper**.
+event explains its consequence. Each lesson but Sharing a Finding offers the detailed event film and its alternative
+settings under **Go deeper**.
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |

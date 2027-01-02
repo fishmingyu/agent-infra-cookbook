@@ -39,7 +39,7 @@ export const readingWords = (text) => characters(text)
   : text.split(/\s+/).length;
 
 // How long a sentence beside a moving picture stays, in ms: 700ms to find it and look back at the picture, then 270ms a
-// word, some 220 words or 370 Chinese characters a minute, a beginner's pace. Every figure's Play keeps to it.
+// word, some 220 words or 370 Chinese characters a minute, a beginner's pace. Every stepped figure's Play keeps to it.
 export const readingMs = (text) => 700 + readingWords(text) * 270;
 
 // How many letters wide a text stands.

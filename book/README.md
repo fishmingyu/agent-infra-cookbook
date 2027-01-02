@@ -13,8 +13,8 @@ lesson. Direct links and progress use stable lesson ids.
 
 Most lessons show a flow figure: the parts of the runtime a mechanism touches, step by step, from Message history
 on, where the first stage's five figures play what examples 66, 47, 03, 04 and 67 send and print. Search Indexes,
-Programmatic Tools and Sharing a Finding have a figure of their own. Every lesson with resources keeps its film under
-Go deeper, as the Run trace. The home map locates each lesson
+Programmatic Tools and Sharing a Finding have a figure of their own. Every lesson with resources but Sharing a Finding
+keeps its film under Go deeper, as the Run trace. The home map locates each lesson
 in the runtime and grows stage by stage; its figures follow the light or dark theme.
 
 The first lesson in the list, [Talk to an LLM](learn/request.html), is an ungraded

@@ -311,9 +311,10 @@ follows it on narrow screens.
   scrim fade in where they stand, over 120ms. A sidebar stage opens and closes by its height over `fade` where the
   browser can tween it, and at once elsewhere or under reduced motion. A change of theme lands in one frame: no color
   eases from the old theme.
-- Play's first move waits for what is left of the shown sentence's time, counted from when the reader came to the figure,
-  the screen showing 80% of it, and at least a second, in which the eye goes from the button to the picture
-  (`watchSeen`, `waitLeft`).
+- In a flow figure and a lesson diagram, Play's first move waits for what is left of the shown sentence's time, counted
+  from when the reader came to the figure, the screen showing 80% of it, and at least a second, in which the eye goes
+  from the button to the picture (`watchSeen`, `waitLeft`). Structured Output's tokens wait their first step's whole
+  time, and a Run trace shows its first event at once.
 - A box that travels along an arrow fades in at the arrow's start and out at its end, the edge of the part the arrow
   goes into; it never slides under a part, nor stands over the part's name. A name it must cross on its way, a line's
   or a part's, fades while it passes.
@@ -1342,8 +1343,9 @@ run trace under **Go deeper** exposes the individual events and alternative cond
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
 evidence can be seen, and count its reading time from that point. A sentence's reading time is one rule for every
-figure, `readingMs` in `text.mjs`: 700ms to find the sentence and look back at the picture, then 270ms a word, some 220
-words or 370 Chinese characters a minute, a beginner's pace. Every flow figure keeps a step, once its motion ends, that
+stepped figure, `readingMs` in `text.mjs`: 700ms to find the sentence and look back at the picture, then 270ms a word,
+some 220 words or 370 Chinese characters a minute, a beginner's pace. Agent Swarm's schedule keeps a clock of its own,
+since its bars are drawn to scale. Every flow figure keeps a step, once its motion ends, that
 long and 250ms more for each thing the step brings into view or marks where it stands, as the rows a panel gains or the
 lines a check marks, up to 2s (flow.mjs `flowHolds`), and never less than its `frameMs` from its start. A thing that only loses its mark adds no time; a step with more to see
 than its rows, as a `data:` line of Streaming the reader checks against the sentence, may stay longer (`lingerMs`).
