@@ -99,22 +99,30 @@ function thingOf(figure, key) {
 }
 
 // Each member's Session as examples/53_agent_team.py leaves it: the team's run, with every Session read once it ends.
-// The lead hears of the checker's first run before its next request or after it, whichever comes first; here it waits
-// for that run to end, as in the figure.
-const TEAM_SESSIONS = `import contextlib, io, json, runpy, time
+// Whether the lead answers before the next run ends is a race, which the figure draws won: here each run of a teammate
+// ends only once the lead has said that it waits.
+const TEAM_SESSIONS = `import contextlib, io, json, runpy, threading
 from agent.ext.agents.team import Team
-from agent.loop import Hook
-class Patient(Hook):
-    def __init__(self, board): self.board = board
-    def after_tool(self, call, message, request):
-        added, end = call["function"]["name"] == "add_teammate", time.monotonic() + 60
-        while added and not self.board.mail("lead") and time.monotonic() < end:
-            time.sleep(0.01)
-        return message
+from examples import _offline
+chats, waits = _offline.team_chats, threading.Semaphore(0)
+def in_turn():
+    def lead(messages, **options):
+        reply = members[0](messages, **options)
+        if "Waiting for the team." in reply:
+            waits.release()
+        return reply
+    def teammate(chat):
+        def respond(messages, **options):
+            reply = chat(messages, **options)
+            assert json.loads(reply)["choices"][0]["finish_reason"] != "stop" or waits.acquire(timeout=60)
+            return reply
+        return respond
+    members = chats()
+    return lead, *map(teammate, members[1:])
+_offline.team_chats = in_turn
 kept = {}
 run = Team.run
 def spy(self, lead, prompt, session=None, **options):
-    lead.hooks.append(Patient(self.board))
     result = run(self, lead, prompt, session=session, **options)
     kept.update({"lead": session.get_items(), **{name: m.session.get_items() for name, m in self._members.items()}})
     return result
