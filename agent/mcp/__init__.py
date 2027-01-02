@@ -142,7 +142,8 @@ class McpServers:
 
     def update(self, tools: ToolRegistry) -> ToolRegistry:
         """`tools` with these servers' tools as they are now, after listing again the servers that announced
-        a change. For a hook's `before_request`; see docs/phase5-mcp.md.
+        a change, and with the same executor and result limit. For a hook's `before_request`; see
+        docs/phase5-mcp.md.
 
         A registry that holds every tool a server offered at its start gets all its current tools, new ones
         included; one that holds some, as a hook that offers fewer leaves it, keeps only those that remain.
@@ -155,7 +156,7 @@ class McpServers:
             every = (server.started_with or server.offered) <= held
             server.refresh()
             kept += [tool for tool in server.tools() if every or tool.name in held]
-        return ToolRegistry(kept, max_result_bytes=tools.max_result_bytes)
+        return tools.holding(kept)
 
     def resource_tools(self) -> list[Tool]:
         """list_mcp_resources and read_mcp_resource, when a server offers resources; none otherwise.

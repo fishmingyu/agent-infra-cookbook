@@ -31,4 +31,5 @@ No agent attribution: no Co-Authored-By trailer naming an agent or a model, and 
 - [ ] Every test and example runs offline (examples `01_chat` and `02_stream` excepted).
 - [ ] Docs changed with the behavior: the phase doc in `docs/`, `docs/reference/`, `docs/design.md` for a layer,
       contract or extension point, and `README.md` for the layout or the quickstart.
+- [ ] Chinese changed with the English: `book/zh/` for a lesson, `README.zh-CN.md` for `README.md`.
 - [ ] No `.env`, `sessions.db` or `.venv` is committed.

@@ -12,7 +12,7 @@ import math
 import time
 
 from agent.ext.agents.subagents import MAX_WAIT, POLL, Subagents
-from agent.messages import truncate_middle
+from agent.messages import truncate_middle, whole_characters
 from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool, cancel_requested
 
 PLACEHOLDER = "{item}"  # where each item goes in the task
@@ -20,7 +20,6 @@ MAX_ITEM = 200  # characters in one item
 MAX_ITEMS = 100  # the largest max_items: each row then keeps its number and item within its share of the table
 RESULT_BYTES = DEFAULT_MAX_RESULT_BYTES  # bytes of UTF-8 the whole table takes at most
 MARKER = 64  # bytes of a row's share kept for truncate_middle's "[... N bytes omitted ...]"
-STOPPED = ("completed", "failed", "cancelled")
 
 
 class Swarm:
@@ -149,13 +148,8 @@ def _row(number: int, item: str, result: str, share: int) -> str:
 
     Lone surrogates, which no UTF-8 text can hold, are replaced with U+FFFD; the child's record keeps them.
     """
-    head, result = _valid(f"[{number}] {item}: "), _valid(result)
+    head, result = whole_characters(f"[{number}] {item}: "), whole_characters(result)
     room = share - len(head.encode())
     if len(result.encode()) > room:
         result = truncate_middle(result, max(room - MARKER, 0))
     return head + result
-
-
-def _valid(text: str) -> str:
-    """`text` with each lone surrogate replaced by U+FFFD; a surrogate pair becomes its character."""
-    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")

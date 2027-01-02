@@ -97,9 +97,10 @@ export const CHUNKS = (() => {
   });
 })();
 
-// The words of a text in lower case, as BM25 counts them: Python's \w+ over casefolded text.
-const WORD = /[\p{L}\p{N}_]+/gu;
-export const words = (text) => text.toLowerCase().match(WORD) ?? [];
+// The words of a text in lower case, as words() in indexes.py cuts them: Python's \w+ over casefolded text, with each
+// Chinese or Japanese character a word of its own.
+const WORD = /[\p{L}\p{N}_]+/gu, UNSPACED = /[\u3040-\u30ff\u3400-\u9fff]/g;
+export const words = (text) => text.toLowerCase().replace(UNSPACED, " $& ").match(WORD) ?? [];
 
 // BM25 over texts, as agent/ext/memory/indexes.py's BM25Index scores them: k1 1.2, b 0.75, idf log(1 + (N - n + .5)/(n + .5)).
 function bm25(texts) {

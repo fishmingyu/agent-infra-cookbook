@@ -1,14 +1,18 @@
 """Always-on agents: a schedule tick or an event wakes the agent, it runs one turn on its session, and sleeps again."""
 
+from contextlib import closing
 import json
+import queue
+import sqlite3
 import threading
 
 import pytest
 
-from agent import Agent, JSONSession, ScriptedClient, Tool
+from agent import Agent, JSONSession, ScriptedClient, SQLiteSession, Tool
 from agent.ext.long_running.always_on import KEY, TICK, WAKE, AlwaysOn
 from agent.ext.long_running.durable import DurableSession
 from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
+from agent.messages import notice
 
 TASK = "Keep the July expense report up to date."
 
@@ -179,10 +183,58 @@ def test_a_failed_turn_is_recorded_and_the_next_wake_resumes_the_session():
     assert roles == ["user", "notice", "notice", "assistant"]  # both wakes, then the one answer
 
 
-def test_serve_runs_on_its_own_thread_until_stop():
+def inbox_of(*entries):
+    """An inbox that returns `entries` once, as a finished child's report comes."""
+    waiting = list(entries)
+    def inbox():
+        taken, waiting[:] = waiting[:], []
+        return taken
+    return inbox
+
+
+@pytest.mark.parametrize("lock", ["IMMEDIATE", "EXCLUSIVE"])  # the wake can read and not write, or not even read
+def test_a_wake_the_session_cannot_store_leaves_its_events_and_the_inbox_news_for_the_next(tmp_path, lock):
+    path = tmp_path / "report.sqlite"
+    client, inbox = scripted(reply("Filed.")), inbox_of(notice("The reader is done."))
+    with SQLiteSession(path) as session, closing(sqlite3.connect(path, isolation_level=None)) as other_program:
+        session._connection.execute("PRAGMA busy_timeout = 0")  # no wait for the lock
+        runner = AlwaysOn(agent(client, inbox=inbox), session, TASK)
+        runner.put("webhook", "Receipt 0.")
+        other_program.execute(f"BEGIN {lock}")
+        assert "database is locked" in runner.step()["error"]
+        other_program.execute("ROLLBACK")
+        assert [event.text for event in runner.pending()] == ["Receipt 0."] and not runner.wait(0)
+        runner.put("webhook", "Receipt 1.")
+        assert runner.wait(0) and runner.step()["answer"] == "Filed."
+        assert [item["content"] for item in session.get_items()] == [
+            TASK, f"{WAKE}webhook: Receipt 0.", f"{WAKE}webhook: Receipt 1.", "The reader is done.", "Filed."]
+
+
+def test_a_batch_the_session_refuses_costs_one_wake():
+    # It would be refused every time: kept, it would stop every later wake.
+    inbox = inbox_of({**notice("The reader is done."), "cost": float("nan")})
+    runner = AlwaysOn(agent(scripted(reply("Filed.")), inbox=inbox), JSONSession(), TASK)
+    runner.put("webhook", "Receipt 0.")
+    assert runner.step()["error"].startswith("ValueError") and runner.pending() == []
+    runner.put("webhook", "Receipt 1.")
+    assert runner.step()["answer"] == "Filed." and wakes(runner.session) == [(2, "webhook")]
+
+
+@pytest.fixture(params=["json", "sqlite", "durable"])
+def session(request, tmp_path):
+    """Each kind of session, opened by the test's thread."""
+    if request.param == "json":
+        yield JSONSession()
+    else:
+        kind = SQLiteSession if request.param == "sqlite" else DurableSession
+        with kind(tmp_path / "report.sqlite") as stored:
+            yield stored
+
+
+def test_serve_runs_on_its_own_thread_until_stop(session):
     done = threading.Event()
-    runner = AlwaysOn(agent(scripted(reply("Filed."))), JSONSession(), TASK, on_run=lambda record: done.set())
-    thread = threading.Thread(target=runner.serve)
+    runner = AlwaysOn(agent(scripted(reply("Filed."))), session, TASK, on_run=lambda record: done.set())
+    thread = threading.Thread(target=runner.serve, daemon=True)
     thread.start()
     runner.put("receipts", "A receipt arrived.")
     assert done.wait(5) and runner.runs[0]["answer"] == "Filed."
@@ -192,6 +244,82 @@ def test_serve_runs_on_its_own_thread_until_stop():
     assert not thread.is_alive() and runner.status == "stopped"
     runner.put("receipts", "Too late.")
     assert runner.step() is None and runner.wait(0) is False  # no run starts after stop()
+
+
+def test_an_event_cut_inside_an_emoji_still_wakes_the_agent(session):
+    runner = AlwaysOn(agent(scripted(reply("Filed."))), session, TASK)
+    runner.put("webhook", json.loads('"Paid \\ud83d"'))  # a sender cut its text between the emoji's two escapes
+    assert runner.step()["answer"] == "Filed."
+    assert session.get_items()[1]["content"] == f"{WAKE}webhook: Paid \ufffd"
+
+
+def reporter(session, *replies, **options):
+    """A runner whose first run asks to send the report, which needs approval, and the list of what was sent."""
+    sent = []
+    send = Tool("send_report", "Send the report.", {}, lambda: sent.append("July") or "sent", needs_approval=True)
+    respond = scripted(reply(calls=[("send_report", {})]), reply("The report is sent."), *replies)
+    runner = AlwaysOn(agent(respond, tools=[send]), session, TASK, approve=session.approve, **options)
+    runner.put("user", "Send the July report.")
+    return runner, sent
+
+
+def test_an_approval_given_on_another_thread_lets_the_runner_finish_the_call(tmp_path):
+    # The person answers in the app's thread while the runner's sleeps, and an event without text wakes it.
+    records = queue.Queue()
+    with DurableSession(tmp_path / "report.sqlite") as session:
+        runner, sent = reporter(session, on_run=records.put)
+        thread = threading.Thread(target=runner.serve, daemon=True)
+        thread.start()
+        assert records.get(timeout=5)["error"].startswith("Paused") and sent == []
+        session.resolve(session.pending_approvals[0]["id"], True, "Ada")
+        runner.put("approval")
+        assert records.get(timeout=5)["finished"].content == "The report is sent." and sent == ["July"]
+        runner.stop()
+        thread.join(5)
+
+
+def test_events_behind_a_call_that_waits_for_approval_start_one_wake_until_the_next_event(tmp_path):
+    with DurableSession(tmp_path / "report.sqlite") as session:
+        runner, sent = reporter(session, reply("Filed two."), reply("Filed the third."), max_events=2)
+        assert runner.step()["error"].startswith("Paused")
+        for n in range(3):
+            runner.put("webhook", f"Receipt {n}.")
+        assert runner.wait(0) and runner.step()["error"].startswith("Paused")
+        # None is lost, and none starts a wake that would only fail again, the one over max_events included.
+        assert [event.text for event in runner.pending()] == ["Receipt 0.", "Receipt 1.", "Receipt 2."]
+        assert not runner.wait(0)
+        session.resolve(session.pending_approvals[0]["id"], True, "Ada")
+        runner.put("approval")
+        assert runner.wait(0)
+        record = runner.step()
+        assert record["finished"].content == "The report is sent." and sent == ["July"]
+        assert [event["text"] for event in record["woke"]] == ["Receipt 0.", "Receipt 1."]
+        assert runner.wait(0) and runner.step()["answer"] == "Filed the third."  # the rest are due at once again
+
+
+def test_an_event_that_arrives_during_a_blocked_wake_starts_the_next(tmp_path):
+    with DurableSession(tmp_path / "report.sqlite") as session:
+        runner, _ = reporter(session)
+        assert runner.step()["error"].startswith("Paused")
+        resume = runner.agent.resume
+        def resume_as_one_arrives(*args, **options):
+            runner.put("webhook", "Receipt 1.")
+            return resume(*args, **options)
+        runner.agent.resume = resume_as_one_arrives
+        runner.put("webhook", "Receipt 0.")
+        assert runner.step()["error"].startswith("Paused")
+        assert [event.text for event in runner.pending()] == ["Receipt 0.", "Receipt 1."] and runner.wait(0)
+
+
+def test_ticks_do_not_stack_while_a_call_waits_for_approval(tmp_path):
+    clock = Clock()
+    with DurableSession(tmp_path / "report.sqlite") as session:
+        runner, _ = reporter(session, every=10, clock=clock)
+        assert runner.step()["error"].startswith("Paused")
+        for clock.now in (10, 20, 30):
+            assert runner.wait(0) and runner.step()["error"].startswith("Paused")
+            assert not runner.wait(0)
+        assert [(event.source, event.at) for event in runner.pending()] == [("schedule", 10)]
 
 
 def test_stop_with_cancel_stops_the_run_in_progress():

@@ -10,6 +10,8 @@ line, and exits when its standard input closes. Run it through agent.mcp, as
 examples/11_mcp.py does, rather than by hand.
 """
 
+from __future__ import annotations  # started by the machine's own python3, which can be older than uv's
+
 import json
 import sys
 

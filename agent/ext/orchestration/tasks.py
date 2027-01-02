@@ -37,6 +37,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 from typing import Callable
 
@@ -160,20 +161,41 @@ def add_worktree(repo, directory, branch: str, start: str, merge: tuple[str, ...
     """Make `directory` a worktree of `repo` on the new branch `branch` and return the commit it starts from.
 
     The branch starts at the commit `start`, and the branches `merge` are merged into it one by one. Raises OSError
-    when git refuses, as it does for a branch that exists; when a merge fails or is stopped, the worktree and the
-    branch are removed again.
+    when git refuses. A branch that exists, or a directory that holds anything, is refused before anything is made,
+    and left as it is; when git fails later or is stopped, the worktree and the branch are removed again.
     """
     directory = Path(directory).resolve()  # git would read a relative one from `repo`, not from here
-    git(repo, "worktree", "add", "-b", branch, str(directory), start)
+    # Git refuses these two as well. Asked here first, so that the cleanup below removes only what this call made.
+    if has_branch(repo, branch):
+        raise OSError(f"git worktree: a branch named '{branch}' already exists")
+    if directory.exists() and any(directory.iterdir()):
+        raise OSError(f"git worktree: '{directory}' already exists")
     try:
+        git(repo, "worktree", "add", "-b", branch, str(directory), start)
         for other in merge:  # by its full name: a tag may have the short one, and git would take the tag
             git(directory, "merge", "--no-edit", "-m", f"Merge branch '{other}' into {branch}", f"refs/heads/{other}")
         return git(directory, "rev-parse", "HEAD")
     except BaseException:
-        with contextlib.suppress(OSError):
-            git(repo, "worktree", "remove", "--force", str(directory))
-            git(repo, "branch", "-D", branch)
+        remove_worktree(repo, directory, branch)
         raise
+
+
+def has_branch(repo, branch: str) -> bool:
+    """Whether `repo` has a branch named `branch`; a tag of that name is none."""
+    try:
+        return bool(git(repo, "rev-parse", "--verify", f"refs/heads/{branch}"))
+    except OSError:
+        return False
+
+
+def remove_worktree(repo, directory, branch: str) -> None:
+    """Remove the worktree `directory` with all it holds, and the branch `branch`, as far as they are there. What
+    cannot be removed stays, and nothing is raised: the error that led here is the one the caller should see."""
+    with contextlib.suppress(OSError):  # --force twice, since git locks a worktree while it makes it
+        git(repo, "worktree", "remove", "--force", "--force", str(directory))
+    shutil.rmtree(directory, ignore_errors=True)  # a stopped git can forget the worktree and leave its files
+    with contextlib.suppress(OSError):
+        git(repo, "branch", "-D", branch)
 
 
 def changed(directory, base: str) -> list[str]:

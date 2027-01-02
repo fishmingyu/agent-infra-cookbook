@@ -591,8 +591,8 @@ def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path)
     for trial in report.tasks[0].trials:  # the second spawn found its slot free
         assert trial.outcome == "passed" and [child["usage"] for child in trial.subagents] == [
             [{"prompt_tokens": 2, "completion_tokens": 1, "cost": 0.5}]]
-    lines = [json.loads(line) for line in path.read_text().splitlines()]  # a lone surrogate is escaped
-    assert [line["subagents"][0]["answer"] for line in lines] == ["x\ud800", "x\ud800"]
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [line["subagents"][0]["answer"] for line in lines] == ["x\ufffd", "x\ufffd"]  # as any reply is read
 
 
 def test_a_childs_summary_requests_count_in_the_totals():
@@ -604,6 +604,6 @@ def test_a_childs_summary_requests_count_in_the_totals():
 
 def test_a_record_holding_a_lone_surrogate_is_written_as_an_escape(agent, tmp_path):
     path = tmp_path / "trials.jsonl"
-    run_eval(agent, [task(expect=[{"type": "contains", "value": "x"}])],
-             fixture=lambda t, n: scripted(reply("x\ud800")), record=path)  # text UTF-8 cannot hold
-    assert json.loads(path.read_text(encoding="utf-8"))["answer"] == "x\ud800"
+    refusal = json.dumps({"error": {"message": "x\ud800"}})  # an API error may quote text UTF-8 cannot hold
+    run_eval(agent, [task()], fixture=lambda t, n: lambda **kwargs: refusal, record=path)
+    assert json.loads(path.read_text(encoding="utf-8"))["error"].endswith("x\ud800")

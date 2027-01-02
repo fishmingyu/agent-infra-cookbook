@@ -886,7 +886,7 @@ def test_a_lone_surrogate_in_a_long_message_is_cut_like_any_other_text():
              {'role': 'user', 'content': 'now'}, {'role': 'assistant', 'content': 'ok'}]
     plan = plan_compaction(items, 16_000)
     assert plan.omitted == 0 and 'bytes omitted' in plan.prompt[1]['content']
-    assert '\\ud83d' in plan.prompt[1]['content']
+    assert '\ufffd' in plan.prompt[1]['content']  # half an emoji, which no request can carry
     json.dumps(plan.prompt).encode()  # the request can be sent
 
 

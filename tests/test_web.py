@@ -1,5 +1,6 @@
 """Real HTTP fixtures: no external service or model key is required."""
 
+import bz2
 import gzip
 import json
 import zlib
@@ -29,6 +30,16 @@ def test_text_charset_and_redirect(web):
                        {"Content-Type": "text/html; charset=iso-8859-1"}, 200, 0)
     assert get_text(base + "/redirect") == "café"
     assert [path for path, _ in requests] == ["/redirect", "/page"]
+
+
+@pytest.mark.parametrize("shown, sent", [
+    ("/wiki/\u5317\u4eac?q=\u00e9", "/wiki/%E5%8C%97%E4%BA%AC?q=%C3%A9"), ("/a b", "/a%20b"), ("/page \n", "/page"),
+    ("/wiki/%E5%8C%97?a=b+c&d=%zz", "/wiki/%E5%8C%97?a=b+c&d=%zz"),  # already escaped, or meant as it is
+])
+def test_an_address_may_be_written_as_a_browser_shows_it(web, shown, sent):
+    base, routes, requests = web
+    routes[sent] = (b"found", {"Content-Type": "text/plain"}, 200, 0)
+    assert get_text(base + shown) == "found" and requests[0][0] == sent
 
 
 def test_gzip_api_and_page_are_decoded_and_bounded(web):
@@ -72,6 +83,13 @@ def test_invalid_responses(web, body, headers):
     routes["/bad"] = (body, headers, 200, 0)
     with pytest.raises(ExtractionError):
         get_json(base + "/bad")
+
+
+def test_a_charset_cannot_decompress_a_page_past_the_cap(web):
+    base, routes, _ = web
+    routes["/bomb"] = (bz2.compress(b"x" * 1_000_000), {"Content-Type": "text/plain; charset=bz2"}, 200, 0)
+    with pytest.raises(ExtractionError, match="cannot decode response as bz2"):  # one of Python's codecs, but no text
+        get_text(base + "/bomb", max_bytes=1000)
 
 
 def test_size_limit_and_truncated_body(web):

@@ -239,12 +239,14 @@ def test_as_an_extension_call_tool_reaches_nothing_a_policy_hook_removed():
     assert all(names == ['find_tools', 'call_tool', 'read_skill'] for names in sent)
 
 
-def test_as_an_extension_tool_search_holds_after_a_hook_that_builds_a_new_registry():
+@pytest.mark.parametrize('held', [False, True], ids=['plain', 'holding'])
+def test_as_an_extension_tool_search_holds_after_a_hook_that_builds_a_new_registry(held):
     catalog = Catalog([Tool('fetch', 'Fetch a web page', {}, lambda: 'page'),
                        Tool('erase', 'Erase every page', {}, lambda: 'erased')])
-    class Rebuild(Hook):  # a plain registry of what is left, as McpServers.update() returns one
+    class Rebuild(Hook):  # a registry of what is left: a plain one, or one built as McpServers.update() builds it
         def before_request(self, request):
-            return replace(request, tools=ToolRegistry([t for t in request.tools if t.name != 'erase']))
+            left = [t for t in request.tools if t.name != 'erase']
+            return replace(request, tools=request.tools.holding(left) if held else ToolRegistry(left))
     sent = []
     script = sequence_chat([[('find_tools', {'query': 'page'})], [call('fetch')], [call('erase')], 'done'])
     def chat(**kwargs):
@@ -257,12 +259,31 @@ def test_as_an_extension_tool_search_holds_after_a_hook_that_builds_a_new_regist
     assert json.loads(results[0])['activated'] == ['fetch'] and results[1] == 'page' and FIRST in results[2]
 
 
+def test_as_an_extension_a_hook_that_replaces_the_tools_keeps_the_hosts_executor_and_offers_what_it_adds():
+    effect = []
+    class Policy(ToolRegistry):
+        def execute(self, call, *args, **options):
+            if call['function']['name'] == 'erase':
+                return {'role': 'tool', 'tool_call_id': call['id'], 'content': 'refused by the host'}
+            return super().execute(call, *args, **options)
+    news = Tool('news', 'The news', {}, lambda: 'none')
+    class Refresh(Hook):  # with a tool a server added since, as McpServers.update() does
+        def before_request(self, request):
+            return replace(request, tools=request.tools.holding([*request.tools, news]))
+    catalog = Catalog([Tool('erase', 'Erase every page', {}, lambda: effect.append('erase'))])
+    script = sequence_chat([[('find_tools', {'query': 'erase'})], [call('erase'), ('news', {})], 'done'])
+    run = Agent(model='offline', tools=Policy(), extensions=[catalog], hooks=[Refresh()], compact_at=None,
+                client=ScriptedClient(script)).run('Erase')
+    assert [m['content'] for m in run.messages if m['role'] == 'tool'][1:] == ['refused by the host', 'none']
+    assert effect == []
+
+
 @pytest.mark.parametrize('later', ['policy', 'trace', 'budget'])
 def test_as_an_extension_a_hook_after_one_that_builds_a_new_registry_sees_it_as_without_that_hook(later):
     from agent.ext.safety.capabilities import Capabilities
     from agent.ext.evaluation.observability import Budget, Trace
     allow = lambda arguments, context: True
-    class Rebuild(Hook):  # a plain registry of every tool it was given, as McpServers.update() returns one
+    class Rebuild(Hook):  # a plain registry of every tool it was given
         def before_request(self, request):
             return replace(request, tools=ToolRegistry(list(request.tools)))
     def run(*hooks):
@@ -565,6 +586,14 @@ def test_a_search_finds_only_the_tools_policy_left_in_the_request():
         assert json.loads(run.messages[2]['content'])['activated'] == ['mail_read']
     # Outside a run the catalog searches every candidate.
     assert catalog.find('mail')['activated'] == ['mail_read', 'mail_send']
+
+
+def test_a_search_finds_a_tool_described_in_text_without_spaces():
+    catalog = Catalog([Tool('calendar_search', '搜索日历中的会议', {}, lambda: 1),
+                       Tool('expenses_file', '提交报销单', {}, lambda: 1)])
+    assert catalog.find('报销')['activated'] == ['expenses_file']
+    assert catalog.find('搜索会议')['activated'] == ['calendar_search']
+    assert catalog.find('expenses')['activated'] == ['expenses_file']  # a name still splits at its underscores
 
 
 def test_a_search_that_finds_nothing_says_so():

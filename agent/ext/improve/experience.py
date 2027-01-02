@@ -80,8 +80,8 @@ def admit(skill: Skill, root: str | Path, build: Callable[[list[Skill]], Agent],
     """Move a staged skill into `root` if no held-out task does worse with it and `approve` allows it.
 
     `build(skills)` returns the application's agent with those skills in its Catalog. The held-out tasks run
-    with the admitted skills, then with them and the draft; a task whose pass@1 falls, or cannot be scored
-    with the draft, refuses it before anyone is asked. Then `approve` receives the call to admit_skill, whose
+    with the admitted skills, then with them and the draft; a task whose pass@1 falls, or that either run leaves
+    without a score, refuses it before anyone is asked. Then `approve` receives the call to admit_skill, whose
     arguments hold the skill's name, its SKILL.md text and each task's two scores, under the rule of a tool
     that needs approval: True moves the directory, anything else refuses it, with the reason when it returns
     one. An empty `held_out` raises ValueError. `fixture`, `prepare`, `observe` and `grade` go to run_eval."""
@@ -94,7 +94,10 @@ def admit(skill: Skill, root: str | Path, build: Callable[[list[Skill]], Agent],
     current = installed(root)
     before = {task.task: task.pass_at(1) for task in run_eval(build(current), held_out, **options).tasks}
     after = {task.task: task.pass_at(1) for task in run_eval(build([*current, skill]), held_out, **options).tasks}
-    worse = [name for name in after if after[name] is None or (before[name] is not None and after[name] < before[name])]
+    unscored = [name for name in after if None in (before[name], after[name])]
+    if unscored:  # every trial an error: without both scores, a task that got worse would not show
+        return Admission(skill.name, False, f"held-out tasks could not be scored: {', '.join(unscored)}", before, after)
+    worse = [name for name in after if after[name] < before[name]]
     if worse:
         return Admission(skill.name, False, f"held-out tasks did worse with it: {', '.join(worse)}", before, after)
 

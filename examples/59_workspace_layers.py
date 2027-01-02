@@ -59,7 +59,7 @@ def show_diff(overlay: Overlay, workspace: Path) -> None:
 
 
 with tempfile.TemporaryDirectory() as directory:
-    workspace, store = Path(directory, "workspace"), Path(directory, "layer")
+    workspace, store = Path(directory).resolve() / "workspace", Path(directory).resolve() / "layer"
     workspace.mkdir()
     (workspace / "july_report.csv").write_text(REPORT, encoding="utf-8")
     overlay = Overlay(workspace, store)

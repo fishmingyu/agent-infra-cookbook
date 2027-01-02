@@ -104,6 +104,28 @@ def test_verify_prints_each_check_as_it_finishes_and_the_failures_at_the_end(ver
     assert capsys.readouterr().out == "ok    cli --help\nok    doc links\n\n---- tests ----\n1 failed\n"
 
 
+def test_verify_names_each_link_to_a_file_or_a_heading_that_is_not_there(verify, monkeypatch, tmp_path):
+    monkeypatch.setattr(verify, "ROOT", tmp_path)
+    assert verify.broken_links() == ["git lists no Markdown files here"]
+    (tmp_path / "README.md").write_text("""# The `Agent` class, [twice](loop.md)
+[a file](loop.md) [a heading](loop.md#runtime-hooks-1) [one here](#the-agent-class-twice) [a site](https://a.org/b#c)
+<img src="home.webp"> [an id](loop.md#end)
+`[code](gone.md)`
+```
+[code](gone.md)
+```
+""")
+    (tmp_path / "loop.md").write_text('## Runtime hooks\n## Runtime hooks\n<a id="end"></a>\n')
+    (tmp_path / "home.webp").touch()
+    for command in (["init", "-q"], ["add", "."]):
+        subprocess.run(["git", *command], cwd=tmp_path, check=True)
+    assert verify.broken_links() == []
+    (tmp_path / "loop.md").write_text("## Hooks\n")
+    (tmp_path / "home.webp").unlink()
+    assert verify.broken_links() == [
+        "README.md: loop.md#runtime-hooks-1", "README.md: home.webp", "README.md: loop.md#end"]
+
+
 def test_verify_changed_runs_only_the_tests_and_examples_the_change_concerns(verify, monkeypatch, tmp_path):
     for name, text in {
         "agent/runtime.py": "class Agent: ...", "agent/ext/handoffs.py": "class Handoffs: ...\ndef main(): ...",

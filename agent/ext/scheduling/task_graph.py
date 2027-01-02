@@ -8,6 +8,8 @@ records in that same journal; neither a cancellation mark nor a missing local Fu
 from hashlib import sha256
 import json
 
+from agent.messages import strict_json
+
 
 def _json(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False)
@@ -18,16 +20,7 @@ def _digest(value):
 
 
 def _read(body, digest):
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('duplicate task graph record key')
-            result[key] = value
-        return result
-    def invalid(value):
-        raise ValueError('non-finite task graph record')
-    value = json.loads(body, object_pairs_hook=unique, parse_constant=invalid)
+    value = strict_json(body, 'a task graph record')
     if _digest(value) != digest:
         raise ValueError('task graph record digest mismatch')
     return value
@@ -204,8 +197,11 @@ class TaskGraph:
         return value
 
     def unfinished(self, task):
-        return [row[0] for row in self.db.execute("SELECT revision FROM phase_events WHERE task=? "
-                "AND action='started' ORDER BY revision", (task,)) if self.end_receipt(task, row[0]) is None]
+        """The started claims whose invocation may still run. A claim ended with its end receipt, or when any event but
+        a cancellation follows it: the checkpoint its phase returned, or a host's recovery of its stopped owner."""
+        action = dict(self.db.execute('SELECT revision,action FROM phase_events WHERE task=?', (task,)))
+        return [claim for claim in sorted(action) if action[claim] == 'started'
+                and action.get(claim + 1) in (None, 'cancel_requested') and self.end_receipt(task, claim) is None]
 
     def settled(self, task, trail=None):
         """A completed result is known; a cancellation also needs joined invocations and drained children."""

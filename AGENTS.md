@@ -140,9 +140,9 @@ says how.
 A session that changes the book keeps it served for as long as it works, so the
 person can open the page at any moment:
 
-- When the session starts, serve the book on a port no other session uses and
-  give the person the address: `uv run python scripts/build_book.py serve --port 3109`.
-  In Claude Code, run that command in the background so it keeps serving while you work.
+- When the session starts, build the book with `uv run python scripts/build_book.py build`, serve it on a
+  port no other session uses and give the person the address: `uv run python scripts/build_book.py serve --port 3109`.
+  In Claude Code, run the second command in the background so it keeps serving while you work.
 - After a change, run `uv run python scripts/build_book.py build` and reload;
   the server keeps running. [book/README.md](book/README.md) has the rest.
 - Check that the address still answers on a timer and before each report, and
@@ -168,8 +168,10 @@ person can open the page at any moment:
 - `tests` (`.github/workflows/tests.yml`) runs on every pull request and on
   `main` after each merge: the full suite with the real bubblewrap and Docker
   sandboxes, then `verify.py --skip-tests` for the examples, the CLI and the
-  documentation links. A new push to a pull request cancels the run it
-  replaces. Seatbelt is tested only when the suite runs on a Mac.
+  documentation links, and last a lesson of the book opened in Chrome. A second
+  job runs the suite on Python 3.10, the oldest the package supports. A new push
+  to a pull request cancels the run it replaces. Seatbelt is tested only when
+  the suite runs on a Mac.
 - `pages` (`.github/workflows/pages.yml`) builds the book from `main` after each merge, or when started
   by hand, and publishes `book/html` on GitHub Pages. It needs the repository's Pages source set to
   GitHub Actions; the build checks every local link and asset before anything is uploaded.

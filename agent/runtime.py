@@ -23,12 +23,11 @@ from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, capped
 from agent.context.background import SummaryDriver
 from agent.context.session import RATIO_LIMITS, Session, checked_report
 from agent.context.control import ControlCheckpoint, check_control_state
-from agent.errors import (APIError, APIStatusError, AgentError, Cancelled, ConfigError,
-                          ContextLimitExceeded, MaxTurnsExceeded)
+from agent.errors import APIError, APIStatusError, Cancelled, ConfigError, ContextLimitExceeded, MaxTurnsExceeded
 from agent.loop import AnswerView, Hook, Loop, Request, Run, ToolCheckpoint, Verdict, finish, with_done
 from agent.messages import is_request, marks_answer, model_messages, sends_back
 from agent.model.client import (DEFAULT_MODEL, Client, ModelClient, ModelLimits, chat_body, client_limits,
-                                origin_client, read_limits)
+                                known_limits, origin_client, read_limits)
 from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
@@ -376,7 +375,7 @@ class Agent:
         """A run's lookup of model limits without a session: `context_window` for every model when set."""
         if self.context_window:
             return lambda model: ModelLimits(window=self.context_window)
-        return lambda model: _client_limits(client, model)
+        return lambda model: known_limits(client, model)
 
     def _steps(self, loop: Loop, user: dict | None, session: Session | None, control: "_ContextControl | None",
                compact_after_run: bool, model_owner=None) -> Generator[dict, None, AgentResult]:
@@ -742,7 +741,7 @@ class _ContextControl:
             found = ModelLimits(window=self.agent.context_window)
         else:
             if model not in self.known:
-                self.known[model] = _client_limits(self.client, model)
+                self.known[model] = known_limits(self.client, model)
             found = self.known[model]
         window = min((limit for limit in (found.window, found.input) if limit), default=None)
         return replace(found, window=min(window, self.stated) if window and self.stated else window or self.stated)
@@ -795,23 +794,8 @@ class _ContextControl:
 
     def prepare(self, run: AgentResult) -> Generator[dict, None, list[dict]]:
         """The loop's `prepare`: send the session's view, compacting first when it may be too large."""
-        if self.checkpoint is not None and not self.turn_open:
-            self.logical_turn += 1
-            self.turn_open = True
-            self.overflow_used = False
-        if self.pending_generation is not None:
-            pending, self.pending_generation = self.pending_generation, None
-            view, self.expected_request = pending['view'], pending['request']
-            self.sent = view
-            self._measured(run, view, self._known_size(self.session.get_items(), self.measured_at))
+        if self.checkpoint is not None and (view := (yield from self._continued(run))) is not None:
             return view
-        if self.summary is not None:
-            yield {'type': 'compacting'}
-            view = self.resume_summary(run)
-            if view is not None:
-                self.sent, self.has_response = view, False
-                self.save()
-                return view
         items = self.session.get_items()
         self.remember(run, items)
         compact_at = self.agent.compact_at
@@ -1109,6 +1093,29 @@ class _ContextControl:
             run.compacted = True
         self.summary, self.phase = None, 'idle'
         return marker is not None, True
+
+    def _continued(self, run: AgentResult) -> Generator[dict, None, list[dict] | None]:
+        """Before a run with a control checkpoint prepares a request: count a new turn, unless it stopped inside this
+        one, and return the view it goes on with, that of the request it had prepared or the one its unfinished
+        summary leaves. None when there is neither, to prepare as usual."""
+        if not self.turn_open:
+            self.logical_turn += 1
+            self.turn_open = True
+            self.overflow_used = False
+        if self.pending_generation is not None:
+            pending, self.pending_generation = self.pending_generation, None
+            view, self.expected_request = pending['view'], pending['request']
+            self.sent = view
+            self._measured(run, view, self._known_size(self.session.get_items(), self.measured_at))
+            return view
+        if self.summary is not None:
+            yield {'type': 'compacting'}
+            view = self.resume_summary(run)
+            if view is not None:
+                self.sent, self.has_response = view, False
+                self.save()
+                return view
+        return None
 
     def resume_summary(self, run: AgentResult) -> list[dict] | None:
         """Finish a saved summary operation, preserving later batches; a newer marker supersedes the old work."""
@@ -1522,14 +1529,6 @@ def _new_request(session: Session, user: dict) -> list[dict]:
     if last is not None and (is_request(last) or sends_back(last)):
         return [{"role": "user", "content": UNANSWERED}, user]
     return [user]
-
-
-def _client_limits(client: ModelClient, model: str) -> ModelLimits:
-    """What `client` reports for `model`; unknown when its model list cannot be read."""
-    try:
-        return client_limits(client, model)
-    except APIError:
-        return ModelLimits()
 
 
 def output_tokens(params: dict) -> int:

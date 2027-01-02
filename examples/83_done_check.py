@@ -102,7 +102,7 @@ def main() -> None:
         def desk(name: str) -> tuple[Path, list[Tool], Policy]:
             """A folder of its own: checks/, which holds Kim's check, and work/, all that the agent's tools reach. The
             check runs in the folder above both, where it may read but not write."""
-            folder = Path(directory) / name
+            folder = Path(directory).resolve() / name
             (folder / "checks").mkdir(parents=True)
             (folder / "checks/check_report.py").write_text(CHECK_REPORT, encoding="utf-8")
             (folder / "work").mkdir()

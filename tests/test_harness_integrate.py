@@ -7,9 +7,11 @@ import shutil
 
 import pytest
 
+from agent.ext.orchestration import tasks as runner
 from agent.ext.orchestration.harness import Scripted, Worker
 from agent.ext.orchestration.integrate import Candidate, integrate
 from agent.ext.orchestration.tasks import Task, git, run_tasks
+from agent.tools.shell.command import run as run_command
 from agent.tools.shell.sandbox import Sandbox
 
 pytestmark = pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None,
@@ -463,6 +465,43 @@ def test_a_check_that_fails_where_the_queue_starts_raises_and_leaves_no_queue(tm
     with pytest.raises(OSError):
         git(bench.repo, "rev-parse", "--verify", "refs/heads/queue")
     assert bench.integrate(tasks)["a"].status == "merged"  # with a check that passes there, the queue is made
+
+
+def test_ctrl_c_while_git_makes_the_queues_worktree_leaves_no_queue_and_the_next_call_makes_it(tmp_path, monkeypatch):
+    bench = Bench(tmp_path, a=[turn(writes("a.txt"))])
+    tasks = bench.done(A)
+
+    def stopped(directory, *arguments):
+        done = git(directory, *arguments)
+        if arguments[:2] == ("worktree", "add"):
+            raise KeyboardInterrupt
+        return done
+
+    monkeypatch.setattr(runner, "git", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        bench.integrate(tasks)
+    monkeypatch.undo()
+    assert not (bench.root / "queue").exists() and git(bench.repo, "branch", "--list", "queue") == ""
+    assert bench.integrate(tasks)["a"].status == "merged"
+
+
+def test_ctrl_c_in_the_first_check_is_raised_though_git_cannot_remove_what_the_check_wrote(tmp_path, monkeypatch):
+    bench = Bench(tmp_path, a=[turn(writes("a.txt"))])
+    tasks, queue = bench.done(A), bench.root / "queue"
+
+    def stopped(*arguments, **options):
+        run_command(*arguments, **options)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("agent.ext.orchestration.integrate.run_command", stopped)
+    with pytest.raises(KeyboardInterrupt):  # and not git's OSError: Permission denied
+        bench.integrate(tasks, check="mkdir kept; touch kept/file; chmod a-w kept")
+    monkeypatch.undo()
+    assert git(bench.repo, "branch", "--list", "queue") == ""
+    if queue.exists():  # as it does unless the tests run as root
+        (queue / "kept").chmod(0o755)
+        shutil.rmtree(queue)
+    assert bench.integrate(tasks)["a"].status == "merged"
 
 
 def test_a_first_check_that_cannot_be_run_leaves_no_queue_that_skipped_it(tmp_path):

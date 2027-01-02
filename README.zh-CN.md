@@ -40,7 +40,7 @@
 
 ## 快速开始
 
-需要 Python 3.10 或更高版本，以及 [uv](https://docs.astral.sh/uv/getting-started/installation/)。
+需要 Python 3.10 或更高版本，以及 [uv](https://docs.astral.sh/uv/getting-started/installation/)。用 Windows 的话，请在 [WSL](https://learn.microsoft.com/windows/wsl/install) 里操作：有些示例，比如要执行 shell 命令的，只能在 Linux 或 macOS 上运行。
 
 ```bash
 git clone https://github.com/fishmingyu/agent-infra-cookbook.git
@@ -49,7 +49,7 @@ uv sync
 uv run python -m examples.04_agent_loop --offline
 ```
 
-这个示例里，模型的回复是预先写好的，它调用的 Python 工具则会真正执行：经过三次模型请求，得出 `(2 + 3) + (4 + 5) = 14.`，全程不需要 API key。没装 uv 的话，在自己的 Python 环境里运行 `python -m examples.04_agent_loop --offline` 也一样。
+这个示例里，模型的回复是预先写好的，它调用的 Python 工具则会真正执行：经过三次模型请求，得出 `(2 + 3) + (4 + 5) = 14.`，全程不需要 API key。没装 uv 的话，在自己的 Python 环境里运行 `python3 -m examples.04_agent_loop --offline` 也一样。
 
 ### 接入真实模型
 
@@ -80,7 +80,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 
 ## The Agent Lab
 
-[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/zh/) 是这份代码配套的互动课程，共十三个阶段，从发出第一个模型请求讲起，一直讲到能自我改进的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key。核心课、选修课和研究案例都有中文讲解，也可以读[英文版](https://fishmingyu.github.io/agent-infra-cookbook/)。
+[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/zh/) 是这份代码配套的互动课程，共十三个阶段，从发出第一个模型请求讲起，一直讲到能自我改进的 Agent；[学习路径](docs/learning-path.md)把它分成核心课和选修的进阶课。每一课都有一段可以逐步播放的动画图解、对应的源码和一个能运行的示例；每个阶段都有一道设计题，把学到的思路用到贯穿始终的报表助手上。学这门课不需要 API key，只有第一课的示例要调用真实模型。核心课、选修课和研究案例都有中文讲解，也可以读[英文版](https://fishmingyu.github.io/agent-infra-cookbook/)。
 
 从[调用大模型](https://fishmingyu.github.io/agent-infra-cookbook/zh/learn/request.html)开始：自己拼一个请求，看看它的 JSON 请求体、模型的响应，以及流式返回的每个事件。想在本地构建和预览课程页面，见 [book/README.md](book/README.md)。
 
@@ -114,7 +114,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 |  | [异步工具](docs/phase7-async-tools.md) | 在后台运行的工具，结果随下一次请求交给模型 | [`15`](examples/15_async_tools.py) |
 | 9. 两个 Agent 之间 | [子 Agent](docs/phase5-subagents.md) | 在后台工作、完成后向主 Agent 汇报的子 Agent | [`10`](examples/10_subagents.py) [`56`](examples/56_async_subagents.py) [`32`](examples/32_durable_children.py) |
 |  | [Agent 交接](docs/phase20-handoffs.md) | 把一次对话从一个 Agent 交给另一个，每个 Agent 有自己的指令和工具 | [`52`](examples/52_handoffs.py) |
-|  | [Agent 团队](docs/phase21-agent-teams.md#mail-is-pushed-before-the-next-request) | 一个 Agent 给另一个 Agent 发消息，对方在下一次请求之前读到 | [`84`](examples/84_message_an_agent.py) |
+|  | [Agent 团队](docs/phase21-agent-teams.md#one-message-between-two-agents) | 一个 Agent 给另一个 Agent 发消息，对方在下一次请求之前读到 | [`84`](examples/84_message_an_agent.py) |
 |  | [共享状态](docs/phase14-coordination.md) | 几个 Agent 共同写的一份记录，拿着旧版本来写会被拒绝 | [`22`](examples/22_coordination.py) |
 | 10. 一群 Agent | [Agent 集群（Agent Swarm）](docs/phase19-agent-swarm.md) | 对一批条目执行同一个任务，每个条目交给一个子 Agent，同时只跑几个 | [`51`](examples/51_agent_swarm.py) |
 |  | [Agent 团队](docs/phase21-agent-teams.md) | 一个负责人和几个有名字的队友，共用一张任务列表 | [`53`](examples/53_agent_team.py) |
@@ -130,7 +130,7 @@ uv run python -m agent              # 在终端里和 Agent 对话
 
 还有一章不在表里：[决策模型](docs/phase17-decisions.md)讲怎样让模型在给定的选项里做判断，结果经过校验，重启后也不会丢；示例是 [`26`](examples/26_decisions.py) [`30`](examples/30_decision_budget.py) [`35`](examples/35_decision_results.py)。它没有对应的课，和其他[课程没有讲到的运行时部分](docs/learning-path.md#runtime-the-course-does-not-teach)一起列在学习路径里。
 
-按文件名运行示例，例如 `uv run python -m examples.04_agent_loop`。其中 `03` 到 `06`、`09` 和 `47` 默认调用真实模型，加上 `--offline` 才离线运行；`01_chat` 和 `02_stream` 只能调用真实模型；其余示例都离线运行，不需要 API key。
+按文件名运行示例，例如 `uv run python -m examples.66_message_history`。其中 `03` 到 `06`、`09` 和 `47` 默认调用真实模型，加上 `--offline` 才离线运行；`01_chat` 和 `02_stream` 只能调用真实模型；其余示例都离线运行，不需要 API key。`62` 和 `63` 还需要 bubblewrap 或 Seatbelt。
 
 ## 代码结构
 

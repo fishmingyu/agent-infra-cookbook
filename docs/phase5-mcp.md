@@ -258,19 +258,23 @@ asking would start it.
      instead; one that answers 404 or 405 is not asked again.
    - A stream that ends is opened again after a pause that grows from one
      second to thirty; `close()` ends it.
-4. **Calls**: `tools/call`, one JSON-RPC message per line. A reader thread
-   matches each response to its request by id, and writes happen under a
-   lock, so the parent agent and its [subagents](phase5-subagents.md) can call
-   one server at the same time.
+4. **Calls**: `tools/call`, one JSON-RPC message per line. One thread writes the
+   messages and another reads the responses, matching each to its request by id,
+   so the parent agent and its [subagents](phase5-subagents.md) can call one
+   server at the same time. A server that stops reading holds up only the thread
+   that writes: its calls still time out, and it can still be closed.
 5. **Close**: stdin is closed; after two seconds the process group gets SIGTERM,
-   then after two more SIGKILL.
+   then after two more SIGKILL. Windows has no such signals: there the server itself
+   is ended after the first two seconds, and a program it started keeps running.
 
 A request the server sends to the client on its own, outside a result, such as
 an older server's `roots/list` or `sampling/createMessage`, is answered with
-"method not supported". A 2026-07-28 server asks for these inside a result
-instead, and the client answers when given the callback; see
+"method not supported". Only `ping`, with which a server asks whether the client
+is still there, gets its empty answer. A 2026-07-28 server asks for the others
+inside a result instead, and the client answers when given the callback; see
 [Input the server asks for](#input-the-server-asks-for). Lines on stdout that
-are not JSON are skipped.
+are not JSON are skipped; one that holds an array, as 2025-03-26 allowed, is
+several messages.
 
 A server can change its tools while it runs. Its
 `notifications/tools/list_changed` sets `server.changed`, and `refresh()` lists
@@ -300,6 +304,9 @@ class McpTools(Hook):
 
 agent = Agent(tools=servers.tools(), hooks=[McpTools()])
 ```
+
+The registry `update()` returns runs calls as the given one does, so a rule in
+the `execute()` of a `ToolRegistry` subclass holds for a server's new tools too.
 
 A stdio server that exits on its own is started again by the next request,
 handshake and all, at most `max_restarts` times (3 by default); the request it
@@ -451,7 +458,8 @@ offered only when given:
 
 A sampling request spends the person's tokens on the server's prompt, so the
 CLI shows the prompt and asks `Let it? [y/N]` first, sends text messages only,
-and uses the chat's model; a refusal fails the call. Its roots are the
+and uses the chat's model; a refusal fails the call. An answer cut at the server's
+`maxTokens` goes back with that as its `stopReason`. Its roots are the
 `--workspace` directory. A request for a URL to open still fails the call.
 
 ## Tools in the registry
@@ -494,7 +502,7 @@ call other tools. Connect servers you would trust to run code on your machine.
 | the run's `cancel` event is set | `notifications/cancelled`, or for a 2026-07-28 HTTP server its stream shut down; the call fails with `Cancelled` within a tenth of a second |
 | Ctrl+C while waiting | `notifications/cancelled`; the interrupt propagates as [sessions](reference/sessions.md#recording-and-recovery) describes |
 | the server exits | waiting calls fail with `McpError` naming the end of its stderr; the next request starts it again, up to `max_restarts` times, after which calls fail as "not running" |
-| an HTTP error or a lost connection | the call fails with `McpError` naming the status, and the start of the body if it is JSON or plain text |
+| an HTTP error, a redirect, a lost connection or an answer that is cut off | the call fails at once with `McpError`, naming the status, and the start of an error's body if it is JSON or plain text |
 
 A late answer to a cancelled request is ignored.
 

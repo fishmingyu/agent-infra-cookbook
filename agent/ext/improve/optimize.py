@@ -50,14 +50,14 @@ def optimize(agent: Agent, search: Sequence[EvalTask], held_out: Sequence[EvalTa
 
     Each round sends one request through `client` (the agent's by default) with the current prompt, the search
     trials it failed and the proposals not kept before, and scores the reply's prompt on both splits with
-    run_eval. A candidate is kept only if every task can be scored, its search pass rate rises and its held-out
-    pass rate does not fall; the reflection never sees a held-out task, and a task in both splits raises
-    ValueError. Every candidate, kept or not, is appended to `lineage` as one JSON line before the next round
-    starts; ids continue after the highest in the file. The loop stops after `rounds`
-    proposals, or once the current prompt fails no search task. `fixture`, `prepare`, `observe` and `grade`
-    go to run_eval; with a fixture the trials measure the harness, not a model. `instructions` is the system
-    prompt of the request that writes a rewrite, which proposer.py improves in turn. The agent's own prompt is
-    put back before this returns."""
+    run_eval; a task without a score, every trial an error, runs once more. A candidate is kept only if every task has
+    a score, with it and with the current prompt, its search pass rate rises and its held-out pass rate does not
+    fall; the reflection never sees a held-out task, and a task in both splits raises ValueError. Every candidate,
+    kept or not, is appended to `lineage` as one JSON line before the next round starts; ids continue after the
+    highest in the file. The loop stops after `rounds` proposals, or once the current prompt fails no search task.
+    `fixture`, `prepare`, `observe` and `grade` go to run_eval; with a fixture the trials measure the harness, not a
+    model. `instructions` is the system prompt of the request that writes a rewrite, which proposer.py improves in
+    turn. The agent's own prompt is put back before this returns."""
     if type(rounds) is not int or rounds < 1:
         raise ValueError("rounds must be a positive integer")
     search, held_out = list(search), list(held_out)
@@ -73,8 +73,8 @@ def optimize(agent: Agent, search: Sequence[EvalTask], held_out: Sequence[EvalTa
     try:
         def score(prompt):
             agent.system_prompt = prompt
-            found = run_eval(agent, search, **options)
-            kept = run_eval(agent, held_out, **options) if held_out else None
+            found = _evaluate(agent, search, options)
+            kept = _evaluate(agent, held_out, options) if held_out else None
             return found, kept
 
         found, kept = score(original)
@@ -109,10 +109,11 @@ def rose(rate: float | None, before: float | None) -> bool:
 
 
 def _gate(candidate: Candidate, current: Candidate, checked: bool) -> tuple[bool, str]:
-    """Keep a candidate only if every task could be scored, the search split rose and the held-out split did not
-    fall. A task left unscored, every trial of it an API error, would drop out of a split's mean."""
-    unscored = [task for split in candidate.scores.values() for task, rate in split.items() if rate is None]
-    if unscored:
+    """Keep a candidate only if every task has a score, with it and with the current prompt, the search split rose
+    and the held-out split did not fall."""
+    if unscored := _unscored(current):
+        return False, f"the current prompt has no score for: {', '.join(unscored)}"
+    if unscored := _unscored(candidate):
         return False, f"not every task could be scored: {', '.join(unscored)}"
     search = f"search {_rate(current.search)} → {_rate(candidate.search)}"
     if not rose(candidate.search, current.search):
@@ -120,9 +121,23 @@ def _gate(candidate: Candidate, current: Candidate, checked: bool) -> tuple[bool
     if not checked:
         return True, f"{search} rose; no held-out split"
     held_out = f"held-out {_rate(current.held_out)} → {_rate(candidate.held_out)}"
-    if None in (candidate.held_out, current.held_out) or rose(current.held_out, candidate.held_out):
+    if rose(current.held_out, candidate.held_out):
         return False, f"{search} rose; {held_out} fell"
     return True, f"{search} rose; {held_out} did not fall"
+
+
+def _unscored(candidate: Candidate) -> list[str]:
+    """The tasks without a score, every trial of each an error. A split's mean leaves them out, so it cannot be compared
+    with a mean over every task."""
+    return [task for split in candidate.scores.values() for task, rate in split.items() if rate is None]
+
+
+def _evaluate(agent: Agent, tasks: list[EvalTask], options: dict) -> EvalReport:
+    """run_eval, and a second run of each task it left without a score: no candidate is kept while one is missing."""
+    report = run_eval(agent, tasks, **options)
+    report.tasks = [summary if summary.scored else run_eval(agent, [task], **options).tasks[0]
+                    for task, summary in zip(tasks, report.tasks)]
+    return report
 
 
 def _candidate(number, parent, prompt, found: EvalReport, kept: EvalReport | None) -> Candidate:

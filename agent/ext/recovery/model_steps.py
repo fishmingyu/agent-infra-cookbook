@@ -13,13 +13,14 @@ from dataclasses import dataclass, replace
 from hashlib import sha256
 import json
 from pathlib import Path
-import sqlite3
 from threading import Event, Lock
 from uuid import uuid4
 
+from agent.context.session import transaction
 from agent.errors import AgentError, APIStatusError, Cancelled, ConfigError
 from agent.ext.recovery.model_control import ModelControls, ModelControlOwner
 from agent.ext.recovery.responses import ResponseJournal
+from agent.messages import strict_json
 from agent.model.client import ModelOrigin, chat_body, client_limits
 
 
@@ -28,18 +29,7 @@ def _json(value):
 
 
 def _read(text):
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('duplicate model-step key')
-            result[key] = value
-        return result
-    def invalid(value):
-        raise ValueError(f'non-finite model-step value: {value}')
-    result = json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
-    _json(result)
-    return result
+    return strict_json(text, 'a model step')
 
 
 def _digest(text):
@@ -104,18 +94,8 @@ class ModelJournal:
             db.execute(f'PRAGMA user_version = {max(1, version)}')
         self.control_store = ModelControls(self.path, scope=scope, enabled=runtime_control, max_bytes=max_control_bytes)
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     @staticmethod
     def _text(*values):

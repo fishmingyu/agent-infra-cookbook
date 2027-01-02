@@ -28,13 +28,15 @@ input and its output limit. If the sum passes `max_tokens`, it raises `TokenBudg
   lowers; otherwise `reserve_output`, an estimate that a longer answer can exceed.
 - A response without valid usage raises `ConfigError`: the budget cannot be enforced.
 - It sees what hooks before it added, so place it after any hook that adds to the request.
-- A summary request is counted once reported, not stopped in advance. Finishing a recorded batch during recovery
-  sends no request and is not checked.
-- Passed in `Agent(extensions=[...])`, it checks the final calibrated size, after context control.
+- A summary request is counted once reported, not stopped in advance; one that reports no usage at all, as when it
+  is refused, counts for nothing. Finishing a recorded batch during recovery sends no request and is not checked.
+- Passed in `Agent(extensions=[...])`, it checks the final calibrated size, after context control, and its `budget`
+  row holds that size.
 
 `choose=` and `windows=` are deprecated and emit `DeprecationWarning`. Pick the model with `Agent(route=...)`;
-context control owns model windows. While they are still passed, `choose(request)` sets the request's model, a
-model missing from `windows` raises `ConfigError`, and `windows[model]` must hold the input and output limit.
+context control owns model windows. While they are still passed to a hook, `choose(request)` sets the request's
+model, a model missing from `windows` raises `ConfigError`, and `windows[model]` must hold the input and output
+limit; the extension reads neither.
 
 `Budget` is run-local. For admission shared by parents, summaries, retries and children, use
 [`TokenLedger`](shared-budget.md) at the client's `on_attempt` seam. Every participating client binds the same
@@ -47,9 +49,10 @@ fingerprint neither identifies a distributed trace nor measures provider cache h
 
 [optimize.py](../../agent/ext/improve/optimize.py) runs `run_eval` with the same `prepare`, `observe` and `grade` to score
 a system prompt on a search split and a held-out split. `optimize(agent, search, held_out, lineage=...)` asks the
-model for a new prompt from the failed search trials only, keeps it only if every task is scored, the search pass
-rate rises and the held-out pass rate does not fall, and appends every candidate to a JSONL lineage that
-`read_lineage(path)` reads back as `Candidate` records. See [Prompts and skills from experience](../phase23-prompts-and-skills.md).
+model for a new prompt from the failed search trials only, keeps it only if every task is scored with both prompts,
+the search pass rate rises and the held-out pass rate does not fall, and appends every candidate to a JSONL lineage
+that `read_lineage(path)` reads back as `Candidate` records. See
+[Prompts and skills from experience](../phase23-prompts-and-skills.md).
 
 ## Limits
 

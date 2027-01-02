@@ -94,8 +94,10 @@ result = accumulator.result()
 ```
 
 `iter_sse_data()` removes SSE framing. `StreamAccumulator` joins text and tool-call
-fragments into the same result shape as `extract_response()`. Closing the stream
-releases its HTTP connection, including when you stop reading early.
+fragments into the same result shape as `extract_response()`. Two chunks can split
+an emoji between them: `feed()` returns it with the second, so every piece can be
+printed. Closing the stream releases its HTTP connection, including when you stop
+reading early.
 
 Text can be shown as it arrives, but a tool call is whole only once the stream
 has ended with `[DONE]`: its arguments arrive in pieces too. This example

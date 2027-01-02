@@ -41,6 +41,14 @@ def test_wait_reports_first_completion_without_a_batch_barrier_and_never_duplica
         assert len(tasks.delivered) == 2
 
 
+def test_a_wrapped_tool_keeps_its_arguments_whatever_their_names():
+    install = Tool("install", "Install", {}, lambda tool, self: f"{tool} for {self}")
+    with AsyncTools([install]) as tasks:
+        start(ToolRegistry(tasks.tools()), "install", tool="ripgrep", self="ada")
+        [report] = tasks.wait(1)["completed"]
+    assert report["status"] == "completed" and report["content"] == "ripgrep for ada"
+
+
 def test_original_approval_is_decided_on_the_parent_thread_before_a_worker_can_start():
     effect = threading.Event()
     caller = threading.get_ident()
@@ -135,11 +143,11 @@ def test_capacity_errors_and_worker_failures_do_not_lose_slots_or_correlations()
         assert second["id"] != first["id"]
         tasks.wait(1)
     def fail():
-        raise SystemExit("worker exit")
+        raise KeyboardInterrupt("worker exit")  # which the registry does not turn into feedback
     with AsyncTools([Tool("fail", "Fail", {}, fail)]) as tasks:
         start(ToolRegistry(tasks.tools()), "fail")
         report = tasks.wait(1)["completed"][0]
-        assert report["status"] == "failed" and "SystemExit" in report["error"]
+        assert report["status"] == "failed" and "KeyboardInterrupt" in report["error"]
 
 
 def test_tool_errors_and_output_limits_use_the_original_registry_contract():
@@ -264,7 +272,7 @@ def test_wait_tool_leaves_large_results_queued_instead_of_losing_an_oversized_ag
 
 def test_redaction_also_applies_to_unhandled_worker_errors():
     def exit_with_private_message():
-        raise SystemExit("private-value")
+        raise KeyboardInterrupt("private-value")
     with AsyncTools([Tool("exit", "Exit", {}, exit_with_private_message)],
                     filter_result=lambda name, value: value.replace("private-value", "[masked]")) as tasks:
         start(ToolRegistry(tasks.tools()), "exit")

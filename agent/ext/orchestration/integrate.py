@@ -35,7 +35,7 @@ from typing import Callable
 
 from agent.ext.orchestration.harness import Worker
 from agent.ext.orchestration.tasks import (REFUSED, Task, add_worktree, branch_of, changed, commit_all, git,
-                                           outside)
+                                           outside, remove_worktree)
 from agent.tools.shell.command import MAX_TIMEOUT, run as run_command
 from agent.tools.shell.sandbox import Policy, Sandbox
 
@@ -268,8 +268,7 @@ def integrate(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
             if output := fails():  # where every candidate starts from: what fails after this is a candidate's
                 raise OSError(f"at the commit {repo} has checked out, `{check}` fails:\n{output}")
         except BaseException:  # failed, not run or stopped: no queue is left whose start the check did not pass
-            git(repo, "worktree", "remove", "--force", str(queue))
-            git(repo, "branch", "-D", into)
+            remove_worktree(repo, queue, into)
             raise
 
     results: dict[str, Candidate] = {}

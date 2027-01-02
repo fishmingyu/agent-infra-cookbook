@@ -97,13 +97,15 @@ def test_reopen_does_not_invoke_handlers_or_change_sleep_deadlines(tmp_path):
 @pytest.mark.parametrize('original,current,expected', [(True, True, 'ready'), (True, False, 'uncertain'),
                                                        (False, True, 'uncertain'), (False, False, 'uncertain')])
 def test_finished_worker_does_not_silently_recover_an_interrupted_phase(tmp_path, original, current, expected):
-    effects = []
+    effects, polled = [], Event()
     def fail(task, cancel):
+        assert polled.wait(10)  # a phase that ended during poll() would free its slot for b in the same call
         effects.append(task['id'])
         raise OSError('effect may have happened')
     factory, scheduler, _ = setup(tmp_path, fail, safe=original)
     submit(factory, 'a', 'b')
     [slot] = scheduler.poll()
+    polled.set()
     local = scheduler.wait(10)
     assert local[0]['error']['type'] == 'OSError'
     assert scheduler.get(slot['id'])['status'] == 'finished'

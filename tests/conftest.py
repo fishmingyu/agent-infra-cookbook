@@ -1,18 +1,17 @@
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+# Tests see no proxy of the machine running them; those about a parent proxy set one. This stands before the package's
+# import, since agent/http.py reads the variables as it is imported.
+for name in list(os.environ):
+    if name.lower().endswith("_proxy"):
+        del os.environ[name]
+
 from agent.tools.web import private_addresses_allowed
-
-
-@pytest.fixture(autouse=True)
-def no_host_proxy(monkeypatch):
-    """Tests see no proxy of the machine running them; those about a parent proxy set one."""
-    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
-        monkeypatch.delenv(name, raising=False)
-        monkeypatch.delenv(name.lower(), raising=False)
 
 
 @pytest.fixture(autouse=True)

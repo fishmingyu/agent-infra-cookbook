@@ -28,24 +28,36 @@ An API error that still reaches the loop propagates. The loop does not
 automatically retry an executed tool batch. Tool execution failures become
 feedback so the model can correct a call.
 
+A reply's message is kept as the provider sent it, with one repair. JSON can
+write an emoji as two escapes, so a text that was cut, or a chunk of a stream,
+can end with half of one. UTF-8 cannot hold half a character: no session could
+store the answer, and no terminal print it. `whole_characters()` in
+[messages.py](../../agent/messages.py) turns two halves that stand together back
+into their character and a half alone into U+FFFD, in every text of the message;
+a streamed half waits for the piece with the other one. JSON that the model
+writes inside a text, such as a call's arguments, keeps its own escapes.
+
 A refusal because the request is larger than the context window is raised as
 `ContextLimitExceeded`, an `AgentError` whose cause is the API error. It is an
 HTTP 400 or 413, or an error in a response body without a code, whose message
 reads like one of these, and not like a rate limit:
 
-- OpenRouter's "maximum context length is N tokens";
+- "maximum context length is N tokens", from OpenRouter, OpenAI and vLLM;
 - OpenAI's `context_length_exceeded` or "exceeds the context window";
 - Anthropic's "prompt is too long";
 - "you requested N output tokens and your prompt contains M input tokens" or
   "should not exceed max_num_tokens (N)", from providers behind OpenRouter.
 
-Its `requested` and `window` hold the token counts the message states, or None:
-"you requested N output tokens..." gives only `requested`, the input plus the
-output, and "max_num_tokens (N)" only `window`. The OpenRouter wordings were
-observed for this cookbook; the others follow Pi and LangChain. An error without
-a code is judged by its message alone: the body around it can hold what was
-generated before a failure, which can read like anything, and a stream never
-shows that text with the error.
+Its `requested` and `window` hold the token counts the message states, or None.
+"maximum context length is N tokens" gives `window`, and `requested` too when it
+goes on with "However, you requested M tokens", as vLLM does, or "about M
+tokens", OpenRouter. Anthropic's "M tokens > N maximum" gives both. "you
+requested N output tokens..." gives only `requested`, the input plus the output,
+and "max_num_tokens (N)" only `window`. The OpenRouter wordings were observed for
+this cookbook, and vLLM's is the one in the source of 0.6.6, 0.8.5 and 0.10.0;
+the others follow Pi and LangChain. An error without a code is judged by its
+message alone: the body around it can hold what was generated before a failure,
+which can read like anything, and a stream never shows that text with the error.
 
 ### The run, and the error that stops it
 
@@ -201,7 +213,8 @@ every request, unless the run's parameters hold a `response_format` already.
 - the schema uses only the keywords `parse_output()` checks (below), with
   `description` and `title`;
 - every object in it, `$defs` included, has `"additionalProperties": false` and
-  requires all its properties.
+  requires all its properties;
+- no schema in it is just `true` or `false`.
 
 So a keyword strict mode might refuse, such as `minLength` or `allOf`, is only
 asked for and never sent as strict.
@@ -210,11 +223,12 @@ A final answer, which passes the checks above first, must then decode as JSON,
 from inside one fenced code block if it is wrapped in one, and match the schema.
 `parse_output()` in [output.py](../../agent/model/output.py) checks `type`,
 `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`,
-`anyOf` and `$ref` into `$defs` or `definitions`, and ignores other keywords. A
+`anyOf` and `$ref` into `$defs` or `definitions`, and ignores other keywords. In
+place of a schema below the root, `true` takes any value and `false` none. A
 `$ref` it cannot follow, including a reference-only cycle, raises `ValueError`
 when the run starts. Reference chains reach their terminal schema. Non-finite
-numbers are refused. Integers may be written as `36.0`; `true` is not `1`,
-including inside `enum` and `const` containers.
+numbers are refused. Integers may be written as `36.0`; the value `true` is not
+`1`, including inside `enum` and `const` containers.
 
 A matching answer goes on to the run's done check, if it has one, which reads the
 decoded value in `view.output`. Once the answer stands, it finishes the run with

@@ -22,7 +22,7 @@ loop's `inbox` hook, a request hook that adds tools through
 | `max_teammates` | Teammates that have not stopped. A positive integer. |
 | `max_running` | Teammate runs at once; a teammate with input and no free slot is `waiting`. The lead's runs are not counted. A positive integer. |
 | `max_turns` | Each teammate run's model requests. A positive integer. |
-| `approve(name, call)` | Decides a teammate's call that needs approval, from the thread that runs the lead. Only `True` approves. Without it, such calls are rejected. |
+| `approve(name, call)` | Decides a teammate's call that needs approval, from the thread that runs the lead. Only `True` approves; a string is the reason the teammate's model gets for the rejection. Without it, such calls are rejected. |
 | `on_deliver(record)` | Called from the recipient's thread once per delivered message, after its Session holds it. An exception from it is ignored. |
 | `params` | Join every teammate run, such as `client`, or a [`done_check`](verification.md) that rules on every teammate's answers. A `context` here replaces the lead's run context in every teammate run. `session`, `cancel`, `inbox`, `hooks` and `approve` raise `ValueError`: the team sets them. |
 
@@ -131,9 +131,11 @@ Each lead run's `inbox` is the team's, followed by the lead Agent's own `inbox`,
 or the `inbox` given in `options`, such as `Subagents.finished`.
 
 It returns the result of the lead's last run. An error that stops a lead run
-propagates after step 2; teammates keep running until `close()`. Teammates that
-are `idle` when it returns stay idle; another `team.run` or a message wakes
-them.
+propagates after step 2. A `cancel` event in `options` that is set during step 3
+ends the wait: no one is asked anything more, and `Cancelled` is raised with the
+lead's last result as its `run`. Either way, teammates keep running until
+`close()`. Teammates that are `idle` when `team.run` returns stay idle; another
+`team.run` or a message wakes them.
 
 A `done_check` in `options`, or the lead Agent's own, rules on the answer of each
 of these runs, also when the lead ends its run only to wait for a teammate.
@@ -152,14 +154,14 @@ When a teammate's run ends, unless the team is closed, the team mails the lead:
 asked, `waiting` when a message arrived during the run's last request and the
 next run answers it, else `idle`. The report has
 `answer`, the run's final content, when the run finished, and `error`, as
-`"Type: message"`, when it raised: `MaxTurnsExceeded`, an `APIError`, any other
-exception from a bad configuration. `check` is the done check's last ruling on
-the run's answers: `verified`, `unverified` or `could_not_run` beside an
-`answer`, or `refused` beside an `error`, when the run stopped after it had sent
-an answer back. It is left out when no check ruled or one only observed. The
-answer and error are cut from the middle so that the report fits the Board's 4000
-characters, and lone surrogates are replaced with U+FFFD. A wake that found its
-mail already delivered starts no run and sends no notice.
+`"Type: message"`, when it raised: `MaxTurnsExceeded`, an `APIError`, or anything
+else, from a bad configuration to a `SystemExit`. `check` is the done check's
+last ruling on the run's answers: `verified`, `unverified` or `could_not_run`
+beside an `answer`, or `refused` beside an `error`, when the run stopped after
+it had sent an answer back. It is left out when no check ruled or one only
+observed. The answer and error are cut from the middle so that the report fits
+the Board's 4000 characters, and lone surrogates are replaced with U+FFFD. A
+wake that found its mail already delivered starts no run and sends no notice.
 
 ## Approvals
 

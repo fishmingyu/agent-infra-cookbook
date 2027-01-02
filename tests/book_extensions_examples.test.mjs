@@ -345,14 +345,14 @@ with McpServers([StdioServer("example", sys.executable, ["examples/mcp_server.py
     print(json.dumps([[tool.name, tool.description, tool.needs_approval] for tool in servers.tools()]))`));
   const wire = JSON.parse(pythonCode(`import contextlib, io, json, runpy
 from agent.mcp.stdio import StdioServer
-log, send, dispatch = [], StdioServer._send, StdioServer._dispatch
-def _send(self, message, timeout=None):
+log, post, dispatch = [], StdioServer._post, StdioServer._dispatch
+def _post(self, message, pending, timeout):
     log.append(["sent", message, json.dumps(message.get("params"))])
-    return send(self, message, timeout)
+    return post(self, message, pending, timeout)
 def _dispatch(self, message):
     log.append(["read", message, json.dumps(message.get("result"))])
     return dispatch(self, message)
-StdioServer._send, StdioServer._dispatch = _send, _dispatch
+StdioServer._post, StdioServer._dispatch = _post, _dispatch
 with contextlib.redirect_stdout(io.StringIO()):
     runpy.run_module("examples.11_mcp", run_name="__main__")
 print(json.dumps(log))`));

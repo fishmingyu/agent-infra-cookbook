@@ -374,10 +374,10 @@ Two accepted child inputs share one worker and make two physical model
 requests. The parent releases the worker while it waits, then collects the
 saved answers. The `ChildTask` bridge keeps their original identities across a
 phase's recovery; it cannot activate a newer follow-up or grant a model retry.
-A cancelled task still needs its receipt that the invocation ended, and a
-parent's decided result is held until the work it owns settles. Eight real
-process exits test these contracts. Restoring the whole graph of ownership
-across the mixed journals is separate work.
+A task cancelled while its phase runs still needs the receipt that the
+invocation ended, and a parent's decided result is held until the work it owns
+settles. Eight real process exits test these contracts. Restoring the whole
+graph of ownership across the mixed journals is separate work.
 
 ## Boundaries
 

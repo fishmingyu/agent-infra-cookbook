@@ -51,8 +51,8 @@ For each task, in order:
 
 | Step | With git |
 | --- | --- |
-| Make the worktree and the branch | `git worktree add -b <name> <root>/<name> <commit>` |
-| Merge each task it is `after` | `git merge --no-edit refs/heads/<other>`; on failure the worktree and the branch are removed again |
+| Make the worktree and the branch | `git worktree add -b <name> <root>/<name> <commit>`; a branch of that name, or a directory there that holds anything, fails the task and is left as it is |
+| Merge each task it is `after` | `git merge --no-edit refs/heads/<other>`; when this or the step before fails or is stopped, the worktree and the branch are removed again |
 | Note the starting commit | `git rev-parse HEAD` |
 | Send the prompt | the task's prompt, a blank line, and `You may change only these paths: ...` or `You may change no file.` |
 | After a completed turn, with `asks` | mark the answers the turn was sent as delivered; a worker with an ask still not delivered parks its task, and the steps below wait |
@@ -151,9 +151,11 @@ changed, and returns the branch's commit. It raises `OSError` when the
 worktree is on another branch.
 
 `add_worktree(repo, directory, branch, start, merge=())` makes the worktree and
-returns its starting commit; a merge that fails or is stopped removes the
-worktree and the branch again. `git(directory, *arguments)` runs one git command
-and raises `OSError` with git's message when it fails.
+returns its starting commit. It raises `OSError` before it makes anything when
+the branch exists or the directory holds anything; when git fails after that or
+is stopped, `remove_worktree(repo, directory, branch)` removes both again.
+`git(directory, *arguments)` runs one git command and raises `OSError` with
+git's message when it fails.
 
 ## The scripted harness
 

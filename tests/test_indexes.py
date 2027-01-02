@@ -9,7 +9,7 @@ import pytest
 from agent import ScriptedClient
 from agent.errors import ExtractionError
 from agent.ext.memory.indexes import (CONTEXT_PROMPT, BM25Index, Chunk, HybridIndex, ToyEmbedder, VectorIndex, contextualize,
-                               cosine, fuse)
+                               cosine, fuse, words)
 from agent.ext.memory.retrieval import Knowledge
 
 CHUNKS = [Chunk("a", "Taxis are covered when no train runs."),
@@ -36,6 +36,16 @@ def test_bm25_reads_only_the_chunks_holding_a_word_and_a_rarer_word_counts_for_m
     assert [hit["id"] for hit in index.search("code", limit=1)] == ["b"]
 
 
+def test_each_character_of_text_written_without_spaces_is_a_word():
+    assert words("Café fares: 42.5 EUR, july_2026") == ["café", "fares", "42", "5", "eur", "july_2026"]
+    assert words("报销GPT-5的API费用。") == ["报", "销", "gpt", "5", "的", "api", "费", "用"]
+    assert words("ジョン・スミス") == list("ジョンスミス")  # a mark between words is not one, as in English
+    index = BM25Index([Chunk("deadline", "差旅费报销需要在三十天内提交。"), Chunk("class", "火车订二等座。")])
+    assert [hit["id"] for hit in index.search("报销")] == ["deadline"]
+    assert [hit["id"] for hit in index.search("火车票订几等座？")] == ["class"]
+    assert index.search("午餐") == []
+
+
 def test_knowledge_search_ranks_with_the_same_bm25():
     with Knowledge(":memory:") as memory:
         for chunk in CHUNKS:
@@ -49,6 +59,7 @@ def test_knowledge_search_ranks_with_the_same_bm25():
 def test_the_toy_embedder_counts_its_concepts_and_vectors_find_another_word_for_the_same_thing():
     assert EMBED("A cab, or two taxis, under code 7120") == [2.0, 1.0, 0.0, 0.0, 0.0]
     assert EMBED("It must be filed within 30 days.") == [0.0] * 5  # it knows only what it lists
+    assert ToyEmbedder({"taxi": ["出租车", "的士"], "fare": ["fare"]})("坐出租车去机场, taxi fares") == [1.0, 0.0]
     index = VectorIndex(CHUNKS, EMBED)
     hits = index.search("Can I take a cab?")
     assert [hit["id"] for hit in hits] == ["a"] and hits[0]["score"] == pytest.approx(1.0)

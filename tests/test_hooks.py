@@ -1,7 +1,10 @@
 """Hooks change what one request sends and which calls run; the history keeps what happened."""
 
 from dataclasses import replace
+from functools import partial
 import json
+import re
+import warnings
 
 import pytest
 
@@ -79,6 +82,29 @@ def test_a_request_hook_changes_what_is_sent_but_not_the_history(stream):
     assert second["messages"][-2]["role"] == "tool"
     assert run.messages == [*messages, run.messages[2], run.messages[3], run.messages[4]]
     assert [m["role"] for m in run.messages[2:]] == ["assistant", "tool", "assistant"]
+
+
+def test_a_hook_that_changes_the_model_is_warned_about_once_and_where_it_is_defined():
+    client = scripted(reply(calls=[("note", {"text": "a"})]), reply("done"))
+    with warnings.catch_warnings(record=True) as shown:
+        # As Python's default filters do for the script it runs: a deprecation is shown to the code that has to
+        # change, and hidden when it names any other module.
+        warnings.simplefilter("ignore")
+        warnings.filterwarnings("default", category=DeprecationWarning, module=re.escape(__name__))
+        run_agent([{"role": "user", "content": "Note a."}], "large", tools(), client=client, hooks=[Transient()])
+    assert [request["model"] for request in client.requests] == ["small", "small"]
+    [warning] = shown
+    assert warning.filename == __file__ and "use Agent(route=...)" in str(warning.message)
+    with open(__file__, encoding="utf-8") as source:
+        assert source.readlines()[warning.lineno - 1].strip() == "def before_request(self, request):"
+
+
+def test_a_hook_whose_method_has_no_code_of_its_own_may_still_change_the_model():
+    client, hook = scripted(reply("done")), Hook()
+    hook.before_request = partial(replace, model="small")
+    with pytest.warns(DeprecationWarning, match="use Agent"):
+        run_agent([{"role": "user", "content": "Hi"}], "large", tools(), client=client, hooks=[hook])
+    assert client.requests[0]["model"] == "small"
 
 
 def test_hooks_run_in_order_on_what_the_one_before_returned():

@@ -165,10 +165,10 @@ A teammate is `running`, `waiting` (it has input but `max_running` runs are
 under way), `idle` or `stopped`; `stopping` is a running teammate asked to shut
 down. The lead's own runs do not count toward `max_running`.
 
-A run that fails, for a model error or a bad configuration, leaves the teammate
-`idle`. Mail that waits for it stays on the Board until the next message wakes
-it, and a task its run never stored is kept for that run. So a fault costs one
-run per message, never a loop of retries.
+A run that fails, whatever the error, leaves the teammate `idle`. Mail that
+waits for it stays on the Board until the next message wakes it, and a task its
+run never stored is kept for that run. So a fault costs one run per message,
+never a loop of retries.
 
 ### Mail is pushed before the next request
 
@@ -243,7 +243,8 @@ then gives the ruling as well, as in `"check": "unverified"`.
 `team.run(lead, prompt, session=...)` runs the lead in the calling thread. When
 the lead's run ends, it waits, asking about teammates' calls, until mail reaches
 the lead or no teammate has work left. Mail starts the lead's next run on its
-Session, the way a message wakes a teammate.
+Session, the way a message wakes a teammate. With `cancel=event`, as for any
+run, setting the event also ends that wait; the teammates go on until `close()`.
 
 Some of these answers claim nothing yet: the checker's first one waits for T1
 and T2, and twice the lead says that it waits for the team. A done check would

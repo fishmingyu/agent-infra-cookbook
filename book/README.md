@@ -12,7 +12,7 @@ do not execute a complete report application. Each lesson names its place in tha
 lesson. Direct links and progress use stable lesson ids.
 
 Most lessons show a flow figure: the parts of the runtime a mechanism touches, step by step, from Message history
-on, where the first stage's five figures play what examples 66, 47, 03, 04 and 67 send and print. Search Indexes,
+on, where the first stage's figures play what its examples send and print. Search Indexes,
 Programmatic Tools and Sharing a Finding have a figure of their own. Every lesson with resources but Sharing a Finding
 keeps its film under Go deeper, as the Run trace. The home map locates each lesson
 in the runtime and grows stage by stage; its figures follow the light or dark theme.
@@ -61,8 +61,8 @@ checks local links, fragments and assets, and that each lesson's chapter and
 source file exist in the checkout.
 
 Browser assets need no bundler or frontend package installation. Optional
-Node.js 18+ runs the book's contract tests, also invoked by pytest when
-Node is available:
+Node.js 22+ runs the book's contract tests, also invoked by pytest when it is
+available:
 
 ```bash
 node --test tests/book_*.test.mjs

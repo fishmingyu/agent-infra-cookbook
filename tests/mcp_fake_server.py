@@ -14,6 +14,7 @@ FAKE_MODERN   speak 2026-07-28: answer server/discover, not initialize, and requ
 FAKE_TTL      with FAKE_MODERN, give every tools/list page this ttlMs, and FAKE_SCOPE (default public) as cacheScope
 FAKE_DELAY    wait this many seconds before answering initialize or server/discover
 FAKE_ECHO     describe the echo tool with the text of this file
+FAKE_SERIAL   finish each call before reading the next message, as a server without threads does
 """
 
 import json
@@ -83,14 +84,17 @@ def call(id, name: str, arguments: dict) -> None:
         result(id, text("the tool failed on purpose", error=True))
     elif name == "crash":
         os._exit(3)
-    elif name == "ask":  # a request to the client, which this client does not support
+    elif name == "ask":  # a request to the client, by default one that this client does not support
         asked["event"] = threading.Event()
-        send({"jsonrpc": "2.0", "id": "server-1", "method": "roots/list"})
+        send({"jsonrpc": "2.0", "id": "server-1", "method": arguments.get("method", "roots/list")})
         asked["event"].wait(5)
         result(id, text(f"the client answered {json.dumps(asked.get('reply'))}"))
     elif name == "picture":
         result(id, {"content": [{"type": "text", "text": "a red square"},
                                 {"type": "image", "data": "AAAA", "mimeType": "image/png"}]})
+    elif name == "batch":  # a log message and the answer in one array, as 2025-03-26 allowed
+        send([{"jsonrpc": "2.0", "method": "notifications/message", "params": {"level": "info", "data": "working"}},
+              {"jsonrpc": "2.0", "id": id, "result": text("batched")}])
     elif name == "data":
         result(id, {"content": [], "structuredContent": {"rows": 2}})
     elif name == "grow":  # offer one more tool, and say so
@@ -133,6 +137,10 @@ def call(id, name: str, arguments: dict) -> None:
             "q": {"method": "elicitation/create", "params": {"message": "Again?", "requestedSchema": {}}}}}})
     elif name == "environ":  # not listed: the names of the variables this server was given
         result(id, text(json.dumps(sorted(os.environ))))
+    elif name == "hang_up":  # with FAKE_SERIAL: close stdin, and run on without it until it is ended
+        os.close(sys.stdin.fileno())
+        result(id, text("hung up"))
+        time.sleep(60)
     else:
         result(id, text(f"called {name}"))
 
@@ -217,12 +225,16 @@ def handle(message: dict) -> None:
         if "inputResponses" in message["params"]:  # a retry with the input asked for
             arguments["_answer"] = message["params"]["inputResponses"].get("q") or {}
             arguments["_state"] = message["params"].get("requestState")
+        if os.environ.get("FAKE_SERIAL"):
+            return call(id, message["params"]["name"], arguments)
         threading.Thread(target=call, args=(id, message["params"]["name"], arguments), daemon=True).start()
     elif id is not None:
         send({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": f"unknown method {method}"}})
 
 
 print("this line is not JSON", flush=True)  # the client must skip it
+print("[" * 200_000, flush=True)  # this one too, nested too deep to decode
+print('{"jsonrpc": "2.0", "id": [1], "result": {}}', flush=True)  # and an answer whose id is none it sent
 print("fake server starting", file=sys.stderr, flush=True)
 for line in sys.stdin:
     message = json.loads(line)

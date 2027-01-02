@@ -23,6 +23,7 @@ from agent.ext.memory.memory import Memory
 from agent.ext.scale.skills import Catalog
 from agent.ext.agents.subagents import Subagent, Subagents
 from agent.model import DEFAULT_MODEL, Client, extract_response, read_limits
+from agent.model.client import known_limits
 from agent.runtime import PROJECT_FILE, join_project_instructions, load_system_prompt, project_instructions
 from agent.tools import DEFAULT_TOOLS_PATH
 from agent.mcp import McpError, McpServers, ToolCache
@@ -179,7 +180,7 @@ def _elicit(server: str, params: dict) -> dict:
     return {"action": "accept", "content": content}
 
 
-def _sampler(model: str | None):
+def _sampler(model: str):
     """Let an MCP server use the model, once the person agrees in the main thread; text messages only."""
     def sample(server: str, params: dict) -> dict:
         if threading.current_thread() is not threading.main_thread():
@@ -201,11 +202,11 @@ def _sampler(model: str | None):
             agreed = False
         if not agreed:
             raise McpError(f"the person did not let MCP server {server} use the model")
-        chosen = model or os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
         limit = params.get("maxTokens") if type(params.get("maxTokens")) is int else None
-        answer = extract_response(Client().chat(messages, chosen, **({"max_tokens": limit} if limit else {})))
+        answer = extract_response(Client().chat(messages, model, **({"max_tokens": limit} if limit else {})))
         return {"role": "assistant", "content": {"type": "text", "text": answer["content"] or ""},
-                "model": answer["model"] or chosen, "stopReason": "endTurn"}
+                "model": answer["model"] or model,
+                "stopReason": "maxTokens" if answer["finish_reason"] == "length" else "endTurn"}
     return sample
 
 
@@ -273,8 +274,10 @@ def _positive_int(value: str) -> int:
 
 
 def _reopen_command(args) -> str:
-    """The command that returns to this database conversation, printed when the CLI exits."""
-    command = f"python -m agent --session-id {shlex.quote(args.session_id)}"
+    """The command that returns to this database conversation, printed when the CLI exits. It starts as this chat did:
+    through uv, whose `run` sets UV for the program it starts, or else with the same interpreter."""
+    python = "uv run python" if "UV" in os.environ else shlex.quote(sys.executable)
+    command = f"{python} -m agent --session-id {shlex.quote(args.session_id)}"
     if args.session_db != Path("sessions.db"):
         command += f" --session-db {shlex.quote(str(args.session_db))}"
     return command
@@ -293,7 +296,7 @@ def _session_command(args, session, words: list[str], subagents: Subagents | Non
         print(f"Session: {session.session_id} ({args.session_db})")
         others = [entry for entry in conversations if entry[0] != session.session_id]
         for id, count, first in others[:LISTED_SESSIONS]:
-            print(f"  {id[:12]}  {count} messages  {_brief(first.get('content') or '', 60)}")
+            print(f"  {id}  {count} messages  {_brief(first.get('content') or '', 60)}")
         if len(others) > LISTED_SESSIONS:
             print(f"  ... and {len(others) - LISTED_SESSIONS} older")
         return session
@@ -343,6 +346,10 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse(parser, argv)
     if args.events:
         return _events(args)
+    # A pasted byte that is not UTF-8 must not end the chat, nor a character the terminal cannot show lose an answer.
+    for stream, errors in ((sys.stdin, "replace"), (sys.stdout, "backslashreplace")):
+        if hasattr(stream, "reconfigure"):  # a StringIO in its place has none
+            stream.reconfigure(errors=errors)
     setup = _Setup()
     try:
         load_env()
@@ -350,6 +357,8 @@ def main(argv: list[str] | None = None) -> int:
         setup.session = _open_session(args)
         if isinstance(setup.session, SQLiteSession):
             print(f"Session: {setup.session.session_id} ({args.session_db})")
+            if args.continues and not setup.session.get_log():
+                print(f"New conversation: {args.session_db} holds none with this ID. /session lists those it holds.")
         _chat(parser, args, agent, setup)
         return 0
     except KeyboardInterrupt:
@@ -480,7 +489,8 @@ def _parser() -> argparse.ArgumentParser:
     storage.add_argument("--session-db", type=Path,
                          help="store each completed step in this SQLite database (default: sessions.db)")
     parser.add_argument("--session-id",
-                        help="conversation to reopen in the database (default: a new ID each start)")
+                        help="conversation to reopen in the database, or to start there when it holds none with "
+                             "this ID (default: a new ID each start)")
     parser.add_argument("--events", action="store_true",
                         help="run one request, read from standard input, and print it as JSON events, one on each "
                              "line, for a program that drives this agent; a tool call that needs approval is rejected")
@@ -610,6 +620,7 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         if instructions:
             print(f"Project instructions: {args.workspace.resolve() / PROJECT_FILE} joins the system prompt")
     client = Client(limits=read_limits(args.models))
+    model = args.model or os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
     tools = list(ToolRegistry.from_file(args.tools if args.tools is not None else DEFAULT_TOOLS_PATH))
     if shell_command.AVAILABLE:
         policy = Policy(args.workspace.resolve(), writable=args.write, network=args.network,
@@ -631,9 +642,9 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     hooks, extensions = [], []
     if args.mcp is not None:
         roots = [{"uri": args.workspace.resolve().as_uri(), "name": "workspace"}]
-        setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(args.model), roots=roots,
+        setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(model), roots=roots,
                                          cache=ToolCache(args.mcp_cache)).start()
-        loaded, searched = _split_mcp(args, client, setup.mcp)
+        loaded, searched = _split_mcp(args, model, client, setup.mcp)
         extensions.append(_McpTools(setup.mcp, loaded))
         if searched:
             # Each server is a group: the model is told which servers have tools to search, not the tools.
@@ -660,7 +671,7 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         hooks.append(memory.flush_reminder(FLUSH_AT))
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval; "
               f"a reminder to save comes at {FLUSH_AT:.0%} of the context window")
-    settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
+    settings = {"model": model, "system_prompt": system_prompt, "context_window": args.context_window,
                 "client": client, "summary_model": args.summary_model,
                 "compact_while_running": args.compact_while_running,
                 "summarize_with_prefix": args.summarize_with_prefix, "hooks": hooks, "extensions": extensions}
@@ -674,21 +685,16 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     return Agent(tools=tools, **settings)
 
 
-def _split_mcp(args: argparse.Namespace, client: Client, servers: McpServers) -> tuple[list, list]:
+def _split_mcp(args: argparse.Namespace, model: str, client: Client, servers: McpServers) -> tuple[list, list]:
     """The MCP servers whose tools every request offers, and those found by search, as --mcp-tool-search says
     for servers that do not set always_load. With auto, decided once here from their definitions' size."""
     mode = args.mcp_tool_search
     if not mode.startswith("auto"):
         return servers.split(search=mode == "on")
     percent = int(mode.partition(":")[2] or AUTO_SEARCH_AT)
-    window = args.context_window
+    window = args.context_window or known_limits(client, model).window
     if window is None:
-        try:
-            window = client.context_window(args.model)
-        except APIError:
-            window = None
-    if window is None:
-        print(f"MCP tool schemas: the context window of {args.model} is unknown, so auto searches; "
+        print(f"MCP tool schemas: the context window of {model} is unknown, so auto searches; "
               "--context-window gives it")
         return servers.split(search=True)
     budget = window * percent // 100

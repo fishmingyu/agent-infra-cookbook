@@ -141,10 +141,10 @@ sets with `run_eval`, then rounds of:
    prompts tried and not kept, and each failed trial of a practice task: its messages, its answer, the checks it failed
    and the task's checks. It never carries a held-out task. The reply's text is the next candidate.
 2. **Grade.** The candidate runs on both sets, with the same fixture, `prepare`, `observe` and `grade` as the first
-   score.
-3. **Keep or refuse.** `_gate` keeps it only if every task of both sets could be scored, its practice pass rate rises
-   and its held-out pass rate does not fall. A task whose every trial was an API error has no pass rate and would drop
-   out of its set's mean, which could hide a fall, so the candidate is refused.
+   score. In either score, a task whose every trial was an error, such as a lost connection, runs once more.
+3. **Keep or refuse.** `_gate` keeps it only if every task of both sets could be scored, with it and with the current
+   prompt, its practice pass rate rises and its held-out pass rate does not fall. A task that still has no pass rate
+   would drop out of its set's mean, which could hide a fall or look like a rise, so the candidate is refused.
 4. **Log.** The candidate is appended to the lineage, kept or refused, before the next round starts.
 
 The loop stops after `rounds` proposals, or when the kept prompt fails no practice task. It returns the best
@@ -194,8 +194,8 @@ decides one draft:
 
 1. `build(skills)` is the application's agent with those skills in its `Catalog`. The held-out tasks run with the
    skills already in `root`, then with them and the draft, through `run_eval` and the same graders.
-2. If any task's pass@1 falls with the draft, or cannot be scored with it, the draft is refused, and nobody is
-   asked. An empty held-out split raises `ValueError`: it would check nothing.
+2. If any task's pass@1 falls with the draft, or either run leaves a task without a score, the draft is refused, and
+   nobody is asked. An empty held-out split raises `ValueError`: it would check nothing.
 3. Otherwise `approve` receives a call to `admit_skill` whose arguments are the skill's name, its whole `SKILL.md`
    and each held-out task's two scores, so the person reads the instructions they admit. The call runs through a
    `ToolRegistry` with `needs_approval=True`, so the rule is the one a run has for any tool: `True` approves, a

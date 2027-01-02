@@ -33,8 +33,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from agent.errors import AgentError, Cancelled, ConfigError
+from agent.errors import APIError, AgentError, Cancelled, ConfigError
 from agent.http import opener, translate_errors
+from agent.messages import whole_characters
 from agent.loop import Hook
 from agent.context.session import JSONSession, Session
 from agent.runtime import AgentResult
@@ -314,7 +315,7 @@ class A2AServer:
                         "parts": [{"text": answer, "mediaType": "text/plain"}]}
         except Cancelled:
             state, note = "TASK_STATE_CANCELED", "The task was canceled."
-        except Exception as failure:  # the client learns what stopped the run, never a traceback
+        except BaseException as failure:  # the client learns what stopped the run, even an exit, never a traceback
             note = f"{type(failure).__name__}: {failure}"
         finally:
             with self._lock:
@@ -438,7 +439,7 @@ def _handler(server: A2AServer):
                 events.close()
 
         def _send(self, status: int, body: dict, headers: dict | None = None):
-            data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            data = json.dumps(body).encode()  # with escapes: a client's text may hold half an emoji, and UTF-8 cannot
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
@@ -536,9 +537,10 @@ class RemoteAgent:
         The run's messages are the prompt and the agent's answer, its artifacts' text. Once it has answered, a message
         `inputs("idle")` returns is sent in the same context, and answered in turn. A set `cancel` sends CancelTask
         and raises Cancelled. A task that fails, is rejected or needs a sign-in raises AgentError; one that asks for
-        input ends the run with its question as the answer. Options for a local run, such as `session` or
-        `max_turns`, do not apply to a remote agent and are ignored, but a `done_check` raises ConfigError: no one
-        would notice that it never ran. `.run` of the error holds the run so far.
+        input ends the run with its question as the answer. An unreachable agent raises an APIError. `.run` of each
+        of these errors holds the run so far. Options for a local run, such as `session` or `max_turns`, do not
+        apply to a remote agent and are ignored, but a `done_check` raises ConfigError before anything is sent: no
+        one would notice that it never ran.
         """
         if done_check is not None:
             raise ConfigError(f"a done check cannot rule on the answers of A2A agent {self.name}; give it to the agent "
@@ -552,6 +554,9 @@ class RemoteAgent:
                 error = AgentError(f"A2A agent {self.name}: {refused}")
                 error.run = run
                 raise error from refused
+            except APIError as unreachable:
+                unreachable.run = run
+                raise
             context_id, state = task["contextId"], task["status"]["state"]
             answer = artifact_text(task) or message_text(task["status"].get("message"))
             if state in ("TASK_STATE_FAILED", "TASK_STATE_REJECTED", "TASK_STATE_AUTH_REQUIRED"):
@@ -578,8 +583,8 @@ class RemoteAgent:
             if cancel is not None and cancel.wait(pause):
                 try:
                     self.cancel_task(task["id"])
-                except A2AError:
-                    pass  # it ended meanwhile, or cannot be canceled: the run stops either way
+                except (A2AError, APIError):
+                    pass  # it ended meanwhile, or cannot be canceled or reached: the run stops either way
                 stopped = Cancelled(f"the run was cancelled while A2A agent {self.name} worked on task {task['id']}")
                 stopped.run = run
                 raise stopped
@@ -698,7 +703,7 @@ def _json(raw: bytes, what: str):
         raise A2AError(f"the answer to {what} is not JSON") from None
     if not isinstance(value, dict):
         raise A2AError(f"the answer to {what} is not a JSON object")
-    return value
+    return whole_characters(value)
 
 
 def _result(answer: dict, method: str) -> dict:

@@ -26,16 +26,26 @@ first.
 
 ## Set up
 
+Fork the repository on GitHub, then clone your fork, with your username in place of `<you>`:
+
 ```bash
-git clone https://github.com/fishmingyu/agent-infra-cookbook.git
+git clone https://github.com/<you>/agent-infra-cookbook.git
 cd agent-infra-cookbook
 uv sync
 uv run python .agents/skills/verify/scripts/verify.py   # tests, examples, CLI, doc links; a few minutes
 uv run python .agents/skills/verify/scripts/verify.py --changed   # while you work: only what your change concerns
 ```
 
-Node.js 18 or later is optional; with it, the test suite also runs the book's tests. To work on the book, build and
-serve it with `uv run python scripts/build_book.py serve` and open `http://127.0.0.1:3000/`.
+Node.js 22 or later is optional; with it, the test suite also runs the book's tests.
+
+To work on the book, build it, serve it and open `http://127.0.0.1:3000/`:
+
+```bash
+uv run python scripts/build_book.py build
+uv run python scripts/build_book.py serve
+```
+
+The server shows the last build. After each change, run `build` again in another terminal and reload the page.
 
 ## The constraints
 
@@ -47,13 +57,17 @@ serve it with `uv run python scripts/build_book.py serve` and open `http://127.0
 - **Checks at boundaries.** Check a value once, where it enters from the model, a file, a process or the network.
   Arguments from Python code inside those boundaries are not type-checked again.
 - **Offline.** Every test runs with a `ScriptedClient` or a local server. Every example runs offline, except
-  `01_chat` and `02_stream`.
+  `01_chat` and `02_stream`; `62_evolve_program` and `63_self_edit` also need bubblewrap or Seatbelt.
 - **Contracts.** Each tool batch is recorded whole before the next request, synchronous and streaming runs agree,
   and a run's record lives on its `Run`. The list is in [docs/design.md](docs/design.md).
 - **Readable first.** People learn from this code: keep the main path short and the hardening at the boundaries. A
   docstring states the contract; history and provider quirks go in `docs/reference/`.
 - **Docs in the same pull request.** A change to behavior updates its chapter in `docs/`, `docs/reference/`,
   `docs/design.md` for a layer or contract, and the README's stage table or layout.
+- **Chinese in the same pull request.** The book and the README are in Chinese too. A sentence changed in a lesson also
+  changes in `book/zh/` ([how](docs/reference/learning-book.md#the-book-in-chinese)), and a line changed in README.md
+  also changes in README.zh-CN.md. If you write no Chinese, say so in the pull request, and take out of `book/zh/` each
+  sentence the build names: the book then builds, and a test names the new sentence until someone adds its Chinese.
 - **The book** follows [DESIGN.md](DESIGN.md), and its tests (`tests/book_*.test.mjs`) hold its writing rules: a
   section's length, a table's leads, curly apostrophes.
 
@@ -61,8 +75,8 @@ serve it with `uv run python scripts/build_book.py serve` and open `http://127.0
 
 **A capability or a phase.** Follow [add-capability](.agents/skills/add-capability/SKILL.md): pick the owning layer,
 write the contract down, check only at boundaries, then add the code, an offline example `examples/NN_name.py` with a
-test that pins its output, tests through the public interface, and the docs, including its row in the README's stage
-table and [ROADMAP.md](ROADMAP.md).
+test that pins its output, tests through the public interface, and the docs, including its row in the stage table of
+both READMEs and [ROADMAP.md](ROADMAP.md).
 
 **A lesson.** Read the [teaching design](docs/learning-design.md) and the
 [book reference](docs/reference/learning-book.md) first. A lesson lives in `book/learn/curriculum.json`, its figure
@@ -73,7 +87,8 @@ point in a title, and the link. A new site goes into the list in `tests/book_lea
 
 ## Pull requests
 
-- Branch from `main`, and keep one change in one pull request.
+- Branch from `main`, push the branch to your fork and open the pull request from there. Keep one change in one pull
+  request.
 - Commit subject: `[area] what changed, in one lowercase sentence`, where the area is such as `book`, `docs`, `mcp`
   or `phase5`. Pull request title: `[area] Title: summary`.
 - Fill in the [template](.github/pull_request_template.md): a paragraph on what and why, then What changes, Test

@@ -127,7 +127,7 @@ class AsyncTools:
                      {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"],
                       "additionalProperties": False}, self.cancel)]
 
-    def _start(self, tool: Tool, **arguments) -> dict:
+    def _start(self, tool: Tool, /, **arguments) -> dict:  # after "/", an argument may be named tool as well
         if cancel_requested():
             raise Cancelled("cancelled before background dispatch")
         parent = contextvars.copy_context()

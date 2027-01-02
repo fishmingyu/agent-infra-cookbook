@@ -1,10 +1,15 @@
 """Tasks for several workers on one repository: worktrees, the files a task may write, the cap, the record, and
 a worker that asks the orchestrator and is parked until the answer."""
 
+import contextlib
 from dataclasses import replace
 import json
 import os
+from pathlib import Path
 import shutil
+import signal
+import subprocess
+import sys
 import threading
 import time
 
@@ -307,6 +312,43 @@ def test_a_worker_that_cannot_send_fails_its_task_alone(tmp_path, repo):
 def test_a_cap_or_a_number_of_tries_below_one_is_refused(tmp_path, repo, options):
     with pytest.raises(ValueError, match="at least 1"):
         run(tmp_path, repo, [Task("a", "Go.")], Workers(tmp_path), **options)
+
+
+@pytest.mark.parametrize("send", [os.killpg, os.kill], ids=["as Ctrl+C does, to git too", "to Python alone"])
+def test_a_stop_while_git_writes_the_files_of_a_worktree_leaves_nothing_in_the_next_calls_way(tmp_path, repo, send):
+    head, directory, writing = git(repo, "rev-parse", "HEAD"), tmp_path / "travel", tmp_path / "writing"
+    git(repo, "config", "filter.slow.smudge", f"touch '{writing}'; sleep 60; cat")
+    (repo / ".git" / "info" / "attributes").write_text("report.py filter=slow\n", encoding="utf-8")
+    code = "import sys; from agent.ext.orchestration.tasks import add_worktree; add_worktree(*sys.argv[1:])"
+    call = subprocess.Popen([sys.executable, "-c", code, repo, directory, "travel", head], stderr=subprocess.PIPE,
+                            text=True, cwd=Path(__file__).parents[1], start_new_session=True)
+    try:
+        while not writing.exists():
+            assert call.poll() is None, call.stderr.read()
+            time.sleep(0.01)
+        assert (directory / "FORMAT.md").exists()  # git is half way: report.py is next
+        send(call.pid, signal.SIGINT)
+        assert "KeyboardInterrupt" in call.communicate(timeout=60)[1]
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(call.pid, signal.SIGKILL)  # what git started, when it was not told to stop
+    (repo / ".git" / "info" / "attributes").unlink()
+
+    assert not directory.exists() and git(repo, "branch", "--list", "travel") == ""
+    assert add_worktree(repo, directory, "travel", head) == head and (directory / "report.py").exists()
+
+
+def test_a_worktree_or_a_branch_that_was_there_is_refused_and_left_as_it_is(tmp_path, repo):
+    head, mine, other = git(repo, "rev-parse", "HEAD"), tmp_path / "mine", tmp_path / "other"
+    add_worktree(repo, mine, "travel", head)
+    git(mine, "branch", "-m", "travel", "draft")  # a person goes on in a task's worktree, on a branch of their own
+    (mine / "notes.txt").write_text("not committed\n", encoding="utf-8")
+    with pytest.raises(OSError, match="mine' already exists"):
+        add_worktree(repo, mine, "travel", head)
+    assert (mine / "notes.txt").exists() and git(repo, "branch", "--list", "travel") == ""  # nor a branch for nothing
+    with pytest.raises(OSError, match="a branch named 'draft' already exists"):
+        add_worktree(repo, other, "draft", head)
+    assert git(repo, "rev-parse", "refs/heads/draft") == head and not other.exists()
 
 
 def test_add_worktree_refuses_a_branch_that_exists_and_outside_a_repository(tmp_path, repo):

@@ -110,10 +110,11 @@ back, add a [swarm](phase19-agent-swarm.md).
 
 A status is `running`, `waiting` (a call of the child waits for approval),
 `cancelling` (asked to stop, not stopped yet), `completed`, `failed` or
-`cancelled`. An unknown name or id, a spawn while `max_running` children run,
-or a message to a child that takes no more, returns a tool error the model can
-read. The next section says how the three tools in the middle let the parent go
-on without waiting.
+`cancelled`. A child that an error ended, even a `SystemExit`, is `failed`, and
+its report says why. An unknown name or id, a spawn while `max_running` children
+run, or a message to a child that takes no more, returns a tool error the model
+can read. The next section says how the three tools in the middle let the parent
+go on without waiting.
 
 A child that has stopped also shows, as `check`, what its
 [done check](phase28-done-check.md#whoever-reads-the-answer-reads-the-ruling)
@@ -264,6 +265,11 @@ asks every running child. Both leave the children to be reported as usual, so
 the parent learns they were cancelled. `running()` lists the children still
 running, and `unreported()` those not yet reported, running or stopped.
 
+Cancelling the parent's own run leaves the children it spawned running. A
+`wait_agent` in progress returns at once with the child's status as it is, and
+asks no one about its calls; the run then stops before its next tool call or
+request.
+
 Ctrl+C reaches only the main thread: it stops the parent's current request, and
 running children carry on until `cancel_agent` or the CLI's `/cancel` stops them.
 An interrupted `run_command` stops only its own processes, in Docker's container
@@ -283,8 +289,10 @@ the parent's.
 For example, a child that receives one tool-calling response and is cancelled
 while the tool runs keeps `turns=1`, its usage and the interrupted batch. A
 failure before its first response keeps `turns=0`; a failed request with partial
-usage does not count as another completed response. `on_finish(record)` receives
-the same progress as the record later delivered to the parent.
+usage does not count as another completed response. A `SystemExit` does not
+[carry the run](reference/agent-loop.md#the-run-and-the-error-that-stops-it), so
+the record of a child it ended holds the error and no turns. `on_finish(record)`
+receives the same progress as the record later delivered to the parent.
 
 An evaluation trial given the agent's subagents, `run_eval(..., subagents=...)`,
 closes them when it ends and waits until each has stopped, so none runs into the next trial and every child's final

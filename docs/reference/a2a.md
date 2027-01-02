@@ -114,16 +114,19 @@ JSON object, or a streamed event, of at most 1,000,000 bytes; a JSON-RPC result,
 raises `A2AError` with its `code`; a task with an `id`, a `contextId` and a known
 state; and stream events that are a task, a message, a status update or an
 artifact update. An HTTP error raises the `APIError` the model client would, such
-as `AuthenticationError` for 401.
+as `AuthenticationError` for 401. Half an emoji, which a text cut to a length can
+end with and no session can store, is read as U+FFFD.
 
 `run()` returns an `AgentResult` whose messages are the prompt and the answer. It
 sends with `returnImmediately` and polls `GetTask`, 50 ms at first, then twice as
 long each time, up to one second. A message `inputs("idle")` returns once the agent
 has answered is sent in the same context, and joins the messages. A set `cancel`
-sends `CancelTask` and raises `Cancelled`. A task that ends failed, rejected or
-needing a sign-in, or an error the agent answers, as `A2AError`, raises `AgentError`;
-`error.run` holds the run so far. A task
-that asks for input ends the run with its question as the answer.
+sends `CancelTask` and raises `Cancelled`, whether or not the agent can still be
+reached. A task that ends failed, rejected or needing a sign-in, or an error the
+agent answers, as `A2AError`, raises `AgentError`; an agent that cannot be reached,
+or an HTTP error, raises the `APIError`. `error.run` of each holds the run so far,
+with the answers that came before. A task that asks for input ends the run with
+its question as the answer.
 
 Options for a local run, such as `session` or `max_turns`, are ignored, except
 that a `done_check` raises `ConfigError` before anything is sent: give the check

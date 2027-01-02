@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import unquote
 
 try:
     import fcntl
@@ -29,7 +30,10 @@ except ImportError:  # Windows, where a whole run never waits
 
 ROOT = Path(__file__).resolve().parents[4]
 PYTHON = ["uv", "run", "python"] if shutil.which("uv") else [sys.executable]
-LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+# A link or a picture of a Markdown text, or of the HTML in it: a file, a #heading, or both.
+LINK = re.compile(r"""\]\(([^)\s#]*)(?:#([^)\s]*))?|\b(?:src|srcset|href)="([^"\s#]*)(?:#([^"\s]*))?""")
+FENCED = re.compile(r"^ *(`{3,}|~{3,}).*?^ *\1[`~]*$", re.MULTILINE | re.DOTALL)
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
 # What an example that grades children prints when it stops because no sandbox here can hide the grader's files.
 NO_SANDBOX = "No sandbox here can hide"
 # A name that stands in more of the Python tests than this, as `Agent` does, does not tell which of them a change
@@ -66,14 +70,38 @@ def examples() -> list[tuple[str, list[str] | None]]:
 
 
 def broken_links() -> list[str]:
+    """Each link or picture in a tracked Markdown file that names a file, or a heading of one, that is not there."""
     tracked = subprocess.run(["git", "ls-files", "*.md"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    if not tracked:
+        return ["git lists no Markdown files here"]
+    texts = {}
+
+    def text(path: Path) -> str:
+        if path not in texts:
+            texts[path] = FENCED.sub("", path.read_text(encoding="utf-8"))
+        return texts[path]
+
     broken = []
     for name in tracked:
-        path = ROOT / name
-        for target in LINK.findall(path.read_text(encoding="utf-8")):
-            if "://" not in target and not target.startswith("mailto:") and not (path.parent / target).exists():
-                broken.append(f"{name}: {target}")
+        for found in LINK.finditer(CODE_SPAN.sub("", text(ROOT / name))):
+            target, heading = found[1] or found[3] or "", found[2] or found[4] or ""
+            if "://" in target or target.startswith("mailto:"):
+                continue
+            to = ((ROOT / name).parent / target if target else ROOT / name).resolve()
+            if not to.exists() or heading and to.suffix == ".md" and unquote(heading) not in headings(text(to)):
+                broken.append(f"{name}: {target}{'#' * bool(heading)}{heading}")
     return broken
+
+
+def headings(text: str) -> set[str]:
+    """What a link can name in a Markdown text: GitHub's name for each heading, and each id its HTML sets."""
+    names, times = set(re.findall(r'\b(?:id|name)="([^"]+)"', text)), {}
+    for title in re.findall(r"^#{1,6} +(.+?)[ #]*$", text, re.MULTILINE):
+        title = re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", title)  # a link in a heading counts by its words
+        name = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+        names.add(f"{name}-{times[name]}" if name in times else name)
+        times[name] = times.get(name, 0) + 1
+    return names
 
 
 def changed_files(ref: str | None = None) -> list[str]:

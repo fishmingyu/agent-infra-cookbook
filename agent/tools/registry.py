@@ -70,7 +70,7 @@ class Tool:
             return self.needs_approval
         try:
             return bool(self.needs_approval(arguments))
-        except Exception:
+        except (Exception, SystemExit):
             return True
 
     def definition(self) -> dict:
@@ -91,11 +91,7 @@ class ToolRegistry:
         if max_result_bytes is not None and (type(max_result_bytes) is not int or max_result_bytes < 1):
             raise ValueError("max_result_bytes must be a positive integer or None")
         self.max_result_bytes = max_result_bytes
-        self._tools: dict[str, Tool] = {}
-        for tool in tools:
-            if tool.name in self._tools:
-                raise ValueError(f"duplicate tool name: {tool.name}")
-            self._tools[tool.name] = tool
+        self._tools = _by_name(tools)
 
     @classmethod
     def from_file(cls, path: str | Path = DEFAULT_TOOLS_PATH):
@@ -149,20 +145,21 @@ class ToolRegistry:
         return _RestrictedRegistry(self, names)
 
     def with_tools(self, tools: Iterable[Tool]) -> "ToolRegistry":
-        """An independent tool map with additional registrations and the same executor and result limit.
+        """This registry with additional registrations; see `holding()` for what stays the same.
+
+        This never widens the registry used by another request.
+        """
+        return self.holding([*self, *tools])
+
+    def holding(self, tools: Iterable[Tool]) -> "ToolRegistry":
+        """An independent tool map of `tools` alone, with the same executor and result limit.
 
         Duplicate names raise ValueError. The registry is shallow-copied so subclass execution policy and
-        its host-owned state remain in force for old and new tools. Subclasses with special copy semantics
-        may override this method. This never widens the registry used by another request.
+        its host-owned state remain in force for every tool. Subclasses with special copy semantics
+        may override this method.
         """
-        additions = list(tools)
-        merged = dict(self._tools)
-        for tool in additions:
-            if tool.name in merged:
-                raise ValueError(f'duplicate tool name: {tool.name}')
-            merged[tool.name] = tool
         result = copy(self)
-        result._tools = merged
+        result._tools = _by_name(tools)
         return result
 
     def execute(self, call: dict, approve: Callable[[dict], bool] | None = None, cancel=None, *,
@@ -232,7 +229,7 @@ class ToolRegistry:
             content = (result if text else
                        json.dumps(result, ensure_ascii=False, allow_nan=False, default=_context_value))
             content.encode("utf-8")
-        except Exception as error:
+        except (Exception, SystemExit) as error:  # a command that exits, as argparse does, must not end the run
             failed, text = True, False
             content = _failure(error)
         finally:
@@ -255,6 +252,9 @@ class _RestrictedRegistry(ToolRegistry):
         additions = list(tools)
         return self._source.with_tools(additions).only([*self._tools, *(tool.name for tool in additions)])
 
+    def holding(self, tools):
+        return self._source.holding(tools)
+
     def resolve(self, call):
         return self._source.resolve(call)
 
@@ -275,6 +275,15 @@ class _RestrictedRegistry(ToolRegistry):
             message = self._source.execute(call, approve, cancel, check=check, context=context)
         observe(_reported(seen, call, message))
         return message
+
+
+def _by_name(tools: Iterable[Tool]) -> dict[str, Tool]:
+    named = {}
+    for tool in tools:
+        if tool.name in named:
+            raise ValueError(f"duplicate tool name: {tool.name}")
+        named[tool.name] = tool
+    return named
 
 
 def _record(seen: list[ToolExecution]) -> Callable[[ToolExecution], None]:

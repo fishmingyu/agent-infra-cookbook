@@ -394,6 +394,10 @@ systems is claimed for it.
   command or the user changed is not saved, and a restore leaves it as it is; a
   file the tools saved is put back, whatever changed it since. Directories
   `write_file` created stay after a restore deletes their files.
+- Checkpoints do not undo what the tools write into a layer. With both, a
+  checkpoint copies the workspace's file, which the write leaves as it is, and a
+  restore puts that same file back while the tools go on reading the layer's
+  copy. Drop the layer's changes with `overlay.discard()`.
 - A restore keeps the permission bits of the file it replaces; a file it
   creates again gets the default mode. Times are not kept. A write replaces the
   file, so another hard link to it keeps the old text.

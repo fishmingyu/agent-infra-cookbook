@@ -6,6 +6,8 @@ why. Anything this script cannot read is let through: it guards a convention,
 not a security boundary.
 """
 
+from __future__ import annotations  # started by the machine's own python3, which can be older than uv's
+
 import json
 import re
 import sys

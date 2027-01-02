@@ -577,6 +577,10 @@ privileges cannot be raised, processes and memory are limited, commands run
 with your user ID, and `--network none` applies unless the network is allowed.
 Host environment variables are not passed in. `auto` never picks Docker.
 
+It needs the `docker` command and a daemon that answers it. When `choose("docker")`
+says the sandbox is not available, run `docker version`: it says whether the
+command is missing, the daemon is not running or your user may not reach it.
+
 The timeout is enforced inside the container with `timeout -s KILL`, because
 stopping `docker exec` does not stop what it started, so the image must
 provide `/bin/sh` and `timeout` (Debian-based images and busybox do). A

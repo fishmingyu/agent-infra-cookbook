@@ -14,6 +14,7 @@ by role instead of by their text:
 
 from collections.abc import Mapping
 import json
+import math
 
 BYTES_PER_TOKEN = 3  # approximate UTF-8 bytes per token
 OUTPUT_REJECTED = "output_rejected"  # the record of the output check's notice: what was wrong with the answer
@@ -29,6 +30,23 @@ def plain_json(value):
     """`value` as JSON reads it back: a copy, with read-only mapping views as objects and tuples as lists.
     Raises TypeError or ValueError for what JSON cannot hold."""
     return json.loads(json.dumps(value, allow_nan=False, default=_mapping))
+
+
+def strict_json(text: str | bytes, what: str, *, finite: bool = True):
+    """`text` decoded as JSON and nothing looser, for records in which every field counts. Raises ValueError, naming
+    `what` was read, for a key that an object holds twice, of which json.loads() would keep only the last, and for a
+    number that is not finite: NaN, an infinity, or one too large for a float. `finite=False` lets those numbers in."""
+    def once(pairs):
+        record = dict(pairs)
+        if len(record) != len(pairs):
+            raise ValueError(f"duplicate JSON key in {what}")
+        return record
+    def number(digits):
+        value = float(digits)
+        if finite and not math.isfinite(value):
+            raise ValueError(f"non-finite number {digits} in {what}")
+        return value
+    return json.loads(text, object_pairs_hook=once, parse_float=number, parse_constant=number)
 
 
 def _mapping(item):
@@ -108,10 +126,21 @@ def model_messages(entries: list[dict]) -> list[dict]:
     return [project(entry) for entry in conversation_items(entries)]
 
 
+def whole_characters(value):
+    """A copy of `value`, text or JSON data, that UTF-8 can hold, and with it a file or a database.
+
+    JSON can write an emoji as two escapes: a stream may bring them in two pieces, and a cut text may end after the
+    first. Two halves that stand together become their character here, and a half alone becomes U+FFFD.
+    """
+    text = json.dumps(value, ensure_ascii=False)
+    return json.loads(text.encode("utf-16", "surrogatepass").decode("utf-16", "replace"))
+
+
 def truncate_middle(text: str, max_bytes: int, margin: str = "") -> str:
     """Keep the first and last `max_bytes` // 2 bytes of UTF-8 `text`, marking what was cut.
 
     The marker is outside the limit. A character cut in two at either edge is dropped.
+    Text that UTF-8 cannot hold raises UnicodeEncodeError; `whole_characters()` makes it fit.
     `margin` goes before the marker and before what follows it, for text whose lines each start with it.
     """
     data = text.encode("utf-8")

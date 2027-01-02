@@ -65,9 +65,13 @@ starts no handler or recovery operation.
 
 The existing cancellation record fences a task checkpoint; it does not prove
 that its invocation ended. Dependency collection therefore needs an invocation
-end receipt as well. A live cancelled worker keeps capacity and can hold its
-owner's finish. A cold missing invocation stays unresolved until the host stops
-and joins its owner, then records that exact claim as joined.
+end receipt as well, for the phase that the cancellation cut off. An earlier
+phase needs none: the checkpoint it saved shows that it returned, and a host's
+recovery that its owner was stopped. So a task that sleeps between two phases is
+settled once it is cancelled, also when its phase ran before the journal held
+its first wait and such receipts. A live cancelled worker keeps capacity and can
+hold its owner's finish. A cold missing invocation stays unresolved until the
+host stops and joins its owner, then records that exact claim as joined.
 
 Known worker completion and explicit stopped-owner reconciliation are distinct
 receipt sources. Neither settles an uncertain token reservation or authorizes a
@@ -75,11 +79,14 @@ model/tool retry. Current and original replay consent and attempt limits retain
 their existing meaning. Storage failures propagate rather than becoming a new
 successful dependency result.
 
-`invocation_end(task, claim)` passively reads the checked end receipt. If a
-cancelled worker finishes but that write fails, the scheduler can still retain
-its error and finished reservation. `wake().recovery` lists that exact
-reservation until explicit stopped-owner reconciliation records the missing
-join. Inspection neither invents an end receipt nor starts a retry.
+`invocation_end(task, claim)` passively reads the checked end receipt, and
+`unfinished(task)` lists the claims that may still run: no receipt, and nothing
+after them but a cancellation. If a cancelled worker finishes but that write
+fails, the scheduler can still retain its error and finished reservation.
+`wake().recovery` lists that exact reservation until explicit stopped-owner
+reconciliation records the missing join. A phase that was cancelled while it ran
+in a version-one journal, which holds no end receipts, needs the same join.
+Inspection neither invents an end receipt nor starts a retry.
 
 ## Run two real child inputs on one worker
 
@@ -107,7 +114,7 @@ selection from `wait_record('parent')['receipt']`.
 | `submit(..., owner=parent_id)` | Save an immutable parent edge with the new admitted task; duplicates retain it |
 | `Wait(phase, state, on, policy='allSettled')` | Save the ordered dependency set with the next checkpoint; return without a worker |
 | `Complete(result)` / `Failed(result)` | Decide a JSON outcome; hold it as `completing` while owned work remains; a decided failure cancels live owned work |
-| `owned_children`, `wait_record`, `settled`, `dependency_advice`, `invocation_end` | Passive checked reads; no dispatch, migration or owner recovery |
+| `owned_children`, `wait_record`, `settled`, `dependency_advice`, `invocation_end`, `unfinished` | Passive checked reads; no dispatch, migration or owner recovery |
 | `reconcile_dependencies()` | Publish settled selections and finalize drained held outcomes atomically in the phase journal; run no handler |
 | `PhaseScheduler.poll()` | Reconcile these journal decisions, then reserve capacity for exact eligible checkpoints |
 | `ChildTask.admit/run` | Bind and check the original accepted child input and current component identities; collect its known result without activating later follow-ups |
@@ -158,8 +165,9 @@ selection without another handler or paid call. Held results can finalize
 without reinstalling the parent definition.
 
 [Phase tests](../../tests/test_dependency_waits.py) cover ownership/wait cycles,
-fail-fast authority, cancellation while a real thread remains live, immutable
-outcomes, partial archives, exact join identities and attempt limits.
+fail-fast authority, cancellation while a real thread remains live, phases that
+ran before the first wait, immutable outcomes, partial archives, exact join
+identities and attempt limits.
 [Bridge tests](../../tests/test_task_children.py) separate phase recovery from
 child/model recovery and prove that a later follow-up stays queued. These checks make no live performance or model
 quality claim, and do not prove cross-host or full ownership-graph restoration.

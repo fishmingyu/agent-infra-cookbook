@@ -102,10 +102,11 @@ only after storage succeeds; an observer failure leaves the committed state on
 passed in `extensions`. The CLI uses these roles for memory and MCP discovery;
 MCP lists refresh before catalog selection. `Catalog` keeps activation in typed
 extension state, so compaction cannot forget a successful discovery receipt.
-`Budget` checks spending at the end, after compaction. Context windows belong to
-context control. Legacy Hook APIs still work: changing `request.model`,
-`Budget(choose=...)` and `Budget(windows=...)` issue `DeprecationWarning` during
-this compatibility release. Move routing to `route` and spending to an extension.
+`Budget` checks spending at the end, after compaction, and leaves the numbers it
+checked in the run's audit. Context windows belong to context control. Legacy Hook
+APIs still work: changing `request.model`, `Budget(choose=...)` and
+`Budget(windows=...)` issue `DeprecationWarning` during this compatibility release.
+Move routing to `route` and spending to an extension.
 
 ## Owned changes and whole batches
 

@@ -27,12 +27,11 @@ prefixes reads most of it from its cache.
 """
 
 from dataclasses import dataclass, replace
-import json
 from typing import Callable
 
 from agent.model.extract import content_text, extract_response
 from agent.messages import (BYTES_PER_TOKEN, conversation_items, estimate_tokens, is_request,
-                            json_size as _json_size, marks_answer, model_messages, truncate_middle)
+                            json_size as _json_size, marks_answer, model_messages, truncate_middle, whole_characters)
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
@@ -111,9 +110,9 @@ def _sent_tokens(messages: list[dict]) -> int:
 def _shortened(message: dict, tokens: int) -> dict:
     """`message` with text content beyond `tokens` cut from its middle."""
     content = message.get("content")
-    if not isinstance(content, str) or len(content.encode("utf-8")) <= tokens * BYTES_PER_TOKEN:
+    if not isinstance(content, str) or len(whole_characters(content).encode("utf-8")) <= tokens * BYTES_PER_TOKEN:
         return message
-    return {**message, "content": truncate_middle(content, tokens * BYTES_PER_TOKEN)}
+    return {**message, "content": truncate_middle(whole_characters(content), tokens * BYTES_PER_TOKEN)}
 
 
 def _fitted(messages: list[dict], tokens: int) -> list[dict]:
@@ -128,8 +127,9 @@ def _fitted(messages: list[dict], tokens: int) -> list[dict]:
     fixed = sum(_json_size({**message, "content": ""} if id(message) in results else message)
                 for message in model_messages(messages))
     each = max(256, (tokens * BYTES_PER_TOKEN - fixed) // len(results) - 48)
-    return [{**message, "content": truncate_middle(message["content"], each)} if id(message) in results
-            else message for message in messages]
+    return [message if id(message) not in results
+            else {**message, "content": truncate_middle(whole_characters(message["content"]), each)}
+            for message in messages]
 
 
 def split_point(view: list[dict], synthetic: int = 0, window: int | None = None, *, answered: bool | None = None) -> int:
@@ -359,9 +359,8 @@ def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = Non
             shortened.append(part)
             continue
         # The limit counts JSON, with its escapes; a cut counts UTF-8 bytes, and its marker comes on top.
-        # A lone surrogate, which JSON text can carry, has no UTF-8 form and is kept as its escape.
-        data = part.encode("utf-8", errors="backslashreplace")
-        shortened.append(truncate_middle(data.decode("utf-8"), max(1, (keep - CUT_MARKER_BYTES) * len(data) // size),
+        part = whole_characters(part)
+        shortened.append(truncate_middle(part, max(1, (keep - CUT_MARKER_BYTES) * len(part.encode("utf-8")) // size),
                                          margin=TRANSCRIPT_MARGIN))
     return shortened
 

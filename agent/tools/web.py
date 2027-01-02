@@ -18,6 +18,7 @@ import ipaddress
 import json
 import math
 import socket
+import string
 import urllib.parse
 import urllib.request
 import zlib
@@ -201,6 +202,8 @@ def _get(url: str, accept: str, timeout: float, max_bytes: int, *, truncate=Fals
         raise ValueError("timeout must be a positive finite number")
     if type(max_bytes) is not int or max_bytes < 1:
         raise ValueError("max_bytes must be a positive integer")
+    # An address as a browser shows it may hold spaces and é, which a request cannot; what is escaped stays.
+    url = urllib.parse.quote(url.strip(), safe=string.punctuation)
     request = urllib.request.Request(url, headers={
         "Accept": accept, "Accept-Encoding": "identity", "User-Agent": USER_AGENT,
     })
@@ -224,6 +227,7 @@ def _get(url: str, accept: str, timeout: float, max_bytes: int, *, truncate=Fals
             raise ExtractionError(f"unsupported Content-Encoding: {encoding}")
         charset = response.headers.get_content_charset() or "utf-8"
         try:
+            "".encode(charset)  # LookupError for a codec that is no text encoding: bz2 would decompress past the cap
             # A deliberate byte cut may split a character; only that tail is dropped.
             decoder = codecs.getincrementaldecoder(charset)()
             text = decoder.decode(raw[:max_bytes], final=not cut)

@@ -9,7 +9,7 @@ import urllib.request
 import pytest
 
 from agent import Agent, AgentError, Cancelled, ConfigError, Tool
-from agent.errors import APIStatusError
+from agent.errors import APIConnectionError, APIStatusError
 from agent.ext.agents.a2a import A2AError, A2AServer, RemoteAgent, artifact_text
 from agent.ext.agents.subagents import Subagent, Subagents
 from agent.model.client import ScriptedClient
@@ -124,6 +124,16 @@ def test_a_message_to_a_finished_task_is_refused(serve):
     assert rpc(server, "SendMessage", message("again", taskId=task["id"]))["error"]["code"] == -32004
 
 
+def test_text_cut_inside_an_emoji_still_gets_an_answer(serve):
+    server = serve(echo_agent())
+    task = rpc(server, "SendMessage", message("cut \ud83d"))["result"]["task"]
+    assert artifact_text(task) == "1: cut \ufffd"  # the agent's own text is whole
+    assert task["history"][0]["parts"] == [{"text": "cut \ud83d"}]  # the client's comes back as it was sent
+    assert rpc(server, "GetTask", {"id": task["id"]})["result"] == task
+    read = RemoteAgent(server.url).get_task(task["id"])  # what this client reads is whole, whoever wrote it
+    assert read["history"][0]["parts"] == [{"text": "cut \ufffd"}]
+
+
 def gated():
     """A tool that waits for `gate`, or for the run's cancel; and the event it sets once it is running."""
     gate, running = threading.Event(), threading.Event()
@@ -228,14 +238,15 @@ def test_a_call_that_needs_approval_asks_approve_or_is_rejected(serve):
     assert asked[0]["function"]["name"] == "pay"
 
 
-def test_a_run_that_fails_fails_its_task_with_the_reason(serve):
+@pytest.mark.parametrize("failure", [RuntimeError, SystemExit])
+def test_a_run_that_fails_fails_its_task_with_the_reason(serve, failure):
     def broken(messages, **kwargs):
-        raise RuntimeError("the model is down")
+        raise failure("the model is down")
     remote = RemoteAgent(serve(Agent(model="offline", client=ScriptedClient(broken), compact_at=None)).url)
     task = remote.send("hi")["task"]
     assert task["status"]["state"] == "TASK_STATE_FAILED"
     assert "the model is down" in task["status"]["message"]["parts"][0]["text"]
-    with pytest.raises(AgentError, match="TASK_STATE_FAILED: RuntimeError: the model is down") as failed:
+    with pytest.raises(AgentError, match=f"TASK_STATE_FAILED: {failure.__name__}: the model is down") as failed:
         remote.run("hi")
     assert failed.value.run.messages == [{"role": "user", "content": "hi"}]
 
@@ -278,6 +289,30 @@ def test_cancelling_a_remote_child_cancels_its_task(serve):
         assert task.state == "TASK_STATE_CANCELED"
     finally:
         subagents.close()
+
+
+def test_a_remote_child_whose_server_is_gone_is_still_cancelled(serve, monkeypatch):
+    tool, gate, running = gated()
+    remote = RemoteAgent(serve(tool_agent(tool)).url)
+    def unreachable(id):
+        raise APIConnectionError("connection refused")
+    monkeypatch.setattr(remote, "cancel_task", unreachable)
+    subagents = Subagents([Subagent("helper", "Waits.", remote)])
+    id = subagents.spawn(agent="helper", task="go")["id"]
+    assert running.wait(5)
+    subagents.cancel(id=id)
+    assert subagents.wait(id=id, timeout=10)["status"] == "cancelled"
+
+
+def test_a_server_that_goes_away_stops_the_run_with_the_answers_that_came(serve):
+    server = serve(echo_agent())
+    def inputs(phase):
+        server.close()
+        return [{"role": "input", "content": "and this", "request_id": "r1"}]
+    with pytest.raises(APIConnectionError) as lost:
+        RemoteAgent(server.url).run("first", inputs=inputs)
+    assert lost.value.run.content == "1: first"
+    assert [m["content"] for m in lost.value.run.messages] == ["first", "1: first", "and this"]
 
 
 def test_a_message_sent_to_a_remote_child_continues_its_context(serve):

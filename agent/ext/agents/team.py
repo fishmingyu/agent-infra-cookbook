@@ -29,7 +29,7 @@ from agent.context.session import JSONSession
 from agent.errors import APIError, AgentError, Cancelled
 from agent.ext.agents.subagents import APPROVAL_WAIT, CLOSE_WAIT, POLL, Subagent
 from agent.loop import Hook
-from agent.messages import notice, truncate_middle
+from agent.messages import notice, truncate_middle, whole_characters
 from agent.tools.registry import Tool, run_context
 
 MESSAGE = "[Team message] "  # starts each notice that carries a member's message
@@ -48,7 +48,7 @@ class _Question:
     member: str
     call: dict
     answered: threading.Event = field(default_factory=threading.Event)
-    answer: bool = False
+    answer: bool | str = False
 
 
 @dataclass
@@ -133,12 +133,13 @@ class Team:
     `max_teammates` bounds the teammates that have not stopped and `max_running` the runs at once; a teammate
     with input and no free slot waits. `max_turns` bounds each teammate run. `params` join every teammate run,
     such as `client`; the session, cancel event, inbox, hooks and approval are set here. `approve(name, call)`
-    decides a teammate's call that needs approval, in the thread that runs the lead; without it such calls are
-    rejected. `on_deliver(record)` is called once per delivered message, from the recipient's thread.
+    decides a teammate's call that needs approval, in the thread that runs the lead: only True approves, and a
+    string is the reason the teammate's model gets. Without `approve` such calls are rejected.
+    `on_deliver(record)` is called once per delivered message, from the recipient's thread.
     """
 
     def __init__(self, board, agents: list[Subagent], *, lead: str = "lead", max_teammates: int = 4,
-                 max_running: int = 4, max_turns: int = 10, approve: Callable[[str, dict], bool] | None = None,
+                 max_running: int = 4, max_turns: int = 10, approve: Callable[[str, dict], bool | str] | None = None,
                  on_deliver: Callable[[dict], None] | None = None, **params):
         if lead not in board.workers:
             raise ValueError(f"the lead {lead!r} must be one of the board's workers")
@@ -320,7 +321,8 @@ class Team:
         After each run it waits, asking about teammates' calls, until mail waits for the lead or no teammate
         has work left. Then the mail is stored in `session` and the lead resumes. `options` go to each lead run,
         as for `Agent.run`; the lead's own `inbox`, or one in `options`, is read after the team's, before each
-        request. An error that stops a lead run propagates; teammates keep running until `close()`.
+        request. An error that stops a lead run propagates, and a `cancel` in `options` that is set during a wait
+        raises Cancelled with the lead's last result as its `run`; teammates keep running until `close()`.
         """
         mailbox = _Mailbox(self, self.lead, session)
         team, own = self._lead_inbox(mailbox), options.pop("inbox", lead.inbox)
@@ -330,7 +332,7 @@ class Team:
             result = lead.run(prompt, session=session, inbox=inbox, **options)
         finally:
             mailbox.settle()
-        while self._await_lead():
+        while self._await_lead(options.get("cancel"), result):
             if not mailbox.wake():
                 continue
             try:
@@ -352,7 +354,7 @@ class Team:
                     return asked
                 question = self._questions.pop(0)
             try:
-                question.answer = self.approve(question.member, question.call) is True
+                question.answer = self.approve(question.member, question.call)
             finally:
                 question.answered.set()
             asked += 1
@@ -392,10 +394,12 @@ class Team:
             return mailbox()
         return deliver
 
-    def _await_lead(self) -> bool:
-        """Wait in the lead's thread until mail waits for the lead (True) or no teammate has work left (False)."""
+    def _await_lead(self, cancel, result) -> bool:
+        """Wait in the lead's thread until mail waits for the lead (True) or no teammate has work left (False); a
+        set `cancel` ends the wait with Cancelled, whose run is `result`."""
         while True:
-            if self.approve is not None:
+            cancelled = cancel is not None and cancel.is_set()
+            if self.approve is not None and not cancelled:
                 self.ask_pending()
             with self._cond:
                 if self._closed:
@@ -404,6 +408,10 @@ class Team:
                     return True
                 if not any(member.status in ("running", "waiting") for member in self._members.values()):
                     return False
+                if cancelled:
+                    stopped = Cancelled("the run was cancelled while the lead waited for its teammates")
+                    stopped.run = result
+                    raise stopped
                 self._cond.wait(POLL)
 
     def _running(self) -> int:
@@ -455,7 +463,7 @@ class Team:
             error, ran = str(stopped), stopped.run
         except (APIError, AgentError) as failure:
             error, ran = f"{type(failure).__name__}: {failure}", failure.run
-        except Exception as failure:  # a bad configuration or a bug: report it rather than lose it
+        except BaseException as failure:  # a bad configuration, a bug, even an exit: report it, or no one hears
             error, ran = f"{type(failure).__name__}: {failure}", getattr(failure, "run", None)
         member.mailbox.settle()
         with self._cond:
@@ -536,14 +544,9 @@ def _fitted(report: dict) -> str:
     surrogates, which no UTF-8 text can hold, are replaced."""
     budget = MAX_TEXT
     while True:
-        shown = {key: truncate_middle(_valid(value), budget) if key in ("answer", "error") else value
+        shown = {key: truncate_middle(whole_characters(value), budget) if key in ("answer", "error") else value
                  for key, value in report.items()}
         text = json.dumps(shown, ensure_ascii=False)
         if len(text) <= MAX_TEXT:
             return text
         budget //= 2
-
-
-def _valid(text: str) -> str:
-    """`text` with each lone surrogate replaced by U+FFFD; a surrogate pair becomes its character."""
-    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")

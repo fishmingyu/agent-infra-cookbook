@@ -110,7 +110,7 @@ class McpServer:
 
     A subclass opens and closes the connection and sends messages: `_open()`,
     `close()`, `_running()`, `_send()`, and `_post()` when a request is sent
-    differently; it hands each message it receives to `_dispatch()`.
+    differently; it hands what it receives to `_dispatch_all()`.
     """
 
     def __init__(self, name: str, *, startup_timeout: float = STARTUP_TIMEOUT, call_timeout: float = CALL_TIMEOUT,
@@ -151,7 +151,7 @@ class McpServer:
         self._starting = False  # in start(), which signs in itself, outside the startup deadline
         self._ids = itertools.count(1)
         self._pending: dict[int, Pending] = {}
-        self._lock = threading.Lock()  # guards the pending table, and a stdio server's stdin
+        self._lock = threading.Lock()  # guards the pending table; the reader takes it, so never hold it to send
         self._waking = threading.Lock()  # held while a waiting server starts, which other requests wait for
         self._listed: list[dict] = []
 
@@ -470,8 +470,6 @@ class McpServer:
 
     def _request(self, method: str, params: dict, *, timeout: float) -> dict:
         """Send a request and wait for its result, watching the timeout and the run's cancel event."""
-        if not self._running():
-            raise McpError(f"MCP server {self.name} is not running{self._log_tail()}")
         if self.modern or method == "server/discover":
             params = {**params, "_meta": {**(params.get("_meta") or {}), **self._meta()}}
         pending = Pending()
@@ -480,6 +478,8 @@ class McpServer:
             self._pending[id] = pending
         deadline = time.monotonic() + timeout
         try:
+            if not self._running():  # asked once it is pending: a server that ends from now on fails it
+                raise McpError(f"MCP server {self.name} is not running{self._log_tail()}")
             self._post({"jsonrpc": "2.0", "id": id, "method": method, "params": params}, pending, timeout)
             while not pending.done.wait(POLL):
                 if cancel_requested():
@@ -518,18 +518,25 @@ class McpServer:
         except McpError:
             pass  # the server is gone, so nothing is left to cancel
 
+    def _dispatch_all(self, answer) -> None:
+        """Dispatch a message, or each of a batch, which 2025-03-26 allowed; anything else is skipped."""
+        for item in answer if isinstance(answer, list) else [answer]:
+            if isinstance(item, dict):
+                self._dispatch(item)
+
     def _dispatch(self, message: dict) -> None:
-        """Hand a response to its request; answer a request from the server, which this client does not serve;
-        note a new tool list."""
+        """Hand a response to its request; answer a request from the server, of which this client serves only
+        ping; note a new tool list."""
         if message.get("method") == "notifications/tools/list_changed" and "id" not in message:
             self.changed = True
         elif "method" in message and "id" in message:  # sampling, roots, elicitation: not offered
+            answer = ({"result": {}} if message["method"] == "ping" else
+                      {"error": {"code": -32601, "message": f"{message['method']} is not supported"}})
             try:
-                self._send({"jsonrpc": "2.0", "id": message["id"],
-                            "error": {"code": -32601, "message": f"{message['method']} is not supported"}})
+                self._send({"jsonrpc": "2.0", "id": message["id"], **answer})
             except McpError:
                 pass
-        elif "id" in message:
+        elif isinstance(message.get("id"), (int, float)):  # ours are numbers, so any other answers nothing we sent
             with self._lock:
                 pending = self._pending.get(message["id"])
             if pending is not None:

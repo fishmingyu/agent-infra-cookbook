@@ -18,6 +18,7 @@ import sqlite3
 from agent.context.configuration import latest
 from agent.context.compaction import (CompactionPlan, capped_plan, estimate_tokens, marker_from_summary,
                                       plan_compaction, summary_output_limit)
+from agent.context.publication import CompactionTarget
 from agent.context.session import RATIO_LIMITS, validate_history
 from agent.errors import APIError, ConfigError
 from agent.ext.scheduling.children import ChildDefinition, ChildJournal
@@ -26,6 +27,7 @@ from agent.ext.recovery.responses import ResponseJournal
 from agent.ext.scheduling.scheduler import PhaseScheduler
 from agent.ext.scheduling.tasks import Complete, Continue, DurableTasks, Workflow
 from agent.loop import Hook
+from agent.messages import strict_json
 from agent.model.client import chat_body
 from agent.model.extract import extract_response
 from agent.runtime import Agent
@@ -40,16 +42,7 @@ def _digest(value):
 
 
 def _read(text):
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('duplicate summary response key')
-            result[key] = value
-        return result
-    def invalid(value):
-        raise ValueError('non-finite summary response value')
-    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+    return strict_json(text, 'summary job data')
 
 
 def _configured_summary(spec, stage, marker):
@@ -148,8 +141,7 @@ class CompactionJobs:
                 raise ConfigError(str(reason))
 
     def _source(self, source):
-        if not all(callable(getattr(source, name, None)) for name in (
-                'compaction_identity', 'compaction_receipt', 'publish_compaction')):
+        if not isinstance(source, CompactionTarget):
             raise ConfigError('durable summary publication needs a persistent compaction target')
         identity = source.compaction_identity()
         metadata = {str(self.directory / name) for name in (

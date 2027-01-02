@@ -143,8 +143,9 @@ approves its own calls. A `done_check`, the application's own
 one would notice that it never ran: `run()` raises `ConfigError` before it sends
 anything, and the child is reported failed with the reason. Give the remote
 agent its check where it runs, and local children theirs on their own `Agent`s.
-An error the remote agent answers stops the run as a failed one, with
-`error.run`.
+An error the remote agent answers stops the run as a failed one, and so does an
+agent that can no longer be reached. Either error has the run so far as
+`error.run`, so the child's record keeps the answers that came before.
 
 The protocol's methods are there to call directly: `send()`, `stream()`,
 `get_task()`, `cancel_task()` and `subscribe()`. An answer that is not an A2A

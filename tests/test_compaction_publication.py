@@ -61,6 +61,13 @@ def test_receipt_and_marker_commit_together_and_later_whole_batches_remain(sourc
     assert all('receipt' not in item for item in model_view(with_history))
 
 
+def test_a_summary_that_utf_8_cannot_hold_is_published(tmp_path):
+    with SQLiteSession(tmp_path / 'source.sqlite') as source:
+        source.add_items(HISTORY)
+        record = publish(source, source.compaction_identity(), marker={**MARKER, 'summary': 'Half an emoji: \ud83d'})
+        assert record['status'] == 'published' and source.get_items()[-1] == record['marker']
+
+
 def test_matching_text_in_another_source_does_not_grant_publication_authority(sources):
     source, reopen = sources
     identity = source.compaction_identity()

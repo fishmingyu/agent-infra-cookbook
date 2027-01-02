@@ -154,6 +154,25 @@ def test_a_held_out_task_that_cannot_be_scored_with_the_draft_refuses_it(tmp_pat
     admission = admit(staged(tmp_path / "staging", "please"), tmp_path / "skills", build, HELD_OUT,
                       approve=lambda call: True, fixture=broken)
     assert (admission.admitted, admission.after["asked"]) == (False, None)
+    assert admission.reason == "held-out tasks could not be scored: asked"
+
+
+def test_a_held_out_task_that_could_not_be_scored_without_the_draft_refuses_it_too(tmp_path):
+    # The draft breaks this task. The run without it loses its connection, so nothing would show that the task passed.
+    lost = iter([True])
+
+    def flaky(task, trial):
+        def respond(messages, **kwargs):
+            if task.id == "other" and next(lost, False):
+                raise APIConnectionError("lost")
+            return fixture(task, trial)(messages, **kwargs)
+        return respond
+    asked = []
+    admission = admit(staged(tmp_path / "staging", "yes"), tmp_path / "skills", build, HELD_OUT,
+                      approve=lambda call: asked.append(call) or True, fixture=flaky)
+    assert (admission.before["other"], admission.after["other"]) == (None, 0.0)
+    assert (admission.admitted, admission.reason) == (False, "held-out tasks could not be scored: other")
+    assert asked == [] and installed(tmp_path / "skills") == []
 
 
 def test_a_name_already_admitted_is_refused(tmp_path):

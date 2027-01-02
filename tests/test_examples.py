@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import tempfile
 
 import pytest
 
@@ -15,6 +16,17 @@ from agent.tools.shell.sandbox import Bubblewrap, Seatbelt
 from agent.tools.registry import DEFAULT_TOOLS_PATH
 from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
+
+
+@pytest.fixture(autouse=True)
+def temporary_directory_behind_a_link(tmp_path_factory, monkeypatch):
+    """Each example's temporary directory is behind a link, as on a Mac, where /var leads to /private/var, so an
+    example that needs the folder's real path and does not resolve it fails on every machine."""
+    private = tmp_path_factory.mktemp("private")
+    link = private.with_name(f"{private.name}-link")
+    link.symlink_to(private)
+    monkeypatch.setenv("TMPDIR", str(link))  # for the processes an example starts
+    monkeypatch.setattr(tempfile, "tempdir", None)  # for this one, which reads TMPDIR again
 
 
 def test_dependency_wait_example_releases_its_only_worker_and_collects_actual_child_inputs(capsys):
@@ -71,6 +83,7 @@ def test_durable_task_phases_example_parks_and_resumes_the_agent_answer(capsys):
         'model requests: 2', 'transitions: admitted, started, sleeping, started, completed']
 
 
+@pytest.mark.filterwarnings("error::DeprecationWarning")  # an example shows the way that is not deprecated
 def test_request_evidence_example_reconstructs_hook_selection_and_groups_physical_retries(capsys):
     from importlib import import_module
     import_module('examples.33_request_evidence').main()

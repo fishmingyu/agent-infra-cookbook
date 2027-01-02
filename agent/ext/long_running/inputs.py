@@ -7,13 +7,12 @@ Epochs fence queue transitions, not external effects or conversation writes. A r
 queued work. Neither opening nor recovery dispatches it; run/stream are explicit, bounded activations.
 """
 
-from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import sqlite3
 import uuid
 
+from agent.context.session import transaction
 from agent.errors import Cancelled
 from agent.ext.long_running.durable import DurableSession
 from agent.loop import finish, with_done
@@ -90,18 +89,8 @@ class InputJournal:
         if self.conversation_path.is_symlink():
             raise ValueError('input conversation cannot be an alias')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     def _owner(self, db, epoch=None):
         rows = db.execute('SELECT * FROM input_owner').fetchall()

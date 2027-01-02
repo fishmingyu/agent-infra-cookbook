@@ -8,7 +8,7 @@ import json
 
 from agent.context.compaction import TRANSCRIPT_MARGIN, estimate_tokens, transcript
 from agent.errors import ExtractionError
-from agent.messages import is_request, truncate_middle
+from agent.messages import is_request, strict_json, truncate_middle, whole_characters
 from agent.model.extract import extract_response
 
 
@@ -40,7 +40,8 @@ def branch_summary_plan(nodes: list[dict], ancestor: str | None, target_head: st
             groups.append([])
         groups[-1].append(node)
     prior = next((node['item'] for node in reversed(nodes[:start]) if is_request(node['item'])), None)
-    goal = truncate_middle(transcript([prior]), 3000, margin=TRANSCRIPT_MARGIN) if prior is not None else ''
+    goal = (truncate_middle(whole_characters(transcript([prior])), 3000, margin=TRANSCRIPT_MARGIN)
+            if prior is not None else '')
     parts = []
     for group in groups:
         items = []
@@ -68,17 +69,10 @@ def branch_summary_plan(nodes: list[dict], ancestor: str | None, target_head: st
 
 def branch_summary_result(raw: str) -> dict:
     """Validate one complete text response; preserve reported model/usage without inventing missing usage."""
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ExtractionError('ambiguous duplicate key in branch summary response')
-            result[key] = value
-        return result
-    def invalid(value):
-        raise ExtractionError('non-JSON number in branch summary response')
-    parsed = json.loads(raw, object_pairs_hook=unique, parse_constant=invalid)
-    json.dumps(parsed, allow_nan=False)
+    try:
+        strict_json(raw, 'a branch summary response')
+    except ValueError as error:
+        raise ExtractionError(f'invalid JSON: {error}') from None
     result = extract_response(raw)
     if (result['finish_reason'] != 'stop' or result['refusal'] or result['tool_calls']
             or not (result['content'] or '').strip()):

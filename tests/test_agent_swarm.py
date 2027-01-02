@@ -190,17 +190,13 @@ def test_cancelling_the_parent_run_cancels_every_child():
 
 
 def test_the_table_fits_the_result_budget_with_a_row_for_every_item():
-    def respond(messages, **kwargs):
-        answer = "x" * 50_000
-        return reply("\ud800" + answer if task_of(messages) == "Do item 1" else answer)
-
-    items = [f"item {n}" for n in range(1, 25)]
-    content = ToolRegistry(Swarm(workers(respond)).tools()).execute(
+    items = ["item 1\ud800", *(f"item {n}" for n in range(2, 25))]
+    content = ToolRegistry(Swarm(workers(lambda messages, **kwargs: reply("x" * 50_000))).tools()).execute(
         call({"agent": "worker", "task": "Do {item}", "items": items}))["content"]
     assert len(content.encode()) <= DEFAULT_MAX_RESULT_BYTES
     assert content.count("bytes omitted") == 24  # each row was cut on its own; the registry cut nothing
     assert all(f"[{n}] item {n}: x" in content for n in range(2, 25))
-    assert content.startswith("[1] item 1: �x")  # a lone surrogate cannot spoil the table
+    assert content.startswith("[1] item 1\ufffd: x")  # a lone surrogate cannot spoil the table
 
 
 def test_each_child_is_reported_once_in_the_table_and_never_as_a_notice():

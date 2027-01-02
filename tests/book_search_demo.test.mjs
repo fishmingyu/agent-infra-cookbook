@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, conceptSpans, explain, firsts,
-  search, searchDemoMarkup, vectorText }
+  search, searchDemoMarkup, vectorText, words }
   from "../book/learn/search-demo.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -46,6 +46,14 @@ test("for every question, each index ranks the chunks as the example prints them
       assert.deepEqual(shown, printed, `${index}: ${question}`);
     }
   }
+});
+
+test("the demo cuts a reader's own question into the words the index counts, in Chinese and Japanese too", (t) => {
+  const asked = "Code 6420, July_2026: 报销GPT-5的API费用 ジョン・スミス 42.5";
+  const out = python(["-c",
+    "import json, sys; from agent.ext.memory.indexes import words; print(json.dumps(words(sys.argv[1])))", asked]);
+  if (out === null) return t.skip("python3 is missing");
+  assert.deepEqual(words(asked), JSON.parse(out));
 });
 
 test("the sentence under the demo gives the answer's rank, or says it cannot be found", () => {

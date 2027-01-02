@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Run the tasks
         shell: bash
         env:
@@ -36,7 +36,7 @@ jobs:
           fi
           [ -n "$OPENROUTER_MODEL" ] || unset OPENROUTER_MODEL
           uv run python -m examples.09_eval --trials "$TRIALS" --record eval.jsonl | tee report.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-eval

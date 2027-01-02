@@ -38,6 +38,9 @@ class Checkpoints:
     """Numbered checkpoints of `workspace`, kept in `store`. Each is a directory there holding a manifest
     (its label and, per file, the name of its copy, or None when the file did not exist) and the copies.
 
+    They hold the workspace's own files. What the file tools write into a layer is in none of them, and a
+    restore leaves it there; the layer's discard() drops it.
+
     One process owns a store; any number of its threads, and of Checkpoints objects on that store, may call
     these methods, which take turns.
     """

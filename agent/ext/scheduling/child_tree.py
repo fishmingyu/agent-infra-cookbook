@@ -16,9 +16,10 @@ import sqlite3
 from threading import Event
 import uuid
 
+from agent.context.session import transaction
 from agent.ext.scheduling.children import ChildJournal
 from agent.loop import Hook
-from agent.messages import notice, truncate_middle
+from agent.messages import notice, strict_json, truncate_middle
 from agent.tools.registry import Tool
 
 
@@ -27,10 +28,7 @@ def _json(value):
 
 
 def _read(text):
-    def invalid(value):
-        raise ValueError('tree journal contains a non-JSON number')
-
-    return json.loads(text, parse_constant=invalid)
+    return strict_json(text, 'the tree journal')
 
 
 def _text(value):
@@ -150,18 +148,8 @@ class ChildTree:
             self._lineage(db, self.root_id)
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     @staticmethod
     def _event(db, action, *, member=None, input=None, slot=None, actor=None, reason=None):

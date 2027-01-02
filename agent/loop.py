@@ -18,7 +18,7 @@ from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_ch
 from agent.errors import (APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded,
                           ExtractionError, MaxTurnsExceeded)
 from agent.messages import CHECK, OUTPUT_REJECTED, estimate_tokens, model_messages, notice, plain_json
-from agent.model.client import Client, ModelClient, ModelLimits, client_limits
+from agent.model.client import Client, ModelClient, ModelLimits, known_limits
 from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
 from agent.tools.registry import ToolRegistry, cancellation, extension_context
@@ -344,7 +344,8 @@ class Hook:
     A changed request is sent and not stored; a changed tool message is what the run records.
 
         before_request(request)               the request to send: another system prompt, extra
-                                              messages, fewer tools, another model or more params
+                                              messages, fewer tools or more params; the model is
+                                              chosen earlier, by Agent(route=...)
         before_tool(name, arguments, request) None to go on, or the reason to refuse the call;
                                               it sees the calls that would run, before approval
         after_tool(call, message, request)    the tool message to record, such as one with secrets masked
@@ -435,7 +436,7 @@ class Loop:
         on_response(run) persist received usage/model metadata before response checks or tool dispatch
         on_history(run)  observe a successfully published complete batch, after Run.messages is current
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
-        limits(model)    a model's ModelLimits, which each Request carries for a hook choosing where to send it;
+        limits(model)    a model's ModelLimits; a Request carries those of the model it goes to, for hooks to read;
                          without it, the client is asked and an unreachable list means unknown limits
         route, on_model, extensions, history, on_assembly, request_size, on_request
                          choose the model and assemble each request; the Runtime hooks section of
@@ -473,12 +474,12 @@ class Loop:
         self.client = client if client is not None else Client()
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
-        self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
+        self.prepare, self.recheck, self.inbox = prepare, recheck, inbox
         self.overflow, self.done_check = overflow, done_check
         self.continuing, self.on_response, self.on_history = continuing, on_response, on_history
         self.inputs = inputs
         self.checkpoint = checkpoint
-        self.limits = limits if limits is not None else self._client_limits
+        self.limits = limits if limits is not None else lambda model: known_limits(self.client, model)
         self.route, self.on_model = route, on_model
         self.pipeline = ExtensionPipeline(extensions, history=history, record=on_messages)
         self.on_request, self.request_size, self.on_assembly = on_request, request_size, on_assembly
@@ -653,12 +654,6 @@ class Loop:
             yield {"type": "input", "message": entry}
         return bool(entries)
 
-    def _client_limits(self, model: str) -> ModelLimits:
-        try:
-            return client_limits(self.client, model)
-        except APIError:
-            return ModelLimits()
-
     def begin_request(self, run):
         sent = model_messages(run.messages)
         first = sent[0] if sent and sent[0]["role"] == "system" else None
@@ -688,8 +683,7 @@ class Loop:
                 if (tools := self.pipeline.registry(request.tools, request)) is not request.tools:
                     request = replace(request, tools=tools)
                 if request.model != before:
-                    warnings.warn("changing request.model in a hook is deprecated; use Agent(route=...)",
-                                  DeprecationWarning, stacklevel=2)
+                    _warn_model_change(hook.before_request)
                     request = replace(request, limits=self.limits(request.model))
         return self.pipeline.transform(request)
 
@@ -907,6 +901,17 @@ def finish(events: Generator):
 def with_done(events: Generator) -> Iterator[dict]:
     run = yield from events
     yield {"type": "done", "result": run}
+
+
+def _warn_model_change(before_request: Callable) -> None:
+    """Warn that a hook changed the model, and name the hook's own method: by default Python shows a
+    DeprecationWarning only to the script it names. The method's module records it, so it is shown once.
+    A callable without code of its own, such as a partial, is named by this module."""
+    code = getattr(before_request, "__code__", _warn_model_change.__code__)
+    names = getattr(before_request, "__globals__", globals())
+    warnings.warn_explicit("changing request.model in a hook is deprecated; use Agent(route=...)", DeprecationWarning,
+                           code.co_filename, code.co_firstlineno, module=names.get("__name__"),
+                           registry=names.setdefault("__warningregistry__", {}))
 
 
 def _check_response(response: Response) -> None:

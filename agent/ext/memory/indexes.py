@@ -19,6 +19,7 @@ from agent.model.client import ModelClient
 from agent.model.extract import extract_response
 
 RRF_K = 60  # reciprocal rank fusion's constant, from Cormack, Clarke and Büttcher (2009)
+UNSPACED = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")  # kana and Chinese characters, written without spaces
 
 # Anthropic's prompt for a chunk's context: the whole document first, so every chunk's request starts the same.
 CONTEXT_PROMPT = """<document>
@@ -32,9 +33,14 @@ Please give a short succinct context to situate this chunk within the overall do
 improving search retrieval of the chunk. Answer only with the succinct context and nothing else."""
 
 
+def _spaced(text: str) -> str:
+    """`text` with a space around each Chinese or Japanese character, where nothing else marks the end of a word."""
+    return UNSPACED.sub(r" \g<0> ", text)
+
+
 def words(text: str) -> list[str]:
-    """The words of `text` in lower case, in order, as BM25 counts them."""
-    return re.findall(r"\w+", text.casefold())
+    """The words of `text` in lower case, in order, as BM25 counts them; each Chinese or Japanese character is one."""
+    return re.findall(r"\w+", _spaced(text.casefold()))
 
 
 @dataclass(frozen=True)
@@ -205,11 +211,11 @@ class ToyEmbedder:
 
     def __init__(self, concepts: dict[str, list[str]]):
         self.names = list(concepts)
-        self.patterns = [re.compile(r"\b(?:" + "|".join(map(re.escape, phrases)) + r")\b", re.IGNORECASE)
-                         for phrases in concepts.values()]
+        self.patterns = [re.compile(r"\b(?:" + "|".join(re.escape(_spaced(phrase).strip()) for phrase in phrases) +
+                                    r")\b", re.IGNORECASE) for phrases in concepts.values()]
 
     def __call__(self, text: str) -> list[float]:
-        return [float(len(pattern.findall(text))) for pattern in self.patterns]
+        return [float(len(pattern.findall(_spaced(text)))) for pattern in self.patterns]
 
 
 def contextualize(chunks: Iterable[Chunk], document: str, client: ModelClient, model: str, **params) -> list[Chunk]:

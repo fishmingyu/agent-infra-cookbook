@@ -14,12 +14,12 @@ transactions. Exactly-once external effects require the backend's own idempotenc
 
 import json
 from pathlib import Path
-import sqlite3
 import time
 import uuid
 from typing import Iterable
 
-from agent.context.session import Session, check_snapshots, load_context_report, store_context_report, validate_history
+from agent.context.session import (Session, SharedConnection, check_snapshots, load_context_report,
+                                   store_context_report, validate_history)
 from agent.context.configuration import SnapshotStore
 from agent.context.publication import CompactionPublications
 from agent.errors import Paused
@@ -81,6 +81,7 @@ class DurableSession(Session, ToolCheckpoint):
     removing a name on reopen revokes replay, adding one cannot authorize an originally unsafe attempt.
     max_attempts bounds started invocations, including attempts cut off by process death. Reaching it produces
     RestartLimit feedback. Opening reads state without running work; resume(agent) explicitly continues it.
+    Any thread may use the session, one run at a time; resolve() may come from another thread than the run's.
     """
 
     def __init__(self, path: str | Path, *, replay_safe: Iterable[str] = (), max_attempts: int = 3):
@@ -88,7 +89,7 @@ class DurableSession(Session, ToolCheckpoint):
             raise ValueError("max_attempts must be positive")
         self.replay_safe = set(replay_safe)
         self.max_attempts = max_attempts
-        self._db = sqlite3.connect(path)
+        self._db = SharedConnection(path)
         try:
             self._db.execute("PRAGMA journal_mode = WAL")
             self._db.execute("PRAGMA synchronous = FULL")

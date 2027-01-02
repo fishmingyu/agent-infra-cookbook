@@ -103,6 +103,19 @@ def test_refusal_is_separate_from_answer_content():
     assert extract_response(PLAIN)["refusal"] is None
 
 
+def test_half_an_emoji_becomes_a_replacement_character():
+    # JSON writes an emoji as two escapes; an answer cut between them ends with half of one, which UTF-8 cannot hold.
+    call = {"id": "c", "type": "function", "function": {"name": "send", "arguments": '{"text": "cut \ud83d"}'}}
+    message = {"role": "assistant", "content": "Ready \ud83d\ude00 \ud83d", "reasoning": "First \ud83d",
+               "refusal": "No \ud83d", "tool_calls": [call], "reasoning_details": [{"text": "First \ud83d"}]}
+    result = extract_response(json.dumps({"choices": [{"message": message}]}), include_message=True)
+    json.dumps(result, ensure_ascii=False).encode("utf-8")  # a file or a database takes all of it
+    assert result["content"] == result["message"]["content"] == "Ready \U0001f600 \ufffd"
+    assert result["reasoning"] == "First \ufffd" and result["refusal"] == "No \ufffd"
+    assert result["tool_calls"][0]["function"]["arguments"] == '{"text": "cut \ufffd"}'
+    assert result["message"]["reasoning_details"] == [{"text": "First \ufffd"}]
+
+
 CHOICE_ERROR = (
     '{"model":"m/x","choices":[{"index":0,"finish_reason":"error",'
     '"message":{"role":"assistant","content":"Python is a"},'

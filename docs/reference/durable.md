@@ -25,6 +25,10 @@ The [phase guide](../phase8-durable.md) explains failure windows and recovery.
 | `submission(request_id)` | Read a stored prompt, status and answer without admission or execution, with `check`, `"unverified"` or `"could_not_run"`, when the application's [done check](verification.md) did not pass the answer; unknown ids return `None` |
 | `close()` | Close the owner connection; no implicit execution or task draining |
 
+Any thread may use the session, one run at a time. A reviewer's
+[`resolve()`](approvals.md) may come from another thread than the run's: the
+journal's transactions take turns.
+
 No function, credential or run context is stored. Reinstall trusted handlers with
 compatible definitions; changing a pending definition stops recovery. Handlers
 need application-managed compatibility if their semantics change without a schema

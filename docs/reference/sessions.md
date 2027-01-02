@@ -49,7 +49,9 @@ An answer and the notice that a check stored with it go together as well; see
 [Recording and recovery](#recording-and-recovery). The history loads with one of
 the two removed, but a notice left by itself speaks of the next answer, and an
 answer that was sent back counts as accepted once its notice is gone.
-Each session supports one synchronous caller.
+Each session supports one synchronous caller, which need not be in the thread
+that opened it: an [always-on agent](../phase22-always-on.md) runs in a thread of
+its own.
 
 Sessions exclude system messages. Each run prepends the current
 `Agent.system_prompt` once. Model, tools and request options remain caller
@@ -72,6 +74,10 @@ It writes a temporary file in the destination directory, then replaces the
 snapshot with `os.replace()`. A failed write leaves the previous snapshot intact
 and removes the temporary file. The parent directory must already exist.
 Neither construction nor an agent run saves the file automatically.
+
+A lone surrogate, such as half an emoji in a request or a tool result, has no
+UTF-8 form, so it is stored as its `\uXXXX` escape, here and in SQLite, and loads
+back unchanged.
 
 `load(path)` checks the version, message list, roles, content types and tool
 pairings. Content is text or a list of parts; assistants may omit it when calling
@@ -101,21 +107,33 @@ in one transaction. The user input is committed before the first model request;
 each completed assistant/tool batch is committed before the next request.
 There is no `save()`. Use a context manager or call `close()` to release the
 connection. The implementation uses `sqlite3` with its default rollback journal.
+Its `SharedConnection`, which `DurableSession` uses too, may be called from any
+thread, and its transactions take turns. A connection has one open transaction,
+not one for each thread, so without turns the commit of one thread would end the
+transaction of another halfway.
 
 The CLI creates a new conversation with a generated ID in `sessions.db` in the
 current directory on each start, and prints its ID and database path. Pass
 `--session-id ID` to reopen a conversation or `--session-db PATH` to use another
-database. `--session FILE` selects a JSON snapshot instead and cannot be combined
+database. The ID has to be whole: with one the database does not hold, such as a
+name of your own, the chat starts a new conversation under it and says so.
+`--session FILE` selects a JSON snapshot instead and cannot be combined
 with `--session-id`. A conversation stored by an earlier version without
 `--session-id` is called `default`.
 
 In the chat, `/session` lists the database's other conversations, newest first,
-with their message counts and first messages; `/session ID` switches to one, and
-the start of an ID is enough when only one conversation has it; `/session new`
+with their IDs, message counts and first messages; `/session ID` switches to one,
+and the start of an ID is enough when only one conversation has it; `/session new`
 starts an empty one. A subagent that has not reported yet holds the chat in its
 conversation until it does. On exit, a conversation with messages prints the
 command that returns to it, such as
-`To return to this conversation, run: python -m agent --session-id 3f2a...`.
+`To return to this conversation, run: uv run python -m agent --session-id 3f2a...`.
+A chat that `uv run` did not start prints its own interpreter's path in place of
+`uv run python`.
+
+Text that the terminal cannot carry does not end the chat. A pasted byte that is
+not UTF-8 reaches the model as U+FFFD, and a character the terminal cannot show is
+printed as its escape, such as `\u2705`, while the session keeps the answer whole.
 
 ## Recording and recovery
 
@@ -276,9 +294,12 @@ which freezes it with its plan. `Budget` checks only the deprecated
 `windows` it is given: it runs among the hooks, before context control could
 compact a request that it would find too large.
 
-`Client` reads `GET /models` once per base URL and caches it for the process.
-An unusable list is cached; a network failure can be retried on a later
-lookup. These fields are read, the first one present winning:
+`Client` reads `GET /models` once per base URL and API key and caches it for the
+process. It sends the key its chat requests carry, since some endpoints, such as a
+vLLM server started with a key, refuse the list without it, and waits no longer
+than its own `timeout`, at most 30 seconds. An unusable list is cached; a network
+failure can be retried on a later lookup. These fields are read, the first one
+present winning:
 
 | Limit | Fields |
 | --- | --- |
@@ -348,8 +369,7 @@ change.
 
 The checks are those above: before each model request, after the hooks change
 it, and after the run. The thread summarizes a copy of the session taken when it
-starts and never touches the session, so a `SQLiteSession` connection stays on
-its own thread.
+starts and never touches the session itself.
 
 A session has at most one such summary at a time. One still running when a run
 ends is stored by a later run, or by `agent.apply_pending_compaction(session)`

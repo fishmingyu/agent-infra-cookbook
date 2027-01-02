@@ -43,7 +43,9 @@ and no provider SDK, so every line between your prompt and the model is code you
 
 ## Quickstart
 
-You need Python 3.10+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+You need Python 3.10+ and [uv](https://docs.astral.sh/uv/getting-started/installation/). On Windows, work inside
+[WSL](https://learn.microsoft.com/windows/wsl/install): some examples, such as those that run shell commands, need Linux
+or macOS.
 
 ```bash
 git clone https://github.com/fishmingyu/agent-infra-cookbook.git
@@ -53,7 +55,7 @@ uv run python -m examples.04_agent_loop --offline
 ```
 
 A scripted model calls real Python tools and answers `(2 + 3) + (4 + 5) = 14.` in three turns, with no API key.
-Without uv, run `python -m examples.04_agent_loop --offline` in your own environment.
+Without uv, run `python3 -m examples.04_agent_loop --offline` in your own environment.
 
 ### Use a live model
 
@@ -68,15 +70,16 @@ uv run python -m examples.01_chat   # one request
 uv run python -m agent              # the CLI
 ```
 
-The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. A workspace's
-`AGENTS.md` joins its system prompt ([why](docs/phase3-agent-loop.md#the-projects-instructions)). Shell commands run
-read-only and offline in bubblewrap or Seatbelt, whichever can start here, or in Docker with `--sandbox docker`. Without
-a sandbox, under `--sandbox none` or when neither can start, the CLI asks before each command.
+The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. It works in a
+workspace, by default the current directory, whose `AGENTS.md` joins its system prompt
+([why](docs/phase3-agent-loop.md#the-projects-instructions)). Shell commands run read-only and offline in bubblewrap on
+Linux or Seatbelt on macOS, or in Docker with `--sandbox docker`. Without a sandbox, under `--sandbox none` or when
+neither can start, the CLI asks before each command.
 
 | Option | What it does |
 | --- | --- |
 | `--write` | Let commands write to the workspace |
-| `--network`, `--allow-domain D` | Let commands reach the network, asking before each one, or reach only domain `D` |
+| `--network`, `--allow-domain D` | Let commands reach the network, asking before each one, or reach only domain `D`, without asking |
 | `--session-id ID` | Reopen a conversation; in the chat, `/session` lists them and `/session ID` switches |
 | `--memory memory.json` | Keep facts between conversations, asking before each save; at 70% of the window, a reminder to save before compaction |
 | `--no-project-instructions` | Leave the workspace's `AGENTS.md` out of the system prompt |
@@ -92,8 +95,9 @@ every option.
 lessons in thirteen stages, from one model request to an agent that improves itself; the
 [learning path](docs/learning-path.md) splits them into a core path and optional deep dives. Each lesson has a figure
 you can play, the code behind it and an example to run, and each stage ends with a checkpoint that applies its idea
-to one report assistant. The lessons need no API key. All lessons, including the optional deep dives, and the research
-cases are also [in Chinese](https://fishmingyu.github.io/agent-infra-cookbook/zh/).
+to one report assistant. The lessons need no API key; only the first lesson's example calls a real model. All lessons,
+including the optional deep dives, and the research cases are also
+[in Chinese](https://fishmingyu.github.io/agent-infra-cookbook/zh/).
 
 Start with [Talk to an LLM](https://fishmingyu.github.io/agent-infra-cookbook/learn/request.html): compose a request,
 then read its JSON body, the response and the stream of events. To build and serve the book yourself, see
@@ -132,7 +136,7 @@ lists the core lessons in order.
 |  | [Asynchronous tools](docs/phase7-async-tools.md) | Background tools whose results arrive at the next request | [`15`](examples/15_async_tools.py) |
 | 9. Between two agents | [Subagents](docs/phase5-subagents.md) | Children that work in the background and report to their parent | [`10`](examples/10_subagents.py) [`56`](examples/56_async_subagents.py) [`32`](examples/32_durable_children.py) |
 |  | [Handoffs](docs/phase20-handoffs.md) | Pass one conversation between agents, each with its own instructions and tools | [`52`](examples/52_handoffs.py) |
-|  | [Agent teams](docs/phase21-agent-teams.md#mail-is-pushed-before-the-next-request) | Messages from one agent to another, which each reads before its next request | [`84`](examples/84_message_an_agent.py) |
+|  | [Agent teams](docs/phase21-agent-teams.md#one-message-between-two-agents) | Messages from one agent to another, which each reads before its next request | [`84`](examples/84_message_an_agent.py) |
 |  | [Shared state](docs/phase14-coordination.md) | One record that several agents write, which refuses a write from an old revision | [`22`](examples/22_coordination.py) |
 | 10. Many agents | [Agent swarm](docs/phase19-agent-swarm.md) | One task over many items, a few children at a time | [`51`](examples/51_agent_swarm.py) |
 |  | [Agent teams](docs/phase21-agent-teams.md) | A lead with named teammates who share a task list | [`53`](examples/53_agent_team.py) |
@@ -151,8 +155,9 @@ examples are [`26`](examples/26_decisions.py) [`30`](examples/30_decision_budget
 [`35`](examples/35_decision_results.py). The learning path lists it with the rest of the
 [runtime the course does not teach](docs/learning-path.md#runtime-the-course-does-not-teach).
 
-Run an example by its file name, such as `uv run python -m examples.04_agent_loop`. All of them run offline except
-`01_chat` and `02_stream`; `03` to `06`, `09` and `47` take `--offline`, and without it they call the live model.
+Run an example by its file name, such as `uv run python -m examples.66_message_history`. All of them run offline except
+`01_chat` and `02_stream`; `03` to `06`, `09` and `47` take `--offline`, and without it they call the live model. `62`
+and `63` also need bubblewrap or Seatbelt.
 
 ## How the code is organized
 

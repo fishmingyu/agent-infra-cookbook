@@ -237,10 +237,18 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
     assert len(rows) > 20 and [(titles[name.lower()], name) for _, name in rows] == rows
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for the book's contract tests")
+def node_major() -> int:
+    """The major version of the Node.js on the PATH, 0 when there is none."""
+    if shutil.which("node") is None:
+        return 0
+    version = re.match(r"v(\d+)", subprocess.run(["node", "--version"], capture_output=True, text=True).stdout)
+    return int(version[1]) if version else 0
+
+
+@pytest.mark.skipif(node_major() < 22, reason="the book's contract tests need Node.js 22 or later")
 def test_the_book_s_figures_and_films_keep_the_runtime_contracts():
     suites = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "tests").glob("book_*.test.mjs"))
-    result = subprocess.run(["node", "--test", *suites], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    result = subprocess.run(["node", "--test", *suites], cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
 
 

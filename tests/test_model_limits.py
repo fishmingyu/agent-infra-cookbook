@@ -2,7 +2,9 @@
 
 from dataclasses import replace
 import json
+import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -43,7 +45,8 @@ def long_session():
 
 @pytest.fixture
 def model_list(monkeypatch):
-    """A local API whose `GET /models` returns `listing["data"]`; `requests` records each path asked."""
+    """A local API whose `GET /models` returns `listing["data"]`, only with the key `listing["key"]` when there is
+    one; `requests` records each path asked."""
     monkeypatch.setattr("agent.model.client.model_limits", model_limits)
     listing, requests = {"data": []}, []
 
@@ -51,7 +54,8 @@ def model_list(monkeypatch):
         def do_GET(self):
             requests.append(self.path)
             body = json.dumps(listing).encode()
-            self.send_response(200)
+            key = listing.get("key")
+            self.send_response(200 if key is None or self.headers["Authorization"] == f"Bearer {key}" else 401)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -111,6 +115,28 @@ def test_the_list_is_not_read_when_the_overrides_give_window_and_output(model_li
     client = Client(base, limits={"m": {"context_window": 50000, "max_output": 4000}})
     assert client.limits("m") == ModelLimits(window=50000, output=4000)
     assert requests == []
+
+
+def test_the_list_is_asked_with_the_key_that_the_requests_carry(model_list, monkeypatch):
+    base, listing, requests = model_list
+    listing.update(key="sk-1", data=[{"id": "m", "max_model_len": 16000}])  # as a vLLM server started with a key
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert model_limits("m", base_url=base) == ModelLimits()  # refused, which hides nothing from a later client
+    for _ in range(2):
+        assert Client(base, "sk-1").limits("m") == ModelLimits(window=16000)
+    assert requests == ["/v1/models"] * 2  # read once for each key
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-1")
+    assert Client(base).limits("m") == ModelLimits(window=16000)
+
+
+def test_a_list_that_never_answers_is_waited_for_no_longer_than_the_clients_timeout(monkeypatch):
+    monkeypatch.setattr("agent.model.client.model_limits", model_limits)
+    with socket.create_server(("127.0.0.1", 0)) as silent:  # accepts the connection, and that is all
+        client = Client(f"http://127.0.0.1:{silent.getsockname()[1]}/v1", timeout=0.2)
+        started = time.monotonic()
+        with pytest.raises(APIError):
+            client.limits("m")
+        assert time.monotonic() - started < 15  # a request of its own would wait 30 seconds
 
 
 def test_overrides_outlast_an_unreachable_list(monkeypatch):
@@ -219,13 +245,18 @@ def test_a_refusal_that_states_no_window_compacts_for_the_routed_model():
     assert result.content == "ok" and result.compacted and sent and all(tokens <= 1000 for tokens in sent)
 
 
-def test_a_refusal_that_states_only_the_window_compacts_to_it():
+@pytest.mark.parametrize("refusal", [
+    "The input (prompt + max_tokens) should not exceed max_num_tokens (1000).",
+    "This model's maximum context length is 1000 tokens. However, you requested {tokens} tokens ({tokens} in the "
+    "messages, 0 in the completion). Please reduce the length of the messages or completion.",  # vLLM
+])
+def test_a_refusal_that_states_the_window_compacts_to_it(refusal):
     sent = []
 
     def respond(messages, model, **params):
         tokens = estimate_tokens(messages)
         if tokens > 1000:
-            raise status_error(400, "The input (prompt + max_tokens) should not exceed max_num_tokens (1000).")
+            raise status_error(400, refusal.format(tokens=tokens))
         if is_summary_request(messages):
             return reply("Short summary.")
         sent.append(tokens)
@@ -251,6 +282,14 @@ def test_an_explicit_context_window_is_used_for_every_model_without_a_lookup():
 
 @pytest.mark.parametrize("message, requested, window", [
     ("This endpoint's maximum context length is 8192 tokens. However, you requested about 9000 tokens", 9000, 8192),
+    # vLLM, older and newer, then OpenAI
+    ("This model's maximum context length is 16000 tokens. However, you requested 16126 tokens (16026 in the "
+     "messages, 100 in the completion).", 16126, 16000),
+    ("This model's maximum context length is 16000 tokens. However, your request has 16500 input tokens.", 16500, 16000),
+    ("This model's maximum context length is 8192 tokens. However, your messages resulted in 9051 tokens.", 9051, 8192),
+    ("This model's maximum context length is 8192 tokens", None, 8192),
+    ("prompt is too long: 213462 tokens > 200000 maximum", 213462, 200000),  # Anthropic
+    ("Your input exceeds the context window of this model", None, None),
     ("you requested 8 output tokens and your prompt contains 130000 input tokens", 130008, None),
     ("The input (prompt + max_tokens) should not exceed max_num_tokens (32768).", None, 32768),
 ])

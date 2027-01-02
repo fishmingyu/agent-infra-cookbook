@@ -7,7 +7,6 @@ temporarily expose a partial batch as Session specifies; finish the undo before 
 Protect the dedicated database like conversation storage: full prompts, tool results and summaries are text.
 """
 
-from contextlib import contextmanager
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -16,10 +15,11 @@ import sqlite3
 from uuid import uuid4
 
 from agent.context.branch_summary import branch_summary_plan, branch_summary_result
-from agent.context.session import Session, check_snapshots, load_context_report, store_context_report, validate_history
+from agent.context.session import (Session, check_snapshots, load_context_report, store_context_report, transaction,
+                                   validate_history)
 from agent.context.configuration import SnapshotStore
 from agent.errors import APIStatusError, Cancelled, ExtractionError
-from agent.messages import CONFIGURATION_ROLES, conversation_items
+from agent.messages import CONFIGURATION_ROLES, conversation_items, strict_json
 
 
 def _json(value):
@@ -27,18 +27,7 @@ def _json(value):
 
 
 def _read(text):
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('duplicate key in branch data')
-            result[key] = value
-        return result
-    def invalid(value):
-        raise ValueError('non-JSON number in branch data')
-    value = json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
-    _json(value)
-    return value
+    return strict_json(text, 'branch data')
 
 
 def _id(value, *, optional=False):
@@ -109,18 +98,8 @@ class BranchJournal:
                 self.journal_id = _id(owner['id'])
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     def _node(self, db, id):
         row = db.execute('SELECT * FROM branch_nodes WHERE id = ?', (id,)).fetchone()

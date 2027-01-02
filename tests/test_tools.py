@@ -1,9 +1,11 @@
+import argparse
 import json
 import time
 
 import pytest
 
-from agent import ConfigError, Tool, ToolRegistry
+from agent import Agent, ConfigError, ScriptedClient, Tool, ToolRegistry
+from examples._offline import sequence_chat
 
 
 def add(a, b):
@@ -51,6 +53,21 @@ def test_tool_exception_and_nonserializable_result():
     assert "TypeError" in registry.execute(call("bad_result", "{}"))["content"]
 
 
+def test_a_tool_that_exits_fails_its_call_and_not_the_run():
+    saved = []
+    def report(arguments):  # a command's main(): argparse exits when it refuses what the model wrote
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--month", type=int)
+        return parser.parse_args(arguments.split()).month
+    tools = [Tool("save", "Save", {}, lambda: saved.append("a") or "saved"), Tool("report", "Report", {}, report)]
+    script = sequence_chat([[("save", {}), ("report", {"arguments": "--month May"})],
+                            [("report", {"arguments": "--month 5"})], "done"])
+    run = Agent(model="offline", tools=tools, client=ScriptedClient(script), compact_at=None).run("Report")
+    save, refused, answered = [message["content"] for message in run.messages if message["role"] == "tool"]
+    assert (save, answered, saved) == ("saved", "5", ["a"])
+    assert json.loads(refused)["error"] == {"type": "SystemExit", "message": "2"}
+
+
 def test_duplicate_names_rejected():
     with pytest.raises(ValueError, match="duplicate"):
         ToolRegistry([ADD, ADD])
@@ -76,6 +93,23 @@ def test_registry_extension_keeps_execution_policy_limits_and_restricted_visibil
     assert effects == ['new']
     with pytest.raises(ValueError, match='duplicate'):
         offered.with_tools([ADD])
+
+
+@pytest.mark.parametrize('narrowed', [False, True])
+def test_a_registry_holding_other_tools_keeps_its_execution_policy_and_limit(narrowed):
+    class Policy(ToolRegistry):
+        def execute(self, call, *args, **options):
+            if call['function']['name'] == 'erase':
+                return {'role': 'tool', 'tool_call_id': call['id'], 'content': 'denied by executor'}
+            return super().execute(call, *args, **options)
+    erase, new = Tool('erase', 'erase', {}, lambda: 'erased'), Tool('new', 'new', {}, lambda: 'x' * 30)
+    source = Policy([ADD, erase], max_result_bytes=8)
+    held = (source.only(['add']) if narrowed else source).holding([new, erase])
+    assert [tool.name for tool in held] == ['new', 'erase'] and [tool.name for tool in source] == ['add', 'erase']
+    assert held.execute(call('erase', '{}'))['content'] == 'denied by executor'
+    assert held.perform(call('new', '{}')).truncated and held.perform(call()).ran is False  # add is not held
+    with pytest.raises(ValueError, match='duplicate'):
+        held.holding([new, new])
 
 
 @pytest.mark.parametrize("field, value", [("name", ""), ("parameters", []), ("function", None)])

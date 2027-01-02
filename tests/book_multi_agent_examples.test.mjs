@@ -18,7 +18,7 @@ const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", roo
 
 function python(args) {
   try {
-    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 30000 });
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 120000 });
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -99,8 +99,27 @@ function thingOf(figure, key) {
 }
 
 // Each member's Session as examples/53_agent_team.py leaves it: the team's run, with every Session read once it ends.
-const TEAM_SESSIONS = `import contextlib, io, json, runpy
+// Whether the lead answers before the next run ends is a race, which the figure draws won: here each run of a teammate
+// ends only once the lead has said that it waits.
+const TEAM_SESSIONS = `import contextlib, io, json, runpy, threading
 from agent.ext.agents.team import Team
+from examples import _offline
+chats, waits = _offline.team_chats, threading.Semaphore(0)
+def in_turn():
+    def lead(messages, **options):
+        reply = members[0](messages, **options)
+        if "Waiting for the team." in reply:
+            waits.release()
+        return reply
+    def teammate(chat):
+        def respond(messages, **options):
+            reply = chat(messages, **options)
+            assert json.loads(reply)["choices"][0]["finish_reason"] != "stop" or waits.acquire(timeout=60)
+            return reply
+        return respond
+    members = chats()
+    return lead, *map(teammate, members[1:])
+_offline.team_chats = in_turn
 kept = {}
 run = Team.run
 def spy(self, lead, prompt, session=None, **options):
