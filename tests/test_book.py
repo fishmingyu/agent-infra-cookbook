@@ -260,7 +260,8 @@ def node_major() -> int:
 @pytest.mark.skipif(node_major() < 22, reason="the book's contract tests need Node.js 22 or later")
 def test_the_book_s_figures_and_films_keep_the_runtime_contracts():
     suites = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "tests").glob("book_*.test.mjs"))
-    result = subprocess.run(["node", "--test", *suites], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    argv = ["node", "--test", "--test-reporter=spec", *suites]  # this reporter names the failures last
+    result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
 
 

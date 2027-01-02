@@ -109,6 +109,7 @@ with tempfile.TemporaryDirectory() as directory:
             "command") == TEST_COMMAND)
     finally:
         sandbox.close()
+        checkpoints.close()  # the run is over, however it ended: what a person changes from here on, a restore keeps
     for number, (name, arguments) in enumerate(STEPS, 1):
         content = next(message["content"] for message in result.messages
                        if message["role"] == "tool" and message["tool_call_id"] == f"step-{number}")

@@ -544,10 +544,16 @@ with tempfile.TemporaryDirectory() as folder:
     checkpoints.restore(1)
     print(checkpoints.restore(1), checkpoints.mark("the next message"))
 `]), "[] 2\n");
-  // What a restore leaves alone stands after the figure: the conversation, whose way back is the fork that Branches
-  // teaches, linked where it is named.
+  // What a restore leaves alone stands after the figure: what Ada changes after the run, which the example's close()
+  // and its test hold, and the conversation, whose way back is the fork that Branches teaches, linked where it is
+  // named.
   assert.match(leadIn("checkpoints", "after"),
-    /<strong>conversation<\/strong>: to go back there, <a href="#\/lesson\/branches\/0">fork<\/a> it at an earlier message/);
+    /<strong>conversation<\/strong> stays too: to go back there, <a href="#\/lesson\/branches\/0">fork<\/a> it at an/);
+  assert.match(leadIn("checkpoints", "after"),
+    /<strong>Ada changes<\/strong> after the agent’s run stays as she left it/);
+  assert.match(read("examples/50_workspace.py"),
+    /agent\.run\(task[\s\S]+?checkpoints\.close\(\)[\s\S]+?checkpoints\.restore\(1\)/);
+  assert.match(read("tests/test_checkpoints.py"), /def test_a_restore_keeps_what_a_person_changed_after_the_run\(/);
   // The refused edit saves nothing: the checkpoint is written only once a write's checks have passed, so the
   // checkpoint still holds no file when the second edit's save comes.
   assert.ok(out.indexOf("old_text occurs 2 times") < out.indexOf("Edited report_export.py"));

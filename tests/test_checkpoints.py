@@ -57,10 +57,11 @@ def test_restoring_an_earlier_checkpoint_undoes_the_later_ones_and_keeps_it_open
     assert (workspace / "export.py").read_text() == "v2\n" and not (workspace / "notes.md").exists()
     checkpoints.mark("third")
     call("edit_file", path="export.py", old_text="v2", new_text="v4")
-    assert checkpoints.restore(1) == ["export.py", "notes.md"]  # checkpoint 2 still names notes.md
+    assert checkpoints.restore(1) == ["export.py"]  # checkpoint 2 still names notes.md, which is gone already
     assert (workspace / "export.py").read_text() == "v1\n"
     assert [entry["number"] for entry in checkpoints.history()] == [1]
-    call("edit_file", path="export.py", old_text="v1", new_text="v5")  # saved again in checkpoint 1, still open
+    call("edit_file", path="export.py", old_text="v1", new_text="v5")  # saved in checkpoint 1, still open
+    assert [entry["files"] for entry in checkpoints.history()] == [["export.py"]]
     checkpoints.restore(1)
     assert (workspace / "export.py").read_text() == "v1\n"
 
@@ -80,11 +81,243 @@ def test_a_command_s_writes_are_not_saved_and_a_restore_leaves_them(workspace, t
     assert checkpoints.restore(1) == [] and (workspace / "build.log").exists()
 
 
+def test_a_restore_keeps_what_a_person_changed_after_the_run(workspace, tmp_path):
+    (workspace / "notes.md").write_text("n1\n")
+    (workspace / "old.py").write_text("o1\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark("fix the total")
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    call("edit_file", path="notes.md", old_text="n1", new_text="n2")
+    call("edit_file", path="old.py", old_text="o1", new_text="o2")
+    call("write_file", path="new.py", content="new\n")
+    checkpoints.close()
+    assert checkpoints.kept(1) == []  # nobody changed anything yet
+    (workspace / "export.py").write_text("v2, and Ada's line\n")
+    (workspace / "old.py").unlink()  # removing a file is a change too
+    assert checkpoints.kept(1) == ["export.py", "old.py"]
+    assert checkpoints.restore(1) == ["new.py", "notes.md"]
+    assert (workspace / "export.py").read_text() == "v2, and Ada's line\n" and not (workspace / "old.py").exists()
+    assert (workspace / "notes.md").read_text() == "n1\n" and not (workspace / "new.py").exists()
+
+    checkpoints.mark("and the header")  # the next run's first change saves the file with Ada's line in it
+    call("edit_file", path="export.py", old_text="v2", new_text="v3")
+    checkpoints.close()
+    assert checkpoints.restore(2) == ["export.py"]
+    assert (workspace / "export.py").read_text() == "v2, and Ada's line\n"
+    checkpoints.restore(1)  # nor does checkpoint 1 undo it any more
+    assert (workspace / "export.py").read_text() == "v2, and Ada's line\n"
+
+
+def test_a_restore_goes_back_to_what_a_person_changed_between_two_runs(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark("first")
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.close()
+    (workspace / "export.py").write_text("v2, and Ada's line\n")
+    checkpoints.mark("second")
+    call("edit_file", path="export.py", old_text="v2", new_text="v3")
+    checkpoints.close()
+    assert checkpoints.kept(2) == [] and checkpoints.kept(1) == ["export.py"]
+    assert checkpoints.restore(1) == []  # the second run's change is undone, and Ada's stays
+    assert (workspace / "export.py").read_text() == "v2, and Ada's line\n"
+
+
+@pytest.mark.parametrize("marked", [True, False])
+def test_a_change_between_runs_is_kept_when_the_next_run_changes_nothing(workspace, tmp_path, marked):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    checkpoints.mark("fix the total")
+    editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.close()
+    (workspace / "export.py").write_text("v2, and Ada's line\n")
+    if marked:
+        checkpoints.mark("what does it do?")  # a question: the run only reads
+    checkpoints.close()  # with no checkpoint open, this notes nothing new
+    assert checkpoints.kept(1) == ["export.py"] and checkpoints.restore(1) == []
+    assert (workspace / "export.py").read_text() == "v2, and Ada's line\n"
+
+
+def test_what_a_later_run_changes_with_a_command_is_not_taken_for_a_person_s(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    checkpoints.mark("first")
+    editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.close()
+    checkpoints.mark("now format it")
+    (workspace / "export.py").write_text("V2\n")  # a run_command command: no checkpoint saves its write
+    checkpoints.close()
+    assert checkpoints.kept(1) == [] and checkpoints.restore(1) == ["export.py"]
+    assert (workspace / "export.py").read_text() == "v1\n"
+
+
+def test_a_person_s_change_since_a_restore_is_kept_too(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark("first")
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.close()
+    checkpoints.restore(1)
+    (workspace / "export.py").write_text("v1, and Ada's line\n")
+    assert checkpoints.kept(1) == ["export.py"] and checkpoints.restore(1) == []
+    assert (workspace / "export.py").read_text() == "v1, and Ada's line\n"
+
+
+@pytest.mark.parametrize("gone", [True, False])
+def test_a_person_s_change_between_runs_outlives_a_command_of_the_next_one(workspace, tmp_path, gone):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    checkpoints.mark("first")
+    editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.close()
+    (workspace / "export.py").write_text("v2, and Ada's line\n")
+    checkpoints.mark("second")  # saves her change: no tool saves what a command is about to undo
+    (workspace / "export.py").unlink() if gone else (workspace / "export.py").write_text("by a command\n")
+    checkpoints.close()
+    assert checkpoints.kept(1) == ["export.py"] and checkpoints.restore(1) == []
+    assert (workspace / "export.py").read_text() == "v2, and Ada's line\n"
+
+
+def test_a_file_a_restore_left_is_put_back_once_the_person_s_change_is_out_again(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark("read it")
+    checkpoints.close()
+    checkpoints.mark("fix it")
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.close()
+    (workspace / "export.py").write_text("v2, and Ada's line\n")
+    assert checkpoints.restore(1) == []  # checkpoint 2, which held the copy, is gone
+    (workspace / "export.py").write_text("v2\n")
+    assert checkpoints.kept(1) == [] and checkpoints.restore(1) == ["export.py"]
+    assert (workspace / "export.py").read_text() == "v1\n"
+
+
+def test_an_app_that_never_closes_can_repeat_a_restore_whatever_changed_the_files(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    checkpoints.mark("the task, tried twice")
+    editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.restore(1)
+    (workspace / "export.py").write_text("by a command of the second try\n")
+    assert checkpoints.restore(1) == ["export.py"] and (workspace / "export.py").read_text() == "v1\n"
+
+
+def dies_at(monkeypatch, step):
+    """Make the process "die" just before its `step`-th change of a file or a directory."""
+    done = []
+
+    def dying(call):
+        def run(*arguments, **options):
+            if len(done) == step:
+                raise KeyboardInterrupt("killed")
+            done.append(call)
+            return call(*arguments, **options)
+        return run
+
+    for module, name in ((os, "replace"), (Path, "rename"), (Path, "unlink"), (shutil, "rmtree")):
+        monkeypatch.setattr(module, name, dying(getattr(module, name)))
+
+
+@pytest.mark.parametrize("meanwhile", ["nothing", "another change of hers"])
+@pytest.mark.parametrize("step", range(13))
+def test_a_restore_stopped_anywhere_ends_the_same_when_run_again(workspace, tmp_path, monkeypatch, step, meanwhile):
+    (workspace / "ada.py").write_text("a1\n")
+    (workspace / "draft.md").write_text("d1\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    for number in (1, 2, 3):
+        checkpoints.mark(str(number))
+        call("edit_file", path="export.py", old_text=f"v{number}", new_text=f"v{number + 1}")
+        call("edit_file", path="ada.py", old_text=f"a{number}", new_text=f"a{number + 1}")
+        call("write_file", path="draft.md" if number == 1 else f"new{number}.md", content="by the agent\n")
+        checkpoints.close()
+        if number == 1:
+            (workspace / "draft.md").write_text("Ada's draft\n")
+        elif number == 2:
+            (workspace / "draft.md").unlink()  # she changed it twice, each time between two runs
+    (workspace / "ada.py").write_text("Ada's\n")
+    with monkeypatch.context() as patched:
+        dies_at(patched, step)
+        try:
+            checkpoints.restore(1)
+        except KeyboardInterrupt:
+            pass
+    if meanwhile != "nothing":
+        (workspace / "export.py").write_text("Ada's too\n")
+    assert checkpoints.kept(1) == ["ada.py", "draft.md"] + ["export.py"] * (meanwhile != "nothing")
+    checkpoints.restore(1)
+    assert {path.name: path.read_text() for path in workspace.iterdir() if not path.name.startswith(".tmp-")} == {
+        "ada.py": "Ada's\n", "export.py": "v1\n" if meanwhile == "nothing" else "Ada's too\n"}
+    assert [entry["number"] for entry in checkpoints.history()] == [1]
+    assert "borrowed" not in manifest(tmp_path / "store")
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root may search every directory")
+def test_a_directory_the_process_may_not_search_stops_no_other_file_s_restore(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark("1")
+    call("write_file", path="shut/new.py", content="new\n")
+    (workspace / "shut").chmod(0)  # a command: chmod 000 shut
+    try:
+        checkpoints.close()
+        checkpoints.mark("2")
+        call("edit_file", path="export.py", old_text="v1", new_text="v2")
+        checkpoints.close()
+        assert checkpoints.restore(2) == ["export.py"]
+    finally:
+        (workspace / "shut").chmod(0o755)
+
+
+def test_a_manifest_cut_short_stops_no_later_checkpoint(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark("1")
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.close()
+    (tmp_path / "store" / "1" / "manifest.json").write_text("")  # a power loss: nothing calls fsync
+    assert checkpoints.mark("2") == 2
+    call("edit_file", path="export.py", old_text="v2", new_text="v3")
+    checkpoints.close()
+    assert checkpoints.restore(2) == ["export.py"] and (workspace / "export.py").read_text() == "v2\n"
+
+
+def test_a_refused_restore_still_knows_what_a_person_changed(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark()
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    call("write_file", path="x/new.py", content="new\n")
+    checkpoints.close()
+    (workspace / "export.py").write_text("Ada's\n")
+    copy = manifest(tmp_path / "store")
+    tampered(tmp_path / "store", lambda files: files.update({"../outside": None}))
+    with pytest.raises(ValueError, match="outside the workspace"):
+        checkpoints.restore(1)
+    (tmp_path / "store" / "1" / "manifest.json").write_text(json.dumps(copy))
+    assert checkpoints.kept(1) == ["export.py"] and checkpoints.restore(1) == ["x/new.py"]
+    assert (workspace / "export.py").read_text() == "Ada's\n"
+
+
+def test_a_store_written_without_notes_is_restored_as_before(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    for number in (1, 2):
+        checkpoints.mark(str(number))
+        call("edit_file", path="export.py", old_text=f"v{number}", new_text=f"v{number + 1}")
+        saved = manifest(tmp_path / "store", number)
+        del saved["changed"]  # as a store from before there were notes
+        (tmp_path / "store" / str(number) / "manifest.json").write_text(json.dumps(saved))
+    (workspace / "export.py").write_text("changed since\n")
+    assert checkpoints.kept(1) == [] and checkpoints.restore(1) == ["export.py"]
+    assert (workspace / "export.py").read_text() == "v1\n"
+
+
 def test_the_store_must_be_outside_the_workspace_and_numbers_must_exist(workspace, tmp_path):
     with pytest.raises(ValueError, match="outside the workspace"):
         Checkpoints(workspace, workspace / ".checkpoints")
     with pytest.raises(ValueError, match="no checkpoint 3"):
         Checkpoints(workspace, tmp_path / "store").restore(3)
+    with pytest.raises(ValueError, match="no checkpoint 3"):
+        Checkpoints(workspace, tmp_path / "store").kept(3)
 
 
 def manifest(store, number=1):
@@ -145,7 +378,7 @@ def test_a_saved_path_that_cannot_exist_does_not_stop_a_restore(workspace, tmp_p
     checkpoints = Checkpoints(workspace, tmp_path / "store")
     editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
     checkpoints.save(workspace / "README.md" / "notes.txt")  # recorded as not existing; under a file, it never can
-    assert checkpoints.restore(1) == ["README.md/notes.txt", "export.py"]
+    assert checkpoints.restore(1) == ["export.py"]
     assert (workspace / "export.py").read_text() == "v1\n"
 
 
@@ -357,7 +590,7 @@ def test_a_directory_where_a_new_file_was_saved_stays_after_a_restore(workspace,
     (workspace / "d").unlink()
     (workspace / "d").mkdir()  # a command made a directory there
     (workspace / "d" / "f").write_text("a command's file\n")
-    assert checkpoints.restore(1) == ["d", "export.py"]
+    assert checkpoints.restore(1) == ["export.py"]
     assert (workspace / "d" / "f").exists() and (workspace / "export.py").read_text() == "v1\n"
 
 

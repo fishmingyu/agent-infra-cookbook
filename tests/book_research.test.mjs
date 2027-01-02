@@ -1423,13 +1423,15 @@ test("the checkpoints case quotes Looping Is Not Reliability and the restore the
   // one opened after the tests pass keeps the version that passed. restore() also puts back every later checkpoint, so
   // one more of them takes nothing from the first. The example opens one, before the run.
   const checkpoints = read("agent/ext/workspace/checkpoints.py");
-  assert.ok(checkpoints.includes('            number = (self._numbers() or [self._open("")])[-1]\n'));
+  assert.ok(checkpoints.includes("            number = self._current()\n")
+    && checkpoints.includes('"""The open checkpoint, the last one until it is closed; with none open, a new one."""'));
   assert.ok(checkpoints.includes('            if name in manifest["files"]:\n'
     + "                return  # the first copy is the file as the checkpoint found it\n"));
-  assert.ok(checkpoints.includes("            later = [n for n in reversed(numbers) if n >= number]\n"));
+  assert.ok(checkpoints.includes("        for n in reversed(numbers[numbers.index(number):]):\n"));
   const example = read("examples/50_workspace.py");
   assert.equal(example.split("checkpoints.mark(").length, 2);
-  assert.ok(example.indexOf("checkpoints.mark(task)") < example.indexOf("result = agent.run(task"));
+  assert.ok(example.indexOf("checkpoints.mark(task)") < example.indexOf("result = agent.run(task")
+    && example.indexOf("result = agent.run(task") < example.indexOf("checkpoints.close()"));
   const works = study.choices.find(choice => choice.works);
   assert.ok(study.choices[0].why.includes("A checkpoint saves a file once, before its first change.")
     && study.choices[0].why.includes("The example opens its one checkpoint the same way"));

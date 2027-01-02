@@ -3346,8 +3346,8 @@
         ],
         "Restore": [
           [
-            "for target, source in self._plan(entries):",
-            "target.unlink()"
+            "for target, source in steps:",
+            "target.unlink(missing_ok=True)"
           ]
         ]
       },
@@ -3374,7 +3374,7 @@
       ],
       "project": "Let the person undo every change the assistant made to its export code since their last message.",
       "referenceLabel": "API reference · Workspace and checkpoints",
-      "codeAbout": "These are the Checkpoints in the figure. The app calls `mark` as a message arrives, the file tools call `save` before each write, and the app calls `restore` to go back.",
+      "codeAbout": "The app calls `mark` as a message arrives and `restore` to go back; file tools call `save` before a write. `close`, not shown, notes what each file holds as a run ends, to spot Ada’s later changes.",
       "codeNotes": [
         [
           "return self._open(label)",
@@ -3403,21 +3403,21 @@
         ],
         [
           [
-            "later = [n for n in reversed(numbers)",
-            2
+            "copies, theirs = self._back_to(number)",
+            3
           ],
-          "Take every file saved in this checkpoint, and in any opened after it."
+          "Take the oldest copy of each file saved since then, except for files Ada changed after the run."
         ],
         [
           [
-            "for target, source in self._plan(entries):",
+            "for target, source in steps:",
             "replace_file(target, source.read_bytes())"
           ],
           "Write each copy back over its file."
         ],
         [
           [
-            "elif target.is_file():",
+            "else:  # no copy: the file is a new one",
             2
           ],
           "If there is no copy, the file was new, so delete it."
