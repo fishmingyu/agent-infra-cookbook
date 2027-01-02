@@ -18,7 +18,7 @@ const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", roo
 
 function python(args) {
   try {
-    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 30000 });
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 120000 });
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -99,11 +99,22 @@ function thingOf(figure, key) {
 }
 
 // Each member's Session as examples/53_agent_team.py leaves it: the team's run, with every Session read once it ends.
-const TEAM_SESSIONS = `import contextlib, io, json, runpy
+// The lead hears of the checker's first run before its next request or after it, whichever comes first; here it waits
+// for that run to end, as in the figure.
+const TEAM_SESSIONS = `import contextlib, io, json, runpy, time
 from agent.ext.agents.team import Team
+from agent.loop import Hook
+class Patient(Hook):
+    def __init__(self, board): self.board = board
+    def after_tool(self, call, message, request):
+        added, end = call["function"]["name"] == "add_teammate", time.monotonic() + 60
+        while added and not self.board.mail("lead") and time.monotonic() < end:
+            time.sleep(0.01)
+        return message
 kept = {}
 run = Team.run
 def spy(self, lead, prompt, session=None, **options):
+    lead.hooks.append(Patient(self.board))
     result = run(self, lead, prompt, session=session, **options)
     kept.update({"lead": session.get_items(), **{name: m.session.get_items() for name, m in self._members.items()}})
     return result
