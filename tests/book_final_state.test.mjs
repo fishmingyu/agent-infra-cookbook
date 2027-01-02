@@ -305,9 +305,9 @@ test("the page keeps to the grader: one figure, no name the lesson does not need
   assert.equal(chapter.match(/WRONG: it must fail/g).length, wrongs(0) + wrongs(1));
 });
 
-test("Go deeper shows three public graders that were wrong, each by one of the kinds of agent the page tries", () => {
-  assert.ok(leadIn("final-state", "deeper").includes("Public graders that were wrong"));
-  const cases = [...section("Public graders that were wrong").figure.split("<tbody>")[1].matchAll(/<tr>(.*?)<\/tr>/g)]
+test("Go deeper shows three graders that were wrong, each by one of the kinds of agent the page tries", () => {
+  assert.ok(leadIn("final-state", "deeper").includes("What such agents have caught"));
+  const cases = [...section("What such agents have caught").figure.split("<tbody>")[1].matchAll(/<tr>(.*?)<\/tr>/g)]
     .map(([, cells]) => cells.split(/<\/t[hd]>/).slice(0, 3).map(text));
   assert.deepEqual(cases.map(([, , agent]) => agent),
     ["one that does nothing", "one that skips the work", "one that does the work"]);
@@ -315,7 +315,7 @@ test("Go deeper shows three public graders that were wrong, each by one of the k
   const reference = read("docs/reference/benchmarks.md").replace(/\s+/g, " ");
   assert.match(cases[0][1], /^38% of the tasks cannot be done/);
   assert.match(reference, /passes the intentionally impossible tasks, 38% of the airline set/);
-  assert.match(cases[1][1], /script that fitted no curve, on all 8$/);
+  assert.match(cases[1][1], /script that fitted no curve, on all 8, so each curve is checked too$/);
   assert.match(reference, /"returned the expected defect ratio on all eight tasks without fitting the spectra/);
   assert.match(cases[2][1], /expected 96\.124991…, and marked 96\.12 as wrong$/);
   assert.match(reference, /penalized "96\.12" when expecting "96\.124991…"/);

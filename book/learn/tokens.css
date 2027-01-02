@@ -194,16 +194,21 @@
   letter-spacing: 0;
 }
 /* A title, a stage's name, a link to go on to and a row of a run break at their marks and their spaces and not inside a
-   word, unless they have no other place to. A case's title in the home page's narrow column, a step of a case's path
-   and the name over a figure's number break between their words too (text.mjs, `wordBreaks`). */
+   word, unless they have no other place to. A case's title in the home page's narrow column, a step of a case's path,
+   the name over a figure's number and a stage's name on a phone break between their words too (text.mjs, `wordBreaks`).
+   */
 :root:lang(zh)
   :is(h1, h2, h3, h4, .flow-stage-name, .lesson-footer strong, .more-list a, .stage-cases a, .player-label,
   .player-now-head, .case-path span, .flow-metric > span) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-:root:lang(zh) :is(.lesson-footer strong, .more-list a, .stage-cases a) {
+:root:lang(zh) :is(.lesson-footer strong, .more-list a, .stage-cases a, .flow-stage-name) {
   text-wrap: balance;
+}
+/* Lines that a clamp counts are not balanced, so the height holds a stage's name to its two. */
+:root:lang(zh) .flow[data-layout="phone"] .flow-stage-name {
+  display: block; max-height: 28px;
 }
 
 :root[data-theme="dark"] {

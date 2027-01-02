@@ -1,0 +1,18 @@
+{
+  "${passes(set, n)} of ${LOOP_TASKS[set].length}": "${passes(set, n)}/${LOOP_TASKS[set].length}",
+  "candidate ${n}": "候选 ${n}",
+  "${answer}: passes": "${answer}：通过",
+  "${answer ?? \"no answer\"}: fails, ${task.right} is right": "${answer ?? \"没有答案\"}：不通过，正确答案是 ${task.right}",
+  "${asks}, in ${requests} requests": "${asks}，限 ${requests} 次请求",
+  "Candidate: the Agent’s System Prompt": "候选：Agent 的系统提示词",
+  "label: \"Proposer\"": "label: \"提案者\"",
+  "label: \"Candidate\"": "label: \"候选\"",
+  "label: \"writes\"": "label: \"写出\"",
+  "is tried": "试跑",
+  "label: \"score\"": "label: \"分数\"",
+  "parent, log": "起点、日志",
+  "The improvement loop": "改进循环",
+  "until now": "之前",
+  "entry(\"here\", here)": "entry(\"这一课\", here)",
+  "${passes(set, n - 1)} → ${scoreOf(set, n)}": "${scoreOf(set, n - 1)} → ${scoreOf(set, n)}"
+}

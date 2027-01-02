@@ -39,7 +39,9 @@ function durableFilm({ replay = "never" } = {}) {
     size: "+1 msg",
   });
   f.event("app", "resume(agent) → request #1", "The app starts the run, and the loop sends the first request.");
-  f.event("model", 'record_order(operation_id="order-41")', "One call. Its operation ID lets the order system tell a repeat from a new order.");
+  f.event("model", 'record_order(operation_id="order-41")', keyed
+    ? "One call. Its operation ID lets the order system tell a repeat from a new order."
+    : "One call. It carries an operation ID, which this order system does not keep.");
   journal.push(f.segment("session", "call saved", 1));
   f.event("session", `begin · batch b1 · call_1 replay_safe=${Number(safe)}`, `The call is saved before it runs, and with it that its tool is ${safe ? "" : "not "}marked safe to repeat.`, {
     tag: "journal",
@@ -55,7 +57,7 @@ function durableFilm({ replay = "never" } = {}) {
     tag: "journal",
     line: 6,
   });
-  orders.push(f.segment("tool", "order-41", 1));
+  orders.push(f.segment("tool", keyed ? "order-41" : "order #41", 1));
   f.event(
     "tool",
     keyed ? 'INSERT OR IGNORE "order-41" · committed' : "INSERT order #41 · row 1 · committed",
@@ -116,7 +118,7 @@ function durableFilm({ replay = "never" } = {}) {
   }
 
   f.phase(
-    keyed ? "Run the call again" : "Run it again without an ID",
+    keyed ? "Run the call again" : "Run it again, no ID kept",
     keyed
       ? "The tool is marked safe to repeat, so the call runs again under the same operation ID. The order system has it already."
       : "The tool is marked safe to repeat, but this order system keeps no operation ID. The same call adds a second order.",
@@ -175,7 +177,7 @@ export const film = {
       options: [
         { value: "never", label: "no" },
         { value: "keyed", label: "yes" },
-        { value: "unkeyed", label: "yes, no ID" },
+        { value: "unkeyed", label: "yes, no ID kept" },
       ],
     },
   ],

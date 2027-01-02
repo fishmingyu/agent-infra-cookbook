@@ -1164,7 +1164,7 @@ test("the trajectory case quotes Unfaithful Work Reports and the causes the less
   const works = study.choices.find(choice => choice.works);
   assert.ok(works.path.includes("A cause for each")
     && works.why.includes("whether an answer is true needs a score of its own, as the study’s authors ask"));
-  assert.ok(works.why.includes("they left 56 of the study’s 395 admitted claims unresolved"));
+  assert.ok(works.why.includes("of 395 claims that an agent admitted, they could not settle 56, and the other 339"));
   const guide = read("docs/research-cases.md");
   assert.match(guide,
     /^## 28\. Does the answer say what the run did\?[\s\S]*`tool error: OSError` for trial 3[\s\S]*^## 29\./m);

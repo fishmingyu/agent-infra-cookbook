@@ -4207,7 +4207,7 @@
             "| {PREFIX + target for target in handoffs.targets[active]})"
           ]
         ],
-        "The next question": [
+        "The next message": [
           [
             "run_context().request(\"handoffs.transfer\"",
             "return {\"from\": active, \"to\": target}"
@@ -4222,7 +4222,7 @@
       },
       "doc": "docs/phase20-handoffs.md",
       "example": "uv run python -m examples.52_handoffs",
-      "exampleAbout": "Offline: Ada asks two questions in one Session. The triage agent hands the first to the policy agent, which hands the second to the writer. Each request prints its agent, the messages it carries and the tools it offers.",
+      "exampleAbout": "Offline: Ada sends two messages in one Session. The triage agent hands the first to the policy agent, which hands the second to the writer. Each request prints its agent, the messages it carries and the tools it offers.",
       "reading": [
         {
           "source": "LangChain",
@@ -4553,7 +4553,7 @@
       "concepts": [
         {
           "title": "When to use it",
-          "text": "Use a swarm for items that **do not depend on one another**: its clerks cannot write to each other. For different tasks, start each subagent with `spawn_agent`."
+          "text": "Use a swarm for items that **do not depend on one another**: its clerks cannot write to each other. For different tasks, start each subagent with `spawn_agent`. Where one task needs another’s result, use an [Agent Team](#/lesson/teams/0): its teammates stay and can write to each other."
         },
         {
           "title": "What it costs",
@@ -4687,7 +4687,7 @@
         },
         {
           "title": "Who wakes an idle teammate",
-          "text": "A new task on the list starts no run. **A message does**, from another teammate or from the lead, which gets a notice with the answer each time a run ends."
+          "text": "Neither a new task on the list nor a completed one starts a run. **A message does**, from another teammate or from the lead, which gets a notice with the answer each time a run ends."
         },
         {
           "title": "Why not subagents?",
@@ -6281,7 +6281,7 @@
             [
               "`child`: what a candidate is",
               "A new prompt",
-              "**[Skills From Experience](#/lesson/experience/0).** A skill, beside the ones the agent has."
+              "**[Skills From Experience](#/lesson/experience/0).** A skill, beside the ones the agent has. It has a rule of its own for being kept."
             ],
             [
               "`choose`: where a round starts",

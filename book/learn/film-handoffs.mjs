@@ -12,7 +12,7 @@ const HANDOFFS_CODE = [
 ];
 
 // examples/52_handoffs.py: triage hands the refund question to policy, which reads the expense rules and answers; the
-// next question starts with policy, which hands it to writer. Sizes are illustrative tokens.
+// next message starts with policy, which hands it to writer. Sizes are illustrative tokens.
 const BASE = 600;
 const AGENT = { triage: 360, policy: 780, writer: 700 };
 const TOOLS = {
@@ -109,7 +109,7 @@ function handoffsFilm({ batch = "one" } = {}) {
       seen: true,
     });
 
-  f.phase("The next question", "The Session keeps who is active, so the next question goes to policy.");
+  f.phase("The next message", "The Session keeps who is active, so Ada’s second message goes to policy.");
   add("you", "question", 40);
   f.event("you", "Add it to the July report", "A change to the report, which policy has no tool for.", {
     size: "+1 msg",

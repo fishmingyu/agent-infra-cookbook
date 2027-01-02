@@ -62,7 +62,7 @@ function improveFilm({ rounds = "2" } = {}) {
     grade: "Every product gets 45 at once, so two requests are enough.",
     rule: "The score is all this rule looks at.",
   });
-  f.event("runtime", `prompt now: candidate ${current}`, "The loop returns the candidate it kept last.",
+  f.event("runtime", `prompt now: candidate ${current}`, "The loop returns the best candidate it kept, which is the last one.",
     { tag: "result", seen: true });
   f.event("model", `(1 + 2) * (3 + 4) → ${current === 2 ? "45" : "21"}`, current === 2
     ? "21 is right. No task asked for this product, so no score shows the harm."

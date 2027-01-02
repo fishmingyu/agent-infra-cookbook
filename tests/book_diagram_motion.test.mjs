@@ -1328,8 +1328,11 @@ test("on a phone a film's held foot carries a line for its hung track: the share
   // most.
   const named = flowStages("compaction")[0].name;
   assert.ok(markup.includes(`<span class="flow-stage-name" data-stage-name aria-hidden="true">${named}</span>`));
-  assert.match(read("flow.mjs"), /const named = el\.querySelector\("\[data-stage-name\]"\);\n {6}if \(named\) named\.textContent = stages\[stage\]\.name;/);
+  assert.match(read("flow.mjs"), /const named = el\.querySelector\("\[data-stage-name\]"\);\n {6}if \(named\) named\.innerHTML = wordBreaks\(escape\(stages\[stage\]\.name\)\);/);
   assert.match(read("tools-walkthrough.css"), /\.flow-stage-name \{ display: none; \}\n\.flow\[data-layout="phone"\] \.flow-stage-name \{\n {2}display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;/);
+  // In Chinese it breaks between words, into two even lines.
+  assert.match(read("tokens.css"), /\.stage-cases a, \.flow-stage-name\) \{\n {2}text-wrap: balance;\n\}/);
+  assert.match(read("tokens.css"), /\.flow\[data-layout="phone"\] \.flow-stage-name \{\n {2}display: block; max-height: 28px;/);
   const walkthrough = read("tools-walkthrough.css");
   assert.match(walkthrough, /@media \(max-width: 600px\) \{\n {2}\.flow\.is-tall > \.figure-foot > \.flow-progress \{\n {4}display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 3px;\n {4}background: var\(--line-strong\);/);
   // A tick stands at 3:1 or more, and a stage's button is 44px tall.

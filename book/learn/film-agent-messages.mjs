@@ -84,7 +84,7 @@ function agentMessagesFilm({ message = "time" } = {}) {
   returns("travel", "42", "A hotel bill with a dinner on it. The call and its result join the Session together.");
 
   if (message === "none") {
-    f.phase("No message", "Nothing in the meals clerk’s Session tells it what receipt 42 says.");
+    f.phase("No message", "Nobody has told the meals clerk what receipt 42 says.");
     returns("travel", "41, 43", "The travel clerk goes on with the rest of its list, and tells nobody what 42 says.");
     returns("meals", "51, 52, 53", "The read returns. One receipt on its list is left: 42.");
     nothingWaits("The mailbox is empty, so the next request holds only what the meals clerk read itself.");
@@ -124,7 +124,7 @@ function agentMessagesFilm({ message = "time" } = {}) {
     : "38.50 + 61.20 + 27.90 + 44.00. It answers without reading receipt 42.");
 
   f.phase("Two totals", message === "late"
-    ? "A message can change only what comes next. This one came after the read."
+    ? "A message can change only what comes next. When this one was read, so was receipt 42."
     : "Both totals are right, and receipt 42 was read once.");
   answers("travel", TRAVEL, "389.00 + 96.40 + 412.80: of receipt 42 it takes the room.");
   counts(message === "late" ? "twice" : "once", "The example counts the numbers its read_receipts tool was given.");
