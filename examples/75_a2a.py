@@ -2,11 +2,14 @@
 
 The server is a real HTTP server on loopback: A2AServer serves the agent's card and answers JSON-RPC. The parent
 reads the card through RemoteAgent, spawns the remote agent as it would a local child and waits for its answer. The
-policy agent's tool and history stay on its side: the parent sees only the answer. Then the same client streams a
-second question and prints each update as it comes. Scripted replies stand in for both models.
+policy agent's tool takes a moment, as a real one does, so the server first answers with a task still at work, and the
+client asks for it again. The tool and the history stay on the policy agent's side: the parent sees only the answer.
+Then the same client streams a second question and prints each update as it comes. Scripted replies stand in for both
+models.
 """
 
 import json
+import time
 
 from agent import Agent, ScriptedClient, Tool
 from agent.ext.agents.a2a import A2AServer, RemoteAgent, artifact_text
@@ -14,15 +17,21 @@ from agent.ext.agents.subagents import Subagent, Subagents
 from examples._offline import sequence_chat
 
 POLICY = 'Taxis to and from the airport are reimbursable. The hotel minibar is not. Meals: up to 60 EUR a day.'
-read_policy = Tool('read_policy', 'Read the travel expense policy.', {'type': 'object', 'properties': {}},
-                   lambda: POLICY)
+
+
+def read_the_policy():
+    time.sleep(0.03)
+    return POLICY
+
+
+read_policy = Tool('read_policy', 'Read the expense rules.', {'type': 'object', 'properties': {}}, read_the_policy)
 policy = Agent(model='offline', tools=[read_policy], compact_at=None, client=ScriptedClient(sequence_chat([
-    [('read_policy', {})], 'No. The hotel minibar is not reimbursable under the travel policy.',
+    [('read_policy', {})], 'No. The hotel minibar is not reimbursable under the expense rules.',
     [('read_policy', {})], 'Yes. Taxis to and from the airport are reimbursable.'])))
-skills = [{'id': 'travel-policy', 'name': 'Travel policy', 'description': 'Answers what the travel policy covers.',
+skills = [{'id': 'expense-rules', 'name': 'Expense rules', 'description': 'Answers what the expense rules cover.',
            'tags': ['expenses', 'policy'], 'examples': ['Is the hotel minibar reimbursable?']}]
 
-with A2AServer(policy, name='policy', description='Answers questions about the travel expense policy.',
+with A2AServer(policy, name='policy', description='Answers questions about the expense rules.',
                skills=skills) as server:
     remote = RemoteAgent(server.url)
     face = remote.card['supportedInterfaces'][0]
@@ -35,7 +44,7 @@ with A2AServer(policy, name='policy', description='Answers questions about the t
                    client=ScriptedClient(sequence_chat([
                        [('spawn_agent', {'agent': 'policy', 'task': 'Is the hotel minibar reimbursable?'})],
                        [('wait_agent', {'id': 'agent-1', 'timeout': 10})],
-                       'No: the travel policy excludes the minibar.'])))
+                       'No: the expense rules exclude the minibar.'])))
     result = parent.run('Can I expense the hotel minibar?')
     waited = json.loads([m['content'] for m in result.messages if m['role'] == 'tool'][-1])
     print('wait_agent:', waited['status'], '-', waited['answer'])

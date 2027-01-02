@@ -1,32 +1,12 @@
 // The same July workload as the Run trace. Every schedule uses the same scale, including the parent's last turn.
 import { film, swarmSchedule } from "./film-swarm.mjs";
+import { drawOnce } from "./figure-motion.mjs";
+import { motionControl } from "./lead-ins.mjs";
 import { mark } from "./marks.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
+import { ticksFor } from "./research.mjs";
 import { emphasis } from "./text.mjs";
-
-// Keep A and B in the examples. A single assignment, a batch and a message have different destinations.
-function assignment(tool) {
-  const box = (x, y, label, report = false) =>
-    `<g${report ? ' class="sb-result"' : ""}><rect x="${x}" y="${y}" width="68" height="28" rx="5"/>
-      <text x="${x + 34}" y="${y + 19}">${label}</text></g>`;
-  const link = (d, label) => `<path d="${d}"/>${label ? `<text x="131" y="25">${label}</text>` : ""}`;
-  const arrow = "m-5-4 5 4-5 4";
-  const views = {
-    spawn_agent: () => box(2, 22, "Parent") + link("M75 36H187" + arrow, "travel") + box(192, 22, "Clerk A"),
-    run_swarm: () => box(2, 22, "Parent") + link("M75 36H84V18H93" + arrow + "M84 36V54H93" + arrow)
-      + box(98, 4, "Clerk A") + box(98, 40, "Clerk B")
-      + link("M171 18H179V54H171M179 36H187" + arrow) + box(192, 22, "Table", true),
-    send_message: () => box(2, 22, "Clerk A") + link("M75 36H187" + arrow, "I checked #42") + box(192, 22, "Clerk B"),
-  };
-  return `<svg viewBox="0 0 262 72" aria-hidden="true">${views[tool]()}</svg>`;
-}
-
-export function swarmBasicsMarkup({ title, text, items }) {
-  return `<section class="swarm-basics"><h2>${emphasis(title)}</h2><p class="lead-text">${emphasis(text)}</p>
-    <div class="sb-views">${items.map(([heading, tool, detail]) => `<div>
-      <h3>${emphasis(heading)}</h3><code>${tool}</code>${assignment(tool)}<p>${emphasis(detail)}</p>
-    </div>`).join("")}</div></section>`;
-}
+import { playButton, playState } from "./timeline.mjs";
 
 // Tabs keep all the alternatives in one grid cell, so a change never moves the next section.
 function comparison(id, title, choices, selected, control = "") {
@@ -45,37 +25,97 @@ function comparison(id, title, choices, selected, control = "") {
 const serial = swarmSchedule(1);
 const span = serial.answer;
 const percent = t => `${100 * t / span}%`;
-const interval = (start, end, tone) =>
-  `<i class="sg-${tone}" style="left:${percent(start)};width:${percent(end - start)}"></i>`;
+// A bar that the replay draws carries its interval in units, so the clock can draw it as far as the time reached; the
+// one-slot line under it is a reference and stands whole.
+const interval = (start, end, tone, timed = true) =>
+  `<i class="sg-${tone}" style="left:${percent(start)};width:${percent(end - start)}"${
+    timed ? ` data-from="${start}" data-to="${end}"` : ""}></i>`;
 const capital = word => word[0].toUpperCase() + word.slice(1);
+// The replay's clock: equal units take equal time on the shared axis, so one slot's 20 units play in twelve seconds and
+// six slots' seven in about four; it holds HOLD_MS where a clerk fails, where the table is ready and where the parent
+// answers, so each can be read. Its button and slider are every figure's (timeline.mjs, stage.css).
+export const UNIT_MS = 600;
+export const HOLD_MS = 700;
+const at = t => Number.isInteger(t) ? String(t) : t.toFixed(1);
+export const clockText = (t, answer) => `t = ${at(t)} of ${answer} units`;
+// How many slots a clerk holds: a clerk holds its slot from its start until it stops, so at a time when one stops and
+// the next item starts the slot is counted once.
+export const runningText = (running, slots) => `${running} of ${slots} running`;
+export const runningAt = (runs, t) => runs.filter(([from, to]) => from <= t && t < to).length;
+const NUMBERS = ["no", "one", "two", "three", "four", "five", "six"];
+const listed = items => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join("");
+// What the replay says each time something changes: who starts at 0, who is done or fails and who takes the slot, when
+// the table is ready and when the parent answers. Each line holds the clock if it tells of a failure, the table or
+// the answer.
+export function scheduleEvents({ lanes, table, answer }) {
+  const times = [...new Set([0, ...lanes.map(lane => lane.end), answer])].sort((a, b) => a - b);
+  return times.map(t => {
+    if (t === answer) return { t, text: "The parent answers.", hold: true };
+    const starting = lanes.filter(lane => lane.start === t).map(lane => lane.item);
+    if (t === 0) return { t, hold: false, text: starting.length === lanes.length
+      ? `All ${NUMBERS[lanes.length] ?? lanes.length} clerks start at once.`
+      : `${capital(listed(starting))} start${starting.length === 1 ? "s" : ""}; the rest wait.` };
+    const ending = lanes.filter(lane => lane.end === t);
+    const done = ending.filter(lane => !lane.error).map(lane => lane.item);
+    const failed = ending.filter(lane => lane.error).map(lane => lane.item);
+    const clauses = [
+      done.length && (t === table ? `${listed(done)} end${done.length === 1 ? "s" : ""} last`
+        : `${listed(done)} ${done.length === 1 ? "is" : "are"} done`),
+      failed.length && `${listed(failed)} fail${failed.length === 1 ? "s" : ""}`,
+      starting.length && `${listed(starting)} take${starting.length === 1 ? "s its slot" : " their slots"}`,
+      t === table && "the parent gets the table",
+    ].filter(Boolean);
+    const text = clauses.length > 2 ? `${clauses.slice(0, -1).join(", ")}, and ${clauses.at(-1)}`
+      : clauses.join(", and ");
+    return { t, text: `${capital(text)}.`, hold: failed.length > 0 || t === table };
+  });
+}
 
 function gantt(plan) {
   const { lanes, table, answer, requests } = plan;
   const last = lanes.find(lane => lane.end === table).item;
+  const events = scheduleEvents(plan);
+  // The cursor's time stands on the axis, over the tick it passes.
   const axis = Array.from({ length: span + 1 }, (_, t) => t % 5 ? "" :
-    `<span style="left:${percent(t)}">${t}</span>`).join("");
+    `<span style="left:${percent(t)}" data-t="${t}">${t}</span>`).join("") + `<b class="sg-cursor">${answer}</b>`;
   const row = (name, start, end, state, tone, baseline) => `<div class="sg-row">
     <span>${name}</span><div class="sg-track" aria-hidden="true">
       ${start ? interval(0, start, "wait") : ""}${interval(start, end, tone)}
-      ${interval(baseline.start, baseline.end, "serial")}
+      ${interval(baseline.start, baseline.end, "serial", false)}
     </div>
-    <span class="sg-period">${start}–${end}</span><span class="sg-state">${state}</span>
+    <span class="sg-period" data-from="${start}" data-to="${end}">${start}–${end}</span>
+    <span class="sg-state" data-at="${end}">${state}</span>
   </div>`;
   const workers = lanes.map(({ item, start, end, error, index }) =>
     row(capital(item), start, end, error ? "Failed" : "Done", error ? "failed" : "work", serial.lanes[index])).join("");
   const parent = row("Parent", table, answer, "Reply", "reply", { start: serial.table, end: serial.answer });
-  return `<div class="sg-plot" style="--join:${percent(table)}">
-    <div class="sg-row sg-axis"><span>Task</span><div aria-hidden="true">${axis}</div>
+  // The clock's row: its slider spans the track as far as the run goes, so its thumb stands on the cursor. Beside it
+  // stand the time and how many of the slots a clerk holds at that time, which stays at all of them while one waits.
+  const slots = new Set(lanes.map(lane => lane.slot)).size;
+  const clock = `<div class="sg-row sg-clock">
+    <span>${playButton("replay")}</span>
+    <div class="flow-scrubber sg-scrub" style="--span:${percent(answer)}"><div class="flow-track">
+      <input type="range" min="0" max="${answer}" step="any" value="${answer}" aria-label="Time in the run"
+        aria-valuetext="${clockText(answer, answer)}, ${runningText(0, slots)}"></div></div>
+    <span class="sg-status" aria-hidden="true"><output class="sg-now">${answer} of ${answer} units</output>
+      <output class="sg-busy">${runningText(0, slots)}</output></span>
+  </div>`;
+  return `<div class="sg-plot" style="--join:${percent(table)}" data-table="${table}" data-answer="${answer}"
+    data-holds="${events.filter(event => event.hold).map(event => event.t).join(" ")}" data-slots="${slots}"
+    data-runs="${lanes.map(({ start, end }) => `${start}-${end}`).join(" ")}">
+    <div class="sg-row sg-axis"><span>Item</span><div aria-hidden="true">${axis}</div>
       <span>Run</span><span>End</span></div>
-    ${workers}${parent}
+    ${workers}${parent}${clock}
     <div class="sg-key" aria-hidden="true"><span><i class="sg-wait"></i>Waiting</span>
       <span><i class="sg-work"></i>Clerk</span><span><i class="sg-failed"></i>Failed</span>
       <span><i class="sg-reply"></i>Parent</span><span><i class="sg-serial"></i>One slot</span>
       <span><i class="sg-join"></i>Table ready</span></div>
   </div>
-  <p class="sg-caption"><strong>${capital(last)}</strong> finishes last. The parent gets the table at
-    <strong>${table}</strong> and answers at <strong>${answer}</strong>.
-    The clerks still make ${requests} requests.</p>`;
+  <div class="sg-caption"><p class="sg-summary is-shown"><strong>${capital(last)}</strong> finishes last.
+    The parent gets the table at <strong>${table}</strong> and answers at <strong>${answer}</strong>.
+    The clerks still make ${requests} requests.</p>${
+      events.map(({ t, text }) => `<p class="sg-event" data-at="${t}" aria-hidden="true"><b>t = ${t}</b>
+    ${text}</p>`).join("")}</div>`;
 }
 
 export function swarmScheduleMarkup({ title, text, note }) {
@@ -89,59 +129,127 @@ export function swarmScheduleMarkup({ title, text, note }) {
     <p class="lead-note">${emphasis(note)}</p></section>`;
 }
 
-// Hold the lead and both workers in the same places. Follow the result from clerk A to B.
+// Hold the lead and both workers in the same places. Follow the finding from the travel clerk to the meals clerk.
+// What Letta calls a way (`known`) stands once, in its chart's source; here it is for search (learning-path.mjs).
 // On a wide page all three maps are visible. On a phone the selected map stands below the tab names.
-const node = (kind, name) => `<span class="sr-node sr-${kind}">${mark(kind)}${name}</span>`;
+// In the selected map the finding, what receipt 42 says, rides its road over and over (`.sr-pill`): the travel clerk
+// reads the receipt, the finding goes under the part that passes it on, which lights while it holds it, and the meals
+// clerk takes it and moves on; left out, it stops at the cross and turns to the warning's color, and the meals clerk
+// reads the receipt again; on the shared channel it first looks there and gets no #42 (`is-unread`). Each label stands
+// clear of the way the finding goes.
+const node = (kind, name, role = "") =>
+  `<span class="sr-node sr-${kind}${role ? ` is-${role}` : ""}">${mark(kind)}${name}</span>`;
 const line = (d, x, y, label, quiet = false) =>
   `<path class="${quiet ? "sr-assign" : "sr-route"}" d="${d}"/><text x="${x}" y="${y}">${label}</text>`;
 
 function routeMap(via) {
   const peer = via === "post", workflow = via === "script";
-  const dispatch = peer ? line("M80 18H47V78m-4-5 4 5 4-5", 69, 56, "task", true)
-    + line("M174 18H207V78m-4-5 4 5 4-5", 185, 56, "task", true)
+  const dispatch = peer ? line("M74 18H47V78m-4-5 4 5 4-5", 69, 56, "task", true)
+    + line("M180 18H207V78m-4-5 4 5 4-5", 185, 56, "task", true)
     : workflow ? line("M127 41V161m-4-5 4 5 4-5", 151, 59, "writes", true)
-    : line("M47 78V18H80m-5-4 5 4-5 4", 75, 56, "report")
-      + line("M174 18H207V78m-4-5 4 5 4-5", 183, 56, "relay");
+    : line("M47 78V18H74m-5-4 5 4-5 4", 84, 56, "report")
+      + line("M180 18H207V78m-4-5 4 5 4-5", 164, 56, "pass on");
   const exchange = peer || workflow
-    ? line("M47 124V184H72m-5-4 5 4-5 4", 78, 151, peer ? "post" : "return")
-      + line("M182 184H207V124m-4 5 4-5 4 5", 181, 151, peer ? "read" : "input") : "";
-  // Where the result could be lost in a post, a relay or a script.
-  const [x, y] = peer ? [47, 148] : workflow ? [207, 148] : [207, 52];
+    ? line("M47 124V184H72m-5-4 5 4-5 4", 84, 151, peer ? "post" : "answer")
+      + line("M182 184H207V124m-4 5 4-5 4 5", 172, 151, peer ? "read" : "task") : "";
+  // Where the finding could be lost, in the channel, with the lead or in the script, with room before it on the line
+  // for the finding to stop clear of it.
+  const [x, y] = peer ? [47, 158] : workflow ? [207, 144] : [207, 56];
   return `<span class="sr-map" aria-hidden="true">
     <svg viewBox="0 0 254 202" width="254" height="202">${dispatch}${exchange}
       <g class="sr-break" transform="translate(${x} ${y})"><circle r="9"/><path d="M-3-3 3 3M-3 3 3-3"/></g>
     </svg>
-    ${node("multi", "Lead")}${node("loop", "Clerk A")}${node("loop", "Clerk B")}
-    ${peer ? node("session", "Channel") : workflow ? node("interface", "Script")
-      : '<span class="sr-isolated">Separate sessions</span>'}
+    <span class="sr-pill is-${via}">#42</span>${peer ? '<span class="sr-pill is-unread">#42</span>' : ""}
+    ${node("multi", "Lead", via === "lead" ? "hub" : "")}${node("loop", "Travel clerk", "a")}${
+      node("loop", "Meals clerk", "b")}
+    ${peer ? node("session", "Channel", "hub") : workflow ? node("interface", "Script", "hub")
+      : '<span class="sr-isolated">The clerks write only to the lead</span>'}
   </span>`;
 }
 
-export function swarmRoutesMarkup({ title, text, baseline, routes, note }) {
-  const choices = routes.map(({ name, via, harness, path, missing }) => ({
-    key: via, label: `${emphasis(name)}${routeMap(via)}`,
-    panel: `<p class="sr-description"><b>${emphasis(harness)}</b> ${emphasis(path)}</p>
+export function swarmRoutesMarkup({ title, text, routes }) {
+  // The square before a road's name is its design's color in Letta's chart below, so the maps teach the chart's key.
+  const choices = routes.map(({ name, via, path, missing }, i) => ({
+    key: via, label: `<span class="sr-name"><i class="sr-swatch is-${i + 1}" aria-hidden="true"></i>${
+      emphasis(name)}</span>${routeMap(via)}`,
+    panel: `<p class="sr-description">${emphasis(path)}</p>
       <div class="sr-result" role="status">
-        <p class="sr-ready"><b>1 check</b> B gets A’s result in time and moves on to the next receipt.</p>
-        <p class="sr-missing"><b>2 checks</b> ${emphasis(missing)}</p>
+        <p class="sr-ready"><b>Receipt 42 is read once</b>
+          The meals clerk has the finding in time and skips the read.</p>
+        <p class="sr-missing"><b>Receipt 42 is read twice</b> ${emphasis(missing)}</p>
       </div>`,
   }));
-  const omit = '<label><input type="checkbox">Leave out A’s result</label>';
+  const omit = `<div class="sr-controls"><label><input type="checkbox">Leave out the finding</label>${
+    motionControl()}</div>`;
   return `<section><h2>${emphasis(title)}</h2><p class="lead-text">${emphasis(text)}</p>
-    <p class="lead-text sr-baseline">${emphasis(baseline)}</p>
-    <p class="sr-question">Follow A’s result through three swarm architectures. Try leaving it out.</p>
-    ${comparison("routes", "Swarm architecture", choices, routes[0].via, omit)}
-    <p class="lead-note">${emphasis(note)}</p></section>`;
+    ${comparison("routes", "Way for the finding", choices, routes[0].via, omit)}</section>`;
 }
 
-function mountComparison(card) {
+// Letta's runs as its post prints them: a panel for each model and a bar for each design, all on one scale, the value
+// over each bar. Once half of the chart is on the screen it is drawn (figure-motion.mjs, `drawOnce`): each bar grows
+// from zero, a bar after another, its value showing as it lands. Each bar names its values for a screen reader.
+const signed = value => `+${value.toFixed(1)}%`;
+// The column of each run's dot in the strip beside its bar: the first in which it stands at least RUN_APART px from
+// every dot already there on the shortest plot, RUN_ROOM px tall (lesson-resources.css), so no dot covers another and
+// runs of one value both show; runs far apart share the first column.
+export const RUN_ROOM = 140, RUN_APART = 9;
+export function runColumns(runs, scale) {
+  const columns = [];
+  runs.forEach((run, i) => {
+    const near = column => runs.slice(0, i)
+      .some((other, j) => columns[j] === column && Math.abs(other - run) / scale * RUN_ROOM < RUN_APART);
+    let column = 0;
+    while (near(column)) column++;
+    columns.push(column);
+  });
+  return columns;
+}
+export function swarmResultsMarkup({ title, text, measure, scale, architectures, models, finding, source }) {
+  const share = (value, of) => `${Math.round(value / of * 1000) / 10}%`;
+  const ticks = ticksFor(scale);
+  // A bar is the mean the post prints and each dot one run it averages, in a strip beside the bar (`runColumns`); the
+  // mean stands over its own bar, `--lw` its characters, so a mean wider than its bar can end at the bar's edge.
+  const and = items => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join("");
+  const column = (value, runs, name, a, row) => {
+    const at = runColumns(runs, scale);
+    return `<div class="sx-col is-${a + 1}" style="--v:${
+    share(value, scale)};--row:${row};--lw:${signed(value).length}" role="img" aria-label="${name}: ${
+    signed(value)} on average${
+    runs.length ? `, from runs of ${and(runs.map(signed))}` : ""}"><i class="sx-bar"></i>${runs.map((run, k) =>
+    `<i class="sx-run" style="--r:${share(run, scale)};--k:${at[k]}"></i>`).join("")}<b
+    aria-hidden="true">${signed(value)}</b></div>`;
+  };
+  const panels = models.map(([model, values, runs = []], m) => `<div class="sx-panel" role="group"
+      aria-label="${model}"><p class="sx-model">${model}</p>
+      <div class="sx-plot" style="--sx-step:${share(ticks[1], scale)}">${ticks.map(tick =>
+        `<span class="sx-tick" style="bottom:${share(tick, scale)}" aria-hidden="true">${tick}%</span>`).join("")}${
+        values.map((value, a) => column(value, runs[a] ?? [], architectures[a], a, m * values.length + a))
+          .join("")}</div>
+      <div class="sx-names" aria-hidden="true">${architectures.map(name => `<span>${name}</span>`).join("")}</div>
+    </div>`).join("");
+  const counted = Math.max(0, ...models.flatMap(([, , runs = []]) => runs.map(own => own.length)));
+  const many = ["", "one", "two", "three", "four", "five"][counted] ?? counted;
+  const key = counted ? `<p class="sx-key" aria-hidden="true"><span><i class="sx-key-bar"></i>Mean of ${many} runs`
+    + `</span><span><i class="sx-key-run"></i>One run</span></p>` : "";
+  return `<section class="swarm-results"><h2>${emphasis(title)}</h2><p class="lead-text">${emphasis(text)}</p>
+    <div class="sx-figure"><p class="sx-measure">${emphasis(measure)}</p>${key}<div class="sx-panels">${panels}</div>
+      <p class="sx-finding">${emphasis(finding)}</p></div>
+    <p class="resource-source"><b>Source</b>: ${emphasis(source)}</p></section>`;
+}
+
+// Choosing a tab shows its panel and, as a choice does, plays a moving picture in it again (lead-ins.mjs, restLoops).
+function mountComparison(card, chosen = () => {}) {
   const list = card.querySelector('[role="tablist"]');
   const tabs = [...list.querySelectorAll('[role="tab"]')];
   const panels = card.querySelectorAll('[role="tabpanel"]');
   const select = tab => {
+    const changed = tab.getAttribute("aria-selected") !== "true";
     chooseTab(tabs, tab);
     for (const panel of panels)
       panel.setAttribute("aria-hidden", String(panel.id !== tab.getAttribute("aria-controls")));
+    if (!changed) return;
+    card.dispatchEvent(new Event("change", { bubbles: true }));
+    chosen(card.querySelector(`#${tab.getAttribute("aria-controls")}`));
   };
   const click = event => select(event.currentTarget);
   for (const tab of tabs) tab.addEventListener("click", click);
@@ -152,7 +260,192 @@ function mountComparison(card) {
   };
 }
 
+// The schedule replays on one clock as it comes into view, and again when another slot count is chosen: the cursor
+// runs across the shared axis at UNIT_MS a unit, each bar grows from where the cursor meets it, a row's outcome shows
+// as its bar ends and the table's line as the table is ready. A clerk that fails works as the others do until it
+// stops. The line under the chart says what happened last, and the clock holds on a failure, the table and the answer.
+// Off the screen it holds; at the end it rests on the whole schedule and its summary, as the page shows them without
+// the replay. The slider seeks and holds; Replay plays from the start. With reduced motion the schedule stands whole
+// and the slider still seeks, at once. `live` is whether the replay is playing: at the end a replay still shows
+// what happened last, and a schedule at rest its summary.
+export function scheduleAt(plot, t, live = false) {
+  const answer = Number(plot.dataset.answer);
+  const now = Math.max(0, Math.min(answer, t));
+  for (const bar of plot.querySelectorAll("i[data-from]")) {
+    const [from, to] = [Number(bar.dataset.from), Number(bar.dataset.to)];
+    const shown = to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1;
+    bar.style.clipPath = shown >= 1 ? "" : `inset(0 ${(100 * (1 - shown)).toFixed(2)}% 0 0)`;
+    if (bar.classList.contains("sg-failed")) bar.classList.toggle("is-failing", now < to);
+  }
+  for (const state of plot.querySelectorAll(".sg-state[data-at]"))
+    state.classList.toggle("is-later", now < Number(state.dataset.at));
+  // A row's run shows as far as it has gone: from its start once it starts, and its end once it ends.
+  for (const period of plot.querySelectorAll(".sg-period[data-from]")) {
+    const [from, to] = [Number(period.dataset.from), Number(period.dataset.to)];
+    period.textContent = now >= to ? `${from}–${to}` : now >= from ? `${from}–` : "";
+  }
+  plot.classList.toggle("is-before-join", now < Number(plot.dataset.table));
+  plot.classList.toggle("is-running", now < answer);
+  plot.style.setProperty("--now", percent(now));
+  const said = at(Math.round(now * 10) / 10);
+  const cursor = plot.querySelector(".sg-cursor");
+  if (cursor) cursor.textContent = said;
+  // While the cursor's time shows, a tick it stands over hides, so no part of the tick's number shows beside it.
+  const ticks = plot.querySelector(".sg-axis > div");
+  if (ticks && cursor) {
+    const width = ticks.clientWidth, chip = cursor.offsetWidth;
+    for (const tick of ticks.querySelectorAll("span[data-t]"))
+      tick.classList.toggle("is-under", now < answer
+        && Math.abs(Number(tick.dataset.t) - now) / span * width < (chip + tick.offsetWidth) / 2 + 2);
+  }
+  const caption = plot.parentElement?.querySelector(".sg-caption");
+  const lines = caption ? [...caption.querySelectorAll(".sg-event")] : [];
+  const event = lines.filter(line => Number(line.dataset.at) <= now).at(-1);
+  const resting = !live && now >= answer;
+  if (caption) {
+    caption.querySelector(".sg-summary").classList.toggle("is-shown", resting);
+    for (const line of lines) line.classList.toggle("is-shown", !resting && line === event);
+  }
+  // What the slots hold at this time, where the plot says its runs.
+  const runs = (plot.dataset.runs ?? "").split(" ").filter(Boolean).map(run => run.split("-").map(Number));
+  const busy = plot.dataset.slots ? runningText(runningAt(runs, now), plot.dataset.slots) : "";
+  const input = plot.querySelector(".sg-scrub input");
+  if (input) {
+    input.value = String(now);
+    input.style.setProperty("--fill", `${100 * now / answer}%`);
+    input.setAttribute("aria-valuetext", `${clockText(Math.round(now * 10) / 10, answer)}${busy ? `, ${busy}` : ""}${
+      !resting && event ? `: ${event.textContent.replace(/^\s*t = [\d.]+\s*/, "").trim()}` : ""}`);
+  }
+  const readout = plot.querySelector(".sg-now");
+  if (readout) readout.textContent = `${said} of ${answer} units`;
+  const running = plot.querySelector(".sg-busy");
+  if (running && busy) running.textContent = busy;
+  return now;
+}
+
+// One frame of the replay's clock, `elapsed` milliseconds after the last: `run` is { t, hold, holds }, the time in
+// units, what is left of a hold and the times that hold. The clock moves at most STEP_MS, so a page that stalls picks
+// up where it was; at a time that holds it stops there and stands HOLD_MS. Returns the new { t, hold }.
+export const STEP_MS = 100;
+export function clockStep({ t, hold, holds }, elapsed) {
+  const step = Math.max(0, Math.min(STEP_MS, elapsed));
+  if (hold > 0) return { t, hold: hold - step };
+  const next = t + step / UNIT_MS;
+  const held = holds.find(at => t < at && at <= next);
+  return held === undefined ? { t: next, hold: 0 } : { t: held, hold: HOLD_MS };
+}
+
+// A page out of view holds, as one off the screen does, and plays on when it is back.
+export function mountSchedule(card) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const plots = [...card.querySelectorAll(".sg-plot")];
+  const state = new Map(plots.map(plot => [plot, { t: Number(plot.dataset.answer), playing: false, hold: 0,
+    holds: (plot.dataset.holds ?? "").split(" ").filter(Boolean).map(Number) }]));
+  let frame = 0, last = 0, seen = false, away = null;
+  const current = () => card.querySelector('[role="tabpanel"][aria-hidden="false"] .sg-plot');
+  const show = plot => {
+    const { t, playing } = state.get(plot);
+    playState(plot.querySelector('[data-tw="play"]'), playing ? "pause" : t >= Number(plot.dataset.answer) ? "replay"
+      : "play");
+  };
+  // A replay that stops shows the time it stopped at; at the end, the whole schedule and its summary.
+  const stop = plot => {
+    const run = state.get(plot);
+    run.playing = false;
+    cancelAnimationFrame(frame);
+    scheduleAt(plot, run.t);
+    show(plot);
+  };
+  const tick = now => {
+    const plot = current();
+    const run = plot && state.get(plot);
+    if (!run?.playing) return;
+    if (run.hold <= 0 && run.t >= Number(plot.dataset.answer)) return stop(plot);
+    ({ t: run.t, hold: run.hold } = clockStep(run, now - last));
+    last = now;
+    run.t = scheduleAt(plot, run.t, true);
+    frame = requestAnimationFrame(tick);
+  };
+  // From its start the replay holds on its first line before the clock moves.
+  const play = (plot, from = state.get(plot).t) => {
+    if (reduced) return;
+    for (const other of plots) if (other !== plot) state.get(other).playing = false;
+    const run = state.get(plot);
+    run.t = scheduleAt(plot, from >= Number(plot.dataset.answer) ? 0 : from, true);
+    run.hold = run.t === 0 ? HOLD_MS : 0;
+    run.playing = true;
+    cancelAnimationFrame(frame);
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+    show(plot);
+  };
+  const press = event => {
+    const plot = event.currentTarget.closest(".sg-plot");
+    if (state.get(plot).playing) stop(plot);
+    else play(plot);
+  };
+  // The time is read before the replay stops, since stopping draws the time it stopped at, the slider's with it.
+  const seek = event => {
+    const plot = event.currentTarget.closest(".sg-plot");
+    const to = Number(event.currentTarget.value);
+    stop(plot);
+    state.get(plot).t = scheduleAt(plot, to);
+    show(plot);
+  };
+  const turned = () => {
+    const plot = current();
+    if (!plot) return;
+    if (document.hidden && state.get(plot).playing) {
+      away = plot;
+      stop(plot);
+    } else if (!document.hidden && away === plot) {
+      away = null;
+      play(plot);
+    }
+  };
+  for (const plot of plots) {
+    plot.querySelector('[data-tw="play"]').addEventListener("click", press);
+    plot.querySelector(".sg-scrub input").addEventListener("input", seek);
+    if (!reduced) state.get(plot).t = scheduleAt(plot, 0);
+    show(plot);
+  }
+  document.addEventListener("visibilitychange", turned);
+  // On the screen the chosen schedule plays from where it stands; off it, it holds.
+  const watch = new IntersectionObserver(([entry]) => {
+    const plot = current();
+    if (!plot) return;
+    if (entry.isIntersecting && !seen) {
+      seen = true;
+      play(plot);
+    } else if (!entry.isIntersecting && state.get(plot).playing) {
+      stop(plot);
+      seen = false;
+    }
+  }, { threshold: 0.4 });
+  watch.observe(card);
+  const chosen = panel => {
+    for (const plot of plots) if (state.get(plot).playing) stop(plot);
+    away = null;
+    const plot = panel?.querySelector(".sg-plot");
+    if (plot) play(plot, 0);
+  };
+  const release = mountComparison(card, chosen);
+  return () => {
+    cancelAnimationFrame(frame);
+    for (const run of state.values()) run.playing = false;
+    watch.disconnect();
+    document.removeEventListener("visibilitychange", turned);
+    for (const plot of plots) {
+      plot.querySelector('[data-tw="play"]').removeEventListener("click", press);
+      plot.querySelector(".sg-scrub input").removeEventListener("input", seek);
+    }
+    release();
+  };
+}
+
 export function mountSwarmFigures(root) {
-  const releases = [...root.querySelectorAll(".swarm-figure")].map(mountComparison);
+  const releases = [...root.querySelectorAll(".swarm-figure")]
+    .map(card => card.dataset.swarm === "schedule" ? mountSchedule(card) : mountComparison(card));
+  releases.push(drawOnce([...root.querySelectorAll(".sx-figure")]));
   return () => releases.forEach(release => release());
 }

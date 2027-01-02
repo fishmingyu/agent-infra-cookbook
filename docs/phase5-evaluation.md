@@ -4,9 +4,42 @@ Run versioned tasks against an agent several times, check each final answer,
 and report outcomes, pass rates with their standard error, what kept each
 failed trial from passing, and the usage every run cost.
 
-## Run it
+## One task, three trials
 
-After the [setup](../README.md#quickstart), run the offline example:
+After the [setup](../README.md#quickstart), run one task three times:
+
+```bash
+uv run python -m examples.86_repeated_trials
+```
+
+```text
+trial 1: answers 'Saved.', the folder holds reports/july.md: passed
+trial 2: answers 'Saved.', the folder holds nothing: failed
+trial 3: answers 'Saved.', the folder holds reports/july.md: passed
+pass rate: 2 of 3, 67%
+at least one of 3 passes, pass@3: 100%
+all 3 pass, pass^3: 0%
+```
+
+The task is to save July's report. A model picks each word by chance among the
+likely ones, so the same request can end in two ways. Here the replies are
+scripted to differ: in trial 2 no tool is called and the answer is "Saved." all
+the same. A single run would have shown an agent that works or one that does
+not, whichever it happened to be. The share of trials that pass, the **pass
+rate**, says how often it works; here it says nothing about a model. The other
+two numbers answer other questions. pass@3 says whether at least one of three
+tries works, which matters when you can ask again; pass^3 says whether all three
+do, which matters when nobody checks the result.
+
+Each trial starts from an empty folder and a new session, so trial 2 cannot pass
+on the report trial 1 left. When its run is over, a **grader**, a function of the
+application's, looks in the folder and says what is missing. The answer decides
+nothing here, and the grader changes nothing in the run. A check that acts
+inside a run, and can send its answer back, is a [done check](phase28-done-check.md).
+
+## Three tasks from a file
+
+A task can also be checked by its answer alone, and a file can hold several:
 
 ```bash
 uv run python -m examples.09_eval --offline
@@ -83,7 +116,10 @@ that reads the file, or a corpus that ignores it.
 
 Add `"ignore_case": true` to any check. `EvalTask` rejects invalid fields,
 empty check values and invalid regular expressions; `load_tasks()` also rejects
-unknown task fields and duplicate ids before anything runs. The model,
+unknown task fields, duplicate ids and a task without a check before anything
+runs. A task made in code may leave `expect` out when the evaluation has a
+grader, as example 86's does; with neither, `run_eval()` raises `ValueError`
+before anything runs, since its trials would pass whatever a run did. The model,
 tools and system prompt are not part of a task: they come from the `Agent` you
 pass, as they do for sessions.
 
@@ -124,8 +160,8 @@ folder it leaves, as OSWorld and τ-bench grade a final state.
 
 | Outcome | Raised or returned | Counts toward pass rates |
 | --- | --- | --- |
-| `passed` | an answer that passes every check | yes |
-| `failed` | an answer that fails a check, or an `AgentError` such as a refusal, a truncated answer or a request too large for the context window; the report names the reason | yes |
+| `passed` | an answer that passes every check, the task's and the grader's | yes |
+| `failed` | an answer that fails a check, the task's or the grader's, or an `AgentError` such as a refusal, a truncated answer or a request too large for the context window; the report names the reason | yes |
 | `budget_exceeded` | `MaxTurnsExceeded` or `TokenBudgetExceeded`: the turn or token budget ran out before a final answer | yes, as not passed |
 | `error` | an `APIError`: a lost connection, an HTTP error, an unparsable response or missing configuration, such as a token budget that cannot be enforced; or a grader that raised on a passing run | no, reported separately |
 
@@ -176,6 +212,48 @@ task gives `-`: there is nothing to cluster over, however many trials it has.
 for 8 tasks of 3 rollouts each: a mean of 0.46 with a standard error of about
 0.11 "when rollouts are clustered by task".
 
+## Comparing two versions
+
+Is the new prompt better than the old one? Each side's pass rate would come out
+a little different on another run, so the question is whether the difference is
+larger than that. Two published sets of rules say how to find out:
+[Pi's documentation evals](https://github.com/earendil-works/pi/blob/65caf26a5a1b7304253c767b6c214742d8b68a92/packages/evals/README.md),
+which run Pi's agent with and without its own documentation, and
+[pstack's benchmark checklist](https://github.com/cursor/plugins/blob/6806285baa693aa11896f68bdb1b9d12d54ff779/pstack/skills/benchmark-checklist/SKILL.md),
+written for speed measurements. Both were read on 2026-12-31.
+
+- **Alternate the sides.** pstack runs A, B, A, B, so that warmup, caches "and
+  drift favor neither"; Pi alternates their order by run number "to reduce order
+  bias".
+- **Run each side more than once.** pstack asks for at least 5 runs a side. Pi
+  runs one unless told otherwise, and says "One repetition cannot establish
+  stability."
+- **Count a pair only when both sides have a score.** In Pi one pair without
+  them withholds the headline pass rates of its whole set.
+- **Show the spread beside the difference.** "A gap smaller than the run-to-run
+  variation is no measurable difference" (pstack).
+
+`run_eval` runs one agent, so the application alternates. Here `agents` holds
+the two and `tasks` what both are asked:
+
+```python
+pairs = []
+for number in range(5):
+    order = ("old", "new") if number % 2 == 0 else ("new", "old")
+    pairs.append({name: run_eval(agents[name], tasks, record=f"{name}.jsonl") for name in order})
+
+def finished(report):
+    return not any(task.count("error") for task in report.tasks)
+
+scored = [pair for pair in pairs if all(finished(report) for report in pair.values())]
+rates = {name: [pair[name].pass_at(1) for pair in scored] for name in agents}
+```
+
+A pair in which either side has an `error` is left out: `pass_at(1)` drops that
+trial, so the side that lost a connection would be averaged over fewer tasks
+than the other. Then compare the medians of the rates that are left, and print
+both ranges.
+
 ## Failures by trace
 
 A score counts the trials that did not pass and says nothing of why.
@@ -189,11 +267,15 @@ that holds, and the report's last line counts them:
 | `stopped` | an `AgentError`, such as a refusal, ended the run without an answer |
 | `no action` | the run answered without calling any tool |
 | `tool error: <type>` | the first call whose execution failed, by the type of its error, such as `ModuleNotFoundError` |
-| `wrong result` | the run acted, its tools worked, and a check failed |
+| `unverified` | the run acted, its tools worked, and its own [done check](phase28-done-check.md) had failed on the answer it kept |
+| `wrong result` | the run acted, its tools worked, and a check of the trial failed |
 
 A tool error is read from `Trial.audit`, where each call's execution says
 whether it failed, and its type from that call's result; a result cut to its
-size limit leaves `tool error` without a type. In the example, `add-nested`
+size limit leaves `tool error` without a type. A done check is one the agent
+was given, and it rules on an answer before the trial does. Its rulings are in
+the same audit, and the last one decides: a done check that could not run, or
+that only observes, leaves `wrong result`. In the example, `add-nested`
 trial 2 and both `multiply` failures added and answered wrongly, the tight
 task ran out of turns three times, and the lost connection is unscored.
 [Outcomes and resource evidence](phase16-trajectory.md#which-failure-was-it) tells apart, that way,
@@ -288,5 +370,6 @@ it gives no formula, so the one above is the textbook cluster-robust estimate,
 not theirs. It also reads traces to group failures by cause, which
 `failure_cause` does for the records this harness keeps.
 
-Read [evals.py](../agent/ext/evaluation/evals.py) for the runner and
-[09_eval.py](../examples/09_eval.py) for the example.
+Read [evals.py](../agent/ext/evaluation/evals.py) for the runner, and
+[86_repeated_trials.py](../examples/86_repeated_trials.py) and
+[09_eval.py](../examples/09_eval.py) for the examples.

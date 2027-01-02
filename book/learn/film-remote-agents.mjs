@@ -16,13 +16,13 @@ const REMOTE_CODE = [
 // then asked a second question over a stream. The parent's history and the policy agent's Session are drawn apart:
 // only the task's text and its answer cross. Sizes are illustrative tokens.
 export const REMOTE = {
-  card: ["policy", "Answers questions about the travel expense policy."],
+  card: ["policy", "Answers questions about the expense rules."],
   face: "JSONRPC 1.0 /a2a",
-  skill: "travel-policy",
+  skill: "expense-rules",
   question: "Can I expense the hotel minibar?",
   task: "Is the hotel minibar reimbursable?",
-  answer: "No. The hotel minibar is not reimbursable under the travel policy.",
-  parent: "No: the travel policy excludes the minibar.",
+  answer: "No. The hotel minibar is not reimbursable under the expense rules.",
+  parent: "No: the expense rules exclude the minibar.",
   second: "Is a taxi to the airport reimbursable?",
   streamed: [
     ["task", "TASK_STATE_SUBMITTED"],
@@ -51,12 +51,14 @@ function remoteFilm({ parent = "waits" } = {}) {
   const server = (label, note, extra = {}) => f.event("runtime", label, note, { tag: "server", ...extra });
   const ask = () => { requests += 1; };
 
-  f.phase("Read the card", "RemoteAgent reads the card at the well-known path and picks the JSON-RPC interface of A2A 1.0.");
+  f.phase("Read the card",
+    "The A2A client reads the card at its well-known path and picks the interface it speaks, JSON-RPC.");
   f.event("runtime", "GET /.well-known/agent-card.json", "The card is public, even when the calls need a token.", { line: 0 });
   server(`card · ${REMOTE.card[0]} · ${REMOTE.face}`, "It names the agent, its skills, and where and how to reach it.", { seen: true });
   f.event("app", 'Subagent("policy", remote.about(), remote)', "about() turns the card’s description and skills into the line the parent model reads.");
 
-  f.phase("Delegate", "The parent spawns the remote agent as a local child. run() sends the task and polls it.");
+  f.phase("Delegate",
+    "The parent spawns the remote agent like any subagent. run() sends the task, then asks until it is done.");
   here.push(f.segment("you", "question", 60));
   f.event("you", REMOTE.question, "A policy question, which the parent has no tool to answer.", { size: "+1 msg", seen: true });
   ask();
@@ -71,24 +73,25 @@ function remoteFilm({ parent = "waits" } = {}) {
   server("task · SUBMITTED · a new contextId", "A message without a contextId gets a new one, and a Session of its own.", { line: 6 });
 
   if (waits) {
-    f.phase("On the server", "The policy agent runs on its own Session. Its tool call and the policy text stay there.");
+    f.phase("On the server",
+      "The policy agent runs on its own Session. Its tool call and the expense rules stay there.");
     ask();
     here.push(f.segment("model", "wait_agent", 40));
     f.event("model", "tool_calls · wait_agent(agent-1)", "The parent waits, as it would for a local child.");
     state = short("TASK_STATE_WORKING");
     server("agent.run(task, session=…) · WORKING", "One task at a time per context: a second message now would be refused.", { line: 7 });
-    there.push(f.segment("model", "call", 40), f.segment("tool", "policy text", 600));
-    f.event("tool", "read_policy → Taxis … are reimbursable. The minibar …", "The policy text enters the policy agent’s Session, never the parent’s.", {
-      ...call("read_policy"),
-    });
+    there.push(f.segment("model", "call", 40), f.segment("tool", "expense rules", 600));
+    f.event("tool", "read_policy → Taxis … are reimbursable. The minibar …",
+      "The expense rules enter the policy agent’s Session, never the parent’s.", { ...call("read_policy") });
     state = short("TASK_STATE_COMPLETED");
     there.push(f.segment("model", "answer", 60));
-    server("COMPLETED · artifact “answer”", "The run’s answer becomes the task’s artifact and its last history message.", { line: 8 });
+    server("COMPLETED · the answer", "The task now holds the run’s answer, which is also its last message.",
+      { line: 8 });
     f.event("runtime", "GetTask · COMPLETED", "The poll waited 50 ms, then twice as long each time, up to a second.", { line: 3 });
 
     f.phase("Answer", "Only the answer crossed. The task holds 2 messages; the tool call stayed on the server.");
     here.push(f.segment("tool", "answer", 60));
-    f.event("tool", `→ completed: ${clip(REMOTE.answer, 46)}`, "The answer is the text of the task’s artifacts.", {
+    f.event("tool", `→ completed: ${clip(REMOTE.answer, 46)}`, "The answer is the text the task brought back.", {
       ...call("wait_agent"),
       seen: true,
       line: 4,
@@ -104,7 +107,7 @@ function remoteFilm({ parent = "waits" } = {}) {
         task: "First the task as it was submitted.",
         statusUpdate: text.includes("Calling") ? "Before each tool call, an update names the tool, never its arguments."
           : text.endsWith("COMPLETED") ? "No final flag: the server closes the stream after this event." : "The run has started.",
-        artifactUpdate: "The answer, as the task’s artifact.",
+        artifactUpdate: "The answer, before the last status.",
       }[kind];
       server(`${kind} · ${clip(short(text), 42)}`, note, { seen: true });
     }

@@ -1,116 +1,102 @@
-"""Phase 21, offline: a lead, a drafter and a checker share one task list and message each other.
+"""Phase 21, offline: a lead, a checker and a drafter write July's report over one shared list of tasks.
 
-The lead creates the July report's tasks: T1 drafts travel, T2 drafts meals, and T3 checks the totals once both
-are published. It adds the checker, then the drafter. With max_running=1 one teammate runs at a time, so the
-output is the same on every run. The checker finds T3 blocked and goes idle. The drafter claims and publishes T1
-and T2, then messages the checker, whose next run starts with that message on the same Session. Each finished
-run reaches the lead as an idle notice with its answer, and a notice that finds the lead waiting starts its next
-run on its Session: until the checker reports the totals, the lead has nothing to do and answers that it waits.
-Scripted replies stand in for the three models; the claims, publications and messages go through the real Board and
-team.
+The lead puts three tasks on the list: T1 writes the travel section, T2 the meals section, and T3 checks the totals,
+which needs the other two. It adds the checker, then the drafter. The checker claims T3 and is refused, since T1 and T2
+are not completed: its run ends, and it stays, idle, with its Session. The drafter claims T1, writes it, and takes T2
+the same way. Receipt 42, a hotel bill with a dinner on it, is then in both sections, and the drafter tells the checker
+why. The message starts the checker's second run on the Session it kept, and now it can claim T3. Each run that ends
+sends the lead a notice with its answer, and the notice starts the lead's next run.
+
+With max_running=1 one teammate runs at a time, so the output is the same on every run. Scripted replies stand in for
+the three models; the tasks, the claims and the messages go through the real Board and team.
 """
 
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agent import Agent, JSONSession, Tool
+from agent import Agent, JSONSession, ScriptedClient, Tool
 from agent.ext.agents.coordination import Board
 from agent.ext.agents.subagents import Subagent
 from agent.ext.agents.team import KEY, Team
 from agent.loop import Hook
-from agent.model.client import ScriptedClient
 from examples._offline import team_chats
 
-EXPENSES = {"travel": [{"item": "flight", "amount": 620}, {"item": "hotel", "amount": 280},
-                       {"item": "hotel refund", "amount": -60}],
-            "meals": [{"item": "team lunch", "amount": 90}, {"item": "client dinner", "amount": 120}]}
-CHANGES = ("create_task", "claim_task", "publish_task")  # the calls that can change the task list
+# In euros, as in examples 51 and 84: a receipt's number, what was bought and its amount, in the category it belongs to.
+RECEIPTS = {"travel": [(41, "train", 96.40), (42, "room", 389.00), (43, "flight", 412.80)],
+            "meals": [(51, "lunch", 38.50), (52, "dinner", 61.20), (53, "lunch", 27.90), (42, "dinner", 44.00)]}
 
 
-def expenses(category: str) -> list[dict]:
-    if category not in EXPENSES:
-        raise ValueError(f"unknown category: {category}; choose one of {', '.join(EXPENSES)}")
-    return EXPENSES[category]
+def read_receipts(category: str) -> list[dict]:
+    if category not in RECEIPTS:
+        raise ValueError(f"unknown category: {category}; choose one of {', '.join(RECEIPTS)}")
+    return [dict(zip(("receipt", "item", "amount"), row)) for row in RECEIPTS[category]]
 
 
 def task_list(board: Board) -> str:
-    shown = []
-    for task in board.schedule():
-        owner = f" {task['owner']}" if task["owner"] else ""
-        needs = f" needs {'+'.join(task['needs'])}" if task["needs"] and task["status"] == "pending" else ""
-        shown.append(f"{task['id']} {task['status']}{owner} r{task['revision']}{needs}")
-    return " | ".join(shown)
+    return " | ".join(" ".join(filter(None, (task["id"], task["status"], task["owner"]))) for task in board.tasks())
 
 
 class Trace(Hook):
-    """Prints each task-list and team call one member makes, then the task list when it changed."""
+    """Prints each call one member makes to the list or the team, and the list once a task on it has changed."""
 
     def __init__(self, name: str, board: Board):
         self.name, self.board = name, board
 
     def after_tool(self, call, message, request):
         name, arguments = call["function"]["name"], json.loads(call["function"]["arguments"])
-        if name not in (*CHANGES, "send_message", "shutdown_teammate"):
+        if name not in ("create_task", "claim_task", "publish_task", "send_message", "shutdown_teammate"):
             return message
         result = json.loads(message["content"])
         if "error" in result:
-            target = next((str(arguments[key]) for key in ("id", "name", "to") if key in arguments), "")
-            shown = f"{target} refused: {result['error']['message']}".lstrip()
+            shown = f"{arguments['id']} refused: {result['error']['message']}"
         elif name == "create_task":
             needs = f", needs {' and '.join(result['needs'])}" if result["needs"] else ""
             shown = f"{result['id']}: {arguments['description']}{needs}"
-        elif name == "claim_task":
-            shown = f"{result['id']} at revision {arguments['revision']}, now {result['revision']}"
         elif name == "publish_task":
-            shown = f"{result['id']} as {result['artifact']} revision {result['revision']}"
+            shown = f"{result['id']}: {arguments['content']}"
         elif name == "send_message":
             shown = f"to {arguments['to']}"
         else:
-            shown = f"{result['name']}: {result['status']}"
+            shown = result.get("id") or result["name"]
         print(f"{self.name:8} {name} {shown}")
-        if name in CHANGES and "error" not in result:
-            print(f"{'tasks':8} {task_list(self.board)}")
+        if name in ("claim_task", "publish_task") and "error" not in result:
+            print(f"{'list':8} {task_list(self.board)}")
         return message
 
 
+def delivered(record: dict) -> None:
+    """Prints a message to a teammate as its Session stores it; what the lead hears is printed after its runs."""
+    if record["to"] != "lead":
+        how = "woken" if record["delivery"] == "wake" else "told before its next request"
+        print(f"{record['to']:8} {how} by {record['from']}: {record['text']}")
+
+
 def answered(history: list[dict], mail: int) -> str:
-    """What the lead said first after the notice of one mail: its answer, or the calls it made."""
+    """What the lead did first after the notice of one run's end: its answer, or the calls it made."""
     at = next(i for i, item in enumerate(history) if item.get(KEY, {}).get("mail") == mail)
     reply = next(item for item in history[at + 1:] if item["role"] == "assistant")
-    names = [call["function"]["name"] for call in reply.get("tool_calls") or []]
-    if not names:
-        return reply["content"]
-    return f"{names[0]} × {len(names)}" if len(set(names)) == 1 else ", ".join(names)
-
-
-def delivered(record: dict) -> None:
-    """Deliveries to teammates, as they are stored; the lead's are printed after its runs."""
-    if record["to"] != "lead":
-        how = "woke it" if record["delivery"] == "wake" else "before its next request"
-        print(f"{'mail':8} {record['from']} -> {record['to']} ({how}): {record['text']}")
+    return reply["content"] or ", ".join(call["function"]["name"] for call in reply["tool_calls"])
 
 
 def main() -> None:
     lead_chat, drafter_chat, checker_chat = team_chats()
-    records = Tool("expenses", "The July expense records of one category, as rows of item and amount",
-                   {"type": "object", "properties": {"category": {"type": "string", "enum": list(EXPENSES)}},
-                    "required": ["category"], "additionalProperties": False}, expenses)
+    receipts = Tool("read_receipts", "July's receipts of one category: each one's number, item and amount in euros",
+                    {"type": "object", "properties": {"category": {"type": "string", "enum": list(RECEIPTS)}},
+                     "required": ["category"], "additionalProperties": False}, read_receipts)
     with TemporaryDirectory() as folder, Board(Path(folder) / "board.sqlite", Path(folder) / "drafts",
-                                               ["lead", "drafter", "checker"]) as board:
-        def member(name, chat):
-            return Agent(model="offline", client=ScriptedClient(chat), tools=[records], hooks=[Trace(name, board)],
+                                               ["lead", "checker", "drafter"]) as board:
+        def member(name, chat, tools=()):
+            return Agent(model="offline", client=ScriptedClient(chat), tools=list(tools), hooks=[Trace(name, board)],
                          compact_at=None)
-        kinds = [Subagent("writer", "Drafts a report section from the expense records",
-                          member("drafter", drafter_chat)),
-                 Subagent("auditor", "Checks report totals against the expense records",
-                          member("checker", checker_chat))]
+        kinds = [Subagent("checker", "Checks the totals of a report", member("checker", checker_chat)),
+                 Subagent("drafter", "Writes the sections of a report from its receipts",
+                          member("drafter", drafter_chat, [receipts]))]
         with Team(board, kinds, max_running=1, on_deliver=delivered) as team:
-            lead = Agent(model="offline", client=ScriptedClient(lead_chat), tools=team.tools(),
-                         hooks=[Trace("lead", board)], compact_at=None)
             session = JSONSession()
-            result = team.run(lead, "Prepare the July expense report with a drafter and a checker.", session=session)
-            print("---- the lead heard, and answered ----")
+            result = team.run(member("lead", lead_chat, team.tools()),
+                              "Write the July expense report and check its totals.", session=session)
+            print("---- what the lead heard, and what it did ----")
             for record in team.delivered:
                 if record["to"] == "lead":
                     report = json.loads(record["text"])
@@ -118,7 +104,6 @@ def main() -> None:
                     print(f"  lead: {answered(session.get_items(), record['mail'])}")
             print("---- result ----")
             print("runs:", ", ".join(f"{row['name']} {row['runs']} ({row['status']})" for row in team.members()))
-            print("published totals:", board.artifact("totals")["content"])
             print("lead:", result.content)
 
 

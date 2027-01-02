@@ -21,11 +21,11 @@ uv run python -m examples.75_a2a
 ```
 
 ```text
-Agent card: policy - Answers questions about the travel expense policy.
+Agent card: policy - Answers questions about the expense rules.
 Interface: JSONRPC 1.0 /a2a
-Skills: travel-policy
-wait_agent: completed - No. The hotel minibar is not reimbursable under the travel policy.
-Parent answer: No: the travel policy excludes the minibar.
+Skills: expense-rules
+wait_agent: completed - No. The hotel minibar is not reimbursable under the expense rules.
+Parent answer: No: the expense rules exclude the minibar.
 Task on the server: TASK_STATE_COMPLETED with 2 messages; tool calls stay there
 Streaming a second question:
  task TASK_STATE_SUBMITTED
@@ -37,11 +37,13 @@ Streaming a second question:
 
 A policy agent with one tool, `read_policy`, is served on loopback by a real
 HTTP server. The report assistant's parent reads its card, spawns it with
-`spawn_agent` as it would a local child, and waits for the answer. The task on
-the server holds two messages, the question and the answer: the policy agent's
-tool call and its result stayed in its own Session. Then the same client streams
-a second question and prints each update as the server sends it. Scripted
-replies stand in for both models.
+`spawn_agent` as it would a local child, and waits for the answer. The tool takes
+30 ms, so the server first replies with a task still at work, and the client gets
+the answer by asking for that task again. The task on the server holds two
+messages, the question and the answer: the policy agent's tool call and its
+result stayed in its own Session. Then the same client streams a second question
+and prints each update as the server sends it. Scripted replies stand in for both
+models.
 
 ## Serve an agent
 
@@ -50,9 +52,10 @@ from agent import Agent
 from agent.ext.agents.a2a import A2AServer
 
 policy = Agent(tools=[read_policy])  # read_policy is a Tool, as in examples/75_a2a.py
-skills = [{"id": "travel-policy", "name": "Travel policy", "tags": ["expenses"],
-           "description": "Answers what the travel policy covers."}]
-with A2AServer(policy, name="policy", description="Answers travel policy questions.", skills=skills) as server:
+skills = [{"id": "expense-rules", "name": "Expense rules", "tags": ["expenses"],
+           "description": "Answers what the expense rules cover."}]
+with A2AServer(policy, name="policy", description="Answers questions about the expense rules.",
+               skills=skills) as server:
     print(server.url)  # http://127.0.0.1:<port>; the card is at /.well-known/agent-card.json
     ...
 ```
@@ -135,8 +138,13 @@ A message `send_agent` queues for the child is sent, once the remote agent has
 answered, in the same context, so the remote side reads it with what came before.
 Options for a local run, such as `max_turns`, `session` or `approve`, do not apply
 to a remote agent and are ignored: the agent on the other side has its own, and
-approves its own calls. An error the remote agent answers stops the run as a failed
-one, with `error.run`.
+approves its own calls. A `done_check`, the application's own
+[check of a final answer](phase28-done-check.md), is refused instead, since no
+one would notice that it never ran: `run()` raises `ConfigError` before it sends
+anything, and the child is reported failed with the reason. Give the remote
+agent its check where it runs, and local children theirs on their own `Agent`s.
+An error the remote agent answers stops the run as a failed one, with
+`error.run`.
 
 The protocol's methods are there to call directly: `send()`, `stream()`,
 `get_task()`, `cancel_task()` and `subscribe()`. An answer that is not an A2A
@@ -149,9 +157,11 @@ The parent sends the task's text and reads back the answer's text. Nothing else
 of either agent's conversation crosses: the remote agent's tool calls, results
 and system prompt stay in its Session, and the parent's history stays here. That
 opacity is the point of the protocol, and its cost: the parent cannot check how
-an answer was reached, only what it says. Treat what a remote agent answers as
-untrusted data, as any tool result is; [Injection and authority](phase15-capabilities.md)
-marks and limits what such text may make the parent do.
+an answer was reached, only what it says. An answer that the remote agent's own
+done check did not pass arrives without that word. Treat what a remote agent
+answers as untrusted data, as any tool result is;
+[Injection and authority](phase15-capabilities.md) marks and limits what such
+text may make the parent do.
 
 ## What A2A leaves to the application
 

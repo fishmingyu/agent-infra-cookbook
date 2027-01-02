@@ -3,12 +3,50 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // The book opens in the language the reader last chose in the top bar, and before a choice in Chinese where the
+      // browser asks for it. An address in zh/ is always Chinese, and ?lang=en, as the Chinese book's EN has it, is a
+      // choice of English. From a disk a folder would open as a list of its files, so the book stays where it is.
+      if (document.documentElement.lang === "en" && location.protocol !== "file:") try {
+        const here = new URL(location.href);
+        if (here.searchParams.get("lang") === "en") {
+          localStorage.setItem("agent-lab-language-v1", '"en"');
+          here.searchParams.delete("lang");
+          history.replaceState(null, "", here);
+        }
+        const chosen = JSON.parse(localStorage.getItem("agent-lab-language-v1")) ?? navigator.language;
+        if (chosen.startsWith("zh")) location.replace("zh/" + location.search + location.hash);
+      } catch {}
+    </script>
     <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
       content="Understand agent infrastructure lesson by lesson: the runtime around a model, built up from one request."
     />
     <title>The Agent Lab — Agent Infra Cookbook</title>
+    <!-- What a link to the book shows where it is shared; share.html, beside this folder, draws the picture. -->
+    <link rel="canonical" href="https://fishmingyu.github.io/agent-infra-cookbook/" />
+    <link rel="alternate" hreflang="en" href="https://fishmingyu.github.io/agent-infra-cookbook/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://fishmingyu.github.io/agent-infra-cookbook/zh/" />
+    <link rel="alternate" hreflang="x-default" href="https://fishmingyu.github.io/agent-infra-cookbook/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="The Agent Lab" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://fishmingyu.github.io/agent-infra-cookbook/" />
+    <meta property="og:title" content="What turns a model into an agent?" />
+    <meta
+      property="og:description"
+      content="An interactive course that builds an agent runtime in Python’s standard library, one layer at a time. Every figure plays, every example runs, and no lesson needs an API key."
+    />
+    <meta property="og:image" content="https://fishmingyu.github.io/agent-infra-cookbook/learn/share.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The Agent Lab. The app calls the Loop, which sends a request to the Model Client, runs the calls that come back in Tools, and asks again."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="learn/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="learn/lab-sans.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="learn/lab-mono.woff2" as="font" type="font/woff2" crossorigin>

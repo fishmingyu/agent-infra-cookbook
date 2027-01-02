@@ -1,5 +1,6 @@
 // Authored engineering figures: coordinates express topology, not a shared card layout.
 import { ICONS } from "./elements.mjs";
+import { MOTION, flight } from "./figure-motion.mjs";
 import { lessonNumber, numberedLessons } from "./learning-path.mjs";
 import { MARKS, mark } from "./marks.mjs";
 
@@ -32,7 +33,9 @@ const PHONE_SIZE = { caps: 13.5, tab: 13.5 };
 function sansWidth(value, size) {
   let em = 0;
   for (const c of String(value)) {
-    if (c === " ") em += 0.278;
+    // A Chinese character or full-width mark is a whole em wide, which the 0.92 below would narrow.
+    if (/[\u3000-\u9fff\uff00-\uffef]/.test(c)) em += 1 / 0.92;
+    else if (c === " ") em += 0.278;
     else if ("iljI.,:;'|!".includes(c)) em += 0.26;
     else if ("ftr()[]/-".includes(c)) em += 0.36;
     else if ("mwMW".includes(c)) em += 0.88;
@@ -51,7 +54,7 @@ const record = (key, item) => {
 // Colors come from the page theme (scenes.css); the fallbacks are its light values.
 const style = `
   .e-bg{fill:var(--fig-bg,#ffffff)}
-  .e-text{fill:var(--fig-ink,#12171b);font-family:"Lab Sans","Lab Sans Fallback",Arial,sans-serif}
+  .e-text{fill:var(--fig-ink,#12171b);font-family:var(--sans,"Lab Sans","Lab Sans Fallback",Arial,sans-serif)}
   .e-caps{fill:var(--fig-muted,#485461);font-size:${SIZE.caps}px;font-weight:600}
   .e-region{fill:var(--fig-region,#354d65);fill-opacity:.075}
   .e-region.is-outside{fill:var(--fig-outside,#7e4a00);fill-opacity:.1}
@@ -111,6 +114,8 @@ const style = `
   .is-faint .e-step-text{fill:var(--fig-faint,#5e6a78)}
   .e-label{fill:var(--fig-muted,#485461);font-size:${SIZE.label}px}
   .e-divider{stroke:var(--fig-faint-line,#e0e5eb);stroke-width:1}
+  .e-lap{pointer-events:none}.e-lit{fill:none;stroke:var(--fig-accent,#00669e);stroke-width:2;opacity:0}
+  .e-lap-message{fill:var(--fig-accent,#00669e);stroke:var(--fig-bg,#ffffff);stroke-width:2.5;opacity:0}
 `;
 
 function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
@@ -127,17 +132,16 @@ function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
 // outlined panel, so a panel can sit on a ground without the tints mixing.
 function boundary(x, y, w, h, label, outside = false, options = {}) {
   // A region's name stands at its top: at the left, or with `align` in the middle or at the right.
-  const { look = "", labelX = 18, align = "start", caps = SIZE.caps } = options;
-  // In sentence case, as every name in the book is, never in tracked capitals.
-  const title = label;
+  // A long one may be set in `lines`, the first `top` under the region's edge.
+  const { look = "", labelX = 18, align = "start", caps = SIZE.caps, lines = [label], top = 24 } = options;
   const cls = look ? ` is-${look}` : outside ? " is-outside" : "";
-  const wide = sansWidth(title, caps);
+  const wide = Math.max(...lines.map((line) => sansWidth(line, caps)));
   const at = align === "middle" ? x + w / 2 : align === "end" ? x + w - labelX : x + labelX;
   const left = align === "middle" ? at - wide / 2 : align === "end" ? at - wide : at;
   record("groups", { x, y, w, h, label });
-  record("labels", { x: left, y: y + 12, w: wide, h: caps + 3, text: title });
+  record("labels", { x: left, y: y + top - 12, w: wide, h: lines.length * (caps + 3), text: label });
   return `<rect class="e-region${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
-    ${text(at, y + 24, title, "e-caps", align)}`;
+    ${text(at, y + top, lines, "e-caps", align, caps + 2)}`;
 }
 
 // Five component kinds, told apart by outline: runtime process, external system, storage, a check
@@ -182,7 +186,7 @@ function wire(points, label = "", options = {}) {
     start = false,
   } = options;
   const state = blocked ? "is-blocked" : active ? "is-active" : faint ? "is-faint" : "";
-  record("wires", { active, policy, blocked, reply, points });
+  record("wires", { active, policy, blocked, reply, points, label });
   const suffix = blocked ? "-BLOCKED" : active ? "-ACTIVE" : faint ? "-FAINT" : "";
   const markers =
     (arrow ? ` marker-end="url(#ARROW${suffix})"` : "") + (start ? ` marker-start="url(#ARROW${suffix})"` : "");
@@ -336,44 +340,51 @@ const ORDER = [
   "sandbox",
   "injection",
   "isolation",
-  "discovery",
-  "program",
-  "async",
-  "subagents",
-  "swarm",
-  "handoffs",
-  "coordination",
-  "teams",
-  "planning",
-  "durable",
-  "approvals",
-  "steering",
-  "always-on",
-  "tracing",
   "workspace",
   "testloop",
   "commands",
   "checkpoints",
   "layers",
+  "planning",
+  "plan-mode",
+  "durable",
+  "approvals",
+  "steering",
+  "always-on",
+  "discovery",
+  "program",
+  "async",
+  "subagents",
+  "handoffs",
+  "agent-messages",
+  "coordination",
+  "swarm",
+  "teams",
+  "architectures",
+  "budget",
   "eval",
   "trajectory",
-  "resolved",
   "final-state",
-  "budget",
+  "resolved",
+  "tracing",
+  "improve",
   "optimize",
   "experience",
   "evolve",
   "self-edit",
+  "recursive",
 ];
 
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
-  interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "evolve", "resolved", "final-state"],
-  multi: ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents", "harness", "workers", "integrate", "ask", "switch"],
-  loop: ["loop", "planning", "testloop", "steering"],
+  interface: ["always-on", "eval", "trajectory", "final-state", "resolved", "tracing", "improve", "optimize", "evolve",
+    "recursive"],
+  multi: ["subagents", "handoffs", "agent-messages", "coordination", "swarm", "teams", "architectures", "remote-agents",
+    "harness", "workers", "integrate", "ask"],
+  loop: ["loop", "planning", "testloop", "steering", "done-check", "plan-mode"],
   context: ["system", "compaction", "skills", "caching", "injection", "experience"],
-  session: ["messages", "sessions", "branches", "durable", "approvals"],
+  session: ["messages", "sessions", "branches", "durable", "approvals", "switch"],
   client: ["request", "stream", "output", "budget", "retries"],
   tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints", "layers"],
   mcp: ["mcp", "mcp-loading"],
@@ -397,24 +408,29 @@ export const STAGE_CHANGES = {
   safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
     changes: [["tools", "approval and permissions decide before a call runs"],
       ["context", "an untrusted tool’s text arrives labeled as data"]] },
-  "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
-    changes: [["tools", "found by a search, called from a program, or run in the background"]] },
-  "multi-agent": { line: "One agent starts others, and each runs this same loop in a Session of its own.",
-    adds: ["multi"], changes: [] },
-  "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
-    changes: [["loop", "plans with checks"], ["loop", "what you type joins the next request"],
-      ["session", "a run journal for crash recovery and pending approvals"],
-      ["interface", "a trace of what each run did, kept across processes and restarts"]] },
   coding: { line: "No new part: the agent edits files and runs their tests in the sandbox.",
     adds: [], changes: [["world", "a workspace read by line ranges and changed by exact text"]] },
-  evaluation: { line: "Many runs from outside, scored by what they did and held to one budget.", adds: [],
-    changes: [["interface", "trials, graders and a score"],
+  verification: { line: "No new part: a check the app runs decides whether an answer stands.", adds: [],
+    changes: [["loop", "a check of the app’s own on every answer, before it is saved"],
+      ["loop", "plans with checks"]] },
+  "long-running": { line: "No new part: a run outlives a crash, waits for a person and wakes by itself.", adds: [],
+    changes: [["session", "a run journal for crash recovery and pending approvals"],
+      ["loop", "what you type joins the next request"], ["interface", "a clock or an event starts a run"]] },
+  "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
+    changes: [["tools", "found by a search, called from a program, or run in the background"]] },
+  "multi-agent": { line: "A second agent, given a task, the whole conversation, a message or a shared record.",
+    adds: ["multi"], changes: [] },
+  "many-agents": { line: "No new part: one call starts many subagents, or a team keeps its teammates.", adds: [],
+    changes: [["multi", "one subagent for each item of a list, or teammates who stay and share their tasks"],
       ["client", "each request reserved in one token budget that every run shares"]] },
   orchestration: { line: "No new part: harnesses such as Claude Code run as workers the app starts and reads.",
     adds: [], changes: [["multi", "each worker on a branch of its own"],
       ["multi", "a worker that stops to ask a question and goes on from the answer"],
       ["multi", "a queue that merges their branches one at a time"],
-      ["multi", "one conversation passed between harnesses"]] },
+      ["session", "one record of turns, from which each harness gets what it missed"]] },
+  evaluation: { line: "No new part: many runs from outside, scored by what they did.", adds: [],
+    changes: [["interface", "trials, graders and a score"],
+      ["interface", "a trace of what each run did, kept across processes and restarts"]] },
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed grader says so.", adds: [],
     changes: [["interface", "a fixed grader out of the agent’s reach decides which change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
@@ -659,9 +675,9 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
   const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
   const GATE = 176; // the sandbox's width, which holds four tabs and a change mark
   // Tools is wider than the parts beside it: its eight tabs stand four to each side of the loop's lines, which meet
-  // it at its middle, as the sandbox's leave it below. Multi-Agent's ten stand on one row from its right corner.
+  // it at its middle, as the sandbox's leave it below. Multi-Agent's twelve stand on one row from its right corner.
   const TOOLS = 240;
-  const MULTI = 272;
+  const MULTI = 304;
   const hooksAt = col.L + W - SMALL / 2; // where the hooks' line meets the loop, right of the interface's lines
   const memoryAt = mid.M; // where the memory's line meets the context, between its tabs
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
@@ -669,6 +685,7 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the lessons about each",
     width: 824,
+    lap: true,
     // The ground reaches this far past the parts' width on each side, and the figure starts at the ground's top:
     // what stands nearest each of the ground's four edges is 40 from it (at the top, the tabs on the interface).
     pad: 20,
@@ -693,12 +710,12 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
     nodes: [
       // The interface and the sandbox sit on the runtime's edge: one is where a run comes in, the other where
       // a tool reaches out.
-      // Wider than the parts under it, so its eight tabs and the mark of the change Self-Improvement makes all fit
+      // Wider than the parts under it, so its ten tabs and the mark of the change Self-Improvement makes all fit
       // on its top edge.
       part("interface", col.L, runtime.y - 24, "App (your code)", "", {
         family: "yours",
         edge: "Agent runtime",
-        w: W + 48,
+        w: W + 72,
         h: 48,
         questions: PART_LESSONS.interface,
       }),
@@ -850,7 +867,7 @@ function architecture(lessons = [], stage = null, done = new Set(), phone = fals
 // a line that meets its top edge stands where the tabs on either side of it fit.
 function phoneArchitecture({ part, down, has }) {
   const L = 12, R = 388; // the parts' left and right edges, 12 in from the runtime's
-  const rows = { app: 72, multi: 140, session: 222, context: 342, hooks: 420, loop: 492, tools: 630, reach: 760,
+  const rows = { app: 72, multi: 146, session: 222, context: 342, hooks: 420, loop: 492, tools: 630, reach: 760,
     out: 920, world: 1000 };
   const H = 54, edge = 859; // a part's height, and the runtime's lower edge, which the Sandbox stands on
   const x = { app: L + 16, save: 184, view: 287, hooks: 120, ask: 93, tools: 282, mcp: 316, gate: 216, api: 104 };
@@ -860,6 +877,7 @@ function phoneArchitecture({ part, down, has }) {
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the lessons about each",
     width: 400,
+    lap: true,
     pad: 16,
     top: 23,
     height: 1098,
@@ -874,13 +892,14 @@ function phoneArchitecture({ part, down, has }) {
     },
     groups: [
       boundary(-16, 23, 432, 1065, "Outside", false, { look: "ground", align: "end", caps: PHONE_SIZE.caps }),
-      // The App covers the panel's top-left corner, so the panel's name stands at its right.
-      boundary(0, 96, 400, edge - 96, "Agent runtime", false, { look: "panel", align: "end", caps: PHONE_SIZE.caps }),
+      // The App covers the panel's top-left corner, so the panel's name stands at its right, a word to a line.
+      boundary(0, 96, 400, edge - 96, "Agent runtime", false, { look: "panel", align: "end", caps: PHONE_SIZE.caps,
+        lines: ["Agent", "runtime"], top: 16 }),
     ],
     nodes: [
-      part("interface", L, rows.app, "App (your code)", "", { family: "yours", edge: "Agent runtime", w: 246, h: 48,
+      part("interface", L, rows.app, "App (your code)", "", { family: "yours", edge: "Agent runtime", w: 304, h: 48,
         questions: PART_LESSONS.interface }),
-      part("multi", R - 304, rows.multi, "Multi-Agent", "", { family: "runs", lesson: "subagents", w: 304, h: 48,
+      part("multi", R - 364, rows.multi, "Multi-Agent", "", { family: "runs", lesson: "subagents", w: 364, h: 48,
         questions: PART_LESSONS.multi }),
       part("session", 196, rows.session, "Session", "", { family: "data", kind: "store", lesson: "sessions", w: 192,
         questions: PART_LESSONS.session }),
@@ -952,6 +971,56 @@ export function engineeringSpec(model) {
   }
 }
 
+// One turn of the agent loop, which the home map plays when it comes on the screen and again on each map a stage
+// draws (app.mjs, drawOnce): a request leaves the Loop for the Model Client and its response comes back, then a tool
+// call leaves for Tools and its result comes back. The message is seen whole for LANDS of each leg, fading in as it
+// leaves and out as it lands, and takes `travelFor` the leg's length at the flight's even pace; the part it reaches
+// lights its outline while it holds the message. The turn is over in under five seconds, so it needs no control to
+// stop it (WCAG 2.2.2), and the map stands as it did before once it is. Its legs are the loop's own lines, the active
+// ones, which the map draws in the turn's order: request and response, then execute and result. A map without both of
+// the loop's calls has no lap. Returns its markup and its keyframes, in milliseconds as `turn` gives them.
+const LAP = [["client", 360], ["loop", 240], ["tools", 360], ["loop", 0]];
+export function lapPlan(layout) {
+  const lines = layout.wires.filter((w) => w.active);
+  const legs = LAP.map(([part, hold], i) => ({
+    part, hold, points: lines[i]?.points, box: layout.boxes.find((b) => b.id === part),
+  }));
+  if (legs.some((leg) => !leg.points || !leg.box)) return null;
+  let at = 0;
+  const steps = [], lights = [];
+  for (const leg of legs) {
+    const way = flight(leg.points, at);
+    steps.push(...way.steps);
+    at = way.end;
+    lights.push({ part: leg.part, box: leg.box, on: way.lands, off: at + leg.hold + MOTION.fade });
+    at += leg.hold;
+  }
+  const turn = Math.round(Math.max(at, ...lights.map((light) => light.off)));
+  return { turn, steps, lights };
+}
+function lapMarkup(plan, prefix) {
+  if (!plan) return { rings: "", message: "", keyframes: "" };
+  const pct = (t) => `${Math.round((t / plan.turn) * 100000) / 1000}%`;
+  const moves = plan.steps.map(({ t, x, y, opacity }) =>
+    `${pct(t)}{transform:translate(${Math.round(x * 10) / 10}px,${Math.round(y * 10) / 10}px);opacity:${opacity}}`);
+  const keyframes = [`@keyframes ${prefix}-lap{${moves.join("")}100%{opacity:0}}`, ...plan.lights.map((light, i) => {
+    const rise = Math.min(light.on + MOTION.fade, light.off - MOTION.fade);
+    return `@keyframes ${prefix}-lit-${i}{0%,${pct(light.on)}{opacity:0}${pct(rise)},${
+      pct(light.off - MOTION.fade)}{opacity:1}${pct(light.off)},100%{opacity:0}}`;
+  })].join("");
+  // Each part names its keyframes, which the page's stylesheet plays once the map is on the screen (scenes.css).
+  const ring = ({ box: { x, y, w, h } }, i) => `<rect class="e-lit" style="--lap-name:${prefix}-lit-${i}" x="${x - 3}"
+    y="${y - 3}" width="${w + 6}" height="${h + 6}" rx="${Math.min(8, h / 3) + 3}"/>`;
+  // The rings stand behind the lines and the parts, so a part's tabs and the lines that meet it stay whole over its
+  // ring; the message passes over everything.
+  return {
+    rings: `<g class="e-lap" aria-hidden="true" style="--lap:${plan.turn}ms">${plan.lights.map(ring).join("")}</g>`,
+    message: `<g class="e-lap" aria-hidden="true" style="--lap:${plan.turn}ms"><circle class="e-lap-message"
+      style="--lap-name:${prefix}-lap" r="6.5"/></g>`,
+    keyframes,
+  };
+}
+
 // The figure and its key. The figure's stylesheet styles the key's icons too, and the change marks under the home
 // map's stage line, so each looks as the map draws it.
 function drawEngineering(model) {
@@ -973,11 +1042,13 @@ function drawEngineering(model) {
           : `#${prefix} ${selector.trim()}${also ? `,${also} ${selector.trim()}` : ""}`))
         .join(",") + "{",
   );
-  const scoped = scope(style, ":is(.map-key, .map-line-change)") + scope(spec.style || "", "");
+  const lap = lapMarkup(spec.lap ? lapPlan(spec.layout) : null, prefix);
+  const scoped = scope(style, ":is(.map-key, .map-line-change)") + scope(spec.style || "", "") + lap.keyframes;
   const paths = spec.wires.map((w) => (typeof w === "string" ? w : w.path)).join("");
   const labels = spec.wires.map((w) => (typeof w === "string" ? "" : w.label)).join("");
-  const body = `${spec.groups.join("")}${spec.behind ? spec.extra : ""}${paths}${spec.nodes.join("")}${labels}
-    ${spec.behind ? "" : spec.extra || ""}${spec.front || ""}`;
+  const body = `${spec.groups.join("")}${lap.rings}${spec.behind ? spec.extra : ""}${paths}${
+    spec.nodes.join("")}${labels}
+    ${spec.behind ? "" : spec.extra || ""}${spec.front || ""}${lap.message}`;
   const marker = (suffix, cls) => `<marker id="${prefix}-arrow${suffix}" viewBox="0 0 10 10" markerWidth="8"
       markerHeight="8" refX="9.5" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
       <path class="e-head ${cls}" d="M0 1L10 5L0 9Z"/></marker>`;
@@ -1078,7 +1149,8 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done
     <div class="map-stage-line" style="--key-inset:${keyInset(left, wide)}"><p aria-live="polite" data-stage-line>${
       said(stage)}</p>${
       // Every stage's line, laid unseen under the one shown, so the row is as tall as the longest and nothing moves.
-      [null, ...stages.map((group) => group.id)].map((id) => `<p aria-hidden="true">${said(id)}</p>`).join("")}</div>` : "";
+      [null, ...stages.map((group) => group.id)].map((id) =>
+        `<p aria-hidden="true" data-line-of="${esc(id ?? "")}">${said(id)}</p>`).join("")}</div>` : "";
   return `<figure class="runtime-map${phone ? " is-phone" : ""}"${
     stage ? ` data-stage="${esc(stage)}"` : ""}>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">

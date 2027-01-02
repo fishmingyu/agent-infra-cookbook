@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  MAP_PARTS, MAP_PHONE, STAGE_CHANGES, engineeringSpec, mapInView, renderRuntimeMap, stageChanges, stageLine, wholeLine,
+  MAP_PARTS, MAP_PHONE, STAGE_CHANGES, engineeringSpec, lapPlan, mapInView, renderRuntimeMap, stageChanges,
+  stageLine, wholeLine,
 } from "../book/learn/engineering.mjs";
+import { LANDS, travelFor } from "../book/learn/figure-motion.mjs";
 import { lessonNumber } from "../book/learn/learning-path.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -61,7 +63,7 @@ test("the map at a stage shows the parts, lines and tabs up to it, in the places
   // A line to a part not yet drawn is not drawn either: Loop to Tools is the only "execute" before Extensions,
   // which adds Tools to the MCP Client and the MCP Client to its servers.
   const executes = (stage) => (lines(stage).match(/>execute</g) || []).length;
-  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
+  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
   // The key under the map has the same cells at every stage, so choosing one never moves it: only which of them are
   // seen changes.
   const cells = (stage) => [...renderRuntimeMap(pages, { groups: curriculum.groups, stage })
@@ -117,8 +119,9 @@ test("the stage control names every stage, presses the one shown, and the line u
   assert.equal(stageLine(null), "");
   const whole = renderRuntimeMap(pages, { groups: curriculum.groups })
     .match(/<p aria-live="polite" data-stage-line>([\s\S]*?)<\/p>/)[1];
-  assert.match(whole, /^<span class="map-line-n is-end" aria-hidden="true"><\/span><span>The whole runtime, as the course’s 11 stages build it\./);
-  assert.ok(whole.endsWith(`<span>${wholeLine(11)}</span>`));
+  assert.ok(whole.startsWith('<span class="map-line-n is-end" aria-hidden="true"></span>'
+    + "<span>The whole runtime, as the course’s 13 stages build it."));
+  assert.ok(whole.endsWith(`<span>${wholeLine(13)}</span>`));
   assert.deepEqual([...whole.matchAll(/<span class="map-line-change"><svg class="map-key-icon"[\s\S]*?<\/svg><span><b>([^<]+)<\/b>/g)]
     .map(([, lead]) => lead), ["A stage", "A part it changes", "A lesson number"]);
   for (const stage of stages) assert.ok(/^[A-Z].{20,90}\.$/.test(stageLine(stage)) && !stageLine(stage).includes("<"), stage);
@@ -135,7 +138,7 @@ test("the stage control names every stage, presses the one shown, and the line u
       changes.filter(([part]) => part === id).map(([, what]) => what).join("; ")}`), stage);
   }
   assert.match(stageChanges("orchestration"), /<b>Multi-Agent<\/b>: each worker on a branch of its own; /);
-  assert.equal(stageChanges("multi-agent"), "");
+  assert.equal(stageChanges("basics"), "");
 });
 
 test("a completed lesson fills its tab, a stage counts its completed lessons, and the key names a filled tab", () => {
@@ -332,6 +335,13 @@ test("on a phone a tapped stage brings its map into view under the header, with 
   assert.match(app, /if \(reveal && figure\.classList\.contains\("is-phone"\)\) \{/);
   assert.match(app, new RegExp(String.raw`mapInView\(\{ map: viewport\.getBoundingClientRect\(\), parts, line \},\s+`
     + String.raw`\{ header: headerHeight\(\), screen: innerHeight \}\)`));
+  // The sentence measured is the chosen stage's own, off the copy that holds its room, which starts where it does: the
+  // cell is as tall as the longest stage's, and the line read out is empty as the stage is chosen.
+  assert.ok(app.includes('figure.querySelector(`[data-line-of="${stage || ""}"]`).getBoundingClientRect()'));
+  assert.match(readFileSync(new URL("../book/learn/scenes.css", import.meta.url), "utf8"),
+    /\.map-stage-line \{\n {2}display: grid;\n {2}align-items: start;/);
+  assert.deepEqual([...renderRuntimeMap(pages, { groups: curriculum.groups }).matchAll(/data-line-of="([^"]*)"/g)]
+    .map(([, stage]) => stage), ["", ...curriculum.groups.map(({ id }) => id).filter((id) => id in STAGE_CHANGES)]);
   // On a phone the stage's sentence stands right under the map (scenes.css), and comes into view with what the stage
   // changes where both fit the room: Coding Agents' Internet / File System at the map's foot, then the sentence.
   const line = (map, top, bottom) => ({ top: map + top, bottom: map + bottom });
@@ -345,4 +355,55 @@ test("on a phone a tapped stage brings its map into view under the header, with 
   assert.equal(mapInView({ ...at(-709, [171, 332]), line: line(-709, 100, 1100) }, room), -709 + 100 - 64);
   const scenes = readFileSync(new URL("../book/learn/scenes.css", import.meta.url), "utf8");
   assert.match(scenes, /@media \(max-width: 799px\) \{[\s\S]*?\.runtime-map > \.map-stage-line \{\n {4}order: 1;/);
+});
+
+test("the home map plays one turn of its loop along its own lines, in under five seconds, when it is on the screen", () => {
+  for (const phone of [false, true]) for (const stage of [null, ...stages]) {
+    const spec = engineeringSpec({ id: "runtime", lessons: pages, stage, done: new Set(), phone });
+    const plan = lapPlan(spec.layout);
+    const where = `${phone ? "phone" : "wide"} ${stage ?? "all"}`;
+    // A request to the Model Client and back, then a tool call to Tools and back, each part lit as it holds it.
+    assert.deepEqual(plan.lights.map((light) => light.part), ["client", "loop", "tools", "loop"], where);
+    // Over in under five seconds, so it needs no control to stop it (WCAG 2.2.2), and never faster than a flight.
+    assert.ok(plan.turn < 5000, `${where}: ${plan.turn}ms`);
+    // Its legs are the loop's own lines, in the order the map draws them.
+    const lines = spec.layout.wires.filter((w) => w.active);
+    assert.deepEqual(lines.map((w) => w.label), ["request", "response", "execute", "result"], where);
+    let leg = 0;
+    for (const { label, points } of lines) {
+      const length = points.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - points[i][0], y - points[i][1]), 0);
+      const marks = plan.steps.slice(leg, leg += Math.ceil(length / 8) + 1);
+      // The message leaves from where the line starts and lands where it ends, passing every corner of it, seen whole
+      // for LANDS of the way and faded out as it lands.
+      assert.deepEqual([marks[0].x, marks[0].y], points[0], `${where} ${label}`);
+      assert.deepEqual([marks.at(-1).x, marks.at(-1).y], points.at(-1), `${where} ${label}`);
+      for (const [x, y] of points) assert.ok(marks.some((m) => Math.hypot(m.x - x, m.y - y) < 4.1), `${where} ${label}`);
+      for (const m of marks) assert.ok(points.slice(1).some(([x, y], i) => {
+        const [ax, ay] = points[i];
+        return (ax === x ? Math.abs(m.x - x) < 1e-9 : Math.abs(m.y - y) < 1e-9)
+          && m.x >= Math.min(ax, x) - 1e-9 && m.x <= Math.max(ax, x) + 1e-9
+          && m.y >= Math.min(ay, y) - 1e-9 && m.y <= Math.max(ay, y) + 1e-9;
+      }), `${where} ${label}: off its line at ${m.x},${m.y}`);
+      assert.equal(marks[0].opacity, 0);
+      assert.equal(marks.at(-1).opacity, 0);
+      assert.ok(marks.filter((m) => m.opacity === 1).length >= marks.length * (2 * LANDS - 1) - 2, `${where} ${label}`);
+      assert.equal(Math.round(marks.at(-1).t - marks[0].t), travelFor(length), `${where} ${label}`);
+    }
+    assert.equal(leg, plan.steps.length);
+  }
+  // The rings stand behind the lines and the parts, so a part's tabs stay whole over its ring; the message passes over
+  // everything. Each names its keyframes, and plays them only once the map is drawn on the screen.
+  const map = renderRuntimeMap(pages, { groups: curriculum.groups });
+  const [rings, message] = [map.indexOf('<rect class="e-lit"'), map.indexOf('<circle class="e-lap-message"')];
+  assert.ok(rings > 0 && rings < map.indexOf('class="e-route') && map.indexOf('data-component="loop"') < message);
+  assert.equal((map.match(/<rect class="e-lit" style="--lap-name:eng-runtime-lit-\d"/g) ?? []).length, 4);
+  assert.match(map, /<circle class="e-lap-message"\s+style="--lap-name:eng-runtime-lap"/);
+  assert.match(map, /@keyframes eng-runtime-lap\{0%\{transform:translate\(91px,280px\);opacity:0\}/);
+  assert.match(map, /#eng-runtime \.e-lit,[^{]*\{[^}]*opacity:0\}#eng-runtime \.e-lap-message,[^{]*\{[^}]*opacity:0\}/);
+  assert.doesNotMatch(map, /animation-name/);
+  const css = readFileSync(new URL("../book/learn/scenes.css", import.meta.url), "utf8");
+  assert.match(css, /\.runtime-map > \.engineering-viewport\[data-reveal="draw"\] :is\(\.e-lap-message, \.e-lit\) \{\n {2}animation: var\(--lap-name\) var\(--lap\) linear 400ms both;\n\}/);
+  assert.match(css, /@media print \{\n {2}\.runtime-map \.e-lap \{ display: none; \}\n\}/);
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /const lap = drawOnce\(\[\.\.\.main\.querySelectorAll\("\.runtime-map > \.engineering-viewport"\)\]\);/);
 });

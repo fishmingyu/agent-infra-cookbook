@@ -1,12 +1,13 @@
 """Prompt optimization: the gate on both splits, the lineage, and what the reflection may read."""
 
 import json
+import math
 
 import pytest
 
 from agent import Agent, APIConnectionError, ScriptedClient
 from agent.ext.evaluation.evals import EvalTask
-from agent.ext.improve.optimize import Candidate, optimize, read_lineage
+from agent.ext.improve.optimize import Candidate, optimize, read_lineage, rose
 
 
 def task(name, answer):
@@ -65,6 +66,18 @@ def test_a_candidate_whose_search_rate_does_not_rise_is_rejected(tmp_path):
                     client=proposer("b=B"))
     assert best.id == 0
     assert read_lineage(lineage)[1].reason == "search 0.50 → 0.50 did not rise"
+
+
+def test_a_rate_rose_only_past_the_last_bit_and_when_both_were_scored():
+    assert rose(0.5, 0.49) and not rose(0.5, 0.5) and not rose(None, 0.0) and not rose(0.5, None)
+    assert not rose(math.nextafter(0.5, 1), 0.5)  # means of equal counts can be one bit apart
+
+
+def test_a_prompt_with_a_line_separator_comes_back_whole_from_the_lineage(tmp_path):
+    lineage = tmp_path / "lineage.jsonl"
+    optimize(agent("c=C"), SEARCH, HELD_OUT, lineage=lineage, rounds=1, fixture=fixture,
+             client=proposer("c=C\na=A\u2028\x85\u2029x"))
+    assert [candidate.prompt for candidate in read_lineage(lineage)] == ["c=C", "c=C\na=A\u2028\x85\u2029x"]
 
 
 def test_every_candidate_is_a_line_of_the_lineage_and_a_second_run_numbers_after_the_first(tmp_path):
@@ -140,6 +153,21 @@ def test_a_candidate_that_leaves_a_task_unscored_is_rejected_even_if_the_means_l
     rejected = read_lineage(tmp_path / "l.jsonl")[1]
     assert (best.id, rejected.held_out, rejected.scores["held_out"]) == (0, 1.0, {"c": 1.0, "d": None})
     assert (rejected.accepted, rejected.reason) == (False, "not every task could be scored: d")
+
+
+def test_nothing_is_kept_over_a_prompt_whose_held_out_tasks_were_never_scored(tmp_path):
+    # The starting prompt's held-out trial loses its connection, so nobody can say whether the task got worse.
+    def flaky(task, trial):
+        def respond(messages, **kwargs):
+            if task.id == "c" and "a=A" not in messages[0]["content"]:
+                raise APIConnectionError("lost")
+            return fixture(task, trial)(messages, **kwargs)
+        return respond
+    best = optimize(agent("b=B"), SEARCH, HELD_OUT, lineage=tmp_path / "l.jsonl", rounds=1, fixture=flaky,
+                    client=proposer("a=A\nb=B\nc=C"))
+    start, candidate = read_lineage(tmp_path / "l.jsonl")
+    assert (best.id, start.held_out, candidate.search, candidate.held_out) == (0, None, 1.0, 1.0)
+    assert not candidate.accepted
 
 
 def test_ids_continue_after_the_highest_in_the_lineage(tmp_path):

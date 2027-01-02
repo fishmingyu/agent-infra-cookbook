@@ -35,10 +35,31 @@
   descent-override: 37%;
   line-gap-override: 0%;
 }
+/* The marks Chinese shares with English, in the full width and the place a Chinese sentence gives them. An apostrophe
+   is not one of them: on a Chinese page it stands only in English words. */
+@font-face {
+  font-family: "Chinese Marks";
+  src: local("PingFang SC"), local("PingFangSC-Regular"), local("Hiragino Sans GB"), local("HiraginoSansGB-W3"),
+    local("Microsoft YaHei"), local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"), local("Noto Sans SC");
+  font-weight: 400;
+  unicode-range: U+2014, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "Chinese Marks";
+  src: local("PingFang SC Semibold"), local("PingFangSC-Semibold"), local("HiraginoSansGB-W6"),
+    local("Microsoft YaHei Bold"), local("Noto Sans CJK SC Bold"), local("NotoSansCJKsc-Bold"),
+    local("Noto Sans SC Bold");
+  font-weight: 600 700;
+  unicode-range: U+2014, U+201C-201D, U+2026;
+}
 
 :root {
   color-scheme: light;
-  --sans: "Lab Sans", "Lab Sans Fallback", Arial, sans-serif;
+  --latin: "Lab Sans", "Lab Sans Fallback", Arial;
+  /* The reader's own Chinese font: too large to send, and every system has one. Each is named, since a font the browser
+     falls back to by itself comes in one weight. */
+  --chinese: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC";
+  --sans: var(--latin), sans-serif;
   --mono: "Lab Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Surfaces */
@@ -78,6 +99,8 @@
   --series-1: #84beed;
   --series-2: #d9af75;
   --series-3: #9bc58d;
+  --series-4: #b9adec;
+  --series-5: #a9b9ca;
   --series-ink: #12171b;
   --held: #007068; /* tokens reserved but not yet spent, in the budget lab */
   /*
@@ -134,6 +157,10 @@
   /* Motion: the tokens of figure-motion.mjs, for what a figure's stylesheet moves itself. A thing fades in or out in
      place, a measure grows and a seek settles over `grow`, and a transfer travels. */
   --motion-fade: 200ms;
+  /* A thing a figure fades, as a tool never sent, a part a stage does without or a row still to come: at 85% each
+     word in it keeps 4:1 or more against its ground in either theme, so it reads as set aside and stays legible; a
+     faded row is dashed as well, so the fade is never its only mark. */
+  --faded: 0.85;
   --motion-grow: 480ms;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-travel: 560ms;
@@ -147,6 +174,36 @@
   /* Fractional advances: a line keeps its width and breaks at any zoom and on any platform. */
   text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
+}
+
+/* The book in Chinese. Its Latin words and numbers stay in Lab Sans, so a figure's names look the same in both. */
+:root:lang(zh),
+:root:lang(zh) [lang="zh-CN"] {
+  --sans: "Chinese Marks", var(--latin), var(--chinese), sans-serif;
+  --mono: "Lab Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, var(--chinese), monospace;
+  font-family: var(--sans);
+}
+/* A lesson not in Chinese yet stands in it in English, but for its title, its research case and its stage's question.
+   */
+:root:lang(zh) .lesson-body:lang(en) {
+  --sans: var(--latin), var(--chinese), sans-serif;
+  font-family: var(--sans);
+}
+/* Chinese characters fill their squares already. */
+:root:lang(zh) :is(h1, h2, h3, .flow-stage-name) {
+  letter-spacing: 0;
+}
+/* A title, a stage's name, a link to go on to and a row of a run break at their marks and their spaces and not inside a
+   word, unless they have no other place to. A case's title in the home page's narrow column, a step of a case's path
+   and the name over a figure's number break between their words too (text.mjs, `wordBreaks`). */
+:root:lang(zh)
+  :is(h1, h2, h3, h4, .flow-stage-name, .lesson-footer strong, .more-list a, .stage-cases a, .player-label,
+  .player-now-head, .case-path span, .flow-metric > span) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+:root:lang(zh) :is(.lesson-footer strong, .more-list a, .stage-cases a) {
+  text-wrap: balance;
 }
 
 :root[data-theme="dark"] {
@@ -176,6 +233,8 @@
   --series-1: #76b2e1;
   --series-2: #cda367;
   --series-3: #8eb980;
+  --series-4: #ada0e0;
+  --series-5: #9dadbe;
   --held: #34c3b6;
   --actor-you: #6ac188;
   --actor-you-fill: #78b98d;

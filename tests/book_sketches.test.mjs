@@ -1,13 +1,13 @@
-// Three Orchestration sections keep a still picture (book/learn/sketches.mjs) beside the lessons' flow figures: the four
-// ways to drive a harness at the end of Harness as a Worker, the branches of examples/77_isolate_workers.py's three
-// tasks and what each may write, and the two ways examples/79_call_orchestrator.py's workers write a line to the file
-// of asks. What they draw is checked here against the examples and the code they are taken from.
+// Two Orchestration sections keep a still picture (book/learn/sketches.mjs) beside the lessons' flow figures: the four
+// ways to drive a harness under Harness as a Worker's Go deeper, and the branches of examples/77_isolate_workers.py's
+// three tasks with what each may write. What they draw is checked here against the examples and the code they are taken
+// from.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { ASKED, ASKED_TOO, TASKS, sketchIds, sketchMarkup } from "../book/learn/sketches.mjs";
+import { TASKS, sketchIds, sketchMarkup } from "../book/learn/sketches.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
@@ -23,13 +23,18 @@ const ended = (id) => leadSections(id).filter((section) => section.sketch)
   .map(({ sketch, ...section }) => ({ kind: "sketch", figure: sketch, ...section }));
 const sketched = (id) => [...lesson(id).resources.filter((block) => block.kind === "sketch"), ...ended(id)];
 
-test("three orchestration sections keep a still picture, and every picture is used once", () => {
+test("two orchestration sections keep a still picture, and every picture is used once", () => {
   const blocks = LESSONS.flatMap(sketched);
   assert.deepEqual(LESSONS.flatMap((id) => sketched(id).map((block) => [id, block.figure])),
-    [["harness", "drive-ways"], ["workers", "task-branches"], ["ask", "ask-ways"]]);
+    [["harness", "drive-ways"], ["workers", "task-branches"]]);
   assert.deepEqual(blocks.map((block) => block.figure).sort(), sketchIds().sort());
-  // Harness as a Worker builds one of four ways to drive a harness: the four stand at its end, after its idea.
-  assert.match(leadIn("harness", "end"), /^<div class="lead-in is-end"><div class="lead-section"><section class="resource-sketch">/);
+  // Harness as a Worker builds one of four ways to drive a harness: the four stand under Go deeper, whose heading is
+  // the page's h2, so the section's is an h3 and each way's an h4.
+  const ways = leadIn("harness", "deeper");
+  assert.match(ways, /^<div class="lead-in is-deeper"><div class="lead-section"><section class="resource-sketch">/);
+  assert.match(ways, /<h3>Ways to drive a harness<\/h3>/);
+  assert.equal((ways.match(/<h4>/g) ?? []).length, 4);
+  assert.doesNotMatch(ways, /<h2|orchestrator/i);
   for (const id of LESSONS) {
     const markup = lessonResourcesMarkup(lesson(id));
     assert.doesNotMatch(markup, /\*\*|undefined/, id);
@@ -54,29 +59,6 @@ test("the branches are the example's three tasks, each with the paths it may wri
   assert.match(branches, /<small>nothing:<\/small>.*FORMAT\.md.*report\.py.*<small>stay Kim’s<\/small>/s);
   assert.ok(lines.includes("in Kim's own checkout, on main: FORMAT.md, report.py"));
   for (const task of TASKS) assert.ok(branches.includes(`<code>worktrees/${task.name}</code>`), task.name);
-});
-
-test("the two ways to ask are the example's two workers, and the file of asks holds a line for each", () => {
-  const example = read("examples/79_call_orchestrator.py");
-  const lines = printed("test_call_orchestrator_example");
-  assert.ok(lines.includes("travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell"));
-  for (const asked of [ASKED, ASKED_TOO]) {
-    assert.ok(lines.includes(`${asked.worker} asked ${asked.to} and ended its turn (${asked.id}): ${asked.question}`));
-    assert.ok(example.includes(`"${asked.worker}": "${asked.question}"`), asked.worker);
-  }
-  // Its fields named and ordered as Asks.ask writes them, which json.dumps joins with ", " and ": ".
-  const writer = read("agent/ext/orchestration/ask.py");
-  assert.ok(writer.includes('{"ask": ask.id, "worker": worker, "to": ask.to, "question": ask.question}'));
-  assert.ok(writer.includes('options = ["--asks", str(self.file.resolve()), "--worker", worker] if worker else []'));
-  const ways = sketchMarkup(lesson("ask").resources.find((block) => block.figure === "ask-ways"));
-  const asks = [...ways.matchAll(/<span class="sk-line">(.*?)<\/span><\/span>(?=<span class="sk-line">|<\/code>)/g)]
-    .map(([, line]) => line.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"'));
-  assert.deepEqual(asks, [ASKED, ASKED_TOO].map(({ id, worker, to, question }) => JSON.stringify({ ask: id, worker, to, question })
-    .replace(/","/g, '", "').replace(/":"/g, '": "')));
-  for (const command of [`ask(to=&quot;${ASKED.to}&quot;, question=&quot;${ASKED.question}&quot;)`,
-    `python ask.py --asks … --worker ${ASKED_TOO.worker} --to ${ASKED_TOO.to} &quot;${ASKED_TOO.question}&quot;`]) {
-    assert.ok(ways.replace(/<[^>]+>/g, "").includes(command), command);
-  }
 });
 
 // The rules inside each `@container sketch (...)` block of sketches.css, with the width it applies under.

@@ -101,6 +101,7 @@ The result is text: one row per item, in item order, joined by `\n`.
 | Child | Row |
 | --- | --- |
 | completed | `[i] ITEM: ANSWER`, with an empty answer when the child gave none |
+| completed, with an answer its [done check](verification.md) did not pass | `[i] ITEM: (check: unverified) ANSWER`, or `(check: could_not_run)` in its place |
 | failed | `[i] ITEM: error: ERROR`, where `ERROR` is the report's error, such as `APIConnectionError: …` or `MaxTurnsExceeded: agent did not finish within 2 model turns` |
 | not finished | `[i] ITEM: error: timed out` or `[i] ITEM: error: cancelled` |
 
@@ -108,10 +109,10 @@ The result is text: one row per item, in item order, joined by `\n`.
 `RESULT_BYTES // n - 1` bytes of UTF-8, so the table with its newlines takes at
 most `RESULT_BYTES`. When the part after `[i] ITEM: ` does not fit, it is cut
 with `truncate_middle` to the row's room less `MARKER`, keeping its start and
-end around `[... N bytes omitted ...]`. Lone surrogates in an item or answer,
-which no UTF-8 text can hold, are replaced with U+FFFD; the child's record keeps
-the original. A registry whose `max_result_bytes` is below `RESULT_BYTES` cuts
-the whole table from its middle.
+end around `[... N bytes omitted ...]`; a `(check: ...)` is at the start, so it
+stays. Lone surrogates in an item or answer, which no UTF-8 text can hold, are
+replaced with U+FFFD; the child's record keeps the original. A registry whose
+`max_result_bytes` is below `RESULT_BYTES` cuts the whole table from its middle.
 
 ### Reports and notices
 

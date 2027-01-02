@@ -1,184 +1,124 @@
-import { call, recorder } from "./film-kit.mjs";
+import { call, plural, recorder } from "./film-kit.mjs";
 
 const COORDINATION_CODE = [
-  'tools = board.tools("bo")  # worker bound here',
+  'report = board.artifact("report")  # read_artifact',
   "with transaction:  # publish_task",
-  "    _owned(worker, id, revision)",
-  "    if revision_of(name) != base_revision:",
-  '        raise ValueError("artifact conflict")',
-  "    write(name, base_revision + 1, content)",
-  "    complete(id)  # in the same transaction",
+  '    if revision_of("report") != base_revision:',
+  '        raise ValueError("artifact conflict: …")',
+  '    save("report", base_revision + 1, content)',
 ];
 
-function coordinationFilm({ publish = "merge" } = {}) {
+// examples/22_coordination.py: the travel clerk and the meals clerk each read July's report while it is empty, and then
+// write it back with a line added. `keeper` is what holds the report: a plain file (the example's first part), where
+// the second write replaces the first, or the Board (its second), which refuses the second write until it is made
+// from the newest revision. The code is the Board's, so a run in the file marks only the line that it lacks.
+function coordinationFilm({ keeper = "board" } = {}) {
+  const onBoard = keeper === "board";
   let revision = 0;
-  let mail = 0;
   let lost = false;
-  const tasks = {
-    intro: { owner: "lea", revision: 0, status: "pending" },
-    appendix: { owner: "bo", revision: 0, status: "pending" },
-  };
   const report = [];
-  const board = [];
+  const read = [];
+  const last = {}; // the part of the second bar that each clerk's last read stands in
+  const held = () => report.map((line) => line.label).join(" | ") || "empty";
   const f = recorder(() => ({
-    value: `report r${revision}`,
-    label: "canonical revision",
+    value: onBoard ? `revision ${revision}` : report.length ? plural(report.length, "line") : "empty",
+    label: "July’s report",
     over: lost,
-    detail: mail
-      ? `${mail} unacknowledged message for lea`
-      : Object.entries(tasks)
-          .map(([id, task]) => `${id} ${task.status}`)
-          .join(" · "),
+    detail: held(),
   }));
   f.bars.report = report;
-  f.bars.board = board;
-  for (const id of Object.keys(tasks)) board.push(f.segment("reserve", `${id} pending`, 1, { task: id }));
-
-  // A task's part of the board bar, in the board's words: pending, running (hatched) or completed.
-  const show = (id) => {
-    const task = tasks[id];
-    const at = board.findIndex((s) => s.task === id);
-    const owner = task.status === "running" ? ` · ${task.owner}` : "";
-    board[at] = f.segment("session", `${id} ${task.status}${owner} · r${task.revision}`, 1, { task: id, pending: task.status === "running" });
-  };
-  const claim = (worker, id) => {
-    Object.assign(tasks[id], { status: "running", revision: 1 });
-    show(id);
-    f.event("tool", `claim_task("${id}", 0) → revision 1`, worker === "lea"
-      ? 'No owner argument: board.tools("lea") bound lea’s name in a closure, so the model cannot claim as bo.'
-      : "A second task, a second owner. The claim’s revision is what publish_task must present later.", { ...call("claim_task"), tag: worker, line: 0 });
-  };
-  const complete = (id) => {
-    Object.assign(tasks[id], { status: "completed", revision: 2 });
-    show(id);
+  f.bars.read = read;
+  const save = (...clerks) =>
+    report.splice(0, report.length, ...clerks.map((clerk) => f.segment("tool", `the ${clerk} line`, 1)));
+  const reads = (clerk, note) => {
+    const what = onBoard ? `revision ${revision}` : held();
+    last[clerk] = f.segment("session", `${clerk} · ${what}`, 1);
+    read.splice(0, read.length, ...Object.values(last));
+    f.event("tool", onBoard ? `read_artifact("report") → ${what}, ${held()}` : `read_report() → ${what}`, note,
+      { ...call(onBoard ? "read_artifact" : "read_report"), tag: clerk, line: onBoard ? 0 : null });
   };
 
-  f.phase("Claim and draft", "Identity comes from the app, not the model. Drafts with the same name live in separate directories.");
-  f.event("app", 'add("intro"), add("appendix") · revision 0', 'The app adds two pending tasks. Board(..., ["lea", "bo"]) fixed the two agents when it opened.');
-  claim("lea", "intro");
-  claim("bo", "appendix");
-  f.event("app", 'artifact("report") → revision 0 · empty', "The report is empty. The app tells both agents to publish against revision 0.");
-  f.event("tool", 'write_draft("report.md") → drafts/lea/report.md', "The draft lands in Lea’s own directory. Drafts are private; only publication is shared.", {
-    ...call("write_draft"),
-    tag: "lea",
-    line: 0,
-  });
-  f.event("tool", 'write_draft("report.md") → drafts/bo/report.md', "The same file name, a different directory. Neither agent can overwrite the other’s draft.", {
-    ...call("write_draft"),
-    tag: "bo",
-    line: 0,
-  });
+  f.phase("Both read the report", onBoard
+    ? "Each clerk gets the text of the report, and the revision that text has."
+    : "Each clerk gets the text of the report, and nothing that says which version it is.");
+  f.event("app", onBoard ? "the report on the Board · revision 0, empty" : "july.txt · empty", onBoard
+    ? "The app keeps July’s report on the Board. Nobody has written it yet, so it is at revision 0."
+    : "The app keeps July’s report in a plain file. Nobody has written it yet.");
+  reads("travel", "The travel clerk has its total, and reads the report before it adds a line.");
+  reads("meals", "The meals clerk reads it too, and neither has written yet.");
 
-  f.phase("Lea publishes", "Publication checks the claim and the base revision, then writes the artifact and completes the task together.");
-  f.event("tool", 'publish_task("intro", 1, "report", 0, …)', "Lea presents her claim’s revision 1 and the artifact revision she started from, 0.", {
-    ...call("publish_task"),
-    tag: "lea",
-    line: 1,
-  });
-  f.event("session", "owner lea · r1 ✓ · report at 0 = base 0 ✓", "Both checks run inside the write transaction, so nothing can change between them and the write.", {
-    tag: "board",
-    line: 3,
-  });
-  revision = 1;
-  report.push(f.segment("tool", "intro · lea", 1));
-  complete("intro");
-  f.event("session", "report → revision 1 · intro completed at r2", "The artifact and the task change in one transaction: both or neither.", {
-    tag: "board",
-    line: 6,
-    seen: true,
-  });
-
-  f.phase("Bo’s stale write", publish === "unchecked"
-    ? "Without the comparison the last writer wins. Revision 1 now names Bo’s text, and Lea’s completed intro is gone."
-    : "Bo started from revision 0, but the report is at 1. The write is refused and nothing changes, not even his task.");
-  f.event("tool", 'publish_task("appendix", 1, "report", 0, …)', "Bo’s text holds only the appendix: it was written against the empty revision 0.", {
-    ...call("publish_task", { status: publish === "unchecked" ? "completed" : "error" }),
-    tag: "bo",
-    line: 1,
-  });
-  if (publish === "unchecked") {
-    f.event("session", "report at 1 ≠ base 0 · not compared", "This variant writes without comparing.", {
-      tag: "board",
-      line: 3,
-      skipped: true,
-    });
-    report.splice(0, report.length, f.segment("tool", "appendix · bo", 1));
+  if (!onBoard) {
+    f.phase("Both write it back",
+      "A write replaces the whole file, and the second one was made from the empty report.");
+    save("travel");
+    f.event("tool", "write_report(…) → saved · the travel line",
+      "It writes back what it read, which was nothing, with its own line added.",
+      { ...call("write_report"), tag: "travel" });
+    save("meals");
     lost = true;
-    f.event("session", "write report at revision 0 + 1 = 1 · intro gone", "Bo’s text replaces Lea’s. The revision does not even advance, so it hides the change.", {
-      tag: "board",
-      line: 5,
-    });
-    complete("appendix");
-    f.event("session", "appendix completed at r2 · no error raised", "The board now says both tasks are done.", { tag: "board", line: 6 });
-    f.event("error", 'artifact("report") → r1 · appendix only', "Lea’s completed intro is missing and nothing reported it. A lost update fails silently.", {
-      tag: "lost",
-      seen: true,
-    });
+    f.event("tool", "write_report(…) → saved · the meals line",
+      "The report this clerk read was empty too, so it writes its own line alone.",
+      { ...call("write_report"), tag: "meals" });
+    f.event("session", "compare the two versions",
+      "A file has no number for its version, so it cannot tell that the report has changed since this clerk read it.",
+      { tag: "file", line: 2, skipped: true });
+    f.event("error", `the report: ${held()}`,
+      "The travel line is gone. Both clerks were told “saved”, so neither knows.", { tag: "lost", seen: true });
     return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
   }
-  f.event("session", "owner bo · r1 ✓ · report at 1 ≠ base 0", "Bo still owns his claim. The artifact moved on after he read it.", { tag: "board", line: 3 });
-  f.event("error", "ValueError: artifact conflict", "Read the newer revision with read_artifact and merge it, it says. The transaction ends without a write.", {
-    tag: "board",
-    line: 4,
-  });
-  f.event("session", "report stays r1 · appendix still running at r1", "Neither state changed. Lea’s intro is intact and Bo keeps his claim, ready to publish again.", {
-    tag: "board",
-  });
-  if (publish === "refuse") return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
 
-  f.phase("Merge explicitly", "A conflict is not retried blindly. Bo merges against the current revision, and the check passes.");
-  f.event("tool", 'read_artifact("report") → revision 1 · intro', "Bo reads the current text and its revision with his own tool. Merging is new work, not a retry.", {
-    ...call("read_artifact"),
-    tag: "bo",
-  });
-  f.event("tool", 'publish_task("appendix", 1, "report", 1, …)', "The same claim, revision 1, with a merged text: Lea’s intro and Bo’s appendix.", {
-    ...call("publish_task"),
-    tag: "bo",
-    line: 1,
-  });
-  revision = 2;
-  report.push(f.segment("tool", "appendix · bo", 1));
-  complete("appendix");
-  f.event("session", "report at 1 = base 1 → revision 2 · both sections", "The write and the completion commit together. No section was lost.", {
-    tag: "board",
-    line: 5,
-    seen: true,
-  });
+  const writes = (clerk, from, note, extra) =>
+    f.event("tool", `publish_task(…, base_revision=${from})`, note,
+      { ...call("publish_task", extra), tag: clerk, line: 1 });
+  const compares = (from, note) =>
+    f.event("session", `the report is at revision ${revision} · the write says ${from}`, note,
+      { tag: "Board", line: 2 });
+  const saved = (note, ...clerks) => {
+    revision += 1;
+    save(...clerks);
+    f.event("session", `saved as revision ${revision} · ${held()}`, note, { tag: "Board", line: 4 });
+  };
+  f.phase("The travel clerk writes",
+    "The write says it was made from revision 0, and the report is still at 0, so the Board saves it.");
+  writes("travel", 0, "It sends the travel line, and names 0, the revision it read.");
+  compares(0, "The Board compares the two and saves the text in one transaction, so no write can come between.");
+  saved("The report has its travel line, and its revision goes up by one.", "travel");
 
-  f.phase("Tell Lea", "Mail stays until its recipient acknowledges it. Reading alone does not consume a message.");
-  mail = 1;
-  f.event("tool", 'send_mail("lea", "I added the appendix to revision 1.")', "Mail 1, from bo. The sender is bound like the claim owner: the model cannot send as Lea.", {
-    ...call("send_mail"),
-    tag: "bo",
-    line: 0,
-  });
-  f.event("tool", "read_mail() → mail 1 from bo · again → the same", "Reading twice returns the same message. A crash between reading and acting loses nothing.", {
-    ...call("read_mail"),
-    tag: "lea",
-  });
-  mail = 0;
-  f.event("tool", "ack_mail(1) → read_mail() → nothing", "Only the recipient can acknowledge, and only then does the message leave her mailbox.", { ...call("ack_mail"), tag: "lea" });
+  f.phase("The meals clerk writes",
+    "The report has moved on since this clerk read it, so the Board refuses the write.");
+  writes("meals", 0, "It has not read the report again, so it names 0 too, and sends its own line alone.",
+    { status: "error" });
+  compares(0, "Revision 1 holds the travel line, and this clerk has not read it.");
+  f.event("error", "artifact conflict: read the newer revision …",
+    "The Board changes nothing. Its error is the call’s result.", { tag: "refused", line: 3 });
+
+  f.phase("Read, add, write again", "The same run goes on, and the model puts its line under the one it now reads.");
+  reads("meals", "It reads again, as the refusal says, and gets the travel line with its revision, 1.");
+  writes("meals", 1, "It sends the travel line with its own line under it, and names 1.");
+  compares(1, "Nobody has written since this clerk read the report.");
+  saved("Both lines are in the report, and its revision goes up again.", "travel", "meals");
+  f.event("app", `the report: revision ${revision}, ${held()}`,
+    "The app reads the finished report: 898.20 EUR and 171.60 EUR.", { seen: true });
   return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "Two Agents, One Report",
+  title: "Two Clerks, One Report",
   source: "agent/ext/agents/coordination.py",
   bars: [
-    { key: "report", label: 'artifact "report" in SQLite', capacity: 2, unit: "section" },
-    { key: "board", label: "tasks · running, then completed", capacity: 2, unit: "task" },
+    { key: "report", label: "July’s report", capacity: 2, unit: "line" },
+    { key: "read", label: "what each clerk read last", capacity: 2, unit: "clerk" },
   ],
   controls: [
     {
-      key: "publish",
-      label: "publish",
+      key: "keeper",
+      label: "The report",
       options: [
-        { value: "merge", label: "merged" },
-        { value: "refuse", label: "refused" },
-        { value: "unchecked", label: "lands" },
+        { value: "file", label: "in a plain file" },
+        { value: "board", label: "on the Board" },
       ],
     },
   ],
-  defaults: { publish: "merge" },
+  defaults: { keeper: "board" },
   build: coordinationFilm,
 };

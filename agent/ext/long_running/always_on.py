@@ -1,15 +1,15 @@
-"""Always-on agents: an agent that sleeps until something wakes it, runs one turn on its session, and sleeps again.
+"""Always-on agents: an agent that sleeps until something wakes it, runs once on its session, and sleeps again.
 
 `AlwaysOn(agent, session, task)` keeps one agent on one Session with no person at the keyboard. Three things wake
 it: a schedule, `every` seconds by `clock`; an event that code puts on it with `put()`, such as a webhook handler,
 a file watcher or a finished subagent through `Subagents(on_finish=...)`; and `stop()`, which ends it. A wake
 stores each event as a notice with a `wake` record, and what the agent's inbox holds, then resumes the agent on the
-session: that run is the turn. The first turn stores `task` first, as the session's request.
+session: that is one run. The first run stores `task` first, as the session's request.
 
 Runs never overlap. An event that arrives during a run waits for the next one, and every event waiting when a run
-starts joins it, at most `max_events`, so a busy agent answers several events in one turn. A wake with nothing to
+starts joins it, at most `max_events`, so a busy agent answers several events in one run. A wake with nothing to
 tell, such as a finished child whose report the last run already read, runs nothing. `runs` records what woke each
-run and how it ended. The queue and the schedule live in memory: with a DurableSession each turn's tool calls are
+run and how it ended. The queue and the schedule live in memory: with a DurableSession each run's tool calls are
 journaled, as docs/phase8-durable.md describes, but an event not yet stored is lost with the process. See
 docs/phase22-always-on.md.
 """
@@ -45,7 +45,7 @@ class Event:
 
 
 class AlwaysOn:
-    """One agent on one Session, run one turn at a time whenever something wakes it.
+    """One agent on one Session, run once whenever something wakes it, one run at a time.
 
         runner = AlwaysOn(agent, session, "Keep the July expense report up to date.", every=3600)
         subagents.on_finish = lambda record: runner.put("child")  # its report is in the agent's inbox
@@ -65,7 +65,7 @@ class AlwaysOn:
                  inbox: Callable[[], list[dict]] | None = None, clock: Callable[[], float] = time.monotonic,
                  on_run: Callable[[dict], None] | None = None, max_events: int = 20, **options):
         if not isinstance(task, str) or not task.strip():
-            raise ValueError("task must be a nonempty string: it is the request every turn answers")
+            raise ValueError("task must be a nonempty string: it is the request every run answers")
         if every is not None and (type(every) not in (int, float) or not math.isfinite(every) or every <= 0):
             raise ValueError("every must be a positive number of seconds or None")
         if type(max_events) is not int or max_events < 1:
@@ -84,18 +84,18 @@ class AlwaysOn:
         self._stopped = False
         self._cancel = threading.Event()  # set by stop(cancel=True): the run in progress stops early
         self._cond = threading.Condition()
-        self._turn = threading.Lock()  # held while a run goes on: one at a time
+        self._running = threading.Lock()  # held while a run goes on: one at a time
 
     @property
     def status(self) -> str:
         """`running` while a run goes on, `stopped` after stop(), else `idle`."""
-        return "stopped" if self._stopped else "running" if self._turn.locked() else "idle"
+        return "stopped" if self._stopped else "running" if self._running.locked() else "idle"
 
     def put(self, source: str, text: str | None = None) -> None:
-        """Wake the agent: `text` is what it is told, or None when its news is in its inbox. Safe from any thread.
+        """Wake the agent with an event: `text` is what it is told. Safe from any thread, also while a run goes on.
 
-        During a run the event waits for the next one. `text` comes from outside the process, so it is cut from its
-        middle to the bytes a tool result may hold.
+        During a run the event waits for the next one. With no `text`, its news is in the agent's inbox. `text` comes
+        from outside the process, so it is cut from its middle to the bytes a tool result may hold.
         """
         if text is not None:
             text = truncate_middle(text, DEFAULT_MAX_RESULT_BYTES)
@@ -125,9 +125,12 @@ class AlwaysOn:
             return not self._stopped
 
     def step(self) -> dict | None:
-        """Run one turn if one is due now: a tick whose time has come or events waiting. Return its record, or None
-        when nothing is due or the runner has stopped. A second caller waits for the run in progress."""
-        with self._turn:
+        """Run the agent once if a run is due: a tick whose time has come, or events that wait.
+
+        Return the run's record, or None when nothing is due or the runner has stopped. A second caller waits for the
+        run in progress.
+        """
+        with self._running:
             with self._cond:
                 if self._stopped:
                     return None
@@ -166,13 +169,15 @@ class AlwaysOn:
     def _run(self, events: list[Event]) -> dict:
         number = len(self.runs) + 1
         record = {"run": number, "woke": [{"source": e.source, "text": e.text, "at": e.at} for e in events],
-                  "status": "skipped", "answer": None, "error": None, "result": None, "started": self.clock()}
+                  "status": "skipped", "answer": None, "error": None, "result": None, "finished": None,
+                  "started": self.clock()}
         try:
             if isinstance(self.session, ToolCheckpoint) and self.session.pending() is not None:
-                # A turn left its tool batch unfinished, as one paused for approval does, and nothing may be stored
+                # A run left its tool batch unfinished, as one paused for approval does, and nothing may be stored
                 # in front of it: finish it first. Until it can be finished, this wake's events wait for the next.
                 try:
-                    self.agent.resume(self.session, cancel=self._cancel, inbox=self.inbox, **self.options)
+                    record["finished"] = self.agent.resume(self.session, cancel=self._cancel, inbox=self.inbox,
+                                                           **self.options)
                 except BaseException:
                     with self._cond:
                         self._events[:0] = events
@@ -188,7 +193,7 @@ class AlwaysOn:
                 record.update(status="completed", answer=result.content, result=result)
         except Cancelled as stopped:
             record.update(status="cancelled", error=str(stopped), result=stopped.run)
-        except Exception as failure:  # a failed turn is recorded; the next wake resumes the session
+        except Exception as failure:  # a failed run is recorded; the next wake resumes the session
             record.update(status="failed", error=f"{type(failure).__name__}: {failure}",
                           result=getattr(failure, "run", None))
         record["ended"] = self.clock()

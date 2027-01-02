@@ -253,7 +253,7 @@ NO_SANDBOX = ("No sandbox here can hide the grader's files: install bubblewrap, 
 def main(seeds=(2, 3), backend: str = "auto") -> dict:
     """Run the example under the sandbox `backend`, which auto must find able to hide paths; none runs only if named.
 
-    Returns the tokens of each request, (prompt, answer), by search, which the book draws.
+    Returns the tokens of each request, (prompt, answer), by search.
     """
     sandbox = choose(backend)
     if backend == "auto" and not sandbox.isolated:

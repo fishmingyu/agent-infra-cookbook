@@ -138,6 +138,27 @@
         "packages/subagent/subagent/src/catalog.ts"
       ],
       "review_note": "The manager separates creation ancestry from exact live root ownership, authorizes resolved ids, and shares a process-local pool. Catalog v3 records sibling names; team owner names are historical display data. This scoped review does not claim the complete 260-commit comparison was returned or audited."
+    },
+    {
+      "repository": "earendil-works/pi",
+      "commit": "65caf26a5a1b7304253c767b6c214742d8b68a92",
+      "reviewed_on": "2026-12-31",
+      "scope": "tool calls that park until a time, a typed signal or a task they own, gates before a tool runs, and what a restart does to a parked call",
+      "documents": [
+        "packages/durable/README.md",
+        "packages/durable/CHANGELOG.md"
+      ],
+      "note": "Scoped documentation review only: the README sections Signals, Tools that park and Gates before a tool runs, and the changelog entry 1.6.0 of 2026-11-20 that adds them. No implementation was read and no upstream test was run. Broad repository pin unchanged."
+    },
+    {
+      "repository": "deepseek-ai/deepseek-harness",
+      "commit": "c66d0951286d8351e85186dc50d660ae2703ba4c",
+      "reviewed_on": "2026-12-31",
+      "scope": "one persisted goal a session: revisioned changes, a cap on continuation rounds, and continuation disarmed after a session starts",
+      "documents": [
+        "packages/goal/goal/README.md"
+      ],
+      "note": "Scoped documentation review only, at tag dsh-v0.4.1-alpha.1. The goal store predates the broad pin of 2026-11-04. It records what the caller says of completion and has no independent evaluator. Broad repository pin unchanged."
     }
   ],
   "manual_review": [

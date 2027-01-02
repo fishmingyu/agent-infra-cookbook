@@ -6,6 +6,10 @@
 </p>
 
 <p align="center">
+  English · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   Learn how agents work by building one: an agent runtime in Python's standard library, one layer at a time.
 </p>
 
@@ -27,7 +31,7 @@
   <a href="https://fishmingyu.github.io/agent-infra-cookbook/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/lab-home-dark.webp">
-      <img alt="The Agent Lab home page: the runtime map with its parts, and the eleven stages of the course" src="docs/assets/readme/lab-home-light.webp" width="880">
+      <img alt="The Agent Lab home page: the runtime map with its parts, and the thirteen stages of the course" src="docs/assets/readme/lab-home-light.webp" width="880">
     </picture>
   </a>
 </p>
@@ -85,10 +89,11 @@ every option.
 ## The Agent Lab
 
 [The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/) is the course built on this code: interactive
-lessons in eleven stages, from one model request to an agent that improves itself; the
+lessons in thirteen stages, from one model request to an agent that improves itself; the
 [learning path](docs/learning-path.md) splits them into a core path and optional deep dives. Each lesson has a figure
 you can play, the code behind it and an example to run, and each stage ends with a checkpoint that applies its idea
-to one report assistant. The lessons need no API key.
+to one report assistant. The lessons need no API key. The core
+lessons and the research cases are also [in Chinese](https://fishmingyu.github.io/agent-infra-cookbook/zh/).
 
 Start with [Talk to an LLM](https://fishmingyu.github.io/agent-infra-cookbook/learn/request.html): compose a request,
 then read its JSON body, the response and the stream of events. To build and serve the book yourself, see
@@ -97,7 +102,7 @@ then read its JSON body, the response and the stream of events. To build and ser
 ## Chapters by stage
 
 Each chapter's file name keeps a phase number, which records the order the code was built in; the book teaches the
-same code in eleven stages. Each row below names a chapter that teaches part of a stage, what it builds and the examples
+same code in thirteen stages. Each row below names a chapter that teaches part of a stage, what it builds and the examples
 it runs, so a chapter can appear in more than one stage. For a first read, the [learning path](docs/learning-path.md)
 lists the core lessons in order.
 
@@ -115,28 +120,31 @@ lists the core lessons in order.
 |  | [MCP client](docs/phase5-mcp.md) | MCP connections and on-demand tool schemas | [`11`](examples/11_mcp.py) [`25`](examples/25_mcp_discovery.py) |
 | 4. Safety and permissions | [Sandbox and safety](docs/phase5-safety.md) | Tool approval, address checks, sandboxed commands and isolation levels | [`08`](examples/08_safety.py) [`70`](examples/70_isolation.py) |
 |  | [Injection and authority](docs/phase15-capabilities.md) | Track untrusted data and check capabilities when a tool runs | [`23`](examples/23_capabilities.py) |
-| 5. Tools at scale | [Skills and discovery](docs/phase9-skills.md) | Tool definitions the model gets only from a search | [`69`](examples/69_tool_search.py) |
+| 5. Coding agents | [Coding workspace](docs/phase18-workspace.md) | Read, edit and run commands in one workspace, with undo | [`50`](examples/50_workspace.py) [`59`](examples/59_workspace_layers.py) [`68`](examples/68_commands.py) |
+| 6. Verification | [Done checks](docs/phase28-done-check.md) | A check of the application's own that the runtime runs on every final answer, and that sends a failing one back | [`83`](examples/83_done_check.py) |
+|  | [Plans and verification](docs/phase10-planning.md) | Steps that unlock once the steps they need pass their checks, and a plan the model writes in plan mode | [`18`](examples/18_planning.py) [`72`](examples/72_plan_mode.py) |
+| 7. Long-running work | [Durable execution](docs/phase8-durable.md) | A journal that lets a run, its children and its summaries survive a restart | [`16`](examples/16_durable.py) [`31`](examples/31_task_phases.py) [`38`](examples/38_interactive_inputs.py) [`39`](examples/39_child_tree.py) [`40`](examples/40_response_records.py) [`41`](examples/41_model_steps.py) [`43`](examples/43_phase_scheduler.py) [`44`](examples/44_compaction_jobs.py) [`45`](examples/45_automatic_summaries.py) [`46`](examples/46_dependency_waits.py) |
+|  | [Durable approvals](docs/phase13-approvals.md) | Save a pending approval, bound to the exact operation it allows | [`21`](examples/21_approvals.py) |
+|  | [Always-on agents](docs/phase22-always-on.md) | Wake on a schedule, an event or a finished child | [`57`](examples/57_always_on.py) |
+| 8. Tools at scale | [Skills and discovery](docs/phase9-skills.md) | Tool definitions the model gets only from a search | [`69`](examples/69_tool_search.py) |
 |  | [MCP client](docs/phase5-mcp.md#load-servers-eagerly-or-lazily) | MCP servers whose tools load upfront or by search, and a server started by the call that needs it | [`74`](examples/74_mcp_loading.py) |
 |  | [Programmatic tools](docs/phase12-programmatic.md) | Let bounded code call tools, under the same tool policy | [`20`](examples/20_programmatic.py) |
 |  | [Asynchronous tools](docs/phase7-async-tools.md) | Background tools whose results arrive at the next request | [`15`](examples/15_async_tools.py) |
-| 6. Multi-agent | [Subagents](docs/phase5-subagents.md) | Children that work in the background and report to their parent | [`10`](examples/10_subagents.py) [`56`](examples/56_async_subagents.py) [`32`](examples/32_durable_children.py) |
-|  | [Agent swarm](docs/phase19-agent-swarm.md) | One task over many items, a few children at a time | [`51`](examples/51_agent_swarm.py) |
-|  | [Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles with their own prompts and tools | [`52`](examples/52_handoffs.py) |
-|  | [Agent coordination](docs/phase14-coordination.md) | Dispatch dependent work to persistent worker slots | [`22`](examples/22_coordination.py) [`27`](examples/27_swarm_scheduling.py) [`34`](examples/34_swarm_dispatch.py) |
-|  | [Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates with mail and a shared task list | [`53`](examples/53_agent_team.py) |
-|  | [Remote agents](docs/phase26-remote-agents.md) | Serve an agent over A2A, and reach one as a child | [`75`](examples/75_a2a.py) |
-| 7. Long-running work | [Plans and verification](docs/phase10-planning.md) | A plan the model writes in plan mode, and steps that unlock once their dependencies are verified | [`72`](examples/72_plan_mode.py) [`18`](examples/18_planning.py) |
-|  | [Durable execution](docs/phase8-durable.md) | A journal that lets a run, its children and its summaries survive a restart | [`16`](examples/16_durable.py) [`31`](examples/31_task_phases.py) [`38`](examples/38_interactive_inputs.py) [`39`](examples/39_child_tree.py) [`40`](examples/40_response_records.py) [`41`](examples/41_model_steps.py) [`43`](examples/43_phase_scheduler.py) [`44`](examples/44_compaction_jobs.py) [`45`](examples/45_automatic_summaries.py) [`46`](examples/46_dependency_waits.py) |
-|  | [Durable approvals](docs/phase13-approvals.md) | Save a pending approval, bound to the exact operation it allows | [`21`](examples/21_approvals.py) |
-|  | [Always-on agents](docs/phase22-always-on.md) | Wake on a schedule, an event or a finished child | [`57`](examples/57_always_on.py) |
-|  | [Outcomes and resource evidence](docs/phase16-trajectory.md) | Traces that follow a run across processes | [`36`](examples/36_tracing.py) |
-| 8. Coding agents | [Coding workspace](docs/phase18-workspace.md) | Read, edit and run commands in one workspace, with undo | [`50`](examples/50_workspace.py) [`59`](examples/59_workspace_layers.py) [`68`](examples/68_commands.py) |
-| 9. Evaluation and cost | [Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | [`09`](examples/09_eval.py) |
-|  | [Outcomes and resource evidence](docs/phase16-trajectory.md) | Grades, shared budgets and rebuilt requests | [`24`](examples/24_trajectory.py) [`29`](examples/29_shared_budget.py) [`33`](examples/33_request_evidence.py) |
-|  | [Benchmarks](docs/phase25-benchmarks.md) | Grade a patch, or the final state a run leaves | [`64`](examples/64_resolved.py) [`65`](examples/65_final_state.py) |
-| 10. Orchestration | [Orchestration](docs/phase27-orchestration.md) | Drive a harness, such as Claude Code, the Codex CLI or this cookbook's own agent, as a worker process; run several on one repository, a worktree for each; let a worker ask a person or another worker and go on from the answer; bring their branches together through a merge queue that reviews, merges and checks one at a time; pass one conversation between two harnesses | [`76`](examples/76_drive_harness.py), [`77`](examples/77_isolate_workers.py), [`78`](examples/78_merge_queue.py), [`79`](examples/79_call_orchestrator.py), [`80`](examples/80_ask_a_worker.py), [`81`](examples/81_switch_harnesses.py), [`82`](examples/82_own_agent_worker.py) |
-| 11. Self-improvement | [Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | Learn prompts and skills from past runs; keep what a held-out check confirms | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |
+| 9. Between two agents | [Subagents](docs/phase5-subagents.md) | Children that work in the background and report to their parent | [`10`](examples/10_subagents.py) [`56`](examples/56_async_subagents.py) [`32`](examples/32_durable_children.py) |
+|  | [Handoffs](docs/phase20-handoffs.md) | Pass one conversation between agents, each with its own instructions and tools | [`52`](examples/52_handoffs.py) |
+|  | [Agent teams](docs/phase21-agent-teams.md#mail-is-pushed-before-the-next-request) | Messages from one agent to another, which each reads before its next request | [`84`](examples/84_message_an_agent.py) |
+|  | [Shared state](docs/phase14-coordination.md) | One record that several agents write, which refuses a write from an old revision | [`22`](examples/22_coordination.py) |
+| 10. Many agents | [Agent swarm](docs/phase19-agent-swarm.md) | One task over many items, a few children at a time | [`51`](examples/51_agent_swarm.py) |
+|  | [Agent teams](docs/phase21-agent-teams.md) | A lead with named teammates who share a task list | [`53`](examples/53_agent_team.py) |
+|  | [Shared model budget](docs/reference/shared-budget.md) | One token allowance that a run and its children draw on | [`29`](examples/29_shared_budget.py) |
+| 11. Outside agents | [Remote agents](docs/phase26-remote-agents.md) | Serve an agent over A2A, and reach one as a child | [`75`](examples/75_a2a.py) |
+|  | [Orchestration](docs/phase27-orchestration.md) | Drive a harness, such as Claude Code, the Codex CLI or this cookbook's own agent, as a worker process; run several on one repository, a worktree for each; let a worker ask a person or another worker and go on from the answer; bring their branches together through a merge queue that reviews, merges and checks one at a time; pass one conversation between two harnesses | [`76`](examples/76_drive_harness.py), [`77`](examples/77_isolate_workers.py), [`78`](examples/78_merge_queue.py), [`79`](examples/79_call_orchestrator.py), [`80`](examples/80_ask_a_worker.py), [`81`](examples/81_switch_harnesses.py), [`82`](examples/82_own_agent_worker.py) |
+| 12. Evaluation | [Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | [`86`](examples/86_repeated_trials.py) [`09`](examples/09_eval.py) |
+|  | [Outcomes and resource evidence](docs/phase16-trajectory.md) | Grades, the record of each trial, rebuilt requests, and traces that follow a run across processes | [`24`](examples/24_trajectory.py) [`33`](examples/33_request_evidence.py) [`36`](examples/36_tracing.py) |
+|  | [Benchmarks](docs/phase25-benchmarks.md) | Test a grader on agents whose grade is known, then grade a patch, or the final state a run leaves | [`87`](examples/87_test_the_grader.py) [`64`](examples/64_resolved.py) [`65`](examples/65_final_state.py) |
+| 13. Self-improvement | [Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | One loop that keeps a change only when a grader scores it better, for a prompt and for skills | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |
 |  | [Evolve programs and tools](docs/phase24-evolve-programs.md) | Evolve code, even the agent's own tool, against a grader it cannot reach; keep one of each kind in a MAP-Elites grid | [`62`](examples/62_evolve_program.py) [`63`](examples/63_self_edit.py) [`71`](examples/71_map_elites.py) |
+|  | [Recursive self-improvement](docs/phase29-recursive-improvement.md) | Improve the instructions that rewrite an agent's prompt, and test each new set from the same starting agent | [`85`](examples/85_improve_the_proposer.py) |
 
 [Decision models](docs/phase17-decisions.md), validated decisions whose results survive a restart, has no lesson; its
 examples are [`26`](examples/26_decisions.py) [`30`](examples/30_decision_budget.py)
@@ -166,7 +174,8 @@ agent/
     long_running/   durable tools and approvals, steering, plans, always-on agents, tracing
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
-    improve/        prompts, skills and programs kept against a grader
+    verification/   checks the app runs on an answer before it stands
+    improve/        prompts, skills, programs and the proposer itself, kept against a grader
     orchestration/  outside harnesses driven as worker processes, and the agent that directs them
     scheduling/     durable phase tasks, owned children, swarm dispatch
     recovery/       request and response evidence, model steps, summary jobs

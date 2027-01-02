@@ -473,7 +473,8 @@ class Team:
             member.runs += started
             if started and not self._closed:
                 report = {"name": member.name, "status": member.status}
-                report.update({key: value for key, value in (("answer", answer), ("error", error))
+                check = ran.check["status"] if ran is not None and ran.check else None
+                report.update({key: value for key, value in (("answer", answer), ("check", check), ("error", error))
                                if value is not None})
                 self._reports.add(self.board.send(member.name, self.lead, _fitted(report))["id"])
             self._cond.notify_all()

@@ -105,6 +105,28 @@ shared usage to each child's `Run` or double-count a summary when the runtime
 later collects it. Create or reopen the scope deliberately across evaluation
 trials; the ledger is not reset with a Run.
 
+## A limit the model can see
+
+The ledger is the application's limit. The model is shown no running count: a
+request that does not fit is refused before it is sent. Only a parent whose
+child was refused reads the figures, in the child's error. Showing the model a
+limit is a separate decision, and the number changes what it does even when
+nothing enforces it. [Anthropic](https://claude.dev/blog/unhobbling-agent-harnesses/)
+(8 December 2026) gave Claude a countdown from 6,000 tokens for a shift of 12
+support tickets, on a toy benchmark of its own. As it ran low Claude "stopped and
+wrote hand-off notes that nothing picked up", and it resolved 37 of the 90
+tickets that came last, five in each of 18 shifts: 41%. Counting down from
+40,000 tokens it resolved all 90. The post's advice is to show Claude the real
+limits, sized for the task, and to keep hard ones as backstops.
+
+A run that the ledger stops ends between two requests, so its history holds
+whole batches: `TokenBudgetExceeded` carries the run as `error.run`, and the
+application can store it, report what is done and what is not, or go on under a
+new scope. A [Codex user](https://github.com/openai/codex/issues/67649) whose
+long goal hit a usage limit (December 2026, open) asked for just that, "a usable
+handoff at the boundary: last tested artifact, deployed versus not deployed,
+verification still needed, and the next safe action".
+
 ## Recovery and verification
 
 SQLite failures propagate and roll back the affected transition. An admitted

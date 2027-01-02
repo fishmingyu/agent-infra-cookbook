@@ -5,28 +5,29 @@ import { events, films } from "../book/learn/films.mjs";
 
 const sum = (list) => list.reduce((total, s) => total + s.size, 0);
 
-test("the planning film releases a step only on verified prerequisites and revises only the subgraph", () => {
+test("the planning film runs a step once the steps it needs are verified, and resets what needs a changed one", () => {
   const run = events("planning", { verify: "check" }).events;
   const status = (event) => Object.fromEntries(event.bars.steps.map((s) => [s.step, s.label.split(" ")[1]]));
-  // The comparison runs only while both of its prerequisites are verified.
+  // The comparison runs only while both of the steps it needs are verified.
   const compares = run.filter((e) => e.tag === "compare" && !e.skipped);
   assert.equal(compares.length, 1);
   for (const event of compares) assert.deepEqual([status(event).a, status(event).b], ["verified", "verified"]);
-  // A normal return from a stale source fails the independent check, and the dependent is refused.
+  // A normal return from a stale source fails the app's check, and the step that needs it is refused.
   const failed = run.findIndex((e) => e.actor === "error" && e.tag === "verify");
   assert.equal(status(run[failed]).a, "failed");
   const refused = run.findIndex((e) => e.actor === "error" && e.label.includes("dependencies are not verified"));
   assert.ok(refused > failed);
   assert.ok(run[refused + 1].skipped && run[refused + 1].tag === "compare");
-  // A revision resets a and its descendant, and keeps independent verified work.
-  const revised = run.findIndex((e) => e.label.startsWith("invalidated"));
-  assert.equal(status(run[revised - 1]).b, "verified");
-  assert.deepEqual(status(run[revised]), { a: "eligible", b: "verified", compare: "blocked" });
-  // plan.history only grows, and keeps the failed attempt after the revision.
+  // Changing a resets it and the step that needs it, and keeps b, which does not.
+  const changed = run.findIndex((e) => e.label.startsWith("invalidated"));
+  assert.equal(status(run[changed - 1]).b, "verified");
+  assert.deepEqual(status(run[changed]), { a: "eligible", b: "verified", compare: "blocked" });
+  // plan.history only grows, and keeps the failed attempt after the change.
   for (const [i, event] of run.entries()) {
     if (i) assert.deepEqual(event.bars.history.slice(0, run[i - 1].bars.history.length), run[i - 1].bars.history);
   }
-  assert.deepEqual(run.at(-1).bars.history.map((s) => s.label), ["a r0 failed", "b r0 verified", "a r1 verified", "compare r1 verified"]);
+  assert.deepEqual(run.at(-1).bars.history.map((s) => s.label),
+    ["a failed", "b verified", "a verified", "compare verified"]);
   assert.equal(run.at(-1).counter.value, "3 / 3");
 
   // A verifier that accepts any return releases the stale source: no refusal, a wrong comparison.
@@ -81,68 +82,44 @@ test("the program film keeps intermediate rows out of the model's context and st
   assert.ok(!budget.at(-1).label.includes("1,005"));
 });
 
-// Seconds on the shared axis where the model decodes while a tool runs.
-function overlap(event) {
-  const spans = (list, actor) => {
-    let t = 0;
-    return list.flatMap((s) => {
-      t += s.size;
-      return s.actor === actor ? [[t - s.size, t]] : [];
-    });
-  };
-  let total = 0;
-  for (const [a, b] of spans(event.bars.model, "model")) {
-    for (const [c, d] of spans(event.bars.tools, "tool")) total += Math.max(0, Math.min(b, d) - Math.max(a, c));
-  }
-  return total;
-}
+// When each read of the async film runs, [start, end) in seconds, from its bar: what it waited, then what it ran.
+const ranAt = (event) => Object.fromEntries(Object.entries(event.bars).map(([tool, parts]) => {
+  const size = (actor) => parts.filter((part) => part.actor === actor).reduce((sum, part) => sum + part.size, 0);
+  return [tool, [size("reserve"), size("reserve") + size("tool")]];
+}));
 
 test("the async film delivers a finished result only at the next request boundary", () => {
   const run = events("async", { tools: "async" }).events;
-  const time = (event) => Number(event.counter.value.match(/[\d.]+/)[0]);
-  const boundaries = run.map((e, i) => [e, i]).filter(([e]) => e.label.includes("· inbox →"));
-  // A wrapped call answers with a receipt, so the first batch commits before any read has finished.
-  const receipts = run.find((e) => e.label.startsWith("3 receipts"));
-  assert.equal(time(receipts), 3);
-  // Every tool of the example is wrapped, so each finished task is a row of its own, delivered once, by a later
-  // request's inbox. No row carries a chip of its own: a call's status says whether it runs in the background.
+  const time = (event) => Number(event.counter.value.match(/^(\d+) s$/)[1]);
+  const at = (rows, label) => rows.findIndex((event) => event.label.startsWith(label));
+  // A background call answers with a task id, so the first batch and the next request are out before any read is done.
+  const ids = at(run, "3 task ids");
+  assert.deepEqual([run[ids].status, time(run[ids]), run[ids + 1].label], ["running", 0, "request #2 · inbox → nothing"]);
+  // Each finished read is a row of its own, in the order the reads end. The wait ends with it and reports counts only;
+  // the result arrives once, in the inbox of the request that goes out next, at the same second.
   const finished = run.map((e, i) => [e, i]).filter(([e]) => / done · /.test(e.label));
-  assert.deepEqual(finished.map(([e]) => e.label.split(" ")[0]),
-    ["read_xls", "read_style", "read_html", "fetch_contacts", "save_pdf", "send"]);
-  for (const [e, i] of finished) {
+  assert.deepEqual(finished.map(([e]) => [e.label.split(" ")[0], time(e)]),
+    [["read_card", 10], ["read_cash", 20], ["read_bank", 30]]);
+  for (const [n, [e, i]] of finished.entries()) {
     const tool = e.label.split(" ")[0];
-    const delivered = boundaries.filter(([b]) => b.label.split("inbox → ")[1].split(", ").includes(tool));
-    assert.equal(delivered.length, 1, `${tool} is delivered once`);
-    assert.ok(delivered[0][1] > i, `${tool} is delivered after it finished`);
     assert.equal(e.status, "completed");
+    assert.equal(run[i + 1].label, `wait_tasks → {"ready": 1, "pending": ${finished.length - 1 - n}}`);
+    assert.equal(run[i + 2].label, `request #${n + 3} · inbox → ${tool}`);
+    assert.equal(time(run[i + 2]), time(e), tool);
+    assert.equal(run.filter((row) => row.label.endsWith(`inbox → ${tool}`)).length, 1, `${tool} is delivered once`);
   }
+  // No row carries a chip of its own: a call's status says whether it runs in the background.
   assert.ok(run.every((e) => !e.tag));
-  assert.ok(run.filter((e) => e.label.startsWith("receipt · ")).every((e) => e.status === "running"));
-  // read_style finished while request #3 was decoding; that request's input never changes, so #4 delivers it.
-  const third = run.findIndex((e) => e.label.startsWith("request #3"));
-  const style = run.findIndex((e) => e.label.startsWith("read_style done"));
-  assert.ok(style > third && !run[third].label.includes("read_style"));
-  assert.ok(run.find((e) => e.label.startsWith("request #4")).label.includes("read_style"));
-  // The contact lookup starts while the page is still being read, as the example checks.
-  const lookup = run.findIndex((e) => e.label === "receipt · fetch_contacts running");
-  assert.ok(lookup >= 0 && lookup < run.findIndex((e) => e.label.startsWith("read_html done")));
-  // wait_tasks reports readiness counts; the report itself arrives through the inbox.
-  const waited = run.findIndex((e) => e.label.startsWith("wait_tasks →"));
-  assert.match(run[waited].label, /"ready": 1, "pending": 2/);
-  assert.ok(run[waited + 1].label.includes("inbox → read_xls"));
-  // The decoder and background tools work at the same time: 8 of the 16 seconds overlap.
-  assert.equal(overlap(run.at(-1)), 8);
-  // send is proposed only after its three inputs were delivered.
-  const send = run.findIndex((e) => e.label.includes("send(pdf, contacts, style)"));
-  for (const tool of ["save_pdf", "fetch_contacts", "read_style"])
-    assert.ok(boundaries.some(([b, i]) => b.label.includes(tool) && i < send), tool);
+  // The three reads run side by side from the start, so Ada waits as long as the longest of them.
+  assert.deepEqual(ranAt(run.at(-1)), { read_bank: [0, 30], read_cash: [0, 20], read_card: [0, 10] });
+  assert.equal(time(run.at(-1)), 30);
 
   const plain = events("async", { tools: "plain" }).events;
   assert.ok(!plain.some((e) => e.label.includes("inbox")));
-  // Without AsyncTools a batch's calls run one after another while the model waits.
-  assert.equal(overlap(plain.at(-1)), 0);
-  assert.equal(time(plain.find((e) => e.label.startsWith("request #2"))), 15);
-  assert.equal(time(run.at(-1)), 16);
-  assert.equal(time(plain.at(-1)), 25);
+  // Without AsyncTools a batch's calls run one after another while the model waits: each read starts as the one before
+  // it ends, and the second request goes out after all three times added up.
+  assert.deepEqual(ranAt(plain.at(-1)), { read_bank: [0, 30], read_cash: [30, 50], read_card: [50, 60] });
+  assert.equal(time(plain[at(plain, "request #2")]), 60);
+  assert.equal(time(plain.at(-1)), 60);
   assert.equal(run.at(-1).label, plain.at(-1).label);
 });

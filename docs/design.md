@@ -21,7 +21,7 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: memory, safety, scale, agents, long_running, workspace, evaluation, improve, orchestration, scheduling, recovery, decisions]
+    CLI[cli: python -m agent] --> Ext[ext: memory, safety, scale, agents, long_running, workspace, evaluation, verification, improve, orchestration, scheduling, recovery, decisions]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
@@ -48,9 +48,9 @@ about subagents only through its tools and its `inbox`.
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes; the workspace file tools and their path checks | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; servers started together, or lazily from a cached tool list, and which servers' tools are offered upfront; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage and typed configuration records, immutable branch ancestry, source-bound handoffs, control checkpoints, and the model view with summaries of older turns | [context/](../agent/context/) |
-| Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
+| Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite; the ruling of a `done_check` on an answer before it is stored | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools, and template swarms over the subagents; role handoffs over one conversation; agents served and reached over A2A; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, agent teams, capabilities, budgets, request/response evidence, durable trace carriers, workspace checkpoints and layers; search indexes; always-on agents; prompts and skills kept from scored runs, and code evolved against a grader out of its reach; coding tasks validated before their trials, with each patch graded on a fresh copy; outside harnesses driven as worker processes. One package for each kind of work: `memory`, `safety`, `scale`, `agents`, `long_running`, `workspace`, `evaluation`, `improve`, `orchestration`, and the untaught `scheduling`, `recovery` and `decisions` | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools, and template swarms over the subagents; handoffs over one conversation; agents served and reached over A2A; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, agent teams, capabilities, budgets, request/response evidence, durable trace carriers, workspace checkpoints and layers; search indexes; always-on agents; prompts and skills kept from scored runs, the instructions that propose a prompt rewritten in turn, and code evolved against a grader out of its reach; coding tasks validated before their trials, with each patch graded on a fresh copy; a command of the application's own that rules on each final answer; outside harnesses driven as worker processes. One package for each kind of work: `memory`, `safety`, `scale`, `agents`, `long_running`, `workspace`, `evaluation`, `verification`, `improve`, `orchestration`, and the untaught `scheduling`, `recovery` and `decisions` | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -82,7 +82,7 @@ crossings are where trust changes or an invariant must hold:
 
 | Boundary | What is checked | Where |
 | --- | --- | --- |
-| Model output into the program | Response structure, tool calls, finish reason, a final answer against its output schema | [model/](../agent/model/), [loop.py](../agent/loop.py) |
+| Model output into the program | Response structure, tool calls, finish reason, a final answer against its output schema and the application's done check | [model/](../agent/model/), [loop.py](../agent/loop.py) |
 | Model into a tool | Tool name, JSON arguments, approval; each handler checks its own values | [tools/registry.py](../agent/tools/registry.py) |
 | A tool into the world | Public addresses, sandbox policy, the domain proxy, workspace paths and protected files | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/), [tools/files.py](../agent/tools/files.py) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
@@ -188,11 +188,12 @@ remain distinct from child replay, tool replay and token reconciliation.
 The [input journal](reference/interactive-inputs.md) belongs to extensions. It
 persists immutable user admission, selection prefixes, activation epochs and
 history-backed delivery receipts. Its owned DurableSession uses the loop's
-`inputs(phase)` seam: steering before a request, follow-up after a valid final
-answer, always after complete tool recovery. Queue acknowledgment and history
-are separate transactions; exact receipt/prefix reconciliation closes that gap.
-Typed `input` entries start user turns and project without provider metadata.
-Recovery fences queue ownership; hosts must still stop old external execution.
+`inputs(phase)` seam: steering before a request, follow-up after a final answer
+that stands, always after complete tool recovery. Queue acknowledgment and
+history are separate transactions; exact receipt/prefix reconciliation closes
+that gap. Typed `input` entries start user turns and project without provider
+metadata. Recovery fences queue ownership; hosts must still stop old external
+execution.
 
 The [child tree](reference/child-tree.md) composes public child/branch journals.
 It owns stable ancestry and names, immutable per-input reply targets, one shared
@@ -332,6 +333,10 @@ change during the same offline task.
    batches enter conversation history. This gives
    recovery a complete boundary; it does not
    guarantee exactly-once external effects.
+   An answer that a check sends back is one batch with the notice that says why.
+   One that is kept although its [done check](phase28-done-check.md) did not
+   pass is one batch with its mark, the notice that says so. The mark comes
+   first, since a conversation that ends with an answer counts as answered.
 3. **Preserve replay data.** Keep the full assistant message, including opaque
    reasoning fields. Normalized display text is insufficient for replay.
 4. **Keep execution modes consistent.** Synchronous and streaming runs share one
@@ -355,6 +360,7 @@ change during the same offline task.
 The checks are in [test_loop.py](../tests/test_loop.py),
 [test_loop_stream.py](../tests/test_loop_stream.py),
 [test_hooks.py](../tests/test_hooks.py),
+[test_done_check.py](../tests/test_done_check.py),
 [test_session.py](../tests/test_session.py),
 [test_compaction.py](../tests/test_compaction.py) and
 [test_layers.py](../tests/test_layers.py).
@@ -372,24 +378,26 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()`, which gives the window, optionally `limits()` | Return the raw text an OpenAI-compatible API would send; report a model's limits as `ModelLimits`, `None` where unknown |
 | Add news between requests | `Agent(inbox=...)`, returning `notice()` entries | Return each entry once; it is stored before the next request and sent as a user message |
 | Own local descendants across branches | [ChildTree](reference/child-tree.md), ChildJournal and BranchJournal | Stable ancestry, shared capacity, current invocation authority and per-input reply destinations; the host owns dispatch and physical-stop recovery |
-| Admit steering and later user work | `Loop.inputs(phase)`, supplied per Agent run; [InputJournal](reference/interactive-inputs.md) | One selected input per request; follow-up waits for a valid final answer; no batch splitting or budget reset |
+| Admit steering and later user work | `Loop.inputs(phase)`, supplied per Agent run; [InputJournal](reference/interactive-inputs.md) | One selected input per request; follow-up waits for a final answer that stands; no batch splitting or budget reset |
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
 | Change what one request sends | A `Hook` with `before_request()`, as `Agent(hooks=...)` or a run's `hooks=` | Return a request built with `replace()`; never change the lists and dicts it holds |
 | Guard or rewrite tool calls | A `Hook` with `before_tool()` or `after_tool()` | Refuse with a reason the model can act on; keep the tool message's `tool_call_id` |
 | Run one tool through another | A registry whose `resolve(call)` returns another call with the same id, from a hook's `before_request()` or an extension's `registry()`, which is asked before the hooks and again after each one | Never raise; checks, approval, `after_tool` and the audit see the resolved call, the conversation keeps the model's; a registry that keeps an entry point names it in `kept()` |
 | Get an answer a program can read | `output_schema=` on a run, then `run.output` | Keep to the keywords the check covers; a model that cannot follow a schema needs a `response_format` of its own |
+| Hold each final answer to a check of your own | `done_check=` on an `Agent` or a run: a [`DoneCheck(command, sandbox, policy)`](phase28-done-check.md), or a function from an `AnswerView` to a `Verdict` | Keep the command's files out of reach of the agent's tools; a refused answer costs a turn, and one that still fails in the last round is kept; read `run.check["status"]`, since `content` is never rewritten and only `verified` is a pass; let an answer that claims nothing through |
 | Keep facts between conversations | `Memory`, with `memory.tools()` in the registry and `memory.hook()` in the hooks | Give each person a `scope`; persist the id counter across deletions; ask before saves when the model reads untrusted text |
 | Tell hooks and tools whom a run is for | `context=` on a run, read as `request.context` and `run_context()` | Pass it on every run, a resumed one too; it is not stored |
 | Read and change a project's files | `file_tools(workspace, before_write=..., hidden=...)` | Resolve every path inside the workspace and refuse protected and hidden ones; bound each read and search; replace only text that occurs once |
 | Undo the file tools' changes | `Checkpoints(workspace, store)`, its `save` as `before_write`, `mark()` and `restore()` | Copy each file before its first change in a checkpoint, outside the workspace; changes made by commands are not saved |
 | Keep the file tools' changes apart until a commit | `Overlay(workspace, store)` as `file_tools(..., layer=...)`, then `diff()`, `commit()` or `discard()` | Check paths against the workspace as before, then read through the layer and write to its upper copy outside the workspace; a delete is a whiteout; commit checks every file the workspace changed since the layer touched it before writing any; commands still write the workspace itself |
 | Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, `kill()` if killing the host process group does not end the command at once, and `stop_command()` if it does not stop it at all | Confine writes and network as the `Policy` says; set `isolated` only if it does, `filters_domains` only if it routes `Policy.domains` through the proxy, and `opens_git` to False when a lock `Policy.git` needs would fail a process a command started while that process runs, as Docker's, which hold only paths that exist, fail one left in the container |
-| Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
-| Improve the system prompt from failed trials | `optimize(agent, search, held_out, lineage=...)` and `read_lineage()` | Keep the splits apart and their checks out of the reflection's reach; keep a candidate only if every task is scored, search rises and held-out does not fall; write every candidate to the lineage |
+| Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `grade=` for a grader of your own and `fixture=` for scripted trials | Give every task a check of its answer or a grader, and every task in a file a check; try the grader on agents whose grade is known; name the source in the report, since a fixture run tests the harness, not a model |
+| Improve the system prompt from failed trials | `optimize(agent, search, held_out, lineage=...)` and `read_lineage()` | Keep the splits apart and every held-out task out of the proposer's reach; keep a candidate only if every task is scored, search rises and held-out does not fall; write every candidate to the lineage |
+| Improve the instructions that write the rewrites | [`improve_proposer(agent, search, held_out, exam)`](phase29-recursive-improvement.md) | Give every proposer the same starting agent and the same rounds; score it on an exam no proposer reads; let the one kept last write the next; report a final score on tasks that chose nothing |
 | Keep a skill learned from a run | `draft_skill(trial, staging, grade=...)`, `admit(skill, root, build, held_out, approve=...)` and `Catalog(tools, installed(root))` | Draft only from a trial the environment grader confirms; replay held-out tasks with and without it and refuse a regression before asking; show the person the skill's text; never point a Catalog at staging |
 | Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
 | Load MCP servers eagerly or lazily | `always_load` and `lazy_start` per server, `McpServers(..., cache=ToolCache(path))`, and `split(search, budget=)` to choose what a `Catalog` searches | Decide the split once per conversation; send a call made from a cached definition only if the running server lists the tool as the cache did; honor a server's `ttlMs` and keep a `private` list only for the authorization that fetched it |
-| Pass the conversation between roles | `Role` entries in `Handoffs(roles, start=...)`, connected as `Agent(tools=handoffs.tools(), extensions=[handoffs])` | One active role in extension state, changed only by its transfer tool and visible after the whole batch is stored; the role's section and tools replace the last one's over the same history; the first transfer of a batch counts; bound transfers per user request with `max_handoffs` |
+| Pass the conversation between agents | A `Role` for each agent in `Handoffs(roles, start=...)`, connected as `Agent(tools=handoffs.tools(), extensions=[handoffs])` | One active agent in extension state, changed only by its transfer tool and visible after the whole batch is stored; its instructions and tools replace the last one's over the same history; the first transfer of a batch counts; bound transfers per user request with `max_handoffs` |
 | Serve or reach an agent over A2A | [`A2AServer(agent, name=..., description=...)`](phase26-remote-agents.md) and `RemoteAgent(url)`, which is a child for `Subagents` | Check every request where it arrives and refuse what A2A 1.0 does not allow with its errors; one task at a time per context's Session; treat a remote answer, and its card, as untrusted text; the remote side approves its own calls, so `Subagents(approve=...)` sees none of them; send a token only to the card's origin, over https or loopback; serve on loopback unless the network should reach the agent, with `public_url` for the card when it does |
 | Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; a message to a running child goes through its loop's `inputs`, before its next request; `on_finish` tells code outside the loop that a child stopped; `close()` when done |
 | Keep an agent running with no one at the keyboard | [`AlwaysOn(agent, session, task, every=...)`](phase22-always-on.md), `put()` from webhooks, watchers or `Subagents(on_finish=...)`, and `serve()` or `wait()`/`step()` | One run at a time; an event during a run waits for the next and joins it with the others waiting; store each wake as a `notice` with its `wake` record, and the inbox, before `Agent.resume`; nothing to store runs nothing; nothing is kept on disk, so durability comes from the session |
@@ -452,7 +460,9 @@ record when background orchestration is needed.
 | Workspace checkpoints | A copy of each file before its first change through the file tools, outside the workspace and written before the write; restore plans every step first, checking each name and copy as a write is checked against the state the earlier steps leave, follows no link, then applies newest first; one process, any threads, one lock per store, kept where commands cannot write; command writes are not saved; [checkpoints.py](../agent/ext/workspace/checkpoints.py) |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates; a standard error that counts each task once, and each failed trial named by its record |
 | Benchmark tasks | Each task validated before any trial (FAIL_TO_PASS fails and PASS_TO_PASS passes on the snapshot, the gold patch passes on every run, an empty patch does not resolve) and a rejected one never scored; the patch is the workspace against the snapshot, applied without its test files to a fresh copy outside the workspace with the hidden tests added, and run by the grader's own runner in the sandbox; an audit of the diff for what tests cannot see; [resolve.py](../agent/ext/evaluation/resolve.py) |
-| Prompt optimization | The model proposes, `run_eval` on a fixed search and held-out split decides: kept only if search rises and held-out does not fall; the reflection reads search failures alone; every candidate appended to a JSONL lineage; the agent's prompt restored; [optimize.py](../agent/ext/improve/optimize.py) |
+| Done checks | The application's command, under the sandbox it chose, on each final answer before it is stored; only the command's own exit code rules, and a check that could not run is no pass; rounds read from the stored conversation, so a resume goes on counting; the record of each ruling in `Run.audit`, and on `Run.check` unless the check only observes; [gate.py](../agent/ext/verification/gate.py) |
+| Prompt optimization | The model proposes, `run_eval` on a fixed search and held-out split decides: kept only if search rises and held-out does not fall; the proposer reads search failures alone; every candidate appended to a JSONL lineage; the agent's prompt restored; [optimize.py](../agent/ext/improve/optimize.py) |
+| Proposer improvement | The version kept last writes the next instructions; each version starts from one agent, with the same splits and rounds, and is kept only if its agent passes more of an exam no version reads; the model and the tasks are the application's, and the rule is fixed in the code; [proposer.py](../agent/ext/improve/proposer.py) |
 | Skills from experience | Drafts only from passed trials the environment grader confirms, into a staging root no Catalog reads; admission replays held-out tasks without and with the draft, refuses any regression before asking, then asks, with the skill's text, through the registry's approval rule; a Catalog reads only the admitted root; [experience.py](../agent/ext/improve/experience.py) |
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/evaluation/budget.py) |
@@ -630,7 +640,7 @@ compares multi-agent features at the commits read on 2026-11-25.
 
 The [gap audit](frontier-harnesses.md) compares the runtime on `main` at
 `640024a` (2026-11-05) with Pi, Pi Durable and DSH sources pinned on 2026-11-04.
-It lists what is present, partial or absent, and has no rows for phases 18 to 27.
+It lists what is present, partial or absent, and has no rows for phases 18 to 28.
 
 A new capability should identify its owning layer, inputs, outputs, state and
 failure behavior. Its example should run offline, show an expected result, and

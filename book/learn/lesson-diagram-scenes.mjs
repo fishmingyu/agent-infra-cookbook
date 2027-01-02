@@ -1,6 +1,6 @@
 import { codeBreaks, hangingLines, highlightPython } from "./highlight.mjs";
 import { mark } from "./marks.mjs";
-import { HANDOFF_ROLES, HANDOFF_SYSTEM, programMembers } from "./lesson-diagram-content.mjs";
+import { programMembers } from "./lesson-diagram-content.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -82,78 +82,7 @@ function programScene(_id, spec, _cell, item) {
   return `<div class="diagram-program">${way("l", "One call at a time")}${way("r", "One program")}${totals()}</div>`;
 }
 
-// Handoffs: the roles side by side, each its section of the system prompt and the tools a request offers while it is
-// active; under them, across all three, the runtime's places: what you wrote last, the handoffs extension's state and
-// the reply, whose call or answer stands one at a time in one cell; and under those the Request panel. Nothing joins
-// them: a reply's call travels down its role's column into the reply.
-function handoffScene(_id, spec, _cell, item) {
-  const of = kind => spec.cells.filter(c => c.kind === kind);
-  const tool = def => {
-    const [, state] = item(def.id);
-    return `<code class="hand-tool" data-cell="${def.id}" data-tone="${state.tone}">${escape(def.title)}${
-      changing(state.detail, state.status)}</code>`;
-  };
-  const role = def => {
-    const [, state] = item(def.id);
-    return `<section class="hand-role" data-member="${def.id}">
-      <div class="hand-head" data-cell="${def.id}" data-tone="${state.tone}">${name(def.title, "multi")}${
-        changing(state.detail, state.status)}</div>
-      <div class="hand-place"><h4>Section</h4><p class="hand-section">${escape(def.section)}</p></div>
-      <div class="hand-place"><h4>Tools</h4><div class="hand-tools">${
-        spec.cells.filter(c => c.kind === "tool" && c.member === def.id).map(tool).join("")}</div></div>
-    </section>`;
-  };
-  const place = def => {
-    const [, state] = item(def.id);
-    return `<div class="hand-row" data-cell="${def.id}" data-tone="${state.tone}"><span class="hand-name">${
-      escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
-  };
-  const answer = def => {
-    const [, state] = item(def.id);
-    return `<div class="hand-reply${def.id.startsWith("answer") ? " is-answer" : ""}" ${revealed(def, state)}><span
-      class="hand-call">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
-  };
-  // The Request panel: what the next request sends. Each role's section and tools stand in one place, the active
-  // role's shown; each request's messages, after those of the one before, as the request sends them, who wrote each
-  // and its words, a call as its tool's name and arguments.
-  const sentRole = def => {
-    const [, state] = item(def.id);
-    const tools = HANDOFF_ROLES.find(([id]) => id === def.of)[2];
-    return `<div class="hand-sent-role" ${revealed(def, state)}>${def.kind === "sent-section"
-      ? `<p class="hand-section">${escape(HANDOFF_ROLES.find(([id]) => id === def.of)[1])}</p>`
-      : `<div class="hand-tools">${tools.map(name => `<code class="hand-tool">${escape(name)}</code>`).join("")}</div>`}${
-      changing(state.detail, state.status)}</div>`;
-  };
-  const group = def => {
-    const [, state] = item(def.id);
-    return `<div class="hand-sent" ${revealed(def, state)}>${def.earlier ? `<span class="hand-earlier">${def.earlier} earlier message${
-      def.earlier === 1 ? "" : "s"}</span>` : ""}${def.said.map(said => `<div class="hand-said${said.prose ? " is-prose" : ""}"><span
-      class="player-chip actor-${ACTOR[said.role]}">${said.role}</span><span class="hand-text">${
-        said.prose ? escape(said.text) : codeBreaks(escape(said.text))}</span></div>`).join("")}${
-      changing(state.detail, state.status)}</div>`;
-  };
-  const [head] = of("request"), [, sent] = item(head.id);
-  return `<div class="diagram-handoffs">
-    <div class="hand-roles">${of("role").map(role).join("")}</div>
-    <section class="hand-runtime">${of("place").map(place).join("")}
-      <div class="hand-row is-reply"><span class="hand-name">Reply</span><div class="hand-slot" data-reserve>${
-        of("reply").map(answer).join("")}<span class="hand-empty" data-empty>Nothing yet</span></div></div>
-    </section>
-    <section class="hand-request">
-      <div class="hand-request-head" data-cell="${head.id}" data-tone="${sent.tone}">${name(head.title)}${
-        changing(sent.detail, sent.status)}</div>
-      <div class="hand-part"><span class="hand-name">System</span><div class="hand-system"><p class="hand-base">${
-        escape(HANDOFF_SYSTEM)}</p><div class="hand-slot">${of("sent-section").map(sentRole).join("")}</div></div></div>
-      <div class="hand-part"><span class="hand-name">Tools</span><div class="hand-slot">${
-        of("sent-tools").map(sentRole).join("")}</div></div>
-      <div class="hand-part"><span class="hand-name">History</span><div class="hand-history">${
-        of("sent").map(group).join("")}<span class="hand-empty" data-empty>Nothing sent yet</span></div></div>
-    </section>
-  </div>`;
-}
-
 const scenes = {
-  handoffs: handoffScene,
   program: programScene,
 };
 

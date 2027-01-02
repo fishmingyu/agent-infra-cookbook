@@ -10,9 +10,9 @@ const HARNESS_CODE = [
   "turn = worker.recover()",
 ];
 
-// examples/76_drive_harness.py: one worker, six turns. A scripted harness stands in for the Codex CLI and prints its
-// events; each turn is a process of its own, and the worker's log is what outlives them. The prompts, the events and
-// each turn's end are the example's own.
+// examples/76_drive_harness.py: one session, six prompts. A scripted harness stands in for the Codex CLI and prints its
+// events; each prompt gets a process of its own, and the log is what outlives them. The prompts, the events and how
+// each process ended are the example's own.
 export const HARNESS = {
   session: "session-1",
   turns: [
@@ -34,8 +34,8 @@ function harnessFilm() {
   let processes = 0;
   let running = false;
   const f = recorder(() => ({
-    value: log.length ? log.at(-1).label : "no turn",
-    label: "the last turn in the log",
+    value: log.length ? log.at(-1).label : "no prompt",
+    label: "the last prompt in the log",
     detail: `${processes} ${processes === 1 ? "process" : "processes"} started · ${running ? "one runs" : "none runs"}`,
   }));
   f.bars.log = log;
@@ -54,65 +54,69 @@ function harnessFilm() {
   };
   const [first, second, third, fourth, fifth, sixth] = HARNESS.turns;
 
-  f.phase("One turn", "A prompt goes in and events come out. The final event says the turn finished.");
-  prompt(first, "The orchestrator gives it to the worker as the harness’s standard input.");
-  launch(false, "The launch is in the log before the process starts. Until its end is there, the turn is unknown.");
+  f.phase("One prompt", "A prompt goes in and events come out. The final event says the work is done.");
+  prompt(first, "Your program gives it to the harness as its standard input.");
+  launch(false, "The launch is in the log before the process starts. Until its end is there, it counts as unknown.");
   f.event("session", `session · ${HARNESS.session}`,
     "The harness names its session in its first event. The log keeps the id.", { line: 2 });
-  f.event("tool", first.tool, "Each line it prints is one JSON event. The harness runs its own tools; the orchestrator reads that it did.",
+  f.event("tool", first.tool,
+    "Each line it prints is one JSON event. The harness runs its own tools; your program reads that it did.",
     { ...call("run_command"), line: 3 });
-  f.event("model", first.says[0], "The last message before the final event is the turn’s answer.", { line: 3 });
+  f.event("model", first.says[0], "The last message before the final event is the answer.", { line: 3 });
   end("completed", "done → completed", "The final event decides. The end is written once the process is gone.");
 
-  f.phase("Resume", "The next turn is a new process. The session id lets the harness continue.");
+  f.phase("Resume", "The next prompt goes to a new process. The session id lets the harness continue.");
   prompt(second, "“It” is the travel total: only the session knows that.");
   launch(true, "The id from the log goes onto the command line of a second process.");
   f.event("model", second.says[0], "The harness read its own record of the session.", { line: 3 });
   end("completed", "done → completed", "The same session, in a process of its own.");
 
-  f.phase("Interrupt", "The orchestrator stops a turn that would never end. The session is kept.");
+  f.phase("Interrupt", "Your program stops work that would never end. The session is kept.");
   prompt(third, "The harness will start a server, which never returns.");
   launch(true, "A third process.");
   f.event("tool", third.tool, "The command runs on, and no final event can follow it.", {
     ...call("run_command", { status: "running" }), line: 3 });
   end("interrupted", "interrupt → interrupted",
-    "The orchestrator signals the harness’s process group. The turn has no answer.");
+    "Your program signals the harness’s process group. This prompt gets no answer.");
 
-  f.phase("Exit is not done", "A process that ends with no final event did not finish its turn, whatever its exit code.");
+  f.phase("Exit is not done",
+    "A process that ends with no final event did not finish its work, whatever its exit code.");
   prompt(fourth, "A fourth task for the same session.");
   launch(true, "A fourth process. It says it is running the suite, and then it ends.");
   end("exited", "exit code 0, no final event → exited", "The work counts as not done.");
 
-  f.phase("A turn with no end", "The orchestrator itself is killed. After a restart the log has a launch and no end.");
+  f.phase("A launch with no end", "Your program itself is killed. After a restart the log has a launch and no end.");
   prompt(fifth, "The same task again, for a fifth process.");
   launch(true, "A fifth process.");
   f.event("tool", fifth.tool, "The harness is in the middle of its command.", {
     ...call("run_command", { status: "running" }), line: 3 });
-  f.event("error", "the orchestrator is killed", "Nothing writes the turn’s end. The harness runs on.", { tag: "crash" });
+  f.event("error", "your program is killed", "Nothing writes the end. The harness runs on.", { tag: "crash" });
   f.event("runtime", "restart · the log shows unknown", "A launch with no end: the old process may still be running.",
     { line: 5, seen: true });
-  f.event("error", "the next turn is refused", "A second process in the same session would work against the first.", { seen: true });
+  f.event("error", "the next prompt is refused", "A second process in the same session would work against the first.",
+    { seen: true });
   f.event("runtime", "the log still says unknown", "A process with the recorded id still exists.", { line: 6 });
   running = false;
   f.event("you", "stop the old process",
-    "The host, which runs the orchestrator, does that by its own means. The orchestrator never signals an id "
-      + "it read from a file.", { tag: "host" });
+    "By a means of your own, such as a stop file. The id in the log is never signaled: "
+      + "by now it may be another program’s.");
   Object.assign(log.at(-1), { actor: actorOf.exited, label: fifth.closed });
-  f.event("runtime", `turn 5 closed: ${fifth.closed}`,
-    "Nothing with that id is left, so the turn is closed. What it did was not read.", { line: 6, seen: true });
+  f.event("runtime", `the end is logged: ${fifth.closed}`,
+    "Nothing with that id is left, so the launch gets its end. What the process did was not read.",
+    { line: 6, seen: true });
 
-  f.phase("Ask what was done", "The session outlived the orchestrator. The next turn asks it.");
-  prompt(sixth, "The orchestrator does not know what the fifth turn did.");
+  f.phase("Ask what was done", "The session outlived your program. The next prompt asks it.");
+  prompt(sixth, "Your program does not know how far the fifth prompt got.");
   launch(true, "A sixth process, in the session the fifth left.");
   f.event("model", sixth.says[0], "The harness answers from its own record of the session.", { line: 3 });
-  end("completed", "done → completed", "Six turns in the log, one session.");
+  end("completed", "done → completed", "Six prompts in the log, one session.");
   return { id: "harness", code: HARNESS_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "One Worker, Six Turns",
+  title: "One Session, Six Prompts",
   source: "agent/ext/orchestration/harness.py",
-  bars: [{ key: "log", label: "worker.jsonl · one entry for each turn", capacity: 6, unit: "turn" }],
+  bars: [{ key: "log", label: "log · one entry for each prompt", capacity: 6, unit: "prompt" }],
   controls: [],
   defaults: {},
   build: harnessFilm,

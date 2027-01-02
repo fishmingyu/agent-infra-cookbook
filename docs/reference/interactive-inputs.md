@@ -1,9 +1,11 @@
 # The user changed direction. When may that input run?
 
 Steering changes the current work at the next request boundary. A follow-up
-waits until the assistant has produced a valid final answer and no steering is
-waiting. Neither mode interrupts a tool batch or injects tokens into a response.
-Both are user inputs, distinct from background notices and branch notes.
+waits until the assistant has given an answer that stands, one that matches the
+run's output schema and that no [done check](verification.md) sent back, and no
+steering is waiting. Neither mode interrupts a tool batch or injects tokens into
+a response. Both are user inputs, distinct from background notices and branch
+notes.
 
 Compare the queue, the two gates and the stored conversation:
 
@@ -51,7 +53,7 @@ write to the conversation.
 ## When a request takes an input
 
 The loop's optional `inputs(phase)` callback is called with `request` before an
-ordinary request, and with `idle` after a valid answer has been saved. At
+ordinary request, and with `idle` once an answer that stands has been saved. At
 `request` the journal selects one steering input; at `idle` it selects steering
 first, otherwise one follow-up. A selected input gets a request of its own
 before another is selected, and a recovered tool batch finishes before either
@@ -121,7 +123,7 @@ the completed Run. Unknown usage is never converted to zero.
 The words differ between products, so compare where an input is delivered, not
 what it is called. Here [`InputJournal._select`](../../agent/ext/long_running/inputs.py)
 takes at most one input at a boundary: steering only before a request, steering
-first and then the oldest follow-up after a final answer.
+first and then the oldest follow-up after an answer that stands.
 [`Loop._inputs`](../../agent/loop.py) records it in history before the request
 that carries it.
 
@@ -138,11 +140,24 @@ a follow-up here; Enter while Codex works steers the current turn. Its
 documentation does not say at which point of the turn a steering message
 arrives, so this page makes no claim about that point.
 
+In a turn that stays open for a long time, that choice decides how long an
+answer waits. In one [Codex report](https://github.com/openai/codex/issues/67332)
+(December 2026, closed as completed) the user believed they had answered two
+questions the agent asked while it worked, and the agent went on as if both were
+open. A reply from an OpenAI contributor's account, marked "(response from
+codex)", reproduced a matching case: Tab, pressed while typing an answer, "queues
+the answer until the current turn finishes. In persistent mode, that can take a
+very long time", while Enter reaches the running turn. A
+[change](https://github.com/openai/codex/pull/67313) merged on 11 December lets
+Tab steer in persistent turns in the terminal. Here the host chooses: an answer
+enqueued with `mode="steering"` goes in before the next request, one input to a
+request, and one enqueued without a mode waits for the final answer.
+
 [Pi's agent core](https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/agent/README.md#steering-and-follow-up)
 uses both words as this runtime does: steering is injected once the current
 assistant message's tool calls have finished, and follow-ups only when there are
 no more tool calls and no steering. By default each queue delivers one message
-at a time. All three pages were read on 2026-11-26.
+at a time. The three documentation pages were read on 2026-11-26.
 
 ## Evidence and scope
 

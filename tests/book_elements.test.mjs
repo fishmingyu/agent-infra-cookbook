@@ -75,11 +75,11 @@ test("each film's calls, approvals and child runs are the events the run makes o
   const refused = find(subagents, "ValueError: 1 subagents");
   assert.deepEqual([refused.kind, refused.tool, refused.status], ["call", "spawn_agent", "error"]);
 
-  // Bo's stale publish fails where the board compares revisions, and goes through where it does not.
-  const stale = (publish) => events("coordination", { publish }).events
-    .find((e) => e.label.startsWith('publish_task("appendix", 1, "report", 0'));
-  assert.equal(stale("refuse").status, "error");
-  assert.equal(stale("unchecked").status, "completed");
+  // The meals clerk's first write fails where the Board compares revisions, and goes through in a plain file.
+  const second = (keeper) => events("coordination", { keeper }).events
+    .find((e) => e.tag === "meals" && ["publish_task", "write_report"].includes(e.tool));
+  assert.equal(second("board").status, "error");
+  assert.equal(second("file").status, "completed");
   assert.equal(find(events("trajectory", {}), "write_file → OSError").status, "error");
 });
 
@@ -149,18 +149,18 @@ test("a tool's icon is named by the tool, and every status has words and a tone"
 test("a flow's tool call carries its tool's icon, and a call that is stopped keeps its width", () => {
   // A call names the tool it calls, which the tests read; the reader sees its icon.
   const calls = (id) => flowMarkup(id).replace(/ data-tool="[^"]+"/g, "");
-  assert.match(flowMarkup("mcp-loading"), /flow-pill is-call" data-tool="find_tools">/);
-  const loading = calls("mcp-loading");
-  assert.ok(loading.includes(`flow-pill is-call">${icon("search", "flow-tool")}find_tools`));
+  assert.match(flowMarkup("discovery"), /flow-pill is-call" data-tool="find_tools">/);
+  assert.ok(calls("discovery").includes(`flow-pill is-call">${icon("search", "flow-tool")}find_tools`));
   // A tool the book has no drawing for takes the wrench, as call_tool does.
-  assert.ok(loading.includes(`flow-pill is-call">${icon("wrench", "flow-tool")}<span class="flow-called">call_tool`));
+  assert.ok(calls("mcp-loading")
+    .includes(`flow-pill is-call">${icon("wrench", "flow-tool")}<span class="flow-called">call_tool`));
   for (const [id, name] of [["durable", "database"], ["approvals", "database"], ["coordination", "database"],
     ["injection", "globe"]]) {
     assert.ok(calls(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
   }
   // A shell command the model proposes is a card with the terminal's icon on its first row. The Coding Agents figures
-  // and Final State show a call as the message Context holds instead, its tool and arguments as the model sends them
-  // (book_coding, book_final_state), and Outcomes as the trial's record keeps it (book_evidence_figures).
+  // show a call as the message Context holds instead, its tool and arguments as the model sends them (book_coding),
+  // and Why a Trial Failed as the trial's record keeps it (book_evidence_figures).
   assert.ok(flowMarkup("safety")
     .includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`));
   const css = learn("tools-walkthrough.css");

@@ -6,7 +6,7 @@ import { CODE_BREAKS, commandWords, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 import { plain } from "./text.mjs";
-import { studyFor } from "./studies.mjs";
+import { studyChange, studyFor, studyGroups, studyValue } from "./studies.mjs";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -151,7 +151,7 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
   // Each place a line may wrap on a phone, between names (CODE_BREAKS), marked before the code is colored and
   // set as <wbr> after: a desktop's lines never wrap, so there it changes nothing.
   const lines = codeLines(highlightPython(text.replace(CODE_BREAKS, "$&\u0001"))).map((colored, at) => {
-    const markup = colored.replaceAll("\u0001", "<wbr>");
+    const markup = colored.replaceAll("\u0001", "<wbr>").replaceAll("-&gt;", '<span class="code-arrow">-&gt;</span>');
     const number = line + at;
     const folded = shut.findIndex(([first, last]) => at > first && at <= last);
     const opens = shut.findIndex(([first]) => at === first);
@@ -394,14 +394,22 @@ export function lessonMarkdown(lesson) {
   if (lesson.example) lines.push("", "## Run the example", "", "```bash", lesson.example, "```");
   const study = studyFor(lesson.id);
   if (study) {
-    const rows = study.rows?.map(([label, n]) => [label, n + (study.outOf ? " / " + study.outOf : "%")])
-      ?? study.facts.map(([value, label]) => [label, value]);
+    // Each value in its unit, as the chart prints it, with its change or its column where the chart prints one; a row
+    // measured on a named task set says which.
+    let index = 0;
+    const rows = study.facts?.map(([value, label]) => [label, value]) ?? studyGroups(study).flatMap(([name, set]) =>
+      set.map(([label, n, range], i) => [name ? `${name}: ${label}` : label,
+        studyValue(study, n) + (study.change && i ? ` (${studyChange(n, set[0][1])} ${study.change})` : "")
+          + (study.column ? ` (${study.column[0]}: ${study.column[1][index++]})` : "")
+          + (range ? ` (${study.interval}: ${studyValue(study, range[0])} to ${studyValue(study, range[1])})` : "")]));
     lines.push("", "## Research case", "", study.title, "", study.question, "",
       ...study.choices.map(c => `- **${c.action}** — ${c.path.join(" → ")}. ${c.why}`),
       "", study.measure, "", ...rows.map(row => "- " + row.join(" · ")), "", study.finding, study.limit,
       "", `[${study.paper}](${study.url}) · ${study.date}`);
   }
-  lines.push("", "## Read more", "", `- Chapter: ${onGitHub(lesson.doc)}`, `- Code: ${onGitHub(lesson.source)}`,
+  lines.push("", "## Read more", "", `- Chapter: ${onGitHub(lesson.doc)}`,
+    ...(lesson.guide ? [`- Guide, ${lesson.guide.title} ${onGitHub(lesson.guide.doc)}`] : []),
+    `- Code: ${onGitHub(lesson.source)}`,
     ...(lesson.reading ?? []).map((item) => `- ${item.title}: ${item.href}`));
   return lines.join("\n") + "\n";
 }

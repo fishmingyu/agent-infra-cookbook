@@ -316,48 +316,8 @@
   .sd-track i, .sd-w, .sd-rank, .sd-chunk, .sd-context { transition: none; }
 }
 
-
-/* One assignment, a list and a message. Each line of text also names what the arrows show. */
-.sb-views {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 16px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--raise);
-  outline: 1px solid transparent;
-}
-.sb-views > div { padding: 18px 20px 20px; }
-.sb-views > div + div { border-left: 1px solid var(--line); }
-.sb-views h3 { margin: 0 0 4px; font: 600 var(--text-body) / 1.3 var(--sans); }
-.sb-views code { color: var(--muted); font: 400 var(--text-xs) / 1.5 var(--mono); }
-.sb-views svg {
-  display: block;
-  width: min(100%, 274px);
-  margin: 16px auto;
-  font: 600 13px var(--sans);
-  text-anchor: middle;
-}
-.sb-views rect { fill: var(--fig-model-pale); stroke: var(--fig-model-line); }
-.sb-views .sb-result rect { fill: var(--fig-store-pale); stroke: var(--fig-store-line); }
-.sb-views path { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.sb-views text { fill: var(--ink); }
-.sb-views svg > text { fill: var(--accent-ink); font-weight: 400; }
-.sb-views p { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); }
-@container (width < 840px) {
-  .sb-views { grid-template-columns: minmax(0, 1fr); }
-  .sb-views > div + div { border-left: 0; border-top: 1px solid var(--line); }
-  .sb-views > div { padding: 14px 16px; }
-  .sb-views svg { margin-block: 10px; }
-}
-@container (540px <= width < 840px) {
-  .sb-views > div { display: grid; grid-template-columns: 42% 1fr; column-gap: 20px; }
-  .sb-views svg { grid-column: 1; grid-row: 1 / 4; align-self: center; }
-  .sb-views p { margin-top: 4px; }
-}
-
-/* Agent Swarm compares finished schedules, then routes for one finding. The tabs and both outcomes of the
-   second clerk’s check reserve their largest height, including when the words wrap on a phone. */
+/* Agent Swarm compares finished schedules, and Sharing a Finding three ways for one finding. The tabs and both outcomes
+   of the second clerk’s read reserve their largest height, including when the words wrap on a phone. */
 .swarm-figure {
   margin-top: 16px; border-radius: var(--radius-card); background: var(--surface);
   box-shadow: var(--raise); overflow: clip; outline: 1px solid transparent;
@@ -369,7 +329,11 @@
   display: grid; place-items: center; align-content: center; min-height: 56px; padding: 8px 4px; line-height: 1.2;
 }
 .swarm-figure .code-tabs [role="tab"] + button { border-left: 1px solid var(--line); }
-.swarm-figure .code-tabs [role="tab"]:hover { background: var(--hover); }
+/* Only a pointer that hovers shades a tab, and never the chosen one: a tap leaves its hover behind on a touch screen,
+   where the chosen tab would keep the shade over its surface. */
+@media (hover: hover) {
+  .swarm-figure .code-tabs [role="tab"]:not([aria-selected="true"]):hover { background: var(--hover); }
+}
 .swarm-figure .code-tabs [aria-selected="true"] { background: var(--surface); color: var(--accent-ink); }
 .swarm-figure .code-tabs [role="tab"]:focus-visible::after { inset: 3px; }
 .swarm-figure .code-tabs small { color: var(--muted); font-size: var(--text-xs); margin-top: 3px; }
@@ -391,6 +355,7 @@
 .sg-axis, .sg-key, .sg-period, .sg-state { color: var(--muted); }
 .sg-axis > div { position: relative; height: 1.4em; }
 .sg-axis > div > span { position: absolute; transform: translateX(-50%); }
+.sg-axis > div > span.is-under { visibility: hidden; }
 .sg-track {
   position: relative; height: 100%;
   background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / 25% 100%;
@@ -402,8 +367,14 @@
 .sg-track i { position: absolute; height: 16px; top: calc(50% - 11px); border-radius: 4px; }
 .sg-work { background: var(--actor-model-fill); box-shadow: inset 0 0 0 1px var(--fig-model-line); }
 .sg-failed { background: var(--danger-pale); box-shadow: inset 0 0 0 1px var(--danger); }
-.sg-reply { background: var(--actor-session-fill); box-shadow: inset 0 0 0 1px var(--fig-store-line); }
-.sg-wait { background: repeating-linear-gradient(125deg, var(--line-strong) 0 1px, var(--band) 1px 5px); }
+/* The parent is a model loop, as the clerks are and as the lead is on the route maps: its bar is the model's blue in a
+   deeper weight, set apart from theirs. */
+.sg-reply { background: var(--fig-model-line); box-shadow: inset 0 0 0 1px var(--actor-model); }
+/* Waiting is a hatch dark enough to read as a texture, not a tint: `line-strong` toward `faint`, a line every 4.5px. */
+.sg-wait {
+  background: repeating-linear-gradient(125deg, color-mix(in oklab, var(--line-strong) 55%, var(--faint)) 0 1px,
+    var(--band) 1px 4.5px);
+}
 .sg-track i.sg-wait { height: 10px; top: calc(50% - 8px); border-radius: 2px; }
 .sg-row:has(.sg-failed) .sg-state { color: var(--danger); }
 .sg-row:has(.sg-reply) { border-top: 1px solid var(--line); }
@@ -434,15 +405,27 @@
   font: 600 var(--text-sm) / 1.2 var(--sans);
 }
 .sr-node .part-mark { color: var(--fig-model); }
-.sr-multi { left: 85px; top: 0; width: 84px; }
-.sr-loop { left: 0; }
-.sr-loop + .sr-loop { left: 160px; }
+.sr-multi { left: 79px; top: 0; width: 96px; }
+.sr-loop { left: -13px; width: 120px; }
+.sr-loop + .sr-loop { left: 147px; }
 .sr-session, .sr-interface { left: 77px; top: 166px; width: 100px; }
 .sr-session { background: var(--fig-store-pale); border-color: var(--fig-store-line); }
 .sr-session .part-mark { color: var(--fig-store); }
 .sr-interface { background: var(--fig-you-pale); border-color: var(--fig-you-line); }
 .sr-interface .part-mark { color: var(--fig-you); }
 .sr-isolated { position: absolute; inset: 174px 0 auto; color: var(--muted); }
+/* A design keeps one color from its map to Letta's chart, in the order both blocks list it: the shared channel the
+   violet of its Channel, the road through the lead slate, the one by a script the green of its Script. A road's name
+   opens with a 10px square of it, edged in its deeper shade, as a bar is. */
+:is(.sr-swatch, .sx-col).is-1 { --arch: var(--series-4); }
+:is(.sr-swatch, .sx-col).is-2 { --arch: var(--series-5); }
+:is(.sr-swatch, .sx-col).is-3 { --arch: var(--series-3); }
+.sr-name { display: inline-flex; align-items: center; gap: 8px; }
+.sr-swatch {
+  flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--arch);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--arch) 72%, var(--ink));
+}
+:root[data-theme="dark"] .sr-swatch { box-shadow: none; }
 [data-swarm="routes"] { display: grid; }
 [data-swarm="routes"] label {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px;
@@ -451,9 +434,7 @@
 [data-swarm="routes"] input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
 .sr-description { padding: 4px 20px 16px; max-width: var(--measure); }
 .swarm-panels [id^="routes-panel"] { display: grid; grid-template-rows: 1fr auto; }
-.sr-description b, .sr-result b { display: block; margin-bottom: 3px; }
-.lesson-resources .sr-baseline { margin-top: 8px; }
-.sr-question { margin: 12px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.sr-result b { display: block; margin-bottom: 3px; }
 .sr-result .sr-missing b { color: var(--warn); }
 .swarm-figure:has(input:checked) .sr-ready { visibility: hidden; }
 .swarm-figure:has(input:checked) [aria-hidden="false"] .sr-missing { visibility: visible; }
@@ -480,9 +461,301 @@
   .sg-axis > span:first-child { grid-row: 1 / 3; align-self: center; }
   .sg-axis > span:nth-child(3) { display: none; }
   .sg-axis > span:last-child { grid-area: 1 / 3 / 3 / 4; }
+  /* The scale's last number ends on its line, so it keeps the column's gap before End. */
+  .sg-axis > div > span:last-of-type { transform: translateX(-100%); }
   .sg-key { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
   .sg-key span { gap: 4px; }
   .sg-key i { width: 10px; }
   .sg-key .sg-join { margin-inline: 4px 5px; }
   .swarm-figure .sg-caption, .sr-result, .sr-description, [data-swarm="routes"] label { padding-inline: 14px; }
+}
+
+/* The schedule's replay. One clock: the cursor crosses the shared axis at UNIT_MS a unit (swarm-figures.mjs), a bar
+   shows as far as the cursor has reached it, a row's outcome fades in as its bar ends and the table's line shows once
+   the table is ready. At rest the schedule stands whole, as it does without the replay. */
+.sg-plot.is-running .sg-track::before {
+  content: ""; position: absolute; left: var(--now); inset-block: 0; z-index: 1; border-left: 2px solid var(--ink);
+  transform: translateX(-1px);
+}
+/* The cursor is the reader's time, in `ink`, apart from the table's `accent` line; its time stands on the axis, on
+   its own ground over the tick it passes. */
+.sg-cursor {
+  position: absolute; left: var(--now); top: 0; z-index: 1; transform: translateX(-50%); padding: 0 4px;
+  border-radius: 4px; background: var(--ink); color: var(--paper); font: 600 var(--text-xs) / 1.4 var(--mono);
+  box-shadow: 0 0 0 2px var(--paper); visibility: hidden;
+}
+/* It takes its panel's visibility, so a panel that is not chosen, stacked in the same cell, shows no time. */
+.sg-plot.is-running .sg-cursor { visibility: inherit; }
+/* A clerk that fails works as the others do until it stops; then its bar turns, as its outcome shows. */
+.sg-track i.sg-failed { transition: background var(--motion-fade) ease-out, box-shadow var(--motion-fade) ease-out; }
+.sg-track i.sg-failed.is-failing {
+  background: var(--actor-model-fill); box-shadow: inset 0 0 0 1px var(--fig-model-line);
+}
+/* Under the chart, the summary and every line the replay says stand in one cell, so the row is as tall as the longest
+   and a line that changes never moves the page. */
+.sg-caption { display: grid; }
+.sg-caption > p { grid-area: 1 / 1; }
+.sg-caption > p:not(.is-shown) { visibility: hidden; }
+.sg-event b { margin-right: 4px; font: 600 var(--text-xs) / 1.5 var(--mono); }
+.sg-plot.is-before-join .sg-track::after { opacity: 0; }
+.sg-state { transition: opacity var(--motion-fade) ease-out; }
+.sg-state.is-later { opacity: 0; }
+.sg-clock { margin-top: 4px; min-height: 48px; }
+/* Play's word is set visible on its own (stage.css), which would show through a hidden panel's: a panel not chosen
+   keeps every word of its button hidden, as it keeps the rest of its schedule. */
+.swarm-panels > [aria-hidden="true"] .tw-play > span { visibility: hidden; }
+.sg-clock > span { display: flex; }
+/* The time over how many slots are held, one under the other and to the right as the run's columns are. Named with
+   its row, since the row's first cell, a span too, lays out its button in a line. */
+.sg-clock > .sg-status {
+  grid-column: 3 / 5; display: grid; justify-items: end; color: var(--ink);
+  font: 400 var(--text-xs) / 1.4 var(--mono); white-space: nowrap;
+}
+.sg-busy { color: var(--muted); }
+/* The slider's thumb is 16px: the track starts 8px before the axis's 0 and ends 8px past the run's end, so the
+   thumb's middle stands on the cursor at every time. */
+.sg-scrub .flow-track { margin: 0 0 0 -8px; width: calc(var(--span) + 16px); }
+/* With reduced motion the schedule does not play: its button is hidden with every word in it, since Play's shown
+   word is set visible on its own (stage.css), and the slider still seeks. */
+@media (prefers-reduced-motion: reduce) {
+  .sg-clock .tw-play, .swarm-figure .sg-clock .tw-play > span { visibility: hidden; }
+  .sg-state, .sg-track i.sg-failed { transition: none; }
+}
+@container (width < 560px) {
+  .sg-clock { grid-template-rows: auto auto; row-gap: 2px; }
+  .sg-clock > span { grid-area: 1 / 1 / 2 / 3; }
+  .sg-clock > .sg-status { grid-area: 1 / 2 / 2 / 4; justify-self: end; align-self: center; }
+  .sg-clock > .sg-scrub { grid-area: 2 / 2 / 3 / 3; }
+}
+
+/* The finding on its road. In the selected map it rides the road once every 6.4 seconds, three times: the travel clerk
+   reads receipt 42, the finding goes under the part that passes it on, which lights while it holds it, and the meals
+   clerk takes it and moves on; left out, it stops at the cross and the meals clerk reads the receipt itself. It rides
+   under the parts, as a round trip's request does, so the parts stand over it; it travels at an even pace and turns at
+   the road's corners. */
+.sr-node { z-index: 2; }
+.sr-pill {
+  position: absolute; left: 0; top: 0; z-index: 1; padding: 1px 6px; border-radius: var(--radius-sm);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  font: 600 var(--text-xs) / 1.35 var(--mono); white-space: nowrap; opacity: 0; pointer-events: none;
+  transform: translate(calc(47px - 50%), calc(101px - 50%));
+}
+[aria-selected="true"] .sr-pill { animation: sr-below 6.4s ease-in-out infinite; }
+[aria-selected="true"] .sr-pill.is-lead { animation-name: sr-above; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-post { animation-name: sr-post-lost; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-lead { animation-name: sr-lead-lost; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-script { animation-name: sr-script-lost; }
+[aria-selected="true"] .sr-node.is-a { animation: sr-check 6.4s ease-out infinite; }
+[aria-selected="true"] .sr-node.is-hub { animation: sr-hold 6.4s ease-out infinite; }
+[aria-selected="true"] .sr-node.is-b { animation: sr-got 6.4s ease-out infinite; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-node.is-b { animation-name: sr-recheck; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-post ~ .sr-node.is-hub { animation: none; }
+@keyframes sr-below {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(184px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(184px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  75% { opacity: 1; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+  76%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+}
+@keyframes sr-above {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(18px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(18px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(18px - 50%)); }
+  75% { opacity: 1; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+  76%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(101px - 50%)); }
+}
+/* Left out: never posted, never passed on, or left out of the next task. It stops on its line just before the cross,
+   clear of it, and turns to the warning's color, the cross's, before it fades, so the cross is never hidden. */
+@keyframes sr-post-lost {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  21% {
+    opacity: 1; transform: translate(calc(47px - 50%), calc(136px - 50%));
+    box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  }
+  24%, 30% {
+    opacity: 1; transform: translate(calc(47px - 50%), calc(136px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+  34%, 100% {
+    opacity: 0; transform: translate(calc(47px - 50%), calc(136px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+}
+@keyframes sr-lead-lost {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(18px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(18px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(18px - 50%)); }
+  67% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(32px - 50%));
+    box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  }
+  70%, 72% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(32px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+  76%, 100% {
+    opacity: 0; transform: translate(calc(207px - 50%), calc(32px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+}
+@keyframes sr-script-lost {
+  0%, 13% { opacity: 0; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  14% { opacity: 1; transform: translate(calc(47px - 50%), calc(101px - 50%)); }
+  26% { transform: translate(calc(47px - 50%), calc(184px - 50%)); }
+  38%, 50% { transform: translate(calc(127px - 50%), calc(184px - 50%)); }
+  62% { transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  67% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(166px - 50%));
+    box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink);
+  }
+  70%, 72% {
+    opacity: 1; transform: translate(calc(207px - 50%), calc(166px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+  76%, 100% {
+    opacity: 0; transform: translate(calc(207px - 50%), calc(166px - 50%));
+    box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn);
+  }
+}
+/* On the shared channel, left out, the meals clerk still looks there: what it gets rides "read" up to it, #42 struck
+   through inside a dashed ring in the warning's color, and it reads the receipt again as that lands. It is never at
+   rest. */
+.sr-pill.is-unread {
+  box-shadow: none; outline: 1px dashed var(--warn); outline-offset: -1px; color: var(--warn);
+  text-decoration: line-through; transform: translate(calc(207px - 50%), calc(184px - 50%));
+}
+[aria-selected="true"] .sr-pill.is-unread { animation-name: none; }
+.swarm-figure:has(input:checked) [aria-selected="true"] .sr-pill.is-unread { animation-name: sr-post-read; }
+@keyframes sr-post-read {
+  0%, 57% { opacity: 0; transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  58% { opacity: 1; transform: translate(calc(207px - 50%), calc(184px - 50%)); }
+  72%, 77% { opacity: 1; transform: translate(calc(207px - 50%), calc(140px - 50%)); }
+  80%, 100% { opacity: 0; transform: translate(calc(207px - 50%), calc(140px - 50%)); }
+}
+/* A read is a ring in the accent; the part that holds the finding rings while it does, and the meals clerk as it takes
+   it; left without it, the clerk reads again and rings in the warning's color, the color of "read twice" under the map,
+   and amber means nothing else in the swarm figures. */
+@keyframes sr-check {
+  0%, 1% { box-shadow: 0 0 0 0 transparent; }
+  4%, 10% { box-shadow: 0 0 0 2px var(--accent); }
+  13%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes sr-hold {
+  0%, 37% { box-shadow: 0 0 0 0 transparent; }
+  39%, 50% { box-shadow: 0 0 0 2px var(--accent); }
+  53%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes sr-got {
+  0%, 74% { box-shadow: 0 0 0 0 transparent; }
+  77%, 88% { box-shadow: 0 0 0 2px var(--accent); }
+  92%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes sr-recheck {
+  0%, 79% { box-shadow: 0 0 0 0 transparent; }
+  82%, 90% { box-shadow: 0 0 0 2px var(--warn); }
+  94%, 100% { box-shadow: 0 0 0 0 transparent; }
+}
+/* At rest, and with reduced motion, the finding stands on the road's last leg, on its way to the meals clerk; left out,
+   only the cross shows where it stops. */
+.swarm-figure[data-motion="still"] :is(.sr-pill, .sr-node) { animation: none; }
+.swarm-figure[data-motion="still"] [aria-selected="true"] .sr-pill { opacity: 1; }
+.swarm-figure[data-motion="still"] .sr-pill { transform: translate(calc(207px - 50%), calc(150px - 50%)); }
+.swarm-figure[data-motion="still"] .sr-pill.is-lead { transform: translate(calc(207px - 50%), calc(50px - 50%)); }
+.swarm-figure[data-motion="still"]:has(input:checked) .sr-pill,
+.swarm-figure[data-motion="still"] [aria-selected="true"] .sr-pill.is-unread { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sr-pill, .sr-node { animation: none !important; }
+  [aria-selected="true"] .sr-pill { opacity: 1; transform: translate(calc(207px - 50%), calc(150px - 50%)); }
+  [aria-selected="true"] .sr-pill.is-lead { transform: translate(calc(207px - 50%), calc(50px - 50%)); }
+  .swarm-figure:has(input:checked) .sr-pill, [aria-selected="true"] .sr-pill.is-unread { opacity: 0; }
+}
+.sr-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 12px; }
+.sr-controls .lead-motion { position: static; flex: none; }
+
+/* Letta's results (swarm-figures.mjs): a panel for each model with a bar for each design on one scale, its value over
+   it in `mono`, the scale's lines behind the bars and its ticks beside them. Each design keeps its series color in
+   every panel. The chart stands on the page with no frame, as a still does. */
+.swarm-results { container-type: inline-size; }
+.swarm-results > .resource-source { margin-top: 18px; }
+.sx-figure { display: grid; gap: 16px; margin-top: 18px; max-width: 1049px; }
+.sx-measure, .sx-finding { margin: 0; max-width: var(--measure); font-size: var(--text-sm); }
+.sx-measure { color: var(--muted); }
+.sx-finding strong { font-weight: 600; }
+.sx-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 28px 36px; }
+.sx-panel { display: grid; gap: 8px; align-content: start; }
+.sx-model { margin: 0 0 0 40px; font-size: var(--text-sm); font-weight: 600; }
+.sx-plot {
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 16px; align-items: end;
+  height: 168px; margin: 22px 0 0 40px; padding-inline: 10px;
+  background: linear-gradient(to top, var(--line) 1px, transparent 1px) 0 100% / 100% var(--sx-step) repeat-y;
+  box-shadow: inset 0 1px var(--line); border-bottom: 1px solid var(--line-strong);
+}
+.sx-tick {
+  position: absolute; left: -40px; width: 32px; transform: translateY(50%);
+  color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); text-align: right;
+}
+/* A bar is at most 44px wide, its runs in a strip just right of it, the two centered in their third of the panel
+   (`--bw` and `--bl`, its width and left edge): a tint of its design's color (`--arch`, by the route maps),
+   edged in a deeper shade of it, with a 2px top at the mean, and the mean printed 6px over its own top, so it is
+   never read as a run's value: centered on the bar, or, a mean in `mono` wider than its bar (`--lw` characters), ending
+   at the bar's right edge, so the strip's dots keep 4.5px from it. Each run is a dot of that shade on a ring of the
+   page in a strip right of the bar, its
+   first column 8px past the bar's edge and each next one 9px along, a dot taking the first where no other stands
+   within 9px of it on the shortest plot (swarm-figures.mjs, runColumns), so no dot covers another. */
+.sx-col {
+  position: relative; height: 100%; --sx-edge: color-mix(in oklab, var(--sx-fill) 72%, var(--ink));
+  --bw: min(44px, 100% - 30px); --bl: calc(50% - (var(--bw) + 31px) / 2);
+}
+.sx-col { --sx-fill: var(--arch); }
+.sx-bar {
+  position: absolute; bottom: 0; left: var(--bl); width: var(--bw); height: var(--v);
+  border-radius: 2px 2px 0 0; background: color-mix(in oklab, var(--sx-fill) 40%, var(--paper));
+  box-shadow: inset 0 2px var(--sx-edge), inset 1px 0 var(--sx-edge), inset -1px 0 var(--sx-edge);
+}
+.sx-run {
+  position: absolute; bottom: var(--r); left: calc(var(--bl) + var(--bw) + 8px + var(--k) * 9px); width: 7px;
+  height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: var(--sx-edge);
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.sx-col b {
+  position: absolute; bottom: calc(var(--v) + 6px);
+  left: min(var(--bl) + var(--bw) / 2, var(--bl) + var(--bw) - var(--lw) * 0.5ch); transform: translateX(-50%);
+  color: var(--ink); font: 600 var(--text-xs) / 1 var(--mono); white-space: nowrap;
+}
+.sx-key { display: flex; gap: 18px; margin: -6px 0 0; color: var(--muted); font-size: var(--text-xs); }
+.sx-key span { display: inline-flex; align-items: center; gap: 6px; }
+.sx-key-bar {
+  width: 14px; height: 10px; border-radius: 2px 2px 0 0;
+  background: color-mix(in oklab, var(--sx-key-edge) 22%, var(--paper));
+  box-shadow: inset 0 2px var(--sx-key-edge), inset 1px 0 var(--sx-key-edge), inset -1px 0 var(--sx-key-edge);
+}
+.sx-key-run { width: 7px; height: 7px; border-radius: 50%; background: var(--sx-key-edge); }
+/* The key names a bar and a run, not a design, so it is drawn in the neutral of a chart's words. */
+.sx-key { --sx-key-edge: var(--muted); }
+/* The shade stands at 3.6:1 or more on the light page; the dark page is already 8:1 from the series colors. */
+:root[data-theme="dark"] .sx-col { --sx-edge: var(--sx-fill); }
+.sx-names {
+  display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 16px; margin-left: 40px; padding-inline: 10px;
+  margin-top: -2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.3; text-align: center;
+}
+/* Drawn once on the screen: the bars grow from zero a bar after another, each value fading in as its bar lands. */
+.sx-figure[data-reveal="wait"] .sx-bar { clip-path: inset(100% 0 0 0); }
+.sx-figure[data-reveal="wait"] :is(.sx-col b, .sx-run) { opacity: 0; }
+.sx-figure[data-reveal="draw"] .sx-bar {
+  clip-path: inset(0 0 0 0); transition: clip-path var(--motion-grow) var(--motion-ease) calc(var(--row) * 120ms);
+}
+/* A bar's runs and its mean show as it lands. */
+.sx-figure[data-reveal="draw"] :is(.sx-col b, .sx-run) {
+  transition: opacity var(--motion-fade) ease-out calc(var(--row) * 120ms + var(--motion-grow) * 0.7);
+}
+@media (prefers-reduced-motion: reduce) { .sx-figure[data-reveal] * { transition: none !important; } }
+@container (width < 560px) {
+  .sx-plot { height: 140px; }
 }

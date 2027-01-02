@@ -8,7 +8,7 @@ import urllib.request
 
 import pytest
 
-from agent import Agent, AgentError, Cancelled, Tool
+from agent import Agent, AgentError, Cancelled, ConfigError, Tool
 from agent.errors import APIStatusError
 from agent.ext.agents.a2a import A2AError, A2AServer, RemoteAgent, artifact_text
 from agent.ext.agents.subagents import Subagent, Subagents
@@ -249,6 +249,15 @@ def test_a_remote_agent_is_a_child_the_parent_spawns_and_waits_for(serve):
         assert report == {"id": id, "agent": "helper", "status": "completed", "answer": "1: count me"}
     finally:
         subagents.close()
+
+
+def test_a_done_check_for_a_remote_agent_is_an_error_and_not_ignored(serve):
+    remote = RemoteAgent(serve(echo_agent()).url)
+    remote.send = lambda *args, **options: pytest.fail("nothing may be sent")
+    subagents = Subagents([Subagent("helper", "Helps.", remote)],
+                          done_check=lambda answer: pytest.fail("it cannot run here"))
+    report = subagents.wait(subagents.spawn("helper", "hi")["id"], timeout=5)
+    assert report["status"] == "failed" and report["error"].startswith(f"{ConfigError.__name__}: a done check")
 
 
 def test_cancelling_a_remote_child_cancels_its_task(serve):

@@ -56,6 +56,7 @@ class Swarm:
             f"task. At most {self.subagents.max_running} subagents run at a time, counting any you started, so "
             f"the other items wait for a slot. Returns one row per item, in item order: '[i] item: answer', or "
             f"'[i] item: error: ...' for a subagent that failed or was stopped; the others still finish. "
+            f"'(check: ...)' before an answer says that the application's check did not pass it. "
             + ("A call of a subagent that needs approval waits until the user answers, which they can while the "
                "swarm runs. " if self.subagents.approve is not None else
                "A subagent cannot ask for approval, so its calls that need it are rejected. ")
@@ -77,7 +78,8 @@ class Swarm:
         parent's run has been cancelled. When it stops early it cancels the children still running, waiting
         up to a second for each as `cancel()` does, and starts none of the items still waiting. Each row is
         `[i] item: answer`, or `[i] item: error: ...` with the child's error, `timed out` or `cancelled`; a
-        child that completed or failed while it was being cancelled keeps its result. Each row is cut from its
+        child that completed or failed while it was being cancelled keeps its result. An answer that the child's
+        done check did not pass starts with `(check: unverified)` or `(check: could_not_run)`. Each row is cut from its
         middle to an equal share of RESULT_BYTES. A child is reported here, so `finished()` does not report
         it again; one still running a second after its cancel is reported later by a notice, as any child is.
         Ctrl+C, or an exception from `approve`, asks the children still running to stop and propagates; no
@@ -132,9 +134,11 @@ class Swarm:
 
 
 def _result(report: dict, stopped: str) -> str:
-    """What a row says of a child's report: its answer, its error, or `stopped` when it did not finish."""
+    """What a row says of a child's report: its answer, after what its done check ruled unless that was a pass, its
+    error, or `stopped` when it did not finish."""
     if report["status"] == "completed":
-        return report.get("answer") or ""
+        answer, check = report.get("answer") or "", report.get("check", "verified")
+        return answer if check == "verified" else f"(check: {check}) {answer}"
     if report["status"] == "failed":
         return f"error: {report['error']}"
     return f"error: {stopped}"

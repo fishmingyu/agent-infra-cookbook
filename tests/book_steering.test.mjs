@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events } from "../book/learn/films.mjs";
 import { flowMarkup, flowStages, flowState, flowTimeline, STEERING_RUN } from "../book/learn/flow.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -18,20 +19,17 @@ const states = Array.from({ length: plan.end + 1 }, (_, to) => {
   const stage = plan.offsets.findLastIndex((offset) => offset <= to);
   return flowState("steering", stage, to - plan.offsets[stage]);
 });
-// What each thing of the wide figure says: a row's role and its lines joined, or a cell's text.
+// What each row of the wide figure says: its role, or what kind of input it is, then its lines joined, and its lines.
 const said = Object.fromEntries(flowMarkup("steering").split('data-thing="').slice(1).map((chunk) => {
   const key = chunk.slice(0, chunk.indexOf('"'));
   const html = chunk.slice(chunk.indexOf(">") + 1).split('<div class="flow-thing"')[0];
-  const role = html.match(/class="player-chip[^"]*">([^<]+)</)?.[1];
+  const head = html.match(/class="(?:player-chip|flow-source)[^"]*">([^<]+)</)?.[1];
   const spans = html.match(/class="flow-said-lines">((?:<span>[^<]*<\/span>)*)/)?.[1] ?? "";
   const lines = [...spans.matchAll(/<span>([^<]*)<\/span>/g)].map(([, line]) => line.replaceAll("&quot;", '"'));
-  return [key, role ? [role, lines.join(" "), lines] : [html.replace(/<[^>]+>/g, "")]];
+  return [key, [head, lines.join(" "), lines]];
 }));
-// The state cell each journal row shows in a frame, by the row: the cells are named for their state and row.
-const STATE = { queued: "queued", selected: "selected", done: "delivered" };
-const journalIn = (state) => Object.fromEntries(Object.entries(state.things)
-  .filter(([key, thing]) => thing.show && /^(queued|selected|done)\d$/.test(key))
-  .map(([key]) => [STEERING_RUN.inputs[key.at(-1)][0], STATE[key.slice(0, -1)]]));
+// The kinds of the inputs that wait in the App in a frame, in the order they were typed.
+const waitingIn = (state) => STEERING_RUN.inputs.filter((_, i) => state.things[`i${i}`].show).map(([kind]) => kind);
 const first = (key) => states.findIndex((state) => state.things[key].show);
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
@@ -75,27 +73,39 @@ test("the figure adds the steering to Context after both tool results, and the f
     assert.deepEqual(rows.filter((key) => states[frame].active.includes(key)), rows.slice(0, STEERING_RUN.sent[n]));
     assert.deepEqual(states[frame].metrics.requests, [String(n + 1)]);
   });
-  // The steering lands only after both tool results, marked as new, as the journal gives it to the Loop: never while
-  // the batch runs, and before request 2.
+  // You type both while the batch runs, and they wait in the App: Context holds nothing of them.
+  const [steered, followed] = [first("i0"), first("i1")];
   const [toolA, toolB, steer, answer, follow] = [2, 3, 4, 5, 6].map((n) => first(`c${n}`));
+  assert.ok(steered > first("c1") && followed === steered + 1 && followed < toolA);
+  for (const state of states.slice(steered, steer)) assert.ok(!state.things.c4.show && state.things.i0.show);
+  assert.ok(states[followed + 1].active.includes("call") && !states[followed + 1].active.includes("app"), "read_b runs next");
+  // The steering lands only after both tool results, marked as new, as the Loop takes it from the App: never while
+  // the batch runs, and before request 2.
   assert.deepEqual([said.c2[0], said.c3[0], said.c4[0]], ["tool", "tool", "user"]);
   assert.ok(toolA === toolB && toolB < steer && steer < requests[1]);
-  assert.equal(states[steer].things.c4.is, "is-new");
-  assert.ok(states[steer].active.includes("input") && states[steer].things.selected1.show);
-  // While the batch runs, both inputs are queued in the journal and Context holds nothing of them.
-  const typed = first("queued1");
-  assert.ok(typed > first("c1") && typed < toolA && first("queued2") < toolA);
-  for (const state of states.slice(typed, steer)) assert.ok(!state.things.c4.show && state.things.queued1.show);
   // The follow-up waits for the final answer, and only request 3 sends it.
   assert.ok(answer > requests[1] && follow > answer && follow < requests[2]);
-  for (const state of states.slice(first("queued2"), follow)) assert.ok(state.things.queued2.show);
-  assert.equal(states.at(-1).metrics.queued[0], "0");
-  // Stage names are the code card's steps.
-  assert.deepEqual(flowStages("steering").map((stage) => stage.name), Object.keys(lesson.codeSteps));
+  for (const state of states.slice(followed, follow)) assert.ok(state.things.i1.show);
+  for (const [frame, row, input] of [[steer, "c4", "i0"], [follow, "c6", "i1"]]) {
+    assert.equal(states[frame].things[row].is, "is-new");
+    assert.ok(["app", "input", "loop", "add", "context"].every((id) => states[frame].active.includes(id)), row);
+    assert.ok(!states[frame].things[input].show, "it leaves the App as it lands");
+  }
+  // The trouble is the message that has to wait, and the way out is the request that can take it.
+  assert.deepEqual(states.flatMap((state, i) => state.tag ? [[i, state.tag]] : []), [[steered, "problem"], [steer, "fix"]]);
+  // The readout counts the rows, and the panel says so in words when none is left.
+  for (const state of states) {
+    assert.equal(state.metrics.waiting[0], String(waitingIn(state).length));
+    assert.equal(state.things.noInput.show, waitingIn(state).length === 0);
+  }
+  // The code card marks the one call of the App at the two stages that take an input.
+  assert.deepEqual(flowStages("steering").map((stage) => stage.name),
+    ["First request", "While it works", "Next request", "Follow-up"]);
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["Next request", "Follow-up"]);
 });
 
 // Example 38 as it runs, its messages and its journal: each request's messages, as the figure writes a message
-// (a reply's calls as "Tool calls: " and their names), its reply, and the journal's states as it was sent; then the
+// (a reply's calls as "Tool calls: " and their names), its reply, and the state of each input as it was sent; then the
 // journal's rows once the run is over.
 const SPY = `
 import importlib, json
@@ -133,7 +143,7 @@ example.main()
 print(json.dumps({'requests': requests, 'entries': ends[0]}))
 `;
 
-test("the figure's messages and journal are example 38's, request by request",
+test("the figure's messages and the inputs that wait are example 38's, request by request",
   { skip: python(["--version"]) === null }, () => {
   const real = JSON.parse(python(["-c", SPY]).trim().split("\n").at(-1));
   const last = real.requests.at(-1);
@@ -147,42 +157,36 @@ test("the figure's messages and journal are example 38's, request by request",
     assert.deepEqual(said[`c${i}`].slice(0, 2), [role, text]);
     assert.ok(said[`c${i}`][2].every((line) => line.length <= 52));
   });
-  // The journal's rows are the example's, with its states as each request was sent, and at the end.
-  assert.deepEqual(STEERING_RUN.inputs, real.entries.map((entry) => entry.slice(0, 3)));
+  // The figure draws a part of what the example does: the run from request 1 on. The first input is that run's task,
+  // request 1's one message; the two typed while read_a runs stand in the App for as long as the example's journal has
+  // them queued. What the example prints before request 1 (`first delivery`, `requests before reopen`) and after the
+  // last answer (`idle activation`) is its stop and its reopening, which the chapter explains.
+  const kind = (mode) => mode.replace("_", "-");
+  const [asked, ...typed] = real.entries;
+  assert.equal(asked[2], STEERING_RUN.context[0][1]);
+  assert.deepEqual(STEERING_RUN.inputs, typed.map(([, mode, text]) => [kind(mode), text]));
+  STEERING_RUN.inputs.forEach((input, i) => assert.deepEqual(said[`i${i}`].slice(0, 2), input));
   const sends = states.flatMap((state, frame) => (state.active.includes("request") ? [frame] : []));
-  sends.forEach((frame, n) => assert.deepEqual(journalIn(states[frame]), real.requests[n].states, `request ${n + 1}`));
-  assert.deepEqual(journalIn(states.at(-1)),
-    Object.fromEntries(real.entries.map(([request, , , state]) => [request, state])));
-  for (const [key, [text]] of Object.entries(said)) if (/^(queued|selected|done)\d$/.test(key))
-    assert.equal(text, STATE[key.slice(0, -1)], key);
+  sends.forEach((frame, n) => assert.deepEqual(waitingIn(states[frame]), typed
+    .filter(([request]) => real.requests[n].states[request] === "queued").map(([, mode]) => kind(mode)), `request ${n + 1}`));
+  assert.deepEqual(waitingIn(states.at(-1)), []);
 });
 
 test("each frame of the figure says what it shows in one plain sentence", () => {
   const captions = states.map((state) => state.caption);
   assert.deepEqual(captions, [
-    // The first input is a follow-up, which the lead-in says waits for an answer, yet request 1 sends it: the frames
-    // say a follow-up waits only for a run in progress, and that delivered means the journal found it saved, as each
-    // input's state goes (R22-C1).
-    "You type “Read both sources”: saved as root, a follow-up by default.",
-    "A follow-up waits only while a run is in progress; none is: selected.",
-    // The example stops and reopens its journal before request 1, which is when root is found and delivered; the
-    // figure says so, since a run that goes on marks an input at the journal's next selection (R23-C1).
-    "The example stops here and reopens its journal, as after a restart.",
-    "The journal finds it saved, so it is delivered: request 1 sends it.",
-    "The model calls read_a and read_b: one batch of two calls.",
-    "Tools runs read_a, the first call of the batch.",
-    "You steer while it runs: the app saves your message, queued.",
-    "You queue a follow-up too, for after the answer.",
-    "Tools runs read_b next: nothing joins in the middle of a batch.",
+    "Request 1 sends what you asked: Read both sources.",
+    "The model calls `read_a` and `read_b`: one batch of two calls.",
+    "While `read_a` runs, you type “Keep the answer brief”: it has to wait.",
+    "You type a follow-up too, for after the answer: “Summarize the answer”.",
+    "Nothing may come between a call and its result, so `read_b` runs next.",
     "Both results come back, and the batch is added whole.",
-    "Only now does the journal give the Loop your steering.",
+    "The batch is whole, so now your steering message joins Context.",
     "Request 2 sends it last, after both tool results.",
     "The model answers briefly, as you asked: Brief answer: A + B.",
-    "After that answer, the journal finds your steering saved: delivered.",
-    "With no steering waiting, it gives the Loop the follow-up.",
+    "The follow-up waited for that answer, and now it joins Context.",
     "Request 3 sends it, after the answer it asks about.",
     "The model answers the follow-up: Summary: A + B.",
-    "Nothing is queued, so the run ends; each input went once.",
   ]);
   for (const caption of captions) {
     assert.ok(caption.length <= 72, caption);
@@ -205,12 +209,11 @@ test("the requests to scale end with the input each one delivers", () => {
     assert.equal(note, `${size(segments)} message${size(segments) === 1 ? "" : "s"}`);
   assert.deepEqual(rows.map(([, segments]) => segments.map(([, , tone]) => tone)),
     STEERING_RUN.sent.map((count) => STEERING_RUN.context.slice(0, count).map(([role]) => role)));
-  // The journal is named before the figure that draws it, with the three states an input passes through, in a
-  // sentence of their own: after a colon they read as what "one at a time" means (R19-C1).
-  assert.match([context.text].flat().join(" "),
-    new RegExp(String.raw`\*\*input journal\*\*, which hands them to the Loop one at a time\. `
-      + String.raw`Each is queued, then selected for a request, then delivered once the journal finds it saved in the `
-      + String.raw`Session\.`));
+  // The section opens on the trouble, then says where each of the two lands.
+  assert.match(context.text[0], new RegExp("^So far a crash or a wait interrupted the run\\. Now you do: the agent is "
+    + "reading two expense sources when you decide that you want a short answer\\."));
+  assert.match(context.text[1], new RegExp("A \\*\\*steering\\*\\* message joins request 2, after the tool results; a "
+    + "\\*\\*follow-up\\*\\* waits for the answer and joins request 3\\.$"));
   const [first, second, third] = rows.map(([, segments]) => segments.map(([, , tone]) => tone));
   // Each request is the one before with what happened since: the history only grows.
   assert.deepEqual(second.slice(0, first.length), first);
@@ -218,6 +221,31 @@ test("the requests to scale end with the input each one delivers", () => {
   // The steering comes after both tool results; the follow-up after the answer that request 2 gave.
   assert.deepEqual(second.slice(first.length), ["assistant", "tool", "tool", "user"]);
   assert.deepEqual(third.slice(second.length), ["assistant", "user"]);
+});
+
+// The reader met the example's stop and its reopened journal before any steering, in a lesson whose idea is where a
+// message typed during a run lands. What survives a restart is Durable Execution's idea, and how the journal keeps an
+// input is the chapter's.
+test("the page says where each input lands, and leaves what survives a restart to the chapter", () => {
+  const text = (value) => typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(text)
+    : value && typeof value === "object" ? Object.values(value).flatMap(text) : [];
+  const film = ["steering", "follow_up"].flatMap((mode) => events("steering", { mode }).phases
+    .flatMap(({ title, takeaway, events: steps }) => [title, takeaway, ...steps.flatMap(({ label, note }) => [label, note])]));
+  const page = [lesson.summary, lesson.takeaway, lesson.codeAbout, ...text(lesson.resources), ...text(lesson.concepts),
+    ...states.map((state) => state.caption), flowMarkup("steering").replace(/<[^>]+>/g, " "), ...film].join("\n");
+  assert.doesNotMatch(page, /journal|\broot\b|\bqueue|selected|delivered|restart|reopen/i);
+  assert.deepEqual(lesson.code, ["agent/loop.py::Loop._inputs"]);
+  assert.deepEqual(lesson.concepts.map(({ title }) => title), ["One at a time"]);
+  assert.match(lesson.exampleAbout, /^Offline: the example first stops the run once and reopens it, which its chapter explains\./);
+  const chapter = read(lesson.doc);
+  assert.match(chapter, /admission, selection and delivery/i);
+  // The table compares the three in this runtime; the same three in other agents stand under Go deeper, with the
+  // pages that say so, which the chapter links too.
+  const table = lesson.resources.find((block) => block.kind === "comparison");
+  assert.deepEqual(table.rows.map(([name]) => name), ["Reaches the model", "The tool batch"]);
+  const others = leadIn("steering", "deeper");
+  for (const name of ["Claude Code", "Codex", "Pi"]) assert.ok(others.includes(`>${name}</th>`) && chapter.includes(name), name);
+  for (const { href } of lesson.reading) assert.ok(chapter.includes(href), href);
 });
 
 test("the film records the batch before the steering joins, and the follow-up waits for the answer", () => {
@@ -254,11 +282,12 @@ test("the film plays example 38: its request order and the inputs it records", {
   const run = events("steering").events;
   const requests = run.filter((event) => event.label.startsWith("request #")).map((event) => event.label.split(" · ")[1]);
   assert.deepEqual(requests, line("request order").split(" -> "));
-  assert.equal(line("input receipts"), "root, steer, follow");
+  // The first input is what the run was asked; the two typed while it works keep the example's ids.
+  const [asked, ...typed] = line("input receipts").split(", ");
+  assert.deepEqual([asked, ...typed], ["root", "steer", "follow"]);
   const inputs = run.at(-1).bars.history.filter((part) => part.actor === "you").map((part) => part.label);
-  assert.deepEqual(inputs, line("input receipts").split(", "));
-  assert.equal(line("idle activation"), "None");
-  assert.ok(run.at(-1).label.endsWith("→ None"));
+  assert.deepEqual(inputs, ["ask", ...typed]);
+  assert.ok(run.at(-1).label.endsWith("nothing waits · run ends"));
 });
 
 // Example 38 with the second input's mode as the film's setting: the history the runtime records, entry by entry.
@@ -291,7 +320,7 @@ test("with either mode the film records the history the runtime records", { skip
     const run = events("steering", { mode }).events;
     const history = run.at(-1).bars.history.filter((part) => part.actor !== "loop")
       .map((part) => role[part.actor] ?? part.label);
-    assert.deepEqual(history, real.history, mode);
+    assert.deepEqual(history, real.history.map((entry) => entry === "root" ? "ask" : entry), mode);
     const requests = run.filter((event) => event.label.startsWith("request #")).map((event) => event.label.split(" · ")[1]);
     assert.deepEqual(requests, real.requests, mode);
   }

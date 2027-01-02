@@ -80,15 +80,30 @@ const distance = ([x1, y1], [x2, y2]) => Math.hypot(x2 - x1, y2 - y1);
 const laneLength = lane => { const [[x1, y1], [x2, y2]] = lineEnds(lane); return Math.abs(x2 - x1) + Math.abs(y2 - y1); };
 // When a line that draws over `duration` reaches a share of its length, along the flight's easing.
 const [EX1, EY1, EX2, EY2] = MOTION.flightEase.match(/[\d.]+/g).map(Number);
-const reaches = (share, duration) => {
-  const curve = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+const curve = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+// Where along the easing's curve, from 0 to 1, the line has drawn `share` of its length.
+const reachedAt = share => {
   let [low, high] = [0, 1];
   for (let step = 0; step < 24; step++) {
     const mid = (low + high) / 2;
     if (curve(mid, EY1, EY2) < share) low = mid; else high = mid;
   }
-  return Math.round(duration * curve((low + high) / 2, EX1, EX2));
+  return (low + high) / 2;
 };
+export const reaches = (share, duration) => Math.round(duration * curve(reachedAt(share), EX1, EX2));
+// The rest of the flight's easing once a line has drawn `share` of its length, as a timing function of its own: the
+// curve's tail past that point, split off by de Casteljau and scaled to run from 0 to 1, so a line drawn from there
+// on it moves as it would have moved had it drawn from its start (enterPlan).
+export function tailEase(share) {
+  const s = reachedAt(share), mix = (a, b) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+  const [p1, p2, p3] = [[EX1, EY1], [EX2, EY2], [1, 1]];
+  const [a, b, c] = [mix([0, 0], p1), mix(p1, p2), mix(p2, p3)];
+  const [ab, bc] = [mix(a, b), mix(b, c)], at = mix(ab, bc);
+  const scaled = ([x, y]) => [(x - at[0]) / (1 - at[0]), (y - at[1]) / (1 - at[1])];
+  const [[x1, y1], [x2, y2]] = [scaled(bc), scaled(c)];
+  const clamp = x => Math.max(0, Math.min(1, x));
+  return `cubic-bezier(${[clamp(x1), y1, clamp(x2), y2].map(v => Math.round(v * 1e4) / 1e4).join(", ")})`;
+}
 
 // When each change from `before` to `after` moves, in ms from the start. `boxes` are the scene's parts, each
 // `{ id, box }`; `lanes` its lines, each `{ id, from, to, y | x }` or `{ id, d }`; `mirrors` names, for a detail
@@ -158,9 +173,9 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, stoo
   // thing sets off with the line it rides, from the part the line leaves to the part it reaches, as Sessions' call
   // comes back from Model Client along the reply once the request has reached it; one that rides none sets off once
   // the lines and things that land in the part it leaves, or in the part its panel magnifies, have landed there, as
-  // Capabilities' writes leave the process once the script has reached it and Final State's receipts move once the
-  // line into July has, and before the lines after them. Each waits only on what comes before it, so
-  // nothing waits on itself; things that leave one place together set off a little apart, so each is seen.
+  // Capabilities' writes leave the process once the script has reached it, and before the lines after them. Each
+  // waits only on what comes before it, so nothing waits on itself; things that leave one place together set off a
+  // little apart, so each is seen.
   const chain = [...lit].sort((a, b) => after.active.indexOf(a.id) - after.active.indexOf(b.id));
   const inner = point => holders(boxes, point)[0];
   // The part a thing sets off from, where it stood.
@@ -236,8 +251,8 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, stoo
         : effect(item.kind === "leave" ? before.things[key].at : at);
       item.moment = arrival === undefined ? 0 : item.kind === "leave" ? Math.max(0, arrival - MOTION.fade) : arrival;
       // One the frame names in `first` changes before anything sets off, and one it names in `last` once everything
-      // has landed, so neither is cut by what passes over it, as Agent Teams' "waiting" goes before the run slot
-      // comes and "idle" comes once the slot has left.
+      // has landed, so neither is cut by what passes over it, as Agent Teams' "idle" goes once the message that wakes
+      // its teammate has come.
       if (play && after.first?.includes(key)) item.moment = 0;
       if (play && after.last?.includes(key)) item.moment = landed;
       ends.push(item.moment + MOTION.fade);
@@ -264,6 +279,40 @@ export function deferPlan(plan, wait) {
     parts: each(plan.parts, (_, at) => at + wait), moves: each(plan.moves ?? {}, (_, item) => timed(item)),
     lanes: each(plan.lanes, (_, item) => timed(item)),
     metrics: plan.metrics + wait, end: plan.end + wait };
+}
+
+// A frame whose motion first plays where the page does not show it, as the request and reply a phone's film draws high
+// over the panel its row lands in while the page stands on that panel, plays that part within `within` ms: every time
+// up to `until` closes up in proportion, and each after it comes as much sooner, so what the reader watches for lands
+// soon after the page arrives, in the order the frame plays it (flow.mjs followRows).
+export const UNSEEN = 400;
+export function hastenPlan(plan, until, within = UNSEEN) {
+  if (until <= within) return plan;
+  return retime(plan, t => (t <= until ? t * within / until : t - until + within));
+}
+// A plan with each of its times moved by `at`, a flight's or a line's duration with its ends.
+function retime(plan, at) {
+  const timed = item => {
+    const next = { ...item };
+    for (const key of ["depart", "land", "moment"]) if (key in item) next[key] = at(item[key]);
+    if ("depart" in item && "duration" in item) next.duration = at(item.depart + item.duration) - next.depart;
+    return next;
+  };
+  const each = (group, move) => Object.fromEntries(Object.entries(group ?? {})
+    .map(([key, value]) => [key, move(value)]));
+  return { ...plan, things: each(plan.things, timed), parts: each(plan.parts, at), moves: each(plan.moves, timed),
+    lanes: each(plan.lanes, timed), metrics: at(plan.metrics), end: at(plan.end) };
+}
+// A frame whose first line comes into the room partway along, as a phone's line from a panel above the header down to
+// the panel the page stands on, draws it from there (flow.mjs followRows): the line starts at `share` of its length
+// on the rest of its easing (tailEase), and every time after it sets off comes as much sooner as its tip took to get
+// that far, so what the reader watches draws as it would have, without the wait for the part the page does not show.
+export function enterPlan(plan, { lane: id, share }) {
+  const line = plan.lanes[id], duration = line.duration ?? MOTION.travel, cut = reaches(share, duration);
+  if (cut <= 0) return plan;
+  const next = retime(plan, t => (t <= line.depart ? t : Math.max(line.depart, t - cut)));
+  next.lanes[id] = { ...next.lanes[id], depart: line.depart, duration: duration - cut, start: share };
+  return next;
 }
 
 // The spans a follow keeps in view, each the stage's x from `from` to `to`, `at` the moment it acts and `head` the
@@ -342,14 +391,24 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
 // being its middle); each part whose look changes, its gate's included; each line a step starts to use; and the parts
 // the frame names (`about`): `span`, from its top to its bottom; `end`, where the things it changes stand after it,
 // with the parts it names, its effect, or null; `marks`, where those of them it marks stand (a class, as a new row's,
-// or lit or named), or null; and `adds`, where those it marks stand with those it brings into view unmarked, as a
-// worker's pill for its turn, and the parts it names, as Final State's july/ over the files Tools moves in it, or
-// null. Null where nothing changes. A thing put out of sight where it starts counts from there as it comes out
-// (planFlowMotion's `emerge`) where `mode` is `play`, so where it sets off is kept with where it lands.
+// or lit or named), or null; `adds`, where those it marks stand with those it brings into view unmarked, as a
+// worker's pill for its turn, and the parts it names, or null; and `brings`, each thing it brings, its top and
+// bottom: one it shows that was not shown or stood elsewhere, that takes a look (an `is-` class) or the step's light
+// it did not have, or that it names, and not one that only changes face or loses its light, as a gauge does once its
+// request is sent, or null; and `shown`, each thing it
+// changes that shows once it has, those it brings among them, or null. Where the frame says which things its sentence
+// is about (`lead`), `lead` is their top and bottom, and `rows` each thing the stage shows then. Null where nothing
+// changes. A thing put out
+// of sight where it starts counts from there as it comes out (planFlowMotion's `emerge`) where `mode` is `play`, so
+// where it sets off is kept with where it lands.
+const looksOf = (is) => is.split(/\s+/).filter((look) => look.startsWith("is-"));
 export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "play") {
-  const ys = [], ends = [], marks = [], adds = [];
+  const ys = [], ends = [], marks = [], adds = [], brings = [], shown = [];
   const thing = ([, y], height = 0, into = ys) => into.push(y - height / 2, y + height / 2);
   const marked = (key) => after.things[key].is || after.active.includes(key) || (after.about ?? []).includes(key);
+  const brought = (key, was, now) => !was.show || !same(was.at, now.at)
+    || looksOf(now.is).some((look) => !looksOf(was.is).includes(look))
+    || (after.active.includes(key) && !before.active.includes(key)) || (after.about ?? []).includes(key);
   for (const key of Object.keys(after.things)) {
     const was = before.things[key], now = after.things[key];
     if (was.show === now.show && same(was.at, now.at) && thingLook(before, key) === thingLook(after, key)) continue;
@@ -357,6 +416,11 @@ export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "
     if (was.show || emerges) thing(was.at, heights[key]);
     if (now.show) [ys, ends, ...(marked(key) ? [marks, adds] : was.show ? [] : [adds])]
       .forEach(into => thing(now.at, heights[key], into));
+    if (now.show) {
+      const half = (heights[key] ?? 0) / 2, box = [now.at[1] - half, now.at[1] + half];
+      shown.push(box);
+      if (brought(key, was, now)) brings.push(box);
+    }
   }
   for (const { id, box: [, y, , height] } of boxes) {
     const named = (after.about ?? []).includes(id);
@@ -369,7 +433,11 @@ export function flowRows(before, after, { boxes, lanes }, heights = {}, mode = "
   }
   const extent = list => [Math.min(...list), Math.max(...list)];
   const some = list => (list.length ? extent(list) : null);
-  return ys.length ? { span: extent(ys), end: some(ends), marks: some(marks), adds: some(adds) } : null;
+  const boxOf = (key) => [-1, 1].map((side) => after.things[key].at[1] + side * (heights[key] ?? 0) / 2);
+  const lead = some((after.lead ?? []).flatMap(boxOf));
+  return ys.length ? { span: extent(ys), end: some(ends), marks: some(marks), adds: some(adds),
+    brings: brings.length ? brings : null, shown: shown.length ? shown : null,
+    ...lead && { lead, rows: Object.keys(after.things).filter((key) => after.things[key].show).map(boxOf) } } : null;
 }
 
 // Where the page goes for a frame of a figure taller than the screen whose things travel, come out of sight or are
@@ -643,6 +711,19 @@ export function mountFlowMotion(root) {
     else node.after(ghost);
     return ghost;
   }
+  // A row whose panel trades its place with another (flow.mjs `shares`) goes or comes with its panel, as the frame
+  // begins: what leaves fades over the first half of `fade` and what comes over the second, as the panels do
+  // (tools-walkthrough.css). Held until its own look changes, it would stand in the other's panel until then, and the
+  // panel that came would wait without its rows, as the Session that Agent Teams' checker kept would until the
+  // message comes. Returns whether the thing is such a row.
+  function trades(node, was, opacity) {
+    const gone = node.classList.contains("is-gone"), half = MOTION.fade / 2;
+    if (gone === was.className.split(" ").includes("is-gone")) return false;
+    if (was.opacity !== opacity) {
+      animate(node, [{ opacity: was.opacity }, { opacity }], half, { delay: gone ? 0 : half });
+    }
+    return true;
+  }
   // A thing's new look, coming in from the old one at `delay`: each part of it recolored, or, where its words move or
   // change, a ghost of the old thing under the new one, which keeps at full ink every word the new look keeps, those
   // a few pixels away gliding there, while its other words fade out over the first half of a `fade`; the new look
@@ -671,7 +752,9 @@ export function mountFlowMotion(root) {
         { delay: delay + MOTION.fade, finish: () => ghost.remove() });
       return { ghost, end: delay + 2 * MOTION.fade };
     }
-    if (!emerging && Math.abs(was.opacity - opacity) > 0.01) animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay });
+    if (!emerging && !trades(node, was, opacity) && Math.abs(was.opacity - opacity) > 0.01) {
+      animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay });
+    }
     const looks = nodes.map((each, index) => [each, was.paint[index], getComputedStyle(each)]);
     const turns = looks.filter(([, old, now], index) => index > 0 && old.visibility !== now.visibility);
     const swaps = turns.some(([, , now]) => now.visibility === "visible")
@@ -692,8 +775,8 @@ export function mountFlowMotion(root) {
 
   // A thing on its way stands over every other, on its own ground where it has none, from when it sets off until it
   // lands (FLYING), so it passes over rows and names and never mixes its words with theirs. The ground lies under what
-  // it shows: a box that draws nothing and only holds one other, as Agent Teams' run slot holds its pill, gives it to
-  // that one, so no empty ground travels round the thing.
+  // it shows: a box that draws nothing and only holds one other gives it to that one, so no empty ground travels round
+  // the thing.
   const clear = node => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)";
   const holder = node => node.children.length === 1 && clear(node) && !parseFloat(getComputedStyle(node).borderTopWidth)
     && ![...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.data.trim());
@@ -774,9 +857,9 @@ export function mountFlowMotion(root) {
   // its words in what appears over it while it fades, as Agent Teams' "running" where "completed" takes its spot,
   // fades apart from it so two words never share the spot: out over the first half of that one's fade, from when it
   // begins (`swaps`, by key), the new one in over the second. A thing that leaves whose words all come back, in their
-  // order and as one piece, in a thing that appears farther off than NEAR, as Agent Teams' "Waiting for the team." a
-  // row higher in the lead's next run, is the same row in a new place: it glides there (`glides`, by key: what it
-  // becomes, `other`, and how far, `by`, [x, y] on the screen), and that one shows as it arrives.
+  // order and as one piece, in a thing that appears farther off than NEAR is the same row in a new place: it glides
+  // there (`glides`, by key: what it becomes, `other`, and how far, `by`, [x, y] on the screen), and that one shows as
+  // it arrives.
   function placesOf(leaving, appearing) {
     const all = appearing.map(item => ({ ...item, words: wordsAt(item.node) }));
     const holds = new Map(), half = new Set(), swaps = new Map(), glides = new Map(), taken = new Set();
@@ -973,7 +1056,7 @@ export function mountFlowMotion(root) {
       const to = style.transform, opacity = Number(style.opacity);
       if (!item) {
         // A thing the frame leaves alone settles from wherever an interrupted motion left it.
-        if (was.transform !== to || Math.abs(was.opacity - opacity) > 0.01) {
+        if (!trades(node, was, opacity) && (was.transform !== to || Math.abs(was.opacity - opacity) > 0.01)) {
           animate(node, [{ transform: was.transform, opacity: was.opacity }, { transform: to, opacity }], MOTION.grow,
             { easing: MOTION.ease });
         }
@@ -991,7 +1074,7 @@ export function mountFlowMotion(root) {
         animate(node, [{ transform: was.transform }, { transform: to }], glide.duration,
           { delay: glide.delay, easing: glide.easing });
         if (item.look) restyled(restyle(node, was, moment, { glide }));
-        else if (Math.abs(was.opacity - opacity) > 0.01) {
+        else if (!trades(node, was, opacity) && Math.abs(was.opacity - opacity) > 0.01) {
           animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay: wait });
         }
       } else if (kind === "emerge") {
@@ -1081,7 +1164,14 @@ export function mountFlowMotion(root) {
     packets.forEach((node, index) => {
       const was = snapshot.packets[index], now = shown(node), lane = plan.lanes[node.dataset.flowPacket];
       if (!was && now) {
-        if (lane?.draw) {
+        if (lane?.draw && lane.start) {
+          // A line drawn from where it comes into the room (enterPlan) stays undrawn until it sets off, then starts
+          // at the share the page does not show, so the part it skips never shows drawn as the page glides.
+          const duration = lane.duration ?? MOTION.travel, off = lane.depart / (lane.depart + duration);
+          animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 0, offset: off },
+            { "--flow-progress": lane.start, offset: off, easing: tailEase(lane.start) }, { "--flow-progress": 1 }],
+          lane.depart + duration, { easing: "linear" });
+        } else if (lane?.draw) {
           animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 1 }], lane.duration ?? MOTION.travel,
             { delay: lane.depart, easing: MOTION.flightEase });
         } else fadeIn(node, wait);
@@ -1110,6 +1200,7 @@ export function mountFlowMotion(root) {
 
   return {
     capture, enter, reduced,
+    animate: runner.animate,
     clear: runner.clear,
     pause: runner.pause,
     resume: runner.resume,

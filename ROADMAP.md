@@ -96,7 +96,7 @@ reference documentation, and a lesson with an authored figure.
 - [x] [Retrieval memory](docs/phase11-retrieval.md) — scoped ranked search, provenance, revisions, expiry and tombstones
 - [x] [Programmatic tools](docs/phase12-programmatic.md) — bounded code interpreter, guarded inner calls, intermediate-data reduction
 - [x] [Durable approvals](docs/phase13-approvals.md) — persisted pending decisions, exact-call binding, explicit trusted resolution
-- [x] [Agent coordination](docs/phase14-coordination.md) — bound worker identities, isolated drafts, claims, revision-safe publishing and mail
+- [x] [Shared state](docs/phase14-coordination.md) — bound worker identities, isolated drafts, claims, revision-safe publishing and mail
 - [x] [Durable swarm admission](docs/reference/swarm-scheduling.md) — immutable dependencies, persisted claim attempts, optional leases, verification and ownership fencing
 - [x] Replay-safe expiry recovery versus uncertain effects, explicit host resolution, cancellation records and real process-loss tests
 - [x] Question-driven ownership timeline and dependency diagram, checked against Python transitions and exportable as SVG
@@ -164,11 +164,24 @@ reference documentation, and a lesson with an authored figure.
 - [x] A copy of the agent's own tool evolved the same way; a lookup of the grader's answers or an edit to its task file fails where the sandbox hides them, and the examples stop where no sandbox can
 - [ ] Islands and novelty in the archive, and evaluation spread over several processes
 
+## [Recursive self-improvement](docs/phase29-recursive-improvement.md)
+
+- [x] `improve_proposer()`: the instructions that rewrite an agent's prompt, improved by the proposer that was kept, each new one tested from the same agent, with the same rounds, on an exam no proposer reads (example 85)
+- [ ] Several runs of each proposer, compared with their spread, so that a live model's luck does not decide
+- [ ] An archive of proposers, and a proposer whose code changes as well as its instructions
+
 ## [Benchmarks](docs/phase25-benchmarks.md)
 
 - [x] `ResolveTask` and `Resolver`: a SWE-bench-shaped task validated before its trials, a patch graded on a fresh copy with the test files reset, and an optional audit of the diff
 - [x] A run graded by the final state it leaves, with an infeasible task, null baselines and parameters drawn per trial (example 65)
 - [ ] A web task graded by its server's database, and a held-out task set that is refreshed
+
+## [Done checks](docs/phase28-done-check.md)
+
+- [x] `done_check` on an `Agent` or on one run: a function of the application's that rules on every final answer before it is stored; a refused one goes back with the reason, and the ruling is on `Run.check`, in `Run.audit` and in an event
+- [x] `DoneCheck`: a command in a sandbox whose exit code is the ruling, with a cap on rounds, a check that could not run told apart from one that failed, and an observe mode that only records (example 83)
+- [x] The ruling beside the answer in a subagent's report, a teammate's idle notice, a swarm's row, a durable submission and an always-on agent's record of a wake, and as a trial's failure cause
+- [ ] The ruling in a child journal's record and an A2A reply, checks that take over 120 seconds, a second try for one that could not run, a way for the model to say a task cannot be done, and a trace span and a CLI option for the check
 
 ## [Orchestration](docs/phase27-orchestration.md)
 

@@ -1,3 +1,5 @@
+import { glidePage } from "./figure-motion.mjs";
+import { films } from "./films.mjs";
 import { flowMarkup, mountFlow } from "./flow.mjs";
 import { hangingLines, highlightJSON, highlightPython } from "./highlight.mjs";
 import { requestBars } from "./lead-ins.mjs";
@@ -6,13 +8,15 @@ import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
 import { sketchMarkup } from "./sketches.mjs";
-import { mountSwarmFigures, swarmBasicsMarkup, swarmRoutesMarkup, swarmScheduleMarkup } from "./swarm-figures.mjs";
-import { emphasis, plain } from "./text.mjs";
+import { mountSwarmFigures, swarmResultsMarkup, swarmRoutesMarkup, swarmScheduleMarkup } from "./swarm-figures.mjs";
+import { emphasis, plain, textWidth } from "./text.mjs";
+import { figureInView, headerHeight } from "./timeline.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
 // comparison works by eye, by keyboard or with a screen reader. A table and a list of terms sit in the frame
 // of a still figure, under their heading.
-const headingId = title => "resource-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const headingId = title => "resource-"
+  + title.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, "-").replace(/^-|-$/g, "");
 
 // A row's tone (`rowTones`, ok or bad) colors the verdict in one column, which the table names by its heading
 // (`toneColumn`); a table that names none colors its last. So a verdict has one color in every lesson.
@@ -26,13 +30,14 @@ export const toneColumn = (block) => {
 // whole: a split never falls inside one.
 const KEPT = /\[[^\]]+\]\((?:#\/|https:\/\/)[^)\s]+\)|`[^`]+`|\*\*.+?\*\*/g;
 
-// A row's name written "Name: detail" parts at its first ": " outside a link, code or bold span: the name stands on
-// its own line and the detail, quieter, under it ("A shadow git repository: Cline"). Gives [name, detail, the mark
-// that parted them]; a name with none is [name, "", ""].
+// A row's name written "Name: detail" parts at its first ": ", or in Chinese "：", outside a link, code or bold span:
+// the name stands on its own line and the detail, quieter, under it ("A shadow git repository: Cline"). Gives [name,
+// detail, the mark that parted them]; a name with none is [name, "", ""].
 export function nameParts(text) {
   const kept = [...text.matchAll(KEPT)].map(match => [match.index, match.index + match[0].length]);
-  for (let at = text.indexOf(": "); at >= 0; at = text.indexOf(": ", at + 1))
-    if (!kept.some(([start, end]) => at >= start && at < end)) return [text.slice(0, at), text.slice(at + 2), ": "];
+  for (const { 0: mark, index: at } of text.matchAll(/: |：/g))
+    if (!kept.some(([start, end]) => at >= start && at < end))
+      return [text.slice(0, at), text.slice(at + mark.length), mark];
   return [text, "", ""];
 }
 
@@ -45,10 +50,10 @@ export function nameParts(text) {
 export function leadParts(text) {
   const open = /^\*\*(.+?)\*\*/.exec(text);
   if (!open) return [null, text, ""];
-  const [, lead, inside] = /^(.*?)([.,:;]?)$/.exec(open[1]);
-  const [after] = /^[.,:;]?\s*/.exec(text.slice(open[0].length));
+  const [, lead, inside] = /^(.*?)([.,:;。，：；]?)$/.exec(open[1]);
+  const [after] = /^[.,:;。，：；]?\s*/.exec(text.slice(open[0].length));
   const detail = text.slice(open[0].length + after.length);
-  if (detail && !inside && !after.trim() && !/[?!]$/.test(lead)) return [null, text, ""];
+  if (detail && !inside && !after.trim() && !/[?!？！]$/.test(lead)) return [null, text, ""];
   return [lead, detail, inside + after];
 }
 
@@ -69,29 +74,29 @@ export const cellText = (text) => {
     detail ? `${parted(mark)}<span class="cell-detail">${emphasis(detail)}</span>` : ""}`;
 };
 
-// What a line of so many characters needs of a table's width from 1024px up, with the gap before its column.
+// What a line of so many letters (`textWidth`) needs of a table's width from 1024px up, with the gap before its column.
 const lineShare = (chars) => Math.round(chars * 0.6 + 8);
 // A value column's longest line: its heading, or a cell's lead or detail, each a line of its own.
-const longestLine = (block, at) => Math.max(plain(block.columns[at]).length,
-  ...block.rows.flatMap((row) => leadParts(row[at] ?? "").slice(0, 2)).map((line) => plain(line).length));
+const longestLine = (block, at) => Math.max(textWidth(plain(block.columns[at])),
+  ...block.rows.flatMap((row) => leadParts(row[at] ?? "").slice(0, 2)).map((line) => textWidth(plain(line))));
 
 // The row names' column takes a share of the table set by its longest name (the part before a detail) and its
 // heading, from 14% for a number, so that from 1024px up a name stands on one line where it can. Beside two or more
 // columns of sentences a phrase takes at most 26%; beside values that are all a few words (`compactValues`), or one
 // column, which have room to spare, up to 40%, so "Both, then a reranker takes the top 150 to 20" no longer leaves
 // "20" on a line of its own beside columns three-quarters empty (R9C-02). Beside a verdict and one column of
-// sentences (`verdictColumn`) it takes up to 40% too, where that column keeps what its longest line needs, so
-// Trajectory's trials stand on one line beside their records. The value columns share the rest equally
+// sentences (`verdictColumn`) it takes up to 40% too, where that column keeps what its longest line needs, so a
+// long name stands on one line beside its grounds. The value columns share the rest equally
 // (`table-layout: fixed`), so alternatives set side by side always compare at one width; a verdict alone takes less
 // (`verdictShare`).
 export function nameShare(block) {
-  const names = block.rows.map(([name]) => plain(nameParts(name)[0]).length);
+  const names = block.rows.map(([name]) => textWidth(plain(nameParts(name)[0])));
   const verdict = verdictColumn(block);
   const need = (at) => lineShare(longestLine(block, at));
   const most = verdict > 0 && block.columns.length === 3
     ? Math.max(26, Math.min(40, 100 - need(verdict) - need(3 - verdict)))
     : compactValues(block) || block.columns.length === 2 ? 40 : 26;
-  return Math.min(most, Math.max(14, lineShare(Math.max(plain(block.columns[0]).length, ...names))));
+  return Math.min(most, Math.max(14, lineShare(Math.max(textWidth(plain(block.columns[0])), ...names))));
 }
 
 // A table's verdict column: a short answer in each row, beside a column of sentences that gives its grounds, as
@@ -104,7 +109,7 @@ export function verdictColumn(block) {
   if (block.columns.length < 3 || compactValues(block)) return -1;
   const cells = (at) => block.rows.map((row) => leadParts(row[at] ?? ""));
   const short = (at) => cells(at)
-    .every(([lead, detail]) => lead !== null && plain(lead).length <= 24 && plain(detail).length <= 24);
+    .every(([lead, detail]) => lead !== null && textWidth(plain(lead)) <= 24 && textWidth(plain(detail)) <= 24);
   const toned = block.rowTones ? toneColumn(block) : -1;
   if (toned > 0) return short(toned) ? toned : -1;
   return block.columns.findIndex((_, at) => at > 0 && short(at) && cells(at).every(([, detail]) => !detail));
@@ -134,7 +139,7 @@ export function tableShares(block) {
 
 // Every value of a table, and of its total, is a few words, so on a phone two stand side by side.
 export const compactValues = (block) => [...block.rows, ...(block.footer?.length > 2 ? [block.footer] : [])]
-  .every(cells => cells.slice(1).every(cell => plain(cell).length <= 24));
+  .every(cells => cells.slice(1).every(cell => textWidth(plain(cell)) <= 24));
 
 // A table of three or more columns stacks on a phone (lead-ins.css): each row stands as a block under its name,
 // each value under the name of its column, which `data-label` carries; where every value is a few words
@@ -211,19 +216,20 @@ function resource(block, id, share = 0) {
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
         : lessonDiagramMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // The lesson's parts, with the state each holds, played as a flow figure, and a note under it as a diagram has.
-    // A lesson that plays two names its other by `figure`, as Plans & Verification names its plan's steps.
+    // A lesson that plays two names its other by `figure`.
     case "flow":
       return flowMarkup(block.figure ?? id)
         + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
-    case "swarm-basics":
-      return swarmBasicsMarkup(block);
     case "swarm-routes":
       return swarmRoutesMarkup(block);
     case "swarm-schedule":
       return swarmScheduleMarkup(block);
+    // A study's results drawn as a chart, with the values its source prints: Letta's runs in Sharing a Finding.
+    case "swarm-results":
+      return swarmResultsMarkup(block);
     // A section with a still picture of its own: its heading, a sentence or two, the picture and a note (sketches.mjs).
     case "sketch":
       return sketchMarkup(block);
@@ -247,10 +253,13 @@ export function lessonResourcesMarkup(lesson, place = null) {
     lesson.id, block.kind === "terms" && beside(at) ? nameShare(beside(at)) : 0)).join("")}</div>`;
 }
 
+// A lesson with resources plays its film as its Run trace, an entry under Go deeper. Sharing a Finding has no film,
+// since its designs are not this runtime's, and so no entry.
+export const hasTrace = (lesson) => Boolean(lesson.resources) && lesson.id in films;
+
 export function mountLessonResources(root, id) {
   const primary = root.querySelector(".lesson-resources");
-  // A lesson may play a diagram and a flow, or two flows, as Plans & Verification plays its plan's steps, then plan
-  // mode: each runs alone, under the name it was drawn with.
+  // A lesson may play a diagram and a flow, or two flows: each runs alone, under the name it was drawn with.
   const diagram = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
   const flows = [...primary.querySelectorAll(".flow")].map((figure) => mountFlow(figure, figure.dataset.flow));
   let replayed = null;
@@ -264,16 +273,21 @@ export function mountLessonResources(root, id) {
     slot.innerHTML = replay.open ? lessonDiagramMarkup(id) : "";
     replayed = replay.open ? mountLessonDiagram(slot, id) : null;
   });
-  // The Run trace is an entry under Go deeper; opening it plays the run under the two lists.
+  // The Run trace is an entry under Go deeper; opening it plays the run under the two lists, most often past the
+  // screen's foot, so the page goes to it, and the focus with it.
   const trace = root.querySelector(".lesson-run-trace");
   const opener = root.querySelector(".more-trace");
-  opener.addEventListener("click", () => {
+  opener?.addEventListener("click", () => {
     const open = trace.hidden;
     trace.hidden = !open;
     opener.setAttribute("aria-expanded", String(open));
     trace.innerHTML = open ? playerMarkup(id, { trace: true }) : "";
-    if (open) mountPlayer(trace);
-    else stopPlayer();
+    if (!open) return stopPlayer();
+    mountPlayer(trace);
+    const by = figureInView(trace.getBoundingClientRect(), { header: headerHeight(), screen: innerHeight });
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (by !== null) glidePage(scrollY + by, { on: trace, instant });
+    trace.focus({ preventScroll: true });
   });
   return () => { diagram?.(); flows.forEach((release) => release?.()); replayed?.(); search(); swarms(); };
 }

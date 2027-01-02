@@ -13,6 +13,7 @@ import { leadIn } from "../book/learn/lead-ins.mjs";
 import { flowMarkup, flowStages, flowState, HISTORY_RUN, LOOP_RUN, LOOP_STEPS, STREAM_RUN, SYSTEM_RUN, TOOLS_RUN }
   from "../book/learn/flow.mjs";
 import { events } from "../book/learn/films.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -112,7 +113,7 @@ test("Message History's figure is example 66's two runs: the whole history sent,
   assert.deepEqual(last.holds.detailSession.filter((key) => rows[key].tag === "not sent"), ["sIntroOut", "sHelloOut"]);
   // The run without history builds request 2 as the example does.
   assert.match(readFileSync(new URL("examples/66_message_history.py", root), "utf8"), /messages\[-1:\]/);
-  assert.ok(frames.some((frame) => frame.state.caption.includes("messages[-1:]")));
+  assert.ok(frames.some((frame) => plain(frame.state.caption).includes("messages[-1:]")));
 });
 
 test("System Prompt plays what example 47 prints: the rule and the project's file, in front of every request, never stored",
@@ -154,7 +155,7 @@ test("System Prompt's figure puts example 47's rule and AGENTS.md in front of ea
   // that line, not the app, which the overview does not draw (R21).
   const join = frames.find((frame) => frame.state.active.includes("join"));
   assert.equal(join.state.things.joined.is, "is-new");
-  assert.match(join.state.caption, /^AGENTS\.md’s rule is joined to it/);
+  assert.match(plain(join.state.caption), /^AGENTS\.md’s rule is joined to it/);
   assert.ok(!flowMarkup("system").includes('data-part="app"'));
   assert.ok(flowMarkup("system").includes('data-edge="join"') && !flowMarkup("system").includes('data-edge="read"'));
   assert.ok(flowMarkup("system").includes('<span class="is-added">Begin with the term.</span>'));
@@ -199,8 +200,8 @@ test("Tools & Execution's figure is example 03's run: its tools, its message, th
       ["add", "add(a=2, b=3) returns 5", ""]]);
   // The model is sent all of a definition but the function, and the frame that says so tags each function "stays in
   // Tools" (R17), which it says to the end.
-  const why = frames.findIndex((frame) => frame.state.caption.includes("stays in Tools"));
-  assert.equal(frames[why].state.caption, "Only the function stays in Tools; the request carries the other three.");
+  const why = frames.findIndex((frame) => plain(frame.state.caption).includes("stays in Tools"));
+  assert.equal(plain(frames[why].state.caption), "Only the function stays in Tools; the request carries the other three.");
   const names = TOOLS_RUN.tools.map(([name]) => name);
   for (const [n, frame] of frames.entries()) for (const name of names) {
     const [def, keep] = [`def_${name}`, `keep_${name}`].map((key) => frame.state.things[key]);

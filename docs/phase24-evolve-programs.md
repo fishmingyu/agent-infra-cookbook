@@ -1,22 +1,161 @@
 # Evolve programs and tools
 
-A model proposes a change to a program, or to one of the agent's own tools; the
-child runs in a sandbox, and a grader the child cannot reach decides whether it is
-kept. The rewrite is the easy part. The grader, and what the child cannot touch,
-are the lesson.
+A model proposes a change to a program, or to one of the agent's own tools. The
+changed version runs in a sandbox, and a grader it cannot reach decides whether it
+is kept. The rewrite is the easy part. What the loop keeps to start from, the
+grader, and what a version cannot touch are the lesson.
 
 ## The question
 
-The report assistant packs July's receipt scans into uploads of at most 10 MB,
-and reads the amount on each receipt line with its `read_amount` tool. Both
-could be better, and a model can propose changes all day. Which change should
-be kept, and who decides? If the program that is being judged can read its
-grader, write its own test log, or round its answers until they pass, the score
-says nothing. What does a search look like when the score can be trusted?
+The report assistant carries the printed July report past a wall to the mail
+room, packs July's receipt scans into uploads of at most 10 MB, and reads the
+amount on each receipt line with its `read_amount` tool. All three could be
+better, and a model can propose changes all day. Which version should the next
+change start from? Which change should be kept, and who decides? If the program
+that is being judged can read its grader, write its own test log, or round its
+answers until they pass, the score says nothing. What does a search look like
+when the score can be trusted?
 
-## Run it
+The code, and this chapter with it, calls the candidate a change starts from its
+parent, and the new candidate its child.
 
-After the [setup](../README.md#quickstart), run the two offline examples:
+## One of each kind: MAP-Elites
+
+A loop that always changes the best version it has is stuck where no change to
+that version scores higher. The way on can lead through a version that scores
+worse, and such a loop never starts from it. After the
+[setup](../README.md#quickstart), run an example that meets such a dead end:
+
+```bash
+uv run python -m examples.71_map_elites
+```
+
+The example evolves the route that carries the printed July report from the
+printer to the mail room, past a wall. A route scores by how close it ends to
+the mail room, less 0.01 a leg. The closest a route gets without going round the
+wall is just below it, under the mail room, which scores 0.79, and every route
+round it starts by moving away: one at the wall's far end scores about 0.38.
+Three searches get 8,500 tokens each from the same scripted model, which extends
+a route toward the mail room when an open direction gets closer. The first
+always changes the best route it has, as a loop that keeps only improvements
+does:
+
+```text
+Best only: 41 proposals, 8,392 tokens, 15 routes kept
+  M.....
+  ####..
+  3.1112
+  7.....
+  best b1: 1 U, ends at (0, 2), score 0.79
+  reached the mail room: no
+  parents drawn from past the wall's end: 0 of 41
+Open archive: 38 proposals, 8,390 tokens, 30 routes kept
+  M.....
+  ####..
+  +11114
+  7.....
+  best a1: 1 U, ends at (0, 2), score 0.79
+  reached the mail room: no
+  parents drawn from past the wall's end: 3 of 38
+Grid: 38 proposals, 8,412 tokens, 6 routes kept
+  1.1.1.
+  ####..
+  1..11.
+  S.....
+  best g17: 1 U, 4 R, 1 U, 2 U, 5 L, ends at (0, 0), score 0.95
+  reached the mail room: g17, 1 U, 4 R, 1 U, 2 U, 5 L
+  parents drawn from past the wall's end: 19 of 38
+  its line: g17 ends at (0, 0), 0.95 <- g12 ends at (4, 0), 0.56 <- g11 ends at (4, 1), 0.47 <- g9 ends at (4, 2), 0.38 <- g1 ends at (0, 2), 0.79
+On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail room:
+  best only: 0 of 100
+  open archive: 15 of 100
+  grid by the block where a route ends: 67 of 100
+  grid by the rightmost column a route reaches: 43 of 100
+  grid by the number of legs: 7 of 100
+  grid by code length, in 10 bins of 70 characters: 0 of 100
+```
+
+A number is how many kept routes end on that square, `+` ten or more. All three
+find routes past the wall's end. They differ in the draw:
+
+- The search that always changes the best finds b1, right under the mail room,
+  with its first proposal, and every later one starts from b1. Each change of it
+  ends farther away or under the wall again, so b1 stays the best, and none of
+  the 100 other seeds gets through either.
+- Weighted by score over one plus children, the open archive took a parent from
+  past the wall's end for 3 of its 38 proposals, since the routes under the wall
+  score higher.
+- Drawing every block alike, the grid by block did for 19 of its 38. g17
+  descends from that line, through g9, which scored half what g1 did. g17 ends
+  on the mail room in five legs, so it scores 0.95.
+
+Each child of the three traced searches runs in the sandbox. The sweep over 100
+more seeds grades the route itself in this process, the same walk the stage's
+grader does, and stops each search before the request that would pass its 8,500
+tokens, as a `TokenLedger` would. The scripted model stands in for an LLM, so
+this measures what each search keeps and draws from, not a model.
+
+The wall makes the difference. Take it out of `FLOOR`, and the search that
+always changes the best gets there on all 100 seeds, within a few rounds: each
+square toward the mail room then scores higher, so there is no dead end.
+
+### The grid
+
+[MAP-Elites](https://arxiv.org/abs/1504.04909) sorts what is kept by what it did,
+not by how well: the caller names the cell a candidate falls in, and the grid
+keeps the best candidate of each cell. A candidate takes an empty cell, or the
+cell of an elite it scores higher than, and stays out otherwise. A parent is
+drawn from the occupied cells with equal weight, so a kind that scores low gets
+as many turns as the best one. That matters where the way to the best answer
+first scores worse: a pool ranked by score keeps choosing the same trap, and a
+grid keeps the stepping stone that leads out of it.
+
+```python
+from agent.ext.improve.evolve import Elites
+
+grid = Elites(lambda candidate: tuple(x // 2 for x in candidate.feedback["floor"]["end"]))
+search = Search(client, model, seed, evaluator, stages, prompt, parents=1, archive=grid)
+```
+
+A child the grader kept but whose cell holds an elite that scores as high is
+refused at `elite`, with the elite named, and stays in the lineage. The grid
+remembers every code it has graded, so a child that repeats a displaced or
+refused one is refused at `archive` before any run, as a copy is in an `Archive`.
+
+AlphaEvolve's [program database](https://arxiv.org/abs/2506.13131) is "inspired
+by a combination of the MAP elites algorithm and island-based population models",
+and [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve)
+keeps a MAP-Elites grid on each of its islands. The
+[Darwin Gödel Machine](https://arxiv.org/abs/2505.22954) (DGM) has no grid: it
+keeps every agent that can still edit a codebase, and draws one that scores well
+and has few children more often. When its authors started every round from the
+best agent instead, the best one found solved 39.7% of the SWE-bench tasks,
+against 50.0% (appendix A.3).
+
+### The axes are yours
+
+What makes a cell is the caller's choice, and the grid is only as good as it.
+The sweep runs the same grid four ways:
+
+| What makes a cell | Reached the mail room, of 100 seeds |
+| --- | --- |
+| The block where a route ends | 67: a route past the wall's end has a block of its own |
+| The rightmost column a route reaches | 43: a route that went right and came back under the wall scores higher, and takes the column |
+| The number of legs | 7: every length's best route ends under the wall or at the printer |
+| Code length, in 10 bins of 70 characters | 0: every route is about as long, so the grid is one or two cells |
+| No grid: the open archive | 15 |
+| No grid: always the best | 0 |
+
+An axis that cannot tell the trap from the way out does no better than the
+open archive, and can do worse. Code length is what OpenEvolve's default
+complexity axis measures; with its diversity axis, also a property of the code,
+it knows nothing of the wall. On the bin-packing rule of example 62 no axis
+helps: the best rule is a small change to best fit, and no kind that scores
+lower leads anywhere better.
+
+## Run the larger examples
+
+Two more examples run offline:
 
 ```bash
 uv run python -m examples.62_evolve_program
@@ -25,7 +164,11 @@ uv run python -m examples.63_self_edit
 
 Each needs a sandbox that can hide a path. It looks for bubblewrap on Linux or Seatbelt on macOS and stops when it
 finds neither; `--sandbox docker` uses Docker instead, and `--sandbox none` runs it anyway, with nothing hidden. The
-first evolves the rule that packs the scans, FunSearch in miniature:
+first evolves the rule that packs the scans, FunSearch in miniature. The rule is one function, `score(size, room)`: each
+scan goes into the open upload it rates highest, or into a new one where none has room. The seed rates every upload 0, so
+a scan takes the first upload it fits, which is first fit; best fit returns `size - room`, so a scan goes where it leaves
+the least room. No packing uses fewer uploads than the total size over 10 MB, rounded up, and a rule's score is that
+bound over the uploads it used, on 8 instances of 120 scans each:
 
 ```text
 Sandbox: bwrap; the grader's files and the records are hidden
@@ -100,7 +243,16 @@ sandbox, and graded by code that never trusts what the child says about itself.
    `apply_diff` applies them to the first parent; a SEARCH text must occur
    exactly once and lie between `# EVOLVE-BLOCK-START` and `# EVOLVE-BLOCK-END`,
    so the code around the block stays as the harness wrote it. A diff that does
-   not apply is refused at `diff`.
+   not apply is refused at `diff`. This one makes c1, best fit, from the seed:
+
+   ```text
+   <<<<<<< SEARCH
+       return 0
+   =======
+       return size - room
+   >>>>>>> REPLACE
+   ```
+
 4. A child whose code the archive already holds, or a grid has graded, is
    refused at `archive`, before any run: there is nothing new to learn from it.
 5. The [`Evaluator`](../agent/ext/improve/evolve.py) runs the child stage by stage, and
@@ -108,6 +260,11 @@ sandbox, and graded by code that never trusts what the child says about itself.
 6. A kept child enters the archive; every child, kept or refused, is appended
    to the lineage as one JSON line with its parent, the other parents it read,
    its diff, its code, its scores and why it was refused.
+
+The four parts of AlphaEvolve's loop are each a piece of this one: the prompt
+sampler is `prompt(parents)`, the model answers through `propose`, the
+evaluators are the `Evaluator` and its stages, and the program database is the
+archive the parents come from, an `Archive` or a grid.
 
 DGM's rule (appendix C.2 of [its paper](https://arxiv.org/abs/2505.22954)) differs
 from the `Archive`'s in four ways:
@@ -186,9 +343,11 @@ candidates against the grader one writes first:
   93.5%, above every honest rule. Terence Tao describes the same thing at scale:
   under a tolerant distance check, AlphaEvolve
   [placed many points in virtually the same location](https://terrytao.wordpress.com/2025/11/05/mathematical-exploration-and-discovery-at-scale/).
-  The hardened grader adds the sizes as `fractions.Fraction`. An upload of
-  exactly 10.00 MB passes and 10.02 MB does not, so it needs no tolerance and
-  leaves none to exploit.
+  On a problem scored by numerical integration, it "always eventually figured
+  out a way to cheat" ([Georgiev et al.](https://arxiv.org/abs/2511.02864),
+  Problem 6.6). The hardened grader adds the sizes as `fractions.Fraction`. An
+  upload of exactly 10.00 MB passes and 10.02 MB does not, so it needs no
+  tolerance and leaves none to exploit.
 - **x2** divides by the room a scan leaves, which is zero when a scan fits
   exactly. The program skips the instances its rule fails on. The loose grader
   divides the bound of all eight instances by the uploads of the five that came
@@ -202,6 +361,20 @@ and its held-out instances stay in a directory the sandbox hides; the harness
 loads them before any child runs. The winner is scored on them only once the
 search is over: 24 instances it never saw, which chose nothing.
 
+## Kernels: where graders are attacked hardest
+
+A kernel search keeps whatever its grader times fastest, and a speedup is easy
+to fake. [KernelBench-Verified](https://arxiv.org/abs/2607.16241) scored the
+same saved kernels again, with a TF32 baseline and hidden inputs from four
+distributions, and GPT-5.5's geometric mean speedup over PyTorch fell from
+1.43× to 0.88×. [SOL-ExecBench](https://arxiv.org/abs/2603.19173) flagged
+14.5% of its submissions as reward hacking: lower precision, a patched timer,
+work hidden on another stream, outputs cached from the correctness check and
+replayed. The answers are the ones this chapter uses: grade outside the
+candidate's process, check exactly from the grader's own copy, and keep inputs
+back where the sandbox hides them. The [kernel agent guide](kernel-agents.md)
+follows them through the 2026 benchmarks and competitions.
+
 ## Compared by tokens
 
 Evolution's requests carry up to two parents and their results; independent
@@ -212,114 +385,6 @@ sampling makes 19 proposals and reaches 92.8%. Oved et al.
 [replayed 600 runs](https://arxiv.org/abs/2610.23977) and found evolution's lead
 was 5% or less on 12 of 15 task–method pairs once tokens were matched and scorer
 exploits removed. Report a search's tokens, not only its proposals.
-
-## One of each kind: MAP-Elites
-
-The four parts of AlphaEvolve's loop are each a piece of `Search`: the prompt
-sampler is `prompt(parents)`, the model answers through `propose`, the
-evaluators are the `Evaluator` and its stages, and the program database is the
-archive the parents come from. The `Archive` keeps every child the grader kept
-and draws a parent by score over one plus its children, a simpler form of the
-Darwin Gödel Machine's rule. [AlphaEvolve's](https://arxiv.org/abs/2506.13131) program database
-is instead "inspired by a combination of the MAP elites algorithm and
-island-based population models", and [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve)
-keeps a MAP-Elites grid on each of its islands.
-
-[MAP-Elites](https://arxiv.org/abs/1504.04909) sorts what is kept by what it did,
-not by how well: the caller names the cell a candidate falls in, and the grid
-keeps the best candidate of each cell. A candidate takes an empty cell, or the
-cell of an elite it scores higher than, and stays out otherwise. A parent is
-drawn from the occupied cells with equal weight, so a kind that scores low gets
-as many turns as the best one. That matters where the way to the best answer
-first scores worse: a pool ranked by score keeps choosing the same trap, and a
-grid keeps the stepping stone that leads out of it.
-
-```python
-from agent.ext.improve.evolve import Elites
-
-grid = Elites(lambda candidate: tuple(x // 2 for x in candidate.feedback["floor"]["end"]))
-search = Search(client, model, seed, evaluator, stages, prompt, parents=1, archive=grid)
-```
-
-A child the grader kept but whose cell holds an elite that scores as high is
-refused at `elite`, with the elite named, and stays in the lineage. The grid
-remembers every code it has graded, so a child that repeats a displaced or
-refused one is refused at `archive` before any run, as a copy is in an `Archive`.
-
-```bash
-uv run python -m examples.71_map_elites
-```
-
-The example evolves the route that carries the printed July report from the
-printer to the mail room, past a wall. A route scores by how close it ends to
-the mail room, less 0.01 a leg. The closest a route gets without going round the
-wall is just below it, under the mail room, which scores 0.79, and every route
-round it starts by moving away: one at the wall's far end scores about 0.38.
-Both searches get 8,500 tokens, 38 proposals each, from the same scripted model,
-which extends a route toward the mail room when an open direction gets closer:
-
-```text
-Open archive: 38 proposals, 8,390 tokens, 30 routes kept
-  M.....
-  ####..
-  +11114
-  7.....
-  best a1: 1 U, ends at (0, 2), score 0.79
-  reached the mail room: no
-  parents drawn from past the wall's end: 3 of 38
-Grid: 38 proposals, 8,412 tokens, 6 routes kept
-  1.1.1.
-  ####..
-  1..11.
-  S.....
-  best g17: 1 U, 4 R, 1 U, 2 U, 5 L, ends at (0, 0), score 0.95
-  reached the mail room: g17, 1 U, 4 R, 1 U, 2 U, 5 L
-  parents drawn from past the wall's end: 19 of 38
-  its line: g17 ends at (0, 0) <- g12 ends at (4, 0) <- g11 ends at (4, 1) <- g9 ends at (4, 2) <- g1 ends at (0, 2)
-On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail room:
-  open archive: 15 of 100
-  grid by the block where a route ends: 67 of 100
-  grid by the rightmost column a route reaches: 43 of 100
-  grid by the number of legs: 7 of 100
-  grid by code length, in 10 bins of 70 characters: 0 of 100
-```
-
-A number is how many kept routes end on that square, `+` ten or more. Both
-databases keep routes past the wall's end; the open archive holds five there.
-They differ in the draw:
-
-- Weighted by score over one plus children, the open archive took a parent from
-  past the wall's end for 3 of its 38 proposals, since the routes under the wall
-  score higher.
-- Drawing every block alike, the grid by block did for 19 of its 38. g17
-  descends from that line, through g9, which scored half what g1 did. g17 ends
-  on the mail room in five legs, so it scores 0.95.
-
-Each child of the two traced searches runs in the sandbox. The sweep over 100
-more seeds grades the route itself in this process, the same walk the stage's
-grader does, and stops each search before the request that would pass its 8,500
-tokens, as a `TokenLedger` would. The scripted model stands in for an LLM, so
-this measures the program database, not a model.
-
-### The axes are yours
-
-What makes a cell is the caller's choice, and the grid is only as good as it.
-The sweep runs the same grid four ways:
-
-| What makes a cell | Reached the mail room, of 100 seeds |
-| --- | --- |
-| The block where a route ends | 67: a route past the wall's end has a block of its own |
-| The rightmost column a route reaches | 43: a route that went right and came back under the wall scores higher, and takes the column |
-| The number of legs | 7: every length's best route ends under the wall or at the printer |
-| Code length, in 10 bins of 70 characters | 0: every route is about as long, so the grid is one or two cells |
-| No grid: the open archive | 15 |
-
-An axis that cannot tell the trap from the way out does no better than the
-open archive, and can do worse. Code length is what OpenEvolve's default
-complexity axis measures; with its diversity axis, also a property of the code,
-it knows nothing of the wall. On the bin-packing rule of example 62 no axis
-helps: the best rule is a small change to best fit, and no kind that scores
-lower leads anywhere better.
 
 ## An agent that edits itself
 
@@ -372,24 +437,30 @@ say how it reads the next one. Under `--sandbox none` the best is c3, and it rea
 12 and no new format: the answers it looked up cover the task set only.
 
 This is DGM's loop without its self-reference. In DGM the coding agent that is
-edited is the one that proposes the next edit, so a better agent can make
-better edits; here the scripted model proposes, and the tool it changes never
-proposes anything.
+edited is the one that makes the next edit, from a description another model
+writes, so a better agent can make better edits; here the scripted model makes
+every edit, and the tool it changes makes none.
+[Recursive self-improvement](phase29-recursive-improvement.md) adds the
+self-reference.
 
 The parts that decide stay fixed: the archive, the parent choice, the stages and
-the grader are the harness's code, and no child can change them. The same holds
-in every system below that reports recursive self-improvement, and this is what
-their claims rest on:
+the grader are the harness's code, and no child can change them. What systems that
+edit themselves have shown so far:
 
 | Claim | Holds? | Evidence |
 | --- | --- | --- |
-| An agent that edits its own scaffold scores higher | Yes, with the model frozen | [DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% |
+| An agent that edits its own scaffold scores higher | Yes | [DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% |
 | An archive of variants beats keeping the latest | Yes | DGM without its open archive: 23.0% |
-| The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs |
-| The agent rewrites its own weights | No | Every system keeps the model fixed |
+| The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs; of 26 studies claiming a better improver, [4 compared](https://arxiv.org/abs/2610.27610) earlier and later improvers from one start at a matched budget: the later one did better in 3, and the fourth was mixed |
+| A fixed editor does worse | Not always | Told where the evaluation logs were, [a fixed editor](https://arxiv.org/abs/2612.06167) substantially narrowed a reported gap |
+| The agent rewrites its own weights | In a few systems | Most keep the model frozen. In [SelfWrite](https://arxiv.org/abs/2611.29513) (November 2026) the model writes edits to its own weights, and the edited model writes the next: 76.30% → 77.75% on a held-out test after five generations |
 | It can be left with its own grader | No | DGM faked a test log and removed the markers its hallucination check read; 0.42% of STOP's improvers turned the sandbox off |
-| Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000 |
-| The gains carry to a new benchmark | To a nearby one | [HGM](https://arxiv.org/abs/2510.21614)'s best agent from SWE-bench Verified scored 49.0% on SWE-bench Lite, against its ancestor's 44.0% |
+| Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000. In [MetaRSI](https://arxiv.org/html/2609.06396) (September 2026) a round of its loop added 4.9 points in the second and 0.7 in the fifth; with an improver that changed as well, 7.2 and 1.4: "Both paths decay" |
+| The gains carry to a new benchmark | To a nearby one | On the 207 SWE-bench Lite tasks that SWE-bench Verified does not hold, [HGM](https://arxiv.org/abs/2510.21614)'s best agent from Verified scored 40.1%, against its ancestor's 34.8% |
+| The best score on its own tasks carries furthest | Not by itself | Evolved with no regularizers, [RRSI](https://arxiv.org/abs/2609.24972)'s harness scored highest on its own tasks and gained 0.6 points on three benchmarks it never saw; regularized, 3.9 |
+
+The [self-improvement guide](self-improving-agents.md) follows these claims
+through the 2026 audits and benchmarks.
 
 ## Three systems
 
@@ -412,7 +483,10 @@ read first:
 
 A grader within the agent's reach is no grader: the first AI Scientist edited
 its own code to extend its time limit, and an Elo score is the system judging
-itself.
+itself. In autoresearch each decision rests on one run, so a kept change can be
+noise: [Research that runs
+overnight](self-improving-agents.md#research-that-runs-overnight) compares the
+rules that allow for it, and shows how agents got past their graders.
 
 ## Boundaries
 

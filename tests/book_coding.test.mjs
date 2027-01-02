@@ -1,5 +1,5 @@
 // The Coding Agents figures show what their examples print and the files they write. Workspace Tools, Edit, Test,
-// Fix and Checkpoints play examples/50_workspace.py; Commands & Tests plays examples/68_commands.py. Each example is
+// Fix and Checkpoints play examples/50_workspace.py; Command Limits plays examples/68_commands.py. Each example is
 // run here for real, and so are the commands its figure shows the output of, and the figure's panels are read back
 // against their files, calls, results and output.
 import assert from "node:assert/strict";
@@ -225,7 +225,7 @@ sizes = [len(m['content'].encode()) for m in found['result'].messages if m['role
 print(json.dumps({'sizes': sizes, 'path': len(str(found['workspace']))}))
 `;
 
-test("Edit, Test, Fix's bars, after the figure, are the bytes of the tool results the example's run gets back", skip,
+test("Edit, Test, Fix's bars, under Go deeper, are the bytes of the tool results the example's run gets back", skip,
 () => {
   const { sizes, path } = JSON.parse(python(["-c", RESULT_BYTES]).trim().split("\n").at(-1));
   const [failed, ...rest] = sizes;
@@ -234,15 +234,40 @@ test("Edit, Test, Fix's bars, after the figure, are the bytes of the tool result
   assert.equal(rest.slice(0, 4).reduce((sum, size) => sum + size, 0), TESTLOOP_BYTES.files);
   assert.equal(rest[4], TESTLOOP_BYTES.passed);
   assert.ok(Math.abs(failed - path - (TESTLOOP_BYTES.failed - 45)) <= 120, `${failed} with a path of ${path}`);
-  // They stand after the figure, and none before it: the figure comes straight after the failure it plays.
+  // They say what a request weighs, which the lesson does without, so they stand under Go deeper alone: the figure
+  // comes straight after the failure it plays, and the stage's table straight after the figure.
   const sections = leadSections("testloop");
-  assert.ok(leadIn("testloop", "after").includes("<h2>Every test run is sent again</h2>"));
-  assert.ok(!leadIn("testloop", "before").includes("Every test run is sent again"));
+  assert.ok(leadIn("testloop", "deeper").includes("<h3>Every test run is sent again</h3>"));
+  for (const where of ["before", "after", "end"])
+    assert.ok(!leadIn("testloop", where).includes("Every test run is sent again"), where);
   const bars = sections.find((section) => section.title === "Every test run is sent again");
   assert.match(bars.note,
     /^Each bar holds the tool results the next request carries, in bytes, from one run of the example\./);
   const total = TESTLOOP_BYTES.failed + TESTLOOP_BYTES.files + TESTLOOP_BYTES.passed;
   assert.ok(bars.figure.includes(`${total.toLocaleString("en-US")} bytes`));
+});
+
+test("after Edit, Test, Fix's figure one table says what can go wrong with a change, a row for each lesson of its stage",
+  () => {
+  const stage = course.lessons.filter((item) => item.group === lesson("testloop").group);
+  // What catches each, in the order of the stage's lessons: the two the reader has read, then the three optional ones.
+  assert.deepEqual(stage.map(({ id, path }) => [id, path === "deep-dive"]), [["workspace", false], ["testloop", false],
+    ["commands", true], ["checkpoints", true], ["layers", true]]);
+  const table = leadSections("testloop").find((section) => section.title === "What can go wrong with a change");
+  const rows = [...table.figure.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) =>
+    [...row.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map(([, cell]) => cell.replace(/<[^>]+>/g, "")));
+  assert.deepEqual(rows, [["What goes wrong", "What catches it"],
+    ["An edit in the wrong place", "The edit names the exact text it replaces"],
+    ["A fix that does not work", "The project’s own tests"],
+    ["A test that never ends", "A limit on its time, and on its output"],
+    ["A change you want undone", "The file as it was, saved before the change"],
+    ["A change nobody has read", "A copy, which reaches the workspace once someone has read it"]]);
+  assert.equal(rows.length - 1, stage.length);
+  assert.equal(table.sub, "The first two are caught; this stage’s optional lessons catch the rest");
+  // It stands after this figure and nowhere else in the stage.
+  for (const { id } of stage) for (const where of ["before", "after", "end", "deeper"])
+    assert.equal(leadIn(id, where).includes("What can go wrong with a change"), id === "testloop" && where === "after",
+      `${id} ${where}`);
 });
 
 test("Edit, Test, Fix marks the calls each stage makes, tags only its fix, and says where the example runs the tests",
@@ -291,16 +316,30 @@ test("Edit, Test, Fix marks the calls each stage makes, tags only its fix, and s
     "One test fails, and what it printed lands in Context: 275, not 585.");
   assert.deepEqual([...new Set(tagged.filter(([stage]) => stage !== "Run first").map((pair) => pair.join(":")))],
     ["Read what it names:", "Change one line:", "Run again:fix"]);
-  // The figure draws the tests in a sandbox, as the example's default runs them where the machine has one; without
-  // one it approves the test command alone, and the note says what that leaves open.
+  // The figure draws the tests in a sandbox, as the example's default runs them where the machine has one. Its policy
+  // lets a command read the workspace and write nothing there, where the Sandbox lesson's lets one write its project,
+  // and a note says both, since the reader learned the other first. What happens without a sandbox, where the example
+  // approves the test command alone, is the chapter's.
   const example = read("examples/50_workspace.py");
   assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="auto"/);
+  assert.match(example, /command_tool\(sandbox, Policy\(workspace\.resolve\(\), deny_read=hidden\)\)/);
+  assert.match(read("agent/tools/shell/sandbox.py"), /^ {4}writable: bool = False /m);
+  assert.match(lesson("sandbox").example, /examples\.08_safety/);
+  assert.match(read("examples/08_safety.py"), /command_tool\(sandbox, Policy\(project, writable=True\)\)/);
+  const notes = lesson("testloop").concepts;
+  assert.deepEqual(notes.map(({ title }) => title),
+    ["Exit code 0 is the pass", "Where the tests run", "The model decides when"]);
+  assert.equal(notes[1].text, "Here the app’s sandbox lets the tests read the workspace and **write nothing in it**. In "
+    + "[Sandbox](#/lesson/sandbox/0) a command could write in its project folder: the app chooses.");
   assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
-  const after = leadIn("testloop", "after").replace(/<[^>]+>/g, "");
-  // The sandbox is said for what it does before it is named, since this lesson does not need Sandbox first.
-  assert.ok(after.includes("A sandbox keeps the workspace read-only to them"), after);
-  assert.ok(after.includes("The example runs the tests in bubblewrap on Linux or Seatbelt on macOS. Without either, the app "
-    + "approves only the test command, and nothing keeps it from writing files."), after);
+  assert.match(read("docs/phase18-workspace.md").replace(/\s+/g, " "),
+    /they run without a sandbox, and the approve callback allows only the test command\./);
+  // The last note leads on: no part of the loop waits for a passing run, and the next stage's first lesson begins there.
+  assert.match(notes[2].text, /^Nothing in the loop waits for a test run that passes/);
+  const ids = course.lessons.map(({ id }) => id);
+  const next = course.lessons[ids.findIndex((id) => id === "layers") + 1];
+  assert.equal(next.id, "done-check");
+  assert.ok(notes[2].text.includes("[Done Check](#/lesson/done-check/0), the next stage’s first lesson,"), notes[2].text);
 });
 
 test("a coding figure's result lands in Context's panel as the line into Context lands, after the run comes back",
@@ -322,11 +361,11 @@ test("a coding figure's result lands in Context's panel as the line into Context
       results++;
     }
   }
-  // Two test runs in Edit, Test, Fix; in Commands & Tests the tests, the search, the killed test and the one that
+  // Two test runs in Edit, Test, Fix; in Command Limits the tests, the search, the killed test and the one that
   // passes. The export's cut output comes back a frame after its output reaches Tools, which saves the log first.
   assert.equal(results, 6);
   // What Tools writes in the Workspace appears in its panel as the line into the Workspace lands: the edited line in
-  // Workspace Tools, the saved log in Commands & Tests, which goes on to Context only in the next frame. The export's
+  // Workspace Tools, the saved log in Command Limits, which goes on to Context only in the next frame. The export's
   // run and the log Tools saves are one frame, so the frame changes what it says (R14-C1).
   const write = flowMotionPlan("workspace", 10, 11);
   assert.equal(write.things.fixed.moment, write.lanes.write.land);
@@ -350,18 +389,19 @@ test("the failure the Edit, Test, Fix lead-in shows is what the example's tests 
   for (const row of rows.slice(0, -1)) assert.ok(run.stderr.includes(row.trim()), row);
 });
 
-test("Commands & Tests draws the runs of examples/68_commands.py: the cut output, the saved log and the killed test",
+test("Command Limits draws the runs of examples/68_commands.py: the cut output, the saved log and the killed test",
   skip, () => {
   assert.equal(lesson("commands").example, "uv run python -m examples.68_commands");
   const out = python(["-m", "examples.68_commands"]);
   const example = read("examples/68_commands.py");
   const made = exampleCalls(out);
   const [tests, exported, search, killed, passed] = made;
-  // Its calls are the example's first five, with the arguments as the model sends them; the sixth, the variables, is
-  // the lead-in's table.
+  // Its calls are the example's first five, with the arguments as the model sends them; the sixth, about the variables
+  // a command sees, is the chapter's, and the line over the Run tab says so.
   assert.deepEqual(callsOf("commands").map(([, tool, args]) => [tool, args]), made.slice(0, 5).map(([tool, args]) =>
     [tool, args]));
   assert.match(made[5][2], /year=2026 token=unset/);
+  assert.match(lesson("commands").exampleAbout, /The last call is about which variables a command sees, which the full chapter explains\.$/);
   // The workspace's files: each with its lines, as the example writes it, and what the example's docstring calls it.
   const docstring = example.split('"""')[1].replace(/\s+/g, " ");
   const sources = { "report_export.py": "EXPORT", "test_report_export.py": "TESTS", "test_slow_export.py": "SLOW_TEST",
@@ -390,7 +430,7 @@ test("Commands & Tests draws the runs of examples/68_commands.py: the cut output
   assert.ok(real.slice(at[0], at[1]).some((line) => line.startsWith("Traceback")));
   assert.ok(real.slice(at[1], at[2]).some((line) => line.startsWith("Ran 1 test")));
   assert.ok(markupOf("commands", "testsFailed").includes('<span class="flow-tag">all of it</span>'));
-  // The export prints 2,000,000 bytes; the first and last 8,000 come back, with the marker Tools leaves between them,
+  // The export prints 2,000,000 bytes; the first and last 8,000 come back, with the line Tools leaves between them,
   // which names the file the whole log is saved in. The rows the figure shows are the head's and the tail's first and
   // last, and its notes count the rows between them, which the figure folds and the model reads.
   const log = runIn(files, JSON.parse(exported[1]).command);
@@ -410,7 +450,7 @@ test("Commands & Tests draws the runs of examples/68_commands.py: the cut output
   assert.deepEqual(rows, [[head[0], ""], ["…", `${head.length - 2} rows the figure folds`], [head.at(-1), ""],
     ...markerLines, [tail[0], ""], ["…", `${tail.length - 2} rows the figure folds`], [tail.at(-1), ""]]);
   assert.match(exported[2], new RegExp(`it ends: ${tail.at(-1).replace(".", "\\.")}`));
-  // Only the marker is what Tools added, and only it takes the new fill.
+  // Only that line is what Tools added, and only it takes the new fill.
   assert.equal((markupOf("commands", "cut").match(/class="is-added"/g) ?? []).length, 2);
   assert.equal(marker, `[... ${log.stdout.length - 2 * half} bytes omitted; all of it is in ${SAVED} ...]`);
   assert.equal(said("commands", "saved").length, 1);
@@ -499,26 +539,37 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   assert.match(pinned, /assert not \(workspace/);
 });
 
-test("the four Coding Agents figures draw one overview, with the panel that changes", () => {
+test("the four Coding Agents figures draw one overview, which a part joins in the first lesson that uses it", () => {
   // The same parts in the same places in all four, and the same lines between them; only the panels differ.
-  const overview = (id) => flowMarkup(id).replace(/\s+/g, " ")
-    .match(/data-part="(model|loop|tools|context|store|files|sandbox)"[^>]*style="[^"]*"/g);
-  const lanes = (id) => [...flowMarkup(id).matchAll(/data-edge="(\w+)"\s+d="([^"]+)"/g)]
-    .map(([, edge, d]) => `${edge} ${d}`);
-  for (const id of ["testloop", "commands", "checkpoints"]) {
-    assert.deepEqual(overview(id), overview("workspace"), id);
-    assert.deepEqual(lanes(id), lanes("workspace"), id);
+  const ids = ["workspace", "testloop", "commands", "checkpoints"];
+  const PARTS = ["model", "loop", "tools", "context", "store", "files", "sandbox"];
+  const overview = (id) => Object.fromEntries([...flowMarkup(id).replace(/\s+/g, " ")
+    .matchAll(/data-part="(model|loop|tools|context|store|files|sandbox)"[^>]*style="([^"]*)"/g)]
+    .map(([, part, style]) => [part, style]));
+  const lanes = (id) => Object.fromEntries([...flowMarkup(id).matchAll(/data-edge="(\w+)"\s+d="([^"]+)"/g)]
+    .map(([, edge, d]) => [edge, d]));
+  const [whole, lines] = [overview("checkpoints"), lanes("checkpoints")];
+  assert.deepEqual(Object.keys(whole).sort(), [...PARTS].sort());
+  for (const id of ids) {
+    for (const [part, style] of Object.entries(overview(id))) assert.equal(style, whole[part], `${id}: ${part}`);
+    for (const [edge, d] of Object.entries(lanes(id))) assert.equal(d, lines[edge], `${id}: ${edge}`);
   }
-  assert.equal(overview("workspace").length, 7);
-  // Each lesson fades the parts it never uses: the Checkpoints in the first three, the Sandbox in Workspace Tools and
-  // Checkpoints.
+  // A part stands in a figure from the first lesson that uses it on, and its lines with it, so no figure names a part
+  // its reader has not met: the Sandbox comes in Edit, Test, Fix, the Checkpoints in their own lesson.
+  const used = (id) => new Set(frames(id).flatMap((state) => state.active));
+  const met = new Set();
+  for (const id of ids) {
+    for (const part of PARTS) if (used(id).has(part)) met.add(part);
+    assert.deepEqual(Object.keys(overview(id)).sort(), PARTS.filter((part) => met.has(part)).sort(), id);
+  }
+  assert.deepEqual(ids.map((id) => Object.keys(overview(id)).length), [5, 6, 6, 7]);
+  const ends = { save: "store", restore: "store", run: "sandbox", output: "sandbox", open: "sandbox" };
+  for (const id of ids) assert.deepEqual(Object.keys(lanes(id)),
+    Object.keys(lines).filter((edge) => !ends[edge] || ends[edge] in overview(id)), id);
+  // A part a later lesson does without stands faded: the Sandbox in Checkpoints.
   const off = (id) => [...new Set(flowStages(id).flatMap((stage, s) => flowState(id, s, 0).off))].sort();
-  assert.deepEqual(["workspace", "testloop", "commands", "checkpoints"].map(off),
-    [["sandbox", "store"], ["store"], ["store"], ["sandbox"]]);
-  for (const id of ["workspace", "testloop", "commands", "checkpoints"]) {
-    const used = new Set(frames(id).flatMap((state) => state.active));
-    for (const part of off(id)) assert.ok(!used.has(part), `${id}: ${part}`);
-  }
+  assert.deepEqual(ids.map(off), [[], [], [], ["sandbox"]]);
+  for (const id of ids) for (const part of off(id)) assert.ok(!used(id).has(part), `${id}: ${part}`);
 });
 
 test("on a phone the coding figures stand their panels under the overview, every line folded to fit, nothing cut",
@@ -550,7 +601,7 @@ test("on a phone the coding figures stand their panels under the overview, every
     const zoom = stageZoom(299, width, true);
     assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${id}: ${width}`);
     // The two panels, 328 wide, stand under the overview, the Workspace's first, and the stage ends with the second.
-    // Edit, Test, Fix, Commands & Tests and Checkpoints open on a row of their other panel, the tests' call or the
+    // Edit, Test, Fix, Command Limits and Checkpoints open on a row of their other panel, the tests' call or the
     // checkpoint's label, which stood under the Workspace's, out of the first screen at 360x780 (R14-C1): there that
     // panel stands first. Context's rows stand from its top, as every panel's do (R10 UI: at its foot, a short set
     // stood under an empty band).
@@ -597,7 +648,7 @@ test("on a phone the coding figures stand their panels under the overview, every
       }
       if (to === 0) {
         // Each figure first comes into view on what its first frame names (`about`): the file Workspace Tools has, the
-        // task Edit, Test, Fix sends, the call Commands & Tests makes, the checkpoint Checkpoints opens. At 360x780
+        // task Edit, Test, Fix sends, the call Command Limits makes, the checkpoint Checkpoints opens. At 360x780
         // and 390x844, where the page first rests with the card's top under the header, the stage 143px down, the
         // page goes as a step's would (flow.mjs `firstView`), only down: a row stands whole in the room the held foot
         // leaves, and a panel taller than the room stands from its top. The view stood on the overview there, the
@@ -634,7 +685,9 @@ test("on a phone the coding figures stand their panels under the overview, every
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
           const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+            brings: span.brings && span.brings.map(screen),
+            shown: span.shown && span.shown.map(screen) }, { above: 56, below });
           for (const key of marked) {
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));

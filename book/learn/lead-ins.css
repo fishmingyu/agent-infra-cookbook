@@ -149,6 +149,26 @@
 .sf-seg.is-listed[data-name]::after { color: var(--accent-ink); }
 .sf-doc .is-body, .sf-seg.is-body { background: color-mix(in srgb, var(--wire) 18%, transparent); }
 .sf-doc .is-body { color: var(--muted); }
+/* A score as its trials, one mark each, drawn as the figure's pills are (tools-walkthrough.css, .flow-marked). */
+.sf-trials { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The improvement loop's lines keep their indentation; beside them, or under them on a phone, stands what the marked
+   line does. */
+.sf-loop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: center; }
+.sf-loop > :only-child { grid-column: 1 / -1; }
+.sf-loop .sf-doc span { white-space: pre-wrap; }
+.sf-loop .sf-row > span:last-child { font-family: var(--sans); }
+@media (max-width: 720px) { .sf-loop { grid-template-columns: minmax(0, 1fr); } }
+/* On the lesson that shows them first, each line's words stand beside it, in a column past the longest line, or under
+   it on a phone, as far in as its code. */
+.sf-loop .sf-doc.is-said { max-width: 640px; }
+.sf-doc.is-said > span { display: grid; grid-template-columns: 36ch minmax(0, 1fr); }
+.sf-doc.is-said code { padding: 0; background: none; font: inherit; color: inherit; }
+.sf-doc.is-said small { font: 400 var(--text-xs) / 1.5 var(--sans); white-space: normal; color: var(--muted); }
+@media (max-width: 600px) {
+  .sf-doc.is-said > span { grid-template-columns: calc(var(--in) * 1ch) minmax(0, 1fr); padding-block: 3px; }
+  .sf-doc.is-said code { grid-column: 1 / -1; }
+  .sf-doc.is-said small { grid-column: 2; }
+}
 /* What stands for the lines not shown is a note about the file, not a line of it: no ground, and the sans. */
 .sf-doc .is-more { font-family: var(--sans); color: var(--faint); }
 /* Two or more things set side by side. The columns are set, not drawn from the words (`table-layout: fixed`): the
@@ -310,6 +330,26 @@
 .sf-side::after { inset: -24.5px 0 auto; border-top: 1px solid var(--line); }
 .sf-side > .sf-map { justify-self: start; margin-inline: 0; }
 .sf-side > h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+/* What a few agents do while the others work, a row for each and a column for each step, the later further right. A
+   step stands on a quiet ground; one the sentence names takes a tint. On a phone a name stands over its steps. */
+.sf-time {
+  display: grid; grid-template-columns: max-content repeat(var(--steps), minmax(0, 1fr)); gap: 8px 6px;
+  align-items: stretch; max-width: 760px; color: var(--ink); font: 400 var(--text-sm) / 1.35 var(--sans);
+}
+.sf-time > b { align-self: center; padding-right: 12px; font-weight: 600; }
+.sf-time > span {
+  display: grid; place-items: center; min-height: 40px; padding: 4px 8px; border-radius: var(--radius-sm);
+  background: var(--band); text-align: center;
+}
+.sf-time > span:empty { background: none; }
+.sf-time > .is-listed { background: var(--accent-pale); }
+.sf-time > .is-warn { background: var(--warn-pale); }
+@media (max-width: 600px) {
+  .sf-time { grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); gap: 6px 4px; font-size: var(--text-xs); }
+  .sf-time > b { grid-column: 1 / -1; margin-top: 6px; }
+  .sf-time > b:first-child { margin-top: 0; }
+  .sf-time > span { padding-inline: 4px; }
+}
 /* Parts stood as the home map stands them, with the arrows between neighbors and a name on each arrow's outer
    side. Every part in such a picture is one width. The margin holds the names over the first row and under the last.
    A block wider than it is tall is turned on a phone, its columns standing as rows, so it keeps its size; whatever
@@ -332,7 +372,7 @@
 .sf-spot > .sf-part { padding-inline: 8px; white-space: normal; text-align: center; }
 /* The part a picture is about has its class's full color and a deeper ground, as a part in use has in a flow
    figure, and a few words under it for what it does there. A part the picture does without is faded. */
-.sf-map > .sf-spot.is-idle { opacity: 0.4; }
+.sf-map > .sf-spot.is-idle { opacity: var(--faded); }
 .sf-spot.is-on > .sf-part.c-runs { border-color: var(--fig-model); background: var(--fig-model-active); }
 .sf-spot.is-on > .sf-part.c-data { border-color: var(--fig-store); background: var(--fig-store-active); }
 .sf-spot.is-on > .sf-part.c-reach { border-color: var(--fig-tool); background: var(--fig-tool-active); }
@@ -362,7 +402,9 @@
 /* A moving picture off the screen holds where it is, and goes on from there when it is back; so does one its reader
    has paused with its control. A rule that sets the `animation` shorthand sets the play state too, back to running,
    so the hold outranks every one of them (R7-01). */
-.lead-figure:is([data-motion="paused"], [data-motion="held"]) * { animation-play-state: paused !important; }
+:is(.lead-figure, .swarm-figure):is([data-motion="paused"], [data-motion="held"]) * {
+  animation-play-state: paused !important;
+}
 /* The control that pauses a moving picture and plays it on: a circle in its card's top right corner, its icon the
    transport's. It stands only where the picture moves by itself. */
 .lead-figure:has(> .lead-motion) { position: relative; }
@@ -548,9 +590,11 @@
   42.86% { opacity: 0; transform: translate(-50%, 0); }
   43.33%, 100% { opacity: 0; transform: translate(-50%, 0); }
 }
-/* Requests set in groups on one scale, a group under its name, as a lesson compares two ways of doing one task. */
+/* Requests set in groups on one scale, a group under its name, as a lesson compares two ways of doing one task. A
+   still figure on the page: a group of bars has no box round it, as a request's messages do. */
 .sf-groups { display: grid; gap: 18px; }
 .sf-group { display: grid; gap: 10px; }
+.sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
 .sf-group > h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 /* Their names are a conversation's and a request's, "requests reader’s request", so their column is wider than a
    window's bars' and their key starts under the bars. */

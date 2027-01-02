@@ -1,4 +1,4 @@
-# Agent coordination reference
+# Shared state reference
 
 `Board.journal_id` identifies the persistent board across reopen. Optional
 `claim(..., request_id=...)` commits a deduplicated historical receipt with its

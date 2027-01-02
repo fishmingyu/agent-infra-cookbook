@@ -98,21 +98,22 @@ test("Agent Swarm's trace plays examples/51_agent_swarm.py: start and finish ord
   assert.equal(film.at(-1).label, after(out, "answer: "));
 });
 
-test("Handoffs' trace plays examples/52_handoffs.py: each request's role, messages and call, and both answers", skip, () => {
+test("Handoffs' trace plays examples/52_handoffs.py: each request's agent, messages, call and answer", skip, () => {
   const out = run("52_handoffs");
   const film = events("handoffs").events;
   assert.deepEqual(film.filter(event => event.actor === "you").map(event => event.label),
     lines(out).filter(line => line.startsWith("you: ")).map(line => line.slice(5)));
-  // Every request: the role that answers it, the tools it is offered and how many messages it carries.
+  // Every request: the agent that answers it, the tools it is offered and how many messages it carries.
   const requests = [...out.matchAll(/^ {2}request (\d+) {2}(\w+) +(\d+) messages {2}tools: (.+)$/gm)];
   const asked = film.filter(event => /^request #\d+ · /.test(event.label));
   assert.equal(asked.length, requests.length);
   asked.forEach((event, index) => {
-    const [, n, role, count, tools] = requests[index];
+    const [, n, agent, count, tools] = requests[index];
     const [, number, named, offered] = event.label.match(/^request #(\d+) · (\w+) · (.+)$/);
-    assert.deepEqual([number, named], [n, role]);
+    assert.deepEqual([number, named], [n, agent]);
     assert.ok(event.counter.detail.endsWith(`· ${count} messages`), `${event.label}: ${event.counter.detail}`);
-    for (const tool of offered.match(/\b[a-z]+_[a-z_]+\b/g)) assert.ok(tools.split(", ").includes(tool), `${role}: ${tool}`);
+    for (const tool of offered.match(/\b[a-z]+_[a-z_]+\b/g))
+      assert.ok(tools.split(", ").includes(tool), `${agent}: ${tool}`);
   });
   // The calls the model makes, in order.
   assert.deepEqual(film.filter(event => event.label.startsWith("tool_calls · ")).map(event => event.label.slice(13)),
@@ -126,73 +127,74 @@ test("Handoffs' trace plays examples/52_handoffs.py: each request's role, messag
   answers.forEach((answer, index) => assert.ok(said[index].startsWith(answer), `${answer} | ${said[index]}`));
 });
 
-test("Agent Coordination's trace plays examples/22_coordination.py: drafts, publications, the refusal and the mail", skip, () => {
-  const out = run("22_coordination");
-  const film = labels("coordination");
-  for (const worker of ["lea", "bo"]) {
-    assert.ok(film.includes(`write_draft("report.md") → drafts/${worker}/report.md`), worker);
-    assert.match(out, new RegExp(`^${worker} +write_draft report\\.md: in ${worker}'s own folder$`, "m"));
+test("Shared State's trace plays examples/22_coordination.py: each read and write, file and Board", skip, () => {
+  // The film says "the travel line" for the line the example prints.
+  const said = { travel: "Travel: 3 receipts, 898.20 EUR", meals: "Meals: 4 receipts, 171.60 EUR" };
+  const inFull = label => label.replace(/the (travel|meals) line/g, (_, clerk) => said[clerk]);
+  const parts = run("22_coordination").split(/^\d\. .+$/m).slice(1);
+  for (const [n, keeper] of ["file", "board"].entries()) {
+    const film = events("coordination", { keeper }).events;
+    // A clerk's calls in the example's order, under the tools' names, each with the revision it names and what came of
+    // it. What came of a write on the Board is the next event that saves it or refuses it.
+    const made = film.filter(event => event.tool).map(event => {
+      const [, from] = event.label.match(/base_revision=(\d)/) ?? [];
+      const later = film.slice(film.indexOf(event) + 1);
+      const came = from === undefined ? event.label.split(" → ")[1]
+        : later.find(({ label }) => /^(saved as|artifact conflict)/.test(label)).label;
+      return { clerk: event.tag, call: event.tool + (from === undefined ? "" : ` from revision ${from}`),
+        status: event.status, came: inFull(came.split(" · ")[0]) };
+    });
+    const printed = [...parts[n].matchAll(/^ {2}(travel|meals) +([^:]+): (refused: )?(.+)$/gm)]
+      .map(([, clerk, call, refused, came]) => ({ clerk, call, status: refused ? "error" : "completed", came }));
+    assert.equal(made.length, printed.length, keeper);
+    made.forEach(({ came, ...call }, index) => {
+      const { came: told, ...rest } = printed[index];
+      assert.deepEqual(call, rest);
+      if (came.endsWith("…")) assert.ok(told.startsWith(opening(came)), `${came} | ${told}`);
+      else assert.equal(came, told);
+    });
+    // The report the app reads at the end.
+    assert.ok(parts[n].includes(`\n  ${inFull(film.at(-1).label)}\n`), film.at(-1).label);
   }
-  // Each publication names its task and the revision it starts from, as the example's do.
-  const published = film.filter(label => label.startsWith("publish_task(")).map(label => {
-    const [, task, base] = label.match(/^publish_task\("(\w+)", 1, "report", (\d), …\)$/);
-    return `${task} from report revision ${base}`;
-  });
-  assert.deepEqual(published, [...out.matchAll(/publish_task (\w+ from report revision \d)/g)].map(match => match[1]));
-  assert.ok(film.includes("ValueError: artifact conflict"));
-  assert.match(out, /refused: artifact conflict: read the newer revision with read_artifact and merge it/);
-  // After the refusal Bo reads the newer revision with his own tool, as the example's Bo does.
-  assert.ok(film.includes('read_artifact("report") → revision 1 · intro'));
-  assert.match(out, /^bo {3}read_artifact report: revision 1: Introduction: /m);
-  // Bo's mail, sent through his own tool; Lea reads it twice, acknowledges it, and her inbox is empty.
-  const [, to, text] = film.find(label => label.startsWith("send_mail(")).match(/^send_mail\("(\w+)", "(.+)"\)$/);
-  assert.match(out, new RegExp(`^bo +send_mail ${to}: mail 1 from bo$`, "m"));
-  assert.equal(lines(out).filter(line => line === `lea  read_mail: mail 1 from bo: ${text}`).length, 2);
-  assert.ok(film.includes("read_mail() → mail 1 from bo · again → the same"));
-  assert.ok(film.includes("ack_mail(1) → read_mail() → nothing"));
-  assert.match(out, /^lea {2}ack_mail 1: mail 1 acknowledged\nlea {2}read_mail: nothing$/m);
-  // The board bar names each task by the board's own status, and both end completed, as the example's do.
-  const statuses = new Set(["merge", "refuse", "unchecked"].flatMap(publish => events("coordination", { publish }).events
-    .flatMap(event => event.bars.board.map(segment => segment.label.split(" ")[1]))));
-  assert.deepEqual([...statuses].sort(), ["completed", "pending", "running"]);
-  const board = events("coordination").events.at(-1).bars.board.map(segment => segment.label.split(" · ")[0]);
-  assert.deepEqual(board, lines(out).filter(line => line.startsWith("task states: ")).at(-1).slice(13).split(", "));
 });
 
-test("Agent Teams' trace plays examples/53_agent_team.py: the refusal, the board's statuses, the note and the totals", skip, () => {
+test("Agent Teams' trace plays examples/53_agent_team.py: the refusal, statuses, message and totals", skip, () => {
   const out = run("53_agent_team");
   const film = events("teams").events;
   // The refusal is the runtime's error, word for word.
   const refusal = film.find(event => event.kind === "call" && event.status === "error").label;
   assert.ok(refusal.endsWith(`refused: ${after(out, "checker  claim_task T3 refused: ")}`), refusal);
-  // The board bar names each task by the board's own status, and ends as the example's task list does.
+  // The shared list's bar names each task by the Board's own status, and it is the example's list after each change.
   const statuses = new Set(film.flatMap(event => event.bars.board.map(segment => segment.label.split(/ · | /)[1])));
   assert.deepEqual([...statuses].sort(), ["completed", "pending", "running"]);
-  const end = film.at(-1).bars.board.map(segment => segment.label.replace(/ · /g, " "));
-  const tasks = lines(out).filter(line => line.startsWith("tasks ")).at(-1).slice(9).split(" | ")
-    .map(task => task.replace(/ r\d+$/, ""));
-  assert.deepEqual(end, tasks);
-  for (const [who, task] of [["drafter", "T1"], ["drafter", "T2"], ["checker", "T3"]]) {
-    assert.ok(film.some(event => event.label === `claim_task("${task}") at revision 0 → 1` && event.tag === who), task);
-    assert.match(out, new RegExp(`^${who} +claim_task ${task} at revision 0, now 1$`, "m"));
-  }
-  const note = opening(film.find(event => event.label.startsWith("send_message(")).label.match(/, "(.+)"\)$/)[1]);
-  assert.ok(after(out, "mail     drafter -> checker (woke it): ").startsWith(note), note);
-  const totals = film.find(event => event.label.startsWith("publish_task T3 · ")).label.slice(18);
-  assert.equal(totals.toLowerCase(), after(out, "published totals: ").toLowerCase());
-  const heard = film.find(event => event.label.startsWith("[Teammate idle] checker: ")).label.slice(25);
-  assert.ok(after(out, "checker idle: Totals").startsWith(heard.slice(6)), heard);
-  // Each idle notice wakes the lead, and what the lead says first in that run is what the example prints under it.
+  const drawn = film.filter(event => ["claim_task", "publish_task"].includes(event.tool) && event.status !== "error")
+    .map(event => event.bars.board.map(segment => segment.label.replace(/ · /g, " ")).join(" | "));
+  assert.deepEqual(drawn, lines(out).filter(line => line.startsWith("list ")).map(line => line.slice(9)));
+  // Each claim and each result is a line the example prints, by the member that sends the call and in the same order.
+  const printedCalls = lines(out).filter(line => /^\w+ +(claim|publish)_task /.test(line))
+    .map(line => line.replace(/ +/, " ").replace(/(claim_task) (T\d)/, '$1("$2")'));
+  assert.deepEqual(film.filter(event => ["claim_task", "publish_task"].includes(event.tool))
+    .map(event => `${event.tag} ${event.label}`), printedCalls);
+  // The message is the drafter's, and it wakes the checker.
+  const sent = film.findIndex(event => event.label.startsWith("send_message("));
+  const note = opening(film[sent].label.match(/^send_message\("checker", "(.+)"\)$/)[1]);
+  assert.ok(after(out, "checker  woken by drafter: ").startsWith(note), note);
+  assert.ok(film.findIndex(event => event.label.startsWith("the message wakes the checker")) > sent);
+  // Each run that ends brings the lead a notice with the teammate's answer, which starts the lead's next run. What the
+  // lead does first in that run is what the example prints under the notice.
+  const ended = film.flatMap((event, at) => /’s run ends → idle/.test(event.label) ? [at] : []);
+  const heard = lines(out).filter(line => /^\w+ idle: /.test(line));
+  assert.deepEqual(ended.map(at => `${film[at].tag} idle: ${film[at].note.match(/^Its answer: “(.+?)”/)[1]}`), heard);
   const answered = lines(out).filter(line => line.startsWith("  lead: ")).map(line => line.slice(8));
-  const woken = film.flatMap((event, at) => /’s run ends → idle/.test(event.label) ? [at] : [])
-    .map(at => film.slice(at + 1).find(event => event.tag === "lead" && ["model", "tool"].includes(event.actor)))
-    .map(event => event.label.split(" · ")[0]);
-  assert.deepEqual(woken, answered);
+  const did = ended.map(at => film.slice(at + 1).find(event => event.tag === "lead").label.split(" · ")[0]);
+  assert.deepEqual(did.map(label => label.replace(/^(\w+) × 2$/, "$1, $1")), answered);
   assert.equal(answered.filter(answer => answer === "Waiting for the team.").length, 2);
-  assert.ok(after(out, "lead: ").startsWith(opening(film.at(-1).label)));
+  // What Ada reads is the lead's answer, its middle left out.
+  const [opens, closes] = film.at(-1).label.split(" … ");
+  assert.ok(after(out, "lead: ").startsWith(opens) && after(out, "lead: ").endsWith(closes), film.at(-1).label);
 });
 
-test("Plans & Verification's trace plays examples/18_planning.py: reads, refusal, revision, history and answer", skip, () => {
+test("Checked Steps' trace plays examples/18_planning.py: reads, refusal, changed step, history and answer", skip, () => {
   const out = run("18_planning");
   const film = events("planning").events;
   assert.ok(source("18_planning").includes(`"${film[0].label}"`), film[0].label);
@@ -206,10 +208,80 @@ test("Plans & Verification's trace plays examples/18_planning.py: reads, refusal
   const compared = film.findLast(event => event.label.startsWith("compare(ids=")).label.split(" → ")[1];
   assert.ok(after(out, "run_step compare: verified, ") === compared, compared);
   // plan.history, as the film's second bar ends, is the example's verification history.
-  const history = film.at(-1).bars.history.map(segment => segment.label.replace(/ r\d+ /, " "));
+  const history = film.at(-1).bars.history.map(segment => segment.label);
   assert.deepEqual(history, after(out, "verification history: ").split(", "));
-  assert.match(film.at(-1).counter.detail, new RegExp(`^revisions ${after(out, "revisions: ")} / 3`));
+  assert.match(film.at(-1).counter.detail, new RegExp(`^changes ${after(out, "revisions: ")} / 3`));
   assert.equal(film.at(-1).label, after(out, "answer: "));
+});
+
+// The run Plan Mode's trace plays when it starts in build mode: the example's rule, its tools and its module, and a
+// model that edits both functions.
+const CARELESS = `import contextlib, io, json, runpy, tempfile
+from pathlib import Path
+from agent import Agent, ScriptedClient, file_tools
+from examples._offline import sequence_chat
+with contextlib.redirect_stdout(io.StringIO()):
+    example = runpy.run_module("examples.72_plan_mode")
+path = {"path": "report_export.py"}
+steps = [[("read_file", path)], [("edit_file", example["FIX"]),
+         ("edit_file", {**path, "old_text": "return expenses[1:]", "new_text": "return expenses"})], "Done."]
+with tempfile.TemporaryDirectory() as directory:
+    workspace = Path(directory).resolve()
+    (workspace / "report_export.py").write_text(example["EXPORT"])
+    tools = file_tools(workspace, writable=True)
+    agent = Agent(model="offline", tools=tools, hooks=[example["plan_mode"](tools)],
+                  client=ScriptedClient(sequence_chat(steps)), compact_at=None)
+    run = agent.run("Plan the fix.", context={"mode": "build", "workspace": workspace})
+    print(json.dumps({"results": [m["content"] for m in run.messages if m["role"] == "tool"],
+                      "files": [p.name for p in workspace.iterdir()],
+                      "module": (workspace / "report_export.py").read_text()}))`;
+
+test("Plan Mode's trace plays examples/72_plan_mode.py: each call, its verdict, the plan and both answers", skip, () => {
+  const out = run("72_plan_mode");
+  const code = source("72_plan_mode");
+  const film = events("plan-mode").events;
+  // Each run opens with the example's task, and the app starts the two in the modes the example gives them.
+  const tasks = [...code.matchAll(/\("(plan|build)", "(.+)"\)/g)].map(([, mode, task]) => [mode, task]);
+  assert.equal(tasks.length, 2);
+  for (const [mode, task] of tasks) {
+    const at = film.findIndex(event => event.actor === "you" && event.label === task);
+    assert.ok(at >= 0 && film[at + 1].label === `agent.run(task, context={"mode": "${mode}", …})`, task);
+  }
+  // The calls the model makes, in the example's order, and after each what the rule said of it: the tool ran, or the
+  // refusal in the runtime's words.
+  const ruled = lines(out).map(line => line.match(/^(plan|build) +(\w+_file) (\S+): (.+)$/)).filter(Boolean);
+  const calls = film.flatMap((event, n) => event.label.startsWith("tool_calls · ") ? [n] : []);
+  assert.equal(calls.length, ruled.length);
+  ruled.forEach(([, mode, tool, path, verdict], n) => {
+    const [asked, answered] = [film[calls[n]], film[calls[n] + 1]];
+    assert.ok(asked.label.startsWith(`tool_calls · ${tool}("${path}"`), asked.label);
+    assert.equal(asked.counter.value, `${mode} mode`);
+    assert.deepEqual([answered.kind, answered.tool, answered.status],
+      ["call", tool, verdict === "allowed" ? "completed" : "error"], asked.label);
+    if (verdict !== "allowed") assert.equal(answered.label.toLowerCase(), verdict);
+  });
+  assert.equal(film.at(-1).counter.detail, `calls allowed ${ruled.filter(([, , , , said]) => said === "allowed").length
+    } · refused ${ruled.filter(([, , , , said]) => said !== "allowed").length}`);
+  // plan.md's two lines stand from the write on, and only total() has changed at the end.
+  const wrote = film.findIndex(event => event.label.startsWith("write_file → "));
+  assert.ok(film.every((event, n) => event.bars.plan.length === (n < wrote ? 0 : 2)));
+  assert.match(out, /^ {2}1\. total\(\) .*sum every expense\.\n {2}2\. Leave reminders\(\) as it is/m);
+  assert.deepEqual(film.at(-1).bars.code.map(segment => segment.label), ["total() changed", "reminders()"]);
+  // The person approves between the two runs, and both answers are the example's.
+  const approved = film.findIndex(event => event.kind === "approval");
+  assert.ok(approved > wrote && film[approved + 1].label === tasks[1][1]);
+  assert.deepEqual(film.filter(event => event.actor === "model" && !event.label.startsWith("tool_calls")).map(event =>
+    event.label), lines(out).filter(line => /^(plan|build) +answer: /.test(line)).map(line => line.split("answer: ")[1]));
+  // Started in build mode, the same rule lets both edits through: reminders() changes too, and nobody wrote a plan.
+  const { results, files, module } = JSON.parse(execFileSync(process.env.PYTHON ?? "python3", ["-c", CARELESS],
+    { cwd: root, encoding: "utf8", timeout: 60000 }));
+  const careless = events("plan-mode", { first: "build" }).events;
+  assert.deepEqual(careless.filter(event => event.label.startsWith("edit_file → ")).map(event =>
+    `Edited report_export.py: ${event.label.slice(12)}.`), results.slice(1));
+  assert.deepEqual(files, ["report_export.py"]);
+  assert.match(module, /expense in expenses\)\n[\s\S]*\n {4}return expenses\n$/);
+  assert.deepEqual(careless.at(-1).bars.code.map(segment => segment.label), ["total() changed", "reminders() changed"]);
+  assert.deepEqual(careless.at(-1).bars.plan, []);
 });
 
 test("Durable Execution's trace plays examples/16_durable.py: one order, then one or two attempts", skip, () => {
@@ -248,7 +320,7 @@ test("Durable Approvals' trace plays examples/21_approvals.py: two orders, Kim's
   assert.ok(out.indexOf(paused[0], out.indexOf("orders recorded:")) < out.indexOf("approved: "));
   const again = film.findIndex(event => event.label === "raise Paused · attempts still 0");
   const resolved = film.findIndex(event => event.label.startsWith("resolve(a1, approved=True"));
-  assert.ok(again > film.findIndex(event => event.label === "worker process exits") && again < resolved);
+  assert.ok(again > film.findIndex(event => event.label === "Process A exits") && again < resolved);
   assert.ok(film.slice(resolved).some(event => event.label === "resume · recovery finishes batch b1"));
   // Kim approves it; it runs once, and the second order waits for a decision of its own.
   const actor = film[resolved].label.match(/actor="(\w+)"/)[1];
@@ -267,27 +339,32 @@ test("Steering's trace plays examples/38_interactive_inputs.py: the inputs, the 
   const film = events("steering").events;
   const asked = film.filter(event => /^request #\d+ · /.test(event.label)).map(event => event.label.replace(/^request #\d+ · /, ""));
   assert.deepEqual(asked, after(out, "request order: ").split(" -> "));
+  // The trace starts at request 1: the example's stop before it, and the first input it saved, are its chapter's.
   const inputs = film.filter(event => event.label.startsWith("enqueue(")).map(event => event.label.match(/^enqueue\("(\w+)"/)[1]);
-  assert.deepEqual(inputs, after(out, "input receipts: ").split(", "));
-  assert.ok(film.some(event => event.label.includes("0 requests")));
+  assert.deepEqual(["root", ...inputs], after(out, "input receipts: ").split(", "));
   assert.equal(after(out, "requests before reopen: "), "0");
+  assert.match(film[0].label, /^request #1 · /);
   assert.equal(film.findLast(event => event.actor === "model").label, after(out, "answer: "));
-  assert.ok(film.at(-1).label.endsWith(`→ ${after(out, "idle activation: ")}`));
+  // No input waits at the end, so a run started again finds nothing to do.
+  assert.ok(film.at(-1).label.endsWith("nothing waits · run ends"));
+  assert.equal(after(out, "idle activation: "), "None");
 });
 
-test("Always-On Agents' trace plays examples/57_always_on.py: each turn, what woke it, its answer and the webhook", skip, () => {
+test("Always-On Agents' trace plays examples/57_always_on.py: each run, what woke it, its answer and the webhook", skip, () => {
   const out = run("57_always_on");
   const film = events("always-on").events;
-  const turns = film.filter(event => / step\(\) → turn \d+ · woken by /.test(event.label)).map(event => {
-    const [, turn, woken] = event.label.match(/turn (\d+) · woken by (\w+)$/);
+  const runs = film.filter(event => / step\(\) → run \d+ · woken by /.test(event.label)).map(event => {
+    const [, number, woken] = event.label.match(/run (\d+) · woken by (\w+)$/);
     const index = film.indexOf(event);
     const answer = film.slice(index).find(each => each.actor === "model" && each.seen).label;
-    return `turn ${turn}, woken by ${woken}: ${answer}`;
+    return `run ${number}, woken by ${woken}: ${answer}`;
   });
-  assert.deepEqual(turns, lines(out).filter(line => line.startsWith("  turn ")).map(line => line.trim()));
-  // The webhook's receipt, as the example puts it.
-  const [, vendor, category, amount] = source("57_always_on").match(/WEBHOOK = \("(.+)", "(\w+)", ([\d.]+)\)/);
-  assert.ok(film.some(event => event.label === `put("receipts", "Receipt from ${vendor}: ${category} ${Number(amount).toFixed(2)} EUR.")`));
+  assert.deepEqual(runs, lines(out).filter(line => line.startsWith("  run ")).map(line => line.trim()));
+  // The webhook's receipt, as the example puts it, and the receipts that lie in the folder.
+  const [, receipt] = source("57_always_on").match(/^WEBHOOK = "(.+)"$/m);
+  const put = film.find(event => event.label === `put("webhook", "Receipt from ${receipt}.")`);
+  assert.ok(put && out.includes(`  ${put.counter.value} a webhook brings a fourth receipt; it waits for the next run`));
+  const inFolder = Number(out.match(/^08:00 receipts in the folder: (\d+), filed: 0; the first tick is at 09:00$/m)[1]);
+  assert.ok(film.some(event => event.label === `read_folder() → ${inFolder} receipts`));
   assert.match(film[0].label, /every=3600\) · next tick 09:00$/);
-  assert.match(out, /^08:00 asleep; the first tick is at 09:00$/m);
 });

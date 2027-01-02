@@ -146,7 +146,9 @@ uses its current tools, guards, application identity and approval policy.
 ## Failure, cancellation and limits
 
 Preparation uses the cookbook's JSON-byte token estimate. It keeps newest whole
-source batches, bounds transcript tool text and records omitted batches. This is
+source batches, bounds transcript tool text and records omitted batches. The
+transcript has the [margin of a summary request](sessions.md#compaction-options-and-usage),
+so a line inside a source tool result cannot read as another role's message. This is
 not exact provider tokenization or a hard billing ceiling. Non-text parts remain
 in source history and are explicitly omitted from the text handoff. Captured
 response text, formal refusal, finish reason and tool calls are validated before

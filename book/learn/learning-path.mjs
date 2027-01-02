@@ -1,4 +1,4 @@
-import { plain } from "./text.mjs";
+import { plain, searchable } from "./text.mjs";
 import { studyFor, studyTerms } from "./studies.mjs";
 
 // Lesson ids stay stable when the teaching order changes, preserving saved progress and links.
@@ -84,25 +84,26 @@ export function checkpointLesson(lessons, group) {
   return stage.findLast((lesson) => lesson.path === "core") || stage.at(-1);
 }
 
-// What search reads of a lesson, in four tiers, as plain words: its title and short name; the name of the runtime's
-// part it is about (`part`, as the home map names it); its summary and the name of its stage; then the headings it is
-// read under (each still section's title and the line beside it, each resource's and concept's title) and the idea to
-// keep. `sections` are its still sections, from `leadSections`.
+// What search reads of a lesson, in four tiers, as plain words: its title and short name, and in the Chinese book its
+// English title; the name of the runtime's part it is about (`part`, as the home map names it); its summary and the
+// name of its stage; then the headings it is read under (each still section's title and the line beside it, each
+// resource's and concept's title) and the idea to keep. `sections` are its still sections, from `leadSections`.
 export function searchFields(lesson, groups, sections = [], part = "") {
   const stage = groups.find((group) => group.id === lesson.group)?.label ?? "";
   const blocks = (lesson.resources ?? []).flatMap((block) => [block, ...(block.blocks ?? [])]);
   const study = studyFor(lesson.id);
   const headings = [...sections.flatMap((section) => [section.title, section.sub]), ...blocks.map((block) => block.title),
-    ...blocks.flatMap((block) => (block.routes ?? []).flatMap((route) => [route.name, route.harness])),
+    ...blocks.flatMap((block) => (block.routes ?? []).flatMap((route) => [route.name, route.known])),
     ...(lesson.concepts ?? []).map((concept) => concept.title), lesson.takeaway, ...(lesson.takeaways ?? [])];
-  return [[lesson.title, lesson.short], [part], [lesson.summary, stage], headings, study ? studyTerms(study) : []]
-    .map((texts) => plain(texts.filter(Boolean).join(" ")).toLowerCase());
+  return [[lesson.title, lesson.short, lesson.english], [part], [lesson.summary, stage], headings,
+    study ? studyTerms(study) : []]
+    .map((texts) => searchable(plain(texts.filter(Boolean).join(" "))));
 }
 
 // The lessons whose search fields hold the query: those that hold it in an earlier tier first, each tier in the
 // course's order. `fields(lesson)` gives the tiers.
 export function searchLessons(pages, query, fields) {
-  const words = query.toLowerCase().trim();
+  const words = searchable(query);
   const tiers = pages.map((lesson) => fields(lesson).findIndex((text) => text.includes(words)));
   const last = Math.max(-1, ...tiers);
   return Array.from({ length: last + 1 }, (_, tier) => pages.filter((lesson, index) => tiers[index] === tier)).flat();

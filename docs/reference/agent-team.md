@@ -24,7 +24,7 @@ loop's `inbox` hook, a request hook that adds tools through
 | `max_turns` | Each teammate run's model requests. A positive integer. |
 | `approve(name, call)` | Decides a teammate's call that needs approval, from the thread that runs the lead. Only `True` approves. Without it, such calls are rejected. |
 | `on_deliver(record)` | Called from the recipient's thread once per delivered message, after its Session holds it. An exception from it is ignored. |
-| `params` | Join every teammate run, such as `client`. A `context` here replaces the lead's run context in every teammate run. `session`, `cancel`, `inbox`, `hooks` and `approve` raise `ValueError`: the team sets them. |
+| `params` | Join every teammate run, such as `client`, or a [`done_check`](verification.md) that rules on every teammate's answers. A `context` here replaces the lead's run context in every teammate run. `session`, `cancel`, `inbox`, `hooks` and `approve` raise `ValueError`: the team sets them. |
 
 A kind's `Agent` is shared by every teammate of that kind, from several
 threads; its tools must be safe to call concurrently.
@@ -89,8 +89,8 @@ mailbox turns its unacknowledged rows, oldest first, into notices:
 
 ```json
 {"role": "notice",
- "content": "[Team message] {\"from\": \"drafter\", \"text\": \"travel total includes the refund\"}",
- "team_mail": {"board": "<board.journal_id>", "mail": 4, "from": "drafter", "kind": "message"}}
+ "content": "[Team message] {\"from\": \"drafter\", \"text\": \"Receipt 42 is in both sections: ...\"}",
+ "team_mail": {"board": "<board.journal_id>", "mail": 2, "from": "drafter", "kind": "message"}}
 ```
 
 The sender in both places comes from the mail row, which the host wrote; the
@@ -135,12 +135,17 @@ propagates after step 2; teammates keep running until `close()`. Teammates that
 are `idle` when it returns stay idle; another `team.run` or a message wakes
 them.
 
+A `done_check` in `options`, or the lead Agent's own, rules on the answer of each
+of these runs, also when the lead ends its run only to wait for a teammate.
+[An answer that claims nothing](../phase28-done-check.md#an-answer-that-claims-nothing)
+shows one that only observes such an answer.
+
 ## Idle notices
 
 When a teammate's run ends, unless the team is closed, the team mails the lead:
 
 ```text
-[Teammate idle] {"name": "checker", "status": "idle", "answer": "Totals check: 1050. ..."}
+[Teammate idle] {"name": "checker", "status": "idle", "answer": "The totals are right: 1,069.80 EUR. ..."}
 ```
 
 `status` is the teammate's status after the run: `stopped` when a shutdown was
@@ -148,10 +153,13 @@ asked, `waiting` when a message arrived during the run's last request and the
 next run answers it, else `idle`. The report has
 `answer`, the run's final content, when the run finished, and `error`, as
 `"Type: message"`, when it raised: `MaxTurnsExceeded`, an `APIError`, any other
-exception from a bad configuration. The answer and error are cut from the middle
-so that the report fits the Board's 4000 characters, and lone surrogates are
-replaced with U+FFFD. A wake that found its mail already delivered starts no
-run and sends no notice.
+exception from a bad configuration. `check` is the done check's last ruling on
+the run's answers: `verified`, `unverified` or `could_not_run` beside an
+`answer`, or `refused` beside an `error`, when the run stopped after it had sent
+an answer back. It is left out when no check ruled or one only observed. The
+answer and error are cut from the middle so that the report fits the Board's 4000
+characters, and lone surrogates are replaced with U+FFFD. A wake that found its
+mail already delivered starts no run and sends no notice.
 
 ## Approvals
 

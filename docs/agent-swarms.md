@@ -1,15 +1,14 @@
 # When does an agent swarm help?
 
-Revised **2026-12-30**. A **subagent** is a worker another agent asks to
-do a job. A **swarm** describes how a group of agents works together.
-The same workers can take part in several designs.
+Revised **2027-01-01**. In this cookbook a **swarm** is one task over many items:
+[`run_swarm`](phase19-agent-swarm.md) starts a subagent for each item and returns
+their answers to the parent in one table. Others use the word for several other
+ways to arrange agents. This guide compares them.
 
-**Can the workers talk to each other?** Check their tools. In this cookbook,
-[`run_swarm`](phase19-agent-swarm.md) starts subagents and returns their
-results to the parent in one table. It gives the workers no way to message
-each other. In a [Team](phase21-agent-teams.md), a worker can send a result
-directly to a teammate. Even a team that runs one worker at a time can do
-that.
+**Can the workers talk to each other?** Check their tools. `run_swarm` gives
+them no way to message each other. In a [Team](phase21-agent-teams.md), a worker
+can send a result directly to a teammate. Even a team that runs one worker at a
+time can do that.
 
 ## Predict the bottleneck
 
@@ -101,27 +100,37 @@ builds the smallest of these mechanisms on the cookbook's subagents.
 
 ## How soon can one worker change another's plan?
 
-Two clerks check separate lists. Receipt 42 appears on both. Clerk A has
-already verified it. Can clerk B use A's result before starting the same
-check? With `run_swarm` alone, B checks it again. By the time the parent
-sees both results in the table, both clerks have finished.
+A travel clerk and a meals clerk total July's expenses. Receipt 42, a hotel bill
+with a dinner on it, is on both lists. The travel clerk has read it. Can the
+meals clerk use what it says before it reads the receipt itself? With
+`run_swarm` alone it cannot. The table comes only when both clerks have stopped,
+and by then both have read receipt 42.
+
+[Example 84](../examples/84_message_an_agent.py) runs the two clerks three times.
+With no message, receipt 42 is read twice. With a message that reaches the meals
+clerk in time, it is read once. With the same message sent too late, it is read
+twice. There the travel clerk's task says which receipts the meals clerk has, so
+it knows whom to write to. Among many clerks it often cannot tell whom a finding
+helps.
 
 [Letta's December 29 study](https://www.letta.com/blog/studying-swarm-architectures/)
-compared three implementations. All had a lead. Here is how each design
-could carry the same finding in our example.
+compared three designs. In each a lead divides up the work. They differ in who
+decides where a finding goes. On a shared channel each worker picks what it
+reads. A lead chooses whom to tell. A script has it decided before the work
+starts. Here is the way each could carry the same finding in our example.
 
-| Design tested | How B learns about receipt 42 | What to check |
-| --- | --- | --- |
-| Message Board · SwarmChat | A posts the receipt ID and the result. B reads the shared channel while both work. | Did B read the post before starting the check? |
-| Metaharness · DeepSeek Harness SuperAgent | A reports to the lead. The lead forwards the result to B in a separate session. | Did the lead forward the ID and the evidence in time? |
-| Dynamic Workflows · Letta Code | The lead writes a program that passes A's list of verified IDs to B at the next step. | Is 42 in B's input? How long did B wait for A? |
+| Way | Design tested | How the meals clerk learns what receipt 42 says | What to check |
+| --- | --- | --- | --- |
+| A shared channel | Message Board · SwarmChat | The travel clerk posts it, and the meals clerk reads the channel while both work. | Did the meals clerk read the post before it read the receipt? |
+| Through the lead | Metaharness · DeepSeek Harness SuperAgent | The travel clerk reports it to the lead, and the lead passes it on to the meals clerk, which has a session of its own. | Did the lead pass it on in time, and whole? |
+| By a script | Dynamic Workflows · Letta Code | The lead writes a program that puts the travel clerk's answer into the meals clerk's task. | Is receipt 42 in that task? How long did the meals clerk wait for it? |
 
-Count checks of receipt 42 and measure elapsed time separately. Waiting for
-A may save a check and still delay the report. The parent's final task is
-the same either way. It must count receipt 42 once.
+Count the reads of receipt 42 and measure elapsed time separately. Waiting for
+the travel clerk may save a read and still delay the report. The parent's final
+task is the same either way. It must count receipt 42 once.
 
 The cookbook's [team example](../examples/53_agent_team.py) shows addressed
-mail between workers. Its [Board](phase14-coordination.md) also tracks who
+messages between workers. Its [Board](phase14-coordination.md) also tracks who
 may publish each task's result. A task claim alone tells us nothing about
 whether a worker read a message. [Example 51](../examples/51_agent_swarm.py)
 needs neither mechanism because its categories are independent.
@@ -135,8 +144,10 @@ main models were Claude Opus 5.5, GPT-6.3 Astra and Gemini 4 Neon.
   improve vLLM. The score was the gain in decoding speed over a fixed
   baseline on a replay of 170 requests. With Opus, mean gains spanned
   +12.6% to +42.3% across harnesses. That is a 29.7 percentage point
-  spread in the improvement. Message Board led with each model. In one
-  trace a peer ruled out an unused code path in 37 seconds, saving a test.
+  spread in the improvement. Message Board led with each model. One
+  worker wrote an idea to a teammate and had a reply in 37 seconds: that code
+  path never runs. Another reply came in 9 seconds: the same part had already
+  been sped up in a different way.
 - **FrontierMemory v1.2.** Teams had an hour to turn past runs into files.
   A separate agent used them on new tasks. With Gemini, Message Board
   reached 57.8% at $32 and Dynamic Workflows reached 66.7% at $65. The
@@ -146,8 +157,8 @@ main models were Claude Opus 5.5, GPT-6.3 Astra and Gemini 4 Neon.
 Metaharness trailed on both tasks. A program can expose the work to be
 done up front, while long-lived chats accumulate context. The study changed
 whole harnesses, including worker lifetimes and tools. Its traces suggest
-why a timely message helped. To isolate that effect, enable and disable
-peer mail in the same harness and compare verified results at equal cost.
+why a timely message helped. To isolate that effect, turn messages between
+workers on and off in the same harness and compare verified results at equal cost.
 
 A separate comparison in the [same study](https://www.letta.com/blog/studying-swarm-architectures/)
 asks whether a swarm helps a smaller model catch up. Under Dynamic Workflows,
@@ -167,7 +178,7 @@ each finding into a test for the report assistant.
 | [The political economy of multi-agent governance](https://www.anthropic.com/research/multi-agent-governance) · Dec 9, 2026 | In a simulation a silent owner stalled an exclusive claim. Expiring the claim let another assistant finish. | Stop a worker after a read and again after a send. [Example 27](../examples/27_swarm_scheduling.py) shows why recovery differs. |
 | [WorkflowArena](https://arxiv.org/abs/2611.12856) · Nov 2026 | On a subset of tasks the authors held executors fixed and changed who wrote the workflow. Worker performance depended on that plan. | Replay two programs with the same clerks. Verify that every receipt ID appears once and every claimed total has evidence. |
 | [DeLM](https://arxiv.org/abs/2606.10662v3) · Oct 2026 revision | Peers claim from a queue and publish findings into shared context without a central lead. | Let the next free checker claim the report. Can it find the receipt without a hand-written summary? |
-| [ScaleMAS](https://arxiv.org/abs/2610.16120) · Oct 2026 | Agents publish linked messages and retrieve a bounded set of hits per search. | Add many near-duplicate notes about last month's travel. Can B still find A's result for receipt 42? |
+| [ScaleMAS](https://arxiv.org/abs/2610.16120) · Oct 2026 | Agents publish linked messages and retrieve a bounded set of hits per search. | Add many near-duplicate notes about last month's travel. Can the meals clerk still find what the travel clerk posted on receipt 42? |
 
 ## Which control-plane contracts already exist?
 
@@ -286,6 +297,7 @@ decomposition quality, learned orchestration or a real speedup. See
 
 ```bash
 uv run python -m examples.51_agent_swarm
+uv run python -m examples.84_message_an_agent
 uv run python -m examples.27_swarm_scheduling
 uv run python -m examples.34_swarm_dispatch
 uv run python -m examples.43_phase_scheduler

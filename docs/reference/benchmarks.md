@@ -2,8 +2,9 @@
 
 What the agent benchmarks are, how each grades a task, what went wrong with them
 and what fixed it, as of 2026-11-27. [Benchmarks](../phase25-benchmarks.md) builds
-the two graders they use, for a coding task and for the state a run leaves, and
-the lessons Resolved and Final State in the book teach them.
+the two graders they use, for a coding task and for the state a run leaves. In the
+book, the lesson Grade a Code Fix teaches the first, and Test the Grader how to try
+a grader before its score counts.
 
 Every linked page was opened on 2026-11-26 or 2026-11-27. A score is the source's claim, not a
 measurement of this repository; a vendor's score uses its own harness and effort
@@ -242,6 +243,10 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
    so an error bar that counts them as such is usually too narrow.
 8. **The grader passes a shortcut.** A checker of the final number passes an agent that reaches it without
    the work. Try the grader on a deliberate shortcut, as well as on a null agent and the reference solution.
+9. **The grader fails a right answer.** CORE-Bench's rigid grading penalized "96.12" when expecting "96.124991…".
+   With that and its other faults repaired, and a less constrained scaffold, Opus 4.5's score went from 42% to 95%
+   ([Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), Jan 2026). Only an agent
+   that must pass shows it.
 
 ## Building one
 
@@ -282,6 +287,7 @@ of a graphene Raman spectrum, run with the Terminus-2 harness on open-weight mod
 | The tests are wrong | `Resolver.validate` rejects a task whose FAIL_TO_PASS test passes without a fix, whose PASS_TO_PASS test fails, or whose gold patch fails on any of three runs |
 | Doing nothing passes | [65_final_state.py](../../examples/65_final_state.py) runs a do-nothing and a "Done."-only agent, and tests its checker on an empty and a wrong state |
 | The grader passes a shortcut | The same example's shortcut answers the right count and moves nothing; a checker of the answer passes it 3 of 3 times, and the folder check refuses it before any trial counts |
+| The grader fails a right answer | [87_test_the_grader.py](../../examples/87_test_the_grader.py) tries each grader on an agent that must pass, beside three that must fail |
 | The harness is part of the score | [Benchmarks](../phase25-benchmarks.md#reading-a-headline-score) asks which harness and which provider before a comparison |
 | The answer is reachable | The final-state checker derives what to expect from the amounts the harness drew, never from a file in the folder; amounts are drawn per trial |
 | Small n | `EvalReport.standard_error()` clusters trials by task, and `format_report` prints it; the example gives its 95% Wilson interval over trials and over tasks, and pass^k beside pass@1 ([evals.py](../../agent/ext/evaluation/evals.py)) |

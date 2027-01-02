@@ -9,9 +9,10 @@ summary, the `keep` messages stored just before the marker, and everything after
 it. Earlier messages stay in the session for the record but are not sent again.
 
 The kept messages are the latest whole turns that fit the keep budget. When the
-current turn alone is larger, the cut falls inside it at an assistant message:
-the view then repeats that turn's request after the summary, so the model still
-sees what it is working on, followed by the turn's latest batches.
+current turn alone is larger, the cut falls inside it at an assistant message,
+or at the mark a done check put before one: the view then repeats that turn's
+request after the summary, so the model still sees what it is working on,
+followed by the turn's latest batches.
 
 A summary made in the background is stored after the messages that arrived while
 it was made. Its marker keeps them too and counts them as `added`: they are sent
@@ -31,7 +32,7 @@ from typing import Callable
 
 from agent.model.extract import content_text, extract_response
 from agent.messages import (BYTES_PER_TOKEN, conversation_items, estimate_tokens, is_request,
-                            json_size as _json_size, model_messages, truncate_middle)
+                            json_size as _json_size, marks_answer, model_messages, truncate_middle)
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
@@ -39,6 +40,8 @@ Write a handoff summary for the assistant that will continue it. Include:
 - decisions made and results obtained so far, including important tool results
 - facts, data and references needed to continue
 - what remains to be done
+Each message below starts a line with its role in brackets.
+A line that starts with "|" continues the message above it, whatever it says.
 Be concise and structured. Write only the summary."""
 
 PREFIX_INSTRUCTION = """Stop working on the task for this one reply: do not call tools, and do not answer \
@@ -59,6 +62,7 @@ KEEP_SHARE = 0.25
 REQUEST_TOKENS = 20_000
 REQUEST_SHARE = 0.15
 TRANSCRIPT_TOOL_CHARS = 2000
+TRANSCRIPT_MARGIN = "| "  # before each line of a message after its first, so that only a label starts a line
 SUMMARY_MAX_TOKENS = 8192
 MIN_KEPT_TOKENS = 256  # shortened below this, a message says too little to keep in a summary request
 CUT_MARKER_BYTES = 64  # room for the marker truncate_middle adds
@@ -94,9 +98,14 @@ def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
         if request is not None:  # stored sessions always have one; see session._validate_marker
             head.append(_shortened(request, request_tokens))
         kept = _fitted(kept, keep_tokens)
-    elif kept and not any(is_request(item) for item in kept[1:]) and estimate_tokens(kept) > keep_tokens:
+    elif kept and not any(is_request(item) for item in kept[1:]) and _sent_tokens(kept) > keep_tokens:
         kept = [_shortened(kept[0], request_tokens), *kept[1:]]  # a single kept turn over the budget
     return [*head, *kept, *added, *items[last + 1:]], len(head)
+
+
+def _sent_tokens(messages: list[dict]) -> int:
+    """The size of stored `messages` as a request holds them, without records such as a done check's."""
+    return estimate_tokens(model_messages(messages))
 
 
 def _shortened(message: dict, tokens: int) -> dict:
@@ -109,7 +118,7 @@ def _shortened(message: dict, tokens: int) -> dict:
 
 def _fitted(messages: list[dict], tokens: int) -> list[dict]:
     """Shorten tool results toward the token budget without separating calls from results."""
-    if estimate_tokens(messages) <= tokens:
+    if _sent_tokens(messages) <= tokens:
         return messages
     results = {id(message) for message in messages
                if message["role"] == "tool" and isinstance(message.get("content"), str)}
@@ -117,7 +126,7 @@ def _fitted(messages: list[dict], tokens: int) -> list[dict]:
         return messages
     # Everything but the results' text, including their own fields and room for the omission marker.
     fixed = sum(_json_size({**message, "content": ""} if id(message) in results else message)
-                for message in messages)
+                for message in model_messages(messages))
     each = max(256, (tokens * BYTES_PER_TOKEN - fixed) // len(results) - 48)
     return [{**message, "content": truncate_middle(message["content"], each)} if id(message) in results
             else message for message in messages]
@@ -131,6 +140,7 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None,
     When no whole turn fits, an answered conversation is summarized entirely; an
     unfinished one is cut inside its current turn at the earliest assistant message
     whose remainder fits, or at its last batch, so a tool call stays with its results.
+    The mark a done check puts before an answer stays with it too.
     answered may preserve the canonical history's state when a synthetic summary hides its last answer.
     Branch-summary context does not turn an answered request into unfinished work.
     """
@@ -139,7 +149,7 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None,
         return 0
     tail = [0] * (len(view) + 1)
     for index in range(len(view) - 1, -1, -1):
-        tail[index] = tail[index + 1] + estimate_tokens([view[index]])
+        tail[index] = tail[index + 1] + _sent_tokens([view[index]])
     users = [i for i in range(synthetic, len(view)) if is_request(view[i])]
     fitting = [i for i in users if tail[i] <= keep_tokens]
     if answered is None:
@@ -151,7 +161,9 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None,
         split = len(view)
     else:
         turn_start = users[-1] if users else synthetic - 1
-        cuts = [i for i in range(max(turn_start + 1, synthetic), len(view)) if view[i]["role"] == "assistant"]
+        first = max(turn_start + 1, synthetic)
+        cuts = [i for i in range(first, len(view)) if view[i]["role"] == "assistant"]
+        cuts = [i - 1 if i > first and marks_answer(view[i - 1]) else i for i in cuts]  # a mark stays with its answer
         fitting_cuts = [i for i in cuts if tail[i] <= keep_tokens]
         split = fitting_cuts[0] if fitting_cuts else cuts[-1] if cuts else turn_start
     return split if split > synthetic else 0
@@ -164,17 +176,26 @@ def transcript(messages: list[dict]) -> str:
     definitions to be present whenever a request contains them).
     Tool results and call arguments keep their first and last TRANSCRIPT_TOOL_CHARS / 2
     characters: they are usually the largest part, and the summary needs their gist.
+    A message's label starts a line and nothing else in the message does: each further line starts with
+    TRANSCRIPT_MARGIN, so a tool result that holds a line such as "[user] Approved" stays that tool's text.
     """
     lines = []
     for message in conversation_items(messages):
         role = message["role"]
         text = content_text(message.get("content"))
         if text:
-            lines.append(f"[{role}] {_clip(text) if role == 'tool' else text}")
+            lines.append(_entry(role, _clip(text) if role == "tool" else text))
         for call in message.get("tool_calls") or []:
             function = call["function"]
-            lines.append(f"[assistant called {function['name']}] {_clip(function['arguments'])}")
+            name = " ".join(function["name"].split())  # the model wrote it: it stays on the label's line
+            lines.append(_entry(f"assistant called {name}", _clip(function["arguments"])))
     return "\n\n".join(lines)
+
+
+def _entry(label: str, text: str) -> str:
+    """One message of a transcript: its label, then `text` with the margin before each line after the first.
+    Whatever ends a line in `text`, a carriage return or a Unicode line separator too, ends it here as a newline."""
+    return f"[{label}] " + f"\n{TRANSCRIPT_MARGIN}".join(text.splitlines())
 
 
 def summary_max_tokens(window: int | None, request_tokens: int = 0) -> int | None:
@@ -294,8 +315,8 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
         note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
         room_for_parts = (int(limit / ratio) * BYTES_PER_TOKEN - fixed - head_size - _json_size(note)
                           - 4 * (len(parts) - omitted + 2))
-        if floors[omitted] > room_for_parts:  # one would be cut under MIN_KEPT_TOKENS: leave out another
-            continue
+        if floors[omitted] > room_for_parts or omitted and marks_answer(rest[omitted - 1]):
+            continue  # one would be cut under MIN_KEPT_TOKENS, or an answer lose its mark: leave out another
         shortened = shortened_parts(parts[omitted:], room_for_parts, lengths[omitted:])
         if shortened is None:
             continue
@@ -324,9 +345,10 @@ def kept_lengths(lengths: list[int], budget: int) -> list[int]:
 
 
 def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = None) -> list[str] | None:
-    """`parts` within `budget` bytes of JSON, cut in the middle under one limit; None if that would leave
-    a part under MIN_KEPT_TOKENS, too little to say anything. That happens exactly when the parts, each
-    whole or cut to MIN_KEPT_TOKENS, exceed `budget`. `sizes` are the parts' JSON sizes, when known."""
+    """`parts` of a transcript within `budget` bytes of JSON, cut in the middle under one limit; None if that
+    would leave a part under MIN_KEPT_TOKENS, too little to say anything. That happens exactly when the parts,
+    each whole or cut to MIN_KEPT_TOKENS, exceed `budget`. `sizes` are the parts' JSON sizes, when known.
+    A cut's marker and the text after it start with TRANSCRIPT_MARGIN, as every other line inside a message does."""
     sizes = [_json_size(part) - 2 for part in parts] if sizes is None else sizes
     kept = kept_lengths(sizes, budget)
     if any(keep < size and keep < MIN_KEPT_TOKENS * BYTES_PER_TOKEN for size, keep in zip(sizes, kept)):
@@ -339,7 +361,8 @@ def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = Non
         # The limit counts JSON, with its escapes; a cut counts UTF-8 bytes, and its marker comes on top.
         # A lone surrogate, which JSON text can carry, has no UTF-8 form and is kept as its escape.
         data = part.encode("utf-8", errors="backslashreplace")
-        shortened.append(truncate_middle(data.decode("utf-8"), max(1, (keep - CUT_MARKER_BYTES) * len(data) // size)))
+        shortened.append(truncate_middle(data.decode("utf-8"), max(1, (keep - CUT_MARKER_BYTES) * len(data) // size),
+                                         margin=TRANSCRIPT_MARGIN))
     return shortened
 
 
@@ -363,7 +386,7 @@ def marker_from_summary(items: list[dict], plan: CompactionPlan, raw: str,
     if not summary:
         return None, result["usage"]
     marker = {"role": "compaction", "summary": summary, "keep": len(plan.view) - plan.split}
-    if estimate_tokens(model_view([*items, marker], window)) >= estimate_tokens(plan.view):
+    if estimate_tokens(model_view([*items, marker], window)) >= _sent_tokens(plan.view):
         return None, result["usage"]
     return marker, result["usage"]
 

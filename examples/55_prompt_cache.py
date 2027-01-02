@@ -1,10 +1,11 @@
 """Phase 6, offline: a provider reads the longest unchanged start of each request from its cache.
 
-The report assistant answers the same three July questions in three conversations. With a stable system prompt
+The report assistant answers the same three July questions in four conversations. With a stable system prompt
 each request begins with the whole of the one before, so most of it is read from the cache. With the time at the
-top of the system prompt the cache stops there: every request is read again from the system prompt on. A
-conversation that compacts starts again from its summary: the summary request, which repeats the last request up to
-the turn it keeps, comes from the cache, and the request after it is cached only as far as the system prompt.
+top of the system prompt the cache stops there: every request is read again from the system prompt on. With the clock
+at the end of each new message instead, where each time stays, each request begins with the whole of the one before
+again. A conversation that compacts starts again from its summary: the summary request, which repeats the last request
+up to the turn it keeps, comes from the cache, and the request after it is cached only as far as the system prompt.
 
 The provider is simulated. `PrefixCache` estimates the tokens of each part of a request in the order a provider
 reads them (each tool definition, the system prompt, then each message), finds the longest run of leading parts
@@ -15,6 +16,7 @@ like OpenAI's newer models caches nothing shorter than 1,024 tokens.
 """
 
 from dataclasses import replace
+from itertools import count
 import json
 import re
 
@@ -158,7 +160,7 @@ def reply(messages):
         return answer("Added travel and meals to the July report.")
     if last["role"] == "tool":
         category = json.loads(messages[-2]["tool_calls"][0]["function"]["arguments"])["category"]
-        receipts = json.loads(last["content"])
+        receipts, _ = json.JSONDecoder().raw_decode(last["content"])  # the time may follow them
         return answer(f"{category.capitalize()} in July came to {sum(r['amount_eur'] for r in receipts):,.2f} EUR "
                       f"over {len(receipts)} receipts.")
     if "report" in last["content"]:
@@ -169,16 +171,34 @@ def reply(messages):
                                              "month": "2026-07"})])
 
 
-class Clock(Hook):
+def clock():
+    """The time, four seconds on at each look."""
+    return (f"Today is Thursday 26 November, 09:41:{seconds:02}." for seconds in count(7, 4))
+
+
+class TopClock(Hook):
     """Put the time at the top of the system prompt of every request, as an app might."""
 
     def __init__(self):
-        self.seconds = 7
+        self.time = clock()
 
     def before_request(self, request):
-        now = f"Today is Thursday 26 November, 09:41:{self.seconds:02}."
-        self.seconds += 4
-        return replace(request, system=f"{now}\n{request.system}")
+        return replace(request, system=f"{next(self.time)}\n{request.system}")
+
+
+class EndClock(Hook):
+    """Put the time at the end of each new message, where it stays.
+
+    `stamp` writes it under a question before it is asked; `after_tool` puts it on a result before it is recorded."""
+
+    def __init__(self):
+        self.time = clock()
+
+    def stamp(self, text):
+        return f"{text}\n\n{next(self.time)}"
+
+    def after_tool(self, call, message, request):
+        return {**message, "content": self.stamp(message["content"])}
 
 
 def cached(usage: dict) -> int:
@@ -186,26 +206,31 @@ def cached(usage: dict) -> int:
     return (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
 
 
-def conversation(title: str, **options) -> None:
-    """Ask the three questions in one session, and print each request's prompt tokens and the cached part."""
+def conversation(title: str, ask=str, **options) -> None:
+    """Ask the three questions in one session, each as `ask` writes it, and print each request's prompt tokens, the
+    cached part, and what no cache covered in all of them."""
     print(title)
     REPORT.clear()
     agent = Agent(model="offline", system_prompt=SYSTEM, tools=TOOLS, client=ScriptedClient(PrefixCache(reply)),
                   context_window=3000, **options)
-    session, number = JSONSession(), 0
+    session, number, uncached = JSONSession(), 0, 0
     for question in QUESTIONS:
-        result = agent.run(question, session=session)
+        result = agent.run(ask(question), session=session)
         for usage in result.usage:
             number += 1
             print(f"  request {number}  {usage['prompt_tokens']:>5,} tokens  {cached(usage):>5,} cached")
         for usage in result.compaction_usage:  # a summary made after the run, with the run's usage
             print(f"  summary    {usage['prompt_tokens']:>5,} tokens  {cached(usage):>5,} cached")
+        uncached += sum(usage["prompt_tokens"] - cached(usage) for usage in result.usage + result.compaction_usage)
+    print(f"  uncached   {uncached:>5,} tokens in all")
     print(f"  July report: {', '.join(f'{name} {line}' for name, line in REPORT.items())}")
 
 
 def main():
     conversation("A stable system prompt", compact_at=None)
-    conversation("The time at the top of the system prompt", compact_at=None, hooks=[Clock()])
+    conversation("The time at the top of the system prompt", compact_at=None, hooks=[TopClock()])
+    end = EndClock()
+    conversation("The time at the end of each new message", ask=end.stamp, compact_at=None, hooks=[end])
     conversation("A conversation that compacts", compact_at=0.7, summarize_with_prefix=True)
 
 

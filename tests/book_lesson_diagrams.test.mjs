@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
@@ -15,16 +16,22 @@ test("lessons with resources render their readings and diagrams", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   // By id, so a lesson added before them changes nothing here.
   assert.deepEqual(readings.map(lesson => lesson.id),
-    ["messages", "system", "loop", "retries", "caching", "indexes", "isolation", "mcp-loading", "program", "async", "subagents", "swarm", "handoffs",
-      "coordination", "teams", "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
-      "final-state", "harness", "workers", "integrate", "ask", "switch", "optimize", "experience", "evolve", "self-edit"]);
+    ["messages", "system", "loop", "retries", "caching", "indexes", "isolation", "layers", "done-check", "planning",
+      "plan-mode", "durable", "approvals", "steering", "always-on", "mcp-loading", "program", "async", "subagents",
+      "handoffs", "agent-messages", "coordination", "swarm", "teams", "architectures", "remote-agents", "harness",
+      "switch", "workers", "ask", "integrate", "eval", "trajectory", "final-state", "resolved", "improve", "optimize",
+      "experience", "evolve", "self-edit", "recursive"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
-    // A lesson whose figure, a diagram or a flow, says it all has nothing static beside it.
-    if (lesson.resources.some(block => !["diagram", "flow"].includes(block.kind)))
-      assert.match(markup, /<table|<dl>|class="resource-(?:specimen|sketch)"/);
+    // A lesson whose figure, a diagram or a flow, says it all has nothing static beside it. All that stands beside
+    // Subagents' is a chart of what each request carries, and its bars are drawn. What a study measured may stand
+    // as a chart of its own, as Sharing a Finding's does.
+    const beside = lesson.resources.map(block => block.kind).filter(kind => !["diagram", "flow"].includes(kind));
+    const drawn = beside.every(kind => kind === "context") ? /class="resource-context"[\s\S]*class="sf-bar[ "]/
+      : /<table|<dl>|class="(?:resource-(?:specimen|sketch)|swarm-results)"/;
+    if (beside.length) assert.match(markup, drawn, lesson.id);
     // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points. A
-    // lesson told as one text, as Parallel Workers is, ends on the paragraph alone.
+    // lesson told as one text, as Merge Queue is, ends on the paragraph alone.
     if ("takeaways" in lesson) assert.ok(lesson.takeaways.every(point => /\*\*.+\*\*/.test(point)), lesson.id);
     else if ("takeaway" in lesson) {
       assert.match(lesson.takeaway, /\*\*.+\*\*/);
@@ -36,12 +43,11 @@ test("lessons with resources render their readings and diagrams", () => {
     assert.equal(markup.includes('class="resource-replay"'), Boolean(diagram?.disclosure));
     if (diagram) assert.ok(lessonDiagrams[lesson.id], lesson.id);
   }
-  // Evaluation's scores are the last stage of its figure, computed there from the trials it plays
-  // (book_evidence_figures), so no table or list of them stands beside it, and its Run trace stays under Go deeper.
-  const score = lessonResourcesMarkup(readings.find(lesson => lesson.id === "eval"));
-  assert.match(score, /data-flow="eval"/);
-  assert.doesNotMatch(score, /<table|<dl>/);
-  assert.doesNotMatch(score, /data-player/);
+  // Repeated Trials' table asks three questions of the trials its figure plays, so it stands under the figure, and its
+  // Run trace stays under Go deeper.
+  const trials = lessonResourcesMarkup(readings.find(lesson => lesson.id === "eval"));
+  assert.match(trials, /data-flow="eval"[\s\S]*<table/);
+  assert.doesNotMatch(trials, /<table[\s\S]*data-flow="eval"|data-player/);
   const program = lessonResourcesMarkup(readings.find(lesson => lesson.id === "program"));
   // The program is shown once, in the figure that runs it.
   assert.match(program, /<pre class="program-source"><code>[\s\S]*members\(\)/);
@@ -50,7 +56,7 @@ test("lessons with resources render their readings and diagrams", () => {
 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
-  assert.deepEqual(entries.map(([id]) => id), ["program", "handoffs"]);
+  assert.deepEqual(entries.map(([id]) => id), ["program"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);
@@ -72,24 +78,25 @@ test("each animated mechanism uses the shared timeline, module marks and a focus
   }
 });
 
-test("a plan refuses the comparison until the revised read passes its check", () => {
-  // Plans & Verification plays its plan's steps as a flow figure: each step's state is the one cell of its row shown.
-  const plan = flowTimeline("plan-steps");
+test("a plan refuses the comparison until the changed read passes its check", () => {
+  // Checked Steps plays its plan as a flow figure: each step's state is the one cell of its row shown.
+  const plan = flowTimeline("planning");
   const at = (name, frame = Infinity) => {
-    const stage = flowStages("plan-steps").findIndex((each) => each.name === name);
-    return flowState("plan-steps", stage, Math.min(frame, plan.stages[stage].frames - 1)).things;
+    const stage = flowStages("planning").findIndex((each) => each.name === name);
+    return flowState("planning", stage, Math.min(frame, plan.stages[stage].frames - 1)).things;
   };
   const state = (things, id) => ["Pending", "Failed", "Verified"].filter((name) => things[`${id}${name}`].show);
   const read = at("Run the reads");
   assert.deepEqual(["a", "b", "compare"].map((id) => state(read, id)), [["Failed"], ["Verified"], ["Pending"]]);
-  // The refusal runs nothing: every state stands as it was. A revision resets a and compare; b's verified read stands.
+  // The refusal runs nothing: every state stands as it was. Changing a resets a and compare; b's verified read stands.
   const refused = at("Refused");
   assert.deepEqual(["a", "b", "compare"].map((id) => state(refused, id)), [["Failed"], ["Verified"], ["Pending"]]);
-  const revised = at("Revise");
-  assert.deepEqual(["a", "b", "compare"].map((id) => state(revised, id)), [["Pending"], ["Verified"], ["Pending"]]);
-  assert.deepEqual([revised.aPending.is, revised.comparePending.is, revised.bVerified.is], ["", "", ""]);
+  const reset = at("Change a step");
+  assert.deepEqual(["a", "b", "compare"].map((id) => state(reset, id)), [["Pending"], ["Verified"], ["Pending"]]);
+  assert.deepEqual([reset.aPending.is, reset.comparePending.is, reset.bVerified.is], ["", "", ""]);
   // Only a's state changes as it is reset: compare, refused, was pending already, so its cell is not marked new.
-  assert.deepEqual([at("Revise", 0).aPending.is, at("Revise", 0).comparePending.is], ["is-new", ""]);
+  const first = at("Change a step", 0);
+  assert.deepEqual([first.aPending.is, first.comparePending.is], ["is-new", ""]);
   const done = at("Compare");
   assert.deepEqual(["a", "b", "compare"].map((id) => state(done, id)), [["Verified"], ["Verified"], ["Verified"]]);
 });
@@ -128,26 +135,24 @@ test("one call at a time puts every call and result in Context; one program puts
     /:is\(\.program-row, \.program-call\)\[data-tone="ok"\] \{ background: var\(--ok-pale\); \}/);
 });
 
-test("a swarm's table and a handoff's role are requests drawn to scale", () => {
-  const context = id => lessons.find(lesson => lesson.id === id).resources.find(block => block.kind === "context");
+test("a handoff's instructions are a request drawn to scale", () => {
   const size = segments => segments.reduce((sum, [, units]) => sum + units, 0);
-  for (const { rows } of context("swarm").groups) for (const [, segments, note] of rows)
-    assert.equal(note, `${size(segments).toLocaleString("en-US")} tokens`, "swarm");
-  // Handoffs counts messages, as its example prints them: the system message, the base prompt and the role's section
-  // together, then one for each message of the history; each bar is as long as its count.
-  const counted = context("handoffs").groups[0].rows.map(([, segments, note]) => {
+  // Handoffs' chart stands under Go deeper. It counts messages, as its example prints them: the system message, the
+  // app's prompt and the agent's instructions together, then one for each message of the history; each bar is as long
+  // as its count.
+  const chart = leadSections("handoffs").find(section => section.title === "Three requests of one conversation").figure;
+  const rows = chart.split('<div class="sf-bar-row').slice(1).map(row =>
+    [...row.matchAll(/<i class="sf-seg is-(\w+)" style="width:([\d.]+)%"(?: data-name="(\w+)")?>/g)]
+      .map(([, tone, width, name = ""]) => [name, Number(width), tone]));
+  const counted = rows.map((segments, n) => {
     const messages = 1 + segments.slice(2).length;
-    assert.equal(note, `${messages} messages`);
+    assert.ok(chart.split('<div class="sf-bar-row')[n + 1].includes(`>${messages} messages</span>`), String(messages));
     return size(segments) / messages;
   });
-  assert.equal(new Set(counted).size, 1, counted.join(", "));
-  assert.equal(context("handoffs").note, undefined, "the counts are the example's, so no note says otherwise");
-  // The parent that reads all six carries every receipt; with a swarm it carries the table.
-  const [alone, swarm] = context("swarm").groups.map(({ rows }) => size(rows[0][1]));
-  assert.ok(swarm < alone / 4, `${swarm} / ${alone}`);
-  // A handoff keeps the base prompt and the history; only the role's section and tools change.
-  const rows = context("handoffs").groups[0].rows.map(([, segments]) => segments);
-  assert.deepEqual(rows.map(segments => segments[0][1]), [50, 50, 50]);
-  assert.deepEqual(rows.map(segments => segments[1][0]), ["triage", "policy", "policy"]);
+  for (const length of counted) assert.ok(Math.abs(length - counted[0]) < 1e-9, counted.join(", "));
+  // A handoff keeps the app's prompt and the history; only the agent's instructions change.
+  assert.deepEqual(rows.map(([[, , tone]]) => tone), ["system", "system", "system"]);
+  assert.deepEqual(rows.map(([, [name, , tone]]) => [name, tone]),
+    [["triage", "listed"], ["policy", "listed"], ["policy", "listed"]]);
   rows.slice(1).forEach((segments, i) => assert.deepEqual(segments.slice(2, rows[i].length), rows[i].slice(2)));
 });

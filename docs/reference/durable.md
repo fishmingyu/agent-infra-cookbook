@@ -11,7 +11,7 @@ The [phase guide](../phase8-durable.md) explains failure windows and recovery.
 
 | Interface | Contract |
 | --- | --- |
-| `submit(request_id, prompt)` | Atomically admit once; return `request_id`, `status`, normalized text `answer` |
+| `submit(request_id, prompt)` | Atomically admit once; return `request_id`, `status`, normalized text `answer`, and `check` as `submission` does |
 | `resume(agent, **options)` | Rebuild current policy and continue through the existing loop; provide context/approval again |
 | `get_items()` | Complete stored conversation batches, preserving raw provider messages |
 | `tasks` | Journal snapshots: batch/call identity, tool, original replay consent, attempts, checked result |
@@ -22,7 +22,7 @@ The [phase guide](../phase8-durable.md) explains failure windows and recovery.
 | `saved(call)` | Read a result without admitting work, including during cancellation settlement |
 | `add_items(batch)` | Atomically publish whole history and retire its matching pending checkpoint |
 | `pop_item()`, `clear()` | Refuse independent deletion of durable history; use a new conversation database |
-| `submission(request_id)` | Read a stored prompt, status and answer without admission or execution; unknown ids return `None` |
+| `submission(request_id)` | Read a stored prompt, status and answer without admission or execution, with `check`, `"unverified"` or `"could_not_run"`, when the application's [done check](verification.md) did not pass the answer; unknown ids return `None` |
 | `close()` | Close the owner connection; no implicit execution or task draining |
 
 No function, credential or run context is stored. Reinstall trusted handlers with
@@ -33,11 +33,19 @@ approval. A submission id is not the backend's idempotency key.
 
 ## Storage boundaries
 
-The versioned database separates `durable_inputs`, `durable_batches`,
-`durable_calls` and `durable_messages`. Call ids are local to a batch. A batch can
-remain unpublished while some results are already saved. Conversation readers
-never observe its partial assistant/tool protocol. Publication and input final
-settlement occur in the same transactions as their respective history writes.
+The versioned database separates `durable_inputs`, `durable_marks`,
+`durable_batches`, `durable_calls` and `durable_messages`. Call ids are local to a
+batch. A batch can remain unpublished while some results are already saved.
+Conversation readers never observe its partial assistant/tool protocol.
+Publication and input final settlement occur in the same transactions as their
+respective history writes.
+
+An input stays `pending` until an answer stands; one that the output schema or the
+done check sends back does not settle it. `completed` then says that the input was
+answered, whatever the check found about the answer. When the check did not pass
+it, the same transaction writes the ruling's status to `durable_marks`, where
+`submission` reads `check`. An answer that passed, that was only observed or that
+nothing checked has no `check`.
 
 With a checkpoint, the loop calls `on_messages` before extending `Run.messages`
 or emitting a checked result. A storage error therefore cannot publish an

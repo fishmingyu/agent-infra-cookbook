@@ -16,15 +16,25 @@ from collections.abc import Mapping
 import json
 
 BYTES_PER_TOKEN = 3  # approximate UTF-8 bytes per token
+OUTPUT_REJECTED = "output_rejected"  # the record of the output check's notice: what was wrong with the answer
+CHECK = "check"  # the record of a done check's notice: the verdict's status and details
 
 
 def json_size(value) -> int:
     """UTF-8 size of conversation JSON, including read-only mapping views."""
-    def mapping(item):
-        if isinstance(item, Mapping):
-            return dict(item)
-        raise TypeError(f"not JSON serializable: {type(item).__name__}")
-    return len(json.dumps(value, ensure_ascii=False, default=mapping).encode("utf-8", errors="backslashreplace"))
+    return len(json.dumps(value, ensure_ascii=False, default=_mapping).encode("utf-8", errors="backslashreplace"))
+
+
+def plain_json(value):
+    """`value` as JSON reads it back: a copy, with read-only mapping views as objects and tuples as lists.
+    Raises TypeError or ValueError for what JSON cannot hold."""
+    return json.loads(json.dumps(value, allow_nan=False, default=_mapping))
+
+
+def _mapping(item):
+    if isinstance(item, Mapping):
+        return dict(item)
+    raise TypeError(f"not JSON serializable: {type(item).__name__}")
 
 
 def estimate_tokens(messages) -> int:
@@ -48,6 +58,22 @@ def notice(text: str) -> dict:
 def is_request(entry: dict) -> bool:
     """Whether an entry is a user's request, which starts a turn."""
     return entry["role"] in ("user", "input")
+
+
+def sends_back(entry) -> bool:
+    """Whether `entry` is the notice after an answer that was not accepted: the model has still to answer."""
+    return entry["role"] == "notice" and (OUTPUT_REJECTED in entry or _ruling(entry) == "refused")
+
+
+def marks_answer(entry) -> bool:
+    """Whether `entry` is the notice a done check put before an answer that is kept although it did not pass.
+    The two are one batch: the notice says nothing without the answer, and the answer must not be read without it."""
+    return entry["role"] == "notice" and _ruling(entry) in ("unverified", "could_not_run")
+
+
+def _ruling(entry) -> str | None:
+    record = entry.get(CHECK)
+    return record.get("status") if isinstance(record, Mapping) else None
 
 
 def check_tool_calls(calls: list) -> None:
@@ -82,10 +108,11 @@ def model_messages(entries: list[dict]) -> list[dict]:
     return [project(entry) for entry in conversation_items(entries)]
 
 
-def truncate_middle(text: str, max_bytes: int) -> str:
+def truncate_middle(text: str, max_bytes: int, margin: str = "") -> str:
     """Keep the first and last `max_bytes` // 2 bytes of UTF-8 `text`, marking what was cut.
 
     The marker is outside the limit. A character cut in two at either edge is dropped.
+    `margin` goes before the marker and before what follows it, for text whose lines each start with it.
     """
     data = text.encode("utf-8")
     if len(data) <= max_bytes:
@@ -93,5 +120,5 @@ def truncate_middle(text: str, max_bytes: int) -> str:
     half = max_bytes // 2
     head, tail = data[:half], data[len(data) - (max_bytes - half):]
     omitted = len(data) - len(head) - len(tail)
-    return (head.decode("utf-8", errors="ignore") + f"\n[... {omitted} bytes omitted ...]\n"
+    return (head.decode("utf-8", errors="ignore") + f"\n{margin}[... {omitted} bytes omitted ...]\n{margin}"
             + tail.decode("utf-8", errors="ignore"))

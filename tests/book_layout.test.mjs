@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { eased, GLIDE_FROM, glideFor, MOTION, panAlong } from "../book/learn/figure-motion.mjs";
-import { flowFocusAt, flowMarkup, flowMotionPlan, flowState, flowTimeline } from "../book/learn/flow.mjs";
+import { flowComing, flowFocusAt, flowMarkup, flowMotionPlan, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { deferPlan, flowOpening, flowRows, followLeft, followPath, pagePath, sourceOf } from "../book/learn/flow-motion.mjs";
 import { moreOf } from "../book/learn/edges.mjs";
 import { films } from "../book/learn/films.mjs";
@@ -149,11 +149,13 @@ test("a table of three or more columns stacks on a phone, each value under its c
 test("a specimen's code wraps on a phone, so what changes at a line's end stays in view, and JSON breaks between fields", () => {
   const css = block(read("lesson-resources.css"), "@media (max-width: 600px)", ".resource-part pre");
   assert.match(css, /\.resource-part pre \{ white-space: pre-wrap; overflow-wrap: break-word; \}/);
-  // Evolve's diff changes the end of its return line; on a phone a line too long wraps, and that end stays in view.
+  // A diff may change the end of a long line; on a phone that line wraps, and its end stays in view. The chapter on
+  // evolving programs holds such a diff, and no page does, so this one is the chapter's.
+  const diff = lessonResourcesMarkup({ resources: [{ kind: "specimen", title: "One change", parts: [{ label: "The diff",
+    code: "<<<<<<< SEARCH\n    return 0\n=======\n    return size - room\n>>>>>>> REPLACE", language: "python" }] }] });
+  assert.match(diff, /<pre><code>[\s\S]*<\/span> size - room<\/span>[\s\S]*<\/code><\/pre>/);
   const lesson = (id) => course.lessons.find((item) => item.id === id);
-  const evolve = lessonResourcesMarkup(lesson("evolve"));
-  assert.match(evolve, /<pre><code>[\s\S]*<\/span> size - room<\/span>[\s\S]*<\/code><\/pre>/);
-  // Optimize's lineage is compact JSON, with no space to wrap at: each comma between fields is a place to break.
+  // Held-Out Tasks' log is compact JSON, with no space to wrap at: each comma between fields is a place to break.
   const optimize = lessonResourcesMarkup(lesson("optimize"));
   const lineage = optimize.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1];
   assert.ok(lineage.includes("accepted"), lineage);
@@ -230,11 +232,11 @@ test("code in a lesson's words is set alike everywhere: in its notes, its resour
   assert.match(rule(read("lesson-resources.css"),
     ":is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code"), inline);
   assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code, .sf-table code"), inline);
-  // Evaluation's lost connection, a note under its idea, names the mark the example prints as code, which these rules
-  // set.
+  // Repeated Trials' lost connection, a note under its idea, names the trial's result as the record writes it, in code,
+  // which these rules set.
   const lesson = (id) => course.lessons.find((item) => item.id === id);
   const lost = lesson("eval").concepts.find((item) => item.title === "A lost connection");
-  assert.match(emphasis(lost.text), /the example prints a hyphen, <code>-<\/code>/);
+  assert.match(emphasis(lost.text), /Its result is <code>error<\/code>/);
 });
 
 test("a system outside the runtime is sunken in light and a step over the card in dark", () => {
@@ -349,7 +351,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // The figure scrolls as a frame begins, smoothly, and at once under reduced motion; it opens on its first frame's
   // subject at once; dragging the slider follows once, to the frame it is let go at.
   const flow = read("flow.mjs");
-  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const along = follows \? follow\(mode\) : 0;\n {4}const rows = follows \? followRows\(before, mode, own\) : \{ wait: 0 \};\n {4}const wait = Math\.max\(along, rows\.wait\);\n {4}rows\.pan\?\.\(wait\);/);
+  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const along = follows \? follow\(mode\) : 0;\n {4}const rows = follows \? followRows\(prior\(\) \|\| before, mode, own\) : \{ wait: 0 \};\n {4}const wait = Math\.max\(along, rows\.wait\);\n {4}rows\.pan\?\.\(wait\);/);
   // A tall figure's page keeps the trip of every thing the frame sends on its way, one that travels, comes out of
   // sight or is carried away, in the room with what the frame changes where they fit together, and else stands where
   // it sets off as it opens, goes with it to where it lands and then on to what the frame changes (pagePath).
@@ -357,20 +359,20 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // What it ends on, the best first: what the frame changes, its effect, what it marks with what it brings into view
   // unmarked and the parts it names, as an overview's new pill over the row its turn adds to a panel, and what it
   // marks alone.
-  assert.match(flow, /landing: sent\.map\(\(\[key, item\]\) => box\(key, item\.to\)\), targets: \[span, ends, adds, marks\], land, arrive,\n\s+effect \},/);
+  assert.match(flow, /landing: sent\.map\(\(\[key, item\]\) => box\(key, item\.to\)\), targets: \[span, ends, adds, brings, marks\], land,\n\s+arrive, effect \},/);
   // Where each sets off includes the part it leaves, where that is as short as a node, as the Loop that hands Tools
   // its call: the sentence names it, and the page shows it as the thing sets off (R12 UI: Loop out of view as the
   // pill left it at 390).
   // It reads the part where it stood, before the frame moved any (`boxes`).
   assert.match(flow, /const stood = geometry\(scene, before\)\.boxes;\n\s+const leaves = sent\.map\(\(\[, item\]\) => sourceOf\(stood, item\.from\)\)\.filter\(Boolean\)\.map\(onScreen\);/);
   assert.match(flow, /cause: \[\.\.\.sent\.map\(\(\[key, item\]\) => box\(key, item\.from\)\), \.\.\.leaves\],/);
-  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds\);/);
+  assert.match(flow, /let to = roomFor\(el, span, ends, scrollY, marks, adds, brings, shown, \.\.\.led\);/);
   assert.match(flow, /stops: \[\[wait, start\], \.\.\.stops\.map\(\(\[at, y\]\) => \[wait \+ at, y\]\)\] \}\); \} \};/);
   assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
-  assert.match(flow, /if \(!opening\) return;\n\s+rule\(current\);\n\s+follow\("open"\);/);
+  assert.match(flow, /if \(!opening\) return;\n[^\n]+\n\s+const heights = rowHeights\(\);\n\s+rule\(current\);\n\s+outline\(heights\);\n[^\n]+\n\s+follow\("open"\);/);
   assert.match(flow, /seek\(timelineSeek\(plan, Number\(event\.target\.value\)\), \{ follows: false \}\);/);
-  assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const from = prior\(\);\n\s+if \(from\) followRows\(stateFor\(scene, from\.stage, from\.frame\), "jump"\);/);
+  assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const earlier = prior\(\);\n\s+if \(earlier\) followRows\(earlier, "jump"\);/);
 });
 
 // The page of a tall figure on a phone, as roomFor finds it: the room from the header's foot at 56 to the held foot's
@@ -550,7 +552,9 @@ test("on a phone Branches stands its sessions over its messages, so what a frame
     for (const top of [-600, -400, -200, 0, 150]) {
       const screen = ([a, b]) => [top + a * scale, top + b * scale];
       const by = rowsFocus({ span: screen(rows.span), end: rows.end && screen(rows.end),
-        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks) }, { above: 56, below }) ?? 0;
+        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks),
+        brings: rows.brings && rows.brings.map(screen),
+        shown: rows.shown && rows.shown.map(screen) }, { above: 56, below }) ?? 0;
       for (const key of ["c1", "c2", "c3"]) {
         const [low, high] = screen([at(sends).things[key].at[1] - 24, at(sends).things[key].at[1] + 24]);
         assert.ok(low - by >= 56 && high - by <= below, `${key} from ${top}`);
@@ -628,6 +632,10 @@ test("on a phone Durable execution and Durable approvals stand their panels unde
         .filter((key) => after.things[key].show && look(before, key) !== look(after, key));
       const holds = (row, [x, y]) => Math.abs(x - after.things[row].at[0]) <= 146
         && Math.abs(y - after.things[row].at[1]) <= heights[row] / 2;
+      // A frame whose changes stand too far apart for one view names what its sentence is about (`lead`), and that
+      // stands in the room: Durable Execution's second run, which empties the Session far over the journal's row, and
+      // Durable Approvals' order 99, whose frame clears the mark on the order system's row far under it.
+      const about = rows.lead ?? rows.span;
       const marks = Object.keys(kinds)
         .filter((key) => ["is-card", "is-cells"].includes(kinds[key]) && after.things[key].show)
         .flatMap((row) => {
@@ -637,15 +645,17 @@ test("on a phone Durable execution and Durable approvals stand their panels unde
           const middle = (cell) => after.things[cell].at[1];
           return [[row, top, top + Math.min(heights[row], 34)], ...cells.map((cell) => [cell, middle(cell) - 13,
             middle(cell) + 13])];
-        });
+        }).filter(([, high, low]) => !rows.lead || (high >= about[0] && low <= about[1]));
+      assert.ok(!rows.lead || marks.some(([key]) => after.things[key].is === "is-new"), `${id} ${to}: no mark in view`);
       // A step that saves to the journal changes a row of it.
       if (/\bsave[ds]\b/.test(after.caption))
         assert.ok(marks.some(([key]) => kinds[key] === "is-card"), `${id} ${to}`);
       for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
-        assert.ok((rows.span[1] - rows.span[0]) * scale <= below - 56 - 24, `${id} ${to}: ${rows.span}`);
+        assert.ok((about[1] - about[0]) * scale <= below - 56 - 24, `${id} ${to}: ${about}`);
         for (const top of [-600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
-          const by = rowsFocus({ span: screen(rows.span), end: rows.end && screen(rows.end) }, { above: 56, below });
+          const by = rowsFocus({ span: screen(rows.span), end: rows.end && screen(rows.end),
+            ...rows.lead && { lead: screen(rows.lead), rows: rows.rows.map(screen) } }, { above: 56, below });
           for (const [key, a, b] of marks) {
             const [low, high] = screen([a, b]).map((y) => y - (by ?? 0));
             assert.ok(low >= 56 && high <= below, `${id} ${to} ${key} from ${top}: ${low}–${high}`);
@@ -659,11 +669,9 @@ test("on a phone Durable execution and Durable approvals stand their panels unde
 test("on a phone Steering and Always-on Agents stand their panels under the overview, rows broken to fit", () => {
   // At 390px the wide stage showed Context's rows cut at the view's right edge. A phone draws its own layout, the same
   // frames on a stage 336 wide, the panels under the overview: a message breaks onto lines of 19 characters beside its
-  // role, and the input journal's rows are cards, each prompt whole beside its name.
+  // role, and so does an input in the App beside what kind it is.
   const css = read("tools-walkthrough.css");
   assert.match(css, /\[data-flow="always-on"\]\)\[data-layout="phone"\] \.flow-stage \{ --row-width: 292px; \}/);
-  const card = rule(css, '.flow[data-flow="steering"] .flow-line.is-card');
-  assert.match(card, /display: grid; grid-template: 32px repeat\(3, 28px\) \/ 72px 1fr;/);
   const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
   for (const id of ["steering", "always-on"]) {
     const html = flowMarkup(id, { layout: "phone" });
@@ -675,14 +683,12 @@ test("on a phone Steering and Always-on Agents stand their panels under the over
     assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
     const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)]
       .map(([, lane, d]) => ({ id: lane, d }));
-    // A thing's height from its markup: a row of n lines is 6 + 18n + 6, a card 120, an empty panel's row 34, a cell
-    // or a pill 26.
+    // A thing's height from its markup: a row of n lines is 6 + 18n + 6, an empty panel's row 34, a pill 26.
     const heights = Object.fromEntries(html.split('data-thing="').slice(1).map((chunk) => {
       const [key, inner] = [chunk.slice(0, chunk.indexOf('"')), chunk.slice(chunk.indexOf(">") + 1)];
       const spans = inner.match(/class="flow-said-lines">(.*?)<\/span><\/(?:span|div)>/)?.[1] ?? "";
       const lines = (spans.match(/<span>/g) ?? []).length;
-      return [key, /is-card/.test(inner.slice(0, 60)) ? 120 : /is-said/.test(inner.slice(0, 60)) ? 12 + 18 * lines
-        : /is-empty/.test(inner.slice(0, 60)) ? 34 : 26];
+      return [key, /is-said/.test(inner.slice(0, 60)) ? 12 + 18 * lines : /is-empty/.test(inner.slice(0, 60)) ? 34 : 26];
     }));
     // Every line of a row stands within the row's width: 19 characters beside its role, 13 beside its time.
     const ROW = /<span class="flow-said-lines">((?:<span>[^<]*<\/span>)+)<\/span>(<span class="flow-tag">)?/g;
@@ -695,13 +701,12 @@ test("on a phone Steering and Always-on Agents stand their panels under the over
       return flowState(id, stage, to - plan.offsets[stage], { layout });
     };
     for (let to = 0; to <= plan.end; to++) {
-      // The same frames as the wide layout; only where things stand differs, and the cards name their own columns.
+      // The same frames as the wide layout; only where things stand differs.
       const [wide, after] = [at(to), at(to, "phone")];
       const frame = ({ caption, hide, off, down, active, about, metrics }) =>
         [caption, hide, off, down, active, about, metrics];
       assert.deepEqual(frame(after), frame(wide));
-      assert.deepEqual(Object.keys(wide.things).filter((key) => !(key in after.things)),
-        id === "steering" ? ["head"] : []);
+      assert.deepEqual(Object.keys(after.things), Object.keys(wide.things), id);
       for (const [key, thing] of Object.entries(after.things)) {
         assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${id} ${to} ${key}`);
         const [x, y] = thing.at;
@@ -797,10 +802,13 @@ test("on a phone Subagents and Agent Swarm stand their panels under the overview
         const [x, y] = thing.at;
         if (thing.show) assert.ok(x >= 0 && x <= width && y <= height, `${id} ${to} ${key}`);
       }
-      // No panel stands empty: each holds a row, or the line that says it holds none yet.
+      // No panel stands empty: each holds a row, the outline of a row it holds later (flowComing), or the line that
+      // says it holds none yet.
+      const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+      const outlined = Object.values(flowComing(id, stage, to - plan.offsets[stage], { layout: "phone" }));
       for (const [x, y, w, h] of panels)
-        assert.ok(Object.values(after.things).some(({ show, at: [tx, ty] }) => show && tx > x && tx < x + w && ty > y && ty < y + h),
-          `${id} ${to}: an empty panel at ${y}`);
+        assert.ok([...Object.values(after.things).filter(({ show }) => show).map(({ at }) => at), ...outlined]
+          .some(([tx, ty]) => tx > x && tx < x + w && ty > y && ty < y + h), `${id} ${to}: an empty panel at ${y}`);
       if (to === 0) continue;
       // What a step changes stands in the room the held foot leaves (rowsFocus): at 360x780, under the 56px header and
       // over a foot of 143 and its 16px fade, and at 390x844. Wherever the reader stood, the page ends with each thing
@@ -827,29 +835,84 @@ test("on a phone Subagents and Agent Swarm stand their panels under the overview
   }
 });
 
-test("on a phone Async Tools and MCP Loading stand their panels under the overview, a role over its lines", () => {
+test("on a phone Handoffs stands its request over its Session, and the rows a step marks are in view", () => {
+  // The same frames as the wide layout on a stage 336 wide, each message's role over its lines, which wrap at 34
+  // characters and never shrink. A phone leaves the list of agents as it goes down the rows, so it names the active one
+  // as a count of its own, which the held foot says.
+  const css = read("tools-walkthrough.css");
+  assert.ok(css.includes('.flow[data-flow="handoffs"][data-layout="phone"] .flow-stage { --row-width: 292px; }'));
+  assert.ok(css.includes('.flow[data-flow="handoffs"] .flow-said-lines > span { white-space: pre; }'));
+  const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
+  const html = flowMarkup("handoffs", { layout: "phone" }), names = ["triage", "policy", "writer"];
+  const [width, height] = html.match(/class="flow-stage" style="width:(\d+)px;height:(\d+)px"/).slice(1).map(Number);
+  const zoom = stageZoom(299, width, true);
+  assert.ok(width === 336 && width * zoom <= 299);
+  const boxes = [...html.matchAll(PART)].map(([, id, ...box]) => ({ id, box: box.map(Number) }));
+  const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, id, d]) => ({ id, d }));
+  const [agents, request, session] = ["agents", "detailRequest", "detailSession"]
+    .map((id) => boxes.find((box) => box.id === id).box);
+  for (const [x, , w] of [request, session]) assert.deepEqual([x, w], [12, 312]);
+  assert.ok(agents[1] + agents[3] < request[1] && request[1] + request[3] < session[1]);
+  assert.equal(session[1] + session[3], height);
+  const THING = /data-thing="([^"]+)">\s*<\w+ class="[^"]+"(?: style="height:(\d+)px")?/g;
+  const heights = Object.fromEntries([...html.matchAll(THING)].map(([, key, h]) => [key, h ? Number(h) : 26]));
+  for (const [, inner] of html.matchAll(/<span class="flow-said-lines[^"]*">((?:<span>[^<]*<\/span>)*)<\/span>/g)) {
+    for (const [, line] of inner.matchAll(/<span>([^<]*)<\/span>/g))
+      assert.ok(line.replace(/&[a-z]+;/g, "_").length <= 34, line);
+  }
+  const plan = flowTimeline("handoffs");
+  const at = (to, layout) => {
+    const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+    return flowState("handoffs", stage, to - plan.offsets[stage], { layout });
+  };
+  for (let to = 0; to <= plan.end; to++) {
+    const [wide, after] = [at(to), at(to, "phone")];
+    const frame = ({ caption, hide, off, active, about }) => [caption, hide, off, active, about];
+    assert.deepEqual(frame(after), frame(wide));
+    for (const [key, thing] of Object.entries(after.things))
+      assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${to} ${key}`);
+    if (to === 0) continue;
+    // Each row a step adds, marks or lights stands whole in the room the held foot leaves (rowsFocus), at 360x780 and
+    // at 390x844, wherever the reader stood. Who is active is read in the foot, so the list may be out of view.
+    const before = at(to - 1, "phone");
+    const rows = flowRows(before, after, { boxes, lanes }, heights);
+    const look = (state, key) => `${state.things[key].show}|${state.things[key].is}|${state.active.includes(key)}`;
+    const marked = ({ things, active }, key) => things[key].is || active.includes(key);
+    const changed = Object.keys(after.things).filter((key) => after.things[key].show && marked(after, key)
+      && look(before, key) !== look(after, key) && ![...names, "pointer"].includes(key));
+    assert.ok(changed.length, `${to}: the step marks no row`);
+    for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
+      for (const top of [-900, -600, -300, 0, 200, 450]) {
+        const screen = ([a, b]) => [top + a * scale, top + b * scale];
+        const by = rowsFocus(Object.fromEntries(Object.entries(rows).map(([name, each]) =>
+          [name, each && (Array.isArray(each[0]) ? each.map(screen) : screen(each))])), { above: 56, below });
+        for (const key of changed) {
+          const [, y] = after.things[key].at, h = heights[key];
+          const [low, high] = screen([y - h / 2, y + h / 2]).map((v) => v - (by ?? 0));
+          assert.ok(low >= 56 && high <= below, `${to} ${key} from ${top}: ${low}–${high}`);
+        }
+      }
+    }
+  }
+});
+
+test("on a phone Background Tools and MCP Loading stand their panels under the overview, a role over its lines", () => {
   // Wide, Context's rows are 680 and 600 wide, beside a 300-wide overview: at 390px the stage stood at 0.8, a receipt
   // cut at the view's edge. A phone draws its own layout, the same frames on a stage 336 wide: the panels stand under
-  // the overview, a message's role or a definition's name over its lines, which wrap at 34 characters and never
-  // shrink, and each server is a card of two lines. MCP Loading's servers stand first, over the definitions, so the
-  // step that says how many tools wait for a search shows the counts it adds up (R17-b).
+  // the overview, a message's role over its lines, which wrap at 34 characters and never shrink. MCP Loading's servers
+  // stand first, a line each that says when the server starts, its status in its box in the overview.
   const css = read("tools-walkthrough.css");
   const both = '.flow:is([data-flow="async"], [data-flow="mcp-loading"])';
   assert.ok(css.includes(`${both}[data-layout="phone"] .flow-stage { --row-width: 292px; }`));
   assert.ok(css.includes(`${both} .flow-said-lines > span { white-space: pre; }`));
   const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
-  // Each thing's height as the stylesheet draws it: a server's card 40, a cell or a pill, or a row of lines, 18 a line
-  // with 8 of padding, and on a phone 22 more for the role, or 18 more for the name, over them.
+  // Each thing's height as the stylesheet draws it: a cell, a pill, a table's row 32, or a row of lines, 18 a line with
+  // 8 of padding, and on a phone 22 more for the role over them.
   const heightOf = (body) => {
     const lines = body.includes("flow-said-lines")
       ? (body.split("flow-said-lines")[1].match(/<span>/g) ?? []).length : 1;
     const over = body.includes("is-over");
-    if (body.includes("flow-task")) return 56;
-    if (body.includes("is-card")) return 40;
-    if (body.includes("flow-cell")) return body.includes("is-task") ? 22 : 26;
-    if (body.includes("flow-pill")) return 26;
-    if (body.includes("is-readout")) return over ? 56 : 32;
-    if (body.includes("is-def")) return over ? 8 + 18 * (lines + 1) : lines > 1 ? 8 + 18 * lines : 32;
+    if (body.includes("flow-cell") || body.includes("flow-pill")) return 26;
     if (body.includes("is-block")) return over ? 8 + 22 + 18 * lines : 8 + 18 * lines;
     if (body.includes("is-folded")) return 14 + 18 * lines;
     return body.includes("is-head") ? 24 : 32;
@@ -871,8 +934,8 @@ test("on a phone Async Tools and MCP Loading stand their panels under the overvi
       return [chunk.slice(0, chunk.indexOf('"')), body.slice(0, end)];
     }));
     const heights = Object.fromEntries(Object.entries(bodies).map(([key, body]) => [key, heightOf(body)]));
-    // A phone's lines are 34 characters at most; a role, or a name, stands over them. Async Tools' row for what it
-    // leaves out has no role.
+    // A phone's lines are 34 characters at most; a role stands over them. Background Tools' row for what it leaves
+    // out has no role.
     for (const [key, body] of Object.entries(bodies)) {
       if (!body.includes("flow-said-lines")) continue;
       if (!body.includes("is-folded")) assert.match(body, /is-over/, `${id} ${key}`);
@@ -890,7 +953,7 @@ test("on a phone Async Tools and MCP Loading stand their panels under the overvi
     if (id === "async") assert.deepEqual(shared, ["detailContext", "detailLater"]);
     for (let to = 0; to <= plan.end; to++) {
       // The same frames as the wide layout: each caption, part and thing as it is there; only where it stands
-      // differs, and the servers' cards name their own columns, so the table has no row of names. Panels a phone
+      // differs, and a server's line says when it starts, so the table has no row of names. Panels a phone
       // stands in one place (`shares`) are hidden by turns, which the wide stage, with room for both, never does.
       const [wide, after] = [at(to), at(to, "phone")];
       const frame = ({ caption, hide, off, down, active, about, metrics }) =>
@@ -935,22 +998,26 @@ test("on a phone Async Tools and MCP Loading stand their panels under the overvi
   }
 });
 
-test("on a phone Retries, Remote agents and Resolved stand their panels under the overview, long lines wrapped", () => {
+test("on a phone Retries, Remote agents and Grade a Code Fix stand their panels under the overview, long lines "
+  + "wrapped", () => {
   // Each panel's rows are lines as they crossed a wire, a Session's messages or a patch's diff: on a phone they stand
   // under the overview, 292 wide, and a line longer than its row goes on under its start, indented, never shrunk.
   const css = read("tools-walkthrough.css");
   assert.match(css, /\.flow:is\(\[data-flow="retries"\], \[data-flow="remote-agents"\], \[data-flow="resolved"\]\)\[data-layout="phone"\] \.flow-stage \{\n {2}--row-width: 292px;\n\}/);
   const PART = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
-  // A thing's height, from its markup: a row of the wire 14 and 18 a line, a diff 19 a line, a test's card 56.
+  // A thing's height, from its markup: a row of the wire 14 and 18 a line, a diff 19 a line, a row of a table as its
+  // style says.
   const heightOf = (body) => {
     if (body.startsWith('<div class="flow-line is-wire">'))
       return 14 + 18 * (body.match(/<span class="flow-said-lines">(.*?)<\/span><\/div>/s)[1].match(/<span/g) ?? []).length;
     if (body.startsWith('<div class="flow-diff">'))
       return [...body.matchAll(/<div class="flow-code([^"]*)"(?: style="height:(\d+)px")?/g)]
         .reduce((sum, [, , height]) => sum + Number(height ?? 19), 0);
-    return [["is-test", 56], ["is-empty", 32], ["flow-cell", 26], ["flow-answer", 46]].find(([name]) => body.includes(name))?.[1];
+    const [, row] = body.match(/^<div class="flow-line[^>]*height:(\d+)px/) ?? [];
+    if (row) return Number(row);
+    return [["is-empty", 32], ["flow-cell", 26], ["flow-answer", 46]].find(([name]) => body.includes(name))?.[1];
   };
-  for (const [id, expected] of [["retries", []], ["remote-agents", []], ["resolved", ["head"]]]) {
+  for (const [id, expected] of [["retries", []], ["remote-agents", []], ["resolved", []]]) {
     const html = flowMarkup(id, { layout: "phone" });
     const [width, height] = html.match(/class="flow-stage" style="width:(\d+)px;height:(\d+)px"/).slice(1).map(Number);
     const zoom = stageZoom(299, width, true);
@@ -998,9 +1065,7 @@ test("on a phone Retries, Remote agents and Resolved stand their panels under th
       }
       if (to === 0) continue;
       // The rows a step changes stand in the room the held foot leaves, at 360x780 and at 390x844, wherever the reader
-      // stood: each whole, its first line to its last. A row that turns faint recedes, and need not stay in view,
-      // though Remote agents stands the policy agent's Session over the wire, so its rows dim in view as the second
-      // question streams on a new context.
+      // stood: each whole, its first line to its last. A row that turns faint recedes, and need not stay in view.
       const before = at(to - 1, "phone");
       const rows = flowRows(before, after, { boxes, lanes }, heights);
       const look = (state, key) => `${state.things[key].show}|${state.things[key].is}|${state.active.includes(key)}`;
@@ -1061,7 +1126,9 @@ test("on a phone Retries stands the Loop beside the Model Client, so the reply's
     for (const top of [-600, -400, -200, 0, 150, 300]) {
       const screen = ([a, b]) => [top + a * scale, top + b * scale];
       const by = rowsFocus({ span: screen(rows.span), end: rows.end && screen(rows.end),
-        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks) }, { above: 56, below }) ?? 0;
+        adds: rows.adds && screen(rows.adds), marks: rows.marks && screen(rows.marks),
+        brings: rows.brings && rows.brings.map(screen),
+        shown: rows.shown && rows.shown.map(screen) }, { above: 56, below }) ?? 0;
       for (const [key, span] of Object.entries(seen)) {
         const [low, high] = screen(span).map((y) => y - by);
         assert.ok(low >= 56 && high <= below, `${key} from ${top} at ${scale}: ${low}–${high}`);
@@ -1072,9 +1139,9 @@ test("on a phone Retries stands the Loop beside the Model Client, so the reply's
 
 test("on a phone a flow figure opens on what its first frame is about, and a frame that moves nothing keeps its subject", () => {
   // Each figure whose first frame names a part or a thing past a phone's view opens on it (R3-C8, R3-S5, N-E12): the
-  // file Workspace Tools edits, the checkpoint Checkpoints opens, the harness. Shared Budget, Optimize the Prompt and
-  // Final State have phone layouts of their own, their panels under their overviews (book_evidence_figures,
-  // book_final_state).
+  // file Workspace Tools edits, the checkpoint Checkpoints opens, the harness. Shared Budget, The Improvement Loop,
+  // Held-Out Tasks and Test the Grader have phone layouts of their own, their panels under their overviews
+  // (book_evidence_figures, book_final_state).
   for (const [id, from, to] of [["workspace", 356, 1032], ["checkpoints", 356, 1032]]) {
     const focus = flowFocusAt(id, null, 0);
     assert.deepEqual(focus.span, [from, to], id);
@@ -1095,7 +1162,7 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
   }
   for (const id of ["compaction", "retrieval"]) assert.equal(flowFocusAt(id, null, 0), null, id);
   const source = read("flow.mjs");
-  assert.match(source, /if \(!from\) \{\n\s+const left = flowOpening\(screen, room\);\n\s+if \(Math\.abs\(left - viewport\.scrollLeft\) >= 1\)\n\s+viewport\.scrollTo/);
+  assert.match(source, /if \(!earlier\) \{\n\s+const left = flowOpening\(screen, room\);\n\s+if \(Math\.abs\(left - viewport\.scrollLeft\) >= 1\)\n\s+viewport\.scrollTo/);
   // A figure taller than the screen first comes into view on its first frame's subject (flowSubjectRows): armed at
   // its first fit only where it names one and stands under the header, it looks once, where the page comes to rest
   // with its top at the header, and goes only down, as a step's change would; a step first ends it (R16-C1).
@@ -1126,13 +1193,13 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.deepEqual([sent.last, sent.move], [[331, 331], { lane: "request", from: 454, to: 331, source: [454, 586] }]);
   const along = followPath(onPhone(sent), PHONE);
   assert.ok(shows(along.start, 454, 586) && shows(along.end, 331, 331), JSON.stringify(along));
-  // Commands & Tests: a command's run lights the files it opens in the Workspace's panel, and the view ends on the
+  // Command Limits: a command's run lights the files it opens in the Workspace's panel, and the view ends on the
   // panel's left edge, the files' names whole; the test that is killed lights there too (R3-C1). Edit, Test, Fix's
   // first run lights no file: the view holds the Sandbox and the Workspace the line reaches (R8-C2). Its second run
   // opens the changed file, whose line 5 lights in the panel, and the view ends there as Commands' does: on a phone
   // the run lit only the overview, above the view, and nothing in view changed (R19-C1).
   const opened = Object.fromEntries(["file1", "file2", "file3", "file4", "saved"].map((key) => [key, 660]));
-  for (const [to, caption] of [[1, "Tools starts one /bin/sh process for it, in the sandbox."],
+  for (const [to, caption] of [[1, "Tools starts one `/bin/sh` process for it, in the sandbox."],
     [7, "In the sandbox, grep opens the saved log in the workspace."],
     [10, "At 1 second the test and everything it started are killed."], [13, "The test passes after its 2 seconds."]]) {
     const { offsets } = flowTimeline("commands");
@@ -1143,7 +1210,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
     assert.ok(shows(followLeft(onPhone(focus), PHONE) ?? 0, 356, 356 + 300), caption);
   }
   assert.equal(flowState("testloop", 0, 2).caption,
-    "Tools runs them in the sandbox, where they open report_export.py.");
+    "Tools runs them in the sandbox, where they open `report_export.py`.");
   const ran = flowFocusAt("testloop", 1, 2);
   assert.deepEqual(ran.last, [264, 264]);
   assert.ok(shows(followLeft(onPhone(ran), PHONE) ?? 0, 208, 320));
@@ -1156,7 +1223,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   // and the view stayed on the request at 390 and 360: the rows are what the frame does, so the view goes there
   // (R8-04, safety and tools). The step before lands the search's call on Tools' head, so the view goes there first.
   assert.equal(flowState("discovery", 1, 1).caption,
-    "The runtime runs find_tools in Tools, with the query “calendar”.");
+    "The runtime runs `find_tools` in Tools, with the query “calendar”.");
   assert.equal(flowState("discovery", 1, 2).caption, "The search reads every name and description.");
   assert.deepEqual(flowFocusAt("discovery", 5, 6).span, [260, 260]);
   // Tool Search: as the runtime unwraps call_tool, the tool's row in Tools lights, with the pill that names it, while
@@ -1174,11 +1241,12 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   const saved = flowFocusAt("durable", 0, 1, { row: 600, safe0: 104, tried0: 84 });
   assert.deepEqual([saved.last, saved.move], [[410, 1010], null]);
   assert.ok(shows(followLeft(onPhone(saved), PHONE), 410, 634), JSON.stringify(saved));
-  const reads = flowFocusAt("durable", 7, 8, { tried1: 84, none: 178 });
-  assert.match(flowState("durable", 3, 1).caption, /^It reads the call: attempt 1, and no result saved\./);
+  const reads = flowFocusAt("durable", 6, 7, { tried1: 84, none: 178 });
+  assert.match(flowState("durable", 3, 1).caption, /^It finds attempt 1 and no result: /);
   assert.deepEqual(reads.last, [738, 1000]);
   assert.ok(shows(followLeft(onPhone(reads), PHONE), 738, 1000));
-  const confirmed = flowFocusAt("durable", 3, 4);
+  const confirmed = flowFocusAt("durable", 13, 14);
+  assert.match(flowState("durable", 4, 3).caption, /^The order system has that operation ID already, /);
   assert.deepEqual(confirmed.move, { lane: "confirm", from: 236, to: 162, source: [236, 368] });
   assert.ok(shows(followPath(onPhone(confirmed), { ...PHONE, left: 292 }).end, 30, 368));
   // A trip that a view centered on it holds goes there at once; one whose source shows where the view ends needs
@@ -1257,7 +1325,9 @@ test("on a phone the view glides to what sets off far away, and the frame waits 
   const motion = read("flow-motion.mjs");
   assert.match(motion, /const wait = plan\.wait \?\? 0;/);
   assert.match(motion, /crossfade\(caption, snapshot\.caption, wait, \{ apart: true \}\);/);
-  assert.match(read("flow.mjs"), /return motion\.enter\(deferPlan\(own, wait\), snapshot\);/);
+  // The plan held back is the frame's own, or that plan with its unseen lines hastened (hastenPlan) or its first
+  // line drawn from where the room shows it (enterPlan).
+  assert.match(read("flow.mjs"), /const paced = rows\.hasten \? hastenPlan\(own, rows\.hasten\) : rows\.enter \? enterPlan\(own, rows\.enter\) : own;\n {4}const final = deferPlan\(paced, wait\);\n {4}const end = motion\.enter\(final, snapshot\);/);
   // The glide eases from where the view stands to where the pill sets off, on the travel easing, a little each frame,
   // and only then goes with the pill; it keeps its time on the figure, so Pause holds it.
   assert.ok(Math.abs(eased(MOTION.travelEase, 0)) < 1e-6 && Math.abs(eased(MOTION.travelEase, 1) - 1) < 1e-6);
@@ -1305,9 +1375,8 @@ test("on a phone a schedule keeps its clock and the bars a frame changes in view
   const view = { left: 0, width: 346 };
   // Where the clock and the bars already show, nothing moves.
   assert.equal(clockFocus({ clock: 200, bars: [[100, 160]] }, view), null);
-  // Resolved's gold patch: the clock has passed the right edge; the three runs and draft 2's Valid start at step 2,
-  // so the view starts there and still holds the clock, rather than the clock a third in, which cut Run 1, Run 2
-  // and Valid (R4-E2).
+  // The clock has passed the right edge; three runs and their verdict start at step 2, so the view starts there and
+  // still holds the clock, rather than the clock a third in, which cut two of the runs and the verdict (R4-E2).
   assert.equal(clockFocus({ clock: 420, bars: [[150, 210], [220, 280], [290, 350], [160, 230]] }, view), 138);
   // The clock shows, but a new bar runs past the right edge: the view brings it in with the clock and the bar before
   // it (R4-C2).
@@ -1342,8 +1411,8 @@ test("on a phone a schedule keeps its clock and the bars a frame changes in view
   // A bar wider than the view that a pill brings its status shows that status clear of the left fade: near the bar's
   // end the status goes with it, and Remote agents' frame 8 left "Waiting" cut under the fade beside "No." (R6UI-9).
   assert.match(diagrams, /const from = box\.right - status - 5;\n\s+return from >= at \+ EDGE_FADE \? null : \[from - \(EDGE_FADE - 12\), box\.right\];/);
-  // An agent that edits itself's last frame names the path c0 → c1 → c2 → c4, wider than a phone shows: the view
-  // stands on c0 and goes along the path to c4, a travel for each line (R4-C1).
+  // Where a figure's last frame names a path wider than a phone shows, as c0 → c1 → c2 → c4 once was, the view stands
+  // on its first part and goes along the path to its last, a travel for each line (R4-C1).
   assert.match(diagrams, /const \[start, end\] = \[scrollFor\(middle\(boxes\[0\]\)\), scrollFor\(middle\(boxes\.at\(-1\)\)\)\];/);
   assert.match(diagrams, /along = MOTION\.travel \* after\.links\.length;/);
   assert.match(diagrams, /stopPan = \(\) => \{ halt\(\); clock\.cancel\(\); \};/);

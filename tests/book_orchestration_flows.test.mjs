@@ -1,6 +1,6 @@
-// The five Orchestration lessons play a flow figure each (book/learn/flow.mjs): Harness as a Worker plays the six
-// turns of examples/76_drive_harness.py, Parallel Workers the three tasks of examples/77_isolate_workers.py, Merge
-// Queue the three branches of examples/78_merge_queue.py, Ask and Wake the two questions of
+// The five Orchestration lessons play a flow figure each (book/learn/flow.mjs): Harness as a Worker plays five of the
+// six turns of examples/76_drive_harness.py, Parallel Workers the three tasks of examples/77_isolate_workers.py, Merge
+// Queue the three branches of examples/78_merge_queue.py, Ask and Wake one question of
 // examples/79_call_orchestrator.py and Cross-Harness Conversation the six turns of examples/81_switch_harnesses.py.
 // Their rows are checked here against what tests/test_examples.py pins as each example's output, the example's own
 // script and the templates of agent/ext/orchestration/; and at 390px each stands its panels under the overview, with
@@ -16,6 +16,7 @@ import {
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const course = JSON.parse(read("book/learn/curriculum.json"));
@@ -51,7 +52,7 @@ test("each orchestration lesson plays one flow figure of 9 to 18 frames, in 3 to
   }
 });
 
-test("Harness as a Worker plays the six turns examples/76_drive_harness.py prints, under its scripted session", () => {
+test("Harness as a Worker plays five of the six turns examples/76_drive_harness.py prints, in its session", () => {
   const lines = printed("test_drive_harness_example");
   const example = read("examples/76_drive_harness.py");
   HARNESS_RUN.prompts.forEach((prompt, n) => assert.ok(lines.includes(`turn ${n + 1}: ${prompt}`)
@@ -67,79 +68,94 @@ test("Harness as a Worker plays the six turns examples/76_drive_harness.py print
   assert.ok(lines.includes(`  -> completed, session session-1: ${HARNESS_RUN.events[5][1][1]}`));
   assert.equal(`turns in the log: ${HARNESS_RUN.ends.join(", ")}`, lines.at(-1));
   for (const status of new Set(HARNESS_RUN.ends)) assert.ok(code("harness").includes(`"${status}"`), status);
-  // What send() says when it is asked for turn 6 while turn 5 is unknown, as the example prints it.
-  assert.ok(lines.includes(`  send() ${HARNESS_RUN.refused}`));
-  // The old process is stopped before recover() logs turn 5 exited, and by the host, by a means of its own: the
-  // driver never signals an id read from a file, since by then it may be another process's, and recover() closes the
-  // turn once nothing is left at that id (Worker.recover). The figure says so in two steps, and the section under it
-  // says what the host is.
-  const stopped = lines.indexOf("  the host stops the old process and waits until it is no longer listed");
-  assert.ok(stopped > 0 && lines.indexOf("  recover() -> exited") > stopped);
-  assert.ok(example.includes("Stopping it is the host's part, by a means of its own: the driver never signals an id "
-    + "read from a file."));
-  const stages = flowStages("harness");
-  const figure = flowMarkup("harness");
-  const captions = stages.flatMap((stage, s) => [...Array(stage.frames).keys()].map((f) => flowState("harness", s, f)
-    .caption));
-  const recover = code("harness").slice(code("harness").indexOf("    def recover("));
-  assert.match(recover, /Once neither a process nor a process group with its recorded id exists/);
-  assert.match(recover, /since the id may by now belong to another one/);
-  // It says what the orchestrator does, nothing, and why, in words that need no verb supplied.
-  const stop = captions.indexOf("The host stops the old process. The orchestrator signals nothing: "
-    + `by now ${HARNESS_RUN.pids[4]} may be another program’s.`);
-  assert.ok(stop > 0, "the host stops the old process");
-  assert.equal(captions[stop + 1], "The old process is gone, so turn 5 is logged as exited.");
-  // The process id that sentence names is the one turn 5's row of the log shows, marked in that step; and turn 5
-  // logged exited is the stage's fix, tagged so, after the steps tagged as its problem.
+
+  const stages = flowStages("harness"), figure = flowMarkup("harness");
   const plan = flowTimeline("harness");
   const state = (to) => {
     const stage = plan.offsets.findLastIndex((offset) => offset <= to);
     return flowState("harness", stage, to - plan.offsets[stage]);
   };
-  assert.ok(state(stop).active.includes("pid5") && state(stop).things.pid5.show);
-  assert.ok(figure.includes(`>${HARNESS_RUN.pids[4]}<`) && figure.includes(">pid<"));
-  assert.deepEqual([state(stop - 1).tag, state(stop).tag, state(stop + 1).tag], ["problem", "problem", "fix"]);
-  // Each turn is a process of its own, so each row of the log has its own process id, logged as the process starts:
-  // turn 1's in the step after its launch, before its first event, and every later turn's with its launch.
-  assert.equal(new Set(HARNESS_RUN.pids).size, HARNESS_RUN.prompts.length);
-  assert.match(code("harness"), /journal\.write\(\{"record": "started", "pid": process\.pid\}/);
-  // The id is the one the system gave the process in one run, and the note under the figure says the example does
-  // not print it: every run gets new ones.
-  const pidAt = captions.findIndex((caption) =>
-    caption.includes(`process id the system gave it, ${HARNESS_RUN.pids[0]} in this run`));
-  assert.match(lesson("harness").resources[0].note,
-    /The process ids are one run’s: .* new ones on every run, and the example does not print them\./);
-  assert.ok(lines.every((line) => !line.includes(String(HARNESS_RUN.pids[0]))));
-  assert.ok(pidAt === 1 && !state(0).things.pid1.show && state(1).things.pid1.is === "is-new"
-    && !state(1).things.sess1.show, captions[pidAt]);
-  assert.ok(captions.slice(0, stop).every((caption) => !/\bhost\b/.test(caption)));
-  // The figure names no call the page has not introduced, and an id it names is a process's, never bare: the only id
-  // it shows is the session's. What Codex says it did is said as its own.
-  assert.ok(captions.every((caption) => !/\b(send|recover)\(\)/.test(caption) && !/(?<!process|session) id\b/
-    .test(caption)), captions.join(" | "));
-  assert.ok(!/>send\(\)</.test(figure) && figure.includes(">refused<"));
-  assert.ok(captions.at(-1).startsWith("Codex says the full suite passed"));
-  // Turn 3 is interrupted and turn 4 exits by itself, in a stage that names both, turn 4's start and end in two steps
-  // of their own.
+  const captions = [...Array(plan.end + 1).keys()].map((to) => plain(state(to).caption));
+  const step = (caption) => {
+    const at = captions.findIndex((each) => each.startsWith(caption));
+    assert.ok(at >= 0, caption);
+    return at;
+  };
   assert.deepEqual(stages.map((stage) => stage.name),
-    ["One turn", "Resume", "Interrupted or exited", "A turn with no end", "Ask what was done"]);
-  const exited = captions.indexOf("Its process ends with no final event, so turn 4 is logged as exited.");
-  assert.ok(exited > 0 && captions[exited - 1].startsWith("Turn 4 starts"));
-  const ends = leadSections("harness").find((section) => section.title === "Five ways a turn ends");
-  assert.match(ends.text, /the \*\*host\*\* stops the old process\./);
-  // The host is defined before the figure, where non-interactive mode says who starts and stops each turn.
-  const mode = leadSections("harness").find((section) => section.title === "Non-interactive mode");
-  assert.ok(mode.note.startsWith("The orchestrator starts each turn's process and interrupts it when it must; one it "
-    + "lost track of in a crash is stopped by the **host**, the program that runs the orchestrator."));
-  assert.match(ends.note, /^The orchestrator never signals a process by the process id its log holds/);
-  // The table says where the figure shows each end in the figure's words, never by a call it does not introduce.
-  assert.doesNotMatch(JSON.stringify(ends.figure), /\b(send|recover)\(\)/);
-  // The figure shows the scripted harness's session, never a real Codex run's thread id; a note under it says so.
+    ["One prompt", "Resume", "No final event", "A launch with no end", "Ask what was done"]);
+  // It leaves out the turn the example interrupts, so a launch is named by its prompt and no sentence numbers one.
+  assert.deepEqual(HARNESS_RUN.played.map((turn) => HARNESS_RUN.ends[turn - 1]),
+    HARNESS_RUN.ends.filter((end) => end !== "interrupted"));
+  assert.ok(!figure.includes(HARNESS_RUN.prompts[HARNESS_RUN.ends.indexOf("interrupted")]));
+  assert.ok(captions.every((caption) => !/\bturn\b/i.test(caption)), captions.join(" | "));
+  // The launch is in the log before there is a process, and how it ended once there is none.
+  assert.ok(state(0).things.row1.show && !state(0).things.runs.show && state(0).off.includes("codex"));
+  const ended = step("The process ends, and your program logs the end: completed.");
+  assert.ok(!state(ended - 1).things.end1.show && state(ended).things.end1.show && !state(ended).things.runs.show);
+  // The second prompt's process resumes the session the log holds: the step outlines the id it reads there.
+  const resumed = state(step("The next prompt goes to a new process, which resumes session-1."));
+  assert.ok(resumed.active.includes("session") && resumed.active.includes("read") && resumed.things.runs.show);
+  // A process that ends by itself with no final event is not done, whatever its exit code.
+  assert.ok(lines.some((line) => line.includes("exited with code 0 and no final event")));
+  const exited = state(step("The next process ends with no final event, so its work is not done."));
+  assert.equal(exited.tag, "problem");
+  assert.ok(exited.things.end4.show && !HARNESS_RUN.events[3].some(([kind]) => kind === "done"));
+  // Each turn is a process of its own, and the driver logs its id as it starts. The figure shows one id, that of the
+  // process that outlives the program; the example prints none, since every run gets new ones.
+  assert.match(code("harness"), /journal\.write\(\{"record": "started", "pid": process\.pid\}/);
+  const pid = String(HARNESS_RUN.pid);
+  assert.deepEqual([...new Set(figure.match(/\b\d{5}\b/g))], [pid]);
+  assert.ok(lines.every((line) => !line.includes(pid)));
+  const logged = step(`Your program asks again, and logs the id of the new process, ${pid}.`);
+  assert.ok(!state(logged - 1).things.process.show && state(logged).things.process.is === "is-new");
+  // The program is killed and the process goes on. Started again, the program finds the launch with no end, and no end
+  // is logged before the old process is gone: the example refuses another prompt while it may still run, stops it by a
+  // means of its own, since the driver never signals an id read from a file, and only then does recover() log the end.
+  const killed = state(logged + 1), found = state(logged + 2), closed = state(logged + 3);
+  assert.equal(killed.caption, `Your program is killed, and process ${pid} goes on without it.`);
+  assert.ok(killed.off.includes("program") && killed.things.killed.show && killed.things.old.show);
+  assert.equal(found.caption, "Started again, your program finds in the log a launch with no end.");
+  assert.ok(found.things.none5.show && found.things.old.show && !found.things.end5.show);
+  assert.equal(plain(closed.caption), `It makes sure that process ${pid} is gone, then logs the end: exited.`);
+  assert.ok(closed.active.includes("process") && !closed.things.old.show && closed.off.includes("codex")
+    && !closed.things.none5.show && closed.things.end5.show);
+  assert.deepEqual([logged, logged + 1, logged + 2, logged + 3].map((to) => state(to).tag),
+    ["", "problem", "problem", "fix"]);
+  const refused = lines.indexOf("  send() refuses: the old process may still be running");
+  const stopped = lines.indexOf("  the host stops the old process and waits until it is no longer listed");
+  assert.ok(refused > 0 && stopped > refused && lines.indexOf("  recover() -> exited") > stopped);
+  const recover = code("harness").slice(code("harness").indexOf("    def recover("));
+  assert.match(recover, /Once neither a process nor a process group with its recorded id exists/);
+  assert.match(recover, /since the id may by now belong to another one/);
+  // What Codex says it did is said as its own.
+  assert.ok(captions.at(-1).endsWith("; Codex says the suite passed."));
+  assert.ok(HARNESS_RUN.events[5][1][1].startsWith("The full suite passed"));
+  // The figure shows the scripted harness's session, never a real Codex run's thread id.
   assert.ok(figure.includes(">session-1<") && !figure.includes("01a24f61"));
-  assert.match(lesson("harness").resources[0].note, /real turn of the Codex CLI.*`01a24f61-528d…`.*`session-1`/);
   // The lesson also lists the example whose worker is this book's own agent.
   assert.deepEqual(lesson("harness").moreExamples.map((more) => more.example),
     ["uv run python -m examples.82_own_agent_worker"]);
+});
+
+test("Harness as a Worker and Cross-Harness Conversation know your program, the harness and Kim", () => {
+  for (const id of ["harness", "switch"]) {
+    const entry = lesson(id), sections = leadSections(id);
+    const said = [entry.summary, entry.takeaway, entry.codeAbout ?? "", entry.exampleAbout,
+      ...entry.concepts.flatMap(({ title, text }) => [title, text]), ...sections.flatMap((section) =>
+        [section.title, section.sub, section.text, section.note ?? "", section.figure ?? ""]),
+      ...flowStages(id).flatMap((stage, s) => [stage.name, ...[...Array(stage.frames).keys()]
+        .map((f) => flowState(id, s, f).caption)])];
+    for (const text of said) assert.doesNotMatch(text, /\b(orchestrator|host|driver|worker)\b/i, `${id}: ${text}`);
+    assert.match(flowMarkup(id), /Your Program<\/span>/, id);
+    assert.match(sections.map(({ text }) => text).join(" "), /\byour program\b/i, id);
+    // Kim is introduced where a page first names her.
+    assert.match(said.find((text) => /\bKim\b/.test(text)), /Kim, who owns the repository,/, id);
+  }
+  // The first section says when to run a whole harness, and that the runtime this book builds is one.
+  const [choice] = leadSections("harness");
+  assert.match(choice.sub, /^A harness is a whole agent program/);
+  assert.match(choice.figure, /<th[^>]*>Use it when<\/th>/);
+  assert.match(plain(choice.note), /^The runtime this book builds is a harness too/);
 });
 
 test("Parallel Workers plays examples/77_isolate_workers.py: three tasks, two harnesses at a time, one sent back", () => {
@@ -149,11 +165,23 @@ test("Parallel Workers plays examples/77_isolate_workers.py: three tasks, two ha
   assert.match(example, new RegExp(`^CAP = ${WORKERS_RUN.cap}\\b`, "m"));
   // The orchestrator is an agent with one tool, run_tasks, and the lesson says so before its figure.
   assert.match(example, /Orchestrator\(repo, directory \/ "worktrees", worker, directory \/ "tasks\.json"/);
-  assert.match(lesson("workers").resources[0].text, /The orchestrator, an agent whose one tool is `run_tasks`/);
-  // run_tasks sends a task back while its checks are fewer than `tries`, 2: once, and its second turn decides.
+  assert.ok(lesson("workers").resources[0].text.startsWith("The **orchestrator**, an agent of yours with one tool, "
+    + "`run_tasks`, gives each total to a worker, a harness with one task."));
+  // The steps that show them say how many harnesses run at once, and how often a task goes back: run_tasks sends one
+  // back while its checks are fewer than `tries`, 2, so once, and its second turn decides.
+  const captions = flowStages("workers").flatMap((stage, s) => [...Array(stage.frames).keys()]
+    .map((f) => flowState("workers", s, f).caption));
+  assert.equal(WORKERS_RUN.cap, 2);
+  assert.ok(captions.includes("`meals-total` starts too: at most two run at once, so `lodging-total` waits."));
   assert.match(code("tasks"), /tries: int = 2,/);
   assert.match(code("tasks"), /if refused and work\.checks < tries and error is None:/);
-  assert.match(lesson("workers").resources[1].note, /goes back \*\*once\*\*: if its second turn still changes a path/);
+  assert.ok(captions.includes("It goes back once: turn 2 is its last, in the same worktree and session."));
+  // Done is run_tasks's word for a worker that answered and changed its own paths alone: it ran no check of the three
+  // together, and the page says so after its idea.
+  const [done] = lesson("workers").concepts;
+  assert.equal(done.title, "What done means");
+  assert.ok(done.text.startsWith("The worker answered and changed **only its own files**. Nobody has tested the three "
+    + "branches together yet"));
   assert.deepEqual(WORKERS_RUN.tasks, lines.flatMap((line) => line.match(/^task (\S+):/)?.[1] ?? []));
   // Each task's row names, under it, the paths it may write, as the example prints the agent's call, from the step
   // where the orchestrator calls run_tasks with them.
@@ -166,7 +194,7 @@ test("Parallel Workers plays examples/77_isolate_workers.py: three tasks, two ha
     assert.ok(rows.head.includes('<span class="flow-writes">writes</span>'));
   }
   const called = flowState("workers", 0, 1);
-  assert.match(called.caption, /run_tasks: three tasks, and what each may write\.$/);
+  assert.match(plain(called.caption), /run_tasks: three tasks, and what each may write\.$/);
   assert.ok(["task0", "task1", "task2"].every((key) => called.things[key].show));
   // Each turn's answer is the scripted worker's; the paths a task's last turn changed are what it commits.
   for (const { answer } of WORKERS_RUN.turns) assert.ok(example.includes(`says("${answer}")`), answer);
@@ -240,13 +268,20 @@ test("Merge Queue plays examples/78_merge_queue.py: its rows, each branch's trie
   const row = rowsOf("integrate").count1100;
   assert.equal(decode(row.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim(),
     `check.py the totals count 1100 and the rows hold ${QUEUE_RUN.held}`);
-  const failed = merged.find((state) => state.caption.includes("check.py fails"));
+  const failed = merged.find((state) => plain(state.caption).includes("check.py fails"));
   assert.equal(failed.things.count1100.is, "is-stopped");
   assert.ok(failed.things.checkBad2.show && failed.active.includes("check"));
   // The two last steps: the orchestrator's answer, then check.py in Kim's checkout, each a row of its own.
   const [told, checkout] = merged.slice(-2);
-  assert.ok(told.things.told.show && !told.things.checkout.show && told.caption.startsWith("The orchestrator answers"));
-  assert.ok(checkout.things.checkout.show && checkout.caption.startsWith("Kim fast-forwards main to queue"));
+  assert.ok(told.things.told.show && !told.things.checkout.show
+    && plain(told.caption).startsWith("The orchestrator tells Kim"));
+  assert.ok(checkout.things.checkout.show
+    && plain(checkout.caption).startsWith("Kim takes the queue’s branch into main"));
+  // Kim owns the repository, so the page calls the worker a branch goes back to its worker, never by the code's name
+  // for it, owner.
+  assert.match(code("integrate"), /owner = owner or worker\(task, directory\)/);
+  for (const words of [merged.map((state) => state.caption), leadSections("integrate"), lesson("integrate").takeaway])
+    assert.doesNotMatch(JSON.stringify(words), /\bowner\b/);
   // A prompt that sends a branch back quotes what it was made from, and stands alone in the panel.
   for (const prompt of ["backTravel", "backMeals"]) {
     const shown = merged.filter((state) => state.things[prompt].show);
@@ -259,53 +294,85 @@ test("Merge Queue plays examples/78_merge_queue.py: its rows, each branch's trie
   assert.deepEqual(QUEUE_RUN.review, lines.slice(begins + 1, begins + 3).map((line) => line.trim()));
 });
 
-test("Ask and Wake plays examples/79_call_orchestrator.py: the lines of asks.jsonl, and what each is told", () => {
+test("Ask and Wake follows one question of examples/79_call_orchestrator.py, from the only slot to delivery", () => {
   const lines = printed("test_call_orchestrator_example");
   const example = read("examples/79_call_orchestrator.py");
   const ask = code("ask");
   assert.ok(example.includes(`cap=${ASK_RUN.cap}`));
-  // The note on asking another worker has an example of its own, listed with the lesson's.
+  // The figure draws two of the example's three tasks: travel-total, which asks through the MCP tool, and
+  // lodging-total, which asks nothing. The third, meals-total, asks too, with the program, and the note under the
+  // figure says it is left out.
+  assert.ok(lines.includes("travel-total can call the MCP tool ask; meals-total can run the program ask.py in its "
+    + "shell"));
+  assert.deepEqual(ASK_RUN.tasks, lines.flatMap((line) => line.match(/^ {2}start (\S+)$/)?.[1] ?? [])
+    .filter((task) => task !== "meals-total"));
+  assert.ok(lines.some((line) => line.startsWith("  meals-total asked kim and ended its turn ")));
+  assert.match(lesson("ask").resources[0].note,
+    /^The example has a third task, `meals-total`, left out here\. Its worker asks Kim a question of its own\.$/);
+  // The program, and a question to another worker, are the chapter's; the second has an example of its own, listed with
+  // the lesson's.
+  for (const part of ["One command, offered two ways", "A question for another worker"])
+    assert.ok(read("docs/phase27-orchestration.md").includes(`\n### ${part}\n`), part);
   assert.deepEqual(lesson("ask").moreExamples.map((more) => more.example), ["uv run python -m examples.80_ask_a_worker"]);
-  assert.ok(lines.includes(`Kim: ${ASK_RUN.asked}`));
-  // A question, an answer and a delivery each a line, as Asks writes them.
-  const [asked, answered, delivered] = [ASK_RUN.lines.slice(0, 2), ASK_RUN.lines.slice(2, 4), ASK_RUN.lines.slice(4)];
+  assert.ok(example.includes('"prompt": f"Add {kind}_total(rows) in {kind}/, with its tests."'));
+  assert.equal(ASK_RUN.prompt, "Add {kind}_total(rows) in {kind}/, with its tests.".replaceAll("{kind}", "travel"));
+  // What the orchestrator and Kim say, as the example prints it: an "…" stands for what is said of meals-total.
+  for (const [who, shown] of [["the agent", ASK_RUN.passed], ["Kim", ASK_RUN.replied]]) {
+    const pieces = shown.split("…").map((piece) => piece.trim()).filter(Boolean);
+    const whole = lines.find((line) => line.startsWith(`${who}: ${pieces[0]}`));
+    assert.ok(whole && !shown.includes("meals-total"), shown);
+    pieces.reduce((from, piece) => {
+      assert.ok(whole.indexOf(piece, from) >= from, piece);
+      return whole.indexOf(piece, from) + piece.length;
+    }, 0);
+  }
+  // The question, Kim's reply and its delivery each a line, as Asks writes them.
+  const [asked, answered, delivered] = ASK_RUN.lines;
+  assert.equal(ASK_RUN.lines.length, 3);
   assert.ok(ask.includes('{"ask": ask.id, "worker": worker, "to": ask.to, "question": ask.question}'));
-  assert.ok(ask.includes('{"ask": id, "delivered": True}'));
-  for (const { ask: id, worker, question } of asked)
-    assert.ok(lines.includes(`  ${worker} asked kim and ended its turn (${id}): ${question}`), id);
-  for (const { ask: id, answer } of answered) assert.ok(lines.includes(`the agent calls answer for ${id}: ${answer}`));
-  assert.deepEqual(delivered, asked.map(({ ask: id }) => ({ ask: id, delivered: true })));
-  assert.ok(lines.includes(`the agent: ${ASK_RUN.passed}`));
-  assert.ok(lines.includes(`Kim: ${ASK_RUN.replied}`));
-  assert.ok(lines.includes(`the agent: ${ASK_RUN.told}`));
-  // The prompt that wakes each worker is ask.py's ANSWER; the example prints travel-total's.
-  const template = ask.match(/^ANSWER = "(.*)"$/m)[1];
-  assert.deepEqual(ASK_RUN.woken, asked.map(({ ask: id, question }, n) => template.replace("{id}", id)
-    .replace("{question}", question).replace("{to}", "kim").replace("{answer}", answered[n].answer)));
-  assert.equal(lines.at(-1), `  ${ASK_RUN.woken[0]}`);
-  // travel-total's model calls the MCP tool ask, which goes to the orchestrator's command; the orchestrator calls
-  // answer once for each question, and each call goes down to asks.jsonl as its line.
-  const steps = flowStages("ask").flatMap((stage, s) => [...Array(stage.frames).keys()]
-    .map((f) => flowState("ask", s, f)));
-  const asking = steps.findIndex((state) => state.things.askCall.show);
-  assert.match(steps[asking].caption, /calls the MCP tool ask\.$/);
-  assert.ok(steps[asking].things.t0.show && !steps[asking + 1].things.askCall.show);
-  assert.ok(steps[asking + 1].active.includes("ask0") && steps[asking + 1].things.l0.show);
-  const answering = steps.findIndex((state) => state.things.answer0.show);
-  assert.ok(steps[answering].things.answer1.show && !steps[answering].things.l2.show, "the calls, then their lines");
-  assert.match(steps[answering].caption, /calls answer once for each question\.$/);
-  const written = steps[answering + 1];
-  assert.ok(!written.things.answer0.show && written.active.includes("write") && written.things.l3.show);
-  assert.deepEqual(written.things.answer0.at, written.things.answer1.at);
+  assert.ok(ask.includes('{"ask": id, "answer": text}') && ask.includes('{"ask": id, "delivered": True}'));
+  assert.ok(lines.includes(`  ${asked.worker} asked ${asked.to} and ended its turn (${asked.ask}): ${asked.question}`));
+  assert.ok(lines.includes(`the agent calls answer for ${answered.ask}: ${answered.answer}`));
+  assert.deepEqual(delivered, { ask: asked.ask, delivered: true });
   // The file's lines are drawn as json.dumps writes them.
-  const figure = flowMarkup("ask").replaceAll("&quot;", '"');
+  const figure = flowMarkup("ask").replaceAll("&quot;", '"').replace(/<\/span><span>/g, " ").replace(/\s+/g, " ");
   for (const line of ASK_RUN.lines) {
     const dumped = JSON.stringify(line).replace(/,"/g, ', "').replace(/":/g, '": ');
-    assert.ok(figure.replace(/<\/span><span>/g, " ").replace(/\s+/g, " ").includes(dumped), dumped);
+    assert.ok(figure.includes(dumped), dumped);
   }
+  // The prompt that wakes the worker is ask.py's ANSWER, which the example prints last.
+  const template = ask.match(/^ANSWER = "(.*)"$/m)[1];
+  assert.equal(ASK_RUN.woken, template.replace("{id}", asked.ask).replace("{question}", asked.question)
+    .replace("{to}", asked.to).replace("{answer}", answered.answer));
+  assert.equal(lines.at(-1), `  ${ASK_RUN.woken}`);
+  const steps = flowStages("ask").flatMap((stage, s) => [...Array(stage.frames).keys()]
+    .map((f) => flowState("ask", s, f)));
+  const shows = (key) => steps.findIndex((state) => state.things[key].show);
+  const running = (at) => steps[at].metrics.running[0];
+  // travel-total's model calls the MCP tool in its first turn; the turn ends as its question becomes a line.
+  const asking = shows("askCall");
+  assert.match(plain(steps[asking].caption), /calls ask, an MCP tool the orchestrator gave its harness\.$/);
+  assert.ok(steps[asking].things.t0.show);
+  assert.ok(!steps[asking + 1].things.askCall.show && !steps[asking + 1].things.t0.show);
+  assert.ok(steps[asking + 1].active.includes("ask0") && shows("l0") === asking + 1);
+  // A parked task is asked and holds no slot, so lodging-total starts in it; and no harness runs until Kim replies.
+  const parked = shows("asked0"), replied = shows("replied");
+  assert.ok(parked === asking + 2 && running(parked) === "0 of 1" && !steps[parked].things.t1.show);
+  assert.ok(steps[parked + 1].things.t1.show && steps[parked + 1].things.running1.show);
+  assert.equal(running(parked + 1), "1 of 1");
+  assert.ok(shows("done1") < replied && running(replied) === "0 of 1" && !steps[replied].things.call.show);
+  // Her reply is a line under its question, then the prompt of the turn that wakes the worker. Once that turn has
+  // completed it is marked delivered, before the task's paths are compared and committed, as check() does both.
+  const order = ["replied", "l1", "w0", "woken", "l2", "done0"].map(shows);
+  assert.ok(order.every((at, n) => at > 0 && (!n || at > order[n - 1])), order.join(" "));
+  assert.ok(steps[order[3]].things.w0.show && !steps[order[4]].things.w0.show && !steps[order[4]].things.done0.show);
+  const check = code("tasks").slice(code("tasks").indexOf("    def check(future) -> None:"));
+  assert.ok(check.indexOf("asks.deliver(ask.id)") > 0
+    && check.indexOf("asks.deliver(ask.id)") < check.indexOf("refused = tuple(outside("));
+  for (let at = 0; at < steps.length; at++) assert.ok(Number(running(at).split(" of ")[0]) <= ASK_RUN.cap, `${at}`);
 });
 
-test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each turn's prompt, its size and its cut", () => {
+test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each prompt and what it leaves out", () => {
   const lines = printed("test_switch_harnesses_example");
   const conversation = code("conversation");
   assert.match(read("examples/81_switch_harnesses.py"), new RegExp(`\\b${SWITCH_RUN.limit}\\b`));
@@ -315,20 +382,23 @@ test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each tur
     assert.ok(kim >= 0 && lines[kim + 1].startsWith(`turn ${n + 1}, `), turn.said);
     const said = lines.find((line) => line.startsWith(`turn ${n + 1}, ${turn.harness} `));
     assert.ok(said.includes(`${n && turn.harness === "claude" ? "resumes" : "starts"} ${turn.session}: `), said);
-    assert.ok(said.endsWith(`, ${turn.sent} characters`), said);
     // Conversation joins the header, each turn it carries and the question with a blank line, which the example
-    // leaves out as it prints a prompt, and the figure too.
+    // leaves out as it prints a prompt, and the figure too: with them the figure's prompt is as long as the example's.
     const blanks = turn.carried.length ? turn.carried.length + 1 : 0;
-    assert.equal(switchPrompt(n).join("\n").length + blanks, turn.sent, `turn ${n + 1}`);
+    assert.ok(said.endsWith(`, ${switchPrompt(n).join("\n").length + blanks} characters`), said);
     assert.ok(lines.includes(`the agent: ${turn.answer}`), turn.answer);
-    if (turn.cut) assert.ok(said.includes(`not turn ${turn.cut}`), said);
+    const leftOut = said.match(/not turns? ([\d, ]*\d)/)?.[1] ?? "";
+    assert.deepEqual(turn.leftOut, leftOut.split(", ").filter(Boolean).map(Number));
+    // Kim's words go out as she says them, except where "that total" means nothing to a harness with no session.
+    assert.equal(turn.said === turn.question, turn.harness === "claude", turn.said);
   });
+  // The record's row says which turns a prompt carried and which it left out.
+  assert.match(flowMarkup("switch"), />codex<\/span><span>2, 3, 4<\/span><span>1<\/span>/);
   // The prompts are built as Conversation builds them; the example prints the last.
   for (const piece of ["Turns of this conversation that you have not seen", "Your turn: {question}"])
     assert.ok(conversation.includes(piece), piece);
   const last = lines.indexOf("the prompt of turn 6:");
   assert.deepEqual(switchPrompt(5), lines.slice(last + 1, last + 5).map((line) => line.slice(2)));
-  assert.ok(lines.includes(`with no session to resume, turn 6 would be ${SWITCH_RUN.fresh} characters`));
   assert.ok(lines.includes("the last turn each has seen: claude 6, codex 5"));
   // Each harness's cursor after each turn: the last turn it ran to completion in the session it holds.
   SWITCH_RUN.cursors.forEach((pair, n) => ["claude", "codex"].forEach((name, k) => assert.equal(pair[k],
@@ -339,7 +409,7 @@ test("Cross-Harness Conversation plays examples/81_switch_harnesses.py: each tur
   // holds it a second longer than its words (flowHolds).
   const steps = flowStages("switch").flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
     flowState("switch", s, frame)));
-  const cut = steps.findIndex((state) => state.caption.startsWith("Turn 1 is left out"));
+  const cut = steps.findIndex((state) => plain(state.caption).startsWith("Turn 1 is left out"));
   assert.equal(flowTimeline("switch").holds[cut], steps[cut].caption.split(/\s+/).length * 240 + 1000);
 });
 
@@ -361,16 +431,16 @@ const heightOf = (row) => {
   throw new Error(`no height for ${row.slice(0, 80)}`);
 };
 // Each figure's panels, top to bottom on a phone, and the names a card gives its lines.
-const PANELS = { harness: [["turnsPanel", "eventsPanel"], []], workers: [["kimPanel", "tasks", "turn"], []],
-  integrate: [["talk", "queueTable", "july"], ["counted", "also"]], ask: [["talk", "tasks", "file"], []],
-  switch: [["turn", "cursors", "recordTable"], ["carried", "cut", "sent", "chars"]] };
+const PANELS = { harness: [["launchesPanel", "eventsPanel"], []], workers: [["kimPanel", "tasks", "turn"], []],
+  integrate: [["talk", "queueTable", "july"], ["counted", "also"]], ask: [["tasks", "talk", "file"], []],
+  switch: [["turn", "cursors", "recordTable"], []] };
 // What a step's sentence names besides the rows it marks, by the step's index: a part, by the band its name stands in,
 // or a row a step leaves as it was, as the cursor that stays at 4 while Codex's moves to 5, and that says Claude Code
 // is behind as Kim's next question goes to it, its row under Claude Code's mark on a phone.
-const NAMED = { harness: { 11: ["orchestrator"], 12: ["orchestrator"], 14: ["codex"] },
+const NAMED = { harness: { 1: ["codex"], 8: ["program", "codex", "process"], 9: ["program"], 10: ["codex"] },
   integrate: { 8: ["count360"], 10: ["count990"], 12: ["count1100"] },
-  switch: { 3: ["claude1"], 5: ["claude4"], 6: ["codex"], 7: ["codex0"], 11: ["codex5", "claude4behind"],
-    12: ["claude"], 16: ["claude6"] } };
+  switch: { 3: ["claude1"], 4: ["claude4"], 5: ["codex"], 6: ["codex0"], 9: ["codex5", "claude4behind"],
+    10: ["claude"], 13: ["claude6"] } };
 
 test("on a phone each orchestration figure stands its panels under the overview, with every marked row in view", () => {
   const phone = { layout: "phone" };
@@ -437,7 +507,9 @@ test("on a phone each orchestration figure stands its panels under the overview,
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
           const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+            brings: span.brings && span.brings.map(screen),
+            shown: span.shown && span.shown.map(screen) }, { above: 56, below });
           for (const key of [...marked, ...brought]) {
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));

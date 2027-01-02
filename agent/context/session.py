@@ -419,8 +419,9 @@ def validate_history(messages, *, first: bool = True) -> None:
 def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bool) -> None:
     """A compaction marker sits between whole batches and keeps a suffix that starts a turn or a batch.
 
-    The suffix starts at a user message, or at an assistant message when the cut
-    fell inside a turn; never at a tool result, which belongs to the call before it.
+    The suffix starts at a user message or, when the cut fell inside a turn, at an
+    assistant message or the done check's mark before it; never at a tool result,
+    which belongs to the call before it.
     The optional `added` counts the end of that suffix that arrived while a background
     summary was made; it starts a batch too, so it never starts at a tool result.
     """

@@ -1,0 +1,17 @@
+{
+  "Context and Session": "Context 与 Session",
+  "Where a conversation is during a run, and after the run stops": "运行期间对话在哪，停下后又在哪",
+  "During a run, **Context** builds each request’s messages from Session. **Session** stores the messages, so they are still there after the run stops or the app closes.": "运行期间，**Context**（上下文）从 **Session**（会话）取出消息，组装每个请求。Session 把消息存下来，所以运行停了、应用关了，消息都还在。",
+  "The **Loop** saves each **batch**, a reply and the results of its tool calls, to **Session**, and **Context** builds every request from Session. A resumed run reads Session back and goes on from there.": "**Loop** 每得到一**批**（一条回复和它全部工具调用的结果），就存进 **Session**；**Context** 组装每个请求，都从 Session 取出消息。运行恢复时，先从 Session 读回消息，再接着往下走。",
+  "Completed tool calls": "做完的工具调用",
+  "The call and its result are saved together. Resume uses the recorded result instead of repeating the call.": "调用和它的结果一起存下。恢复时直接用记下的结果，不会再调用一次。",
+  "A failed request saves nothing": "失败的请求什么都不留下",
+  "The failed request leaves nothing in Session; every batch saved before it stays. Opened again from its file, Session gives the resumed run the same messages, so the run goes on from the last one.": "失败的请求不会在 Session 里留下任何东西，之前存好的每一批都还在。从文件重新打开 Session，里面还是那些消息，运行恢复后就从最后一条接着往下走。",
+  "`add_items` saves a batch in one transaction, so a crash leaves all of it or none. Before that, it checks that every call in the batch has its result; a batch that fails the check leaves the database untouched. `check_snapshots` serves a later lesson. `get_log` reads the session’s messages back in the order they were saved, and a resumed run starts from them.": "`add_items` 把一批消息放在一个事务里保存，就算中途崩溃，这一批要么全在，要么全无。存之前，它先检查这一批里是不是每个调用都有结果；检查没通过，数据库就原样不动。`check_snapshots` 后面的课才会用到。`get_log` 按保存的顺序读回这个会话的消息，运行恢复时就从这些消息开始。",
+  "Save each batch": "逐批保存",
+  "\"Resume\": [": "\"恢复运行\": [",
+  "Offline: the agent is asked “Compute 2 + 3.”, then “Add 3 to the previous result.”, in one Session stored in SQLite; `--backend json` stores it in a JSON file instead. After add returns 8, the example makes the second run’s next model request fail on purpose, a simulated dropped connection, and the run resumes from what Session saved.": "离线运行。先后发给 Agent 两条消息：“Compute 2 + 3.”和“Add 3 to the previous result.”，用的是同一个 Session，存在 SQLite 里；加上 `--backend json` 就改存到 JSON 文件。add 返回 8 以后，示例故意让第二次运行的下一个模型请求失败，模拟连接中断；之后，这次运行从 Session 存下的内容恢复。",
+  "Claude Agent SDK: continue, resume or fork": "Claude Agent SDK：继续、恢复还是分叉",
+  "LangGraph: the state saved at every step": "LangGraph：每一步都保存状态",
+  "DeepSeek Harness: a crash keeps the logged steps": "DeepSeek Harness：崩溃后，记录过的步骤都还在"
+}

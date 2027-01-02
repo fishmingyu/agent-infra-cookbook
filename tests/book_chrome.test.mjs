@@ -228,6 +228,10 @@ test("the phone's sidebar is inert while closed, search keeps its place and its 
   assert.match(css, /@media \(hover: none\) and \(pointer: coarse\) \{\n {2}\.search-keys \{ display: none; \}\n\}/);
   assert.ok(app.includes('data-action="close-search" aria-label="Close search"'));
   assert.match(css, /\.topbar:has\(\.lesson-crumbs\) \.brand-name \{ display: none; \}/);
+  // A key an input method takes, as Enter to keep the letters typed in Pinyin, opens no result and closes nothing.
+  assert.match(app, /const isComposing = \(event\) => event\.isComposing \|\| event\.keyCode === 229;/);
+  assert.match(app, /if \(event\.target\.id !== "course-search" \|\| isComposing\(event\)\) return;/);
+  assert.match(app, /document\.addEventListener\("keydown", \(event\) => \{\n {2}if \(isComposing\(event\)\) return;/);
   assert.ok(app.includes('<span class="brand-name">The Agent Lab'));
 });
 

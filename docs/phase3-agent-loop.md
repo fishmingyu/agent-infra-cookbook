@@ -64,10 +64,12 @@ loop above: `_build` makes the request, `_send` sends it, and the reply either
 ends the run or has its calls executed. What hardens that path has a method of
 its own: `_resume` finishes a batch a stopped run left, `_begin_turn` takes the
 user's inputs and chooses the model, `_send` sends a request the API refused
-for its size once more, smaller, and `_output` checks an answer against its
-schema. `run_agent()` and `stream_agent()`
-share that implementation. Use those functions or the `Agent` wrapper for live
-requests.
+for its size once more, smaller, `_output` checks an answer against its schema,
+and `_done` asks the application's [done check](phase28-done-check.md) about
+it. An answer that either of the two sends back does not end the run: it is
+stored with the reason, and the next turn begins. `run_agent()` and
+`stream_agent()` share that implementation. Use those functions or the `Agent`
+wrapper for live requests.
 
 ## Configure an agent
 

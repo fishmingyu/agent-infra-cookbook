@@ -109,6 +109,11 @@ def test_learning_questions_link_to_an_existing_chapter_and_implementation():
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert lesson["doc"].endswith(".md") and (ROOT / lesson["doc"]).is_file(), lesson["doc"]
+        # A research guide that goes past the chapter is a document of its own, with a title and a note.
+        if "guide" in lesson:
+            guide = lesson["guide"]
+            assert guide["doc"] != lesson["doc"] and (ROOT / guide["doc"]).is_file(), guide["doc"]
+            assert guide["title"] and guide["note"], lesson["id"]
 
 
 def test_each_question_shows_code_that_this_checkout_defines():
@@ -214,8 +219,8 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
     core = [page for page in numbered if page['path'] != 'deep-dive']
     minutes = round(sum(page['minutes'] for page in pages if page['path'] != 'deep-dive'), -1)
     assert numbers[pages[-1]['id']][:2] == f"{len(numbered):02}"
-    assert f"one course of {len(numbered)} lessons in eleven stages, read in order and numbered 01 to {len(numbered)}." \
-        in guide
+    assert (f"one course of {len(numbered)} lessons in thirteen stages, "
+            f"read in order and numbered 01 to {len(numbered)}.") in guide
     assert f"**Core lessons:** {len(core)} lessons, the introduction and {len(core) - 1} more, about {minutes}" in guide
     assert f"**Optional deep dives:** {len(numbered) - len(core)} lessons" in guide
     for position, lesson in enumerate(pages):
@@ -226,6 +231,12 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
             assert 'unit' in unit and 'parent' not in unit and unit['group'] == lesson['group'] \
                 and unit['path'] == lesson['path']
             assert all(page.get('parent') == unit['id'] for page in pages[pages.index(unit) + 1:position])
+    # The design page's table of the lessons with resources gives each the same number.
+    design = (ROOT / "docs" / "learning-design.md").read_text(encoding="utf-8")
+    titles = {page['title'].lower(): numbers[page['id']] for page in pages}
+    rows = re.findall(r"^\| (\d\d(?:-[a-z])?) · ([^|]+) \|", design, flags=re.M)
+    assert len(rows) > 20 and [(titles[name.lower()], name) for _, name in rows] == rows
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for the book's contract tests")
 def test_the_book_s_figures_and_films_keep_the_runtime_contracts():
@@ -317,9 +328,28 @@ def test_the_fonts_every_page_needs_are_in_the_course():
     assert "SIL Open Font License" in (LEARN / "lab-fonts-OFL.txt").read_text(encoding="utf-8")
 
 
-def test_the_swarm_lesson_compares_what_the_runtime_does():
-    # "Two ways to start subagents": each column names its own tools, and past max_running a spawn is refused
-    # while a swarm's items wait their turn.
+def test_a_shared_link_shows_a_picture_the_site_serves():
+    # A site that shows a link's picture runs no script and resolves no relative address: the entry page itself names
+    # the picture in full, at an address the build puts the file at, with the size the file has.
+    page = (LEARN / "index.html").read_text(encoding="utf-8")
+    tags = dict(re.findall(r'<meta\s+(?:property|name)="([^"]+)"\s+content="([^"]*)"', page))
+    site = tags["og:url"]
+    assert site.startswith("https://") and site.endswith("/")
+    assert f'<link rel="canonical" href="{site}" />' in page
+    folder, _, name = tags["og:image"].removeprefix(site).partition("/")
+    assert folder == "learn"
+    picture = (LEARN / name).read_bytes()
+    assert picture.startswith(b"\x89PNG")
+    size = [int.from_bytes(picture[at:at + 4], "big") for at in (16, 20)]
+    assert size == [int(tags["og:image:width"]), int(tags["og:image:height"])] == [1200, 630]
+    assert len(picture) < 300_000  # past this some apps show no picture
+    assert tags["twitter:card"] == "summary_large_image"
+    assert all(tags[name] for name in ("og:title", "og:description", "og:image:alt", "og:site_name"))
+
+
+def test_the_swarm_lesson_says_what_the_runtime_does_past_max_running():
+    # The page's call fits run_swarm's parameters, and its figure's two halves hold: past max_running a spawn is
+    # refused, while a swarm's items wait their turn.
     from agent import Agent, Tool
     from agent.ext.agents.subagents import Subagent, Subagents
     from agent.ext.agents.swarm import Swarm
@@ -327,8 +357,7 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
 
     course = json.loads((LEARN / "curriculum.json").read_text(encoding="utf-8"))
     swarm = next(lesson for lesson in course["lessons"] if lesson["id"] == "swarm")
-    table = next(item for item in swarm["resources"] if item.get("title") == "Two ways to start subagents")
-    assert table["columns"] == ["", "Individual calls", "One batch"]
+    call = next(item for item in swarm["resources"] if item["kind"] == "specimen")["parts"][0]
     release = threading.Event()
 
     def respond(messages, **kwargs):
@@ -341,18 +370,14 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
 
     child = Agent(model="child", tools=[Tool("hold", "Hold", {}, lambda: release.wait(5) and "ok")], compact_at=None)
     subagents = Subagents([Subagent("worker", "Works", child)], client=ScriptedClient(respond), max_running=1)
-    names = {"Individual calls": {tool.name for tool in subagents.tools()},
-             "One batch": {tool.name for tool in Swarm(subagents).tools()}}
-    # A cell opens with its lead in bold; a tool it names there or after is the tool of its column.
-    lead = {column: [re.match(r"\*\*(.+?)\*\*", row[i]).group(1) for row in table["rows"]]
-            for i, column in enumerate(table["columns"]) if column}
-    for row in table["rows"]:
-        for column, cell in zip(table["columns"][1:], row[1:]):
-            for name in re.findall(r"\b[a-z]+_(?:agent|swarm)\b", cell):
-                assert name in names[column], (column, name)
-    assert lead["Individual calls"][0].startswith("spawn_agent ") and lead["One batch"][0].startswith("run_swarm ")
-    past = [row[0] for row in table["rows"]].index("Past max_running")
-    assert lead["Individual calls"][past] == "Refused." and lead["One batch"][past] == "Queued."
+    [tool] = Swarm(subagents).tools()
+    assert tool.name in call["label"] and list(json.loads(call["code"])) == tool.parameters["required"]
+    # When to use which: the note names the tools that start one child and that start a swarm by their names.
+    use = next(note["text"] for note in swarm["concepts"] if note["title"] == "When to use it")
+    assert set(re.findall(r"`(\w+)`", use)) <= {tool.name for tool in subagents.tools()}
+    captions = (LEARN / "flow.mjs").read_text(encoding="utf-8")
+    assert "The other three calls are refused: the parent must repeat them later." in captions
+    assert "The clerks take the three slots, and the other three items wait in line." in captions
     subagents.spawn("worker", "hold")
     with pytest.raises(ValueError, match="already running"):
         subagents.spawn("worker", "another")

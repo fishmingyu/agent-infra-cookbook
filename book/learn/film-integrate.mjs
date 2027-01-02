@@ -7,14 +7,14 @@ const INTEGRATE_CODE = [
   "    ran = run_command(check)  # on the merge",
   "    if ran.exit_code == 0: git(queue, \"commit\")",
   "    else: git(queue, \"reset\", \"--hard\")",
-  "    owner.send(BACK[found])  # same session",
+  "    worker.send(BACK[found])  # same session",
   "    # after `tries` entries: held",
 ];
 
 // examples/78_merge_queue.py: three branches that each pass Kim's check alone. Kim asks the orchestrator to merge
 // them, and its tool takes them through a merge queue with a reviewer. What Kim says, what the orchestrator answers,
-// what the reviewer answers, what each owner says in its second turn, the check's output and the order of the steps
-// are the example's own.
+// what the reviewer answers, what a branch's worker says in its second turn, the check's output and the order of the
+// steps are the example's own.
 export const QUEUE = {
   tries: 2,
   said: "Merge them.",
@@ -73,7 +73,7 @@ function integrateFilm() {
   review(travel, "The reviewer starts in the branch’s worktree, with the task’s prompt and the branch’s diff.");
   answers(travel, 0,
     "The refund is a travel row with a negative amount. With only this branch merged, Kim’s check would pass it.");
-  back(travel, "The reviewer’s answer is the next prompt of the worker that wrote the branch, the code’s owner.");
+  back(travel, "The reviewer’s answer is the next prompt of the worker that wrote the branch.");
   fixes(travel, "The worker’s second turn, in the same session. Its change is committed on its branch.");
   review(travel, "A new session again: this reviewer has not seen the first answer.");
   answers(travel, 1, "An answer that begins with approve lets the branch on.");

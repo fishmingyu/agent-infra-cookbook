@@ -25,6 +25,8 @@ colors:
   series-1: "#84beed"
   series-2: "#d9af75"
   series-3: "#9bc58d"
+  series-4: "#b9adec"
+  series-5: "#a9b9ca"
   held: "#007068"
   actor-you: "#00743e"
   actor-model: "#00669e"
@@ -130,7 +132,7 @@ Each color has one job, so a reader can learn the page's meaning once.
 | Success | `ok`, `ok-pale` | Done, matched, passed. Never used for selection. |
 | Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
-| Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
+| Data | `series-1`..`series-5` | Marks in a chart with a label beside them. Dark text sits on them in both themes. `series-5` is a slate, for a series that should read as gray beside the others. |
 | Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`; a `system` message is the runtime's gray wherever it is drawn, in a chip, a film's bar or a lead-in's bar, since the app writes it and the Session does not hold it (`actorOf` in `film-kit.mjs`). Used in films, and on the home map, where a color says what a part does in a run. |
 | Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
@@ -147,7 +149,7 @@ reach the chroma inside sRGB it takes the most it can.
 | State | `ok`, `warn`, `danger` | 0.46 / 0.125 | 0.79 / 0.118 |
 | Deep | `accent-ink` | 0.41 / 0.10 | 0.85 / 0.08 |
 | Fill | an actor's `-fill` | 0.84 / 0.072 | 0.73 / 0.092 |
-| Mark | `series-1`..`series-3` | 0.78 / 0.09 | 0.74 / 0.092 |
+| Mark | `series-1`..`series-4`; `series-5`, the neutrals' hue at `actor-runtime`'s chroma, 0.03 | 0.78 / 0.09 | 0.74 / 0.092 |
 | Pale | `accent-pale` and a state's `-pale` | 0.94 / 0.03 | 0.29 / 0.058 |
 
 A state is a step apart from an actor of its hue, so "passed" is not the green of a part the application provides.
@@ -168,7 +170,7 @@ lighter in dark. The word so keeps 4.5:1 on every row a chip stands on, in both 
 
 On a phone the code card's code wraps, as a film's does, and never scrolls sideways: a line breaks first between names, hangs two places in from its own start, and its indent is half as wide, the snippet's own indent left out. The page sets `text-size-adjust: 100%`, so a phone's browser never enlarges code it finds wide.
 
-Code is colored by one rule wherever the book shows it: a film's code panel, a request or response body, and a Python file or diff in a flow figure's panel (the coding figures' report_export.py, Plan mode's module, Resolved's and Self-edit's patches). `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colors once. A file that is not Python, such as plan.md or results.json, stays plain. A lit mark over code, and a dropped file's faint lines, color their tokens as they color the rest of their words.
+Code is colored by one rule wherever the book shows it: a film's code panel, a request or response body, and a Python file or diff in a flow figure's panel (the coding figures' report_export.py, Plan mode's module, Grade a Code Fix's and Self-edit's patches). `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colors once. A file that is not Python, such as plan.md or results.json, stays plain. A lit mark over code, and a dropped file's faint lines, color their tokens as they color the rest of their words.
 
 ## Typography
 
@@ -203,7 +205,11 @@ plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism
 the card's sides, stands under the title only where the first thing under it is bare text, such as a time axis. The
 step's sentence stands at the figure's foot, from the left edge, with room for its longest line, so nothing under it
 moves. A step has that one sentence and nothing under it: where the picture changes in a way that is easy to miss,
-or stands still, the sentence says what changed, and no row repeats what the picture shows. A line stands over the
+or stands still, the sentence says what changed, and no row repeats what the picture shows. A name from the code in
+the sentence, a tool, a file, a command or an id such as `c4`, is marked as lesson text marks it and set the same way,
+`mono` `xs` in `ink` on a chip of the stage, and a sentence opens with a capital or with such a name, never with a
+word in lowercase that reads as if its first letter were lost; a product that spells its name in lowercase, as
+gVisor, keeps its spelling. Its length, at most 72 characters, is counted in the words a reader sees. A line stands over the
 sentence only where the figure ends in bare text; elsewhere the stage ends at its lowest box and the sentence stands
 24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
@@ -214,6 +220,18 @@ as one phrase, the numbers stand alone and the current stage's name stands whole
 number and held inside the track: a name is whole on one line or not shown, in every figure. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
+
+The book in Chinese is set in the same sizes, weights and colors. Its Latin words, numbers and code stay in Lab Sans and
+Lab Mono, so a part's name looks the same in both books, and its Chinese is in the reader's own system font: a file of
+one would weigh megabytes. Each is named (`--chinese`: PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans SC),
+since a font the browser falls back to by itself comes in one weight. The marks both languages share, “ ”, — and …, are
+the Chinese font's there, at their full width. A heading has no letter spacing, and a heading, a link to go on to and
+a row of a run break at their marks and spaces, inside a word only where a line has no other place. A case's title in
+the home page's narrow column, a step of a case's path and the name over a figure's number break between words too
+(`wordBreaks`). A Chinese character is as wide as two letters, so a figure counts what its rows hold with `textWidth`,
+and a step's sentence has at most 40 characters, a letter counting half: it takes as many lines as the English one. The
+parts keep their English names in the figures, as the code has them, and so does what an example sends or prints;
+everything a figure says about them is in Chinese.
 
 ## Layout
 
@@ -343,13 +361,8 @@ rules:
   or a cascade from the lead to each member, play one after another, the view going to each as it starts and holding
   there while it shows; the cells a frame changes in one column no wider than the view stand whole. Where the rows
   a frame marks are taller than the room, as each request Prompt Caching sends is, the view stands on the first of
-  them, the request's start. A figure of places, as Handoffs is on a phone, glides to the role a step changes
-  or where its pill lands. Handoffs keeps its three roles side by side on a phone and scrolls, each as wide as a
-  tablet draws it, its places pinned over them at the card's left edge and each role's tools under its head, over
-  its section, so a change of role, its tools, the state and the reply's call stand in the room together. Its
-  Request panel, pinned too, stands under the roles, and of the history shows the messages the latest request added
-  under how many came before, each request's in one place as tall as the most any request adds, so a request's frame
-  shows its head, the role's section and tools and what it adds in one view. - A time axis on a phone (a schedule)
+  them, the request's start. A figure of places that scrolls inside its card glides to the place a step changes
+  or where its pill lands. - A time axis on a phone (a schedule)
   keeps a least width for each unit of its time, measured so that every bar holds its name and widest status whole
   and every time on the axis stands clear of the next, and scrolls inside its card; the axis's first time starts at
   its edge and its last ends at its other, so neither runs past the scene. A row's name stays at the card's left
@@ -402,7 +415,8 @@ card, is a **stage**, drawn as a window, after Docker's product cards: the scene
 The Code and Run card's tabs stand in its title band as a workbench's do: words in `faint`, the chosen one in
 `ink` over a 2px `accent` line on the band's hairline. The transport has round 40px step buttons, one Play pill in the
 accent, a frame counter in `mono` (the frame and the last), and a slider whose 6px track on `--stage` fills in the
-accent to the frame under a white thumb ringed in the accent. Every played figure has this one transport
+accent to the frame under a white thumb ringed in the accent; on a touch screen the slider's box is 44px tall, so a
+finger that lands near the track still takes the thumb. Every played figure has this one transport
 (`timeline.mjs`): a lesson diagram, a flow figure, a film and the Structured Output figures.
 Play, Pause and Replay stand in one cell, the words not said unseen, so the counter and the track beside it never
 move. Play is a figure's one control that starts it: a film shows its events faintly before it plays, with no
@@ -577,17 +591,22 @@ in the configuration column. Status uses text as well as semantic color.
   stays, as in Tool search. A figure of places has no box around a place: a row or a column holds
   its content on the figure's ground, a hairline parts it from the next, and a row that is a part of the runtime
   keeps its class's fill. A flow figure names parts and shows payloads, with no code and no sentences in it,
-  except where the payload is code: Evolve a Program's detail panel shows the candidate's evolve block as the
-  example's code has it, in the code colors, the part its diff wrote on `ok-pale` and a refused candidate's on
-  `danger-pale`, and under it the grader's count, while its Archive panel lists the candidates kept, each score in
-  a box beside its id that says `best`, outlined in `ok`, on the best so far. Async Tools' Context panel lists the
-  example's messages in their roles, the task id a call's receipt returns marked again in the notice that carries its
-  report, and MCP Loading's Tools panel the definitions a request offers, the tokens they take a readout under them.
+  except where the payload is code. Evolve a Program's payload is a way across an office, so its panel is the floor
+  plan itself, as large as the stage allows: hairlines round the squares, the wall one block in `line-strong`, and the
+  two places the way runs between on `fig-outside-fill`, each with an icon in the corner a path leaves free and its
+  name just outside. One path is drawn at a time, a line for each move that comes to the middle of the square where it
+  ends: 5px with a head while it draws, 4px in `accent` at 60% once it stands. Its score is a pill where it ends, off
+  the path, and a part of the floor that keeps a candidate is tinted with `ok` at 12% inside a 2px `ok` outline. The
+  lesson shows the same plan still, before the figure plays on it. Background Tools' Context panel lists the
+  example's messages in their roles, the task id a call returns marked again in the notice that carries its result.
   Retrieval's Knowledge panel lists the handbook's passages, each by its file and lines, the question's words marked
   in them while the search reads them and each score beside its passage, and its Context panel the tool message
   trimmed to each passage's key, text and score, "…" for the fields later lessons read; Context Compaction's and
-  Prompt Caching's panels list a request part by part, each with its tokens, and Prompt Caching's says how the cache
-  read each part, `accent-pale` read from it and `warn-pale` the part that changed, its clock outlined in `warn`;
+  Prompt Caching's panels list a request part by part, each with its tokens, Context Compaction's on a phone each
+  part on its first line, cut at a word or a field with " …", all but the summary, which its frames read whole, so
+  its Context stands about as tall as the room and the page goes half as far between it and Session, and Prompt
+  Caching's says how the cache read each part, `accent-pale` read from it and `warn-pale` the part that changed, its
+  clock outlined in `warn`, or in `ok` where it comes with a new part;
   Prompt Injection's Context marks the label Permissions adds in the accent from the moment it lands, and the page's
   order in `warn` while the model reads it; in Approval, Permissions and Sandbox setup.sh's lines stand on the
   accent band as sh runs them, the file a line writes outlined in `ok` where it landed in the project and in
@@ -595,60 +614,100 @@ in the configuration column. Status uses text as well as semantic color.
   struck through where the sandbox stopped it, the rule's decisions in `ok` or `danger` with the program it read
   marked in the same tone, and the reason in a failed command's stderr outlined in `danger`;
   what a step counts, as requests or servers running, is a metric over the stage, never a clock. A part a stage
-  does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
-  colors, with a name on a segment that has room for one and under it otherwise.
+  does without is dashed and faded. A faded thing, a word in it or its role chip, stands at 85% (`--faded`), so each
+  word keeps 4:1 or more against its ground in either theme: set aside, never unreadable. A faded row is dashed in
+  `faint` as well, as a part a stage does without is, so the fade is never its only mark: a turn left out of a
+  request, a passage never sent, a tool not offered, a task not yet started. Where size is the subject, messages
+  are a bar drawn to scale in the role colors, with a name on a segment that has room for one and under it otherwise.
   Where a lesson is about the steps of one pass, as The Agent Loop is, the panel of the part that runs them stands
   the steps down a column, evenly apart, with a line back up to the first named "again"; a check is a step whose way
   out is a line with its word on it, "no", and "yes" goes on down. Each step lights as the part takes it, and what it
   makes is a row of the panel beside it. A step another part does carries that part's class fill.
   A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
-  in the corner, the name of what it is ("Worker A", "App") and never the word process, which the book does not
-  teach; what runs in it stands inside it; a store and a system outside the
-  runtime stand outside it. A process that exits turns its outline and name `danger` on `danger-pale` while what
-  ran in it fades, and the process that replaces it takes the same outline under its own name, so nothing moves.
-  A panel that magnifies a table, as Durable execution's run journal and order system, Steering's input journal and
-  Tracing's record of the child's input and its trace journal, sets the names of its columns over its rows in
+  in the corner, the name of what it is ("App", "Process A"); what runs in it stands inside it; a store and a
+  system outside the runtime stand outside it. A process that exits turns its outline and name `danger` on
+  `danger-pale` while what ran in it fades, and the process that replaces it takes the same outline under its
+  own name, so nothing moves.
+  A panel that magnifies a table, as Durable execution's run journal and order system and
+  Tracing's trace file, sets the names of its columns over its rows in
   `muted` Lab Mono at `text-xs`, a row for each record, as a span; a cell a step changes is laid over its row in its
   column, alone in `ok-pale` while new, its words in `ok` or `warn` when they are a result or a decision, and a
   result never saved is an empty cell with a dashed `warn` outline on `warn-pale`. A cell a step reads without
-  changing it, as the replay_safe the host reads before it queues an input again, is outlined in `accent` on
+  changing it, as the process id Harness as a Worker names, is outlined in `accent` on
   `accent-pale`. On a phone such a panel stands under the overview, as wide as the view, and each row is a card: the
   call on a line of its own, and under it a line for each other column, its name set as the table's names are and
   its cell beside it, so a step's row shows whole, its call and the name of the cell it changes with it; a span's
-  card holds its state beside its name. Cross-Harness Conversation's record holds a turn's carried, cut and sent on
-  one line under its number and harness, each beside its name, so its six cards stand in a phone's screen with the
-  cursors over them. Tracing's record of the input is a card on a phone too, the input's words on
-  their line and its three cells under them, so the input the host checks stands in view with them.
+  card holds its state beside its name, and who started it under it. Cross-Harness Conversation's record has four
+  short columns, so on a phone it stays a table, its cells 4 in from their edges, and its six turns stand in a
+  phone's screen with the cursors over them. Rows that become a tree, as Tracing's spans do when Kim reads the
+  trace, stay where they are: each name moves in 24px a level, 16 on a phone, under the one that started it, and a
+  hairline in `line-strong` goes down from that one and across to it, as in a tree of folders.
   Subagents and Agent Swarm draw Skills' overview with Subagents under the parent's parts: a dashed slot for each
   child `max_running` lets run, where a pill in `accent` names the child that runs, in `ok` once it has answered and
   its report waits, in `danger` once it has failed. Their panels hold messages, as Context does, a row's role in its
   chip beside its lines, a line too long for the panel wrapped and its continuation indented two spaces, never
-  shrunk: the parent's Context and each child's Session, or the rows run_swarm keeps for its items, each its item
-  in `ink` beside what run_swarm knows of it, waiting for a slot in `muted`, its child running in `accent-ink`, the
-  row its report makes in `ink`, or in `danger` where the child failed. A part that holds none yet says so in a
-  faint line, so no panel stands empty.
+  shrunk: the parent's Context and each child's Session, or a row for each item a swarm works on, the item
+  in `ink` beside how it stands, waiting for a slot in `muted`, its child running in `accent-ink`, the
+  row its report makes in `ink`, or in `danger` where the child failed or its spawn was refused. Handoffs draws the same overview with the
+  Session over Context, and where Subagents stood its three agents, each a pill beside what it does in `muted`; the
+  word `active` stands by the one that answers and travels to the next. A reply in its Session's panel ends in a tag
+  that names the agent that wrote it, and a batch not saved yet is dashed. Its one metric, the active agent, is for a
+  phone alone, whose view leaves the list as it goes down the rows. A part that holds none yet says so in a
+  faint line, so no panel stands empty; a film whose panels would wait empty for rows it shows later (`coming`)
+  instead stands each such row where it will land as an outline, dashed in `line-strong`, its words unsaid and a
+  message's role chip faded, under whatever passes over it, until the frame that shows it, where it fades
+  as the row comes in: Agent Swarm's calls and table in Context and its six items, Subagents' Context and
+  each reader's Session, Prompt injection's Context, and Compaction's Session, the marker among its rows, and the rows
+  its Context gains before it compacts, which stand still until then, as do the rows of every film whose panels would
+  otherwise stand empty where a frame settles, from Messages' Context to the tasks of Workers, in either layout. A part
+  that holds none again says so again, as Loop's own panel does each time its batch has gone up to Context. Of the
+  rows that land in one place, as Messages' first turn and the one that later takes its place, only the first to land
+  is outlined, the next once the place is free. A row whose place another row still holds has no
+  outline until the place is free, nor one where a thing passes over the rows, as Compaction's gauge does on a phone,
+  under the request's last row; and a film whose rows move as others come and go names the rows it outlines, as
+  Compaction leaves out the rows after it compacts. A panel that takes another's place, as Prompt injection's
+  Context, continued does on a phone, outlines the rows that land in the frame it first stands in from that frame's
+  start, since they had nowhere to wait before it. Agent Swarm's six items stand faint by their names alone as the
+  call lands, the items `run_swarm` is about to take, and become its records as the clerks take their slots.
+  Messages Between Agents stands two clerks over their Sessions, the mailbox of one between them. A clerk holds the
+  receipts on its list as pills, in `muted` until a tool reads one, in `accent` while it does, and in `ok` once it is
+  read, with a check, or with an envelope in the check's place where a message told it; the one on both lists is
+  semibold, in `ink` until it is read, with a 1px ring of the `accent` where the sentence points at it. On a phone the
+  clerks stand side by side, the mailbox under its clerk, and the two Sessions share one place, which shows the one
+  whose rows a step last added.
   A panel that magnifies what crosses a wire, as Retries' and Remote agents' do, gives each message a row: who sent
   it in `muted` at its left, then its lines as they arrived in Lab Mono, spaces kept, a status in `ok`, `warn` or
   `danger` by what it means; a line too long for its row goes on under its start, indented two characters, never
-  shrunk. A patch, as Resolved's, is its diff: each file's name on a `sunken` line with its change at the end, its
-  lines under it with their sign where a line number would stand, what it adds in `ok-pale` while new, the line an
-  audit reads on `danger-pale` with a `danger` rule at its left, and the lines of a file the grader drops in `faint`.
-  Evaluation, Outcomes, Shared Budget, Skills from Experience and Workspace Layers magnify what their examples keep
-  in the same rows. A trial's Session and a trial's record are messages in their roles, a field of the record named in
-  `muted` at its left; a table, as Evaluation's trials and Shared Budget's ledger, sets its names over its rows as a
-  journal does, a failed cell's words in `danger`, on `danger-pale` while marked, and on a phone each row is a card. A
-  file, as a drafted SKILL.md or july_report.csv, is its lines in Lab Mono with their numbers under its path on a
-  `sunken` line, what became of it at the line's end (on a phone under the path); a line a step adds, or that a check
-  turns on, is on `ok-pale` while new, and a line that makes a draft fail on `danger-pale` in `danger`. Where the
+  shrunk. A patch, as Grade a Code Fix's, is its diff: each file's name on a `sunken` line with its change at the end,
+  its lines under it with their sign where a line number would stand, what it adds in `ok-pale` while new, the line that
+  ends a test run on `danger-pale` with a `danger` rule at its left, and the lines of a file the grader leaves out in
+  `faint`.
+  Repeated Trials, Why a Trial Failed, Shared Budget, Skills from Experience and Workspace Layers magnify what their examples
+  keep in the same rows. A trial's Session and a trial's record are messages in their roles, a field of it named in
+  `muted` at its left; a table, as the trials and Shared Budget's ledger, sets its names over its rows as a
+  journal does, a failed cell's words in `danger`, on `danger-pale` while marked, and on a phone a row of the ledger is
+  a card. A
+  file, as a skill's SKILL.md or july_report.csv, is its lines in Lab Mono with their numbers under its path on a
+  `sunken` line, what became of it at the line's end; a line a step adds, or that a check turns on, is on `ok-pale`
+  while new, and a line that makes a skill fail on `danger-pale` in `danger`. Where the
   subject is how much of one allowance is used, it is one bar drawn to scale, outlined in `line-strong`: what is spent
-  in `series-1`, what is held hatched in `series-2`, hatched in `warn` while its cost is uncertain, and what is
+  in `series-1`, what is reserved hatched in `series-2`, hatched in `warn` while its cost is unknown, and what is
   available its empty ground; under it the three amounts, each beside a swatch of its own, side by side, or one under
-  another on a phone. A figure's scores stand under its overview, each a row with its value and what it says.
+  another on a phone. The pass rate is a row under the trials it counts, its value large, with what it counts beside it.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
   numbers a reader compares from step to step, each a `chip` box of one width with a `muted` label and a
   semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing. On a phone a
   metric that would push what the first frame names under the foot stands on the stage instead, beside the parts the
-  frame that sets it lights, as the planning figure's answer stands by the Model Client.
+  frame that sets it lights, as the planning figure's answer stands by the Model Client. A figure taller than the
+  screen says its metrics that change again in its held foot, over the sentence and in line with its words, while the
+  page has left their boxes, under the header or past the screen's foot: a tally of short names in `muted`, each with
+  its value in `mono` `ink`, the pairs 14px apart and wrapping whole, with no mark between them to end a line
+  (`Parent 1   Stopped clerks 6`), on a phone 6px under the progress line, the value the frame changes, however it was
+  reached, in `accent-ink` on a 1px ring of the `accent`, so a count that changes out of view is still read as it
+  changes. A name is at most 14 characters, the box's own where that is short. The tally is laid with every line it says
+  in one place, so the foot keeps its height, and shows only while a box's value is off the room, less than 90% of its
+  line showing there, so no number is said twice on the screen, even where the header cuts a box's name alone; a step
+  that changes a metric keeps its box in the room with what the step changes where the two fit together.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither. A tag is part of its sentence: it stands
@@ -664,15 +723,42 @@ in the configuration column. Status uses text as well as semantic color.
   shows them first, and its title and scene open above them as the reader scrolls on. On a phone the foot it holds is
   the sentence and the transport's one row, about 150px, more where the figure's longest sentence takes three lines
   or four, as the foot keeps its height from step to step: the track and the stages' names under that row hang past
-  the screen's foot and come into view with the figure's own foot. A film, which has no sentence, holds its transport.
+  the screen's foot and come into view with the figure's own foot. A 3px line along the held foot's top stands for
+  the track meanwhile, taking no room: the share played in the `accent` over `line-strong`, with a 2px by 7px tick in
+  `muted` where each stage after the first starts, 3:1 or more in either theme, so where the reader stands in the
+  figure always shows. A tap on the line goes to the start of the stage under it: each stage's share is a button 44px
+  tall, reaching from the faded edge over the stage into the foot, or 24px, 4px into the foot, where no tally
+  stands between the line and the sentence, for the pointer alone, since the track's own stage
+  buttons stay the ones a keyboard and a screen reader use, and going there says the stage's name as theirs does.
+  A tap counts only where the touch itself went down in the button's box, so one the browser moves onto the nearest
+  button, as a tap on the sentence's first line, goes nowhere. Since the stages' names under the track hang past the
+  screen's foot, the stage shown says its name beside the clock, in `muted` `xs`, on two lines at most.
+  A film, which has no sentence, holds its transport.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
-  page glides there over `travel`, as a view in its card does, as little as it must, and under Play or a step the
-  frame's motion waits for it; where the change is taller than the room, its effect stands in it (where its last pill
-  lands, what appears as it lands, what its cascade changes last), else what it marks with what it brings into
-  view and the parts its sentence names, as an Orchestration overview's pill for a worker's turn over the row that
-  turn adds to a panel, else what it marks (the rows it adds, marks or lights), else its top; where the cause and the
-  effect do
-  not fit the room together, the page shows the cause as the pill sets off and goes with it to the effect (a pill
+  page glides there over `travel`, as a view in its card does, as little as it must, never stopping with a tile, over
+  the stage or placed in it, a part's name or a thing the frame changes half under the header, nor with a thing it
+  brings half under the foot's fade: it stops short of the name, so the name stands whole, or goes on until it is
+  gone, and stands a thing the fade cuts whole over it, whichever keeps what it aims at in the room, cuts the fewest
+  and then shows the most whole, going no farther for it than what it cuts is tall, so a row that only dims is whole
+  under the header or out of sight above it; and under Play or a step the frame's motion waits for it. It is the
+  frame's own change, from the frame before it, whether Next, Previous or a seek reached it, so the page shows what
+  the sentence says and not what a step back undid. A frame brings
+  what it shows that was not shown or stood elsewhere, what it marks as it was not, and what its sentence names; a
+  thing that only loses its light or turns its face, as a gauge once its request is sent, is not brought. The things
+  the frame says its sentence is about (`lead`) stand in the room with its change, as the system prompt, which the
+  step leaves as it was, over the summary it brings on a phone, and alone where the two do not fit together, over the
+  rows the change ends on: of every stop that holds them, the page takes the one that cuts the fewest rows, then shows
+  the most of what the frame brings. Where the frame names none, or they do not fit, and the change is taller than the
+  room, its effect stands in it (where its last pill lands, what appears as it lands, what
+  its cascade changes last), else what it marks with what it brings into view and the parts its sentence names, as an
+  Orchestration overview's pill for a worker's turn over the row that turn adds to a panel, else what it marks with all
+  it brings, else what it brings, as a message that lands in Context and in Session under a gauge that only dims, else
+  what it marks (the rows it adds, marks or lights), else
+  the lowest of the places it brings things to that fit the room together, 72px or more apart, as the three rows a call
+  adds to Context a screen under the file it wrote, or, where one place alone is taller than the room, the lowest of
+  its things that fit there together, as the last seven of the nine parts of a request in Prompt Caching on a phone,
+  else its top; where the cause and the effect do not fit the room together, the page shows the cause as the pill sets
+  off and goes with it to the effect (a pill
   that opens where it was put out of sight, as Subagents' and Agent Swarm's children at Tools, sets off there); in a
   flow figure every pill a frame sends, one that travels, comes out of sight or is carried away, is seen to set off
   and to land, as Approval's refusal carried up into Loop while Context's rows wait far below: the page keeps its
@@ -680,7 +766,17 @@ in the configuration column. Status uses text as well as semantic color.
   the room, standing still while the pill goes, or where it sets off, and goes with it to where it lands; then, once
   the pill has arrived, on to the rows, arriving as the frame's last change lands there, or a `travel` after the
   pill arrives where that came first, and a
-  cascade plays its groups in turn, the page going to each. A pill that lands in a cell the frame leaves as it was is
+  cascade plays its groups in turn, the page going to each. Lines a frame draws before its change lands, where
+  the page will not show a quarter of any of them once it stands on the change, a line whose end alone crosses into
+  the room counting as unseen, as a phone's request and reply drawn high over
+  the panel its row lands in, play within 400ms, every time up to the last of them landing closed up in proportion
+  and each after it as much sooner, so the change lands about a second after the step and never after seconds of an
+  unchanged screen; where a quarter of any of them shows, or something the room shows changes before the last lands, the frame
+  plays at its own pace. A first line drawn up or down the stage that the room shows only from partway along, a tenth
+  of it or more out of view, as Prompt Injection's line from Loop down to Context on a phone, stays undrawn until it
+  sets off, then draws from where it comes into the room on the rest of its easing, and each time after it comes as
+  much sooner as its tip took to get there: the part the reader sees draws as it would have, without the still screen
+  before it, where nothing the room shows changes in that time. A pill that lands in a cell the frame leaves as it was is
   no effect, so the cell may go under the foot; a frame whose sentence names the cells it is about (`names`) ends on
   them; a pill that goes by a lane is seen along it, so the lane counts with the cells. A figure lays out its places
   so that what a frame changes and the place it names fit that room together at 360x780, about 540px: where they
@@ -689,30 +785,30 @@ in the configuration column. Status uses text as well as semantic color.
   Durable approvals stand their tables under a narrower overview, on a stage a 360px screen shows whole, so nothing
   scrolls sideways and a step's row and what saves it fit the room together. Durable execution stands the Session's
   panel over the overview there, so the call and the result the Loop adds to it fit the room with the Loop; the
-  result keeps its mark in the journal until the journal next changes, as Subagents' rows do. Steering and
-  Always-on Agents do the same, each message broken at its spaces onto lines as wide as the panel, never shrunk, and Steering stands its input
-  journal over Context there, so an input's state and the message it adds fit the room together. Subagents and Agent
+  result keeps its mark in the journal until the journal next changes, as Subagents' rows do. Done Check does too, with
+  the workspace's panel and the check's under the overview. Steering and
+  Always-on Agents do the same, each message broken at its spaces onto lines as wide as the panel, never shrunk, and Steering stands the App's
+  inputs over Context there, so an input and the message it becomes fit the room together. Subagents and Agent
   Swarm stand the panels that magnify Subagents under the overview, so a child's pill and its rows fit the room
   together, and Context under them, each row's role over its lines; there a row's new mark clears once its own panel
   next changes, since a mark cleared in a panel out of view would take the view away from the rows the frame adds.
-  Async Tools and MCP Loading stand their panels under the overview too, a message's role or a definition's name over
+  Background Tools and MCP Loading stand their panels under the overview too, a message's role over
   its lines, which wrap at 34 characters, each line after the first indented, and never shrink, and so do Retries,
-  Remote agents and Resolved, their long lines wrapped, and Agent Coordination, Agent Teams and Plans &
-  Verification's two flows, the Board's tasks over its report, the lead's Session over the tasks and the teammates'
-  Sessions, the calls over the steps, the rule over the files, a task, a call, a step or a rule a card. Agent Teams'
-  two teammates take turns with the one run slot, so on a phone their Sessions share one place under the tasks,
-  as tall as the taller, and the one whose rows a step last added stands there, the other hidden with its rows
-  (flow.mjs `shares`): the drafter's run, told between the Board's tasks and the slot in the overview, then stands
-  as near both as the checker's, and no step's glide passes 600px at 390. Evolve a
+  Remote agents and Grade a Code Fix, their long lines wrapped, and Plans & Verification's two flows, the calls over the
+  steps, the rule over the files, a call, a step or a rule a card. Shared State has no overview: its report stands
+  between its two clerks. Agent Teams stands its shared list first, a card for each task, then its three members in
+  a row, then their Sessions. The two teammates' Sessions share one place, as tall as the taller, and the one whose
+  rows a step last added stands there, the other hidden with its rows (flow.mjs `shares`), so the task a step
+  changes, the teammate that changes it and the rows it adds fit the room together. Evolve a
   Program, Skills, Saved facts, Tool search, Hooks and Model Context Protocol stand their panels
   so too, one under another as wide as the view, Tool search's three lists with no overview: a message's role,
   a fact's id or a tool's name stands over its lines, which fold at a sentence's comma or between words to the row's
-  width at the same size, the continuation two places in; a program's line folds before its condition or its
-  penalty; the count's numbers stand over its score, and an Archive row's rule under its id. Each orders its panels by
-  what its steps change together, the Sandbox's pills, the count and the row the Archive keeps, or Memory over the
-  conversation the fact reaches. MCP Loading stands its definitions over its overview and Context right under it,
-  each server's status in its box there and the request's number in Context, since its first stage reads the
-  definitions as it leaves the overview and its search and first call turn from the overview to Context and back.
+  width at the same size, the continuation two places in. Each orders its panels by
+  what its steps change together, as Evolve's floor over the list its candidate's score goes to, or Memory over the
+  conversation the fact reaches. Evolve's floor keeps its six squares by four there, 52px each, its path 3px and its
+  rows 28 high, so the ring, the floor and the list stand in one screen. MCP Loading stands its servers' lines over its
+  overview and Context right under it,
+  each server's status in its box there, since its search and first call turn from the overview to Context and back.
   Permissions and Sandbox stand the rule's table right under Tools' gate, the rule its first row, so the gate, the
   rule and each call checked against it fit the room together; they and Approval stand setup.sh's lines over Context.
   Tool search's rows stand their name or role right over their lines, so the page goes from the search to Tools'
@@ -785,10 +881,10 @@ in the configuration column. Status uses text as well as semantic color.
   something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
   arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
   figure leaves out, with or without a figure. No section narrates the animation.
-- **Sketches:** three sections of the Orchestration lessons keep a still picture beside their flow figures: a
+- **Sketches:** two sections of the Orchestration lessons keep a still picture beside their flow figures: a
   heading, the line beside it, a sentence or two and a picture drawn on the page with no frame (`sketches.css`). A
-  thing is a box filled in the color of its kind, with a hairline of that color: the orchestrator, the agent this
-  chapter builds, takes your code's green under a robot's head, a harness it drives the model's blue under its maker's
+  thing is a box filled in the color of its kind, with a hairline of that color: your program takes your code's green
+  under the sign the app has in a flow figure, a harness it drives the model's blue under its maker's
   mark, a file or a git branch the session's purple, a way out of the harness (an MCP server, a shell) the tool's
   orange, and a terminal the outside's gray. Names in a thing are `sm` at 600; the words under a name, a line's name
   and a key are `xs` in `muted`; commands, paths and ids are `mono` at `xs`. A line is `wire` with an open arrowhead
@@ -809,6 +905,7 @@ in the configuration column. Status uses text as well as semantic color.
   that it is optional, when it is, its minutes, and that it is done. Its completion has its room from the start,
   unseen until the lesson is done, so finishing a lesson moves nothing. Where the bar is short, the stage's name
   gives way, ending in an ellipsis with the whole name on hover; the path and the lesson's number keep their width.
+  Before it does, the bar's controls stand closer, on a laptop (1470px and narrower) and on a tablet held upright.
   Where the bar cannot hold the facts beside the breadcrumb (1340px and narrower), they stand on a line of their own
   under the title, `xs`. A phone's bar holds the lesson's number alone, and a small phone's (420px and narrower)
   shows the mark without the name. The lessons before it are not listed: the course is read in order. Under the bar
@@ -834,15 +931,52 @@ in the configuration column. Status uses text as well as semantic color.
   which hangs before the title so a second line starts under its first word; the link's icon rides on the title's
   last word, so a title that wraps never leaves it alone at the line's end. The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
   with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
-  it opens the trace under both lists, and the chevron turns.
+  it opens the trace under both lists, the page goes to it, and the chevron turns.
 - **Research cases.** The opening leads from the course introduction and start button to the runtime map.
   A stage can link to a research question. The chart appears in its lesson beside the study conditions,
   source and date, where the reader has the context to interpret it. A percentage bar starts at zero. Counts use
-  one colored square per success with the rest of the grid showing the remaining tasks. The squares show totals.
+  one colored square per success with the rest of the grid showing the remaining tasks. The squares show totals,
+  and a key under the grid, a filled square and `Each square is one defect`, says what a square counts before the
+  reader reaches the limits.
   Values with different denominators stand as separate labeled numbers. Every graphic prints the values too.
+  A speedup's bar also starts at zero, and a 2px line in `ink` runs at 1×, the baseline's own speed, through every
+  row, meeting between rows as the scale's lines do, down to its tick on the axis, with a key under the bars, so a
+  bar that stops short of the line reads as slower. A row's name stands on one line beside its bar, in a 160px
+  column that holds about 23 characters of the sans at the chart's size, fewer where m and w crowd in, so a new name is measured on the page before it is kept. Where a finding is a change, each row after its set's first
+  prints its change from it (`+3.4`, `−0.6`) in a column of its own, headed `vs. start` in each set's name row, in
+  `mono` `xs`: the finding's in `ink` and semibold, the others `muted`. What a study gives for each row beside its
+  value, as Letta's costs, stands in that column too, under its own heading (`Cost`), never in the row's name. Where
+  the finding is a ratio within a set and the sets share a scale, as two runs that each passed their own limit, the
+  set's name says it ("30 times its limit"), since the bars do not. A value over zero draws a bar of 3px at least,
+  and one known only as a floor, as a run ended after 300 seconds, a bar whose end points on. A row
+  that is one of the designs a lesson's figures color takes that color, as Sharing a Finding' case does from its
+  maps: a tint of it, 40% into the panel, edged in its deeper shade with a 2px end at the value, as Letta's bars
+  are drawn, so it stands 3:1 on the panel. Where the paper prints an interval for a
+  row, a 2px line in `ink` runs across the bar's end from its low end to its high, with 10px ends, each on a 1px
+  ring of the panel so it reads on the bar and off it; a key under the chart names it, and the row's value says it
+  for a screen reader. It shows as the value does. The same conditions measured on
+  two task sets stand under each set's name (`xs`, 600), in the same order, a `line` rule between the sets.
+  Bars stand on their scale's axis: under the last set its ticks, four steps where a round step makes them (0 to
+  100 by 25, 0× to 1.5× by 0.5×), in the study's unit in `mono` `xs` `muted`, and from each a 1px `line` rises
+  through the rows behind the bars, the line at zero in `line-strong`. Each tick's name stands at least 8 clear of
+  the next: beside a column of its own, in a chart under 480 wide, the axis names every other of its four steps and
+  the lines keep them all. On a narrow chart, under 385 wide or under 440 with such a column, a bar stands under its
+  label and the lines stay on the bar. The last condition, the one the finding is about, takes the accent, and in
+  the dark theme a brighter blue halfway to `accent-ink`, so it is the brightest mark; the others take the accent's
+  hue in a lighter weight that still stands 3:1 on the panel (WCAG 1.4.11), with room to spare in both themes: the
+  accent 72% into the surface in the light theme and 72% into the panel in the dark one. A chart draws once, when most of it is on the screen, or once
+  it fills half the screen, as a tall one on a zoomed phone does: each bar grows from zero
+  over `grow`, a row `stagger` after the one before, its value fading in as it lands; a count's squares light in
+  order, 6 ms apart, its value showing with the last; a fact fades in where it stands. Before it is seen it waits
+  undrawn, and without a script or with reduced motion it stands whole.
   In a lesson, a choice changes a three-step example beside the same chart. Selection uses the accent, while the
-  resulting record names the outcome and uses its status color. Below 840px of column width the example precedes
-  the published evidence. Neither result moves the next paragraph.
+  resulting record names the outcome and marks it with its status color: the path's last step stands on the `sunken`
+  ground the steps before it stand on, its words in `ink`, with a 3px rule at its left and a 12px glyph before its
+  words in `ok` with a check where the choice works, in `warn` with a cross where it does not, so the outcome is never
+  a filled box that reads as a chart's series beside it. A result that is a share is drawn under its path:
+  each row's part of its whole on one track, 0 to 100%, its count and share in `mono`, the choice's own row last in
+  the accent and the other in the comparison's fill; on a narrow column the track stands under its label. Below 840px
+  of column width the example precedes the published evidence. Neither result moves the next paragraph.
 - **Lesson navigation.** Under the summary, a short row of text buttons jumps to sections present on this page.
   It wraps, keeping a whole label together, and shares the heading's bottom rule. Focus follows the jump. The
   heading of the target section clears the fixed bar. A jump leaves paused figures and active controls intact.
@@ -899,6 +1033,15 @@ in the configuration column. Status uses text as well as semantic color.
   screen shows no title. A part's tabs stand on its top edge,
   inside its corners and 6 or more from each line that meets that edge: where lines meet it, as the loop's meet
   Tools and the Model Client, the tabs split to either side of them, and a part is as wide as its tabs need.
+  The map plays one turn of the agent loop when half of it is first on the screen, and again on each map a stage
+  draws, 400ms after its new parts start to fade in. A message travels the loop's own lines: it goes to the Model
+  Client and back, then to Tools and back. The message is an `accent` dot of 6.5 with a 2.5 ring of the page's ground.
+  Each leg takes `travelFor` its length at the flight's pace, and the message is seen whole for `LANDS` of it,
+  fading in as it leaves and out as it lands. The part that holds it, the Model Client or Tools for 360ms and
+  the Loop for 240ms, lights a 2px `accent` ring 3 outside its edge. The ring stands behind the part's tabs and
+  the lines that meet it, so neither is crossed. The turn takes 4.8 seconds on the wide map and 4.4 on the phone's.
+  It is over in under five, so the map needs no control to stop it, and it then stands as it does with reduced
+  motion, before a script runs and in print.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colors read
   `--fig-*` in `scenes.css`, which map onto these tokens; the home map's own stylesheet falls back to the light values.
 
@@ -1032,18 +1175,20 @@ per activation, over `travel` and with whatever travels the lane, and holds at i
 the viewport or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
 arrow at its end.
 
-The Coding Agents figures, Workspace Tools, Edit, Test, Fix, Commands & Tests and Checkpoints, draw one overview, as
+The Coding Agents figures, Workspace Tools, Edit, Test, Fix, Command Limits and Checkpoints, draw one overview, as
 Skills draws its own: the Model Client, Loop and Tools in a column, and Context, Checkpoints, the Workspace and the
 Sandbox beside them, in the same places in all four, so a reader moving through the group sees the same parts each
-time; a part a lesson never uses stands faded with its lines, and a phone leaves it out, so the panel the first frame
-names stands in the screen the figure opens on. Only the two panels at the right change from lesson to
+time. A part joins them in the first lesson that uses it, so no figure names one its reader has not met: the Sandbox
+in Edit, Test, Fix, the checkpoints in their own lesson. A part a later lesson does without stands faded with its
+lines, and a phone leaves it out, so the panel the first frame names stands in the screen the figure opens on. Only
+the two panels at the right change from lesson to
 lesson: Context's newest messages, or the checkpoint's label and copy, over the Workspace's report_export.py, line by
 line with its numbers, or over its list of files. A call reads as the model sends it, its tool and its arguments, and
 a result as the run returns it. Their rows are `--text-xs` in `mono`, the panels as wide as the file's longest line,
 so no line is cut on a desktop. On a phone the figure draws the same frames on a stage a 360px screen shows whole,
 as Durable execution does, so nothing scrolls sideways: the panels stand under the overview, the one the first frame
 names first, and the figure first comes into view on what it names: the Workspace's file in Workspace tools, the
-task in Edit, test, fix, the call in Commands and tests, the checkpoint in Checkpoints. Context's rows stand from
+task in Edit, test, fix, the call in Command limits, the checkpoint in Checkpoints. Context's rows stand from
 its top, the newest last, as every panel's do; where a frame would name a file's lines and a message too far apart
 for one screen, as the lines a refused edit names and its refusal, it is two frames. Their lines fold to the
 panel's width at the same size. A message's role or a field's name stands over its lines; a call breaks between its fields, a line of
@@ -1051,7 +1196,7 @@ the file under its own start, two places in and never inside a name, its number 
 every 2 characters. A row arrives on `ok-pale`, a failure or a refusal on `danger-pale`. The lines a tool reads stand
 on the code card's `accent-pale` band with its 2px `accent` edge, text an edit names that occurs twice on
 `danger-pale` with a `danger` outline, the longer text that occurs once on `accent-pale` with an `accent` outline,
-and the line an edit writes on `ok-pale`; of a cut output only the marker Tools left takes the new fill.
+and the line an edit writes on `ok-pale`; of a cut output only the line Tools left in it takes the new fill.
 
 The first stage's figures, Message History, System Prompt, Tools & Execution, The Agent Loop and Streaming, are where a
 reader meets the book, so each is short, 8 to 14 frames, and they draw one overview, Skills' own: the Model Client
@@ -1099,13 +1244,71 @@ refit on resize. Active data paths in the diagram remain solid.
 
 ### Static lesson resources
 
-Agent Swarm opens with three small diagrams. The first shows one delegated task, the second the
-same kind of worker in a batch, and the third a message between teammates. The Gantt chart keeps one scale for every slot count. A thin line under each task marks the
-one-slot schedule, a hatched band marks waiting and a dashed line marks the table's return. Each row
-prints its interval and outcome. On a phone the interval sits under the task name. The three communication
-diagrams hold the lead and both workers in the same places. A selected route takes the accent, with a
-cross where a missing message breaks the route. A narrow column shows only the selected diagram. The
-alternatives share a grid cell so switching routes or omitting the result moves no text below the figure.
+Agent Swarm's Gantt chart keeps one scale for every slot count. A thin line under each bar marks the
+one-slot schedule, a hatched band marks waiting and a dashed line marks the table's return. The hatch is a 1px
+line every 4.5px in `line-strong` toward `faint`, so it reads as a texture and not a tint. A clerk's bar is the
+model's pale fill; the parent's, a model loop too, is the model's blue in a deeper weight. Each row
+prints its interval and outcome. On a phone the interval sits under the item's name.
+
+The Gantt chart replays on one clock, at 600 ms a unit, so equal units take equal time: one slot's 20 units play in
+twelve seconds. A cursor in `ink` crosses the shared axis, apart from the table's dashed `accent` line, with its time
+on the axis over the tick it passes. Each bar is drawn as far as the cursor has reached it, a row's run fills in as
+it goes (`2–`, then `2–4`), its outcome shows as its bar ends, and the table's line shows once the table is ready. A
+clerk that fails is drawn as one that works until it stops, and turns to failed only then. The line under the chart
+says what changed last, from the plan: who starts, who is done or fails and who takes the slot, when the parent gets
+the table and when it answers. The clock holds 700 ms on the first line, on a failure, on the table and on the
+answer, so each can be read. The summary and every line stand in one cell, so the page never moves as they change.
+A frame moves the clock at most 100 ms, so a page that stalls picks up where it was. The replay plays once when most
+of it comes on the screen, holds while it is off it or while the tab is away, and plays again from 0 when another
+slot count is chosen. Its row under the parent holds every figure's Play pill, a slider that spans the run on the
+chart's own axis, its thumb on the cursor, and to the right, as the run's columns are, the time it stands at in mono
+(`5.4 of 9 units`) over how many slots a clerk holds then, in `muted` (`3 of 3 running`): while an item waits that
+stays at every slot, since a freed slot goes to the next item at once. The slider says both too, with the line under
+the chart. The slider seeks and holds. At the end, and with reduced motion, the chart stands
+whole with its summary, as it does without the replay; reduced motion hides the button and keeps the slider.
+
+Sharing a Finding opens on a still picture of steps in time (`.sf-time`): a row for each agent, its name in `ink` at
+600, and a column for each step, the later further right, so what one agent does stands over what another does at the
+same moment. A step is its words in a cell on `band`, a step in which an agent does nothing is left empty, and the steps
+the section's sentence is about take a tint: `accent-pale` the first read of receipt 42, `warn-pale` the second, the one
+to save. On a phone an agent's name stands over its steps, and the columns keep their places.
+
+The maps of the three roads hold the lead and both workers in the same places. The selected road takes the
+accent, with a cross where the finding is lost. Each road's name opens with a 10px square of its
+design's color in Letta's chart below, so the maps teach the chart's key: the shared channel the violet of the
+Channel it adds (`series-4`), the road through the lead slate (`series-5`), as Letta draws it in gray, the one by a
+script the green of its Script (`series-3`). No state takes violet or slate, so in the swarm figures amber means only a
+finding left out, and green beside a map only the Script's design or a word that says it went well. In the selected map
+the finding, a chip that reads `#42`, rides the road once every 6.4 seconds, three times: the travel clerk rings in the
+accent as it reads the receipt, the part that passes the finding on rings while it holds it, and the meals clerk rings
+in the accent too as it takes it. Left out, the chip stops at the cross, turns to the warning's color and fades, and the
+meals clerk rings in that color, the color of "read twice" under the map, as it reads the receipt again. On the shared
+channel it first looks there: what it gets, `#42` struck through in a dashed ring of the warning's color, rides `read`
+up to it and lands before it rings. The chip rides under the parts and turns at the road's corners; each label stands
+clear of its way, at least 4px from it. At rest it stands on the road's last leg, on its way to the meals clerk, and
+with the finding left out only the cross shows. Its
+control stands at the end of the row that holds the checkbox. A narrow column shows only the selected map. The
+alternatives share a grid cell so choosing a road or leaving the finding out moves no text below the figure.
+Either choice plays every part of the picture again from its start, together.
+
+Letta's results follow, drawn from what its post prints and draws (`swarm-results`). Each model has a panel, under its
+name in `ink` at 600, and each design a bar in it. The panels share one scale, 0 to 60% by 20, with ticks in `mono` `xs` beside the plot
+and lines behind the bars. A bar is the mean the post prints and stands at most 44px wide in its third of the panel.
+Its three runs, read off the post's chart, stand as dots in a strip just right of it, at their values, so a reader
+sees how far one run strays from the mean. The mean is printed in `mono` 6px over its own bar's top, never over a
+run, so no run's dot stands under it as if it were its value: centered on the bar, or, where it is wider than the
+bar, as at 1280 and narrower, ending at the bar's right edge, so the strip's dots keep 4.5px from it. The
+road's name stands under the bar. A bar is a tint of its design's color, the one its map's
+square shows, 40% of it in the page, so the same bar is found in each panel without reading its name. Its edge,
+its 2px top at the mean and
+its runs take a deeper shade of that color. On the light page the shade is 72% of the series color in `ink`, 3.6:1
+or more. On the dark page it is the series color itself, 8:1. Each run is a 7px dot on a 1.5px ring of the page,
+in a strip right of the bar: its first column 8px past the bar's edge and each next 9px along, a dot taking the first column where no other stands within 9px of it on the shortest plot, 140px, up to three, so no dot covers another and two runs of one value both show. A key under the measure names the bar, the mean of three runs, and the dot, one run, in `muted`,
+since it names a bar and a run, not a design. The
+finding says what the means show and how far the runs bear them out.
+Panels stand side by side while each has 230px and stack below that. The chart draws once,
+when half of it is on the screen. A bar grows from zero a `stagger` after the one before, and its runs and mean
+fade in as it lands. The chart has no frame, as a still has, and every mean it draws is printed over its bar.
 
 Give a reader the **task and its inputs** before asking them to interpret a change. Put a new term beside a
 recognizable example on first use. Keep the material in reading order, visible without operating a player.
@@ -1166,7 +1369,7 @@ control in it is a group, not an image, so its controls stay in reach.
 | `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; something that takes the place of what leaves, keeping some of its words where they stand or within 8px, fades in over it, which stays whole until then and only then fades out, so the words they share never blink and the place is never empty, those a few pixels away gliding to where they now stand, its other words fading out just before the new ones show, or, where both change at once, over the first half, the new over the second, as a thing that leaves and one that appears over it at once keeping none of its words fade apart; a changed look recolors; a flow figure's thing whose words change or move keeps its old look under the new one, every word kept at full ink, while the words it does not keep fade out over the first half and the new look in over the second; changed words, a count, a metric, a tag or a sentence cross-fade, the old words laid over the new where they stood. A lesson diagram's status, whose words stand on one spot, fades apart: the old words out over the first half, the new in over the second, so two words never share it. |
 | `unit` | 35% of the figure's `frameMs` per unit, linear | The clock: the cursor travels from one frame's time to the next, and a bar grows from where the cursor meets it, so its edge is the cursor. Equal units take equal time. |
 | `travel` | 560ms, `cubic-bezier(0.32, 0, 0.22, 1)` | A glide of the page or of a figure's view to what a frame changes. |
-| `flight` | 812ms to 1232ms by distance (`travelFor`), `cubic-bezier(0.42, 0, 0.58, 1)` | A transfer: the pill opens whole from its middle out over its source, at the spot nearest the cell's middle where it covers no other cell's words, so no words show through it and it mixes with none; travels by a way clear of the words on screen; and fades out beside its target's words, at the target's edge that faces where it comes from, never over them; it opens where it stands and fades where it lands, moving only between 14% of its time and the landing, so it keeps the room each spot was chosen for; its clip takes the pill's own 6px corners, so its 1px ring stands whole round them and its shadow shows; where it opens and where it lands it stands 6px off the words beside it, its source's own included, where any spot near the cell leaves that much, so it never reads as one phrase with them, and where none does it stands off its side whose way is clear; a status pill counts as words, so it never covers one and keeps 2px off its fill, 6px as it lands where a spot leaves that; it rests off the frame's other pills while they open and land, as off words, so two never stand over each other when columns run one command at once; over its source it covers each of the source's own lines whole or keeps 2px off it, so no word shows cut at its end; it never rests across a hairline, a divider or a bar's edge where another spot near the cell stands off them, since a pill on a line reads as riding the seam; a pill that brings a schedule's bar its status lands on the slot where that status then shows, over the slot's middle by whatever way leads there, inside the bar and 2px off its name, never across its bottom edge, where the clock runs, and the old status fades as the pill comes to rest over it, so none of it shows cut beside the pill on its way; a bar wider than the view shows that status clear of the left fade; between two rows one over the other it goes straight across, and opens and lands just inside each row that has the room, never on the seam between two that touch; a way shorter than 40px cannot be followed as travel and would read as a blink, so there the pill opens where it lands, stands whole and fades, in the same time, its source beside it saying where it came from (a flow figure's thing shown before and after still slides the few pixels to where it stands, since it is the same thing seen in both); where the scene scrolls inside its card, as on a phone, it opens and lands in what shows of it, inside the fades at its edges, whether the view stands still or glides, where the view stands as it opens and as it lands: once a glide as the frame begins is over, at the stop a step goes to, or with the view as it goes on with the pill; a cell wider than the view holds it in the part that shows, and where that part is too narrow to hold it the view glides first to the cell's nearer end, as a schedule's does to the bar a pill lands on; it stands off the words that stand still on the screen as the scene scrolls under them, a lane's name and a bar's words pinned at the left fade, Handoffs' places pinned at the card's left edge; what it carries appears there once it has gone, so its words and the new ones never show together, and so does any other change it causes (`then`), as the parent's wait ending with the table it waited for; a flow figure's thing that was not shown opens the same way where it sets off; a flow figure's thing travels from where it stood to where it stands, and a line a step starts to use draws with it; a line's name that a flow figure's thing passes over and then leaves, as Hooks' request card leaves "request" as it stops at Model Client, fades out as the thing reaches it and back once it has passed, so the name is never seen cut at the thing's edge a few letters at a time; so does one the frame draws with its line, as Sessions' "response", a part's name a thing crosses, one a thing opens over, from when its opening middle reaches it, and one a row gliding to its new place crosses; and a phone's page shows the part a thing sets off from with it as it sets off, as far down as its name, where the part is as short as a node. Every trip of a frame takes one time, set by its longest, at least 1.45 times `travel` and at most 2.2 times, so none flashes by; the even curve never darts across the middle. On its way a message stands over everything it passes, on its own ground with a soft shadow that rises as it sets off and settles as it lands, so its words never mix with those it passes; a lesson diagram's pill is `accent-ink` on `surface` inside a 1px `accent` ring, as a flow figure's is, so it reads on a bar of the accent's pale fill as on the card. A lesson diagram's pill takes 1.45 times `travel`, half again by a lane. Things leaving one place together set off 120ms (`stagger`) apart. |
+| `flight` | 812ms to 1232ms by distance (`travelFor`), `cubic-bezier(0.42, 0, 0.58, 1)` | A transfer: the pill opens whole from its middle out over its source, at the spot nearest the cell's middle where it covers no other cell's words, so no words show through it and it mixes with none; travels by a way clear of the words on screen; and fades out beside its target's words, at the target's edge that faces where it comes from, never over them; it opens where it stands and fades where it lands, moving only between 14% of its time and the landing, so it keeps the room each spot was chosen for; its clip takes the pill's own 6px corners, so its 1px ring stands whole round them and its shadow shows; where it opens and where it lands it stands 6px off the words beside it, its source's own included, where any spot near the cell leaves that much, so it never reads as one phrase with them, and where none does it stands off its side whose way is clear; a status pill counts as words, so it never covers one and keeps 2px off its fill, 6px as it lands where a spot leaves that; it rests off the frame's other pills while they open and land, as off words, so two never stand over each other when columns run one command at once; over its source it covers each of the source's own lines whole or keeps 2px off it, so no word shows cut at its end; it never rests across a hairline, a divider or a bar's edge where another spot near the cell stands off them, since a pill on a line reads as riding the seam; a pill that brings a schedule's bar its status lands on the slot where that status then shows, over the slot's middle by whatever way leads there, inside the bar and 2px off its name, never across its bottom edge, where the clock runs, and the old status fades as the pill comes to rest over it, so none of it shows cut beside the pill on its way; a bar wider than the view shows that status clear of the left fade; between two rows one over the other it goes straight across, and opens and lands just inside each row that has the room, never on the seam between two that touch; a way shorter than 40px cannot be followed as travel and would read as a blink, so there the pill opens where it lands, stands whole and fades, in the same time, its source beside it saying where it came from (a flow figure's thing shown before and after still slides the few pixels to where it stands, since it is the same thing seen in both); where the scene scrolls inside its card, as on a phone, it opens and lands in what shows of it, inside the fades at its edges, whether the view stands still or glides, where the view stands as it opens and as it lands: once a glide as the frame begins is over, at the stop a step goes to, or with the view as it goes on with the pill; a cell wider than the view holds it in the part that shows, and where that part is too narrow to hold it the view glides first to the cell's nearer end, as a schedule's does to the bar a pill lands on; it stands off the words that stand still on the screen as the scene scrolls under them, a lane's name and a bar's words pinned at the left fade; what it carries appears there once it has gone, so its words and the new ones never show together, and so does any other change it causes (`then`), as the parent's wait ending with the table it waited for; a flow figure's thing that was not shown opens the same way where it sets off; a flow figure's thing travels from where it stood to where it stands, and a line a step starts to use draws with it; a line's name that a flow figure's thing passes over and then leaves, as Hooks' request card leaves "request" as it stops at Model Client, fades out as the thing reaches it and back once it has passed, so the name is never seen cut at the thing's edge a few letters at a time; so does one the frame draws with its line, as Sessions' "response", a part's name a thing crosses, one a thing opens over, from when its opening middle reaches it, and one a row gliding to its new place crosses; and a phone's page shows the part a thing sets off from with it as it sets off, as far down as its name, where the part is as short as a node. Every trip of a frame takes one time, set by its longest, at least 1.45 times `travel` and at most 2.2 times, so none flashes by; the even curve never darts across the middle. On its way a message stands over everything it passes, on its own ground with a soft shadow that rises as it sets off and settles as it lands, so its words never mix with those it passes; a lesson diagram's pill is `accent-ink` on `surface` inside a 1px `accent` ring, as a flow figure's is, so it reads on a bar of the accent's pale fill as on the card. A lesson diagram's pill takes 1.45 times `travel`, half again by a lane. Things leaving one place together set off 120ms (`stagger`) apart. |
 | `grow` | 480ms, `cubic-bezier(0.16, 1, 0.3, 1)` | A seek: the cursor, the bars and a flow figure's things glide to the frame reached, and a measure (a plan's coverage, a request's segments, a score) fills. |
 
 Within a frame, cause comes before effect: the clock runs first, since a transfer happens at the frame's time; a
@@ -1185,16 +1388,16 @@ inside its card, it scrolls to the version a frame shows anew.
 
 A step is read as one cause and its effects, so at most one pill travels in it: calls made together are one pill,
 and a call that only makes something appear sends none; it shows on its caller, and what it makes fades in where it
-stands, each a `stagger` after the one before (a frame's `cascade`). Where a figure's places stand in columns, as the
-Handoffs roles do, a pill goes by right angles: from over its cell into the gap between rows, or from beside it where
+stands, each a `stagger` after the one before (a frame's `cascade`). Where a figure's places stand in columns,
+a pill goes by right angles: from over its cell into the gap between rows, or from beside it where
 leaving it over its own words would cross another's, along the gaps and the column's empty edge, turning only where
 the way is clear, never over another column's rows; where its own column leaves no clear way it may lean into the
 empty edge of the next, by no more than half its width. It crosses a row's words only where no way is clear, however
 long the way round, and then at the row's end, where it hides least of them, against whatever stands there, or over
-a short line whole, as a role's Active, never through the middle of a line whose ends would show beside it, and
+a short line whole, never through the middle of a line whose ends would show beside it, and
 rather than a line's start, which leaves its words running on after the pill, a line's end. It lands
-just inside the row it reaches, as a straight trip does, or inside the row round a target too short to hold it, as
-Handoffs' Reply round a one-line answer, and on the row's edge only where no spot inside stands 6px off the words;
+just inside the row it reaches, as a straight trip does, or inside the row round a target too short to hold it,
+and on the row's edge only where no spot inside stands 6px off the words;
 the words in that row are those still there as it comes in, so a reply that has faded stands in nobody's way. A trip
 by the lane takes half again the `travel`, so its speed stays near a straight trip's. A straight trip also goes by a
 way clear of the words on screen where its source and its target leave one; where they leave none it goes by right
@@ -1218,9 +1421,8 @@ it until it has faded in: the words kept stand at full ink, those a few pixels a
 first, and no line shows twice, so a word kept never fades; where what appears over it at once keeps none of its
 words, as Agent Teams' "completed" over "running", the old goes over the first half of the new one's fade and the
 new comes in over the second, so two words never share the spot. Where the thing that appears holds all the words
-of the one that leaves, laid out the same, farther than 8px off, as Agent Teams' "Waiting for the team." a row lower
-once a message stands over it, the old one glides there over `grow` and gives way to the new as it arrives, so
-nothing blinks. A thing whose look
+of the one that leaves, laid out the same, farther than 8px off, the old one glides there over `grow` and gives way
+to the new as it arrives, so nothing blinks. A thing whose look
 changes recolors; where its words change or move, as a secret masked or a mark added, a ghost of its old self stands
 under the new look and keeps at full ink every word the new look keeps, those a few pixels away gliding there,
 while its other words fade out over the first half of a `fade`; the new look fades in over the second half, and the
@@ -1231,7 +1433,7 @@ sends sets off a `fade` later; a part changes as what travels lands in it, as a 
 it; a thing sets off with the line it rides as that line starts to draw, as Sessions' add(5, 3) comes back along
 the reply once the request has reached Model Client, and one that rides none once what lands in the part it leaves,
 or in the part its panel magnifies, has landed there, as Capabilities' two writes leave the process once the script
-has reached it and Final State's receipts move once the line into July has, so a pill never runs ahead of its line;
+has reached it, so a pill never runs ahead of its line;
 a thing that travels takes its new look as it lands; a thing where something lands appears, changes or gives way
 as it arrives, in a lesson diagram once the pill has faded; a thing on a line a step starts to use appears as the line's tip reaches it; a row in a detail panel
 appears as the line into the part the panel magnifies lands there, a line that turns a corner drawing as a straight

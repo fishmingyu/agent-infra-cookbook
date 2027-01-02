@@ -26,8 +26,8 @@ intermediate leaked: False
 answer: Approved total: $1,005.
 ```
 
-One call per request would take five requests, or three with the expense calls made in parallel, and every row would
-enter the conversation.
+One call per request would take five requests, or three with the expense calls in one reply, and every row would enter
+the conversation.
 
 ## How it works
 
@@ -79,8 +79,8 @@ sandbox. Research had tried the idea first: CodeAct, in February 2024, had the m
 writing Python that an interpreter ran, and fed the result back as its next observation.
 Anthropic described the same idea for MCP servers in November 2025, and the Claude
 API offers it as programmatic tool calling. `run_program` is a small version of the same
-idea, whose limit is a checked language. The book's Programmatic Tools lesson names Code Mode in one
-note after its idea to keep, and leaves this table to this chapter.
+idea, whose limit is a checked language. The book's Programmatic Tools lesson leaves Code Mode to this
+chapter.
 
 | | This runtime | Code Mode (Cloudflare; Anthropic's MCP files) | Programmatic tool calling (Claude API) |
 | --- | --- | --- | --- |

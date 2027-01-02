@@ -1,11 +1,13 @@
-"""Optimize the prompt, offline: the agent rewrites its system prompt from failed trials, and a held-out split keeps
-out a rewrite that only passes the tasks it was tuned on.
+"""Improve a system prompt, offline: keep a change only if the agent passes more tasks and no fewer held-out ones.
 
-The search split holds three arithmetic tasks and the held-out split two. A scripted model follows a rule only when
-the system prompt holds it, and a scripted reflection proposes the rules: "Use the multiply tool for products." is
-kept, and "If asked for a product, answer 45." passes every search task, fails a held-out one and is rejected.
-Every candidate is a line of the lineage. The loop returns the best candidate kept and puts the agent's own prompt
-back; the example then sets the returned one. The trials measure the harness, not a model.
+The agent answers arithmetic tasks. A proposer, a model request of its own, reads the practice tasks the agent failed,
+which the code calls the search split, and writes the next prompt, a candidate. It never reads the two held-out tasks.
+A scripted model plays both: it follows a line only when the system prompt holds it, and it proposes two lines. "Use the
+multiply tool for products." is kept. "If asked for a product, answer 45." passes every practice task, fails a held-out
+one and is refused. Every candidate is a line of the lineage, the loop's log. The loop returns the best candidate kept
+and puts the agent's own prompt back; the example then sets the returned one and asks the agent for a product that is no
+practice task. With `--no-held-out` the memorized answer is kept, so every practice task passes and that product comes
+out as 45. The run checks the loop and its rules, not a model.
 """
 
 import argparse
@@ -19,6 +21,7 @@ from examples._offline import product_rules_fixture, prompt_proposer_chat
 
 EVALS = Path(__file__).resolve().parent.parent / "evals"
 START = "Use the arithmetic tools. Return only the final integer."
+PRODUCT = "(1 + 2) * (3 + 4)"  # no practice task asks for it
 
 
 def rate(value):
@@ -28,7 +31,7 @@ def rate(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--lineage", type=Path, help="keep the lineage in this JSONL file (default: a temporary one)")
-    parser.add_argument("--no-held-out", action="store_true", help="let the search split decide alone")
+    parser.add_argument("--no-held-out", action="store_true", help="let the practice tasks decide alone")
     args = parser.parse_args(argv)
     search = load_tasks(EVALS / "products-search.json")
     held_out = [] if args.no_held_out else load_tasks(EVALS / "products-held-out.json")
@@ -50,12 +53,15 @@ def main(argv=None):
             if candidate.scores[split]:
                 print(f"  {split.replace('_', '-'):9} {rate(getattr(candidate, split))}  passed: "
                       f"{', '.join(passed) or 'none'}")
-        print(f"  {'kept' if candidate.accepted else 'rejected'}: {candidate.reason}")
+        print(f"  {'kept' if candidate.accepted else 'refused'}: {candidate.reason}")
     print(f"lineage: {len(candidates)} lines, {sum(c.accepted for c in candidates)} kept")
     agent.system_prompt = best.prompt  # optimize put the agent's own prompt back; using the best is the caller's choice
     print(f"prompt now: candidate {best.id}")
     for line in agent.system_prompt.splitlines():
         print(f"  {line}")
+    answer = agent.run(f"Compute {PRODUCT}. Return only the final integer.",
+                       client=ScriptedClient(product_rules_fixture(None, None))).content
+    print(f"asked for {PRODUCT}, which is 21, it answers {answer}")
 
 
 if __name__ == "__main__":

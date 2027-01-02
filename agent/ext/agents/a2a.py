@@ -33,7 +33,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from agent.errors import AgentError, Cancelled
+from agent.errors import AgentError, Cancelled, ConfigError
 from agent.http import opener, translate_errors
 from agent.loop import Hook
 from agent.context.session import JSONSession, Session
@@ -529,15 +529,20 @@ class RemoteAgent:
 
     # ---- a child for Subagents ----
 
-    def run(self, prompt: str, *, cancel: threading.Event | None = None, inputs=None, **unused) -> AgentResult:
+    def run(self, prompt: str, *, cancel: threading.Event | None = None, inputs=None, done_check=None,
+            **unused) -> AgentResult:
         """Send `prompt` as a task and wait for it, polling GetTask, as `Subagents` runs a child.
 
         The run's messages are the prompt and the agent's answer, its artifacts' text. Once it has answered, a message
         `inputs("idle")` returns is sent in the same context, and answered in turn. A set `cancel` sends CancelTask
         and raises Cancelled. A task that fails, is rejected or needs a sign-in raises AgentError; one that asks for
         input ends the run with its question as the answer. Options for a local run, such as `session` or
-        `max_turns`, do not apply to a remote agent and are ignored. `.run` of the error holds the run so far.
+        `max_turns`, do not apply to a remote agent and are ignored, but a `done_check` raises ConfigError: no one
+        would notice that it never ran. `.run` of the error holds the run so far.
         """
+        if done_check is not None:
+            raise ConfigError(f"a done check cannot rule on the answers of A2A agent {self.name}; give it to the agent "
+                              "where it runs, or to the local agents alone")
         run = AgentResult([{"role": "user", "content": prompt}])
         context_id, text = None, prompt
         while True:

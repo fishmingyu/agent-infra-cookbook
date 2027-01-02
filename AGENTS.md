@@ -43,7 +43,8 @@ agent/
     long_running/   durable tools and approvals, steering, plans, always-on agents, tracing
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
-    improve/        prompts, skills and programs kept against a grader
+    verification/   checks the app runs on an answer before it stands
+    improve/        prompts, skills, programs and the proposer itself, kept against a grader
     orchestration/  outside harnesses driven as worker processes
     scheduling/     durable phase tasks, owned children, swarm dispatch
     recovery/       request and response evidence, model steps, summary jobs
@@ -97,9 +98,20 @@ A change to behavior or API updates, in the same pull request, the phase doc in
 `docs/`, the reference in `docs/reference/`, `docs/design.md` when a layer,
 contract or extension point changes, and `README.md` when the layout or the
 quickstart changes. Links to code are relative and must resolve.
+`README.zh-CN.md` says in Chinese what `README.md` says, so the two change
+together; `tests/test_readme.py` compares them.
 
 A change to how the book looks follows `DESIGN.md`, which holds its colors, type
 and the rules that keep text from moving a reader's place.
+
+Teaching text, in the book, a phase doc or a README, follows the `writing-guide`
+skill: one idea a lesson, each idea in one place, few new words.
+
+The book is also in Chinese, made from the English one when it is built. A
+change to a sentence of a core lesson or a research case changes its Chinese in
+`book/zh/` in the same pull request: the build stops and names the sentence
+until it does. [The maintenance reference](docs/reference/learning-book.md#the-book-in-chinese)
+says how.
 
 ## Working on the book
 

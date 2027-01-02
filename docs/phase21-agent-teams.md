@@ -3,19 +3,90 @@
 A lead and named teammates that keep their conversations between tasks, get
 messages the host delivers, and share one task list.
 
+Before the team, [one message between two agents](#one-message-between-two-agents)
+shows how a message is delivered.
+
 ## The question
 
-The checker found T3 blocked and stopped. The drafter has since published T1
-and T2. The drafter sends "travel total includes the refund". The drafter
-already subtracted the refund, so the checker should use the travel total as
-it stands. Who delivers the message? When does the checker read it? How does
-it know the drafter wrote it?
+July's report takes three tasks: write the travel section (T1), write the meals
+section (T2) and check the totals (T3). T3 needs the other two. A checker
+claimed T3 too early, was refused, and its run ended. A drafter has since
+written both sections. Receipt 42, a hotel bill with a dinner on it, is in both,
+and the drafter wants the checker to know that its room is in travel and its
+dinner in meals. Who delivers the message? When does the checker read it? How
+does it know the drafter wrote it?
 
 A [subagent](phase5-subagents.md) answers once and is gone, and a
 [Board](phase14-coordination.md) worker reads its mail only if its model calls
 `read_mail`. A teammate stays: its Session outlives each run, the host pushes
 its mail into that Session, and a message to it when it is idle starts its
 next run.
+
+## One message between two agents
+
+Two agents, a travel clerk and a meals clerk, total July's receipts at the same
+time. The travel clerk has receipts 42, 41 and 43, and the meals clerk has 51,
+52, 53 and 42. Receipt 42 is a hotel bill with a dinner on it, so it is on both
+lists. Each clerk's task names the other clerk and its receipts, so each knows
+whom to write to. Each has its own Session, and neither can see what the other
+has read.
+
+After the [setup](../README.md#quickstart):
+
+```bash
+uv run python -m examples.84_message_an_agent
+```
+
+In [the example](../examples/84_message_an_agent.py), scripted replies stand in
+for the two models. The tool calls, the Sessions and the mailboxes are real. The
+clerks work in threads, and the example takes their steps in one written order,
+so the output is the same on every run:
+
+```text
+1. No message
+  travel read_receipts 42: room 389.00, dinner 44.00
+  travel read_receipts 41, 43: train 96.40; flight 412.80
+  meals  read_receipts 51, 52, 53: lunch 38.50; dinner 61.20; lunch 27.90
+  meals  read_receipts 42: room 389.00, dinner 44.00
+  travel answers: Travel: 3 receipts, 898.20 EUR.
+  meals  answers: Meals: 4 receipts, 171.60 EUR.
+  receipt 42 was read twice
+2. A message in time
+  travel read_receipts 42: room 389.00, dinner 44.00
+  travel send_message to meals: Receipt 42 is a hotel bill: room 389.00, dinner 44.00.
+  travel read_receipts 41, 43: train 96.40; flight 412.80
+  meals  read_receipts 51, 52, 53: lunch 38.50; dinner 61.20; lunch 27.90
+  meals  before its next request, from travel: Receipt 42 is a hotel bill: room 389.00, dinner 44.00.
+  travel answers: Travel: 3 receipts, 898.20 EUR.
+  meals  answers: Meals: 4 receipts, 171.60 EUR.
+  receipt 42 was read once
+3. The same message, too late
+  meals  read_receipts 51, 52, 53: lunch 38.50; dinner 61.20; lunch 27.90
+  travel read_receipts 42: room 389.00, dinner 44.00
+  meals  read_receipts 42: room 389.00, dinner 44.00
+  travel send_message to meals: Receipt 42 is a hotel bill: room 389.00, dinner 44.00.
+  travel read_receipts 41, 43: train 96.40; flight 412.80
+  meals  before its next request, from travel: Receipt 42 is a hotel bill: room 389.00, dinner 44.00.
+  travel answers: Travel: 3 receipts, 898.20 EUR.
+  meals  answers: Meals: 4 receipts, 171.60 EUR.
+  receipt 42 was read twice
+```
+
+All three runs end on the same totals. They differ in how often receipt 42 is
+read:
+
+1. With no message, the meals clerk has to read it too.
+2. The travel clerk reads 42 while the meals clerk's tool is still reading 51,
+   52 and 53, and calls `send_message`. The message waits in the meals clerk's
+   mailbox. When the tool returns, the message joins that clerk's Session before
+   its next request, so the model has the dinner, 44.00, and answers.
+3. The meals clerk has begun to read 42 before the message is sent. The message
+   still joins its Session before the next request, but by then 42 has been read
+   twice.
+
+So a message can change only what the other agent does next.
+[Mail is pushed before the next request](#mail-is-pushed-before-the-next-request)
+explains how it gets there.
 
 ## Run it offline
 
@@ -30,53 +101,55 @@ messages go through the real Board and team. The example sets `max_running=1`,
 so one teammate runs at a time and the output is the same on every run:
 
 ```text
-lead     create_task T1: Draft the travel section
-tasks    T1 pending r0
-lead     create_task T2: Draft the meals section
-tasks    T1 pending r0 | T2 pending r0
-lead     create_task T3: Check the report totals, needs T1 and T2
-tasks    T1 pending r0 | T2 pending r0 | T3 pending r0 needs T1+T2
+lead     create_task T1: Write the travel section
+lead     create_task T2: Write the meals section
+lead     create_task T3: Check the totals, needs T1 and T2
 checker  claim_task T3 refused: dependencies are not completed
-drafter  claim_task T1 at revision 0, now 1
-tasks    T1 running drafter r1 | T2 pending r0 | T3 pending r0 needs T1+T2
-drafter  claim_task T2 at revision 0, now 1
-tasks    T1 running drafter r1 | T2 running drafter r1 | T3 pending r0 needs T1+T2
-drafter  publish_task T1 as travel revision 1
-tasks    T1 completed drafter r2 | T2 running drafter r1 | T3 pending r0 needs T1+T2
-drafter  publish_task T2 as meals revision 1
-tasks    T1 completed drafter r2 | T2 completed drafter r2 | T3 pending r0 needs T1+T2
+drafter  claim_task T1
+list     T1 running drafter | T2 pending | T3 pending
+drafter  publish_task T1: Travel, receipts 41, 42, 43: 898.20 EUR
+list     T1 completed drafter | T2 pending | T3 pending
+drafter  claim_task T2
+list     T1 completed drafter | T2 running drafter | T3 pending
+drafter  publish_task T2: Meals, receipts 51, 52, 53, 42: 171.60 EUR
+list     T1 completed drafter | T2 completed drafter | T3 pending
 drafter  send_message to checker
-mail     drafter -> checker (woke it): travel total includes the refund
-checker  claim_task T3 at revision 0, now 1
-tasks    T1 completed drafter r2 | T2 completed drafter r2 | T3 running checker r1
-checker  publish_task T3 as totals revision 1
-tasks    T1 completed drafter r2 | T2 completed drafter r2 | T3 completed checker r2
-lead     shutdown_teammate checker: stopped
-lead     shutdown_teammate drafter: stopped
----- the lead heard, and answered ----
-checker idle: T3 needs T1 and T2 first; I will check once they are published.
+checker  woken by drafter: Receipt 42 is in both sections: its room in travel, its dinner in meals.
+checker  claim_task T3
+list     T1 completed drafter | T2 completed drafter | T3 running checker
+checker  publish_task T3: Travel 898.20 + meals 171.60 = 1,069.80 EUR
+list     T1 completed drafter | T2 completed drafter | T3 completed checker
+lead     shutdown_teammate checker
+lead     shutdown_teammate drafter
+---- what the lead heard, and what it did ----
+checker idle: T3 needs T1 and T2 first.
   lead: Waiting for the team.
-drafter idle: Drafted travel (840) and meals (210).
+drafter idle: Travel 898.20 EUR, meals 171.60 EUR.
   lead: Waiting for the team.
-checker idle: Totals check: 1050. Travel 840 includes the 60 refund.
-  lead: shutdown_teammate × 2
+checker idle: The totals are right: 1,069.80 EUR. No part of receipt 42 is counted twice.
+  lead: shutdown_teammate, shutdown_teammate
 ---- result ----
 runs: checker 2 (stopped), drafter 1 (stopped)
-published totals: Travel 840 + meals 210 = 1050
-lead: July report ready. Drafted travel (840) and meals (210). Totals check: 1050. Travel 840 includes the 60 refund.
+lead: The July report is ready. Travel 898.20 EUR, meals 171.60 EUR. Together: 1,069.80 EUR.
 ```
 
-The lead added the checker first. Its claim of T3 is refused because T1 and T2
-are not completed, so its run ends and the lead hears it is idle. The drafter,
-waiting for the run slot, takes it as the checker's run ends, without waiting for
-the lead, whose runs take no slot. It claims and publishes both, then messages
-the checker, which is idle: once the drafter's run ends, the message starts the
-checker's second run on the same Session, and that run claims T3.
+A `list` line shows the tasks after each change. The lead adds the checker
+first. Its claim of T3 is refused because T1 and T2 are not completed, so its
+run ends and the lead hears that it is idle. The drafter takes one task after
+the other in a single run: it claims T1, publishes the travel section, which
+completes T1, and does the same with T2 and the meals section. Before its run
+ends it tells the checker about receipt 42. The checker is idle, so the message
+starts its second run, on the Session it kept. T1 and T2 are completed by now,
+so this run claims T3, reads both sections and publishes their sum.
+
+With one teammate running at a time, the drafter's run starts once the checker's
+first has ended, and the checker's second once the drafter's has. The lead's own
+runs are not counted, so neither teammate waits for the lead.
 
 Each idle notice finds the lead waiting and starts its next run, so the lead
-answers every one: twice it has nothing to do and says it waits, and the
-checker's totals bring the shutdowns. The scripted models show the mechanism;
-they say nothing about how well a live model leads a team.
+answers every one: twice it has nothing to do and says it waits, and once the
+totals are right it shuts both teammates down. The scripted models show the
+mechanism; they say nothing about how well a live model leads a team.
 
 ## How it works
 
@@ -131,8 +204,9 @@ carries the sender twice, both from the Board's mail row:
 - in its `team_mail` record, which code reads instead of the text.
 
 ```json
-{"role": "notice", "content": "[Team message] {\"from\": \"drafter\", \"text\": \"travel total includes the refund\"}",
- "team_mail": {"board": "5dfb...", "mail": 4, "from": "drafter", "kind": "message"}}
+{"role": "notice",
+ "content": "[Team message] {\"from\": \"drafter\", \"text\": \"Receipt 42 is in both sections: ...\"}",
+ "team_mail": {"board": "5dfb...", "mail": 2, "from": "drafter", "kind": "message"}}
 ```
 
 A message is something to read. It cannot approve a call: a teammate's call
@@ -155,17 +229,28 @@ When a teammate's run ends, the team mails the lead an idle notice with the
 run's final answer, or its error:
 
 ```text
-[Teammate idle] {"name": "checker", "status": "idle", "answer": "Totals check: 1050. ..."}
+[Teammate idle] {"name": "checker", "status": "idle", "answer": "The totals are right: 1,069.80 EUR. ..."}
 ```
 
 Its `status` is what the teammate does next: `idle`, `stopped` after a shutdown,
 or `waiting` when a message arrived during the run's last request, so another
 run follows at once.
 
+With `Team(..., done_check=check)` a [done check](phase28-done-check.md), the
+application's own, rules on each teammate's answer before it stands. The notice
+then gives the ruling as well, as in `"check": "unverified"`.
+
 `team.run(lead, prompt, session=...)` runs the lead in the calling thread. When
 the lead's run ends, it waits, asking about teammates' calls, until mail reaches
 the lead or no teammate has work left. Mail starts the lead's next run on its
 Session, the way a message wakes a teammate.
+
+Some of these answers claim nothing yet: the checker's first one waits for T1
+and T2, and twice the lead says that it waits for the team. A done check would
+rule on them too, on the lead's with `team.run(..., done_check=check)`.
+[Wrap the check](phase28-done-check.md#an-answer-that-claims-nothing) in a
+function that lets such an answer through: for the lead, while `team.members()`
+shows a teammate that is running, waiting or stopping.
 
 ### The task list is the Board
 
@@ -174,8 +259,10 @@ get the Board's task tools under their own names: `board_tasks`,
 `board_schedule`, `read_artifact`, `claim_task`, `write_draft`, `publish_task`,
 `release_task`, `renew_claim` and `fail_task`. A claim names the revision the
 teammate read, so of two claims at one revision only the first succeeds, and a
-claim before the task's `needs` are completed is refused. Publishing completes
-the task and its artifact in one transaction. The Board's own `send_mail`,
+claim before the task's `needs` are completed is refused. `write_draft` writes
+in the worker's own folder, and the others see a section only once it is
+published. Publishing completes the task and its artifact in one transaction.
+The Board's own `send_mail`,
 `read_mail` and `ack_mail` are left out: the team delivers mail, and a model
 that acknowledged mail itself could lose it. Creating a task wakes no one; the
 lead messages a teammate to start it.
@@ -207,21 +294,85 @@ force. An `Agent` that already has one of those tool names, `add_teammate`
 among them, is refused. The [reference](reference/agent-team.md) lists the full
 contract.
 
-## Who should read the refund note?
+## What if the owner disappears?
 
-Here the drafter knows the reader, so one addressed message reaches the
-checker. The Board's task list can tell a replacement checker that the
-travel draft is ready. It cannot show that checker a message addressed to
-someone else. Keep the calculation with the draft so any future owner can
-verify it.
+In [Anthropic's December 2026 simulation](https://www.anthropic.com/research/multi-agent-governance),
+an exclusive claim prevented another assistant from finishing a silent
+owner's work. Expiring the claim let a replacement finish. In a real report
+assistant, the original owner could still be sending the report.
+
+Expiry alone cannot tell us what happened to the send. The offline example
+compares recovery for a read and a send.
+
+```bash
+uv run python -m examples.27_swarm_scheduling
+```
+
+```text
+initial ready: a, b
+admitted attempts after crash: 1
+read-only recovery: pending revision 2
+verified result: Source A + Source B
+attempt outcomes: expired, completed
+effect recovery: uncertain attempts 1
+external effect kept: True
+```
+
+Tasks `a` and `b` each read one source, and the comparison, `join`, can be
+claimed only once both have published an artifact the host's check accepts. A
+worker in a subprocess claims `a` and exits before it publishes; the reopened
+Board still holds its attempt. Once the lease has expired, recovery puts the
+replay-safe task back to pending, at revision 2. Two workers then read the two
+sources at once, on a pool of two threads, and the comparison runs on what they
+published. A task with an external effect, `send`, is not replay-safe: its
+crashed attempt stays uncertain, and nothing runs it again. The model replies
+are scripted; they show the mechanism, not how well a live swarm works.
+
+`Board(..., lease_seconds=30, verify=...)` turns on claims that expire and a
+check the host runs on each publication. The tasks named in
+`add(..., needs=...)` must already exist, so the dependencies can never form a
+loop. A claim records its attempt before it returns, and a publication settles
+the artifact, the task and the attempt together. Recovery raises the task's
+revision, so a publication from the old owner is refused.
+
+Read the [scheduling and recovery contract](reference/swarm-scheduling.md) for
+renewal, trusted reconciliation, cancellation and clocks. The host still owns
+dispatch and process cleanup; a task board is not an inbox or a model scheduler.
+
+## A ready task is not a running child
+
+What survives if the host stops after claiming a task but before creating its
+child? The [persistent dispatch bridge](reference/swarm-dispatch.md) saves each
+step before it takes the next: it reserves a dispatch id that stays the same
+across restarts, keeps the Board's receipt for the claim, then admits exactly
+one input to the child. Two ready tasks may run at once; the task that needs
+both starts only after both results pass the Board's check.
+
+![Dispatch, Board and child commits with recovery boundaries](assets/swarm-dispatch.svg)
+
+Run `uv run python -m examples.34_swarm_dispatch`. It reserves two slots and
+reopens the journal before any child starts, then runs the two reads and their
+checked comparison as durable children. A paused approval, an activation whose
+outcome is unknown or a result the check refused keeps its slot and blocks the
+tasks that depend on it. Cancellation and lease expiry do not prove a worker
+stopped.
+
+## Who should read the message?
+
+Here the drafter knows who checks the totals, so one addressed message reaches
+the right reader. If another teammate took T3 over, the list would show it both
+sections. It would not show a message addressed to the first checker. What any
+later reader needs belongs in the section itself, such as which part of receipt
+42 it counts.
 
 Two other designs change this decision. In [DeLM](https://arxiv.org/abs/2606.10662v3)
-peers claim tasks from a queue and publish discoveries in shared context.
+agents claim tasks from a queue and publish discoveries in shared context.
 In [ScaleMAS](https://arxiv.org/abs/2610.16120) a worker searches linked
-messages and reads a limited number of results. Try hiding the current
-refund among last month's notes. A shared store helps only if the next
-reader can find and verify the right version. The [swarm guide](agent-swarms.md#what-to-vary-next)
-compares both designs with lead-directed teams.
+messages and reads a limited number of results. Try hiding the message about
+receipt 42 among last month's. A shared store helps only if the next reader can
+find and verify the right version. The
+[swarm guide](agent-swarms.md#what-to-vary-next) compares both designs with
+lead-directed teams.
 
 ## Queue or interrupt
 
@@ -284,8 +435,11 @@ For children that survive a restart, use the [child journal](reference/children.
 which persists membership, ordered inputs and activation outcomes and resumes
 each child's `DurableSession`, and the [child tree](reference/child-tree.md),
 which keeps descendants and reply destinations. The
-[swarm dispatch bridge](reference/swarm-dispatch.md) dispatches Board tasks to
-those durable children.
+[dispatch bridge](#a-ready-task-is-not-a-running-child) starts Board tasks as
+those durable children. DeepSeek Harness's
+[agent team contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md),
+at a pinned commit, also keeps the two apart: a revisioned graph of tasks, and
+the delivery of a subagent's inbox.
 
 ## Boundaries
 
@@ -301,6 +455,10 @@ those durable children.
   while the lead's own request or tool call is in progress.
 - Teammates share the Board's draft directories, which are not OS isolation,
   and any tools they are given, which must be safe to call from several threads.
+- A claim has no lease by default. A lease's deadline stops a late publication
+  to the Board, not an external effect or a process still running. Recovery and
+  dispatch are explicit host operations, and the dispatch bridge admits children
+  on one host only.
 - The example's replies are scripted. Whether a live lead splits work well, or
   a team beats one agent with the same budget, needs its own evaluation.
 

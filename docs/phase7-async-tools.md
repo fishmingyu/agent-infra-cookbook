@@ -13,49 +13,42 @@ After the [setup](../README.md#quickstart), run:
 uv run python -m examples.15_async_tools
 ```
 
-The example uses a `ScriptedClient` and in-memory functions. Events hold each
-task until the request it ends during has gone out, so the run keeps the order
-the book's Async Tools lesson draws:
-
-- the event page is still being read when the contact lookup starts from the
-  attendee sheet;
-- a report that ends while a request is out joins the next one.
-
-Each request prints with the reports its inbox took and the calls it made; a
-`wait_tasks` call shows the counts it returned. The final handler checks that the
-PDF, the contacts and the style are in. It prepares a message record and sends no
-network message:
+Ada wants July's total, which takes three slow reads: the bank export, the cash
+receipts and the card statement. The example makes the reads three ways, and
+each way ends in the same answer. A line for each way says how long Ada waits:
 
 ```text
-mode: turn-boundary asynchronous tools
-request 1 with no results: read_html, read_xls, read_style
-request 2 with no results: wait_tasks -> {"ready": 1, "pending": 2}
-request 3 with read_xls: fetch_contacts
-request 4 with read_style: wait_tasks -> {"ready": 1, "pending": 1}
-request 5 with read_html: save_pdf
-request 6 with fetch_contacts: wait_tasks -> {"ready": 1, "pending": 0}
-request 7 with save_pdf: send
-request 8 with no results: wait_tasks -> {"ready": 1, "pending": 0}
-request 9 with send: the answer
-lookup started while the page was read: True
-send waited for all inputs: True
-answer: Prepared event.pdf for 2 contacts using sans-serif.
-network messages sent: 0
+reads: read_bank 30 s, read_cash 20 s, read_card 10 s
+one call per request: 60 s, 4 model requests
+all in one batch: 60 s, 2 model requests
+in the background: 30 s, 5 model requests
+   0 s  request 1: calls read_bank, read_cash, read_card
+   0 s  request 2 with 3 task ids: calls wait_tasks
+  10 s  request 3 with the result of read_card: says "215 EUR so far, 2 reads to go." and calls wait_tasks
+  20 s  request 4 with the result of read_cash: says "275 EUR so far, 1 read to go." and calls wait_tasks
+  30 s  request 5 with the result of read_bank: says "July came to 585 EUR: 310 by bank, 215 by card, 60 in cash."
 ```
 
-This shows which work may overlap and the order its inputs impose. It does not
-show how well a live model schedules, and it is not a latency benchmark.
+The indented lines are the background run. Each gives the second a request went
+out, what had joined the conversation by then, and the model's reply.
+
+A `ScriptedClient` stands in for the model, and a clock that the example moves
+stands in for the seconds, so a run takes a fraction of a second and prints the
+same lines every time. The clock counts the reads, and no time for a model
+request. The example shows which reads overlap and when each result joins. It
+does not show how well a live model schedules, and it is not a latency benchmark.
+
+A call can also start from one result while another read still runs: once the card
+statement is in, the model can check it against a limit before the bank export is
+done. `test_a_call_starts_from_one_result_while_another_read_still_runs` in
+[the tests](../tests/test_async_tools.py) pins it.
 
 ## Three protocols, plus the API approximation
 
-The workload follows [AsyncLM Figure 2](https://arxiv.org/html/2412.07017v1#S1.F2):
+Take the workload of [AsyncLM Figure 2](https://arxiv.org/html/2412.07017v1#S1.F2):
 read the HTML, the attendee rows and the style; save a PDF summary of the HTML
 and look up contacts from the attendee rows; then send, using the PDF, the
 contacts and the style.
-
-The lesson compares **three delivery rules**: one call per request, a group that waits for its slowest read, and
-reads in the background. Its figure follows the turn-boundary run through Context: each read's task id comes back at
-once as its call's result, and the attendee sheet's report joins request 3 as a notice under the same id.
 
 1. **Sequential.** Decode one call, execute it, prefill its result, then continue.
 2. **Batch-parallel.** Decode a set of independent calls in one response. Release
@@ -80,9 +73,9 @@ an interrupt. Our extension instead lets the current response complete.
 from agent import Agent
 from agent.ext.scale.async_tools import AsyncTools
 
-with AsyncTools([read_html, read_xls, fetch_contacts], max_running=4) as background:
+with AsyncTools([read_bank, read_cash, read_card], max_running=4) as background:
     agent = Agent(tools=background.tools(), inbox=background.finished)
-    result = agent.run("Prepare the event announcement.")
+    result = agent.run("Total July: bank export, cash receipts, card statement.")
 ```
 
 Each supplied item is an ordinary `Tool`. Its input name, parameter schema,
@@ -95,7 +88,7 @@ plan, inherited request guards refuse its nested calls before checks or effects;
 start a child run with its own hooks and record for background orchestration.
 
 The return contract changes: a call immediately receives a JSON receipt such as
-`{"id":"task-<pool>-1","tool":"read_html","status":"running"}`. This completes the
+`{"id":"task-<pool>-1","tool":"read_bank","status":"running"}`. This completes the
 assistant/tool conversation batch. The function's eventual bounded output is
 reported separately, correlated by task id. A receipt does not prove execution
 finished. `completed` means a handler returned through `ToolRegistry`; its content
@@ -158,10 +151,10 @@ have happened. Durable exactly-once execution needs a separate application desig
 
 - Threads hide blocking I/O; they do not provide parallel Python CPU execution.
 - The model must track result dependencies. The pool does not infer a task DAG or
-  validate that an application-level Send has all of its required inputs.
+  validate that a call has every result it needs.
 - Tools with mutable shared state must provide their own concurrency control.
 - There is no native CML decoder, fine-tuned model, token interruption, provider
   prefix-cache control, implicit request cancellation/restart or CLI option here.
-- The browser timing model is distinct from the real threaded extension. Keep
-  the [figure design](learning-design.md) and
+- The book's Background Tools lesson draws the example's run and starts no
+  thread. Keep the [figure design](learning-design.md) and the
   [runtime reference](reference/async-tools.md) aligned with this contract.

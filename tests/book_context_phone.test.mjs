@@ -113,15 +113,21 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
     assert.ok(overview.every(({ box: [x, , w] }) => x >= 0 && x + w <= width), id);
     assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height, id);
     // A row holds what it holds on a desktop, folded at 34 characters, a line it continues indented: the same
-    // characters, only its spaces moved.
+    // characters, only its spaces moved. Context Compaction's rows keep their first line, cut at a word or a field
+    // with " …" where the message runs on, all but the summary, which the frames about it read whole.
     const [desk, small] = [rows(id), rows(id, phone)];
     assert.deepEqual(Object.keys(small), Object.keys(desk), id);
     const heights = {};
     for (const [key, row] of Object.entries(small)) {
-      assert.equal(plain(row), plain(desk[key]), `${id} ${key}`);
-      for (const line of lines(row)) assert.ok(line.length <= 34, `${id} ${key}: ${line}`);
-      // A line that goes on from the one before is indented; any other starts a line of the wide row.
-      for (const line of lines(row).filter((each) => !each.startsWith("  ")))
+      const said = lines(row), cut = id === "compaction" && key !== "summary" && plain(row) !== plain(desk[key]);
+      if (cut) {
+        assert.ok(said.length === 1 && said[0].endsWith(" …"), `${id} ${key}: ${said}`);
+        assert.ok(plain(lines(desk[key]).join("")).startsWith(plain(said[0].slice(0, -2))), `${id} ${key}`);
+      } else assert.equal(plain(row), plain(desk[key]), `${id} ${key}`);
+      for (const line of said) assert.ok(line.length <= 34, `${id} ${key}: ${line}`);
+      // A line that goes on from the one before is indented; any other starts a line of the wide row, a cut one up to
+      // its " …".
+      for (const line of said.filter((each) => !each.startsWith("  ")).map((each) => cut ? each.slice(0, -2) : each))
         assert.ok(lines(desk[key]).some((wide) => wide.startsWith(line)), `${id} ${key}: ${line}`);
       heights[key] = heightOf(row);
     }
@@ -149,8 +155,8 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
       if (to === 0) continue;
       // What a step marks stands in the room the held foot leaves (rowsFocus): at 360x780, under the 56px header and
       // over a foot of 143 and its 16px fade, and at 390x844, wherever the reader stood. Prompt Caching marks every
-      // part of each request it sends, more than a screen holds: there the page shows the request from its start,
-      // the first part the sentence names.
+      // part of each request it sends, and its sixth is more than a screen holds: there the page shows the last of
+      // them, the new parts after the cached ones, and cuts none in two.
       const before = at(to - 1, "phone");
       const span = flowRows(before, after, { boxes, lanes }, heights);
       const look = (state, key) =>
@@ -162,16 +168,24 @@ test("on a phone Retrieval, Updates & Expiry, Compaction, Caching, Injection and
         - Math.min(...keys.map((key) => after.things[key].at[1] - heights[key] / 2));
       for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
         const fits = tall(marked) * scale <= below - 56;
-        const kept = fits ? marked : [marked.sort((a, b) => after.things[a].at[1] - after.things[b].at[1])[0]];
+        const kept = fits ? marked : [marked.sort((a, b) => after.things[b].at[1] - after.things[a].at[1])[0]];
         if (!fits) assert.equal(id, "caching", `${id} ${to}: ${marked.join(" ")}`);
         for (const top of [-800, -600, -400, -200, 0, 150, 300, 450]) {
           const screen = ([a, b]) => [top + a * scale, top + b * scale];
           const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+            adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+            brings: span.brings && span.brings.map(screen),
+            shown: span.shown && span.shown.map(screen) }, { above: 56, below });
           for (const key of kept) {
             const [, y] = after.things[key].at;
             const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
             assert.ok(low >= 56 - 1 && high <= below + 1, `${id} ${to} ${key} from ${top}: ${low}–${high}`);
+          }
+          for (const key of fits ? [] : marked) {
+            const [, y] = after.things[key].at;
+            const [low, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
+            for (const edge of [56, below])
+              assert.ok(low >= edge - 1 || high <= edge + 1, `${id} ${to} ${key} from ${top}, ${edge}: ${low}–${high}`);
           }
           // In the control lessons what a frame names as its subject (`about`) stands in the room too, a panel whole,
           // as the last frames set the call that was read beside setup.sh's two lines.
@@ -242,12 +256,38 @@ test("on a phone Compaction shows the travel turn fade as Context leaves it out 
     for (const top of [-800, -600, -400, -200, 0, 150]) {
       const screen = ([a, b]) => [top + a * scale, top + b * scale];
       const by = rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-        adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below }) ?? 0;
+        adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+        brings: span.brings && span.brings.map(screen),
+        shown: span.shown && span.shown.map(screen) }, { above: 56, below }) ?? 0;
       for (const [key, a, b] of seen) {
         const [low, high] = screen([a, b]).map((edge) => edge - by);
         assert.ok(low >= 56 && high <= below, `${key} from ${top} at ${scale}: ${low}–${high}`);
       }
     }
+  }
+});
+
+test("Compaction's gauge and its label stand inside Context's panel in every frame, clear of its border", () => {
+  // On a phone the panel was as tall as the request the film opens with. The request after compaction is the taller
+  // one there, since its summary is read whole, so from the frame Ada asks for the report the gauge under its rows
+  // ended 8px past the panel's edge and the border crossed its label. The panel is as tall as the taller request.
+  for (const layout of ["wide", "phone"]) {
+    const html = flowMarkup("compaction", { layout });
+    const [, top, , tall] = html.match(new RegExp(String.raw`data-part="detailContext"[^>]*?style="left:(\d+)px;` +
+      String.raw`top:(\d+)px;width:(\d+)px;height:(\d+)px"`)).slice(1).map(Number);
+    const plan = flowTimeline("compaction");
+    let shown = 0;
+    for (let to = 0; to <= plan.end; to++) {
+      const stage = plan.offsets.findLastIndex((offset) => offset <= to);
+      const state = flowState("compaction", stage, to - plan.offsets[stage], { layout });
+      assert.ok(!state.boxes?.detailContext, `${layout} ${to}`);
+      if (!state.things.window.show) continue;
+      shown++;
+      // The gauge's box is 52 tall, its label the last line of it, centred where the gauge stands.
+      const [, y] = state.things.window.at;
+      assert.ok(y - 26 >= top && top + tall - (y + 26) >= 8, `${layout} ${to}: ${top + tall - (y + 26)}`);
+    }
+    assert.equal(shown, plan.end + 1, layout);
   }
 });
 
@@ -282,7 +322,9 @@ test("on a phone a sentence names only parts the page shows as its frame ends, i
         const span = flowRows(before, after, { boxes, lanes }, heights);
         const screen = ([a, b]) => [top + a * scale, top + b * scale];
         const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks),
+          brings: span.brings && span.brings.map(screen),
+          shown: span.shown && span.shown.map(screen) }, { above: 56, below });
         top -= by ?? 0;
         const caption = after.caption.toLowerCase();
         const words = new Set(named.map(({ name }) => name).filter((name) => name.length >= 4

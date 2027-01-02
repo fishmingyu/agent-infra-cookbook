@@ -70,25 +70,28 @@ export function playState(button, state) {
 }
 
 /** Every figure's transport: back, Play and next, then the clock, the frame shown and the last. `step` names what
- *  the circles step by, a frame or an event; `counter: false` leaves the clock out, as a place's controls do. */
-export function transportMarkup({ end = 0, step = "frame", counter = true } = {}) {
+ *  the circles step by, a frame or an event; `counter: false` leaves the clock out, as a place's controls do; `stage`,
+ *  where it is given, is the name of the stage shown, beside the clock, which a phone shows, its track out of view. */
+export function transportMarkup({ end = 0, step = "frame", counter = true, stage = null } = {}) {
   return `<div class="flow-transport">
       <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous ${step}"
         title="Previous ${step}">${stepIcon(false)}</button>
       ${playButton()}
       <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next ${step}"
         title="Next ${step}">${stepIcon(true)}</button>${counter ? `
-      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, end)}</output>` : ""}
+      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, end)}</output>` : ""}${
+      stage === null ? "" : `<span class="flow-stage-name" data-stage-name aria-hidden="true">${stage}</span>`}
     </div>`;
 }
 
 /** The transport beside the track. Each stage of the plan is marked on the track, its number and name under it;
  *  `marks: false` leaves the track plain, as a film's is, whose events are not stages. */
 export function timelineMarkup(plan, currentStage = 0, { marks = true, step = "frame",
-  label = "Playback position", end = plan.end ?? 0, max = plan.stages.length * 100, classes = "", after = "" } = {}) {
+  label = "Playback position", end = plan.end ?? 0, max = plan.stages.length * 100, classes = "", after = "",
+  named = false } = {}) {
   const stages = marks ? plan.stages : [];
   return `<footer class="tw-controls flow-timeline${marks ? "" : " is-plain"}${classes ? ` ${classes}` : ""}">
-    ${transportMarkup({ end, step })}
+    ${transportMarkup({ end, step, stage: named ? plan.stages[currentStage]?.name ?? "" : null })}
     <div class="flow-scrubber">
       ${marks ? `<svg class="flow-timeline-guides" aria-hidden="true">${stages.map((_, index) =>
         `<path data-time-guide="${index}"/>`).join("")}</svg>` : ""}
@@ -318,34 +321,96 @@ export function holdFoot(el) {
   };
 }
 
-// Where the page goes so that what a frame changes, `span`, its top and bottom on the screen, stands in the room a
-// held foot leaves: from `above`, the header's foot, to `below`, the top of the held foot and its fade, `margin` in
-// from each. Null where it already does; else how far the page scrolls, as little as it must. Where the span is
-// taller than the room, the frame's effect (`end`: where its pills land, what its cascade changes last) stands in it,
-// with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; where that is taller too,
-// what the frame marks with what it brings into view unmarked and the parts it names (`adds`), as an Orchestration
-// overview's pill for a worker's turn over the row the turn adds to a panel; then what it marks alone (`marks`: the
-// rows it adds, marks or lights), as a phone's stage that stacks its panels under the overview keeps the rows its
-// sentence names; with none of them fitting, the span's top stands at the room's top, so what a frame starts with
-// shows.
-export function rowsFocus({ span: [top, bottom], end = null, adds = null, marks = null },
-  { above, below, margin = 12 }) {
-  const [low, high] = [above + margin, below - margin];
+// Where the page goes so that what a frame changes, `span`, its top and bottom on the screen, stands in the room a held
+// foot leaves: from `above`, the header's foot, to `below`, the top of the held foot and its fade, `margin` in from
+// each. Null where it already does; else how far the page scrolls, as little as it must. The things the frame says its
+// sentence is about (`lead`, their top and bottom) stand there with it, as the system prompt the frame leaves as it was
+// over the summary it brings, and alone where the two do not fit together, over the rows the change ends on: of every
+// stop that holds them, the one that cuts the fewest of the things the stage shows (`rows`), then shows the most of
+// what the frame brings. Where it names none, or they do not fit, and the span is taller than the room, the frame's
+// effect (`end`: where its pills land, what its cascade changes
+// last) does, with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; where that is
+// taller too, what the frame marks with what it brings into view unmarked and the parts it names (`adds`), as an
+// Orchestration overview's pill for a worker's turn over the row the turn adds to a panel; then what it marks (`marks`:
+// the rows it adds, marks or lights) with what it brings (`brings`, each thing's top and bottom: what it shows that was
+// not shown or stood elsewhere, marks as it was not, or names); then what it brings alone, as a message that lands in
+// Context and in Session while a gauge far over them only loses its light; then what it marks alone, as a phone's stage
+// that stacks its panels under the overview keeps the rows its sentence names. With none of them fitting, the lowest of
+// the places it brings things to that fit together stand in the room (`places`), as the rows a call adds to Context
+// under the file it wrote far above them; where the lowest place is too tall alone, the lowest of its things that fit
+// together do, as the last seven of the nine parts of Prompt Caching's sixth request on a phone; and else the span's
+// top stands at the room's top, so what a frame starts with shows. `rowsAim` also says what the stop keeps in the room,
+// `aim`.
+// The page never stops with a thing the frame changes (`shown`, each one that shows once it has, or what it brings
+// where that is not given) cut in two by the header, nor with one it brings cut by the foot's fade, nor, where it
+// moves, with a name (`names`, each one's top and bottom: a tile, a part's name) cut by the header. One the header
+// cuts stands whole under it or is gone above it, and one the fade cuts stands whole over it, so the page goes no
+// farther than what it cuts is tall, and never out of `reach`, the least and the most it can move. Of those stops
+// that still keep the aim in the room, it takes the one that cuts the fewest, then shows the most of them whole,
+// then is nearest, as a pill for a worker's turn 12px under the header stands whole once the page stops that much
+// short, and a gauge that only dims keeps its label clear of the header. With none better it stops where it went.
+export const PLACE_GAP = 72;
+const extentOf = (list) => [Math.min(...list.map(([top]) => top)), Math.max(...list.map(([, bottom]) => bottom))];
+// The places a frame brings things to, top to bottom: those within `gap` of one another stand in one place, as a
+// panel's rows do, and a part's pill and a panel's rows far under it in two. With a gap of -1 each thing is a place of
+// its own, and only those that overlap by more than a pixel are one.
+const places = (boxes, gap = PLACE_GAP) => [...boxes].sort((a, b) => a[0] - b[0]).reduce((runs, [top, bottom]) => {
+  const last = runs[runs.length - 1];
+  if (last && top - last[1] <= gap) last[1] = Math.max(last[1], bottom);
+  else runs.push([top, bottom]);
+  return runs;
+}, []);
+export function rowsAim({ span: [top, bottom], end = null, adds = null, marks = null, brings = null, shown = null,
+  lead = null, rows = null }, { above, below, margin = 12, names = [], reach = [-Infinity, Infinity] }) {
+  const [low, high] = [above + margin, below - margin], each = brings ?? [];
+  const fits = (target) => target && target[1] - target[0] <= high - low;
   const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
-  if (bottom - top <= high - low) return into([top, bottom]);
-  for (const target of [end, adds, marks]) if (target && target[1] - target[0] <= high - low) return into(target);
-  return top >= low && top <= low + 1 ? null : Math.round(top - low);
+  const brought = each.length ? extentOf(each) : null;
+  const led = lead && [extentOf([[top, bottom], lead]), lead].find(fits);
+  const both = marks && brought && extentOf([marks, brought]);
+  let aim = led || [[top, bottom], end, adds, both, brought, marks].find(fits);
+  const lowest = (runs) => runs.map(([from]) => [from, runs[runs.length - 1][1]]).find(fits);
+  const whole = led ? rows : shown ?? each;
+  aim ??= lowest(places(each)) ?? lowest(places(each, -1));
+  const by = aim ? into(aim) : top >= low && top <= low + 1 ? null : Math.round(top - low);
+  aim ??= [top, top];
+  const cut = (edge, move) => ([from, till]) => from - move < edge - 1 && till - move > edge + 1;
+  const under = (move) => [...whole, ...names].filter(cut(above, move));
+  const over = (move) => (led ? rows : each).filter(cut(below, move));
+  const start = Math.max(reach[0], Math.min(reach[1], by ?? 0));
+  if (by === null && !led && !under(0).some((box) => whole.includes(box)) && !over(0).length) return { by, aim };
+  const holds = (move) => move >= reach[0] && move <= reach[1]
+    && aim[0] - move >= above - 1 && aim[1] - move <= below + 1;
+  const clears = (move) => [...under(move).flatMap(([from, till]) => [from - above, till - above]),
+    ...over(move).map(([, till]) => till - below)].map(Math.round).filter(holds);
+  // A stop that clears one thing may cut the next, so the search goes on from it, three times at most.
+  let stops = [start];
+  for (let round = 0; round < 3; round++) stops = [...new Set([...stops, ...stops.flatMap(clears)])];
+  if (led) for (let move = Math.ceil(aim[1] - below); move <= aim[0] - above; move++) if (holds(move)) stops.push(move);
+  const score = (move) => [under(move).length + over(move).length,
+    -(led ? each : [...whole, ...names]).filter(([from, till]) => from - move >= above - 1 && till - move <= below + 1)
+      .length,
+    Math.abs(move - start)];
+  const better = (a, b) => { const [x, y] = [score(a), score(b)], at = x.findIndex((value, n) => value !== y[n]);
+    return at >= 0 && x[at] < y[at]; };
+  const best = stops.reduce((best, move) => (better(move, best) ? move : best), start);
+  return { by: best || null, aim };
 }
+export const rowsFocus = (targets, room) => rowsAim(targets, room).by;
 
 // A figure taller than the screen that holds its foot (`is-tall`) keeps what a frame changes in the room the foot
 // leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
-// the frame changes, `ends` those of its effect, `marks` those it marks and `adds` those it marks, brings into view or
-// names. Returns where the page goes (rowsFocus), or null where it stays: the figure is not tall, stands off the
-// screen, or already shows them. A foot the keyboard's focus has raised holds its whole height. `from` is where the
+// the frame changes, `ends` those of its effect, `marks` those it marks, `adds` those it marks, brings into view or
+// names, `brings` each thing it brings, `shown` each it changes, `lead` those its sentence is about and `rows` each
+// thing the stage shows where the frame says which those are. Returns where the page goes (rowsAim), or null
+// where it stays: the figure is not tall, stands off the screen, or already shows them. A foot the keyboard's focus
+// has raised holds its whole height. `from` is where the
 // page stands when it goes, as a frame's moves that follow one another are shown in turn: the boxes, measured where the
-// page stands now, are taken as they will stand there.
+// page stands now, are taken as they will stand there. A tile or a part's name (`NAMED`) is one of the names the stop
+// never leaves half under the header (rowsAim).
 const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
-export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds = []) {
+export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds = [], brings = [],
+  shown = null, lead = null, rows = null) {
   if (!el.classList.contains("is-tall") || !boxes.length) return null;
   const figure = el.getBoundingClientRect();
   if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
@@ -356,12 +421,17 @@ export function roomFor(el, boxes, ends = [], from = scrollY, marks = [], adds =
   // A foot let go (`is-foot-free`, holdFoot) leaves the whole screen under the header.
   const below = el.classList.contains("is-foot-free") ? innerHeight : innerHeight - held - FOOT_FADE;
   const some = list => (list.length ? there(list) : null);
-  const by = rowsFocus({ span: there(boxes), end: some(ends), adds: some(adds), marks: some(marks) },
-    { above: headerHeight(), below });
-  if (by === null) return null;
-  const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
-  return Math.abs(to - from) < 1 ? null : to;
+  const names = [...el.querySelectorAll(NAMED)].map((node) => there([node.getBoundingClientRect()]));
+  const most = document.documentElement.scrollHeight - innerHeight;
+  const { by } = rowsAim({ span: there(boxes), end: some(ends), adds: some(adds), marks: some(marks),
+    brings: brings.map((box) => there([box])), shown: shown?.map((box) => there([box])),
+    lead: lead && there([lead]), rows: rows?.map((box) => there([box])) },
+  { above: headerHeight(), below, names, reach: [-from, most - from] });
+  return by === null ? null : from + by;
 }
+// The names a page's stop never leaves cut in two by the header: a figure's tiles, whether they stand over its stage
+// or are placed in it, and its parts' names (flow.mjs).
+const NAMED = ".flow-metrics > .flow-metric, .flow-part :is(.flow-name, .flow-label, .flow-store-label)";
 // The fade over a held foot's top (tools-walkthrough.css).
 export const FOOT_FADE = 16;
 

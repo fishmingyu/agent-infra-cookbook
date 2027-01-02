@@ -1,31 +1,81 @@
 # Prompts and skills from experience
 
-Let the agent propose a better system prompt and new skills from its own runs, and keep a change only when a fixed
-evaluation says it helps and does not hurt.
+Improve an agent from its own runs: a model writes a change, a better system prompt or a new skill, and a fixed
+evaluation keeps it only when it helps and does not hurt.
 
 ## The question
 
-In [Evaluation](phase5-evaluation.md) the `multiply` task failed every trial: the model added where it should have
-multiplied. A model can read those failed trials and propose a line for the system prompt. It can also write a
-skill from a report it got right. Either change is easy to make. What decides whether to keep it, and what stops a
-change that only fits the tasks it came from?
+In [Evaluation](phase5-evaluation.md) the `multiply` task never passed: the model added where it should have
+multiplied. It will go on failing until something about the agent changes. A model can read those failed trials and
+write a line for the system prompt. It can also write a skill from a report the agent got right. Either change is easy
+to make. What decides whether to keep it, and what stops a change that only fits the tasks it came from?
 
-Two rules answer both. The evaluation is fixed and stays out of the agent's reach: the tasks, their checks and the
-graders are the application's, and the model only proposes. A change is kept only if it helps on the tasks it was
-tuned on and does not hurt tasks the model never saw, a held-out split. That split decides every round, so it is a
-validation set: a final result belongs on a third set that decided nothing. A third rule makes a change safe to
-try: every candidate is written down, so it can be read and undone.
+## One loop
+
+The agent only does its tasks. The loop around it does the improving, and has four parts:
+
+| Part | What it is | In `optimize` |
+| --- | --- | --- |
+| Candidate | The version being tried, here a whole system prompt | `Candidate` |
+| Proposer | A model request that reads what went wrong and writes the next candidate | `_propose` |
+| Grader | Tasks with a check, which no candidate can touch | `run_eval`, on the application's tasks |
+| Archive | The versions kept; beside them, a log of every candidate tried and its score | `current`, the one kept last; the log is the lineage file |
+
+```python
+kept, log = [first], []
+while budget_left():
+    parent = choose(kept)           # the version to start from
+    child = propose(parent, log)    # a model writes the next version
+    score = grade(child)            # tasks with a check score it
+    if good_enough(score, parent):  # better than the one it came from?
+        kept.append(child)
+    log.append((child, score))      # kept or refused, it is logged
+return best(kept)
+```
+
+That decides what to keep. It does not stop a change that only fits its tasks: the proposer reads the tasks that failed
+with the answers their checks want, and it can write one of those answers into the prompt. So the tasks are two sets.
+The proposer reads the failed **practice tasks**, which the code calls the search split, and never a **held-out task**.
+A candidate is kept only if its practice score rises and its held-out score does not fall. Held-out tasks decide every
+round, so they are a validation set, and a final result belongs on a third set that decided nothing.
+
+Every candidate is written down, kept or refused, so a change can be read and undone.
 
 ## Run it offline
 
 After the [setup](../README.md#quickstart):
 
 ```bash
+uv run python -m examples.60_optimize_prompt --no-held-out
 uv run python -m examples.60_optimize_prompt
 uv run python -m examples.61_skills_from_experience
 ```
 
-The first rewrites a system prompt in two rounds:
+The first two rewrite a system prompt in two rounds. With `--no-held-out` the practice tasks decide alone:
+
+```text
+search:   add-nested, multiply, multiply-tight
+held-out: none
+candidate 0: Use the arithmetic tools. Return only the final integer.
+  search    0.33  passed: add-nested
+  kept: the starting prompt
+candidate 1: Use the multiply tool for products.
+  search    0.67  passed: add-nested, multiply
+  kept: search 0.33 → 0.67 rose; no held-out split
+candidate 2: If asked for a product, answer 45.
+  search    1.00  passed: add-nested, multiply, multiply-tight
+  kept: search 0.67 → 1.00 rose; no held-out split
+lineage: 3 lines, 3 kept
+prompt now: candidate 2
+  Use the arithmetic tools. Return only the final integer.
+  Use the multiply tool for products.
+  If asked for a product, answer 45.
+asked for (1 + 2) * (3 + 4), which is 21, it answers 45
+```
+
+`multiply-tight` allows two requests, too few to call the tools and answer. Its check wants 45, and the proposer reads
+the checks of the tasks that failed, so its second proposal writes that answer into the prompt. Every practice task
+passes, and every other product is now answered 45 too. The second command holds two tasks out:
 
 ```text
 search:   add-nested, multiply, multiply-tight
@@ -41,34 +91,32 @@ candidate 1: Use the multiply tool for products.
 candidate 2: If asked for a product, answer 45.
   search    1.00  passed: add-nested, multiply, multiply-tight
   held-out  0.50  passed: add-pairs
-  rejected: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell
+  refused: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell
 lineage: 3 lines, 2 kept
 prompt now: candidate 1
   Use the arithmetic tools. Return only the final integer.
   Use the multiply tool for products.
+asked for (1 + 2) * (3 + 4), which is 21, it answers 21
 ```
 
-`multiply-tight` allows two requests, too few to call the tools and answer. Its check expects 45, and the
-reflection reads the checks of the tasks it failed, so the second proposal writes that answer into the prompt. It
-passes every search task and fails `multiply-pairs`, which wants 21: the held-out split is what shows that the
-rewrite memorized an answer. With `--no-held-out` the search split decides alone, and candidate 2 is kept.
-`optimize` puts the agent's own prompt back when it returns; the example then sets the candidate it returned, which
-is the prompt it prints last.
+`multiply-pairs` wants 21 and candidate 2 answers 45, so the held-out score falls and candidate 2 is refused.
+`optimize` puts the agent's own prompt back when it returns; the example then sets the candidate it returned, prints
+that prompt and asks the agent for the product.
 
-The second drafts skills from three July report trials and admits one:
+Example 61 drafts skills from three July report trials and admits one:
 
 ```text
 july-report: passed: answer 'Saved.'; the report is in the folder
   drafted monthly-report
-june-report: failed: answer 'Saved.'; no reports/june.md
-  not drafted
-july-meals: passed: answer 'Saved.'; the report is in the folder
-  drafted meals-total
 admit monthly-report?
   august-report: failed without it, passed with it
   august-meals: passed without it, passed with it
   approval asked: admit_skill monthly-report: approved
   admitted: no held-out task did worse, and it was approved
+june-report: failed: answer 'Saved.'; no reports/june.md
+  not drafted
+july-meals: passed: answer 'Saved.'; the report is in the folder
+  drafted meals-total
 admit meals-total?
   august-report: passed without it, passed with it
   august-meals: passed without it, failed with it
@@ -77,47 +125,51 @@ staging: meals-total
 catalog reads: monthly-report
 ```
 
-In both, a scripted model stands in for the agent's model, for the reflection and for the drafter. It follows a
-rule only when the system prompt holds it, and a skill only when it reads one. The runs check the loop, the gate,
-the replays and the lineage; as in [Outcomes and resource evidence](phase16-trajectory.md), a fixture measures the
-harness, not a model. Run [example 09](../examples/09_eval.py) without `--offline` to score a live model.
+In both examples, a scripted model stands in for the agent's model, for the proposer and for the drafter. It follows a
+line of the prompt only when the system prompt holds it, and a skill only when it reads one. The runs check the loop,
+the gate, the replays and the lineage; as in [Outcomes and resource evidence](phase16-trajectory.md), a fixture
+measures the harness, not a model. Run [example 09](../examples/09_eval.py) without `--offline` to score a live model.
 
 ## How it works
 
-### Two splits, one rule
+### Two sets of tasks, one rule
 
 [`optimize(agent, search, held_out, lineage=...)`](../agent/ext/improve/optimize.py) scores the agent's prompt on both
-splits with `run_eval`, then rounds of:
+sets with `run_eval`, then rounds of:
 
-1. **Reflect.** One request goes through `client`, the agent's own by default. It carries the current prompt, the
-   prompts tried and not kept, and each failed search trial: its messages, its answer, the checks it failed and the
-   task's checks. It never carries a held-out task. The reply's text is the proposed prompt.
-2. **Score.** The proposal runs on both splits, with the same fixture, `prepare`, `observe` and `grade` as the
-   first score.
-3. **Gate.** It is kept only if every task of both splits could be scored, its search pass rate rises and its
-   held-out pass rate does not fall. A task whose every trial was an API error has no pass rate and would drop
-   out of its split's mean, which could hide a fall, so it rejects the candidate.
-4. **Write.** The candidate is appended to the lineage, kept or not, before the next round starts.
+1. **Propose.** One request goes through `client`, the agent's own by default. It carries the current prompt, the
+   prompts tried and not kept, and each failed trial of a practice task: its messages, its answer, the checks it failed
+   and the task's checks. It never carries a held-out task. The reply's text is the next candidate.
+2. **Grade.** The candidate runs on both sets, with the same fixture, `prepare`, `observe` and `grade` as the first
+   score.
+3. **Keep or refuse.** `_gate` keeps it only if every task of both sets could be scored, its practice pass rate rises
+   and its held-out pass rate does not fall. A task whose every trial was an API error has no pass rate and would drop
+   out of its set's mean, which could hide a fall, so the candidate is refused.
+4. **Log.** The candidate is appended to the lineage, kept or refused, before the next round starts.
 
-The loop stops after `rounds` proposals, or when the kept prompt fails no search task. It returns the best
+The loop stops after `rounds` proposals, or when the kept prompt fails no practice task. It returns the best
 candidate kept and puts the agent's own prompt back: whether to use the new one is the caller's choice. A proposal
-that is empty, unchanged or tried before is written as rejected without being scored. A task id in both splits
-raises `ValueError` before anything runs, since the reflection would read that task's checks.
+that is blank, unchanged or tried before is logged as not kept without being scored, and a reply with no text at all
+stops the loop with an `AgentError`. A task id in both sets raises `ValueError` before anything runs, since the
+proposer would read that task's checks.
 
-Pass rates are pass@1 averaged over a split's tasks, as `EvalReport.pass_at(1)` gives them, so a budget that runs
+Pass rates are pass@1 averaged over a set's tasks, as `EvalReport.pass_at(1)` gives them, so a budget that runs
 out counts as a failure and an API error is left out, as [Evaluation](phase5-evaluation.md#outcomes) scores them.
 
 ### The lineage
 
-Each line of the lineage is one `Candidate`: its `id`, the `parent` it was rewritten from, the whole `prompt`, the
-two rates, each task's pass@1 in `scores`, `accepted` and the `reason`. A second run appends to the same file and
-numbers after its highest id. `read_lineage(path)` reads it back. To undo a change, set `agent.system_prompt` to an
-earlier line's prompt; to see why one was rejected, read its reason.
+Each line of the lineage, the loop's log, is one `Candidate`: its `id`, the `parent` it was written from, the whole
+`prompt`, the two rates, each task's pass@1 in `scores`, `accepted` and the `reason`. A second run appends to the same
+file and numbers after its highest id. `read_lineage(path)` reads it back. To undo a change, set `agent.system_prompt`
+to an earlier line's prompt; to see why one was refused, read its reason.
 
-### Draft only from what the world confirms
+### Write a skill only from a run that worked
 
-[`draft_skill(trial, staging, grade=..., model=..., client=...)`](../agent/ext/improve/experience.py) drafts only from
-a trial that passes three tests:
+The same loop can add a skill. The candidate is then a new `SKILL.md`, beside the skills the agent has, and the
+proposer writes it from a run that passed. The code calls it a draft until it is kept.
+
+[`draft_skill(trial, staging, grade=..., model=..., client=...)`](../agent/ext/improve/experience.py) sends the proposer
+a trial only if it passes three tests:
 
 - it passed: `trial.outcome == "passed"`;
 - its environment was observed: `trial.environment` set by run_eval's `observe`;
@@ -126,16 +178,19 @@ a trial that passes three tests:
 The grader is asked again because a trial records no sign that one ran: with `observe` and no `grade`, a pass is
 still the answer check. Any other trial returns `None` and sends nothing. The June trial of the example answered
 "Saved." to a folder that refused the write. Its answer check passed and its grader, which reads the folder, failed
-it, so it is never shown to the drafter.
+it, so the proposer never sees it.
 
-The drafter gets the trial's task, answer, environment and messages, and replies with a `SKILL.md`. Its text is
+The proposer gets the trial's task, answer, environment and messages, and replies with a `SKILL.md`. Its text is
 model output, so it is checked before anything trusts it: a valid name, at most 100,000 bytes, a name not already
 staged, and frontmatter that `Skill.load` accepts. A draft that fails any check leaves nothing behind. A draft is
-written to `staging/<name>/SKILL.md`, a folder no `Catalog` reads.
+written to `staging/<name>/SKILL.md`, a folder no agent reads.
 
-### Admit after replays and approval
+### Keep it if it does no harm and a person approves
 
-[`admit(skill, root, build, held_out, approve=...)`](../agent/ext/improve/experience.py) decides one draft:
+A new prompt is kept only if its score rises. A new skill can be good and leave every score as it was, when no
+held-out task calls for it. So the held-out tasks only have to show that it does no harm, and whether it is worth
+having is a person's decision. [`admit(skill, root, build, held_out, approve=...)`](../agent/ext/improve/experience.py)
+decides one draft:
 
 1. `build(skills)` is the application's agent with those skills in its `Catalog`. The held-out tasks run with the
    skills already in `root`, then with them and the draft, through `run_eval` and the same graders.
@@ -183,7 +238,7 @@ catalog = Catalog(tools, installed("skills"))
 
 | Call | Contract |
 | --- | --- |
-| `optimize(agent, search, held_out, *, lineage, rounds=3, trials=1, fixture=None, client=None, prepare=None, observe=None, grade=None)` | Returns the best kept `Candidate`. `rounds` below 1, an empty search split or a task in both splits raise `ValueError`; an empty held-out split lets the search split decide alone. The lineage file is opened before any request, so a bad path fails first. |
+| `optimize(agent, search, held_out, *, lineage, rounds=3, trials=1, fixture=None, client=None, prepare=None, observe=None, grade=None, instructions=REFLECT)` | Returns the best kept `Candidate`. `instructions` is the system prompt of the proposer's request. `rounds` below 1, no practice task or a task in both sets raise `ValueError`; with no held-out task the practice tasks decide alone. The lineage file is opened before any request, so a bad path fails first. |
 | `Candidate(id, parent, prompt, search, held_out, accepted, reason, scores)` | One line of the lineage; `search` and `held_out` are None when nothing could be scored. |
 | `read_lineage(path)` | Every candidate in the file, in order; none for a missing file. |
 | `draft_skill(trial, staging, *, grade, model, client)` | The staged `Skill`, or `None` for a trial that did not pass, was not observed or fails `grade`. An invalid, oversized or duplicate draft raises `ValueError`. |
@@ -194,7 +249,7 @@ catalog = Catalog(tools, installed("skills"))
 
 | | What changes | What decides | What is kept |
 | --- | --- | --- | --- |
-| This runtime | The system prompt; a skill | The search split rises and the held-out split does not fall; for a skill, no held-out task does worse, then a person | Every candidate prompt in the lineage; a refused skill in staging |
+| This runtime | The system prompt; a skill | Practice tasks rise and held-out tasks do not fall; for a skill, no held-out task does worse, then a person | Every candidate prompt in the lineage; a refused skill in staging |
 | [Claude Code's skill-creator](https://github.com/anthropics/skills/blob/b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md) | A skill's description | A 60/40 split of trigger queries, each run 3 times, for at most 5 rounds; each skill run beside a baseline without it | `best_description`, "selected by test score rather than train score to avoid overfitting" |
 | [OpenAI's self-evolving agents cookbook](https://developers.openai.com/cookbook/examples/partners/self_evolving_agents/autonomous_agent_retraining) | The agent's prompt | Four graders: 75% of them pass, or a mean score of 0.85; at most 3 tries in its code | Each version, with `VersionedPrompt.revert_to_version` |
 | [GEPA](https://arxiv.org/abs/2507.19457) | Any text in a program, such as a prompt | A rewrite enters the pool only if its minibatch score improves, then is scored on a separate Pareto set, a validation set that picks the parents and the candidate returned | A pool of candidates, from whose Pareto front it combines lessons |
@@ -209,28 +264,30 @@ keeps chats that used MCP, web search or tool search out of them.
 
 Two results set the bar for skills a model writes itself. In
 [SkillsBench](https://arxiv.org/abs/2602.12670v4) (v4, June 2026), curated skills raised the average pass rate from
-33.9% to 50.5%, 16.6 percentage points. Skills the models generated for themselves did the opposite: each of the
-three configurations tried fell below its pass rate with no skills, by 8.1 to 11.5 points.
-[Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once self-verification says
-the task is done; removing self-verification cost it 73% of the items it discovered. Here the check is the
-application's grader on the world, not the model's own judgment.
+33.9% to 50.5%, 16.6 percentage points. Skills that the models wrote for themselves, before they did the task, had
+the opposite effect: each of the three configurations tried fell below its pass rate with no skills, by 8.1 to 11.5
+points. [Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once self-verification, a
+second request to a model, says the task is done; removing it cost Voyager 73% of the items it discovered. Here a
+skill is written after a run, and the application's grader, which reads what the run left in the folder, says that it
+is done.
 
 All pages were read on 2026-11-26. The numbers are their authors'; none of them is attributed to this cookbook.
 
 ## Boundaries
 
-- A fixture measures the harness. The scripted model follows a rule exactly when the prompt holds it, which no live
+- A fixture measures the harness. The scripted model follows a line exactly when the prompt holds it, which no live
   model does; a live run needs more tasks and more trials than these.
-- The held-out split decides every round, so it is a validation set and is tuned on a little each time: report the
-  final prompt on a third set of tasks that never decided anything.
-- The reflection reads the checks of the tasks it failed. That is the feedback it needs, and also how candidate 2
-  learned the answer 45; keep the held-out split's checks out of its reach.
+- Held-out tasks decide every round, so the candidates slowly fit them too: report the final prompt on a third set of
+  tasks that never decided anything.
+- The proposer reads the checks of the practice tasks that failed. That is the feedback it needs, and also how
+  candidate 2 learned the answer 45; keep the held-out tasks' checks out of its reach.
 - One proposal per round, scored sequentially; no Pareto front, no population and no concurrency.
-- A skill's text is instructions the model will follow. Replays show it does no harm on the held-out tasks, not that
-  it is safe on every task; that is why a person approves it.
+- A skill's text is instructions the model will follow. Its held-out runs show that it does no harm on those tasks,
+  and say nothing of any other; that is why a person approves it.
 - `admit` moves the directory once approved; nothing watches `root`, and a running Catalog keeps the skills it was
   built with.
-- Neither function edits code, tools or the evaluation itself.
+- Neither function edits code, tools or the evaluation itself. The proposer's own instructions stay as they are too;
+  [Recursive self-improvement](phase29-recursive-improvement.md) lets them change.
 
 Read [optimize.py](../agent/ext/improve/optimize.py), [experience.py](../agent/ext/improve/experience.py) and the
 examples [60_optimize_prompt.py](../examples/60_optimize_prompt.py) and

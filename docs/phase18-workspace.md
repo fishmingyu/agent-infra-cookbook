@@ -51,6 +51,10 @@ it. By default they run in bubblewrap or Seatbelt, whichever the machine has,
 without asking. Where neither is available, or with `--sandbox none`, they run
 without a sandbox, and the approve callback allows only the test command.
 
+The model ran these tests because it was asked to. With a
+[done check](phase28-done-check.md) the runtime runs them itself on every
+final answer, and sends it back when they fail, for a few rounds at most.
+
 ## How it works
 
 ### Paths stay in the workspace
@@ -312,6 +316,10 @@ commands, the sandbox would have to mount the merged view, as overlayfs can
 inside bubblewrap from release 0.11 (`--overlay-src WORKSPACE --overlay UPPER
 WORK WORKSPACE`), with whiteouts in the kernel's form. This runtime does not.
 
+A done check's command reads the workspace too, so it rules on files without
+the fix. Give the run a function that calls `overlay.commit()` and then
+[the check](phase28-done-check.md#an-answer-that-claims-nothing).
+
 Other agents keep changes apart in other ways, each covering more or less
 than the file tools:
 
@@ -407,7 +415,7 @@ systems is claimed for it.
   whether another process creates it or a command of the same run does: a
   `run_command` started in the background through `AsyncTools`, with a writable
   workspace, can race an edit's check and its write.
-- A layer covers the file tools only: a command reads the workspace, not the
-  layer, and writes it directly. One process owns a layer's store, and the
-  store, like a checkpoint store, must sit where commands cannot write, since a
-  commit writes what it finds there into the workspace.
+- A layer covers the file tools only: a command, a done check's included, reads
+  the workspace, not the layer, and writes it directly. One process owns a
+  layer's store, and the store, like a checkpoint store, must sit where commands
+  cannot write, since a commit writes what it finds there into the workspace.

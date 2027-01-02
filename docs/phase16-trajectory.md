@@ -4,8 +4,9 @@ Grade a run by what it changed, keep the record of what it did, and keep estimat
 
 ## The question
 
-An agent returns the exact expected answer “Saved.”, but the reports folder has no file. Compare a score
-that reads only the answer with a grader that inspects the environment and the record of what the run did.
+An agent gets one task six times, to save July's report, and one trial passes. In the score the other five look alike,
+though each was stopped by something else. What does an evaluation have to keep of a trial, so that you can tell what
+to repair?
 
 ## Run it offline
 
@@ -15,20 +16,24 @@ After the [setup](../README.md#quickstart):
 uv run python -m examples.24_trajectory
 ```
 
-In it the folder refuses the write, the answer still says "Saved.", and the grader
-fails the trial on what the folder holds. The run is under `Budget(1000, reserve_output=32)`, and the example
-prints the budget's check before the second request, `48 reported + 164 input + 32 output = 244 of 1000`, and
-the 48 tokens each response reported. Six more trials of the same task then
-end in six ways, and each failed one is named by its record.
+It prints the score of the six trials and, for each one, what its record shows. Then it prints the whole record of
+trial 3: its folder refuses the write, the answer still says "Saved.", and the grader finds no report. Two of the five
+failures are the evaluation's own, and the same agent passes more trials once they are repaired.
+
+The last lines are for [the section on tokens](#budget-estimates-and-measured-usage-differ). Every trial runs under
+`Budget(1000, reserve_output=32)`, and the example prints trial 3's check before the second request,
+`48 reported + 173 input + 32 output = 253 of 1000`, and the 48 tokens each response reported.
 
 ## How it works
 
-### Extend the evaluation harness
+### Keep a record of each trial
 
-`run_eval` takes three optional callbacks, called for each trial. `prepare(task, trial)` resets the world before
-the run. `observe()` reads its state after the run and its cleanup, as JSON kept in `Trial.environment`.
-`grade(record)` returns failed checks beyond the final text. A grader that raises turns a pass into an `error`,
-never into a pass, and leaves any other outcome as it was.
+A `Trial` is the record of one trial: the run's messages, a row for each tool call (`Trial.audit`), the folder as the
+run left it and what the grader found. `run_eval` takes three optional callbacks for each trial. `prepare(task, trial)`
+runs before it and clears what the last one left. `observe()` reads the folder after the run and its cleanup, as JSON
+kept in `Trial.environment`. `grade(record)` returns what is missing, which joins the failed checks of the final text
+in `Trial.failed_checks`. A grader that raises turns a pass into an `error`, never into a pass, and leaves any other
+outcome as it was.
 
 Anthropic's [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
 separates a trial's transcript from its outcome, the final state of the environment: a flight-booking agent may say
@@ -36,27 +41,30 @@ the flight is booked, and the outcome is whether a reservation exists in the env
 
 ### Which failure was it?
 
-The second part of the example runs the save task six times, each trial
-scripted to end another way, and prints its outcomes and then, for each trial
-that did not pass, what `failure_cause` reads in its record:
+The example runs the save task six times, each trial scripted to end another way. Beside each trial it prints what
+`failure_cause` reads in the record, how many tool calls the run made and what the folder held:
 
 ```text
-trials: passed 1, failed 4, budget_exceeded 1, error 0
-trial 2: failed, no action
-trial 3: failed, tool error: OSError
-trial 4: failed, tool error: ModuleNotFoundError
-trial 5: failed, wrong result
-trial 6: budget_exceeded, out of turns
+score: 1 of 6
+
+trial  what stopped it                  tool calls  folder
+1      nothing: it passes               1           reports/july.md
+2      no action                        0           empty
+3      tool error: OSError              1           empty
+4      tool error: ModuleNotFoundError  1           empty
+5      wrong result                     1           july.md
+6      out of turns                     3           reports/draft-1.md, reports/draft-2.md, reports/draft-3.md
 ```
 
-Trial 2 answers "Saved." at once; trial 3's write is refused; trial 4 calls
-`export_pdf`, which needs a package the environment lacks; trial 5 writes
-`q3.md` outside `reports/`; trial 6 writes a draft each turn until its four
-turns run out. The score counts the five that did not pass alike. The records hold what
-tells them apart: whether the model called a tool, which call's execution
-failed in `Trial.audit` and with what error type, and whether a budget stopped
-the run. [Evaluation](phase5-evaluation.md#failures-by-trace) lists the causes in
-the order they are tried.
+Trial 2 answers "Saved." at once. Trial 3's folder is read-only, and trial 4's computer lacks a package that
+`write_file` needs. Trial 5 writes `july.md` outside `reports/`, and trial 6 writes a draft each turn until its four
+turns run out. The score counts the five alike. The records hold what tells them apart: whether the model called a
+tool, which call failed in `Trial.audit` and with what error type, and whether a budget stopped the run.
+[Evaluation](phase5-evaluation.md#failures-by-trace) lists the causes in the order they are tried.
+
+Each cause needs a repair of its own, and two of the repairs are not to the agent. In trials 1, 3 and 4 the model
+replies the same, so what stops 3 and 4 is the evaluation's folder and its computer. With the folder repaired the same
+agent passes 2 of 6, and with the computer repaired too, 3 of 6.
 
 [Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026) did this by
 reading its traces: in 19 of 24 rollouts the model called `mark_task_complete` in its first
@@ -148,27 +156,41 @@ to the attempt that received it and to the request as it was sent. A known outpu
 application's success, the saved conversation and the settled tokens are separate
 records.
 
-### The worker restarted. Did it lose its caller?
+### Two processes did the work. Where did it fail?
 
-In the example a parent admits work and exits, a new Python process starts
-the child, and the child's first HTTP request fails and is retried. There is one
-caller, one new child activation and two HTTP attempts side by side: a retry does
-not become the parent of the next retry.
+An assistant hands a train receipt to a reader in another process, and July's report
+comes back without the train's amount. The assistant's record ends where it handed the
+receipt over, and the reader's does not say whom it worked for. The
+[trace journal](reference/tracing.md) is one file in which both save spans. A span is
+saved before its work starts, under the span that started it, and its end says how the
+work stopped. To save its span under the assistant's, the reader needs only a carrier,
+a small record of two ids: the trace's and the assistant's span's.
+
+Run `uv run python -m examples.36_tracing`. Its model API, a local server, answers every
+request with HTTP 503, and its last lines print the trace as a tree:
+
+```text
+July's report: hotel 310 EUR, train missing
+assistant: ok
+  reader: error
+    request: error, HTTP 503
+    request: error, HTTP 503
+```
+
+Read from the top, the trace says where the report went wrong: the assistant ended ok,
+the reader did not, and both of its requests failed. A request that is sent again is a
+span of its own beside the first: a retry does not become the parent of the next retry.
+
+A child can also start after its caller is gone. `admit_child` saves the caller's carrier
+before the child is admitted, and `activate_child` reads it back in the new process that
+runs the child.
 
 ![Persistent parent carrier, cold activation and sibling HTTP attempts](assets/cross-process-traces.svg)
 
-Run `uv run python -m examples.36_tracing`. The [trace journal](reference/tracing.md)
-saves the parent's carrier, a small record of its ids, before a new child is admitted,
-and reads it back when the child starts in a new process. Each attempt is a span of its
-own; the attempts of one request share a series and are joined to the request and budget
+The attempts of one request share a series and are joined to the request and budget
 records by their receipt. `TraceHook` copies the current ids into the run's audit; it adds
-nothing to the conversation or to provider headers.
-
-The example ends by printing the parent's trace, each span under its parent with
-the state it ended in: `parent.run`, then `child.activation` under it, then two
-`model.attempt` spans that ended `error` and `response`. The new process stands
-for a worker that starts again after a crash; the crash itself, and marking the
-old span interrupted, are in [the tracing tests](../tests/test_tracing.py).
+nothing to the conversation or to provider headers. [The tracing tests](../tests/test_tracing.py)
+kill a worker in the middle of its request and mark the spans it left open interrupted.
 
 When two callers wait on one shared operation, the operation starts a new root that
 links to both; giving it two parents would merge two separate trees. After its owner
@@ -179,14 +201,15 @@ unknown token usage are separate actions for the host.
 
 ```python
 agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])
-report = run_eval(agent, tasks, prepare=reset_world,
-    observe=read_backend_state, grade=check_actual_outcome)
+report = run_eval(agent, tasks, trials=6, prepare=empty_folder, observe=read_folder, grade=look_for_report)
+for trial in report.tasks[0].trials:
+    print(trial.trial, failure_cause(trial))  # None for a pass
 # Fixture runs validate the harness, not live model quality.
 ```
 
 `run_eval` calls `prepare(task, trial)`, `observe()` and `grade(record)` when they are given. A `Trial` keeps
-the run's audit and the JSON environment. `Trace` adds a fingerprint of each request to the audit; `Budget`
-checks each model request against the reported usage, the estimated input and the output limit.
+the run's messages, its audit and the JSON that `observe()` returned. `Trace` adds a fingerprint of each request to
+the audit; `Budget` checks each model request against the reported usage, the estimated input and the output limit.
 
 Read the implementation in [evals.py](../agent/ext/evaluation/evals.py) and
 [observability.py](../agent/ext/evaluation/observability.py), and the

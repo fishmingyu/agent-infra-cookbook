@@ -1,111 +1,140 @@
-// Skills From Experience keeps the contract of agent/ext/improve/experience.py, as examples/61_skills_from_experience.py runs
-// it: a draft only from a trial the folder confirms, a refusal before anyone is asked when a held-out task does worse,
-// approval only after the replays, and a Catalog that reads only what was admitted. book_evidence_figures checks the
-// drafts' lines and the printed rows against the example.
+// Skills From Experience plays the two skills of examples/61_skills_from_experience.py, one kept and one refused, by
+// the contract of agent/ext/improve/experience.py: a skill is written only from a run whose report is in the folder,
+// the held-out tasks run without it and with it, one that got worse refuses it, and only otherwise is a person asked.
+// Here the page is held to that rule and to the stage's words; book_evidence_figures compares the skills' lines and
+// every result with the example's run.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { DRAFTS, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { events } from "../book/learn/films.mjs";
+import { EXPERIENCE_RUN, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
+import { plain } from "../book/learn/text.mjs";
 
+const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const lesson = course.lessons.find((item) => item.id === "experience");
 const frames = flowStages("experience").flatMap((stage, s) =>
   [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("experience", s, frame) })));
-const metric = (state, key) => state.metrics[key].join(" ").trim();
-const figure = flowMarkup("experience");
-// The words a row of the figure shows, without its markup.
-const said = (key) => figure.match(new RegExp(`data-thing="${key}">([\\s\\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)`))[1]
-  .replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
-const LINES = { "monthly-report": ["m", 9], "meals-total": ["n", 8] };
-const lines = (name) => Array.from({ length: LINES[name][1] }, (_, n) => `${LINES[name][0]}${n + 1}`);
-// What "staging/" reads over the stage: the drafts it holds, by name, or "empty".
-const stagedText = (names) => names.length ? [...names].sort().join(", ") : "empty";
+const captions = frames.map((state) => plain(state.caption));
+const at = (start) => {
+  const found = captions.findIndex((caption) => caption.startsWith(start));
+  assert.ok(found >= 0, `no step says "${start}"`);
+  return found;
+};
+const shows = (state, key) => Boolean(state.things[key].show);
+const kept = (state) => state.metrics.kept[0];
+// The rows of each skill's lines, and of the held-out tasks it is tried on.
+const LINES = { "monthly-report": "m", "meals-total": "n" };
+const lines = (name) => EXPERIENCE_RUN.skills[name].filter((line) => /^(description|\d)/.test(line))
+  .map((_, n) => `${LINES[name]}${n + 1}`);
 
-test("a skill is drafted only from a trial the folder confirmed; the June trial's “Saved.” drafts nothing", () => {
-  assert.deepEqual(flowStages("experience").map((stage) => stage.name), ["Draft", "Replay", "Approve", "Refuse"]);
-  // Each draft's lines appear through the draft line, only after the trial it comes from has passed.
-  const drafted = frames.filter((state) => state.active.includes("draft"));
-  assert.deepEqual(drafted.map((state) => ["m1", "n1"].map((key) => state.things[key].show)), [[true, false], [true, true]]);
-  const [report, meals] = drafted;
-  assert.ok(report.things.g1.show && said("g1").startsWith("july-report passed:"));
-  assert.ok(meals.things.g3.show && said("g3").startsWith("july-meals passed:"));
-  for (const [state, name] of [[report, "monthly-report"], [meals, "meals-total"]]) {
+test("the page opens with the trouble and the line of the loop that changes, then says when a skill is kept", () => {
+  const [lost, rule, ...rest] = leadSections("experience");
+  assert.deepEqual([lost.title, rule.title, rest.length],
+    ["What worked in July is lost", "When a new skill is kept", 0]);
+  // The loop is the stage's, and the line marked in it writes the next candidate, beside what it did until now.
+  assert.match(lost.figure, /<span class="is-listed">\s*child = propose\(parent, log\)<\/span>/);
+  for (const beside of ["a new prompt in place of the old one", "a new skill beside the others"])
+    assert.ok(lost.figure.includes(beside), beside);
+  // A skill need not raise a score, as a prompt must: the reason is said, and the table sets the two rules together.
+  assert.match(rule.text, /leave the score as it was, because no held-out task calls for it\./);
+  assert.match(rule.text, /\*\*no harm\*\*, and \*\*a person\*\* decides/);
+  const cells = [...rule.figure.matchAll(/<tr><th[^>]*>([\s\S]*?)<\/tr>/g)]
+    .map(([, row]) => row.split(/<td[^>]*>/).map((cell) => cell.replace(/<[^>]+>/g, "").trim()));
+  assert.deepEqual(cells.find(([name]) => name === "Kept if"),
+    ["Kept if", "Practice rose, and held-out did not fall", "No held-out task got worse, and a person approved it"]);
+  assert.match(lesson.takeaway, /\*\*no held-out task worse\*\* and \*\*a person\*\* approves it\.$/);
+});
+
+test("the page keeps to the stage's words, and the code card says the code's own once", () => {
+  // The figure's words, without its buttons: one of them is Replay.
+  const figure = flowMarkup("experience").replace(/<button[\s\S]*?<\/button>/g, "").replace(/<[^>]+>/g, " ");
+  const page = JSON.stringify([lesson.summary, lesson.resources, lesson.takeaway, lesson.concepts, figure,
+    leadSections("experience").map(({ title, sub, text }) => [title, sub, text])]);
+  assert.doesNotMatch(page, /\bdraft|\badmi(t|ssion)|\bstaging\b|\bcatalog\b|\breplay|\breviewer\b|\breject|\bchild/i);
+  for (const word of ["Proposer", "Candidate", "Grader", "Archive", "Practice Tasks", "Held-Out Tasks", "kept:",
+    "refused:"]) assert.ok(page.includes(word), word);
+  assert.match(lesson.codeAbout, /^The code calls a new skill a draft\. /);
+  assert.match(lesson.exampleAbout, /the code’s words: a new skill is drafted, and a kept one is admitted\.$/);
+  // What the scripted run cannot show is said once, under the figure.
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["flow"]);
+  assert.match(lesson.resources[0].note, /^A scripted model plays .* never that a model improves this way\.$/);
+  assert.equal(page.match(/scripted/gi).length, 1);
+});
+
+test("a skill is written only from a run whose report the grader found in the folder", () => {
+  assert.deepEqual(flowStages("experience").map((stage) => stage.name), ["Write", "Try", "Keep", "Failed run", "Refuse"]);
+  const written = frames.filter((state) => state.active.includes("writes"));
+  assert.deepEqual(written.map((state) => state.metrics.candidate[0]), ["monthly-report", "meals-total"]);
+  for (const [state, row] of [[written[0], "p1"], [written[1], "p3"]]) {
+    const name = state.metrics.candidate[0], [, passed] = EXPERIENCE_RUN.practice[Number(row[1]) - 1];
+    // The run stands read beside the lines written from it, which were not there a step before.
+    assert.ok(passed && shows(state, row) && state.active.includes(row), name);
     assert.ok(lines(name).every((key) => state.things[key].is === "is-new"), name);
+    assert.ok(lines(name).every((key) => !shows(frames[frames.indexOf(state) - 1], key)), name);
   }
-  // The June trial's answer says it saved, but the folder has no june.md: it fails, and the draft line stays dark.
-  const june = frames.find((state) => state.things.g2.show);
-  assert.ok(june.things.g2.is === "is-stopped" && !june.active.includes("draft"));
-  assert.equal(said("g2"), "june-report failed: answer 'Saved.'; no reports/june.md not drafted");
-  assert.equal(metric(frames.filter((state) => state.stage === "Draft").at(-1), "staging"), "meals-total, monthly-report");
+  // June's answer says it saved, and the folder has no report: nothing is written from that run.
+  const june = at("For June the agent says “Saved.”");
+  assert.equal(EXPERIENCE_RUN.practice[1][1], false);
+  assert.equal(frames[june].things.p2.is, "is-stopped");
+  assert.ok(frames[june + 1].stage === "Failed run" && shows(frames[june + 1], "nothing"));
+  for (const state of frames.filter((each) => each.stage === "Failed run")) {
+    assert.ok(!state.active.includes("writes"), state.caption);
+    assert.ok(Object.keys(LINES).every((name) => lines(name).every((key) => !shows(state, key))), state.caption);
+  }
 });
 
-test("approval is asked only after the replays show no held-out task did worse, and never for the regressing draft", () => {
-  const asked = frames.filter((state) => state.active.includes("ask"));
+test("each held-out task runs without the skill and with it, and the proposer never reads one", () => {
+  // The panel of the held-out tasks is not there while the first skill is written, and its title says why.
+  assert.ok(frames.filter((state) => state.stage === "Write").every((state) => state.hide.includes("heldPanel")));
+  assert.match(flowMarkup("experience"), /Held-Out Tasks, Hidden From the Proposer/);
+  for (const state of frames.filter((each) => each.active.includes("proposer")))
+    assert.ok(!state.active.some((id) => /^[rq]\d/.test(id)), state.caption);
+  // The first is shown one run at a time, in one place: it fails without the skill, and passes with it.
+  const without = frames[at("August’s held-out report fails without")], both = frames[at("With the skill it passes")];
+  assert.ok(shows(without, "r1a") && !shows(without, "r1") && !shows(both, "r1a") && shows(both, "r1"));
+  assert.deepEqual(without.things.r1a.at, both.things.r1.at);
+  // The line that made the difference is marked: the total per category that the August task does not ask for.
+  assert.equal(both.things.m4.is, "is-new");
+  assert.match(EXPERIENCE_RUN.skills["monthly-report"][6], /^3\. Add a "Total <category>: <sum>" line per category\.$/);
+  // The second skill turns the other task: its steps name July's receipts and July's file.
+  const named = frames[at("Its steps say July")];
+  assert.deepEqual(lines("meals-total").filter((key) => named.things[key].is === "is-stopped"), ["n2", "n4"]);
+  const [first, , third] = EXPERIENCE_RUN.skills["meals-total"].filter((line) => /^\d/.test(line));
+  assert.ok(first.includes('"July"') && third.includes("reports/july-meals.md"));
+  assert.ok(!/July|reports\//.test(EXPERIENCE_RUN.skills["monthly-report"].join("\n")));
+});
+
+test("a person is asked only when no held-out task got worse, and only her yes puts a skill in the archive", () => {
+  const worse = (name) => EXPERIENCE_RUN.held[name].some(([, before, after]) => !before && after);
+  assert.deepEqual([worse("monthly-report"), worse("meals-total")], [false, true]);
+  const asked = frames.filter((state) => state.active.includes("asks"));
   assert.equal(asked.length, 1);
-  const [ask] = asked;
-  // Both replays of monthly-report stand above the question, and neither is worse with it.
-  assert.ok(ask.things.r1.show && ask.things.r2.show && ask.things.h1.show);
-  assert.deepEqual([said("r1"), said("r2")], ["august-report: failed without it, passed with it",
-    "august-meals: passed without it, passed with it"]);
-  assert.ok(frames.indexOf(ask) > frames.findIndex((state) => state.things.r2.show));
-  // The person asked stands outside the runtime, beside Admission.
-  assert.match(figure, /class="flow-part is-node is-outside" data-part="reviewer"/);
-  // While meals-total is under review nobody is asked: its replay shows the August meals total falling, and the
-  // refusal follows with no question between.
-  const review = frames.filter((state) => state.things.h2.show);
-  assert.ok(review.length && review.every((state) => !state.active.includes("ask") && !state.active.includes("approve")));
-  const fell = review.find((state) => state.things.q2.show);
-  assert.equal(said("q2"), "august-meals: passed without it, failed with it");
-  assert.equal(fell.things.q2.is, "is-stopped");
-  const refused = frames.at(-1);
-  assert.equal(refused.things.q3.is, "is-stopped");
-  assert.equal(said("q3"), "refused: held-out tasks did worse with it: august-meals");
-});
-
-test("only the admitted skill reaches skills/, which the Catalog reads; the refused draft stays in staging", () => {
-  const moved = frames.filter((state) => state.active.includes("move"));
-  assert.equal(moved.length, 1);
-  const [move] = moved;
-  assert.equal(move.stage, "Approve");
-  assert.ok(move.things.mh2.show && !move.things.mh.show);
-  assert.deepEqual([said("mh"), said("mh2")], ["staging/monthly-report/SKILL.md drafted",
-    "skills/monthly-report/SKILL.md admitted"]);
-  assert.deepEqual([metric(move, "staging"), metric(move, "catalog")], ["meals-total", "monthly-report ok"]);
-  // Until the move nothing is listed; the refused draft keeps its place in staging/, marked refused.
-  assert.ok(frames.slice(0, frames.indexOf(move)).every((state) => metric(state, "catalog") === "—"));
-  const last = frames.at(-1);
-  assert.ok(last.things.nh2.show && !last.things.nh.show && last.things.mh2.show);
-  assert.equal(said("nh2"), "staging/meals-total/SKILL.md refused");
-  assert.deepEqual([metric(last, "staging"), metric(last, "catalog")], ["meals-total", "monthly-report ok"]);
-});
-
-test("a draft leaves staging/ only when admit_skill moves it, and a refusal moves nothing", () => {
-  // agent/ext/improve/experience.py moves a directory in one place, admit_skill, which admit reaches only past the refusal.
+  const [ask] = asked, yes = frames[frames.indexOf(ask) + 1];
+  assert.ok(ask.metrics.candidate[0] === "monthly-report" && shows(ask, "r1") && shows(ask, "r2") && !shows(ask, "l1"));
+  assert.ok(yes.active.includes("approves") && shows(yes, "l1") && kept(ask) === "—" && kept(yes) === "monthly-report");
+  // Kim stands outside the ring, and is not in the picture before she is asked.
+  assert.match(flowMarkup("experience"), /class="flow-part is-node is-outside" data-part="kim"/);
+  assert.ok(frames.slice(0, frames.indexOf(ask)).every((state) => state.hide.includes("kim")));
+  assert.ok(frames.slice(frames.indexOf(ask)).every((state) => !state.hide.includes("kim")));
+  // The other skill makes August's meals total fail. It is refused, and nobody is asked about it.
+  const fell = at("August’s meals total passed without the new skill"), last = frames.at(-1);
+  assert.equal(frames[fell].things.q2.is, "is-stopped");
+  assert.ok(frames.slice(fell).every((state) => !state.active.some((id) => ["asks", "kim", "approves"].includes(id))));
+  assert.ok(shows(last, "l2") && last.things.l2.is === "is-stopped" && kept(last) === "monthly-report");
+  assert.deepEqual(frames.slice(fell).map((state) => state.tag), ["problem", "problem", "fix"]);
+  // In the code too: the refusal returns before the call that asks, and only that call moves a skill.
   const source = readFileSync(new URL("../agent/ext/improve/experience.py", import.meta.url), "utf8");
+  const admit = source.slice(source.indexOf("def admit("));
   assert.equal(source.match(/shutil\.move\(/g).length, 1);
-  const admitCode = source.slice(source.indexOf("def admit("));
-  assert.ok(admitCode.indexOf("if worse:") < admitCode.indexOf("def admit_skill(")
-    && admitCode.indexOf("def admit_skill(") < admitCode.indexOf("shutil.move("));
-  // A draft's lines stay where they are; only its name's path changes, at the move, and the refused one's never does.
-  const at = (state, key) => state.things[key].at.join(",");
-  for (const key of [...lines("monthly-report"), ...lines("meals-total")]) {
-    const shown = frames.filter((state) => state.things[key].show);
-    assert.ok(shown.every((state) => at(state, key) === at(shown[0], key)), key);
-  }
-  const move = frames.findIndex((state) => state.active.includes("move"));
-  frames.forEach((state, n) => {
-    if (state.things.m1.show) assert.equal(state.things[n < move ? "mh" : "mh2"].show, true, state.caption);
-  });
-  assert.ok(!frames.some((state) => state.things.nh.show && state.things.nh2.show));
-  // The refusal is said where the refused draft stands, and nothing travels.
-  const refused = frames.filter((state) => state.stage === "Refuse").at(-1);
-  assert.equal(refused.caption, "So Admission refuses it before anyone is asked; it stays in staging/.");
-  assert.deepEqual(refused.active, ["admission"]);
-  assert.ok(!frames.some((state) => /goes back|returns? to staging/.test(state.caption)));
+  const places = ["if worse:", "def admit_skill(", "shutil.move(", ".perform(call, approve)"]
+    .map((text) => admit.indexOf(text));
+  assert.ok(places[0] > 0 && places.every((place, n) => n === 0 || place > places[n - 1]), places.join());
 });
 
-test("the film plays the example's run: two drafts, one approval, one refusal", () => {
+test("the film plays the example's run: two skills written, one approved, one refused", () => {
   const run = events("experience", {}).events;
   assert.deepEqual(run.filter((event) => event.label.startsWith("draft_skill")).map((event) => event.label),
     ["draft_skill(july-report) → monthly-report", "draft_skill(june-report) → None",
@@ -113,19 +142,19 @@ test("the film plays the example's run: two drafts, one approval, one refusal", 
   const approvals = run.filter((event) => event.kind === "approval");
   assert.deepEqual(approvals.map((event) => [event.label, event.status]),
     [["admit_skill monthly-report", "waiting"], ["approve(call) → True", "approved"]]);
-  // The replays come before the approval, and the refusal follows the regressing replay with no approval between.
-  const firstApproval = run.indexOf(approvals[0]);
-  assert.deepEqual(run.slice(firstApproval - 2, firstApproval).map((event) => event.label), [
+  // The held-out runs come before the approval, and the refusal follows the run that got worse, with nobody asked.
+  const first = run.indexOf(approvals[0]);
+  assert.deepEqual(run.slice(first - 2, first).map((event) => event.label), [
     "august-report: failed → passed with it", "august-meals: passed → passed with it"]);
   const refused = run.findIndex((event) => event.label.startsWith("refused"));
   assert.equal(run[refused - 1].label, "august-meals: passed → failed with it");
-  assert.ok(run.slice(firstApproval + 2).every((event) => event.kind !== "approval"));
-  assert.deepEqual(run.at(-1).bars.admitted.map((segment) => segment.label), ["monthly-report"]);
+  assert.ok(run.slice(first + 2).every((event) => event.kind !== "approval"));
+  // One skill goes through the whole loop before the next is written.
+  const labels = run.map((event) => event.label);
+  const moved = labels.indexOf("monthly-report moved to skills/");
+  assert.ok(moved > 0 && moved < labels.indexOf("draft_skill(july-meals) → meals-total"));
+  assert.deepEqual(run.at(-1).bars.kept.map((segment) => segment.label), ["monthly-report"]);
   assert.deepEqual(run.at(-1).bars.staged.map((segment) => segment.label), ["meals-total"]);
-  // The draft admitted names no month; the one refused names July and July's file.
-  assert.match(DRAFTS["monthly-report"].join("\n"), /^---\nname: monthly-report\n/);
-  assert.doesNotMatch(DRAFTS["monthly-report"].join("\n"), /July|reports\//);
-  assert.match(DRAFTS["meals-total"].join("\n"), /"July"[\s\S]*reports\/july-meals\.md/);
 });
 
 // The examples run offline with the standard library; python3 is skipped only where it is missing.
@@ -139,34 +168,36 @@ function python(args) {
   }
 }
 
-test("the figure's staging/ and Catalog read as examples/61_skills_from_experience.py runs", (t) => {
+test("the figure and the film go in the order examples/61_skills_from_experience.py prints", (t) => {
   const out = python(["-m", "examples.61_skills_from_experience"]);
   if (out === null) return t.skip("python3 is not installed");
-  // Each trial's grade, as the rows of the drafts' panel show it.
-  const graded = Object.fromEntries([...out.matchAll(/^([a-z]+-[a-z]+): (passed|failed): /gm)]
-    .map(([, id, outcome]) => [id, outcome]));
-  assert.deepEqual(Object.fromEntries(["g1", "g2", "g3"].map((key) => said(key).split(" ").slice(0, 2))
-    .map(([task, outcome]) => [task, outcome.replace(":", "")])), graded);
-  // The call the reviewer approves, and what the Catalog reads at the end.
-  const [, call] = out.match(/approval asked: (admit_skill [a-z-]+): approved/);
-  assert.ok(said("r3").includes(call));
-  const [, listed] = out.match(/^catalog reads: (.+)$/m);
-  assert.equal(frames.at(-1).metrics.catalog[0], listed);
-  // What staging/ holds as the example runs: each draft goes in as it is drafted, and leaves only once admitted; a
-  // refusal leaves it. The figure reads the same after each draft, after the admission and after the refusal.
-  const held = [], seen = [];
-  let under = null;
-  for (const line of out.split("\n")) {
-    const [, drafted] = line.match(/^ {2}drafted ([a-z-]+)$/) ?? [];
-    if (drafted) held.push(drafted), seen.push(stagedText(held));
-    const [, asked] = line.match(/^admit ([a-z-]+)\?$/) ?? [];
-    if (asked) under = asked;
-    if (/^ {2}admitted: /.test(line)) held.splice(held.indexOf(under), 1);
-    if (/^ {2}(admitted|refused): /.test(line)) seen.push(stagedText(held));
-  }
-  const [, staged] = out.match(/^staging: (.+)$/m);
-  assert.equal(stagedText(held), staged);
-  const changes = frames.map((state) => metric(state, "staging")).filter((text, n, all) => n === 0 || text !== all[n - 1]);
-  assert.deepEqual(changes, ["empty", ...seen.filter((text, n, all) => n === 0 || text !== all[n - 1])]);
-  assert.equal(metric(frames.at(-1), "staging"), staged);
+  // What becomes of each run, line by line: graded, written from or not, tried, asked about, kept or refused.
+  const told = out.split("\n").flatMap((line) => {
+    const [, run, graded] = line.match(/^([a-z]+-[a-z]+): (passed|failed): /) ?? [];
+    const [, skill] = line.match(/^ {2}drafted ([a-z-]+)$/) ?? [];
+    const [, name, before, after] = line.match(
+      /^ {2}([a-z]+-[a-z]+): (passed|failed) without it, (passed|failed) with it$/) ?? [];
+    const [, asked] = line.match(/^ {2}approval asked: admit_skill ([a-z-]+): approved$/) ?? [];
+    const [, end] = line.match(/^ {2}(admitted|refused): /) ?? [];
+    return run ? [`${run} ${graded}`] : skill ? [`writes ${skill}`] : name ? [`${name} ${before} ${after}`]
+      : asked ? [`asks about ${asked}`] : end ? [end === "admitted" ? "kept" : end] : [];
+  });
+  // The figure names a task by its id's words: july-report is the July report.
+  const id = (name) => name.toLowerCase().replace(" ", "-");
+  const results = (name) => EXPERIENCE_RUN.held[name].map(([held, before, after]) =>
+    `${id(held)} ${before ? "failed" : "passed"} ${after ? "failed" : "passed"}`);
+  const practice = EXPERIENCE_RUN.practice.map(([name, there]) => `${id(name)} ${there ? "passed" : "failed"}`);
+  assert.deepEqual(told, [practice[0], "writes monthly-report", ...results("monthly-report"),
+    "asks about monthly-report", "kept", practice[1], practice[2], "writes meals-total", ...results("meals-total"),
+    "refused"]);
+  // The same order on the page: the rows come in as the lines are printed.
+  const first = (key) => frames.findIndex((state) => shows(state, key));
+  const order = ["p1", "m1", "r1", "r2", "l1", "p2", "n1", "q1", "q2", "l2"].map(first);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.equal(first("p3"), first("n1"));
+  for (const [name] of [...EXPERIENCE_RUN.practice, ...EXPERIENCE_RUN.held["meals-total"]])
+    assert.ok(flowMarkup("experience").includes(`>${name}<`), name);
+  // What the agent can read at the end, and what it never does.
+  assert.equal(out.match(/^catalog reads: (.+)$/m)[1], kept(frames.at(-1)));
+  assert.equal(out.match(/^staging: (.+)$/m)[1], "meals-total");
 });

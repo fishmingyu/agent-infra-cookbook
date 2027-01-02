@@ -51,6 +51,12 @@ A `Catalog` reads trusted skill metadata, so a skill a model writes reaches one 
    approval.
 3. Only an approved draft moves into `root`; `installed(root)` loads what a `Catalog` should read.
 
+The approval covers the text as it was then. No digest is kept, so a file edited in `root` later is loaded without
+another question. MCP's [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview), which hosts are
+still adding, ties an approval to the files: a server must list every file of a skill with its SHA-256 digest and size,
+unless it marks the content as generated, the host must check both before it uses a file, and "A changed, added, or
+removed file revokes that approval".
+
 See [Prompts and skills from experience](../phase23-prompts-and-skills.md).
 
 ## Failure and lifetime

@@ -138,6 +138,11 @@ outcome/outbox commit. Its recovered `turns`, `usage`, `models` and `compaction_
 remain **unknown** (`None`), not zero. Ordinary outcomes copy those fields from
 the activation's `Run`, including failed responses and partial usage.
 
+No field of the record says what a child's [done check](verification.md) ruled on
+the answer, and `check_agent` and the parent's notice give the answer alone. When
+an answer was kept although the check did not pass it, its mark, the notice
+stored before it, is in the record's `messages`.
+
 `inputs(child)` shows current input state. `outcomes(child)` retains every
 captured activation, including failures before a later retry, with its attempt,
 activation revision and immutable outbox id. `events(child)` records transitions.

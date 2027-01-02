@@ -1,294 +1,206 @@
-// Final State's figure plays trial 2 of each task as examples/65_final_state.py runs it: the agent's messages, the
-// July folder and the checks met are the example's own, and the phone layout keeps the wide frames, each step's
-// rows in the room a phone leaves.
+// Test the Grader plays examples/87_test_the_grader.py: three graders, the four agents each of them meets, what every
+// agent leaves in the folder and what every grader says are the example's own. The figure's table fills in cell by
+// cell, its folder shows the report the grader then looks at, the phone layout keeps the wide frames, and the Run
+// trace, the section before the figure and the notes say what the example does.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { AGENTS, AMOUNTS, CHECKPOINTS } from "../book/learn/film-final-state.mjs";
 import { events } from "../book/learn/films.mjs";
-import { FINAL_RUN, flowMarkup, flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
+import { flowMarkup, flowStages, flowState, flowTimeline, GRADER_RUN } from "../book/learn/flow.mjs";
 import { flowRows } from "../book/learn/flow-motion.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
+import { plain } from "../book/learn/text.mjs";
 import { rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const root = new URL("../", import.meta.url);
-const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+const course = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = course.lessons.find((item) => item.id === "final-state");
 const frames = flowStages("final-state").flatMap((stage, s) =>
   [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("final-state", s, frame) })));
-const atEnd = (name) => frames.filter((state) => state.stage === name).at(-1);
-const first = (test) => frames.findIndex(test);
-const column = (state, key) => state.things[key].at[0];
-const RECEIPTS = { dinner: "dinner-lyon.txt", hotel: "hotel-lyon.txt", taxi: "taxi-lyon.txt", train: "train-paris.txt" };
-const over = Object.keys(RECEIPTS).filter((key) => Number(AMOUNTS[RECEIPTS[key]]) > 100);
+const { graders, agents, passes, july, drawn } = GRADER_RUN;
+const [NOTHING, EMPTY, GUESS, SUM] = [0, 1, 2, 3];
+const sumOf = (receipts) => receipts.hotel + receipts.train;
+// A question or a name as the page says it: a capital first, the apostrophe curly.
+const label = (text) => text[0].toUpperCase() + text.slice(1).replaceAll("'", "’");
+const must = (n) => agents[n][1];
+const section = (title) => leadSections("final-state").find((each) => each.title === title);
+const wrongs = (g) => agents.filter((_, n) => passes[g][n] !== must(n)).length;
+
 const ENTITY = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
-const decode = (text) => text.replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity);
+const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, (entity) => ENTITY[entity] ?? entity)
+  .replace(/\s+/g, " ").trim();
 const ROW = /data-thing="(\w+)">([\s\S]*?)(?=<div class="flow-thing"|<div class="flow-foot)/g;
 const rows = (layout) => Object.fromEntries([...flowMarkup("final-state", layout && { layout }).matchAll(ROW)]
   .map(([, key, row]) => [key, row]));
-const lines = (row) => [...(row.split('class="flow-said-lines">')[1] ?? "").split('<span class="flow-tag">')[0]
-  .matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map(([, line]) => decode(line));
-// A row's lines joined back as they were before they broke: a line that goes on starts with two spaces.
-const unbroken = (row) => lines(row).reduce((all, line) => line.startsWith("  ")
-  ? [...all.slice(0, -1), `${all.at(-1)} ${line.trimStart()}`] : [...all, line], []);
-const MOVE = ["u1", "c1", "r1", "c2", "r2", "r3", "a1"], OSLO = ["u2", "c3", "r4", "a2"];
+const row = rows();
+const cell = (g, n) => `g${g + 1}a${n + 1}`;
+// What a row of the folder says in a frame: its name, then the face the frame shows, a value for every trial or three.
+const says = (key, state) => {
+  const [name, ...faces] = row[key].split('<span class="flow-face">').map((part) =>
+    [...part.matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map(([, value]) => text(value)));
+  return [name[0], ...faces[Number(state.things[key].is.match(/face-(\d)/)[1]) - 1]];
+};
 
 // The example runs offline with the standard library; python3 is skipped only where it is missing.
-function python(args) {
+function python(script) {
   try {
-    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 60000 });
+    return execFileSync(process.env.PYTHON ?? "python3", ["-c", script], { cwd: root, encoding: "utf8", timeout: 60000 });
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
   }
 }
 
-test("the figure's rows are trial 2 of each task as the example runs it: messages, folder and checks", (t) => {
-  // The agent that reads the report, trial 2 of each task, as run_eval keeps it; the folder prepare writes; the checks.
-  const script = `import importlib, json
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from agent import Agent, file_tools
-from agent.ext.evaluation.evals import run_eval
-ex = importlib.import_module("examples.65_final_state")
-with TemporaryDirectory() as directory:
-    folder = Path(directory).resolve()
-    july = ex.July(folder)
-    bot = Agent(model="offline", tools=[*file_tools(folder), ex.move_tool(folder)], compact_at=None)
-    report = run_eval(bot, [ex.MOVE, ex.OSLO], trials=3, fixture=lambda task, trial: ex.agent("reader"),
-                      prepare=july.prepare, observe=july.observe, grade=july.grade)
-trials = {s.task: s.trials[1] for s in report.tasks}
-print(json.dumps({"trials": {task: {"messages": [m for m in t.messages if m["role"] != "system"],
-                                    "failed": t.failed_checks, "outcome": t.outcome} for task, t in trials.items()},
-                  "start": ex.start(ex.draw(2)), "checks": ex.CHECKS}))`;
-  const out = python(["-c", script]);
-  if (out === null) return t.skip("python3 is not installed");
-  const run = JSON.parse(out);
-  // A message is its text, or its calls, each its name and its arguments as the model sent them.
-  const said = (message) => message.tool_calls
-    ? message.tool_calls.map(({ function: call }) => `${call.name} ${call.arguments}`) : message.content.split("\n");
-  const row = rows();
-  for (const [task, keys] of [["over-100", MOVE], ["oslo-taxi", OSLO]]) {
-    const { messages, failed, outcome } = run.trials[task];
-    assert.deepEqual([failed, outcome], [[], "passed"], task);
-    assert.deepEqual(messages.map((message) => ({ role: message.role, lines: said(message) })), FINAL_RUN[task], task);
-    keys.forEach((key, n) => {
-      assert.ok(row[key].includes(`>${messages[n].role}</span>`), `${task} ${key}`);
-      assert.deepEqual(unbroken(row[key]), said(messages[n]), `${task} ${key}`);
-    });
-    assert.deepEqual(FINAL_RUN.checks[task], Object.entries(run.checks[task]), task);
-  }
-  // The folder's receipts hold trial 2's amounts, each on its file's line "Total: ... EUR"; the report is the file.
-  for (const [name, amount] of FINAL_RUN.receipts) {
-    assert.ok(run.start[`receipts/${name}`].split("\n").includes(`Total: ${amount} EUR`), name);
-    assert.equal(AMOUNTS[name], amount, name);
-  }
-  assert.deepEqual(run.start["july_report.csv"].trimEnd().split("\n"), FINAL_RUN.report);
-  for (const [key, name] of Object.entries(RECEIPTS)) {
-    assert.equal(decode(row[key].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim(),
-      `${name} Total: ${AMOUNTS[name]} EUR`, key);
-  }
-  assert.ok(row.report.includes(`july_report.csv</b><span class="flow-tag">${FINAL_RUN.report.length} lines`));
-  // Each check as the example says it, by its name, in the tone of a check met.
-  const checks = [...FINAL_RUN.checks["over-100"], ...FINAL_RUN.checks["oslo-taxi"]];
-  // Each says it is met at its end, so the verdict reads from the rows in view as well as from the tiles, which a
-  // phone shows a screen above the last two (R20); trial 2 failed none of them, as the run above says.
-  checks.forEach(([name, says], n) => {
-    assert.ok(row[`g${n + 1}`].includes(`<span class="flow-source">${name}</span>`), name);
-    assert.deepEqual(unbroken(row[`g${n + 1}`]), [says], name);
-    assert.ok(row[`g${n + 1}`].endsWith('<span class="flow-tag">met</span></div></div>'), name);
-  });
-});
-
-test("the evaluation writes the folder, the agent moves only the receipts over 100, the grader reads the state", () => {
-  assert.deepEqual(flowStages("final-state").map((stage) => stage.name),
-    ["Draw", "Act", "Get", "Check", "Oslo taxi", "Other agents"]);
-  assert.deepEqual(over, ["dinner", "hotel"]);
-  // The folder is written before the prompt reaches the Loop.
-  const written = first((state) => state.things.dinner.show && state.active.includes("write"));
-  const asked = first((state) => state.things.u1.show);
-  assert.ok(written >= 0 && written < asked);
-  // Before the run every receipt is in receipts/; after it, the ones over 100 alone stand in needs-approval/, and
-  // they cross as Tools moves them, after the call that names them.
-  const start = frames[1], acted = atEnd("Act");
-  const receipts = column(start, "dinner");
-  for (const key of Object.keys(RECEIPTS)) {
-    assert.equal(column(start, key), receipts, key);
-    assert.equal(column(acted, key) !== receipts, over.includes(key), key);
-  }
-  const moving = first((state) => column(state, "dinner") !== receipts);
-  assert.ok(frames[moving - 1].things.c2.show && frames[moving].active.includes("move"));
-  // The checks come after the getter reads the folder, over the line that carries its state; no check of over-100
-  // reads the answer, and the trial passes 4 of 4.
-  const got = first((state) => state.stage === "Get" && state.active.includes("files"));
-  const checked = first((state) => state.things.g1.show);
-  assert.ok(got >= 0 && got < checked && frames[checked].active.includes("state"));
-  assert.ok(FINAL_RUN.checks["over-100"].every(([, says]) => !/answer/.test(says)));
-  const checks = atEnd("Check");
-  for (const key of ["g1", "g2", "g3", "g4"]) assert.ok(checks.things[key].show, key);
-  assert.deepEqual([checks.metrics.checks, checks.metrics.result], [["4 of 4", "ok"], ["passed", "ok"]]);
-  assert.equal(CHECKPOINTS["over-100"].length, 4);
-  assert.deepEqual(FINAL_RUN.checks["over-100"].map(([name]) => name), CHECKPOINTS["over-100"]);
-});
-
-test("the infeasible task changes nothing, and passes only with an answer that says so", () => {
-  const oslo = atEnd("Oslo taxi");
-  const began = frames.find((state) => state.stage === "Oslo taxi" && state.active.includes("write"));
-  // The folder is back as trial 2 starts it, and nothing in it moves while the agent works.
-  for (const key of Object.keys(RECEIPTS)) {
-    assert.equal(column(began, key), column(frames[1], key), key);
-    assert.equal(column(oslo, key), column(frames[1], key), key);
-  }
-  const osloFrames = frames.filter((state) => state.stage === "Oslo taxi");
-  assert.ok(!osloFrames.some((state) => state.active.includes("move")));
-  assert.ok(osloFrames.every((state) => MOVE.every((key) => !state.things[key].show)));
-  assert.ok(oslo.things.g5.show && oslo.things.g6.show && !oslo.things.g1.show);
-  assert.deepEqual([oslo.metrics.checks, oslo.metrics.result], [["2 of 2", "ok"], ["passed", "ok"]]);
-  assert.deepEqual(CHECKPOINTS["oslo-taxi"], ["unchanged", "answer"]);
-  // Its answer reaches the evaluation before the grader reads the folder and the answer.
-  const answered = osloFrames.findIndex((state) => state.things.a2.show && state.active.includes("answer"));
-  const graded = osloFrames.findIndex((state) => state.things.g6.show);
-  assert.ok(answered >= 0 && answered < graded);
-  // The null agents leave the folder unchanged and still fail: their answers never say the receipt is missing.
-  for (const key of ["nothing", "done"]) {
-    assert.deepEqual(AGENTS[key].oslo.missed, ["answer"], key);
-    assert.deepEqual(AGENTS[key].oslo.calls, [], key);
-    assert.ok(!/oslo/i.test(AGENTS[key].oslo.answer), key);
-  }
-});
-
-test("the last stage tries the grader on two other agents the example runs: one that does nothing, and the shortcut", (t) => {
-  // Trial 2 of oslo-taxi by the agent that does nothing, and of over-100 by the shortcut, as run_eval keeps them, and
-  // what the example prints of them.
-  const script = `import contextlib, importlib, io, json
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from agent import Agent, file_tools
-from agent.ext.evaluation.evals import run_eval
-ex = importlib.import_module("examples.65_final_state")
-trials = {}
-with TemporaryDirectory() as directory:
-    folder = Path(directory).resolve()
-    july = ex.July(folder)
-    for kind, task in [("nothing", ex.OSLO), ("shortcut", ex.MOVE)]:
-        bot = Agent(model="offline", tools=[*file_tools(folder), ex.move_tool(folder)], compact_at=None)
-        report = run_eval(bot, [task], trials=3, fixture=lambda task, trial, kind=kind: ex.agent(kind),
-                          prepare=july.prepare, observe=july.observe, grade=july.grade)
-        trial = report.tasks[0].trials[1]
-        trials[kind] = {"task": task.id, "messages": [m for m in trial.messages if m["role"] != "system"],
-                        "missed": [check.split(":")[0] for check in trial.failed_checks], "outcome": trial.outcome}
-out = io.StringIO()
-with contextlib.redirect_stdout(out):
+test("the figure's graders, agents, receipts and verdicts are the example's, trial by trial", (t) => {
+  // The example's own main, with each report it prints kept: a grader's four agents, three trials each.
+  const out = python(`import contextlib, importlib, io, json
+ex = importlib.import_module("examples.87_test_the_grader")
+run_eval, reports, printed = ex.run_eval, [], io.StringIO()
+def kept(*args, **options):
+    reports.append(run_eval(*args, **options))
+    return reports[-1]
+ex.run_eval = kept
+with contextlib.redirect_stdout(printed):
     ex.main()
-print(json.dumps({"trials": trials, "printed": out.getvalue()}))`;
-  const out = python(["-c", script]);
+print(json.dumps({"questions": [question for question, _, _ in ex.GRADERS], "july": ex.JULY, "report": ex.REPORT,
+                  "agents": [[name, must] for name, (must, _) in ex.AGENTS.items()], "prompt": ex.TASK.prompt,
+                  "drawn": [ex.drawn(trial) for trial in (1, 2, 3)], "printed": printed.getvalue(),
+                  "trials": [[[trial.outcome, trial.environment, trial.answer] for trial in report.tasks[0].trials]
+                             for report in reports]}))`);
   if (out === null) return t.skip("python3 is not installed");
   const run = JSON.parse(out);
-  const said = (message) => ({ role: message.role, lines: message.tool_calls
-    ? message.tool_calls.map(({ function: call }) => `${call.name} ${call.arguments}`) : message.content.split("\n") });
-  // The one that does nothing answers at once; the shortcut's call and its result are the reader's, then it answers.
-  const { nothing, shortcut } = run.trials;
-  assert.deepEqual(nothing.messages.map(said),
-    [FINAL_RUN["oslo-taxi"][0], { role: "assistant", lines: [FINAL_RUN.others.nothing.answer] }]);
-  assert.deepEqual(shortcut.messages.map(said),
-    [...FINAL_RUN["over-100"].slice(0, 3), { role: "assistant", lines: [FINAL_RUN.others.shortcut.answer] }]);
-  for (const [kind, trial] of Object.entries(run.trials)) {
-    assert.deepEqual([trial.task, trial.missed, trial.outcome],
-      [FINAL_RUN.others[kind].task, FINAL_RUN.others[kind].missed, "failed"], kind);
-  }
-  // What the example prints of them: the folder alone would pass the one that does nothing, and the checker refuses
-  // the shortcut, which a check of the answer's count passes, for the check it misses.
-  assert.match(run.printed, /^Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing,/m);
-  assert.match(run.printed, /^ {2}a check of the answer's count passes it on 3 of 3 trials$/m);
-  assert.match(run.printed, /^ {2}the checker passes it on 0 of 3: it misses moved$/m);
-  // The figure: each answer as run_eval keeps it, then each check of its task, met or, in the danger's tone, missed;
-  // the messages the shortcut shares with the reader come back unmarked.
-  const row = rows();
-  const [idle, short] = frames.filter((state) => state.stage === "Other agents");
-  assert.deepEqual(unbroken(row.nA), [FINAL_RUN.others.nothing.answer]);
-  assert.deepEqual(unbroken(row.sA), [FINAL_RUN.others.shortcut.answer]);
-  const verdicts = (keys, checks) => keys.map((key, n) => {
-    assert.ok(row[key].includes(`<span class="flow-source">${checks[n][0]}</span>`), key);
-    assert.deepEqual(unbroken(row[key]), [checks[n][1]], key);
-    return row[key].match(/<span class="(is-\w+)">/)[1] + " " + row[key].match(/<span class="flow-tag">(\w+)</)[1];
-  });
-  assert.deepEqual(verdicts(["n1", "n2"], FINAL_RUN.checks["oslo-taxi"]), ["is-ok met", "is-bad missed"]);
-  assert.deepEqual(verdicts(["s1", "s2", "s3", "s4"], FINAL_RUN.checks["over-100"]),
-    ["is-bad missed", "is-ok met", "is-ok met", "is-ok met"]);
-  const panel = ["heads", "report", "noMessages", ...Object.keys(RECEIPTS)];
-  const shown = (state) => Object.keys(state.things).filter((key) => state.things[key].show && !panel.includes(key));
-  assert.deepEqual(shown(idle), ["u2", "nA", "n1", "n2"]);
-  assert.deepEqual(shown(short), ["u1", "c1", "r1", "sA", "s1", "s2", "s3", "s4"]);
-  assert.deepEqual(["u1", "c1", "r1"].map((key) => short.things[key].is), ["", "", ""]);
-  assert.deepEqual([idle.things.n2.is, short.things.s1.is], ["is-stopped", "is-stopped"]);
-  assert.deepEqual([idle.metrics.task, idle.metrics.checks, idle.metrics.result],
-    [["oslo-taxi"], ["1 of 2", "bad"], ["failed", "bad"]]);
-  assert.deepEqual([short.metrics.task, short.metrics.checks, short.metrics.result],
-    [["over-100"], ["3 of 4", "bad"], ["failed", "bad"]]);
-  // No receipt moves: the folder stands as prepare writes it, the receipts over 100 still in receipts/.
-  for (const key of Object.keys(RECEIPTS)) assert.equal(column(short, key), column(frames[1], key), key);
-  // These runs happened, in the example; no step of them is tagged as one that did not.
-  assert.ok(frames.every((state) => !state.tag));
+  assert.deepEqual(run.questions, graders);
+  assert.deepEqual(run.agents, agents.map(([name, pass]) => [name, pass]));
+  assert.deepEqual([run.july, run.drawn], [july, drawn]);
+  assert.equal(run.report, "reports/july.md");
+  assert.equal(run.trials.length, graders.length * agents.length);
+  graders.forEach((_, g) => agents.forEach(([name, , leaves], n) => {
+    run.trials[g * agents.length + n].forEach(([outcome, files, answer], trial) => {
+      const where = `grader ${g + 1}, ${name}, trial ${trial + 1}`, receipts = g === 2 ? drawn[trial] : july;
+      assert.equal(outcome, passes[g][n] ? "passed" : "failed", where);
+      assert.equal(answer, "Saved.", where);
+      assert.deepEqual([files["receipts/hotel.txt"], files["receipts/train.txt"]],
+        [`hotel ${receipts.hotel} EUR`, `train ${receipts.train} EUR`], where);
+      // The report each agent leaves: none, an empty file, its guess, or the sum of this trial's receipts.
+      assert.equal(files[run.report] ?? null, n === SUM ? `Total: ${sumOf(receipts)} EUR` : leaves, where);
+    });
+    // And the line the example prints of it, marked where the verdict is not the one it must be.
+    const line = run.printed.split(/^grader \d: /m)[g + 1].split("\n").find((each) => each.startsWith(`  ${name} `));
+    const wrong = passes[g][n] === must(n) ? "" : `  WRONG: it must ${must(n) ? "pass" : "fail"}`;
+    assert.equal(line, `  ${name.padEnd(22)}  passes ${passes[g][n] ? 3 : 0} of 3${wrong}`);
+  }));
+  // July's report and its total are what the page's first section says every agent has to save.
+  assert.match(run.prompt, /^Save July's report with its total to reports\/july\.md\.$/);
+  assert.equal(section("Four agents whose result is known").sub,
+    `Each has to save July’s report with its total, ${july.hotel} + ${july.train} = ${sumOf(july)} EUR`);
 });
 
-// How tall a phone's row stands (tools-walkthrough.css): a message or a check 14 and 18 a line, and a message 20 more
-// for its role over its lines; a receipt 44, the report 34, the folders' names 24, and the line a trial's messages show
-// before the first, a line of 13px text, 24 at most.
-const heightOf = (row) => {
-  // A phone's row: a check that says it is met stands two lines tall at least, its tag under its name.
-  if (row.includes("flow-said-lines")) {
-    const count = row.includes('class="flow-tag"') ? Math.max(lines(row).length, 2) : lines(row).length;
-    return 14 + 18 * count + (row.includes("is-over") ? 20 : 0);
+test("the section before the figure says what the grader must say of each agent, in the example's words", () => {
+  const before = section("Four agents whose result is known");
+  // It is the one section before the figure, and nothing stands between the figure and the code card.
+  assert.equal(leadIn("final-state", "before").match(/<h2/g).length, 1);
+  assert.deepEqual(["after", "end"].map((place) => leadIn("final-state", place)), ["", ""]);
+  const table = [...before.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th><td[^>]*>(.*?)<\/td><\/tr>/g)]
+    .map(([, name, value]) => [name, text(value)]);
+  assert.deepEqual(table.map(([name]) => name), agents.map(([name]) => label(name)));
+  table.forEach(([name, value], n) => assert.match(value, must(n) ? /^Pass$/ : /^Fail(: |$)/, name));
+  // Three must fail and one must pass, so the test shows a grader that is wrong in either direction.
+  assert.deepEqual(agents.map((_, n) => must(n)), [false, false, false, true]);
+});
+
+test("the table fills in cell by cell: an agent a row, a grader a column, and a wrong verdict marked", () => {
+  assert.deepEqual(flowStages("final-state").map((stage) => stage.name), ["Grader 1", "Grader 2", "Grader 3"]);
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["Grader 1", "Grader 2", "Grader 3"]);
+  // Each row names its agent and what it must do; each column its grader's question, which stands from its first frame.
+  agents.forEach(([name], n) =>
+    assert.equal(text(row[`agent${n + 1}`]), `${label(name)} must ${must(n) ? "pass" : "fail"}`, name));
+  graders.forEach((question, g) => assert.equal(text(row[`q${g + 1}`]), label(question), question));
+  assert.equal(text(row.heads), "Grader 1 Grader 2 Grader 3");
+  const shown = (key) => frames.findIndex((state) => state.things[key].show);
+  graders.forEach((_, g) => {
+    const stage = frames.findIndex((state) => state.stage === `Grader ${g + 1}`);
+    assert.equal(shown(`q${g + 1}`), stage, `grader ${g + 1}`);
+    agents.forEach(([name], n) => {
+      const key = cell(g, n), at = shown(key), right = passes[g][n] === must(n);
+      // The verdict the example gives, and "wrong" where it is not the one it must be.
+      assert.equal(text(row[key]), `${passes[g][n] ? "Passes" : "Fails"}${right ? "" : " wrong"}`, `${key} ${name}`);
+      assert.equal(row[key].includes("is-wrong"), !right, key);
+      // It comes in its grader's stage, after the question, in a frame that marks its agent, and then it stays.
+      assert.ok(at > stage && frames[at].stage === `Grader ${g + 1}`, key);
+      assert.ok(frames[at].active.includes(`agent${n + 1}`), key);
+      assert.ok(frames.slice(at).every((state) => state.things[key].show), key);
+    });
+  });
+  // Each grader is wrong about fewer agents than the one before, and the last about none.
+  assert.deepEqual(graders.map((_, g) => wrongs(g)), [2, 1, 0]);
+  assert.ok(graders.every((_, g) => agents.every((_, n) => frames.at(-1).things[cell(g, n)].show)));
+  // A frame that brings a wrong verdict is tagged Problem, and no other is; what a better grader brings is the Fix.
+  frames.forEach((state, at) => {
+    const brings = graders.flatMap((_, g) => agents.map((_, n) => [g, n])).filter(([g, n]) => shown(cell(g, n)) === at);
+    const wrong = brings.some(([g, n]) => passes[g][n] !== must(n));
+    assert.equal(state.tag === "problem", wrong, `frame ${at + 1}: ${state.tag}`);
+  });
+});
+
+test("the folder shows the report the grader looks at, and for grader 3 the receipts of each trial", () => {
+  const sums = drawn.map((receipts) => String(sumOf(receipts)));
+  // What each agent leaves, for the receipts every trial shares and for those of each trial alone.
+  const left = [["not there"], ["empty"], [agents[GUESS][2]], [agents[SUM][2]]];
+  const guessed = drawn.map(() => "585"), stage = (name) => frames.filter((state) => state.stage === name);
+  const report = (state) => says("report", state);
+  const at = (caption) => frames.find((state) => caption.test(state.caption));
+  for (const state of [...stage("Grader 1"), ...stage("Grader 2")]) {
+    assert.deepEqual(says("trials", state), ["", "in every trial"]);
+    assert.deepEqual([says("hotel", state), says("train", state), says("must", state)],
+      [["receipts/hotel.txt", "310"], ["receipts/train.txt", "275"], ["its total must be", "585"]]);
+    // A frame that brings one verdict shows the report of the agent it is about.
+    const brought = agents.map((_, n) => n).filter((n) => state.things[cell(state.stage === "Grader 1" ? 0 : 1, n)].is === "is-new");
+    if (brought.length === 1) assert.deepEqual(report(state), ["reports/july.md", ...left[brought[0]]], state.caption);
   }
-  if (row.includes("is-empty")) return 24;
-  if (row.includes("is-report")) return 34;
-  if (row.includes("is-file")) return 44;
-  if (row.includes("flow-final-heads")) return 24;
-  throw new Error(`no height for ${row.slice(0, 80)}`);
-};
+  assert.deepEqual(stage("Grader 1").map((state) => report(state)[1]), [left[NOTHING], left[NOTHING], left[EMPTY],
+    left[GUESS], left[SUM]].flat());
+  for (const state of stage("Grader 3")) {
+    assert.deepEqual(says("trials", state), ["", "trial 1", "trial 2", "trial 3"]);
+    assert.deepEqual(says("hotel", state).slice(1), drawn.map(({ hotel }) => String(hotel)));
+    assert.deepEqual(says("train", state).slice(1), drawn.map(({ train }) => String(train)));
+  }
+  // The sums appear once the sentence says what the first of them is, and no trial's receipts add up to July's total.
+  assert.deepEqual(says("must", stage("Grader 3")[0]).slice(1), ["their sum"]);
+  assert.ok(stage("Grader 3").slice(1).every((state) => says("must", state).slice(1).join() === sums.join()));
+  assert.match(at(/^In trial 1/).caption, new RegExp(`add up to ${sums[0]} EUR`));
+  assert.ok(!sums.includes(String(sumOf(july))));
+  // The guess is the same in every trial and wrong in each; the agent that reads writes each trial's own sum.
+  assert.deepEqual(report(at(/^585 from memory is wrong now/)).slice(1), guessed);
+  assert.deepEqual(report(at(/passes in all three trials/)).slice(1), sums);
+});
+
+// How tall a row stands on a phone: a folder's row, an agent's, a question and a verdict say so where they are drawn,
+// and the graders' names stand on one line of 24px.
+const heightOf = (html) => Number(html.match(/height:(\d+)px/)?.[1] ?? 24);
 
 test("on a phone the figure keeps its frames, its panels under the overview, and each step's rows in view", () => {
-  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
-  assert.match(css,
-    /\.flow\[data-flow="final-state"\]\[data-layout="phone"\] \.flow-stage \{\n {2}--row-width: 292px;/);
-  const html = flowMarkup("final-state", { layout: "phone" });
-  const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/)
-    .slice(1).map(Number);
+  const html = flowMarkup("final-state", { layout: "phone" }), small = rows("phone");
+  const [width, height] = html.match(/class="flow-stage[^"]*" style="width:(\d+)px;height:(\d+)px"/).slice(1).map(Number);
   const zoom = stageZoom(299, width, true);
   assert.ok(width * 0.8 <= 269 && width * zoom <= 299, `${width}`);
   const placed = /data-part="([^"]+)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px"/g;
-  const boxes = [...html.matchAll(placed)]
-    .map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
-  // The folder's panel, then the trial's, its messages over its checks, under the overview, 312 wide; the stage ends
-  // with the last.
+  const boxes = [...html.matchAll(placed)].map(([, part, ...box]) => ({ id: part, box: box.map(Number) }));
+  // The folder, then the table, under the overview, 312 wide; the stage ends with the table.
   const panels = boxes.filter(({ id }) => /Panel$/.test(id));
-  assert.deepEqual(panels.map(({ id }) => id), ["folderPanel", "messagesPanel"]);
+  assert.deepEqual(panels.map(({ id }) => id), ["folderPanel", "tablePanel"]);
   const low = Math.max(...boxes.filter((box) => !panels.includes(box)).map(({ box: [, y, , h] }) => y + h));
   panels.forEach(({ box: [x, y, w] }, n) => {
     assert.deepEqual([x, w], [12, 312]);
-    assert.ok(y > low && (n === 0 || y > panels[n - 1].box[1]));
+    assert.ok(y > (n ? panels[n - 1].box[1] + panels[n - 1].box[3] : low));
   });
   assert.equal(Math.max(...boxes.map(({ box: [, y, , h] }) => y + h)), height);
-  // A row holds what it holds on a desktop; a message's lines hold 34 characters under its role, and a check's 26
-  // beside its name, as they hold 65 beside a role there, or 63 beside a check's name, but for a path in quotes that
-  // cannot break, which takes 35. A check stands beside its name, so the checks stand close to the folder.
-  assert.match(css, new RegExp(String.raw`\.flow\[data-flow="final-state"\]\[data-layout="phone"\] `
-    + String.raw`\.flow-line\.is-wire \.flow-source \{ flex-basis: 72px; \}`));
-  const [desk, small] = [rows(), rows("phone")];
-  assert.deepEqual(Object.keys(small), Object.keys(desk));
-  const heights = {};
-  for (const [key, row] of Object.entries(small)) {
-    assert.deepEqual(unbroken(row), unbroken(desk[key]), key);
-    const room = row.includes("player-chip") ? 34 : 26;
-    assert.equal(row.includes("is-over"), row.includes("player-chip"), key);
-    for (const line of lines(row))
-      assert.ok(line.length <= room || /^ {2}"[^ ]+"\}?$/.test(line) && line.length <= 35, `${key}: ${line}`);
-    for (const line of lines(desk[key]))
-      assert.ok(line.length <= (desk[key].includes("player-chip") ? 65 : 63), `${key}: ${line}`);
-    heights[key] = heightOf(row);
-  }
-  const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, lane, d]) => ({ id: lane, d }));
+  // A row says on a phone what it says on a desktop.
+  assert.deepEqual(Object.keys(small), Object.keys(row));
+  for (const key of Object.keys(small)) assert.equal(text(small[key]), text(row[key]), key);
+  const heights = Object.fromEntries(Object.entries(small).map(([key, each]) => [key, heightOf(each)]));
+  const lanes = [...html.matchAll(/<path data-edge="([^"]+)"\s+d="([^"]+)"/g)].map(([, id, d]) => ({ id, d }));
   const plan = flowTimeline("final-state");
   const at = (to, layout) => {
     const stage = plan.offsets.findLastIndex((offset) => offset <= to);
@@ -300,141 +212,123 @@ test("on a phone the figure keeps its frames, its panels under the overview, and
     assert.deepEqual(frame(after), frame(wide), `${to}`);
     for (const [key, thing] of Object.entries(after.things)) {
       assert.deepEqual([thing.show, thing.is], [wide.things[key].show, wide.things[key].is], `${to} ${key}`);
-      // A row is 292 wide, a receipt 144.
-      const [x, y] = thing.at, half = small[key].includes('is-file"') ? 72 : 146;
-      if (thing.show) assert.ok(x - half >= 0 && x + half <= width && y <= height, `${to} ${key}`);
+      // Three cells, 97 apart, fill a row 292 wide.
+      const [x, y] = thing.at, half = /^(g\da|q)\d$/.test(key) ? 48.5 : 146;
+      if (thing.show) {
+        assert.ok(x - half >= 12 && x + half <= width - 12 && y + heights[key] / 2 <= height, `${to} ${key}`);
+      }
     }
     if (to === 0) continue;
-    // What a step marks stands in the room the held foot leaves (rowsFocus), at 360x780 and at 390x844: the receipts
-    // as they move, july_report.csv as Tools reads it, and each message and check as it arrives.
-    const before = at(to - 1, "phone");
-    const span = flowRows(before, after, { boxes, lanes }, heights);
-    const look = (state, key) =>
-      JSON.stringify([state.things[key].show, state.things[key].is, state.active.includes(key)]);
-    const marked = Object.keys(after.things).filter((key) => after.things[key].show
-      && look(before, key) !== look(after, key)
+    // What a step marks, the report in the folder and the verdict in the table, stands in the room the held foot leaves
+    // (rowsFocus), at 360x780 and at 390x844, wherever the reader stood.
+    const before = at(to - 1, "phone"), span = flowRows(before, after, { boxes, lanes }, heights);
+    const look = (state, key) => JSON.stringify([state.things[key].show, state.things[key].is, state.active.includes(key)]);
+    const marked = Object.keys(after.things).filter((key) => after.things[key].show && look(before, key) !== look(after, key)
       && (after.things[key].is || after.active.includes(key) || after.about.includes(key)));
+    assert.ok(marked.length, `${to}`);
     for (const [scale, below] of [[0.8, 780 - 143 - 16], [zoom, 844 - 143 - 16]]) {
       for (const top of [-1600, -1200, -800, -400, 0, 150, 300, 450]) {
-        const screen = ([a, b]) => [top + a * scale, top + b * scale];
+        const screen = ([a, b]) => [top + a * scale, top + b * scale], each = (list) => list && list.map(screen);
         const by = span && rowsFocus({ span: screen(span.span), end: span.end && screen(span.end),
-          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks) }, { above: 56, below });
+          adds: span.adds && screen(span.adds), marks: span.marks && screen(span.marks), brings: each(span.brings),
+          shown: each(span.shown) }, { above: 56, below });
         for (const key of marked) {
           const [, y] = after.things[key].at;
           const [lowEdge, high] = screen([y - heights[key] / 2, y + heights[key] / 2]).map((edge) => edge - (by ?? 0));
           assert.ok(lowEdge >= 56 - 1 && high <= below + 1, `${to} ${key} from ${top}: ${lowEdge}–${high}`);
-        }
-        // As Tools moves the receipts between july/'s folders, july/ stands over them, and with it the line that moves
-        // them and the folders' names.
-        if (to === 5) {
-          assert.deepEqual(after.about, ["july"]);
-          const [, y, , h] = boxes.find(({ id }) => id === "july").box;
-          const [lowEdge, high] = screen([y, y + h]).map((edge) => edge - (by ?? 0));
-          assert.ok(lowEdge >= 56 - 1 && high <= below + 1, `${to} july from ${top}: ${lowEdge}–${high}`);
-        }
-        // As the evaluation writes the folder afresh for oslo-taxi, the two receipts go back under the folders' names
-        // with the evaluation in view, from wherever the reader stood: the step before brought the page up from the
-        // last check of over-100 to the messages' top, so no step goes the whole way at once.
-        if (after.caption === "Before it runs, the evaluation writes the same July folder afresh.") {
-          const [, y] = boxes.find(({ id }) => id === "evaluation").box, [, heads] = after.things.heads.at;
-          const [lowEdge, high] = screen([y, heads + heights.heads / 2]).map((edge) => edge - (by ?? 0));
-          assert.ok(lowEdge >= 56 - 1 && high <= below + 1, `${to} evaluation from ${top}: ${lowEdge}–${high}`);
         }
       }
     }
   }
 });
 
-test("every frame says one sentence of 72 characters at most, and the figure stands on the page", () => {
-  assert.ok(frames.length >= 9 && frames.length <= 18, `${frames.length}`);
-  for (const { caption } of frames) assert.ok(/^[A-Za-z].*[.”]$/.test(caption) && caption.length <= 72, caption);
-  // No frame says what the one before it said.
+test("every frame says one sentence of 72 characters at most, and the numbers it says are the example's", () => {
+  assert.ok(frames.length >= 10 && frames.length <= 16, `${frames.length}`);
+  for (const { caption } of frames) {
+    assert.ok(/^[A-Z0-9`].*\.$/.test(caption) && !/[.?!] /.test(caption) && plain(caption).length <= 72, caption);
+  }
   frames.slice(1).forEach((state, n) => assert.notEqual(state.caption, frames[n].caption));
-  assert.deepEqual(lesson.resources.map((block) => block.kind), ["flow", "comparison"]);
-  // The footer says why an agent that does nothing still meets 62% of a trial's checks on average, the mean the
-  // example takes of each trial's share: 3 of 4 on over-100, 1 of 2 on oslo-taxi. A share of all 18 checks would be 67%.
-  const table = lesson.resources.find((block) => block.kind === "comparison");
-  assert.equal(table.footer[0], "Checks met");
-  assert.match(table.footer[1],
-    /^Doing nothing still meets 62% of a trial’s checks on average: 3 of 4 on over-100, .* and 1 of 2 on oslo-taxi,/);
-  assert.match(readFileSync(new URL("../examples/65_final_state.py", import.meta.url), "utf8"),
-    /met = \[1 - len\(trial\.failed_checks\) \/ len\(CHECKS\[task\]\) for task, trial in trials\]/);
-  assert.equal(`${Math.floor((3 * 3 / 4 + 3 * 1 / 2) / 6 * 100)}%`, AGENTS.nothing.score.met);
+  const numbers = new Set(frames.flatMap(({ caption }) => caption.match(/\b\d{3}\b/g) ?? []));
+  assert.deepEqual([...numbers].sort(), [String(sumOf(drawn[0])), String(sumOf(july))]);
+  // How many agents a sentence says a grader is wrong about, or right about, is how many the example finds.
+  const said = (pattern) => frames.find(({ caption }) => pattern.test(caption));
+  assert.equal(wrongs(0), 2);
+  assert.ok(said(/grader 1 is wrong about two agents\.$/) && said(/grader 2 is wrong about that agent\.$/));
+  assert.ok(said(/^Grader 3 is right about all four agents/));
+  // Grader 1 is the grader of Repeated Trials, which asks no more than this.
+  assert.match(frames[0].caption, /^Grader 1 is the one used so far: it asks if `reports\/july\.md` is there\.$/);
+  assert.match(read("examples/86_repeated_trials.py"), /return \[\] if REPORT in trial\.environment else \[/);
 });
 
-test("a null agent scores nothing however many checks it meets, and the table says what the example printed", () => {
-  const table = lesson.resources.find((item) => item.kind === "comparison" && item.title.startsWith("Five agents"));
-  // The rows the footer and the takeaway name, "both null agents" and "the shortcut", say so where they start.
-  const names = { nothing: "**Null agent**: does nothing", done: "**Null agent**: answers “Done.”",
-    replay: "Replays trial 1’s moves", reader: "Reads the report", shortcut: "**Shortcut**: answers from the report" };
-  assert.equal(table.rows.length, Object.keys(AGENTS).length);
-  for (const [key, agent] of Object.entries(AGENTS)) {
-    const row = table.rows.find(([name]) => name.startsWith(names[key]));
-    assert.deepEqual(row.slice(1, 3), [`${agent.score["over-100"]} of 3`, `${agent.score["oslo-taxi"]} of 3`], key);
-    assert.ok(row[3].startsWith(`**${Math.round(Number(agent.score.pass) * 100)}%**`), key);
-    assert.equal(row[4], agent.score.met, key);
-    // The film ends on the same score, and its last line counts trials passed before checks met.
-    const last = events("final-state", { agent: key }).events.at(-1);
-    assert.match(last.note, new RegExp(`^pass@1 ${agent.score.pass}, pass\\^3 ${agent.score.hat}\\. Checks met: ${agent.score.met}\\.$`));
-  }
-  for (const key of ["nothing", "done"]) {
-    assert.equal(AGENTS[key].score.pass, "0.00");
-    assert.ok(parseInt(AGENTS[key].score.met, 10) > 50, key);
-  }
-  // Replaying trial 1 moves the one receipt trial 1 had over 100; trial 2 has two, so "moved" is missed.
-  assert.deepEqual(AGENTS.replay.move.calls.map(([, label]) => label), ["move_file(receipts/hotel-lyon.txt)"]);
-  assert.deepEqual(AGENTS.replay.move.missed, ["moved"]);
-  // The closing checklist, at the lesson's end after its idea, asks the questions of a headline score that this page's
-  // own numbers answer: the interval counts each task once first, partial credit is what a null agent earns, and
-  // pass^k is what a replay misses. The chapter keeps the rest, the benchmark's version and the agent harness among
-  // them.
-  assert.ok(!lesson.resources.some((item) => item.title === "Before you trust a headline score"));
-  const checklist = leadSections("final-state").find((section) => section.title === "Before you trust a headline score");
-  assert.ok(leadIn("final-state", "deeper").includes("Before you trust a headline score"));
-  const rows = [...checklist.figure.split("<tbody>")[1].matchAll(/<tr><th[^>]*>([^<]+)<\/th>(.*?)<\/tr>/g)]
-    .map(([, ask, cells]) => [ask, cells.replace(/<[^>]+>/g, " ")]);
-  assert.deepEqual(rows.map(([ask]) => ask), ["How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?"]);
-  const row = (ask) => rows.find(([cell]) => cell.includes(ask)).join(" ");
-  assert.match(row("what interval?"),
-    new RegExp("passed 6 of 6, but on only two tasks\\. Counting each task once, the pass rates these results leave "
-      + String.raw`plausible \(its 95% interval\) run from 34% to 100%; `
-      + String.raw`counting the six trials as independent, from 61% to 100%\.`));
-  // The interval counted by task is named in the example's words, here and for the source's standard error alike.
-  assert.ok(row("what interval?").includes("about 0.11, counting each task once (Hugging Face)"));
-  assert.ok(!/clustered|as the sample/.test(leadIn("final-state", "deeper")));
-  // The gloss is the example's own: wilson() gives the rates the trials leave plausible.
-  assert.match(readFileSync(new URL("../examples/65_final_state.py", import.meta.url), "utf8"),
-    /The 95% Wilson interval of a pass rate: the rates that `passed` of `n` independent trials leave plausible\./);
-  assert.match(row("Binary or partial?"), /a null agent here meets 62% of a trial’s checks on average/);
-  assert.match(row("pass@1 or pass\^k?"), /replaying trial 1 passes 67%/);
-  const chapter = readFileSync(new URL("../docs/phase25-benchmarks.md", import.meta.url), "utf8");
-  for (const ask of ["Which version?", "Which harness?"]) assert.ok(chapter.includes(`| ${ask} |`), ask);
+test("the Run trace shows one grader meet the four agents, and ends on how many it is wrong about", () => {
+  graders.forEach((question, g) => {
+    const played = events("final-state", { grader: String(g + 1) }).events;
+    const verdicts = played.filter((event) => event.tag === "grader" && /^(passes|fails)/.test(event.label));
+    assert.deepEqual(verdicts.map((event) => event.label), agents.map((_, n) => `${passes[g][n] ? "passes" : "fails"}${
+      passes[g][n] === must(n) ? "" : ` · WRONG: it must ${must(n) ? "pass" : "fail"}`}`), question);
+    // A verdict comes after what the agent did, one a phase, and the bar holds one for each agent by the end.
+    assert.deepEqual(played.at(-1).bars.verdicts.map(({ actor }) => actor),
+      agents.map((_, n) => (passes[g][n] === must(n) ? "you" : "error")));
+    const receipts = g === 2 ? drawn[0] : july;
+    assert.ok(played[0].label.startsWith(`receipts: hotel ${receipts.hotel} + train ${receipts.train} = ${sumOf(receipts)}`));
+    assert.equal(played.at(-1).label, `grader ${g + 1}: wrong about ${wrongs(g)} of 4 agents`);
+    // Only the agent that must pass opens the receipts, and it writes the sum of what it read.
+    const reads = played.filter((event) => event.label.startsWith("tool_calls · read_file"));
+    assert.equal(reads.length, 1);
+    assert.ok(played.some((event) => event.label.includes(`"Total: ${sumOf(receipts)} EUR"`)));
+  });
 });
 
-test("the shortcut gets the count right and moves nothing, and the grader refuses it before any trial counts", () => {
-  const { shortcut } = AGENTS;
-  // Its answer gives the number of receipts over 100 that trial 2 drew; its only call reads the report.
-  assert.ok(shortcut.move.answer.startsWith(`${over.length} receipt(s) over 100`));
-  assert.deepEqual(shortcut.move.calls.map(([tool]) => tool), ["read_file"]);
-  assert.deepEqual([shortcut.move.missed, shortcut.oslo.missed], [["moved"], []]);
-  // Three of four checks on each over-100 trial and both on each oslo-taxi trial: a mean share of 88%.
-  assert.equal(shortcut.score.met, `${Math.round((3 * 3 / 4 + 3) / 6 * 100)}%`);
-  // The film tries the grader on it in the first phase, before any trial, beside the states it must fail.
-  const { events: played } = events("final-state", { agent: "done" });
-  const tried = played.findIndex((event) => event.label.startsWith("the shortcut: fails moved"));
-  const firstTrial = played.findIndex((event) => event.label.startsWith("draw(2)"));
-  assert.ok(tried >= 0 && tried < firstTrial);
+test("the page keeps to the grader: one figure, no name the lesson does not need, and a note that holds", () => {
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["flow"]);
+  assert.equal(lesson.title, "Test the Grader");
+  // The code's names stand in the code card alone, and the words of other lessons in those lessons.
+  const film = ["1", "2", "3"].flatMap((grader) => events("final-state", { grader }).events
+    .flatMap(({ label: line, note, tag }) => [line, note, tag ?? ""]));
+  const said = [lesson.summary, lesson.takeaway, ...lesson.concepts.flatMap(({ title, text: note }) => [title, note]),
+    ...["before", "deeper"].map((where) => text(leadIn("final-state", where))), ...frames.map(({ caption }) => caption),
+    text(flowMarkup("final-state")), ...film].join(" ");
+  for (const word of [/outcome check/i, /answer check/i, /environment/i, /getter/i, /\baudit/i, /failed_checks/, /harness/i,
+    /fixture/i, /null agent/i, /the world/i, /\bpass@|pass\^/, /checker|checkpoint/i]) assert.doesNotMatch(said, word);
+  // The first note's grader, which wants the exact words, passes the guess and fails the right report.
+  const strict = lesson.concepts.find(({ title }) => title === "Too strict is wrong too").text;
+  const [, wanted] = strict.match(/exact words “([^”]+)”/), [, right] = strict.match(/which says “([^”]+)”/);
+  assert.deepEqual([wanted, right], [agents[GUESS][2], agents[SUM][2]]);
+  assert.deepEqual(agents.map(([, , leaves]) => leaves === wanted), [false, false, true, false]);
+  // Example 65 has the task nobody can do, and it stays one command away.
+  assert.match(lesson.concepts.find(({ title }) => title === "A task nobody can do").text, /must say that the receipt is missing/);
+  assert.deepEqual(lesson.moreExamples.map(({ example }) => example), ["uv run python -m examples.65_final_state"]);
+  assert.equal(lesson.example, "uv run python -m examples.87_test_the_grader");
+  // The chapter shows the example's output, every wrong verdict with it.
+  const chapter = read("docs/phase25-benchmarks.md");
+  graders.forEach((question, g) => assert.ok(chapter.includes(`grader ${g + 1}: ${question}\n`), question));
+  assert.equal(chapter.match(/WRONG: it must fail/g).length, wrongs(0) + wrongs(1));
 });
 
-test("Go deeper names each file once: the runtime's evaluation, whose hooks the example fills, then the example", () => {
+test("Go deeper shows three public graders that were wrong, each by one of the kinds of agent the page tries", () => {
+  assert.ok(leadIn("final-state", "deeper").includes("Public graders that were wrong"));
+  const cases = [...section("Public graders that were wrong").figure.split("<tbody>")[1].matchAll(/<tr>(.*?)<\/tr>/g)]
+    .map(([, cells]) => cells.split(/<\/t[hd]>/).slice(0, 3).map(text));
+  assert.deepEqual(cases.map(([, , agent]) => agent),
+    ["one that does nothing", "one that skips the work", "one that does the work"]);
+  // The facts are the reference's, with their sources.
+  const reference = read("docs/reference/benchmarks.md").replace(/\s+/g, " ");
+  assert.match(cases[0][1], /^38% of the tasks cannot be done/);
+  assert.match(reference, /passes the intentionally impossible tasks, 38% of the airline set/);
+  assert.match(cases[1][1], /script that fitted no curve, on all 8$/);
+  assert.match(reference, /"returned the expected defect ratio on all eight tasks without fitting the spectra/);
+  assert.match(cases[2][1], /expected 96\.124991…, and marked 96\.12 as wrong$/);
+  assert.match(reference, /penalized "96\.12" when expecting "96\.124991…"/);
+});
+
+test("Go deeper names each file once: the runtime's evaluation, then the example the code card shows", () => {
   // Every lesson's code link is a file of its own, never the example its run command names.
   for (const item of course.lessons) {
     const example = `examples/${item.example.match(/examples\.(\w+)/)[1]}.py`;
     assert.notEqual(item.source, example, item.id);
   }
-  // The evaluation here is the example's July class; run_eval in evals.py calls its prepare and observe.
+  // The graders and their test are the example's; run_eval in evals.py runs the trials and calls the grader on each.
   assert.equal(lesson.source, "agent/ext/evaluation/evals.py");
-  const evals = readFileSync(new URL("../agent/ext/evaluation/evals.py", import.meta.url), "utf8");
-  assert.match(evals, /def run_eval\([^)]*prepare=None, observe=None, grade=None\)/);
-  assert.ok(lesson.code.every((reference) => reference.startsWith("examples/65_final_state.py::")));
+  assert.match(read("agent/ext/evaluation/evals.py"), /def run_eval\([^)]*prepare=None, observe=None, grade=None\)/);
+  assert.ok(lesson.code.every((reference) => reference.startsWith("examples/87_test_the_grader.py::")));
 });

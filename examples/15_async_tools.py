@@ -1,131 +1,69 @@
-"""Phase 7, offline: the model starts three reads at once; the contact lookup starts from the attendee sheet while
-the event page is still being read, and the announcement is prepared only once the PDF, the contacts and the style
-are in. Each request is printed with the results that joined it and what the model asked for.
+"""Phase 7, offline: Ada wants July's total, which takes three slow reads. One after another they take all three times
+added up, 60 seconds. As background tools they run together: each call returns a task id at once, each result joins
+the first request after its read is done, and the answer comes after 30 seconds, as long as the longest read.
 
-Scripted replies stand in for the model, and functions in memory for the files and the announcement; nothing is
-sent. Events keep the run in the order the lesson draws (ASYNC_RUN in book/learn/film-async.mjs).
+Scripted replies stand in for the model. A clock the example moves stands in for the seconds, so the run takes a
+fraction of a second and prints the same lines every time; it counts the reads, and no time for a model request.
 """
 
 import json
-import threading
-import time
 
 from agent import Agent, ScriptedClient, Tool
 from agent.ext.scale.async_tools import NOTIFICATION, AsyncTools
-from examples._offline import async_tools_chat
+from examples._offline import MovedClock, july_chat
 
-# The request each task ends during, once that request is out and never sooner: the sheet while request 2 waits,
-# the style while request 3 is being written, the page while request 4 waits, the contacts while request 5 is being
-# written, the PDF and the announcement while requests 6 and 8 wait.
-ENDS = {"read_xls": 2, "read_style": 3, "read_html": 4, "fetch_contacts": 5, "save_pdf": 6, "send": 8}
-out = [threading.Event() for _ in range(10)]  # out[n] is set once request n has gone out
-lookup_started = threading.Event()
-finished = set()
-observed = {}
-
-
-def ends(tool, value):
-    """Return a task's value once the request it ends during has gone out, and note that the task has ended."""
-    if not out[ENDS[tool]].wait(5):
-        raise RuntimeError(f"request {ENDS[tool]} never went out")
-    finished.add(tool)
-    return value
+ASK = "Total July: bank export, cash receipts, card statement."
+# Each read: its source, the seconds it takes, and what it returns.
+READS = {
+    "read_bank": ("the bank export", 30, "310 EUR by bank"),
+    "read_cash": ("the cash receipts", 20, "60 EUR in cash"),
+    "read_card": ("the card statement", 10, "215 EUR by card"),
+}
+clock = MovedClock()
 
 
-def read_html():
-    if not lookup_started.wait(5):  # the page is still being read when the contact lookup starts
-        raise RuntimeError("the contact lookup never started")
-    return ends("read_html", {"title": "Opening keynote", "text": "Systems have independent resources."})
+def slow_read(name):
+    source, seconds, found = READS[name]
+
+    def read():
+        clock.sleep(seconds)
+        return found
+
+    return Tool(name, f"Read what July cost from {source}", {}, read)
 
 
-def read_xls():
-    return ends("read_xls", [{"name": "Noor", "email": "noor@example.test"}])
+def ask(tools, inbox=None, at_once=3):
+    """Ada's request, from second 0: the run, and the second each of its model requests went out."""
+    clock.now, sent, reply = 0, [], july_chat(clock, at_once)
+
+    def model(messages, **options):
+        sent.append(clock.now)
+        return reply(messages, **options)
+
+    agent = Agent(model="offline", client=ScriptedClient(model), tools=tools, inbox=inbox, compact_at=None)
+    return agent.run(ASK), sent
 
 
-def read_style():
-    return ends("read_style", {"font": "sans-serif"})
+reads = [slow_read(name) for name in READS]
+runs = {"one call per request": ask(reads, at_once=1), "all in one batch": ask(reads)}
+with AsyncTools(reads) as background:
+    runs["in the background"] = ask(background.tools(), inbox=background.finished)
 
+print("reads:", ", ".join(f"{name} {seconds} s" for name, (_, seconds, _) in READS.items()))
+for way, (run, sent) in runs.items():
+    print(f"{way}: {sent[-1]} s, {run.turns} model requests")
 
-def fetch_contacts(rows):
-    observed["lookup started while the page was read"] = "read_html" not in finished
-    lookup_started.set()
-    return ends("fetch_contacts", [row["email"] for row in rows] + ["chair@example.test"])
-
-
-def save_pdf(html):
-    return ends("save_pdf", {"path": "event.pdf", "summary": html["title"] + ": " + html["text"]})
-
-
-def send(pdf, contacts, style):
-    observed["send waited for all inputs"] = {"save_pdf", "fetch_contacts", "read_style"} <= finished
-    if not observed["send waited for all inputs"]:
-        raise RuntimeError("send was proposed before all its inputs were in")
-    return ends("send", {"answer": f"Prepared {pdf['path']} for {len(contacts)} contacts using {style['font']}.",
-                         "network_messages_sent": 0})
-
-
-chat = async_tools_chat()
-
-
-def model(messages, **kwargs):
-    """The scripted model at the lesson's pace. A task that ends while request n is being written, not while a
-    wait_tasks call waits, has ended before the reply comes back; the reply was fixed by what the request carried."""
-    number = sum(message["role"] == "assistant" for message in messages) + 1
-    out[number].set()
-    reply = chat(messages, **kwargs)
-    if '"wait_tasks"' not in reply:
-        for tool in [tool for tool, during in ENDS.items() if during == number]:
-            while any(task["tool"] == tool and task["status"] == "running" for task in background.records):
-                time.sleep(0.01)
-    return reply
-
-
-specs = [
-    Tool("read_html", "Read the event page", {"type": "object", "properties": {}}, read_html),
-    Tool("read_xls", "Read the attendee sheet's rows", {"type": "object", "properties": {}}, read_xls),
-    Tool("read_style", "Read the style settings", {"type": "object", "properties": {}}, read_style),
-    Tool("fetch_contacts", "Look up contacts from the attendee rows", {"type": "object",
-         "properties": {"rows": {"type": "array"}}, "required": ["rows"]}, fetch_contacts),
-    Tool("save_pdf", "Summarize the event page into a PDF record held in memory", {"type": "object",
-         "properties": {"html": {"type": "object"}}, "required": ["html"]}, save_pdf),
-    Tool("send", "Prepare the announcement without sending any network message", {"type": "object",
-         "properties": {"pdf": {"type": "object"}, "contacts": {"type": "array"}, "style": {"type": "object"}},
-         "required": ["pdf", "contacts", "style"]}, send),
-]
-
-try:
-    with AsyncTools(specs) as background:
-        agent = Agent(model="offline", tools=background.tools(), inbox=background.finished, compact_at=None,
-                      client=ScriptedClient(model))
-        result = agent.run("Summarize the event page and prepare the announcement.", max_turns=30)
-finally:
-    for request in out:
-        request.set()
-    lookup_started.set()
-print("mode: turn-boundary asynchronous tools")
-replies = {message["tool_call_id"]: json.loads(message["content"]) for message in result.messages
-           if message["role"] == "tool"}
-
-
-def asked(call):
-    """A call by its tool's name; a wait_tasks call with the counts it returned."""
-    name, reply = call["function"]["name"], replies[call["id"]]
-    if name != "wait_tasks":
-        return name
-    return f"{name} -> {json.dumps({key: reply[key] for key in ('ready', 'pending')})}"
-
-
-# Each request, with the reports its inbox took, and what the model asked for in reply.
-joined, number = [], 0
-for message in result.messages:
-    if message["role"] == "notice":
-        joined.append(json.loads(message["content"].removeprefix(NOTIFICATION))["tool"])
+# The background run, request by request: the second it went out, what joined it, and the model's reply.
+run, sent = runs["in the background"]
+number, ids, done = 0, 0, []
+for message in run.messages:
+    if message["role"] == "tool":
+        ids += "id" in json.loads(message["content"])
+    elif message["role"] == "notice":
+        done.append(json.loads(message["content"].removeprefix(NOTIFICATION))["tool"])
     elif message["role"] == "assistant":
-        number += 1
-        calls = ", ".join(asked(call) for call in message.get("tool_calls") or [])
-        print(f"request {number} with {', '.join(joined) or 'no results'}: {calls or 'the answer'}")
-        joined = []
-print("lookup started while the page was read:", observed["lookup started while the page was read"])
-print("send waited for all inputs:", observed["send waited for all inputs"])
-print("answer:", result.content)
-print("network messages sent: 0")
+        joined = f" with {ids} task ids" if ids else f" with the result of {', '.join(done)}" if done else ""
+        calls = ", ".join(call["function"]["name"] for call in message.get("tool_calls") or [])
+        reply = [f"says \"{message['content']}\""] * bool(message["content"]) + [f"calls {calls}"] * bool(calls)
+        print(f"  {sent[number]:>2} s  request {number + 1}{joined}: {' and '.join(reply)}")
+        number, ids, done = number + 1, 0, []

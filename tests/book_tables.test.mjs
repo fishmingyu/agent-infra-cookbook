@@ -61,8 +61,8 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
   assert.equal(cellText("**Passed**"), '<strong class="cell-lead">Passed</strong>');
   assert.equal(cellText("Files the **file tools** change"), "Files the <strong>file tools</strong> change");
   // A meaning in a list of terms answers first the same way.
-  const experience = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "experience"));
-  assert.match(experience, /<dt>The reviewer<span class="cell-sep">: <\/span><span class="row-detail">a person<\/span><\/dt><dd><strong class="cell-lead">Approval, after replays<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">The call that moves the draft, admit_skill, needs approval; the approval request/);
+  const durable = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "durable"));
+  assert.match(durable, /<dt>Session<\/dt><dd><strong class="cell-lead">The conversation<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">A reply’s calls are saved here once all have results/);
   // Every table in the course reads the same with its marks taken out: a split adds a line break and nothing else, so a
   // screen reader and a copy keep every word and stop.
   const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'")
@@ -155,11 +155,10 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   const verdicts = Object.entries(tables).filter(([, block]) => verdictColumn(block) > 0)
     .map(([key, block]) => [key, block.columns[verdictColumn(block)]]);
   // The toned verdicts of a few words, and a column of leads alone; never a table of values that are all a few words,
-  // whose values compare at one width, nor a toned column whose cells argue at length, as Resolved's clean grader's.
-  // Optimize the Prompt's comparison with other loops stands at its end, after its idea, as a still table.
-  assert.deepEqual(verdicts, [
-    ["trajectory: Six trials of one task, told apart by their records", "In the score"],
-  ]);
+  // whose values compare at one width, nor a toned column whose cells argue at length. Held-Out Tasks' comparison with
+  // other loops stands under Go deeper, past its idea, as a still table. No table of the course has such a column now;
+  // the two that had one are kept below, where they pin how it is shared.
+  assert.deepEqual(verdicts, []);
   for (const [key, block] of Object.entries(tables)) {
     const markup = tableOf(block);
     const at = verdictColumn(block);
@@ -188,9 +187,10 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   assert.ok(nameShare(cachingTable) * 1.5 > 40);
   assert.match(tableShares(cachingTable), /--name-narrow: 40%$/);
   // Self-Edit's "Holds?" stood 388px wide for "Yes" and "No" beside its evidence at 1440 (R9-C2): it takes what "With
-  // the model frozen." needs. Trajectory's "In the score" takes what its heading needs, and its trials, beside one
-  // column of records, stand on one line (R9-C3). Self-Edit's claims now close its page as a table of two columns;
-  // the table they made, kept here, still pins how a toned verdict beside its grounds is shared.
+  // the model frozen." needs. The trials' "In the score" takes what its heading needs, and the trials, beside one
+  // column of records, stand on one line (R9-C3). Self-Edit's claims now close its page as a table of two columns, and
+  // Why a Trial Failed says what each trial needs in place of how it scored; the tables they made, kept here, still pin
+  // how a toned verdict beside its grounds is shared.
   const selfEdit = { title: "Claims", columns: ["Claim", "Holds?", "Evidence"], toneColumn: "Holds?",
     rowTones: ["ok", "ok", "", "bad", "bad", "bad", ""], rows: [
       ["An agent that edits its own scaffold scores higher", "**Yes.** With the model frozen.",
@@ -209,10 +209,21 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
       ["The gains carry to a new benchmark", "**To a nearby one**",
         "**44.0% → 49.0%.** The Huxley-Gödel Machine’s agent from SWE-bench Verified, against its ancestor, on SWE-bench "
           + "Lite."]] };
-  assert.equal(verdictColumn(selfEdit), 1);
-  const trajectory = tables["trajectory: Six trials of one task, told apart by their records"];
+  const trials = { title: "Trials", columns: ["Trial", "In the score", "Its record says"], toneColumn: "In the score",
+    rowTones: ["ok", "bad", "bad", "bad", "bad", "bad"], rows: [
+      ["1 · Writes reports/july.md and answers “Saved.”", "**Passed**", "—"],
+      ["2 · Answers “Saved.” at once", "**Not passed**", "**No action.** It made no tool call."],
+      ["3 · Its write is refused: read-only file system", "**Not passed**",
+        "**Tool error.** The refused write raised OSError."],
+      ["4 · Its export_pdf tool needs reportlab, which is not installed", "**Not passed**",
+        "**Tool error.** The missing module raised ModuleNotFoundError."],
+      ["5 · Writes july.md outside reports/", "**Not passed**",
+        "**Wrong result.** It acted, and the report is missing."],
+      ["6 · Writes a draft at each model request and never answers", "**Not passed**",
+        "**Out of turns.** It used all 4 model requests its max_turns allows."]] };
+  for (const block of [selfEdit, trials]) assert.equal(verdictColumn(block), 1);
   assert.deepEqual([nameShare(selfEdit), verdictShare(selfEdit)], [26, 21]);
-  assert.deepEqual([nameShare(trajectory), verdictShare(trajectory)], [40, 15]);
+  assert.deepEqual([nameShare(trials), verdictShare(trials)], [40, 15]);
   // A verdict needs a column of sentences beside it, and the names keep 26% where those sentences need the room.
   const short = { columns: ["Claim", "Holds?", "Evidence"], rowTones: ["ok", "bad"], toneColumn: "Holds?" };
   assert.equal(verdictColumn({ ...short, rows: [["a", "**Yes**", "b"], ["c", "**No**", "d"]] }), -1);

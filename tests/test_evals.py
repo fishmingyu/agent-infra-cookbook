@@ -85,13 +85,30 @@ def test_invalid_task_files_are_rejected(tasks, tmp_path):
 
 
 @pytest.mark.parametrize("expect", [
-    [], [{"type": "equals_typo", "value": "5"}],
+    [{"type": "equals_typo", "value": "5"}],
     [{"type": "equals", "value": "5", "ignore-case": True}],
     [{"type": "contains", "value": ""}], [{"type": "regex", "value": "("}],
 ])
 def test_tasks_constructed_in_code_reject_invalid_checks(expect):
     with pytest.raises(ValueError):
         task(expect=expect)
+
+
+def test_a_task_without_a_check_needs_a_grader_and_then_the_grader_decides(agent):
+    bare = EvalTask("t", 1, "Save the report.")
+    asked = []
+
+    def chat(**kwargs):
+        asked.append(kwargs)
+        return reply("Saved.")
+
+    with pytest.raises(ValueError, match="task t: needs a check in expect, or a grader"):
+        run_eval(agent, [task(id="first"), bare], fixture=lambda task, trial: chat,
+                 prepare=lambda task, trial: asked.append("reset"))
+    assert asked == []  # refused before the first task's request, and before anything is reset
+    outcomes = [run_eval(agent, [bare], fixture=lambda task, trial: chat, grade=lambda trial: missing).tasks[0]
+                .trials[0].outcome for missing in ([], ["no report"])]
+    assert outcomes == ["passed", "failed"]
 
 
 @pytest.mark.parametrize("check, answer, ok", [
@@ -238,7 +255,7 @@ def test_each_failure_is_named_by_what_its_record_shows(agent):
     trials = {
         "passed": [reply(calls=[{"a": 2, "b": 3}]), reply("5")],
         "no action": [reply("5 is saved")],  # passes the answer check; the grader below finds nothing saved
-        "tool error: ModuleNotFoundError": [call("save", {"path": "q3.pdf"}), reply("Saved.")],
+        "tool error: ModuleNotFoundError": [call("save", {"path": "july.pdf"}), reply("Saved.")],
         "wrong result": [reply(calls=[{"a": 2, "b": 4}]), reply("6")],
         "out of turns": [reply(calls=[{"a": 2, "b": 3}])] * 3,
         "unscored": [APIConnectionError("offline")],
@@ -264,6 +281,18 @@ def test_a_tool_error_cut_to_its_size_limit_is_named_without_its_type():
         "role": "tool", "tool_call_id": "c0", "content": '{"error": {"type": "OSE…'}],
         audit=[{"kind": "tool_execution", "call_id": "c0", "tool": "save", "failed": True, "ran": True}])
     assert failure_cause(trial) == "tool error"
+
+
+@pytest.mark.parametrize("statuses, acted, cause", [
+    (["refused", "unverified"], True, "unverified"), (["refused", "verified"], True, "wrong result"),
+    (["could_not_run"], True, "wrong result"), (["observed"], True, "wrong result"),
+    (["unverified", "verified"], True, "wrong result"), (["unverified"], False, "no action"),
+])
+def test_a_wrong_answer_its_own_done_check_had_failed_is_named_unverified(statuses, acted, cause):
+    calls = [{"role": "assistant", "content": None, "tool_calls": [{"id": "c0"}]}] if acted else []
+    trial = Trial("t", 1, 1, "failed", answer="Saved.", messages=calls,
+                  audit=[{"kind": "done_check", "check": {"status": status}} for status in statuses])
+    assert failure_cause(trial) == cause
 
 
 def test_a_task_file_may_carry_a_canary_that_never_reaches_a_task(tmp_path):

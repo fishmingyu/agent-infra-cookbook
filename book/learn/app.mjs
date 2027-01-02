@@ -20,13 +20,13 @@ import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
 import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup } from "./lead-ins.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
-import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
-import { askFallbacks, emphasis, plain } from "./text.mjs";
+import { hasTrace, lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
+import { askFallbacks, emphasis, lastWord, plain, searchable } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard } from "./code-card.mjs";
 import { commandWords } from "./highlight.mjs";
 import { laidOut, watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
-import { glidePage } from "./figure-motion.mjs";
+import { drawOnce, glidePage } from "./figure-motion.mjs";
 import { headerHeight } from "./timeline.mjs";
 import { checkpointAnswers } from "./checkpoint-answers.mjs";
 import { mountJumps } from "./lesson-jumps.mjs";
@@ -38,6 +38,8 @@ const searchDialog = document.querySelector("#search-dialog");
 const resetDialog = document.querySelector("#reset-dialog");
 const STORAGE = "agent-lab-progress-v1";
 const THEME = "agent-lab-theme-v1";
+// The language a reader chose, which index.html opens the book in on a later visit.
+const LANGUAGE = "agent-lab-language-v1";
 const paths = {
   arrow: "M4 8h12m-5-5 5 5-5 5",
   back: "M12 8H4m5-5-5 5 5 5",
@@ -84,8 +86,46 @@ const githubLink = () => html`<a class="icon-button github-link" href="${onGitHu
   ><svg class="icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
     ><path d="${GITHUB_MARK}" /></svg
 ></a>`;
+// The same page in the book's other language, each language named in its own words. The English book is at the site's
+// root and the Chinese one, built from it (scripts/build_book.py), in zh/. The root opens the Chinese book where the
+// browser asks for it, so the address of EN says that English was chosen (index.html), in a tab of its own too.
+const CHINESE = document.documentElement.lang === "zh-CN";
+const languageLink = () => CHINESE
+  ? html`<a class="icon-button language-link" href="../?lang=en${escape(location.hash)}" data-action="language"
+      lang="en" hreflang="en" title="Read in English">EN</a>`
+  : html`<a class="icon-button language-link" href="zh/${escape(location.hash)}" data-action="language" lang="zh-CN"
+      hreflang="zh-CN" title="阅读中文版">中文</a>`;
+// A reader who changes the language stays where they were reading: a press on the link keeps which of the page's texts
+// and figures is first on the screen, how much of it is `past` the screen's top, and how far `under` it one stands that
+// starts on the screen. The page in the other language, which has the same ones in the same order, opens there.
+const PLACE = "agent-lab-place-v1";
+const FIGURES = ":is(.walkthrough, .so-figure, .player)";
+const placesOf = (main) => main.querySelectorAll(`:is(h1, h2, h3, p, li, dt, dd, tr, pre, ${FIGURES})`
+  + `:not(${FIGURES} *, .lesson-in-english)`);
+function keepPlace() {
+  const places = [...placesOf(app.querySelector("#main"))], line = headerHeight();
+  const at = places.findIndex((place) => place.getBoundingClientRect().bottom > line);
+  if (!window.scrollY || at < 0) return;
+  const { top, height } = places[at].getBoundingClientRect();
+  sessionStorage.setItem(PLACE, JSON.stringify({ hash: location.hash, chinese: !CHINESE, at,
+    past: Math.max(0, line - top) / height, under: Math.max(0, top - line) }));
+}
+function keptPlace() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(PLACE));
+    sessionStorage.removeItem(PLACE);
+    return kept?.hash === location.hash && kept.chinese === CHINESE ? kept : null;
+  } catch {
+    return null;
+  }
+}
+function goToPlace(main, { at, past, under }) {
+  const place = placesOf(main)[at]?.getBoundingClientRect();
+  if (!place) return;
+  window.scrollTo({ top: scrollY + place.top + past * place.height - under - headerHeight(), behavior: "instant" });
+}
 // A lesson's summary is a line, not a sentence: it is shown without a closing stop wherever it stands.
-const summaryOf = (lesson) => emphasis(lesson.summary.replace(/\.$/, ""));
+const summaryOf = (lesson) => emphasis(lesson.summary.replace(/[.。]$/, ""));
 // Interpolated user text must be escaped before composing trusted markup.
 const html = (parts, ...values) =>
   parts.reduce((output, part, index) => output + part + (index < values.length ? values[index] : ""), "");
@@ -110,6 +150,20 @@ function stored(key, fallback) {
   }
 }
 
+// What the reader has done, as the browser keeps it for both of the book's languages, whatever an earlier visit left
+// there.
+function savedProgress() {
+  let saved = stored(STORAGE, {});
+  if (!saved || Array.isArray(saved) || typeof saved !== "object") saved = {};
+  if (!Array.isArray(saved.completed)) saved.completed = [];
+  // The course is one line: every lesson in order, the optional ones marked. A route saved by an earlier visit is
+  // dropped.
+  delete saved.path;
+  if (!saved.notes || Array.isArray(saved.notes) || typeof saved.notes !== "object") saved.notes = {};
+  if (!saved.firstTry || Array.isArray(saved.firstTry) || typeof saved.firstTry !== "object") saved.firstTry = {};
+  return migrateProgress(saved);
+}
+
 let requestMarkup = "";
 let releaseRequest = null;
 let releaseTools = null;
@@ -121,15 +175,7 @@ function coursePages() { return [curriculum.introduction, ...lessons]; }
 function finishedIds() { return new Set([...progress.completed, ...(progress.introDone ? [curriculum.introduction.id] : [])]); }
 let curriculum;
 let lessons;
-let progress = stored(STORAGE, {});
-if (!progress || Array.isArray(progress) || typeof progress !== "object") progress = {};
-if (!Array.isArray(progress.completed)) progress.completed = [];
-// The course is one line: every lesson in order, the optional ones marked. A route saved by an earlier visit is dropped.
-delete progress.path;
-if (!progress.notes || Array.isArray(progress.notes) || typeof progress.notes !== "object") progress.notes = {};
-if (!progress.firstTry || Array.isArray(progress.firstTry) || typeof progress.firstTry !== "object")
-  progress.firstTry = {};
-progress = migrateProgress(progress);
+let progress = savedProgress();
 let storageAvailable = true;
 let theme = stored(THEME, "light") === "dark" ? "dark" : "light";
 document.documentElement.dataset.theme = theme;
@@ -141,6 +187,19 @@ function persist() {
   } catch {
     storageAvailable = false;
   }
+}
+
+// The whole page changes theme in one frame: no color eases from the old theme while the rest has changed.
+function showTheme(next) {
+  if (next === theme) return;
+  theme = next;
+  document.documentElement.classList.add("is-switching-theme");
+  document.documentElement.dataset.theme = theme;
+  const settled = () => document.documentElement.classList.remove("is-switching-theme");
+  requestAnimationFrame(() => requestAnimationFrame(settled));
+  const themeButton = document.querySelector(".theme-button");
+  themeButton.innerHTML = icon(theme === "light" ? "moon" : "sun");
+  themeButton.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
 }
 
 function readRoute() {
@@ -216,6 +275,7 @@ function header(lesson) {
       <button class="search-button" data-action="search" aria-label="Search the course">
         ${icon("search")}<span>Find a lesson</span><kbd>/</kbd>
       </button>
+      ${languageLink()}
       ${githubLink()}
       <button
         class="icon-button theme-button"
@@ -464,6 +524,7 @@ function goDeeper(lesson) {
           <h3>In the repository</h3>
           <ul class="more-list">
             ${moreEntry(onGitHub(lesson.doc), chapter, "The full chapter")}
+            ${lesson.guide ? moreEntry(onGitHub(lesson.guide.doc), lesson.guide.title, escape(lesson.guide.note)) : ""}
             ${moreEntry(onGitHub(lesson.source), lesson.source, "The code behind this lesson")}
             ${moreEntry(
               onGitHub(example),
@@ -477,7 +538,7 @@ function goDeeper(lesson) {
               return moreEntry(onGitHub(file), file,
                 `${escape(more.note)}<br><code>${commandWords(escape(more.example))}</code>`);
             }).join("")}
-            ${lesson.resources ? html`<li>
+            ${hasTrace(lesson) ? html`<li>
               <button type="button" class="more-trace" aria-expanded="false" aria-controls="lesson-run-trace"
                 >Run trace${icon("chevron")}</button
               ><span>One run of this lesson, event by event</span>
@@ -494,7 +555,7 @@ function goDeeper(lesson) {
       ${leadIn(lesson.id, "deeper")}
       <p class="page-report">Anything on this page hard to read or use?
         <a href="${reportPage(lesson)}" rel="noopener">Tell us${icon("external")}</a></p>
-      ${lesson.resources ? html`<div class="lesson-run-trace" id="lesson-run-trace" hidden></div>` : ""}
+      ${hasTrace(lesson) ? html`<div class="lesson-run-trace" id="lesson-run-trace" tabindex="-1" hidden></div>` : ""}
     </section>`;
 }
 
@@ -523,6 +584,8 @@ function lessonPage(lesson) {
         <p class="lesson-summary">${summaryOf(lesson)}</p>${facts(lesson)}</div
       ><div class="lesson-head-actions">${partLink(lessonPart(lesson))}${copyLesson(lesson)}${stepNav(lesson)}</div>
     </header>
+    ${lesson.inEnglish
+      ? '<p class="lesson-in-english">This lesson is not in Chinese yet. It is in English below.</p>' : ""}
     ${lessonBody(lesson)}
     ${goDeeper(lesson)}
     ${lessonFooter(lesson)}
@@ -589,12 +652,12 @@ const LOGO = {
 // The title's last word and the link's icon never part, so a title that wraps ends on its icon and never leaves it
 // alone at the line's end.
 const moreEntry = (href, title, note, source = "") => {
-  const words = title.split(" ");
-  const last = words.pop();
+  const last = lastWord(title), away = /^https?:/.test(href);
   return html`<li>
-    <a href="${escape(href)}" ${/^https?:/.test(href) ? 'rel="noopener"' : ""}${source ? ' class="has-logo"' : ""}
-      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(words.join(" "))}${
-      words.length ? " " : ""}<span class="more-end">${escape(last)}${icon(/^https?:/.test(href) ? "external" : "arrow")}</span></a
+    <a href="${escape(href)}" ${away ? 'rel="noopener"' : ""}${source ? ' class="has-logo"' : ""}
+      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${
+      escape(title.slice(0, last))}<span class="more-end">${escape(title.slice(last))}${
+      icon(away ? "external" : "arrow")}</span></a
     ><span>${note}</span>
   </li>`;
 };
@@ -639,8 +702,10 @@ function ideaToKeep(lesson, opened = false) {
 
 // A lesson is one page: its figure, a film, or a panel of its own, with the still sections around it, the idea it
 // shows. The button that marks it complete is in the row it ends on.
+// In the Chinese book a lesson not in Chinese yet says so to the browser too: its body is in English, but for its
+// research case (research.mjs) and its stage's design question.
 function lessonBody(lesson) {
-  return html`<div class="lesson-body film-body">
+  return html`<div class="lesson-body film-body"${lesson.inEnglish ? ' lang="en"' : ""}>
     <div class="lesson-primary">
       ${openingIdea(lesson)}${leadIn(lesson.id, "before")}
       ${lesson.id === "tools"
@@ -670,7 +735,8 @@ function stageCheckpoint(lesson) {
   if (checkpointLesson(lessons, lesson.group) !== lesson) return "";
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   const { answer, evidence } = checkpointAnswers[group.id];
-  return html`<section class="stage-checkpoint" aria-label="Stage design checkpoint">
+  return html`<section class="stage-checkpoint"${lesson.inEnglish ? ' lang="zh-CN"' : ""}
+      aria-label="Stage design checkpoint">
       <h2>Stage design checkpoint</h2>
       <p>${escape(group.checkpoint)}</p>
       <details><summary>${icon("chevron")} Compare a worked answer</summary>
@@ -773,9 +839,11 @@ function mountRest(main) {
   mountCodeCard(main);
   // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
   const map = watchEdges(main.querySelector(".runtime-map > .engineering-viewport"), "x");
+  // The map plays one turn of its loop when half of it is first on the screen (engineering.mjs, lapPlan).
+  const lap = drawOnce([...main.querySelectorAll(".runtime-map > .engineering-viewport")]);
   const [stills, loops] = [fitStills(main), restLoops(main)];
   const cases = mountResearch(main);
-  return () => { stills(); loops(); map(); cases(); };
+  return () => { stills(); loops(); map(); lap(); cases(); };
 }
 
 // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every lesson's
@@ -1058,7 +1126,8 @@ function showMapStage(figure, stage, { instant = false, reveal = false } = {}) {
     const parts = [...drawn.querySelectorAll(".e-block.is-new, .e-block.is-changed")]
       .map((node) => node.getBoundingClientRect());
     drawn.replaceWith(old);
-    const line = figure.querySelector(".map-stage-line").getBoundingClientRect();
+    // The line read out is empty for a moment, so the sentence is measured on the copy that holds its room.
+    const line = figure.querySelector(`[data-line-of="${stage || ""}"]`).getBoundingClientRect();
     const by = mapInView({ map: viewport.getBoundingClientRect(), parts, line },
       { header: headerHeight(), screen: innerHeight });
     if (by !== null) {
@@ -1129,16 +1198,16 @@ function search(query = "") {
     return searchFieldsOf.get(lesson.id);
   });
   // Keep ordinary lesson searches at the top of the lesson. A paper or case title opens its exercise.
-  const term = query.trim().toLowerCase();
+  const term = searchable(query);
   for (const lesson of matched) {
     const study = studyFor(lesson.id);
     if (!study) continue;
     const node = searchResults.get(lesson.id);
     const fields = searchFieldsOf.get(lesson.id);
-    const direct = term === study.source.toLowerCase() || !fields.slice(0, -1).some(text => text.includes(term));
+    const direct = term === searchable(study.source) || !fields.slice(0, -1).some(text => text.includes(term));
     node.href = direct ? `#/case/${lesson.id}` : `#/lesson/${lesson.id}/0`;
     node.querySelector("small").textContent = direct
-      ? `${study.source} · ${study.title}` : plain(lesson.summary).replace(/\.$/, "");
+      ? `${study.source} · ${study.title}` : plain(lesson.summary).replace(/[.。]$/, "");
   }
   results.replaceChildren(...(matched.length ? matched.map((lesson) => searchResults.get(lesson.id)) : [searchEmpty]));
   // The first result stands chosen, as Enter opens it, at the top of the list.
@@ -1211,21 +1280,20 @@ document.addEventListener("click", (event) => {
     // A key's press clicks with no count of clicks (`detail` 0): the page stays where the focus is.
     showMapStage(button.closest(".runtime-map"), button.dataset.stage || null, { reveal: event.detail > 0 });
   }
-  else if (action === "theme") {
-    theme = theme === "light" ? "dark" : "light";
-    // The whole page changes theme in one frame: no color eases from the old theme while the rest has changed.
-    document.documentElement.classList.add("is-switching-theme");
-    document.documentElement.dataset.theme = theme;
-    const settled = () => document.documentElement.classList.remove("is-switching-theme");
-    requestAnimationFrame(() => requestAnimationFrame(settled));
+  else if (action === "language") {
+    try {
+      localStorage.setItem(LANGUAGE, JSON.stringify(CHINESE ? "en" : "zh"));
+      keepPlace();
+    } catch {
+      /* The link still opens the other language. */
+    }
+  } else if (action === "theme") {
+    showTheme(theme === "light" ? "dark" : "light");
     try {
       localStorage.setItem(THEME, JSON.stringify(theme));
     } catch {
       /* Theme still works for this visit. */
     }
-    const themeButton = document.querySelector(".theme-button");
-    themeButton.innerHTML = icon(theme === "light" ? "moon" : "sun");
-    themeButton.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
   } else if (action === "menu") setMenu(!document.body.classList.contains("menu-open"));
   else if (action === "reset-progress") {
     resetDialog.innerHTML = html`<div class="reset-content">
@@ -1268,9 +1336,13 @@ searchDialog.addEventListener("pointermove", (event) => {
   activeResult(options.indexOf(option), { scroll: false });
 });
 
+// A key an input method takes is not one for the page, as Enter to keep the letters typed or Escape to drop them.
+// Safari tells it by the key's code alone.
+const isComposing = (event) => event.isComposing || event.keyCode === 229;
+
 // In the search field the arrow keys move through the results, and Enter opens the one they stand on, or the first.
 document.addEventListener("keydown", (event) => {
-  if (event.target.id !== "course-search") return;
+  if (event.target.id !== "course-search" || isComposing(event)) return;
   const options = [...document.querySelectorAll("#search-results [role=option]")];
   const at = options.findIndex((option) => option.getAttribute("aria-selected") === "true");
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -1309,6 +1381,7 @@ function setMenu(open, { focus = true } = {}) {
 drawer.addEventListener("change", () => setMenu(false, { focus: false }));
 
 document.addEventListener("keydown", (event) => {
+  if (isComposing(event)) return;
   if (
     event.key === "/" &&
     !event.ctrlKey &&
@@ -1347,6 +1420,22 @@ window.addEventListener("hashchange", () => {
   if (curriculum) render();
 });
 
+// The book in the other language is a page of its own, and a reader may have the book open in two tabs. What was done
+// there since this page read it is read again, so this page never writes an older progress over it: at once where
+// another tab saved it, and where a Back brings this page out of the browser's cache, which also shows it.
+window.addEventListener("storage", (event) => {
+  if (event.key === STORAGE) progress = savedProgress();
+});
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted || !curriculum || !storageAvailable) return;
+  showTheme(stored(THEME, "light") === "dark" ? "dark" : "light");
+  const before = progressKey(), scroll = window.scrollY;
+  progress = savedProgress();
+  if (progressKey() === before) return;
+  render(false);
+  window.scrollTo(0, scroll);
+});
+
 try {
   const response = await fetch(new URL("./curriculum.json", import.meta.url));
   if (!response.ok) throw new Error(`Course content returned HTTP ${response.status}.`);
@@ -1377,8 +1466,15 @@ try {
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();
-  // A page opened anew starts at its top; one reloaded, or reached back or forward, may be put back where it was.
-  render(false, { opening: performance.getEntriesByType("navigation")[0]?.type === "navigate" });
+  // A page opened anew starts at its top; one reloaded, or reached back or forward, may be put back where it was, and
+  // one the reader came to from the other language opens where they were reading, once its figures fit.
+  const kept = keptPlace();
+  const anew = performance.getEntriesByType("navigation")[0]?.type === "navigate";
+  render(false, { opening: anew && !kept });
+  if (kept) {
+    const main = app.querySelector("#main");
+    laidOut(main, () => goToPlace(main, kept));
+  }
   (window.requestIdleCallback ?? setTimeout)(askFallbacks);
   (window.requestIdleCallback ?? setTimeout)(searchPanel);
 } catch (error) {

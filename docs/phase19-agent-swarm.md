@@ -1,19 +1,20 @@
 # Agent swarm
 
-A **subagent** is a worker the parent gives a job. A **swarm** is a way to
-organize a group of workers. Here, `run_swarm` starts one subagent per item,
-a few at a time. Each works independently. The parent gets one table of
-answers in item order.
+A **swarm** is one task over many items. The parent calls `run_swarm` once, with
+the task and a list of items, and a subagent works on each item. A few run at a
+time, each on its own. The parent gets one table of answers, in item order.
 
 ## The question
 
 The report assistant has to total July's expenses in six categories: travel,
 meals, software, hardware, training and office. Each category is the same job on
-different receipts, and no job needs another's answer. Calling
-[`spawn_agent`](phase5-subagents.md) for each category leaves the parent
-model to track six jobs, respect the limit on running children and put the
-answers back in order. What if it could write the task once and give the
-six categories in a single call?
+different receipts, and no job needs another's answer.
+
+With [`spawn_agent`](phase5-subagents.md) the parent's model writes the same
+task six times, once for each category. Only `max_running` children may run at
+once. With a limit of three, the last three calls are refused, and the model has
+to make them again later. What if it could write the task once, list the six
+categories, and leave the waiting to the runtime?
 
 ## Run it
 
@@ -24,6 +25,14 @@ uv run python -m examples.51_agent_swarm
 ```
 
 ```text
+a spawn_agent call for each category:
+  travel: running
+  meals: running
+  software: running
+  hardware: refused: 3 subagents are already running; wait for or cancel one first
+  training: refused: 3 subagents are already running; wait for or cancel one first
+  office: refused: 3 subagents are already running; wait for or cancel one first
+one run_swarm call:
 you: Total our July expenses by category.
 travel: started
 meals: started
@@ -49,11 +58,14 @@ notices after the table: 0
 model requests: parent 2, clerks 12, at most 3 at a time
 ```
 
-Scripted replies stand in for the models, so the run shows the harness, not a
-model's skill. The parent makes one `run_swarm` call. Three clerks start, and
-the other three categories wait. Hardware starts only when meals has finished
-and freed its slot, and training only after travel. Meals finished before
-travel, which started first, but the table still lists travel first.
+Scripted replies stand in for the models, so the run shows the runtime, not a
+model's skill. First the example starts a clerk for each category with `spawn`,
+the function behind `spawn_agent`: three run, and three are refused.
+
+Then the parent makes one `run_swarm` call. Three clerks start, and the other
+three categories wait. Hardware starts only when meals has finished and freed its
+slot, and training only after travel. Meals finished before travel, which started
+first, but the table still lists travel first.
 
 The hardware receipts are unreadable scans: that clerk reads them again and runs
 out of its two turns, so its row is an error and the other five rows still hold
@@ -117,13 +129,20 @@ A row holds the child's answer, or `error:` and what stopped it. A failed child
 is one row; the call itself succeeds, and the parent decides what to do about
 the row.
 
+With `Subagents(..., done_check=check)` the runtime holds each child's answer to
+a [done check](phase28-done-check.md), the application's own. The row of an
+answer that did not pass says so first, as in
+`[1] travel: (check: unverified) 3 receipts, 898.20 EUR`, or with
+`(check: could_not_run)`; a pass changes nothing in the row. One check rules on
+every item, so it must be one that a single item can pass.
+
 ## Two ways to start subagents
 
 Both tools use the same `Subagents` and share its `max_running` limit.
 Both can run several children at once. The difference is who manages the
 individual jobs.
 
-| | Parent manages each child with [Subagents](phase5-subagents.md) | `run_swarm` manages the batch |
+| | Parent manages each child with [Subagents](phase5-subagents.md) | `run_swarm` manages them all |
 | --- | --- | --- |
 | The parent's model calls | `spawn_agent` once for each child, then `wait_agent`, `check_agent` or `send_agent` on each | `run_swarm` once, with one task and a list of items |
 | The tasks | each its own, written by the model | one task, with each item in place of `{item}` |
@@ -133,29 +152,14 @@ individual jobs.
 
 Choose `spawn_agent` when the tasks differ or the parent needs to send a
 child new information while it works. Choose `run_swarm` for the same job
-over many independent items. Neither tool gives one child a direct line to
-another. For that, see [Agent teams](phase21-agent-teams.md).
+over many independent items.
 
-### When a finding has to travel
-
-Now suppose two clerks have overlapping lists. Both include receipt 42.
-Clerk A has already verified it. Can clerk B find out before repeating
-that check? The final table from `run_swarm` arrives too late to save B
-the work. With separate `spawn_agent` calls, the parent could collect A's
-answer and use `send_agent` to pass it to B if B is still running. B needs
-to read it before starting the check.
-
-The book illustrates three ways to get the result to B, adapted from
-[Letta's study](https://www.letta.com/blog/studying-swarm-architectures/).
-On a **Message Board**, A posts the result and B reads it while both work.
-In a **Metaharness**, the lead relays A's report to B. In **Dynamic
-Workflows**, a program can pass the verified IDs that A returns to B at
-the next step. Only the first route lets A reach B directly while both
-work. All three are separate designs from this chapter's `run_swarm`.
-
-The [swarm guide](agent-swarms.md#what-the-two-tests-measured) compares the
-measurements and [proposes tests](agent-swarms.md#what-to-vary-next) for
-deciding whether the extra communication earns its cost.
+Neither tool gives one child a direct line to another. When the children's work
+overlaps, as with two clerks whose lists both hold receipt 42, the table comes
+too late to save the second read. [Agent teams](phase21-agent-teams.md) can send
+each other messages, and the
+[swarm guide](agent-swarms.md#how-soon-can-one-worker-change-anothers-plan)
+compares three designs that carry a finding from one worker to another.
 
 ## How it runs
 
@@ -218,7 +222,7 @@ every child's requests, plus the parent's.
 
 The lesson's Gantt chart uses the [Run trace's schedule](../book/learn/film-swarm.mjs).
 Start its clock at the call. Travel, meals, software, hardware, training and
-office take 3, 2, 5, 2, 4 and 2 illustrative units. At three slots, meals
+office take 3, 2, 5, 2, 4 and 2 made-up units. At three slots, meals
 frees a slot at 2. Hardware takes it, fails at 4 and makes room for office.
 Travel frees a different slot at 3. Training takes it and finishes last at 7.
 
@@ -269,7 +273,7 @@ question of whole topologies.
   table comes back; for that, use `spawn_agent` and notices.
 - All items run the same task with one subagent. Different tasks, or a task that
   needs another's answer, belong to subagents, a [plan](phase10-planning.md) or
-  a [verified board](phase14-coordination.md).
+  a [team's task list](phase21-agent-teams.md#what-if-the-owner-disappears).
 - Children are threads in one process, as subagents are; nothing about a swarm
   is saved, and a restart loses it. The [swarm dispatch
   bridge](reference/swarm-dispatch.md) keeps child work across restarts.

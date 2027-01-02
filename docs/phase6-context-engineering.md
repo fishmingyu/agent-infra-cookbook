@@ -129,7 +129,7 @@ the prefix short is a change near the start:
   on, the request is new to the cache.
 
 The offline example simulates a provider with a prefix cache and asks the same
-three July questions in three conversations:
+three July questions in four conversations:
 
 ```bash
 uv run python -m examples.55_prompt_cache
@@ -141,24 +141,34 @@ A stable system prompt
   request 2  1,576 tokens  1,185 cached
   request 3  1,621 tokens  1,576 cached
   ...
+  uncached   2,354 tokens in all
 The time at the top of the system prompt
   request 1  1,199 tokens      0 cached
   request 2  1,590 tokens  1,046 cached
   request 3  1,635 tokens  1,046 cached
   ...
+  uncached   5,863 tokens in all
+The time at the end of each new message
+  request 1  1,200 tokens      0 cached
+  request 2  1,606 tokens  1,200 cached
+  request 3  1,666 tokens  1,606 cached
+  ...
+  uncached   2,459 tokens in all
 A conversation that compacts
   ...
   request 4  2,112 tokens  1,621 cached
   summary    1,788 tokens  1,606 cached
   request 5  1,845 tokens  1,163 cached
   request 6  2,038 tokens  1,845 cached
+  uncached   3,169 tokens in all
 ```
 
 With a stable system prompt, each request reads the one before it from the
 cache. With the time at the top of the system prompt, only the 1,046 tokens of
-tool definitions before it are cached, in every request. After a compaction the
-cache covers the tools and the system prompt, and the summary and the turn it
-keeps are read again once.
+tool definitions before it are cached, in every request. With the clock at the
+end of each new message instead, each request again reads the one before it from
+the cache. After a compaction the cache covers the tools and the system prompt,
+and the summary and the turn it keeps are read again once.
 
 The summary request itself comes mostly from the cache. With
 `summarize_with_prefix=True` the runtime builds it with
@@ -172,10 +182,29 @@ Put what changes at the end. [Claude Code](https://code.claude.com/docs/en/promp
 keeps its stable layers first and sends what changed as text in the next
 message instead of changing its system prompt. [Codex](https://openai.com/index/unrolling-the-codex-agent-loop/#performance-considerations)
 appends a message rather than editing an earlier one, and once lost the cache
-by listing MCP tools in an order that changed. A run keeps each response's usage
-in `run.usage` and each summary request's in `run.compaction_usage`; a provider
-that caches reports the cached part as `prompt_tokens_details.cached_tokens`,
-which [the example](../examples/55_prompt_cache.py) reads.
+by listing MCP tools in an order that changed.
+
+The example's `EndClock` does this for the time. It writes the time at the end of
+each question as the app asks it, and at the end of each tool result in
+`after_tool`, whose message is the one the history keeps. An earlier time is
+never changed, so nothing already sent is read again. A `before_request` hook
+that appended the time would not do: what it writes is in one request only, so a
+provider that caches up to the end of the last message would save a start that
+the next request does not share. The example does not show this. Its cache
+compares message by message, and with such a hook leaves 2,498 tokens uncached.
+
+A model told that time matters and shown a clock finishes sooner. [Anthropic](https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#show-the-model-elapsed-time)
+told a Claude Opus 5.5 agent that time matters and ended the newest message of
+every request with the elapsed time, such as `[elapsed 252s]`, leaving the
+earlier ones in place. On the typical task of a research benchmark, DRACO, it
+took 47% less time at 60% lower cost, and its average score was 4.1 points
+lower. On the two other benchmarks the typical task took 14% and 7% less time.
+The measurement is Anthropic's own, from 24 September 2026.
+
+A run keeps each response's usage in `run.usage` and each summary request's in
+`run.compaction_usage`; a provider that caches reports the cached part as
+`prompt_tokens_details.cached_tokens`, which
+[the example](../examples/55_prompt_cache.py) reads.
 
 The simulation counts whole parts, and caches nothing under 1,024 tokens, the
 least OpenAI's newer models cache. A real provider caches up to a breakpoint,
@@ -234,6 +263,11 @@ that says the task started, not the result that comes later. To mask that
 result, pass `AsyncTools(..., filter_result=...)`, which runs before the result
 is kept or delivered. A task still running cannot change a request already sent,
 and its call has passed the request's tool guard and approval first.
+
+A [done check](phase28-done-check.md) is a command of the application's own
+that rules on a final answer. When the answer does not pass, what the command
+printed reaches the model in a notice. No tool hook sees it, so the command
+should print no secret.
 
 ## Pass the run's context
 
@@ -302,6 +336,10 @@ into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
 checked. Reference chains are followed; a missing target or a reference-only
 cycle stops the run before it starts. Non-finite numbers are refused, and
 `enum` and `const` distinguish booleans from numbers inside containers too.
+
+An answer that matches has the right shape, which says nothing about the work
+behind it. A [done check](phase28-done-check.md) rules on that, once the shape
+is right.
 
 ## Keep facts between conversations
 
@@ -447,8 +485,12 @@ The mark is soft. One addition that takes a conversation past both marks at
 once, such as a long tool result, is compacted before any request carries the
 reminder, so leave room between `at` and `compact_at`. And the request before
 is measured with the newest correction: where the provider's reported tokens
-move it across the mark, the reminder is skipped, or comes a second time. The model may also save
-nothing, or the wrong thing; with `needs_approval` each save still asks first.
+move it across the mark, the reminder is skipped, or comes a second time. The
+notice a done check stores before an answer that is kept without a pass counts
+as sent with the request before, so when that notice is what crosses the mark,
+the reminder is skipped until a compaction has shrunk the conversation. The
+model may also save nothing, or the wrong thing; with `needs_approval` each save
+still asks first.
 OpenClaw runs the same kind of flush once a conversation crosses a soft threshold
 below its compaction threshold, 4,000 tokens below by default, as a silent turn
 of its own rather than a line at the end of the next request. That turn works on
@@ -513,6 +555,7 @@ summarize one conversation's older turns for that same conversation.
 | A tool call refused, a tool result rewritten | the history, as the result of that call | `before_tool`, `after_tool` |
 | Notices from outside the conversation | the history | `Agent(inbox=...)` |
 | A notice about an answer that does not match the schema | the history | `output_schema` |
+| A notice about an answer that did not pass the done check | the history | `done_check` |
 | Facts saved with `remember` | every later conversation of their scope | `Memory` |
 | A reminder to save facts before a compaction | one request | `Memory.flush_reminder` |
 | Summaries of older turns | the history, as a marker | compaction |
