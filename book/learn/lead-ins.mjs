@@ -855,7 +855,7 @@ const LEAD = {
         title: "A sandbox stands in for approval",
         sub: "When run_command asks the user first",
         text: "In a sandbox with no network, a command can send nothing out, so **run_command** runs **without a question**. If the app opens the whole network, the command could send out what it reads, so the user is asked first.",
-        note: "The price: inside `project/`, a command may change or delete any file, and nobody is asked.",
+        note: "The price: inside `project/`, a command may change or delete your files, and nobody is asked.",
       },
     ],
     // The four controls side by side, the unit's summary, right after its last figure and before the idea to keep.

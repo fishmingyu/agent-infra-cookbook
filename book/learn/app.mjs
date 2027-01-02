@@ -652,6 +652,7 @@ const LOGO = {
   Orca: "github",
   Paseo: "github",
   "T3 Code": "github",
+  jig: "github",
   X: "x",
   Reddit: "reddit",
 };

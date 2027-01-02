@@ -8,7 +8,9 @@ description: Write, restructure or check teaching text in this repository - a le
 Adapted from the [Writing Guide](https://github.com/zlab-princeton-internal/writing-guide) of the Zhuang Liu Lab at
 Princeton University, by Zhuang Liu, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (read at commit
 `09252b8`). That guide is about research papers. What is kept here is what also holds for teaching text, reworded; the
-sections on a course and on Chinese are this project's own. Ids such as G.1 are the source's.
+sections on a course and on Chinese are this project's own, with the obvious way first learned from Rahul Joshi's
+[Build your own Claude Code](https://blog.crypticsaiyan.me/2026/12/29/Build-your-own-Claude-Code.html). Ids such as
+G.1 are the source's.
 
 When two rules disagree: what the person asked for comes first, then `AGENTS.md`, `DESIGN.md` and
 `docs/learning-design.md`, then this guide.
@@ -41,6 +43,10 @@ When two rules disagree: what the person asked for comes first, then `AGENTS.md`
 - **A stage answers one question.** Its first lines ask it. Its lessons differ along one line that the reader can name,
   such as what is being changed, or how one agent reaches another.
 - **Show it fail** (S.6), and say what it does not do (S.7).
+- **Try the obvious way first.** Where a reader would reach for something simpler, say so, try it, and name the case it
+  breaks on; then the real way needs no defense. "Undo the agent's edit with `git restore`? It throws away what Ada had
+  not committed, too." A heading can be the question the reader has by then, as in
+  [An agent in one file](../../../docs/one-file-agent.md).
 
 ## Where a reader stops
 

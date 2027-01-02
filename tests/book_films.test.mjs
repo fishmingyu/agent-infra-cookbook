@@ -76,7 +76,7 @@ test("a film's code box names the file and the lines that hold its code, says th
   for (const [at, event] of loop.events.entries())
     assert.notEqual(event.note, loop.events[at - 1]?.note, `${event.label}: a note of its own`);
   const card = curriculum.lessons.find((lesson) => lesson.id === "loop").codeSteps["Request 3 · the answer"];
-  assert.equal(card[0], "for turn in range(1, self.max_turns + 1):");
+  assert.equal(card[0], "for _ in range(max_turns):");
 });
 
 test("each event of the Message History film lights the line of example 66 that runs it, both turns to their append", () => {

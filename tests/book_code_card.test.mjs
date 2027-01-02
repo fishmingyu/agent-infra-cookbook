@@ -329,34 +329,41 @@ test("a lesson's notes alone tell its mechanism: three to seven on a card, a pla
   }
 });
 
-test("The Agent Loop marks what each request runs", () => {
+test("The Agent Loop shows the loop whole, from the one-file agent, and marks what each request runs", () => {
   // tests/test_book.py runs the build's own check that each anchor names one line.
   const loop = curriculum.lessons.find((item) => item.id === "loop");
+  // The card is ten lines a reader can write, tests/test_one_file_agent.py runs them, and the runtime's own loop is
+  // named over them and linked under Go deeper.
+  assert.deepEqual(loop.code, ["examples/one_file_agent.py::run"]);
+  assert.match(loop.codeAbout, /The runtime’s own loop, in `agent\/loop\.py`, has the same shape\./);
+  assert.equal(loop.source, "agent/loop.py");
   // The figure's three requests, and the film's in the Run trace, which plays the sum under the same names.
   const names = flowStages("loop").map((stage) => stage.name);
   assert.deepEqual(names, ["Request 1 · tool calls", "Request 2 · tool calls", "Request 3 · the answer"]);
   assert.ok(names.every((name) => filmPhases("loop").includes(name)));
   assert.deepEqual(Object.keys(loop.codeSteps), names);
   const said = (stage) => JSON.stringify(loop.codeSteps[stage]);
-  // A request with calls runs the batch and asks again; it never reaches `return run`. The answer never runs a batch.
+  // A request with calls runs them, adds the batch and asks again; the answer is added and returned, and runs nothing.
   for (const stage of ["Request 1 · tool calls", "Request 2 · tool calls"]) {
-    assert.match(said(stage), /batch = self\._execute\(run, response\.message, calls, request\)/);
-    assert.doesNotMatch(said(stage), /run\.content, run\.reasoning|self\._commit\(run, \[response\.message\]\)/);
+    assert.match(said(stage), /\["results = \[",2\]/);
+    assert.doesNotMatch(said(stage), /messages\.append/);
   }
-  for (const stage of ["Request 3 · the answer"]) {
-    assert.match(said(stage), /self\._commit\(run, \[response\.message\]\)/);
-    assert.match(said(stage), /run\.content, run\.reasoning = response\.content, response\.reasoning",2/);
-    assert.doesNotMatch(said(stage), /self\._execute/);
-  }
-  // Every request builds its request, sends it on the line after, and checks for calls; the events the loop yields for
-  // its caller, which the figure leaves out, are marked nowhere.
-  for (const stage of Object.keys(loop.codeSteps)) {
-    assert.match(said(stage), /\["request = yield from self\._build\(run\)",2\].*calls = response\.tool_calls/);
-    assert.doesNotMatch(said(stage), /for call in calls:|for message in batch/);
-  }
-  const source = readFileSync(new URL("../agent/loop.py", import.meta.url), "utf8").split("\n").map((line) => line.trim());
-  assert.equal(source[source.indexOf("request = yield from self._build(run)") + 1],
-    "request, response = yield from self._send(run, request)");
+  assert.match(said("Request 3 · the answer"), /\["messages\.append\(reply\)",2\]/);
+  assert.doesNotMatch(said("Request 3 · the answer"), /results = /);
+  const asked = /"reply = ask\(messages\)",\["calls = reply\.get\(\\"tool_calls\\"\)","if not calls:"\]/;
+  for (const stage of names) assert.match(said(stage), asked);
+  // The line after each mark's first is the other half of its step: the batch joins the messages, the answer returns.
+  const lines = (file) => readFileSync(new URL(file, import.meta.url), "utf8").split("\n").map((line) => line.trim());
+  const run = lines("../examples/one_file_agent.py");
+  assert.equal(run[run.findIndex((line) => line.startsWith("results = [")) + 1], "messages += [reply, *results]");
+  assert.equal(run[run.indexOf("messages.append(reply)") + 1], 'return reply["content"]');
+  // The runtime's loop takes the same steps in the same order, as the card says.
+  const own = lines("../agent/loop.py").join("\n");
+  const at = ["for turn in range(1, self.max_turns + 1):", "request = yield from self._build(run)",
+    "request, response = yield from self._send(run, request)", "calls = response.tool_calls", "if not calls:",
+    "self._commit(run, [response.message])", "return run",
+    "batch = self._execute(run, response.message, calls, request)"].map((line) => own.indexOf(line));
+  assert.ok(at.every((place, index) => place > (at[index - 1] ?? -1)), `${at}`);
 });
 
 test("no snippet shows more than 18 lines shut, and no line carries two fold controls", () => {
