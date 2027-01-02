@@ -446,7 +446,7 @@ def main() -> None:
                 super().end_headers()
 
         if not (HTML / "index.html").is_file():
-            parser.error("Build the book first: python3 scripts/build_book.py build")
+            parser.error("Build the book first: uv run python scripts/build_book.py build")
         handler = partial(Handler, directory=str(HTML))
         with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
             print(f"Local book: http://127.0.0.1:{args.port}/", flush=True)

@@ -16,12 +16,13 @@ first: the main path stays short, and hardening sits at the boundaries.
 
 ```bash
 uv sync                                            # .venv with pytest
-uv run python -m pytest                            # every test; offline, no API key
+uv run python -m pytest tests/test_loop.py         # the tests of one file; offline, no API key
 uv run python -m examples.04_agent_loop --offline  # one example
 uv run python -m agent --help                      # the CLI
 ```
 
-The `verify` skill runs everything a pull request needs.
+The `verify` skill runs what a change concerns (`--changed`) while you work, and
+everything once before a pull request: see [Running tests](#running-tests).
 
 ## Layers
 
@@ -81,6 +82,26 @@ reference.
   `error.run`. Attach nothing else to exceptions.
 - An entry the runtime adds to a conversation gets its own role, as `notice`
   and `compaction` do. Never tell messages apart by their text.
+
+## Running tests
+
+The whole suite starts sandboxes, containers and every example, and one run keeps a
+machine busy for minutes. Several at once slow each other until tests fail on their
+time limits with nothing wrong in the code, and everyone else on the machine waits.
+
+- While you work, and before a commit, run only what the change concerns:
+  `uv run python .agents/skills/verify/scripts/verify.py --changed`, or the test files
+  you name yourself. After a failure, run the tests that failed again, not the suite.
+- Run the whole suite once, before the pull request, on the branch that holds all of
+  its work, and only through `verify.py`: there a second whole run on the same machine
+  waits until the first has ended. When the machine is busy (`uptime` shows a load above
+  its number of cores), leave the whole suite to CI, which has a machine of its own, and
+  say so in the pull request.
+- Agents that work side by side share the machine. Run at most four that build or test
+  at a time, tell each to run the tests of its own files only, and leave the whole suite
+  to the session that merges their work. Merge what is finished before starting more.
+- When a test fails on a time limit, run that test alone before you change any code.
+- Leave nothing running: stop the servers, containers and test runs you started.
 
 ## Tests and examples
 
