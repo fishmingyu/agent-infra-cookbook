@@ -30,7 +30,7 @@ first.
 git clone https://github.com/fishmingyu/agent-infra-cookbook.git
 cd agent-infra-cookbook
 uv sync
-python3 .agents/skills/verify/scripts/verify.py   # tests, examples, CLI, doc links
+uv run python .agents/skills/verify/scripts/verify.py   # tests, examples, CLI, doc links; a few minutes
 ```
 
 Node.js 18 or later is optional; with it, the test suite also runs the book's tests. To work on the book, build and

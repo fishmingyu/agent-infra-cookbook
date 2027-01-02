@@ -1,10 +1,12 @@
 """Run the checks a pull request needs: tests, offline examples, the CLI and documentation links.
 
-    python3 .agents/skills/verify/scripts/verify.py [--skip-tests]
+    uv run python .agents/skills/verify/scripts/verify.py [--skip-tests]
 
-Prints one line per check and the output of each failure; exits 1 if any failed.
+Prints a line as each check finishes, then the output of each failure; exits 1 if any failed.
 `--skip-tests` leaves out the test suite, for CI, which runs it in a step of its own.
 """
+
+from __future__ import annotations  # an older python3 can start this too: the checks themselves run in uv's Python
 
 from pathlib import Path
 import re
@@ -54,21 +56,27 @@ def broken_links() -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    results = [] if "--skip-tests" in argv else [("tests", *run([*PYTHON, "-m", "pytest", "-q"], timeout=900))]
+    results = []
+
+    def report(name: str, ok: bool, output: str) -> None:
+        results.append((name, ok, output))
+        print(f"{'ok' if ok else 'FAIL':5} {name}", flush=True)  # now, not at the end: the checks take minutes
+
+    if "--skip-tests" not in argv:
+        print("run   tests (takes a few minutes)", flush=True)
+        report("tests", *run([*PYTHON, "-m", "pytest", "-q"], timeout=900))
     for name, argv in examples():
         if argv is None:
-            print(f"skip  example {name} (needs an API key)")
+            print(f"skip  example {name} (needs an API key)", flush=True)
         else:
             ok, output = run(argv, timeout=120)
             if not ok and NO_SANDBOX in output:
-                print(f"skip  example {name} (needs a sandbox that hides paths: bubblewrap or Seatbelt)")
+                print(f"skip  example {name} (needs a sandbox that hides paths: bubblewrap or Seatbelt)", flush=True)
             else:
-                results.append((f"example {name}", ok, output))
-    results.append(("cli --help", *run([*PYTHON, "-m", "agent", "--help"], timeout=60)))
+                report(f"example {name}", ok, output)
+    report("cli --help", *run([*PYTHON, "-m", "agent", "--help"], timeout=60))
     links = broken_links()
-    results.append(("doc links", not links, "\n".join(links)))
-    for name, ok, _ in results:
-        print(f"{'ok' if ok else 'FAIL':5} {name}")
+    report("doc links", not links, "\n".join(links))
     for name, ok, output in results:
         if not ok:
             print(f"\n---- {name} ----\n{output.strip()[-4000:]}")

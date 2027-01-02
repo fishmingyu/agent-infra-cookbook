@@ -15,7 +15,7 @@ No agent attribution: no Co-Authored-By trailer naming an agent or a model, and 
 
 ## Test plan
 
-- [ ] `python3 .agents/skills/verify/scripts/verify.py`: <!-- passed and skipped counts; explain a failure that comes from the machine -->
+- [ ] `uv run python .agents/skills/verify/scripts/verify.py`: <!-- passed and skipped counts; explain a failure that comes from the machine -->
 - [ ] Tests that pin the new behavior: <!-- name them -->
 - [ ] CI
 

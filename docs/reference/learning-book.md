@@ -172,7 +172,7 @@ if the book starts using it often.
 
 ## Build contract
 
-`python3 scripts/build_book.py build` installs the learning entry page as
+`uv run python scripts/build_book.py build` installs the learning entry page as
 `index.html` with its assets under `learn/`, and versions every module, stylesheet
 and data file with one revision so a rebuilt book never mixes old and new ones.
 A module the entry page could not fetch, or one that failed as it ran, leaves no

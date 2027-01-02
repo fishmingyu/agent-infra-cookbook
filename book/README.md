@@ -39,8 +39,8 @@ which records the order the code was built in; the
 The build needs only Python 3.10 or later. From the repository root:
 
 ```bash
-python3 scripts/build_book.py build
-python3 scripts/build_book.py serve
+uv run python scripts/build_book.py build
+uv run python scripts/build_book.py serve
 ```
 
 Open `http://127.0.0.1:3000/`. The preview binds only to loopback. Stop it with

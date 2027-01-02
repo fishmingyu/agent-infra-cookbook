@@ -1,5 +1,6 @@
 """The configuration for coding agents stays in step: skills, subagents, hooks and MCP servers."""
 
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -11,6 +12,7 @@ from agent.mcp import McpServers
 
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = ROOT / ".agents" / "hooks" / "no_attribution.py"
+VERIFY = ROOT / ".agents" / "skills" / "verify" / "scripts" / "verify.py"
 
 
 def frontmatter(path: Path) -> dict:
@@ -73,6 +75,25 @@ def test_every_skill_is_linked_for_claude_code():
         meta = frontmatter(link / "SKILL.md")
         assert meta["name"] == name and meta["description"]
     assert sorted(path.name for path in (ROOT / ".claude" / "skills").iterdir()) == skills
+
+
+def test_verify_prints_each_check_as_it_finishes_and_the_failures_at_the_end(monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("verify", VERIFY)
+    verify = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verify)
+    printed = []  # what was printed since the check before, as each check starts
+
+    def run(argv, timeout):
+        printed.append(capsys.readouterr().out)
+        return "pytest" not in argv, "1 failed"
+
+    monkeypatch.setattr(verify, "run", run)
+    monkeypatch.setattr(verify, "examples", lambda: [("01_chat", None), ("04_agent_loop", ["the example"])])
+    monkeypatch.setattr(verify, "broken_links", list)
+    assert verify.main([]) == 1
+    assert printed == ["run   tests (takes a few minutes)\n",
+                       "FAIL  tests\nskip  example 01_chat (needs an API key)\n", "ok    example 04_agent_loop\n"]
+    assert capsys.readouterr().out == "ok    cli --help\nok    doc links\n\n---- tests ----\n1 failed\n"
 
 
 def test_both_tools_define_the_same_subagents():
