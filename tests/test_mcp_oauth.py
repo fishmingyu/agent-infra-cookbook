@@ -252,6 +252,25 @@ def test_what_does_not_meet_the_spec_stops_the_sign_in(fake, tmp_path, options, 
         connect(fake(**options), tmp_path, [])
 
 
+CUT = "Transfer-Encoding: chunked\r\n\r\n40\r\n: of 64 bytes, a few"
+
+
+@pytest.mark.parametrize("answer, error", [
+    ("HTTP/1.1 200 OK\r\n" + CUT, "cannot reach .*/token"),
+    ("HTTP/1.1 500 X\r\n" + CUT, "/token answered HTTP 500$"),
+    ("HTTP/1.1 200 OK\r\n\r\n" + "[" * 200_000, "/token sent no JSON"),
+    ("HTTP/1.1 500 X\r\n\r\n" + "[" * 4096, "/token answered HTTP 500$"),
+], ids=["cut off", "error cut off", "nested too deep", "error nested too deep"])
+def test_a_sign_in_answer_that_cannot_be_used_fails_as_an_mcp_error(fake, tmp_path, answer, error):
+    protected = fake()
+    def token(handler, form):
+        handler.wfile.write(answer.encode())
+        handler.close_connection = True
+    protected.token = token
+    with pytest.raises(McpError, match=error):
+        connect(protected, tmp_path, [])
+
+
 def test_an_answer_with_another_state_is_ignored_until_the_sign_in_times_out(fake, monkeypatch):
     monkeypatch.setattr("agent.mcp.oauth.SIGN_IN_WAIT", 0.5)
     fake, forged = fake(), []

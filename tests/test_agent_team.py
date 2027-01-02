@@ -6,8 +6,8 @@ import time
 
 import pytest
 
-from agent import Agent, JSONSession, Tool
-from agent.errors import APIConnectionError
+from agent import Agent, Hook, JSONSession, Tool
+from agent.errors import APIConnectionError, Cancelled
 from agent.ext.agents.coordination import Board
 from agent.ext.agents.subagents import Subagent
 from agent.ext.agents.team import IDLE, KEY, MESSAGE, Team
@@ -365,11 +365,12 @@ def test_nothing_is_delivered_twice_across_requests_and_runs(board):
     assert board.mail("ada") == []
 
 
-def test_approvals_wait_for_the_lead_thread_and_a_message_grants_none(board):
+@pytest.mark.parametrize("answer", [False, "the refund is under review"])
+def test_approvals_wait_for_the_lead_thread_and_a_message_grants_none(board, answer):
     paid, asked = [], []
     def approve(name, call):
         asked.append((name, call["function"]["name"], threading.current_thread() is threading.main_thread()))
-        return False
+        return answer
     pay = Tool("pay", "Pay the refund", {}, lambda: paid.append(1) or "paid", needs_approval=True)
     script = scripted(reply("Waiting for approval."), reply(calls=[("pay", {})]), reply("Not allowed."))
     def decide(called, idle):
@@ -384,8 +385,8 @@ def test_approvals_wait_for_the_lead_thread_and_a_message_grants_none(board):
         team.run(lead, "Pay the refund", session=JSONSession())
         assert runs(team) == [2]
     assert paid == [] and asked == [("ada", "pay", True)]  # the person said no; the message decided nothing
-    [rejected] = results(script.requests[-1])
-    assert rejected["error"]["type"] == "Rejected"
+    [rejected] = results(script.requests[-1])  # a string is the reason the teammate's model reads
+    assert rejected["error"] == {"type": "Rejected", "message": answer or "rejected by user"}
 
 
 def test_a_teammate_without_an_approver_is_refused_whatever_it_is_told(board):
@@ -466,15 +467,39 @@ def test_a_run_that_cannot_start_leaves_the_teammate_idle_with_its_task_and_mail
     assert all("n must be 1" in report["error"] for report in reports)
 
 
-def test_the_idle_report_fits_the_board_whatever_the_answer(board):
+def test_the_lead_hears_of_a_teammate_whose_run_exits_and_a_message_starts_its_next_run(board):
+    stops = [SystemExit(2)]  # as argparse raises on a bad argument; it is no Exception
+    class ExitsOnce(Hook):
+        def before_request(self, request):
+            if stops:
+                raise stops.pop()
+            return request
+    child = Agent(model="offline", client=ScriptedClient(scripted(reply("Answered."))), hooks=[ExitsOnce()],
+                  compact_at=None)
+    with Team(board, [Subagent("worker", "Works", child)]) as team:
+        team.add("ada", "worker", "Answer")
+        wait_until(lambda: runs(team) == [1] and status(team, "ada") == "idle")
+        team.send("lead", "ada", "Try again")
+        wait_until(lambda: runs(team) == [2] and status(team, "ada") == "idle")
+        reports = [json.loads(mail["text"]) for mail in board.mail("lead")]
+    assert reports == [{"name": "ada", "status": "idle", "error": "SystemExit: 2"},
+                       {"name": "ada", "status": "idle", "answer": "Answered."}]
+
+
+@pytest.mark.parametrize("key", ["answer", "error"])
+def test_the_idle_report_fits_the_board_whatever_it_tells(board, key):
     long = "x" * 10_000 + "\ud800"
-    with Team(board, [Subagent("worker", "Works", worker(scripted(reply(long))))]) as team:
+    def respond(messages, **params):
+        if key == "error":
+            raise ValueError(long)
+        return reply(long)
+    with Team(board, [Subagent("worker", "Works", worker(respond))]) as team:
         team.add("ada", "worker", "Answer at length")
         wait_until(lambda: status(team, "ada") == "idle" and board.mail("lead"))
         [mail] = board.mail("lead")
     assert len(mail["text"]) <= 4000
     report = json.loads(mail["text"])
-    assert "bytes omitted" in report["answer"] and report["answer"].endswith("x�")
+    assert "bytes omitted" in report[key] and report[key].endswith("x\ufffd")
 
 
 def test_a_shutdown_right_after_add_still_lets_its_first_run_finish(board):
@@ -489,6 +514,34 @@ def test_a_shutdown_right_after_add_still_lets_its_first_run_finish(board):
         wait_until(lambda: status(team, "ada") == "stopped")
         [mail] = board.mail("lead")
     assert json.loads(mail["text"]) == {"name": "ada", "status": "stopped", "answer": "Finished the task."}
+
+
+def test_a_cancel_ends_the_leads_wait_for_its_teammates_with_its_last_result(board):
+    session, cancel, release = JSONSession(), threading.Event(), threading.Event()
+    def hold():
+        wait_until(lambda: session.get_items()[-1].get("content") == "Ada is on it.")  # now the lead only waits
+        cancel.set()
+        return release.wait(5) and "held"
+    script = scripted(reply(calls=[("hold", {})]), reply("done"))
+    lead_script = scripted(reply(calls=[("add_teammate", {"name": "ada", "agent": "worker", "task": "Hold"})]),
+                           reply("Ada is on it."))
+    with Team(board, [Subagent("worker", "Works", worker(script, [Tool("hold", "Hold", {}, hold)]))]) as team:
+        lead = Agent(model="offline", client=ScriptedClient(lead_script), tools=team.tools(), compact_at=None)
+        with pytest.raises(Cancelled, match="while the lead waited for its teammates") as stopped:
+            team.run(lead, "Lead", session=session, cancel=cancel)
+        assert stopped.value.run.content == "Ada is on it." and status(team, "ada") == "running"
+        release.set()
+        wait_until(lambda: status(team, "ada") == "idle")  # a teammate goes on until close()
+
+
+def test_a_lead_with_nothing_to_wait_for_returns_its_result_though_the_cancel_is_set(board):
+    cancel = threading.Event()
+    def respond(messages, **params):
+        cancel.set()  # during the last request: its answer still counts, as in any run
+        return reply("Done.")
+    with Team(board, [Subagent("worker", "Works", worker(scripted()))]) as team:
+        lead = Agent(model="offline", client=ScriptedClient(respond), tools=team.tools(), compact_at=None)
+        assert team.run(lead, "Lead", session=JSONSession(), cancel=cancel).content == "Done."
 
 
 def test_run_keeps_the_lead_agents_own_inbox(board):

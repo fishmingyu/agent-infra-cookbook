@@ -2,6 +2,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+import threading
 import pytest
 from agent import Agent, ScriptedClient, Tool
 from agent.errors import Paused
@@ -48,6 +49,27 @@ def test_exact_call_decisions_are_immutable(tmp_path):
         assert len(effects) == 1 and session.tasks[0]['attempts'] == 1
         assert session.pending_approvals == []
 
+
+
+def test_a_decision_from_another_thread_waits_for_the_transaction_the_run_has_open(tmp_path):
+    # Both threads use one connection, which has one open transaction: the decision's commit must not end the run's.
+    tool = Tool('record_order', 'Record', {}, lambda **kw: {'recorded': True}, needs_approval=True)
+    agent = Agent(model='offline', tools=[tool], client=ScriptedClient(durable_chat), compact_at=None)
+    with DurableSession(tmp_path / 'db') as session:
+        session.submit('one', 'Record')
+        with pytest.raises(Paused):
+            session.resume(agent, approve=session.approve)
+        stored, id = session.get_items(), session.pending_approvals[0]['id']
+        reviewer = threading.Thread(target=session.resolve, args=(id, True, 'reviewer'), daemon=True)
+        with pytest.raises(RuntimeError, match='cut short'), session._db:
+            session._append([{'role': 'user', 'content': 'half a batch'}])
+            reviewer.start()
+            reviewer.join(0.2)
+            assert reviewer.is_alive()
+            raise RuntimeError('the run is cut short')
+        reviewer.join(5)
+        assert session.get_items() == stored  # the run's half batch is undone
+        assert session.pending_approvals == [] and session.resolve(id, True, 'reviewer')['decision'] == 'approved'
 
 
 def test_a_rejection_holds_whichever_entry_point_resumes(tmp_path):

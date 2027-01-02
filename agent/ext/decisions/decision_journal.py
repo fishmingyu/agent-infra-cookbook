@@ -6,7 +6,6 @@ One coordinating host must stop an old invocation before recovery. Late response
 their original attempt and cannot publish a newer result or reopen cancellation. No method executes tools.
 """
 
-from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -15,7 +14,9 @@ import sqlite3
 import threading
 from uuid import uuid4
 
+from agent.context.session import transaction
 from agent.errors import Cancelled
+from agent.messages import strict_json
 from agent.model.attempts import observer_series
 from agent.model.decisions import DecisionClient, Question, decision_request, parse_decision
 
@@ -25,18 +26,7 @@ def _json(value):
 
 
 def _read(text):
-    def unique(pairs):
-        result = {}
-        for name, value in pairs:
-            if name in result:
-                raise ValueError('duplicate stored decision declaration key')
-            result[name] = value
-        return result
-    def invalid(value):
-        raise ValueError(f'non-finite stored decision declaration: {value}')
-    value = json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
-    _json(value)
-    return value
+    return strict_json(text, 'a decision record')
 
 
 def _digest(text):
@@ -143,18 +133,8 @@ class DecisionJournal:
                 self.journal_id = row['id']
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     @staticmethod
     def _text(*values):

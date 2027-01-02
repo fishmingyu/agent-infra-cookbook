@@ -131,6 +131,13 @@ def test_a_repeated_request_keeps_its_head_and_tail():
     assert history[0] == request  # stored history is unchanged
 
 
+def test_a_repeated_request_that_utf_8_cannot_hold_is_cut_like_any_other_text():
+    request = {"role": "user", "content": "caf\udce9 " + "m" * 5000 + " TAIL?"}
+    history = [request, *batch("a", "A"), {"role": "compaction", "summary": "S", "keep": 2}]
+    shown = model_view(history, window=1000)[1]["content"]
+    assert shown.startswith("caf\ufffd m") and shown.endswith("TAIL?") and "bytes omitted" in shown
+
+
 def test_a_single_kept_turn_with_a_huge_request_is_shortened():
     history = [*turn("a", "1"), {"role": "user", "content": "x" * 5000},
                {"role": "compaction", "summary": "S", "keep": 1}]
@@ -1059,21 +1066,21 @@ def as_stream(respond):
 
 
 @pytest.mark.parametrize("streaming", [False, True])
-@pytest.mark.parametrize("source", ["name", "arguments"])
-def test_unencodable_tool_metadata_keeps_context_checks_and_the_run_working(source, streaming):
-    function = {"name": "unknown\ud800", "arguments": "{}"} if source == "name" else {
-        "name": "echo", "arguments": '{"text":"\ud800"}'}
-    tool_call = {"id": "bad-text", "type": "function", "function": function}
+@pytest.mark.parametrize("name, arguments, told", [
+    ("unknown\ud800", "{}", "unknown tool: unknown\ufffd"), ("echo", '{"text":"\ud800"}', "\ufffd"),
+], ids=["name", "arguments"])
+def test_unencodable_tool_metadata_keeps_context_checks_and_the_run_working(name, arguments, told, streaming):
+    tool_call = {"id": "bad-text", "type": "function", "function": {"name": name, "arguments": arguments}}
     usage = {"prompt_tokens": 20, "completion_tokens": 10, "cost": 0.01}
     requests = []
     session = JSONSession()
 
     def respond(messages, **options):
-        json.dumps(messages).encode("utf-8")
+        json.dumps(messages, ensure_ascii=False).encode("utf-8")
         requests.append(messages)
         if len(requests) == 1:
             return reply(calls=[tool_call], usage=usage)
-        assert json.loads(messages[-1]["content"])["error"]["type"] == "UnicodeEncodeError"
+        assert told in messages[-1]["content"]
         return reply("Recovered.", usage=usage)
 
     agent = Agent(model="m", context_window=1000, tools=[Tool("echo", "Echo", {}, lambda text: text)])
@@ -1083,7 +1090,7 @@ def test_unencodable_tool_metadata_keeps_context_checks_and_the_run_working(sour
         result = agent.run("Echo the text.", session=session, client=ScriptedClient(respond))
     assert result.content == "Recovered." and result.turns == len(requests) == 2
     assert result.usage == [usage, usage] and result.messages == session.get_items()
-    assert result.messages[1]["tool_calls"] == [tool_call]
+    assert "\ufffd" in json.dumps(result.messages[1]["tool_calls"], ensure_ascii=False)
 
 
 @pytest.mark.parametrize("streaming", [False, True])

@@ -86,6 +86,41 @@ def test_policy_intersections_survive_a_later_legacy_hook_restoring_tools():
     assert [tool['function']['name'] for tool in sent[0]] == ['read']
 
 
+def test_a_call_an_extension_refuses_never_reaches_its_tool():
+    ran = []
+    write = Tool('write', 'Write', {}, lambda path: ran.append(path))
+    policy = Capabilities({'ada': {'write': lambda arguments, context: arguments['path'] == 'drafts/safe'}})
+    replies = iter([response(calls=[call('write', path='/etc/passwd'), call('write', id='two', path='drafts/safe')]),
+                    response()])
+    result = Agent(model='m', tools=[write], extensions=[policy], compact_at=None,
+                   client=ScriptedClient(lambda **kw: next(replies))).run('write', context={'user': 'ada'})
+    assert ran == ['drafts/safe']
+    assert json.loads(result.messages[2]['content']) == {
+        'error': {'type': 'Refused', 'message': 'operation exceeds the current capability'}}
+
+
+def test_a_reason_from_an_extensions_check_stops_the_request_before_it_is_sent():
+    class Closed(Extension):
+        name = 'closed'
+        def check(self, request, view): return 'closed for the day'
+    sent = []
+    with pytest.raises(ConfigError, match='closed for the day'):
+        Agent(model='m', extensions=[Closed()], compact_at=None,
+              client=ScriptedClient(lambda **kw: sent.append(kw) or response())).run('hello')
+    assert sent == []
+
+
+def test_a_programs_own_check_still_refuses_its_calls_in_a_run_with_hooks():
+    from agent.ext.scale.program import ProgramTools
+    ran = []
+    program = ProgramTools([Tool('effect', 'Effect', {}, lambda: ran.append(True))],
+                           check=lambda name, arguments: f'{name} is not for programs')
+    replies = iter([response(calls=[call('run_program', code='result = effect()')]), response()])
+    result = Agent(model='m', tools=program.tools(), hooks=[Hook()], compact_at=None,  # a hook that allows every call
+                   client=ScriptedClient(lambda **kw: next(replies))).run('run it')
+    assert ran == [] and 'effect is not for programs' in result.messages[2]['content']
+
+
 def test_catalog_activation_is_persisted_after_the_batch_and_outlives_compaction(tmp_path):
     catalog = Catalog([Tool('read_calendar', 'Read calendar', {}, lambda: 'Monday')])
     path = tmp_path / 'session.json'

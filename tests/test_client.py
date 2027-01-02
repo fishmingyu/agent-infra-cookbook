@@ -2,7 +2,10 @@
 
 import inspect
 import json
+import os
 import socket
+import subprocess
+import sys
 from contextlib import closing
 import threading
 
@@ -310,3 +313,12 @@ def test_a_client_rejects_an_invalid_retry_count(max_retries):
     from agent.model.client import Client
     with pytest.raises(ValueError, match="max_retries"):
         Client(max_retries=max_retries)
+
+
+def test_a_proxy_set_on_the_machine_is_not_used_for_the_tests_own_servers():
+    # agent/http.py reads the proxy variables as it is imported, so this takes a pytest that starts with one set.
+    env = {**os.environ, "http_proxy": "http://127.0.0.1:9"}  # nothing listens on port 9
+    one = f"{__file__}::test_success_and_request_shape"
+    result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", one],
+                            env=env, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout

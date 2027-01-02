@@ -59,6 +59,20 @@ def test_budget_reserves_the_requested_output_limit_and_never_lowers_it():
     assert len(seen) == 1
 
 
+@pytest.mark.parametrize('form', ['hooks', 'extensions'])
+def test_budget_records_what_it_checked_for_each_request_it_lets_through(form):
+    agent = Agent(model='offline', tools=[Tool('read', 'Read', {}, lambda: 'ok')], compact_at=None,
+                  client=ScriptedClient(sequence_chat([[('read', {})], [('read', {})], 'done'],
+                                                      usage={'total_tokens': 400})),
+                  **{form: [Budget(1000, reserve_output=32)]})
+    with pytest.raises(TokenBudgetExceeded) as stopped:  # the third request: 800 reported, and no row of its own
+        agent.run('Read')
+    rows = [row for row in stopped.value.run.audit if row['kind'] == 'budget']
+    assert [(row['model'], row['reported_spent'], row['reserved_output']) for row in rows] == [
+        ('offline', 0, 32), ('offline', 400, 32)]
+    assert 0 < rows[0]['estimated_input'] < rows[1]['estimated_input']
+
+
 def test_eval_counts_a_token_budget_stop_as_budget_exceeded_and_an_unenforceable_budget_as_an_error():
     task = EvalTask('x', 1, 'Do x', ({'type': 'equals', 'value': 'done'},))
     def fixture(usage):

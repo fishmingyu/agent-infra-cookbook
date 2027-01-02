@@ -2,11 +2,13 @@
 
 import json
 import os
+import shutil
+from dataclasses import replace
 
 import pytest
 
 from agent import Agent, Sandbox, file_tools
-from agent.ext.evaluation.evals import run_eval
+from agent.ext.evaluation.evals import EvalTask, run_eval
 from agent.ext.evaluation.resolve import ResolveTask, Resolver, changes, failing, run_tests, unified_diff
 from examples._offline import sequence_chat
 
@@ -148,6 +150,47 @@ def test_the_patch_is_what_the_workspace_changed_by_any_means(tmp_path):
     diff = unified_diff(snapshot, {"report.py": FIXED, "notes/old.md": None})
     assert "--- a/report.py\n+++ b/report.py\n" in diff and "+    return sum(amounts)\n" in diff
     assert "--- a/notes/old.md\n+++ /dev/null\n" in diff
+
+
+def test_a_fix_that_puts_a_file_where_a_directory_was_or_the_reverse_is_graded(places):
+    workspace, scratch = places
+    resolver = Resolver([replace(task(), files={**task().files, "notes": "old\n", "rates/eur.txt": "1\n"})],
+                        workspace, scratch, Sandbox(), runs=1)
+    resolver.prepare(EvalTask("total", 1, "x"), 1)
+    shutil.rmtree(workspace / "rates")
+    (workspace / "rates").write_bytes(b"caf\xe9 1\n")  # not UTF-8: graded byte for byte
+    (workspace / "notes").unlink()
+    (workspace / "notes").mkdir()
+    (workspace / "notes" / "july.md").write_text("new\n")
+    (workspace / "report.py").write_text(FIXED)
+    graded = resolver.observe()
+    assert graded["applied"] == ["notes", "notes/july.md", "rates", "rates/eur.txt", "report.py"]
+    assert graded["resolved"] and resolver.grade_patch(resolver.current, {})["failing"]  # the next copy starts clean
+    resolver.observe()
+    fresh = scratch / "fresh"
+    assert {path.relative_to(fresh).as_posix(): path.read_bytes() for path in fresh.rglob("*") if path.is_file()} == {
+        "notes/july.md": b"new\n", "rates": b"caf\xe9 1\n", "report.py": FIXED.encode(),
+        "test_shown.py": SHOWN.encode(), "test_hidden.py": HIDDEN.encode()}
+
+
+@pytest.mark.parametrize("patch", [
+    {"rates": "eur 1\n"},                 # where a directory with a test of its own stood
+    {"tests": "none\n"},                  # where the hidden tests' directory goes
+    {"tests/test_deep.py/x.txt": "x\n"},  # a directory named as a hidden test is
+    {"test_shown.py/x.txt": "x\n"},       # and as the visible one
+])
+def test_no_file_of_a_patch_keeps_it_from_being_graded(places, patch):
+    workspace, scratch = places
+    deep = "test_deep.Deep.test_one"
+    passes = "import unittest\n\n\nclass Deep(unittest.TestCase):\n    def test_one(self):\n        pass\n"
+    item = ResolveTask("total", 1, "x", {"report.py": CODE, "test_shown.py": SHOWN, "rates/test_rates.py": passes,
+                                         "tests/test_deep.py": "# an older one, which a hidden one replaces\n"},
+                       {"test_hidden.py": HIDDEN, "tests/__init__.py": "", "tests/test_deep.py": passes},
+                       (EVERY,), (TWO, EMPTY, f"tests.{deep}"), {"report.py": FIXED})
+    graded = Resolver([item], workspace, scratch, Sandbox()).grade_patch(item, {"report.py": FIXED, **patch})
+    # The hidden tests stand whatever the patch put in their place; a visible one it covered did not run.
+    covered = [f"PASS_TO_PASS {TWO}: did not run"] if "test_shown.py/x.txt" in patch else []
+    assert graded["failing"] == covered and graded["applied"] == sorted({"report.py", *patch})
 
 
 def test_each_trial_starts_from_the_snapshot_and_is_graded_by_its_patch_and_the_audit(places):

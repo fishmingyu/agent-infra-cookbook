@@ -17,6 +17,7 @@ from itertools import chain
 from typing import Iterable, Iterator
 
 from agent.errors import APIConnectionError, ExtractionError
+from agent.messages import whole_characters
 from agent.model.extract import as_object, content_text, first_choice, parse, raise_error, reasoning_text, refusal_text
 
 
@@ -70,7 +71,7 @@ class StreamAccumulator:
 
     def feed(self, chunk: str) -> dict:
         """Absorb one chunk. Returns new reasoning, content and refusal pieces,
-        each a string or None."""
+        each a string or None. Half an emoji waits for the piece with its other half."""
         data = parse(chunk)
         self.usage = data.get("usage") or (data.get("x_groq") or {}).get("usage") or self.usage
         if error := data.get("error"):
@@ -117,14 +118,11 @@ class StreamAccumulator:
             if isinstance(delta.get(key), str):
                 self._reasoning_fields.setdefault(key, []).append(delta[key])
         if reasoning := reasoning_text(delta) or "".join(detail_text):
-            self._reasoning.append(reasoning)
-            new["reasoning"] = reasoning
+            new["reasoning"] = _add(self._reasoning, reasoning)
         if text := content_text(delta.get("content")):
-            self._text.append(text)
-            new["content"] = text
+            new["content"] = _add(self._text, text)
         if refusal := refusal_text(delta):
-            self._refusal.append(refusal)
-            new["refusal"] = refusal
+            new["refusal"] = _add(self._refusal, refusal)
         if error := choice.get("error"):
             raise_error(error, chunk, partial=self.result())
         return new
@@ -160,11 +158,11 @@ class StreamAccumulator:
             message["refusal"] = result["refusal"]
         if self._reasoning_details:
             message["reasoning_details"] = self._reasoning_details
-        return message
+        return whole_characters(message)
 
     def result(self) -> dict:
         """Same shape as `extract_response` gives for a non-streaming call."""
-        return {
+        return whole_characters({
             "model": self.model,
             "reasoning": "".join(self._reasoning) or None,
             "content": "".join(self._text) or None,
@@ -172,4 +170,16 @@ class StreamAccumulator:
             "tool_calls": [self._tool_calls[i] for i in sorted(self._tool_calls)],
             "finish_reason": self.finish_reason,
             "usage": self.usage,
-        }
+        })
+
+
+def _add(pieces: list[str], piece: str) -> str | None:
+    """Add `piece` to the pieces of a text and return what can be shown now, whole characters only."""
+    new = pieces[-1][-1] + piece if pieces and _first_half(pieces[-1][-1]) else piece
+    pieces.append(piece)
+    return whole_characters(new[:-1] if _first_half(new[-1]) else new) or None
+
+
+def _first_half(character: str) -> bool:
+    """Whether `character` is the first of the two halves JSON can write an emoji as."""
+    return "\ud800" <= character <= "\udbff"

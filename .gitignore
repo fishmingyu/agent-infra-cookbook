@@ -8,6 +8,8 @@ build/
 .env
 /sessions.db
 /sessions.db-journal
+/memory.json
+/results.jsonl
 /tokens.db
 /tokens.db-journal
 /book/html/

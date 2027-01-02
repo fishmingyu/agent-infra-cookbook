@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Enable bubblewrap and pull the Docker image
         run: |
           sudo apt-get update && sudo apt-get install -y bubblewrap
@@ -35,3 +35,24 @@ jobs:
         run: uv run python -m pytest -rs
       - name: Examples, CLI and documentation links
         run: uv run python .agents/skills/verify/scripts/verify.py --skip-tests
+      - name: Open a lesson of the book
+        # The tests read the book's scripts as text, so one that stops while a page loads shows only in a browser.
+        run: |
+          uv run python scripts/build_book.py build
+          google-chrome --headless --no-sandbox --allow-file-access-from-files --virtual-time-budget=10000 \
+            --enable-logging=stderr --dump-dom "file://$PWD/book/html/index.html#/lesson/loop/0" > page.html 2> page.log
+          grep -q '<h1>The Agent Loop</h1>' page.html
+          ! grep Uncaught page.log
+
+  oldest-python:
+    # The oldest Python the README promises; the job above runs on the one uv finds, which is newer. Without
+    # bubblewrap and the Docker image, the tests that need them skip here.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      UV_PYTHON: "3.10"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Test
+        run: uv run python -m pytest -q

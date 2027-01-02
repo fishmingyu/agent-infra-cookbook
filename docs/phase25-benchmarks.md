@@ -132,8 +132,9 @@ a command did it. Bytecode caches and links are no part of a patch. Then
 1. drops every change to a test file, a file named `test*.py` or one of the
    hidden ones;
 2. applies the rest to a fresh copy of the snapshot in `scratch`, outside the
-   workspace;
-3. adds the hidden test files there, beside the snapshot's own;
+   workspace, where a directory goes with its last file, as in git;
+3. adds the hidden test files there, beside the snapshot's own and in place of
+   any file the patch put in their way;
 4. runs the grader's runner, `python3 -I -B`, read-only and offline in the
    sandbox, which reports each test by id as one JSON line;
 5. names every FAIL_TO_PASS and PASS_TO_PASS test that did not pass. A run that

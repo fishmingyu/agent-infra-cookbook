@@ -1,17 +1,22 @@
 """MCP client: a real subprocess speaking stdio and a local Streamable HTTP server, their tools in the
 registry, timeouts, cancels and shutdown."""
 
+from dataclasses import replace
 import json
+import os
 from pathlib import Path
+import signal
 import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
-from agent import Agent, Cancelled, ConfigError, Tool, ToolRegistry
-from agent.mcp import HttpServer, McpError, McpServers, StdioServer, tool_name
+from agent import Agent, Cancelled, ConfigError, Hook, Tool, ToolRegistry
+from agent.mcp import HttpServer, McpError, McpServer, McpServers, StdioServer, tool_name
 from agent.model.client import ScriptedClient
+from examples._offline import sequence_chat
 
 FAKE = str(Path(__file__).with_name("mcp_fake_server.py"))
 
@@ -49,6 +54,11 @@ def test_the_handshake_and_a_paginated_tool_list(started, tmp_path):
     assert "_meta" not in messages[1]["params"] and not server.modern
     assert methods.count("tools/list") == 5  # nine tools in pages of two
     assert len(server.tools()) == 9
+
+
+def test_an_answer_sent_in_a_batch_reaches_its_call(started):
+    server = started(env={"FAKE_VERSION": "2025-03-26"}, call_timeout=5)  # the one version that allowed batches
+    assert server.call("batch", {}) == "batched"
 
 
 def test_a_server_info_that_is_not_an_object_is_left_out(started):
@@ -201,6 +211,30 @@ def test_update_puts_the_servers_current_tools_in_a_registry(started):
     assert len(updated) == len(registry.definitions()) + 1
 
 
+@pytest.mark.parametrize("narrowed", [False, True])
+def test_update_keeps_the_executor_and_result_limit_of_the_hosts_registry(started, narrowed):
+    class Policy(ToolRegistry):  # a host's own rule, which no tool may pass, one the server adds later included
+        def execute(self, call, *args, **options):
+            if call["function"]["name"] != "mcp__fake__echo":
+                return {"role": "tool", "tool_call_id": call["id"], "content": "refused by the host"}
+            return super().execute(call, *args, **options)
+    server = started(trusted=True)
+    servers = McpServers([server])
+    class McpTools(Hook):  # as docs/phase5-mcp.md shows it
+        def before_request(self, request):
+            return replace(request, tools=servers.update(request.tools))
+    registry = Policy(servers.tools(), max_result_bytes=8)
+    if narrowed:
+        registry = registry.only([tool.name for tool in registry])
+    server.call("grow", {})
+    calls = [("mcp__fake__data", {}), ("mcp__fake__added", {}), ("mcp__fake__echo", {"text": "x" * 20})]
+    run = Agent(model="offline", tools=registry, hooks=[McpTools()], compact_at=None,
+                client=ScriptedClient(sequence_chat([calls, "done"]))).run("Go", approve=lambda call: True)
+    data, added, echo = [message["content"] for message in run.messages if message["role"] == "tool"]
+    assert data == added == "refused by the host"
+    assert "bytes omitted" in echo
+
+
 def test_update_can_acquire_the_first_tools_of_an_initially_empty_server(started):
     server = started(env={"FAKE_EMPTY": "1"})
     servers = McpServers([server])
@@ -215,10 +249,7 @@ def test_update_can_acquire_the_first_tools_of_an_initially_empty_server(started
 
 @pytest.mark.parametrize("extension", [False, True], ids=["hook", "extension"])
 def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matches(started, extension):
-    from dataclasses import replace
-    from agent import Hook
     from agent.ext.scale.skills import Catalog
-    from examples._offline import sequence_chat
     server = started(trusted=True)
     servers = McpServers([server])
     catalog = Catalog(servers.tools, always=['mcp__fake__echo'])
@@ -293,9 +324,12 @@ def test_prompts_are_listed_and_filled_in(started):
         servers.get_prompt("fake", "review")
 
 
-def test_requests_from_the_server_are_answered_as_unsupported(started):
-    answer = started().call("ask", {})
+def test_requests_from_the_server_are_answered_as_unsupported_except_ping(started):
+    server = started()
+    answer = server.call("ask", {})
     assert '"code": -32601' in answer and "roots/list is not supported" in answer
+    pong = server.call("ask", {"method": "ping"})  # a server may end the session of a client that fails it
+    assert pong == 'the client answered {"jsonrpc": "2.0", "id": "server-1", "result": {}}'
 
 
 @pytest.mark.parametrize("env, error", [
@@ -399,6 +433,68 @@ def test_threads_share_a_server(started):
     assert answers == {str(i): str(i) for i in range(8)}
 
 
+def test_threads_share_a_server_that_handles_one_message_at_a_time(started):
+    # Calls and answers larger than a pipe holds: the server waits for its answer to be read while the next call
+    # waits for the server to read it.
+    server, answers = started(env={"FAKE_SERIAL": 1}), []
+    words = "x" * 200_000
+    threads = [threading.Thread(target=lambda: answers.append(server.call("echo", {"text": words})), daemon=True)
+               for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + 15
+    for thread in threads:
+        thread.join(max(0, deadline - time.monotonic()))
+    if any(thread.is_alive() for thread in threads):
+        server._process.kill()  # or closing it would wait with them
+    assert len(answers) == 8 and all(answer == words for answer in answers)
+
+
+def test_a_server_that_stopped_reading_delays_neither_a_timeout_nor_close(started, monkeypatch):
+    monkeypatch.setattr("agent.mcp.stdio.CLOSE_WAIT", 0.3)
+    server = started(env={"FAKE_SERIAL": 1}, call_timeout=0.3)
+    began = time.monotonic()
+    with pytest.raises(McpError, match="did not answer tools/call"):
+        server.call("slow", {"seconds": 8})  # until this is done it reads nothing more
+    with pytest.raises(McpError, match="did not answer tools/call within 0.3 s"):
+        server.call("echo", {"text": "x" * 200_000})  # more than the pipe holds
+    server.close()
+    assert time.monotonic() - began < 4 and server._process.poll() is not None
+
+
+def test_a_server_is_ended_where_there_are_no_process_groups_as_on_windows(started, monkeypatch):
+    monkeypatch.delattr(os, "killpg")
+    monkeypatch.setattr("agent.mcp.stdio.signal", SimpleNamespace(SIGTERM=signal.SIGTERM))  # and no SIGKILL
+    monkeypatch.setattr("agent.mcp.stdio.CLOSE_WAIT", 0.3)
+    idle, busy = started(), started(env={"FAKE_SERIAL": 1}, call_timeout=0.3)
+    with pytest.raises(McpError, match="did not answer"):
+        busy.call("slow", {"seconds": 60})  # it will not notice that its stdin is closed
+    for server in (idle, busy):
+        server.close()
+        assert server._process.poll() is not None
+
+
+def test_a_request_that_cannot_be_written_fails_at_once(started, monkeypatch):
+    monkeypatch.setattr("agent.mcp.stdio.CLOSE_WAIT", 0.3)
+    server = started(env={"FAKE_SERIAL": 1})
+    assert server.call("hang_up", {}) == "hung up"
+    for _ in range(2):
+        with pytest.raises(McpError, match="cannot write to MCP server fake"):
+            server.call("echo", {"text": "hi"})
+
+
+def test_a_request_to_a_server_closed_at_that_moment_fails_rather_than_waits(started, monkeypatch):
+    server = started()
+    running = server._running
+    def closed_right_after():
+        found = running()
+        server.close()
+        return found
+    monkeypatch.setattr(server, "_running", closed_right_after)
+    with pytest.raises(McpError, match="exited|was closed"):
+        McpServer._request(server, "tools/list", {}, timeout=2)  # past the restart, which asks _running() too
+
+
 # ---- Streamable HTTP ----
 
 def lowered(headers):
@@ -410,13 +506,16 @@ class FakeHttp:
 
     Tools: echo answers with JSON; stream answers on an SSE stream after a notification;
     ask sends the client a request first; drop ends its stream after a primed event
-    and answers on the resumed one; slow never answers; expire ends the session once.
+    and answers on the resumed one; slow never answers; expire ends the session once;
+    raw sends its `answer` argument as the whole response.
     With `broken` set, notifications get 200 and a body that is not JSON instead of 202.
+    Each GET for announcements gets the next of `streams`, whole responses, and then 405.
     """
 
     def __init__(self, broken=False):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.received, self.sessions, self.expired, self.broken = [], 0, set(), broken
+        self.streams = []
         self.answered = threading.Event()
         fake = self
 
@@ -434,6 +533,8 @@ class FakeHttp:
                 fake.received.append(("GET", lowered(self.headers), None))
                 if self.headers.get("Last-Event-ID") == "drop-1":
                     return self._events([("drop-2", fake.result(fake.dropped, "resumed"))])
+                if fake.streams:
+                    return self._raw(fake.streams.pop(0))
                 self._send(405, b"")
 
             def do_POST(self):
@@ -489,6 +590,12 @@ class FakeHttp:
                     return self._send(502, b"<html><body><h1>502 Bad Gateway</h1></body></html>", kind="text/html")
                 if tool == "refuse":
                     return self._send(403, b"this token cannot call refuse", kind="text/plain")
+                if tool == "raw":
+                    return self._raw(params["arguments"]["answer"])
+
+            def _raw(self, answer):
+                self.wfile.write(answer.encode())
+                self.close_connection = True
 
             def _send(self, status, body, session=None, kind="application/json"):
                 self.send_response(status)
@@ -615,6 +722,40 @@ def test_an_unreadable_answer_to_a_notification_fails_as_an_mcp_error(http):
     fake.broken = True
     with pytest.raises(McpError, match="did not answer tools/call within 0.3 s"):  # its cancel is not
         server.call("slow", {})                                                      # what fails
+
+
+JSON_HEAD = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+EVENTS_HEAD = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+CUT_CHUNK = "Transfer-Encoding: chunked\r\n\r\n40\r\n: of 64 bytes, a few"
+
+
+@pytest.mark.parametrize("answer, error", [
+    (JSON_HEAD + "Content-Length: 500\r\n\r\n{", "unreadable answer"),
+    (EVENTS_HEAD + CUT_CHUNK, "unreadable answer"),
+    (JSON_HEAD + "Content-Length: 400000\r\n\r\n" + "[" * 200_000 + "]" * 200_000, "unreadable answer"),
+    ("HTTP/1.1 503 Busy\r\nContent-Type: text/plain\r\n" + CUT_CHUNK, "answered HTTP 503$"),
+    ("HTTP/1.1 503 Busy\r\nContent-Type: application/json\r\n\r\n" + "[" * 65_536, "answered HTTP 503"),
+    ("HTP/1.1 200 OK\r\n\r\n", "cannot reach"),
+    ("HTTP/1.1 307 Moved\r\nLocation: /mcp/\r\nContent-Length: 0\r\n\r\n", "redirected to http://127.0.0.1:.*/mcp/"),
+], ids=["short body", "short chunk", "nested too deep", "short error", "error nested too deep", "no status line",
+        "redirect"])
+def test_an_answer_that_cannot_be_used_fails_its_call_at_once(http, answer, error):
+    fake, server = http(call_timeout=5)
+    with pytest.raises(McpError, match=error):  # and not "did not answer", once the timeout is over
+        server.call("raw", {"answer": answer})
+
+
+def test_a_listen_stream_that_is_cut_off_is_opened_again(http, monkeypatch):
+    monkeypatch.setattr("agent.mcp.http.LISTEN_RETRY", (0.01,))
+    fake, server = http()
+    note = json.dumps({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+    fake.streams = [EVENTS_HEAD + CUT_CHUNK, EVENTS_HEAD + f"\r\ndata: {note}\n\n"]
+    monkeypatch.setattr(server, "capabilities", {"tools": {"listChanged": True}})
+    server._listen()
+    deadline = time.monotonic() + 5
+    while not server.changed and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.changed
 
 
 def test_ctrl_c_is_not_replaced_by_an_unreadable_answer_to_its_cancel(http, monkeypatch):

@@ -8,7 +8,7 @@ import pytest
 
 from agent import Agent, JSONSession, Tool
 from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
-from agent.tools.registry import cancel_requested, run_context
+from agent.tools.registry import cancel_requested, cancellation, run_context
 from agent.model.client import ScriptedClient
 
 
@@ -179,6 +179,24 @@ def test_a_child_that_fails_before_its_first_request_keeps_zero_turns():
     assert record["turns"] == 0 and record["usage"] == []
 
 
+def test_a_child_that_exits_is_reported_as_failed_and_frees_its_place():
+    from agent import Hook
+
+    class Exits(Hook):
+        def before_request(self, request):
+            raise SystemExit(2)  # as argparse raises on a bad argument; it is no Exception
+
+    callback_records = []
+    child = Agent(model="child", hooks=[Exits()])
+    subagents = Subagents([Subagent("general", "d", child)], max_running=1, client=ScriptedClient(scripted()),
+                          on_finish=callback_records.append)
+    subagents.spawn("general", "T")
+    assert subagents.wait("agent-1", timeout=5) == {"id": "agent-1", "agent": "general", "status": "failed",
+                                                    "error": "SystemExit: 2"}
+    assert callback_records == subagents.delivered and len(callback_records) == 1
+    assert subagents.spawn("general", "T")["id"] == "agent-2"
+
+
 def test_a_child_runs_with_its_parents_context():
     whoami = Tool("whoami", "Who the run is for", {}, lambda: run_context())
     subagents = team([whoami], client=ScriptedClient(scripted(reply(calls=[("whoami", {})]), reply("done"))))
@@ -301,13 +319,15 @@ def test_a_notification_is_bounded_like_a_tool_result():
 def test_a_notification_survives_lone_surrogates_and_bounds_its_error():
     from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES
     finished = threading.Event()
-    subagents = team(client=ScriptedClient(scripted(reply("x\ud800y😀"))), finished=finished)
+    def cut(**kwargs):
+        raise ValueError("x\ud800y😀")
+    subagents = team(client=ScriptedClient(cut), finished=finished)
     subagents.spawn("general", "T")
     assert finished.wait(5)
     [notice] = subagents.finished()
-    notice["content"].encode("utf-8")  # valid UTF-8, unlike the answer
-    assert json.loads(notice["content"][len(NOTIFICATION):])["answer"] == "x�y\U0001F600"
-    assert subagents.delivered[0]["answer"] == "x\ud800y😀"  # the record keeps the original
+    notice["content"].encode("utf-8")  # valid UTF-8, unlike the error
+    assert json.loads(notice["content"][len(NOTIFICATION):])["error"] == "ValueError: x�y\U0001F600"
+    assert subagents.delivered[0]["error"] == "ValueError: x\ud800y😀"  # the record keeps the original
     def fail(**kwargs):
         raise ValueError('"\\n' * 100_000)  # each character doubles once escaped in JSON
     failing = team(client=ScriptedClient(fail))
@@ -407,7 +427,7 @@ def asks(ran):
     return Tool("delete", "Delete a file", {}, lambda: ran.append("deleted") or "deleted", needs_approval=True)
 
 
-@pytest.mark.parametrize("answer", [True, False])
+@pytest.mark.parametrize("answer", [True, False, "the folder is under review"])
 def test_a_childs_call_is_approved_from_the_parents_thread_while_it_waits(answer):
     ran, asked, told = [], [], []
     def approve(id, call):
@@ -420,8 +440,9 @@ def test_a_childs_call_is_approved_from_the_parents_thread_while_it_waits(answer
     Agent(model="parent", tools=subagents.tools(), inbox=subagents.finished).run("Go.", client=ScriptedClient(parent))
     assert asked == [("agent-1", "delete", True)] and told == ["agent-1"]
     child = results(subagents.delivered[0]["messages"])
-    assert (ran, child["delete"]) == ((["deleted"], "deleted") if answer else
-                                      ([], {"error": {"type": "Rejected", "message": "rejected by user"}}))
+    # Only True approves; a string is the reason the child's model reads, as in the parent's own run.
+    assert (ran, child["delete"]) == ((["deleted"], "deleted") if answer is True else
+                                      ([], {"error": {"type": "Rejected", "message": answer or "rejected by user"}}))
 
 
 def test_a_childs_question_is_asked_before_the_parents_next_request():
@@ -480,6 +501,31 @@ def test_wait_asks_the_childs_question_itself():
     assert waiting.wait(5) and asked == []
     assert subagents.wait("agent-1", timeout=5)["status"] == "completed"  # no inbox read in between
     assert asked == ["agent-1"]
+
+
+def test_a_wait_ends_when_the_parents_run_is_cancelled_and_the_child_goes_on():
+    release, cancel = threading.Event(), threading.Event()
+    hold = Tool("hold", "Hold", {}, lambda: cancel.set() or release.wait(5) and "held")  # a person stops the parent
+    subagents = team([hold], client=ScriptedClient(scripted(reply(calls=[("hold", {})]), reply("done"))))
+    subagents.spawn("general", "T")
+    began = time.monotonic()
+    with cancellation(cancel):  # as the loop runs the parent's calls
+        assert subagents.wait("agent-1", timeout=5) == {"id": "agent-1", "agent": "general", "status": "running"}
+    assert time.monotonic() - began < 4
+    release.set()
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed"
+
+
+def test_a_wait_of_a_cancelled_run_asks_no_one_about_the_childs_call():
+    asked, waiting, cancel = [], threading.Event(), threading.Event()
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
+                     approve=lambda id, call: asked.append(id) or True, on_ask=lambda id, call: waiting.set())
+    subagents.spawn("general", "Delete it.")
+    assert waiting.wait(5)
+    cancel.set()
+    with cancellation(cancel):
+        assert subagents.wait("agent-1", timeout=5)["status"] == "waiting" and asked == []
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed" and asked == ["agent-1"]
 
 
 def test_a_child_cancelled_while_it_is_being_asked_stops_at_once():

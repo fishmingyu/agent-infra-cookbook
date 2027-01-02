@@ -176,6 +176,41 @@ def test_multipart_final_answer_settles_admission_and_preserves_raw_history(tmp_
         assert session.get_items()[-1]['content'] == raw
 
 
+def test_an_answer_cut_inside_an_emoji_is_stored_and_not_asked_for_again(tmp_path):
+    client = ScriptedClient(lambda **kw: json.dumps({'choices': [{'message': {
+        'role': 'assistant', 'content': 'Sent \ud83d'}, 'finish_reason': 'stop'}]}))  # half of it, as JSON writes it
+    with DurableSession(tmp_path / 'db.sqlite') as session:
+        session.submit('one', 'Send it')
+        assert session.resume(Agent(client=client, compact_at=None)).content == 'Sent \ufffd'
+        assert session.submission('one')['answer'] == 'Sent \ufffd'
+
+
+def test_a_call_and_an_answer_whose_emoji_came_in_two_chunks_are_stored(tmp_path):
+    def sse(*deltas, finish='stop'):
+        chunks = [*({'delta': delta} for delta in deltas), {'finish_reason': finish}]
+        return iter([line for chunk in chunks for line in ('data: ' + json.dumps({'choices': [chunk]}), '')]
+                    + ['data: [DONE]', ''])
+
+    def piece(arguments, **head):
+        return {'tool_calls': [{'index': 0, **head, 'function': {'name': 'send' if head else '',
+                                                                 'arguments': arguments}}]}
+
+    def respond(messages, **options):
+        if messages[-1]['role'] == 'tool':
+            return sse({'content': 'Sent \ud83d'}, {'content': '\ude00'})
+        return sse(piece('{"text": "\ud83d', id='send-1', type='function'), piece('\ude00"}'), finish='tool_calls')
+
+    sent = []
+    send = Tool('send', 'Send', {'type': 'object', 'properties': {'text': {'type': 'string'}}},
+                lambda text: sent.append(text))
+    with DurableSession(tmp_path / 'db.sqlite') as session:
+        session.submit('one', 'Send it')
+        agent = Agent(model='offline', tools=[send], client=ScriptedClient(respond), compact_at=None)
+        *_, done = agent.resume_stream(session, checkpoint=session)
+        assert sent == ['\U0001f600'] and done['result'].content == 'Sent \U0001f600'
+        assert session.submission('one')['answer'] == 'Sent \U0001f600'
+
+
 def test_ctrl_c_after_a_result_commit_preserves_the_saved_success(tmp_path):
     class Stop(DurableSession):
         def record(self, call, message):

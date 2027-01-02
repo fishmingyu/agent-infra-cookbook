@@ -1472,9 +1472,10 @@ prints the session id last, after a turn that succeeded.
   queue: two calls of `integrate()` on one queue are the host's to prevent.
 - A Ctrl+C in the thread that called `run_tasks()` interrupts the turns that
   run and is raised once they have ended. Their tasks stay `started` in the
-  record. One that arrives while git makes a worktree can leave a branch the
-  record does not hold; the task then fails with git's message until that
-  branch and its directory are removed.
+  record. One that arrives while git makes a worktree leaves nothing of it, and
+  the next call makes it again. A kill at that moment, or a signal that reaches
+  Python and not git, can leave the branch or the directory. The task then
+  fails until they are removed, and its error names the one in the way.
 - Anything that can write the file of asks can ask under any worker's name or
   answer, or hold its lock and keep every other writer waiting. The file holds
   questions and answers as text.

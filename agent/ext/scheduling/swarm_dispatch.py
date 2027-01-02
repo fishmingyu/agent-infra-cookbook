@@ -7,13 +7,14 @@ do not free a slot. Only verified Board publication releases dependencies; unkno
 """
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from contextlib import contextmanager
 import contextvars
 import json
 from pathlib import Path
-import sqlite3
 import threading
 import uuid
+
+from agent.context.session import transaction
+from agent.messages import strict_json
 
 
 def _json(value):
@@ -21,9 +22,7 @@ def _json(value):
 
 
 def _read(text):
-    def invalid(value):
-        raise ValueError(f'invalid dispatch JSON number: {value}')
-    return json.loads(text, parse_constant=invalid)
+    return strict_json(text, 'a dispatch record')
 
 
 class _Cancellation:
@@ -79,18 +78,8 @@ class Swarm:
                 raise ValueError('dispatch journal configuration differs from its original owner or limits')
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     def register(self, task, definition, *, artifact=None):
         """Bind an existing task and its already registered dependencies to one versioned child definition.

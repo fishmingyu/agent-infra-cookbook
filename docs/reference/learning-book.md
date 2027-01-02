@@ -512,7 +512,7 @@ visit functional.
 ## Validation
 
 `uv run python -m pytest tests/test_book.py` checks the chapter and source each
-question names, packaging and the course's links. If Node.js
+question names, packaging and the course's links. If Node.js 22 or later
 is available, it also invokes the standalone contract tests:
 
 ```bash

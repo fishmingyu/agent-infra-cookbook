@@ -87,9 +87,10 @@ A `task` that is empty, an `every` that is not a positive number and a
   run goes on waits for it to end. Ticks missed meanwhile are not stacked: one
   tick wakes the agent, and the next is the first one still ahead.
 - **An event.** `put(source, text)` wakes the agent from any thread. `text` is
-  what the agent is told, cut from its middle to the bytes a tool result may
-  hold, since it comes from outside the process. An event with no text says
-  only that the inbox has news, as a finished child's does.
+  what the agent is told. It comes from outside the process, so it is cut from
+  its middle to the bytes a tool result may hold, and half an emoji, which no
+  session can store, becomes U+FFFD. An event with no text says only that the
+  inbox has news, as a finished child's does.
 - **Stop.** `stop()` starts no more runs and wakes `serve()` so it returns; the
   run in progress finishes. `stop(cancel=True)` also sets that run's cancel
   event, so it stops before its next request or tool call. `stop()` returns
@@ -127,6 +128,13 @@ after a summary as it does for any long turn.
 
 A wake with nothing to store runs nothing and is recorded as `skipped`. A tick
 always has text, so it always starts a run.
+
+A wake can also fail before its batch is stored, as when another program has the
+session's file locked. Then its events go back in front of the others that wait,
+and what it read from the inbox is kept with them. They start no wake by
+themselves, since it would fail in the same way at once: the next event or tick
+does. Only a batch that the session refuses, such as one with a number JSON
+cannot hold, is given up: kept, it would stop every later wake.
 
 ### A child that wakes its parent
 
@@ -183,9 +191,9 @@ raises `KeyboardInterrupt` propagates.
 
 `serve()` is `while wait(): step()`, for a thread of its own. `wait(timeout)`
 sleeps until a run is due or `stop()` is called, and returns whether one is.
-`step()` runs the agent once if a run is due and returns that run's record, or
-`None`. A host with a loop of its own, such as a web server's, calls them
-itself.
+`step()` runs the agent once, with a tick whose time has come and the events
+that wait, and returns that run's record, or `None` if there are none. A host
+with a loop of its own, such as a web server's, calls them itself.
 
 The schedule follows `clock`, but `wait()` sleeps in real time, so a test or an
 example that moves its own clock calls `step()` after moving it, as example 57
@@ -208,11 +216,17 @@ combines with [durable execution](phase8-durable.md) through the session:
   runner on the same session. Its first run sees the whole history, so the
   task is not stored twice.
 - A run can also leave its batch unfinished while the runner goes on, as one
-  paused for approval does. The next wake finishes that batch, and that run with
-  it, with `agent.resume` before it stores anything, and keeps that run's
-  result as `finished` in its own record. If the batch still cannot finish, the
-  wake is recorded as failed, and its events go back in front of the others that
-  wait, for the wake after it.
+  paused for [approval](phase13-approvals.md) does. The next wake finishes that
+  batch, and that run with it, with `agent.resume` before it stores anything, and
+  keeps that run's result as `finished` in its own record. If the batch still
+  cannot finish, the wake fails before it has stored anything, and its events
+  wait for the next event or tick, as [above](#what-a-wake-stores). So when a
+  person has answered, put an event:
+
+  ```python
+  session.resolve(request["id"], approved=True, actor="reviewer")  # in any thread
+  runner.put("approval")  # without text, since there is nothing to tell the agent
+  ```
 - An event put but not yet stored is lost with the process. A source that must
   not lose one keeps it until `on_run` receives the record of the run that
   stored it. Or it admits the event to a journal of its own first, as the

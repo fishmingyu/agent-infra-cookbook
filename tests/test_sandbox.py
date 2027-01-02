@@ -300,8 +300,11 @@ def test_a_workspace_that_holds_dev_gets_the_minimal_dev_again():
 
 def test_an_unavailable_sandbox_is_an_error_not_a_fallback(monkeypatch):
     monkeypatch.setattr(Bubblewrap, "available", lambda self: False)
-    with pytest.raises(ValueError, match="the bwrap sandbox is not available here"):
+    with pytest.raises(ValueError, match="the bwrap sandbox is not available here$"):
         choose("bwrap")
+    monkeypatch.setattr(Docker, "available", lambda self: False)  # no docker command, or no daemon behind it
+    with pytest.raises(ValueError, match="not available here; run `docker version` to see why$"):
+        choose("docker")
 
 
 # ---- the real sandboxes ----

@@ -5,17 +5,16 @@ publication and model-control writes are independent transactions; actual comple
 gap. Opening, records and passive reads never dispatch, settle usage or restore a Python execution stack.
 """
 
-from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
-import sqlite3
 from typing import Callable
 
 from agent.context.control import check_control_state
-from agent.context.session import JSONSession
+from agent.context.session import JSONSession, transaction
 from agent.errors import ConfigError
+from agent.messages import strict_json
 
 
 def _json(value):
@@ -27,16 +26,7 @@ def _digest(value):
 
 
 def _read(value):
-    def unique(pairs):
-        result = {}
-        for key, item in pairs:
-            if key in result:
-                raise ValueError('duplicate control record key')
-            result[key] = item
-        return result
-    def invalid(value):
-        raise ValueError('non-finite control record number')
-    return json.loads(value, object_pairs_hook=unique, parse_constant=invalid)
+    return strict_json(value, 'a control record')
 
 
 @dataclass(frozen=True)
@@ -84,18 +74,8 @@ class ModelControls:
                 step TEXT, epoch INTEGER NOT NULL, PRIMARY KEY(owner,sequence))''')
             db.execute('CREATE INDEX IF NOT EXISTS model_control_steps ON model_controls(owner,step,sequence)')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode=WAL')
-            db.execute('PRAGMA synchronous=FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     def checkpoint(self, owner: ModelControlOwner, config: dict):
         """Bind a checkpoint to an actual runtime owner, or leave an uncaptured input unchanged."""

@@ -10,7 +10,7 @@ explains why a pause is durable state and why resolution belongs to the host.
 | `session.resume(agent, approve=session.approve, ...)` | Continues the admitted input with this session as checkpoint, rebuilding current policy over the original checkpoint. Raises `Paused` while a decision is pending. `agent.resume(session)` uses the same journal. |
 | `session.approve(call)` | The approval callback: records a pending request for this exact call and batch, releases the unstarted attempt and raises `Paused`. Once resolved, returns the decision. |
 | `session.pending_approvals` | Still actionable requests: `[{"id", "batch_id", "call", "created"}]`. |
-| `session.resolve(id, approved, actor)` | Trusted host input, never a model tool: `{"id", "decision", "actor"}`. Unknown, inactive, or a different second decision raise `ValueError`. |
+| `session.resolve(id, approved, actor)` | Trusted host input, never a model tool, from any thread: `{"id", "decision", "actor"}`. Unknown, inactive, or a different second decision raise `ValueError`. |
 | A rejected call | Answered `{"error": {"type": "Rejected", ...}}` without running, whichever entry point resumes. |
 
 ## Contracts

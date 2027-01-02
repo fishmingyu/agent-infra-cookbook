@@ -88,9 +88,10 @@ def test_approval_can_depend_on_the_arguments():
     assert ran == ["notes.txt"]
 
 
-def test_a_failing_approval_check_asks_to_be_safe():
+@pytest.mark.parametrize("failure", [KeyError("path"), SystemExit(2)])  # as argparse exits
+def test_a_failing_approval_check_asks_to_be_safe(failure):
     def broken(arguments):
-        raise KeyError("path")
+        raise failure
     tools, ran = registry(needs_approval=broken)
     assert json.loads(tools.execute(call())["content"]) == NO_APPROVER
     assert ran == []

@@ -112,7 +112,8 @@ finalization or fail-fast cancellation can require a poll even with no free
 worker. This does not invoke a parent while it waits or re-run a held result.
 
 Version-two tasks expose passive `invocation_end(task, claim)` evidence.
-Cancellation requires that evidence before dependency settlement. If a
+A task cancelled while its phase ran requires that evidence before dependency
+settlement; one whose phase had saved its checkpoint does not. If a cancelled
 worker ends but its end write fails, capacity may be finished while the task
 remains unsettled. `wake().recovery` retains the exact finished reservation for
 explicit stopped-owner reconciliation. The original error, attempts and paid

@@ -119,14 +119,25 @@ def sent_text(request):
     return json.dumps(request)
 
 
+class OwnerSession(SQLiteSession):
+    """Refuses every thread but the one that opened it, so that a summarizing thread that touches the session fails."""
+
+    @property
+    def _connection(self):
+        assert threading.get_ident() == self._owner, "the session was used from another thread"
+        return self._opened
+
+    @_connection.setter
+    def _connection(self, connection):
+        self._owner, self._opened = threading.get_ident(), connection
+
+
 @pytest.fixture(params=["json", "sqlite"])
 def session(request, tmp_path):
     if request.param == "json":
         yield JSONSession()
     else:
-        # sqlite3 refuses a connection used from another thread, so this also
-        # checks that the summarizing thread never touches the session.
-        with SQLiteSession(tmp_path / "sessions.db") as stored:
+        with OwnerSession(tmp_path / "sessions.db") as stored:
             yield stored
 
 

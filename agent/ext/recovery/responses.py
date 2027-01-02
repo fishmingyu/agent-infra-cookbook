@@ -5,18 +5,18 @@ Accounting delegates retain their own transactions. Complete captured output doe
 authorize tools or restore a workflow. Stop the old owner before explicitly recovering an unfinished receipt.
 """
 
-from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from itertools import count
 import json
 from pathlib import Path
-import sqlite3
 from threading import Lock
 from time import monotonic_ns
 from uuid import uuid4
 
+from agent.context.session import transaction
 from agent.errors import APIError, APIStatusError, status_error
+from agent.messages import strict_json
 from agent.model.attempts import observer_series
 from agent.model.client import chat_body, reject_stream_body
 from agent.model.response import context_limit_error
@@ -28,20 +28,7 @@ def _json(value):
 
 
 def _read(text):
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('duplicate response evidence key')
-            result[key] = value
-        return result
-
-    def invalid(value):
-        raise ValueError(f'non-finite response evidence: {value}')
-
-    result = json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
-    _json(result)
-    return result
+    return strict_json(text, 'response evidence')
 
 
 def _digest(text):
@@ -125,18 +112,8 @@ class ResponseJournal:
             )
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     @staticmethod
     def _text(*values):

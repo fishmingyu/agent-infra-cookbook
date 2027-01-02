@@ -10,12 +10,16 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from uuid import uuid4
 
+from agent.messages import strict_json
 
+
+@runtime_checkable
 class CompactionTarget(Protocol):
-    """Persistent publication on the Session's coordinating thread; no live Session is used by a worker."""
+    """What a durable summary needs of a Session, to publish into it on the Session's coordinating thread; no live
+    Session is used by a worker."""
 
     def compaction_identity(self) -> dict: ...
     def compaction_receipt(self, journal_id: str, job_id: str) -> dict | None: ...
@@ -44,16 +48,7 @@ def check_compaction_receipt(value):
 
 
 def _read(text):
-    def unique(pairs):
-        result = {}
-        for key, item in pairs:
-            if key in result:
-                raise ValueError('duplicate compaction publication key')
-            result[key] = item
-        return result
-    def invalid(value):
-        raise ValueError('non-finite compaction publication value')
-    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+    return strict_json(text, 'a compaction publication')
 
 
 class CompactionPublications:

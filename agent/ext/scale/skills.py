@@ -24,6 +24,7 @@ from pathlib import Path
 import re
 from typing import Callable, Iterable, Mapping
 
+from agent.ext.memory.indexes import words
 from agent.loop import Extension, Hook, Request
 from agent.tools.registry import Tool, ToolRegistry, run_context
 
@@ -209,14 +210,14 @@ class Catalog:
         In a request, only candidates its registry still holds are searched: a tool policy removed is not found."""
         if not isinstance(query, str) or not query.strip() or len(query) > 1000:
             raise ValueError("query must contain 1–1000 characters")
-        terms = set(re.findall(r"[\w]+", query.casefold().replace("_", " ")))
+        terms = set(words(query.replace("_", " ")))
         held = _held.get()
         ranked = []
         for tool in self.candidates:
             if held is not None and tool.name not in held:
                 continue
-            words = set(re.findall(r"[\w]+", (tool.name + " " + tool.description).casefold().replace("_", " ")))
-            score = len(terms & words)
+            named = set(words(f"{tool.name} {tool.description}".replace("_", " ")))
+            score = len(terms & named)
             if score:
                 ranked.append((-score, tool.name, tool))
         found = [tool for _, _, tool in sorted(ranked)[:self.limit]]
@@ -365,6 +366,9 @@ class _Offered(ToolRegistry):
         tools = list(tools)
         return _Offered(self._source.with_tools(tools), self._shown | {t.name for t in tools}, self._found,
                         self._extra)
+
+    def holding(self, tools):
+        return self._source.holding(tools)  # not wrapped: the catalog decides again which of them it offers
 
     def _reaches(self, name: str) -> bool:
         if name not in self._tools:

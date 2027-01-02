@@ -8,10 +8,10 @@ provider data; the receipt decides how to validate and account for them.
 
 from copy import deepcopy
 from dataclasses import dataclass
-import json
 from typing import Callable, Iterable, Iterator, Protocol
 
 from agent.errors import APIStatusError
+from agent.messages import strict_json
 
 
 class AttemptReceipt(Protocol):
@@ -45,14 +45,7 @@ def observer_series(observer: AttemptObserver | None) -> AttemptObserver | None:
 
 
 def _metadata(raw: str) -> dict:
-    def unique(pairs):
-        values = {}
-        for key, value in pairs:
-            if key in values:
-                raise ValueError('ambiguous usage metadata')
-            values[key] = value
-        return values
-    data = json.loads(raw, object_pairs_hook=unique)
+    data = strict_json(raw, 'usage metadata', finite=False)  # a NaN elsewhere in an answer hides no usage
     if not isinstance(data, dict):
         raise ValueError('usage metadata needs an object')
     return data

@@ -14,16 +14,17 @@ stop old work before recovery. Threads, Python stacks and failed model attempts 
 and credentials remain process-local; stored prompts and results can still contain sensitive text.
 """
 
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import sqlite3
 import uuid
 
+from agent.context.session import transaction
 from agent.errors import Cancelled, Paused
 from agent.ext.long_running.durable import DurableSession
-from agent.messages import notice, truncate_middle
+from agent.messages import notice, strict_json, truncate_middle
 from agent.tools.registry import Tool
 
 
@@ -47,9 +48,7 @@ def _json(value):
 
 
 def _read(value):
-    def invalid(text):
-        raise ValueError(f'child journal contains non-JSON number: {text}')
-    return json.loads(value, parse_constant=invalid)
+    return strict_json(value, 'the child journal')
 
 
 def saved_outcome(value):
@@ -124,18 +123,8 @@ class ChildJournal:
                 self.journal_id = row['journal']
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     def _member(self, db, child):
         row = db.execute('SELECT * FROM child_members WHERE id = ?', (child,)).fetchone()

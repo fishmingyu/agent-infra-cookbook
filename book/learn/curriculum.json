@@ -277,7 +277,7 @@
           13
         ],
         [
-          "except Exception as error:\nfailed, text = True, False",
+          "except (Exception, SystemExit) as error:\nfailed, text = True, False",
           3
         ],
         [
@@ -3542,8 +3542,8 @@
         "Search": [
           "for tool in self.candidates:",
           [
-            "words = set(re.findall(",
-            "score = len(terms & words)"
+            "named = set(words(",
+            "score = len(terms & named)"
           ],
           "found = [tool for _, _, tool in sorted(ranked)",
           [
@@ -4070,7 +4070,7 @@
         ],
         "Read": [
           [
-            "while True:  # answering the children's questions",
+            "while not cancel_requested():  # answering the children's questions",
             "child.thread.join(min(POLL, remaining))"
           ]
         ],
@@ -6086,14 +6086,12 @@
       "codeSteps": {
         "A right fix": [
           "patch = changes(task.files, self.workspace)",
+          "fresh = self.scratch / \"fresh\"",
           [
-            "fresh = self.scratch / \"fresh\"",
+            "files = {**task.files, **applied}",
             2
           ],
-          [
-            "for path, text in task.hidden.items():",
-            3
-          ],
+          "_write(fresh, task.hidden)",
           "tests = run_tests(fresh, self.sandbox"
         ],
         "A narrow fix": [
@@ -6106,12 +6104,6 @@
           "applied = {path: text for path, text in patch.items()"
         ]
       },
-      "codeFolds": [
-        [
-          "for path, text in applied.items():",
-          7
-        ]
-      ],
       "doc": "docs/phase25-benchmarks.md",
       "guide": {
         "doc": "docs/verifying-agents.md",
@@ -6442,15 +6434,15 @@
           "return current"
         ],
         [
-          "unscored = [task for split in candidate.scores.values()",
+          "if unscored := _unscored(current):",
           "return False, f\"not every task could be scored: {', '.join(unscored)}\""
         ]
       ],
       "codeSteps": {
         "Candidate 0": [
           [
-            "found = run_eval(agent, search, **options)",
-            "kept = run_eval(agent, held_out, **options) if held_out else None"
+            "found = _evaluate(agent, search, options)",
+            "kept = _evaluate(agent, held_out, options) if held_out else None"
           ]
         ],
         "Round 1": [
@@ -6462,7 +6454,7 @@
         ],
         "Round 2": [
           [
-            "if None in (candidate.held_out, current.held_out)",
+            "if rose(current.held_out, candidate.held_out):",
             2
           ]
         ]

@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 from agent import Agent, JSONSession, MaxTurnsExceeded, RateLimitError, SQLiteSession, Tool
+from agent.context.session import transaction
 from agent.model.client import ScriptedClient
 
 
@@ -164,6 +165,39 @@ def test_save_load_preserves_unicode_parts_and_opaque_metadata(arithmetic, tmp_p
     assert restored.get_log() == session.get_log()
     agent.run("Another task", session=restored, client=ScriptedClient(lambda **kw: reply("done")))
     assert len(restored.get_items()) == len(session.get_items()) + 2
+
+
+def test_a_journal_s_transaction_is_kept_whole_or_not_at_all(tmp_path):
+    path = tmp_path / "journal.sqlite"
+    with transaction(path, write=True) as db:
+        db.execute("CREATE TABLE notes (text TEXT)")
+        db.execute("INSERT INTO notes VALUES ('kept')")
+    with pytest.raises(KeyError):
+        with transaction(path, write=True) as db:
+            db.execute("INSERT INTO notes VALUES ('dropped')")
+            raise KeyError("an error before the end")
+    with transaction(path) as db:
+        assert [row["text"] for row in db.execute("SELECT text FROM notes")] == ["kept"]
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        db.execute("SELECT text FROM notes")
+
+
+@pytest.mark.parametrize("backend", ["json", "sqlite"])
+def test_text_that_utf_8_cannot_hold_is_stored_and_loads_back_unchanged(backend, tmp_path):
+    path = tmp_path / "session"
+    # A byte of another encoding in a pasted request, and an answer cut inside an emoji.
+    items = [{"role": "user", "content": "the caf\udce9"}, {"role": "assistant", "content": "\u7ed3\u679c \ud83d"}]
+    if backend == "json":
+        session = JSONSession()
+        session.add_items(items)
+        session.save(path)
+        assert JSONSession.load(path).get_items() == items
+        assert "\u7ed3\u679c \\ud83d" in path.read_text(encoding="utf-8")  # only that half is escaped
+    else:
+        with SQLiteSession(path) as session:
+            session.add_items(items)
+        with SQLiteSession(path) as session:
+            assert session.get_items() == items
 
 
 @pytest.mark.parametrize("snapshot", [

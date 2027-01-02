@@ -91,6 +91,15 @@ and how many times. A passage's score adds up, for each word of the question it 
 rarity times how often the passage holds it. The fewer passages hold a word, the more it counts.
 Each repeat of a word adds less than the one before, and adds less still in a passage longer than
 the average. A passage that shares no word with the question scores 0.
+
+A word here is a run of letters and digits. Chinese and Japanese put no spaces between words, so each
+of their characters counts as a word: 报销 (claim an expense) finds 差旅费报销需要在三十天内提交 (claim
+travel expenses within thirty days). A character says less than a word, so such matches are looser.
+In an index of that passage and 酒店迷你吧的费用不能报销 (the hotel minibar cannot be claimed), the
+question 出差的报销期限是多久 (how long do I have to claim a trip) finds the minibar first, because it
+shares 的 with the question, one of the commonest characters. Other scripts written without spaces,
+such as Thai, are not cut between words, so a search in them can miss what the text holds.
+
 [indexes.py](../agent/ext/memory/indexes.py) holds that index, `BM25Index`, and three more ways to
 turn a question and a chunk of a document into a score:
 

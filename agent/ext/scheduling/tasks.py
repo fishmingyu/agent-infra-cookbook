@@ -351,6 +351,11 @@ class DurableTasks:
         """Whether this journal uses version-two task ownership and dependency records."""
         return self.graph.enabled
 
+    def unfinished(self, task_id) -> list[int]:
+        """The started claims that no end receipt and no later checkpoint or recovery shows to have ended."""
+        self.get(task_id)
+        return self.graph.unfinished(task_id)
+
     def settled(self, task_id) -> bool:
         """Whether a terminal outcome is known and any cancelled invocation/owned work has joined."""
         return self.graph.settled(task_id)

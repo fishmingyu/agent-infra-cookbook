@@ -16,6 +16,7 @@ already granted. See docs/phase5-mcp.md.
 import base64
 from dataclasses import dataclass
 import hashlib
+import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -401,13 +402,13 @@ def _send(request: urllib.request.Request, local: bool, *, missing_ok: bool) -> 
         detail = ""
         try:
             detail = json.loads(error.read(4096)).get("error_description") or ""
-        except (OSError, ValueError, AttributeError):
+        except (OSError, http.client.HTTPException, ValueError, RecursionError, AttributeError):
             pass
         raise _Refused(f"{request.full_url} answered HTTP {error.code}" + (f": {detail}" if detail else "")) \
             from None
-    except (urllib.error.URLError, OSError, APIError) as error:
+    except (urllib.error.URLError, OSError, http.client.HTTPException, APIError) as error:
         raise McpError(f"cannot reach {request.full_url}: {getattr(error, 'reason', error)}") from None
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:  # RecursionError: nested too deep to decode
         raise McpError(f"{request.full_url} sent no JSON: {error}") from None
     if not isinstance(data, dict):
         raise McpError(f"{request.full_url} sent no JSON object")

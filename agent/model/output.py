@@ -5,6 +5,7 @@ the schema allows it, and `parse_output()` checks the one that came back, since
 not every model or provider keeps to the request. The check covers the keywords structured outputs use: type, enum,
 const, properties, required, additionalProperties, items, anyOf, and $ref into
 $defs or definitions. Other keywords, such as minimum or pattern, are not checked.
+Below the root, `true` may stand for a schema that takes any value, and `false` for one that takes none.
 """
 
 import json
@@ -18,8 +19,9 @@ def response_format(schema: dict, name: str = "answer") -> dict:
     """The `response_format` request field that asks for JSON matching `schema`.
 
     `strict` is true when strict mode takes the schema: its root is an object, it uses only the keywords
-    `parse_output()` checks, and every object in it is closed (`additionalProperties: false`) and requires all its
-    properties. A provider then constrains decoding to the schema; otherwise the schema is only asked for.
+    `parse_output()` checks, every object in it is closed (`additionalProperties: false`) and requires all its
+    properties, and no schema in it is just `true` or `false`. A provider then constrains decoding to the schema;
+    otherwise the schema is only asked for.
     """
     strict = _is_object(schema) and "anyOf" not in schema and _closed(schema)
     return {"type": "json_schema", "json_schema": {"name": name, "strict": strict, "schema": schema}}
@@ -30,10 +32,10 @@ STRICT_KEYWORDS = {"type", "enum", "const", "properties", "required", "additiona
                    "$ref", "$defs", "definitions", "description", "title"}
 
 
-def _closed(schema: dict) -> bool:
+def _closed(schema: dict | bool) -> bool:
     """Whether `schema` uses only STRICT_KEYWORDS, and every object in it, its definitions included, allows no other
     properties and requires all."""
-    if not set(schema) <= STRICT_KEYWORDS:
+    if isinstance(schema, bool) or not set(schema) <= STRICT_KEYWORDS:
         return False
     properties = schema.get("properties", {})
     if (_is_object(schema) or properties) and (schema.get("additionalProperties") is not False
@@ -41,7 +43,7 @@ def _closed(schema: dict) -> bool:
         return False
     children = [*properties.values(), *schema.get("anyOf", ()), *schema.get("$defs", {}).values(),
                 *schema.get("definitions", {}).values(), schema.get("items")]
-    return all(_closed(child) for child in children if isinstance(child, dict))
+    return all(_closed(child) for child in children if isinstance(child, (dict, bool)))
 
 
 def _is_object(schema: dict) -> bool:
@@ -76,9 +78,11 @@ def parse_output(text: str, schema: dict):
     return value
 
 
-def _mismatch(value, schema: dict, root: dict, path: str) -> str | None:
+def _mismatch(value, schema: dict | bool, root: dict, path: str) -> str | None:
     """Where `value` first differs from `schema`, or None."""
     schema = _resolve(schema, root)
+    if isinstance(schema, bool):
+        return None if schema else f"{path} is not allowed"
     if "anyOf" in schema and all(_mismatch(value, option, root, path) for option in schema["anyOf"]):
         return f"{path} matches none of the allowed forms"
     kinds = schema.get("type")
@@ -104,7 +108,7 @@ def _mismatch(value, schema: dict, root: dict, path: str) -> str | None:
                 problem = _mismatch(item, others, root, f"{path}.{name}") if isinstance(others, dict) else None
             if problem is not None:
                 return problem
-    if isinstance(value, list) and isinstance(schema.get("items"), dict):
+    if isinstance(value, list) and isinstance(schema.get("items"), (dict, bool)):
         for index, item in enumerate(value):
             problem = _mismatch(item, schema["items"], root, f"{path}[{index}]")
             if problem is not None:
@@ -112,10 +116,10 @@ def _mismatch(value, schema: dict, root: dict, path: str) -> str | None:
     return None
 
 
-def _resolve(schema: dict, root: dict) -> dict:
+def _resolve(schema: dict | bool, root: dict) -> dict | bool:
     """Follow local reference chains; missing targets and chains without an endpoint raise ValueError."""
     seen = set()
-    while "$ref" in schema:
+    while isinstance(schema, dict) and "$ref" in schema:
         ref = schema["$ref"]
         target = _target(ref, root)
         if target is None:
@@ -138,12 +142,12 @@ def _finite(text: str) -> float:
     return value
 
 
-def _target(ref, root: dict) -> dict | None:
+def _target(ref, root: dict) -> dict | bool | None:
     """The schema a local `$ref` such as #/$defs/person names, or None."""
     for prefix in ("#/$defs/", "#/definitions/"):
         if isinstance(ref, str) and ref.startswith(prefix):
             target = (root.get(prefix[2:-1]) or {}).get(ref[len(prefix):])
-            return target if isinstance(target, dict) else None
+            return target if isinstance(target, (dict, bool)) else None
     return None
 
 

@@ -40,7 +40,6 @@ its handler.
 | `MAX_ITEMS` | 100 | the largest `max_items`: a row's share of the table then always holds its number and item |
 | `RESULT_BYTES` | 100,000 | UTF-8 bytes of the whole table, `DEFAULT_MAX_RESULT_BYTES` |
 | `MARKER` | 64 | bytes of a row's share kept for the marker of a cut |
-| `STOPPED` | `completed`, `failed`, `cancelled` | the statuses of a stopped child |
 
 `MAX_WAIT` and `POLL`, 0.05 seconds, come from
 [subagents.py](../../agent/ext/agents/subagents.py).
@@ -110,7 +109,7 @@ The result is text: one row per item, in item order, joined by `\n`.
 most `RESULT_BYTES`. When the part after `[i] ITEM: ` does not fit, it is cut
 with `truncate_middle` to the row's room less `MARKER`, keeping its start and
 end around `[... N bytes omitted ...]`; a `(check: ...)` is at the start, so it
-stays. Lone surrogates in an item or answer, which no UTF-8 text can hold, are
+stays. Lone surrogates in an item or error, which no UTF-8 text can hold, are
 replaced with U+FFFD; the child's record keeps the original. A registry whose
 `max_result_bytes` is below `RESULT_BYTES` cuts the whole table from its middle.
 

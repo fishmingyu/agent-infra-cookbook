@@ -11,6 +11,7 @@ never holds a tool call without its results.
 """
 
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from copy import deepcopy
 import json
 import os
@@ -18,6 +19,7 @@ import re
 from pathlib import Path
 import sqlite3
 from tempfile import NamedTemporaryFile
+import threading
 from typing import Callable
 
 from agent.messages import CONFIGURATION_ROLES, check_tool_calls, conversation_items, is_request
@@ -25,6 +27,32 @@ from agent.context.configuration import SnapshotStore, check_context, check_reco
 from agent.context.publication import CompactionPublications, check_compaction_receipt
 
 RATIO_LIMITS = (0.5, 2.0)  # how far reported tokens may move an estimate
+
+
+@contextmanager
+def transaction(path: str | Path, write: bool = False):
+    """One transaction on the SQLite journal at `path`, over a connection of its own: committed when the block ends,
+    rolled back when it raises. With `write` the block holds the write lock from its start, so what it reads cannot
+    change before what it writes."""
+    db = sqlite3.connect(path, timeout=10)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("PRAGMA journal_mode = WAL")
+        db.execute("PRAGMA synchronous = FULL")
+        with db:
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield db
+    finally:
+        db.close()
+
+
+def _json(value, **options) -> str:
+    """`value` as the JSON text both backends store: readable, and always text that UTF-8 can hold.
+
+    Half an emoji, or a byte of another encoding in what a user pasted, is stored as its escape and read back as it was.
+    """
+    text = json.dumps(value, ensure_ascii=False, allow_nan=False, **options)
+    return text.encode("utf-8", errors="backslashreplace").decode("utf-8")
 
 
 def check_snapshots(session, items: list[dict]) -> None:
@@ -35,7 +63,7 @@ def check_snapshots(session, items: list[dict]) -> None:
 
 
 class Session(ABC):
-    """Full conversation history, without system messages, for one synchronous caller."""
+    """Full conversation history, without system messages, for one synchronous caller, in whichever thread it runs."""
 
     @abstractmethod
     def get_items(self) -> list[dict]:
@@ -133,8 +161,7 @@ class JSONSession(Session):
         snapshots = getattr(self, "_configuration_snapshots", {})
         if snapshots:
             report["snapshots"] = snapshots
-        text = json.dumps({"version": 1, "messages": self._messages, **report},
-                          ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+        text = _json({"version": 1, "messages": self._messages, **report}, indent=2) + "\n"
         temporary = None
         try:
             with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
@@ -165,18 +192,42 @@ class JSONSession(Session):
         return session
 
 
+class SharedConnection(sqlite3.Connection):
+    """A connection any thread may use, whose transactions, its `with` blocks, take turns.
+
+    A run may go on in a thread of its own while a person's approval comes from another. A connection has one
+    open transaction, not one for each thread: without turns, one thread's commit would end another's halfway.
+    """
+
+    def __init__(self, path: str | Path):
+        super().__init__(path, check_same_thread=False)
+        self._turn = threading.RLock()
+
+    def __enter__(self):
+        super().__enter__()  # raises on a closed connection, before a turn is taken
+        self._turn.acquire()
+        return self
+
+    def __exit__(self, *exc_info):
+        try:
+            return super().__exit__(*exc_info)
+        finally:
+            self._turn.release()
+
+
 class SQLiteSession(Session):
     """Write-through storage: each batch is one transaction, committed when added.
 
     One database file can hold several conversations, keyed by `session_id`.
     Opening validates the stored conversation like `JSONSession.load()`.
+    Any thread may use the session, one run at a time.
     """
 
     def __init__(self, path: str | Path, session_id: str = "default"):
         if not isinstance(session_id, str) or not session_id:
             raise ValueError("session_id must be a nonempty string")
         self.session_id = session_id
-        self._connection = sqlite3.connect(path)
+        self._connection = SharedConnection(path)
         try:
             with self._connection:
                 self._connection.execute(
@@ -207,8 +258,7 @@ class SQLiteSession(Session):
 
     def add_items(self, items: list[dict]) -> None:
         # Serialize and check first: a rejected batch leaves the database untouched.
-        rows = [(self.session_id, json.dumps(item, ensure_ascii=False, allow_nan=False))
-                for item in items]
+        rows = [(self.session_id, _json(item)) for item in items]
         _validate_batch([json.loads(text) for _, text in rows], empty=self._is_empty(), history=self.get_items)
         check_snapshots(self, [json.loads(text) for _, text in rows])
         with self._connection:
@@ -268,7 +318,7 @@ class SQLiteSession(Session):
             store = CompactionPublications(self._connection, 'sqlite', self.session_id, create=True)
             def append(items):
                 self._connection.executemany('INSERT INTO messages(session_id,message) VALUES (?,?)',
-                    [(self.session_id, json.dumps(item, ensure_ascii=False, allow_nan=False)) for item in items])
+                    [(self.session_id, _json(item)) for item in items])
             return store.publish(journal_id, job_id, snapshot, marker, source_identity=source_identity,
                                  history=self.get_items, append=append, validate=validate_history)
 

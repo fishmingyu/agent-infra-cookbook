@@ -14,9 +14,11 @@ from hashlib import sha256
 import json
 import math
 from pathlib import Path
-import sqlite3
 from threading import Event, RLock
 import uuid
+
+from agent.context.session import transaction
+from agent.messages import strict_json
 
 
 def _json(value):
@@ -28,16 +30,7 @@ def _digest(value):
 
 
 def _read(value):
-    def invalid(value):
-        raise ValueError('non-finite scheduler record')
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('duplicate scheduler record key')
-            result[key] = value
-        return result
-    return json.loads(value, object_pairs_hook=unique, parse_constant=invalid)
+    return strict_json(value, 'a scheduler record')
 
 
 def _point(task, invocation=None):
@@ -93,18 +86,8 @@ class PhaseScheduler:
                 actor TEXT, reason TEXT, PRIMARY KEY(attempt,revision))''')
             db.execute('PRAGMA user_version=1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode=WAL')
-            db.execute('PRAGMA synchronous=FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     @contextmanager
     def _tasks(self, cancel=None):
@@ -312,7 +295,7 @@ class PhaseScheduler:
                         claim = item['before']['revision'] + 1
                         if (tasks.get(item['task'])['status'] == 'cancelled'
                                 and tasks.invocation(item['task'], claim) == item['id']
-                                and tasks.invocation_end(item['task'], claim) is None):
+                                and claim in tasks.unfinished(item['task'])):
                             recovery.append(item['id'])
                 ready, blocked, deadlines, runnable = set(tasks.ready()), [], [], False
                 dependencies = tasks.dependency_advice()

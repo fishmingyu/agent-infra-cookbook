@@ -22,7 +22,7 @@ from typing import Callable
 
 from agent.errors import Cancelled
 from agent.loop import ToolCheckpoint
-from agent.messages import is_request, notice, truncate_middle
+from agent.messages import is_request, notice, truncate_middle, whole_characters
 from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES
 
 WAKE = "[Wake] "  # starts each notice that says what woke the agent
@@ -59,6 +59,10 @@ class AlwaysOn:
     wakes an idle agent, and by the loop before each request of the run. `on_run(record)` is called after each run,
     from the thread that ran it. `options` join every run, such as `client`, `max_turns` or `approve`; the session,
     the inbox and the cancel event are set here.
+
+    A wake that can store nothing, since a call of an earlier run waits for approval or the session's file is locked,
+    puts its events back and keeps what it read from the inbox. The next event or tick starts the next wake, so a host
+    that has answered the approval puts an event.
     """
 
     def __init__(self, agent, session, task: str, *, every: float | None = None, tick: str = TICK,
@@ -80,6 +84,8 @@ class AlwaysOn:
         self.clock, self.on_run, self.max_events, self.options = clock, on_run, max_events, options
         self.runs: list[dict] = []  # one record per wake, in order
         self._events: list[Event] = []  # put and not yet taken by a run
+        self._ready = False  # whether they are due: once a wake has had to put its own back, only when put() adds one
+        self._news: list[dict] = []  # read from the inbox and not yet stored
         self._next = clock() + every if every is not None else None  # when the next tick is due
         self._stopped = False
         self._cancel = threading.Event()  # set by stop(cancel=True): the run in progress stops early
@@ -95,12 +101,14 @@ class AlwaysOn:
         """Wake the agent with an event: `text` is what it is told. Safe from any thread, also while a run goes on.
 
         During a run the event waits for the next one. With no `text`, its news is in the agent's inbox. `text` comes
-        from outside the process, so it is cut from its middle to the bytes a tool result may hold.
+        from outside the process, so it is cut from its middle to the bytes a tool result may hold, and half an emoji
+        in it becomes U+FFFD.
         """
         if text is not None:
-            text = truncate_middle(text, DEFAULT_MAX_RESULT_BYTES)
+            text = truncate_middle(whole_characters(text), DEFAULT_MAX_RESULT_BYTES)
         with self._cond:
             self._events.append(Event(source, text, self.clock()))
+            self._ready = True
             self._cond.notify_all()
 
     def pending(self) -> list[Event]:
@@ -125,7 +133,7 @@ class AlwaysOn:
             return not self._stopped
 
     def step(self) -> dict | None:
-        """Run the agent once if a run is due: a tick whose time has come, or events that wait.
+        """Run the agent once, with a tick whose time has come and the events that wait, if there are any.
 
         Return the run's record, or None when nothing is due or the runner has stopped. A second caller waits for the
         run in progress.
@@ -153,16 +161,18 @@ class AlwaysOn:
             return list(self._events)
 
     def _due(self) -> bool:
-        return bool(self._events) or (self._next is not None and self.clock() >= self._next)
+        return (self._ready and bool(self._events)) or (self._next is not None and self.clock() >= self._next)
 
     def _take(self) -> list[Event]:
         """The events a run starts with: a tick if one is due, then the events waiting, oldest first."""
         events = []
         now = self.clock()
         if self._next is not None and now >= self._next:
-            events.append(Event("schedule", self.tick, self._next))
+            if not any((event.source, event.text) == ("schedule", self.tick) for event in self._events):  # put back
+                events.append(Event("schedule", self.tick, self._next))
             # Ticks missed while a run took longer than `every` are not stacked: the next is the first one ahead.
             self._next += (math.floor((now - self._next) / self.every) + 1) * self.every
+        self._ready = False  # here and not when events go back: one that arrives during the wake is due after it
         taken, self._events = self._events[:self.max_events], self._events[self.max_events:]
         return sorted(events + taken, key=lambda event: event.at)
 
@@ -171,24 +181,28 @@ class AlwaysOn:
         record = {"run": number, "woke": [{"source": e.source, "text": e.text, "at": e.at} for e in events],
                   "status": "skipped", "answer": None, "error": None, "result": None, "finished": None,
                   "started": self.clock()}
+        keep = True  # the events and the inbox's news, for a later wake, until the session has stored or refused them
         try:
             if isinstance(self.session, ToolCheckpoint) and self.session.pending() is not None:
                 # A run left its tool batch unfinished, as one paused for approval does, and nothing may be stored
-                # in front of it: finish it first. Until it can be finished, this wake's events wait for the next.
-                try:
-                    record["finished"] = self.agent.resume(self.session, cancel=self._cancel, inbox=self.inbox,
-                                                           **self.options)
-                except BaseException:
-                    with self._cond:
-                        self._events[:0] = events
-                    raise
+                # in front of it: finish it first.
+                record["finished"] = self.agent.resume(self.session, cancel=self._cancel, inbox=self.inbox,
+                                                       **self.options)
             entries = [] if any(is_request(item) for item in self.session.get_items()) else [
                 {"role": "user", "content": self.task}]
             told = [{**notice(f"{WAKE}{event.source}: {event.text}"),
                      KEY: {"run": number, "source": event.source, "at": event.at}} for event in events if event.text]
-            news = list(self.inbox()) if self.inbox is not None else []
-            if told or news or entries:
-                self.session.add_items([*entries, *told, *news])
+            if self.inbox is not None:
+                self._news += self.inbox()
+            batch = [*entries, *told, *self._news]
+            try:
+                if batch:
+                    self.session.add_items(batch)
+                keep = False
+            except (TypeError, ValueError):  # refused, and it would be every time: kept, it would stop every later wake
+                keep = False
+                raise
+            if batch:
                 result = self.agent.resume(self.session, cancel=self._cancel, inbox=self.inbox, **self.options)
                 record.update(status="completed", answer=result.content, result=result)
         except Cancelled as stopped:
@@ -196,6 +210,13 @@ class AlwaysOn:
         except Exception as failure:  # a failed run is recorded; the next wake resumes the session
             record.update(status="failed", error=f"{type(failure).__name__}: {failure}",
                           result=getattr(failure, "run", None))
+        finally:
+            with self._cond:
+                if keep:  # back in front, where they start no wake by themselves: it would fail as this one did
+                    self._events[:0] = events
+                else:
+                    self._news, self._ready = [], True
+                    self._cond.notify_all()
         record["ended"] = self.clock()
         with self._cond:
             self.runs.append(record)

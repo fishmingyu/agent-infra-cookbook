@@ -21,6 +21,7 @@ see docs/phase24-evolve-programs.md for what each backend guarantees.
 
 import hashlib
 import json
+import math
 import random
 import re
 import shlex
@@ -214,8 +215,8 @@ class Stage:
 
     `grade(result)` gets run_command's result (exit_code, stdout, stderr, timed_out) and returns a score, or a
     score and feedback, such as the lines a tool got wrong, kept on the candidate for the next prompt; it raises
-    Refused to refuse the run. A score under `minimum` refuses the candidate there, so the later, larger stages
-    never run: AlphaEvolve's cascade, a quick smoke test before the full score.
+    Refused to refuse the run. A score under `minimum`, or one that is nan or infinite, refuses the candidate there,
+    so the later, larger stages never run: AlphaEvolve's cascade, a quick smoke test before the full score.
     """
 
     name: str
@@ -257,6 +258,8 @@ class Evaluator:
                 score = stage.grade(self.run(candidate, stage))
                 if isinstance(score, tuple):
                     score, candidate.feedback[stage.name] = score
+                if not math.isfinite(score):  # nan is under no minimum, and parents are drawn by score
+                    raise Refused(f"scored {score:g}, not a finite number")
                 candidate.scores[stage.name] = score
                 if score < stage.minimum:
                     raise Refused(f"scored {score:g}, under the {stage.minimum:g} this stage needs")

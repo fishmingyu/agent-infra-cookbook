@@ -306,7 +306,9 @@ run printed: its exit code, its output and whether it timed out. It returns a
 score, or a score and feedback for the next prompt, or raises `Refused`. A score
 under a stage's `minimum` refuses the child there, so the later stages never
 run: a smoke test of a few small inputs comes before the full score, as in
-AlphaEvolve's evaluation cascade.
+AlphaEvolve's evaluation cascade. A score that is `nan` or infinite refuses the
+child too: a grader that calls `float()` on the output gets one from a child
+that prints `nan`.
 
 What keeps the grader out of a child's reach depends on the backend:
 

@@ -11,15 +11,16 @@ reconciliation. After I/O, both receipts are offered every usage update even if 
 only this journal; it never replays a request or releases someone else's token reservation.
 """
 
-from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from itertools import count
 import json
 from pathlib import Path
-import sqlite3
 from typing import Callable
 from uuid import uuid4
+
+from agent.context.session import transaction
+from agent.messages import strict_json
 
 
 def _json(value):
@@ -27,18 +28,7 @@ def _json(value):
 
 
 def _read(value):
-    def unique(pairs):
-        result = {}
-        for key, item in pairs:
-            if key in result:
-                raise ValueError('duplicate key in stored request evidence')
-            result[key] = item
-        return result
-    def invalid(value):
-        raise ValueError(f'non-JSON number in request evidence: {value}')
-    result = json.loads(value, object_pairs_hook=unique, parse_constant=invalid)
-    _json(result)  # exponent overflow is also outside finite JSON
-    return result
+    return strict_json(value, 'request evidence')
 
 
 class RequestJournal:
@@ -81,18 +71,8 @@ class RequestJournal:
                 db.execute(statement)
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     @staticmethod
     def _text(*values):

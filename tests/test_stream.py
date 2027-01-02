@@ -209,6 +209,26 @@ def test_interleaved_tool_call_fragments():
     ]
 
 
+@pytest.mark.parametrize("kind", ["content", "reasoning", "refusal"])
+def test_an_emoji_split_over_two_chunks_is_shown_and_kept_whole(kind):
+    acc = StreamAccumulator()
+    pieces = ["Ready ", "\ud83d", "\ude00 or \ud83d", " cut \ud83d"]  # whole; then a half alone, twice
+    shown = [acc.feed(json.dumps({"choices": [{"delta": {kind: piece}}]}))[kind] for piece in pieces]
+    assert shown == ["Ready ", None, "\U0001f600 or ", "\ufffd cut "]  # a half waits for the next piece
+    assert acc.result()[kind] == acc.message()[kind] == "Ready \U0001f600 or \ufffd cut \ufffd"
+
+
+def test_an_emoji_split_inside_a_tool_call_or_a_reasoning_block_is_joined():
+    acc = StreamAccumulator()
+    for head, half in (({"id": "c", "type": "function"}, '{"text": "\ud83d'), ({}, '\ude00"}')):
+        acc.feed(json.dumps({"choices": [{"delta": {
+            "tool_calls": [{"index": 0, **head, "function": {"name": "send" if head else "", "arguments": half}}],
+            "reasoning_details": [{"type": "reasoning.text", "text": half}]}}]}))
+    assert acc.result()["tool_calls"] == acc.message()["tool_calls"] == [
+        {"id": "c", "type": "function", "function": {"name": "send", "arguments": '{"text": "\U0001f600"}'}}]
+    assert acc.message()["reasoning_details"] == [{"type": "reasoning.text", "text": '{"text": "\U0001f600"}'}]
+
+
 @pytest.mark.parametrize("fragments", [
     {}, [None], [{"index": -1}], [{"index": True}],
     [{"index": 0, "function": []}], [{"index": 0, "function": {"arguments": 3}}],

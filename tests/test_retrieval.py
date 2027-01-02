@@ -62,6 +62,13 @@ def test_search_ranks_the_closer_match_first(tmp_path):
         assert len(memory.search('staging', limit=1)) == 1
 
 
+def test_a_word_finds_a_fact_written_without_spaces(tmp_path):
+    with Knowledge(tmp_path / 'db') as memory:
+        memory.put('deadline', '差旅费报销需要在三十天内提交。', 'handbook')
+        memory.put('language', '用户喜欢用中文回答。', 'profile')
+        assert [row['key'] for row in memory.search('报销')] == ['deadline']
+
+
 def test_forgetting_needs_approval_by_default(tmp_path):
     with Knowledge(tmp_path / 'db') as memory:
         memory.put('lang', 'Python examples', 'v1')

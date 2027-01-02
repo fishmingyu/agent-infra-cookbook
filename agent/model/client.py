@@ -48,9 +48,9 @@ _sleep = time.sleep  # replaced in tests
 T = TypeVar("T")
 
 
-def _api_key(api_key: str | None) -> str:
+def _api_key(api_key: str | None, *, required: bool = True) -> str:
     key = (api_key or os.environ.get("OPENROUTER_API_KEY") or "").strip()
-    if not key:
+    if not key and required:
         raise ConfigError(
             "OPENROUTER_API_KEY is not set. Put `OPENROUTER_API_KEY=sk-or-...` in .env "
             "at the repository root, or pass api_key= explicitly."
@@ -203,33 +203,37 @@ _LIMIT_KEYS = {
     "output": (("top_provider", "max_completion_tokens"), ("max_output_tokens",), ("max_completion_tokens",),
                ("outputTokenLimit",)),
 }
-_listed_limits: dict[str, dict[str, ModelLimits]] = {}  # base URL -> model id -> limits
+_listed_limits: dict[tuple[str, str], dict[str, ModelLimits]] = {}  # base URL and key -> model id -> limits
 
 
-def model_limits(model: str, *, base_url: str | None = None, timeout: float = 30) -> ModelLimits:
+def model_limits(model: str, *, base_url: str | None = None, api_key: str | None = None,
+                 timeout: float = 30) -> ModelLimits:
     """The limits the API lists for `model`; each is None when not listed.
 
-    Reads `GET /models` once per base URL and caches the answer for the rest of the
-    process. An API without a usable model list is remembered too; a network failure
-    is not, so a later call tries again.
+    Reads `GET /models` once per base URL and key and caches the answer for the rest of
+    the process. An API without a usable model list is remembered too; a network failure
+    is not, so a later call tries again. A key is sent when there is one, as some APIs
+    refuse the list without it.
     """
-    base = _base_url(base_url)
-    if base not in _listed_limits:
-        req = urllib.request.Request(f"{base}/models", headers={"User-Agent": USER_AGENT})
+    base, key = _base_url(base_url), _api_key(api_key, required=False)
+    if (base, key) not in _listed_limits:
+        authorization = {"Authorization": f"Bearer {key}"} if key else {}
+        req = urllib.request.Request(f"{base}/models", headers={"User-Agent": USER_AGENT, **authorization})
         try:
             with translate_errors(), opener.open(req, timeout=timeout) as resp:
                 data = parse(_decode(resp.read()))
         except (APIStatusError, ExtractionError):
             data = {}
         models = data.get("data") if isinstance(data.get("data"), list) else []
-        _listed_limits[base] = {m["id"]: _listed(m) for m in models
-                                if isinstance(m, dict) and isinstance(m.get("id"), str)}
-    return _listed_limits[base].get(model, ModelLimits())
+        _listed_limits[base, key] = {m["id"]: _listed(m) for m in models
+                                     if isinstance(m, dict) and isinstance(m.get("id"), str)}
+    return _listed_limits[base, key].get(model, ModelLimits())
 
 
-def context_window(model: str, *, base_url: str | None = None, timeout: float = 30) -> int | None:
+def context_window(model: str, *, base_url: str | None = None, api_key: str | None = None,
+                   timeout: float = 30) -> int | None:
     """The model's context window in tokens, or None when the API does not list it; see `model_limits`."""
-    return model_limits(model, base_url=base_url, timeout=timeout).window
+    return model_limits(model, base_url=base_url, api_key=api_key, timeout=timeout).window
 
 
 def _listed(entry: dict) -> ModelLimits:
@@ -250,6 +254,14 @@ def client_limits(client: "ModelClient", model: str) -> ModelLimits:
     if hasattr(client, "limits"):
         return client.limits(model)
     return ModelLimits(window=client.context_window(model))
+
+
+def known_limits(client: "ModelClient", model: str) -> ModelLimits:
+    """`client_limits()`, or unknown limits when the client cannot read its model list: a run goes on without them."""
+    try:
+        return client_limits(client, model)
+    except APIError:
+        return ModelLimits()
 
 
 def limit_overrides(limits: dict | None) -> dict[str, ModelLimits]:
@@ -521,7 +533,8 @@ class Client:
         if given.window is not None and given.output is not None:
             return given
         try:
-            return given.over(model_limits(model, base_url=self.base_url))
+            return given.over(model_limits(model, base_url=self.base_url, api_key=self.api_key,
+                                           timeout=min(self.timeout, 30)))
         except APIError:
             if given == ModelLimits():
                 raise

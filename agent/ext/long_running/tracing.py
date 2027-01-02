@@ -16,12 +16,13 @@ import json
 import math
 from pathlib import Path
 import re
-import sqlite3
 import time
 from uuid import uuid4
 
+from agent.context.session import transaction
 from agent.errors import Cancelled, Paused
 from agent.loop import Hook
+from agent.messages import strict_json
 from agent.model.attempts import observer_series
 
 
@@ -36,16 +37,7 @@ def _json(value):
 
 
 def _read(text):
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError('duplicate key in trace data')
-            result[key] = value
-        return result
-    def invalid(value):
-        raise ValueError('trace data contains a non-JSON number')
-    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+    return strict_json(text, 'trace data')
 
 
 def _text(value, limit=128):
@@ -143,18 +135,8 @@ class TraceJournal:
                 raise ValueError('trace journal belongs to another scope')
             db.execute('PRAGMA user_version = 1')
 
-    @contextmanager
     def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
+        return transaction(self.path, write)
 
     def _now(self):
         now = self.clock()

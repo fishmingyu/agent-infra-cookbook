@@ -8,7 +8,7 @@ finish_reason, usage and error. Only the first choice (`index` 0) is used.
 import json
 
 from agent.errors import ExtractionError, status_error
-from agent.messages import check_tool_calls as check_call_structure
+from agent.messages import check_tool_calls as check_call_structure, whole_characters
 
 
 def parse(text: str) -> dict:
@@ -91,12 +91,12 @@ def check_tool_calls(calls: list) -> None:
 
 
 def extract_response(text: str, *, include_message: bool = False) -> dict:
-    """Extract choice 0, optionally keeping the full message for tool feedback."""
+    """Extract choice 0, optionally keeping the full message for tool feedback; its text holds whole characters only."""
     data = parse(text)
     check_error(data, text)
     try:
         choice = first_choice(data) or {}
-        message = as_object(choice.get("message"), "message")
+        message = whole_characters(as_object(choice.get("message"), "message"))
         calls = message.get("tool_calls")
         result = {
             "model": data.get("model"),

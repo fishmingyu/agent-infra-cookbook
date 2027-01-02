@@ -19,7 +19,6 @@ so this measures the harness, not a model.
 
 import argparse
 import json
-import re
 import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory

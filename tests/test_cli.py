@@ -16,10 +16,13 @@ import time
 
 import pytest
 
-from agent import JSONSession, SQLiteSession
+from agent import DEFAULT_MODEL, JSONSession, ModelLimits, SQLiteSession
 from agent.cli import main
 from agent.tools.shell.sandbox import Sandbox
 from examples._offline import session_chat
+
+# What the chat prints last, before the ID: the command that reopens its conversation, outside `uv run`.
+RETURN = f"To return to this conversation, run: {shlex.quote(sys.executable)} -m agent --session-id"
 
 
 def streamed(respond):
@@ -40,8 +43,9 @@ def streamed(respond):
 
 @pytest.fixture(autouse=True)
 def isolated_cli(tmp_path, monkeypatch):
-    """Keep session files in a temporary directory and "auto" on the none backend."""
+    """Keep session files in a temporary directory, "auto" on the none backend, and the chat out of `uv run`."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("UV", raising=False)
     monkeypatch.setattr("agent.tools.shell.sandbox.Bubblewrap.available", lambda self: False)
     monkeypatch.setattr("agent.tools.shell.sandbox.Seatbelt.available", lambda self: False)
 
@@ -247,6 +251,14 @@ def test_invalid_session_setup_fails_before_input_or_model_requests(case, tmp_pa
     assert "Error:" in capsys.readouterr().err
 
 
+def test_a_chat_that_uv_started_prints_the_uv_command_that_returns_to_it(monkeypatch, capsys):
+    monkeypatch.setattr("agent.model.client.chat_stream", echo_chat([]))
+    monkeypatch.setenv("UV", "/home/ada/.local/bin/uv")  # as `uv run` sets it for the program it starts
+    monkeypatch.setattr("sys.stdin", StringIO("Hi\n/exit\n"))
+    assert main(["--session-id", "t"]) == 0
+    assert capsys.readouterr().out.endswith("conversation, run: uv run python -m agent --session-id t\n")
+
+
 @pytest.mark.parametrize("argv, filename", [([], "sessions.db"), (["--session-db", "other.db"], "other.db")])
 def test_each_start_gets_a_new_database_conversation(argv, filename, tmp_path, monkeypatch, capsys):
     requests, ids = [], []
@@ -261,7 +273,7 @@ def test_each_start_gets_a_new_database_conversation(argv, filename, tmp_path, m
         id = output.split("Session: ", 1)[1].split(" ", 1)[0]
         assert f"Session: {id} ({filename})\n" in output
         db = "" if filename == "sessions.db" else f" --session-db {filename}"
-        assert output.endswith(f"To return to this conversation, run: python -m agent --session-id {id}{db}\n")
+        assert output.endswith(f"{RETURN} {id}{db}\n")
         ids.append(id)
         with SQLiteSession(tmp_path / filename, id) as session:
             assert [m["content"] for m in session.get_items()] == [prompt, "ok"]
@@ -293,7 +305,25 @@ def test_session_lists_and_switches_conversations_in_the_chat(tmp_path, monkeypa
     new = output.split("Session: ")[-1].split(" ", 1)[0]
     assert new not in ("aaaa1111", "bbbb2222", "cccc3333") and "(0 messages)" in output
     assert requests[-2:] == [["Plan the trip", "And the hotel"], ["Hi"]]
-    assert output.endswith(f"To return to this conversation, run: python -m agent --session-id {new}\n")
+    assert output.endswith(f"{RETURN} {new}\n")
+
+
+def test_an_id_from_the_list_reopens_its_conversation_and_an_unknown_one_says_it_starts_a_new_one(monkeypatch, capsys):
+    requests, new = [], "New conversation: sessions.db holds none with this ID"
+    monkeypatch.setattr("agent.model.client.chat_stream", echo_chat(requests))
+    monkeypatch.setattr("sys.stdin", StringIO("Plan the trip\n/exit\n"))
+    assert main([]) == 0  # stored under a generated ID
+    monkeypatch.setattr("sys.stdin", StringIO("/session\n/exit\n"))
+    assert main([]) == 0
+    output = capsys.readouterr().out
+    listed = re.search(r"^  (\S+)  2 messages  Plan the trip$", output, re.MULTILINE)[1]
+    assert new not in output  # a start without --session-id is a new conversation anyway
+    monkeypatch.setattr("sys.stdin", StringIO("And the hotel\n/exit\n"))
+    assert main(["--session-id", listed]) == 0
+    assert requests[-1] == ["Plan the trip", "And the hotel"] and new not in capsys.readouterr().out
+    monkeypatch.setattr("sys.stdin", StringIO("And the hotel\n/exit\n"))
+    assert main(["--session-id", listed[:8]]) == 0  # only /session takes the start of an ID
+    assert requests[-1] == ["And the hotel"] and new in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("line, error", [
@@ -542,6 +572,35 @@ def test_failed_snapshot_save_is_reported_and_retried_after_the_next_request(tmp
         "Compute 2 + 3.", "Add 3 to the previous result."]
 
 
+@pytest.mark.parametrize("errors", ["surrogateescape", "strict"])  # of stdin in a C or POSIX locale, and elsewhere
+def test_a_pasted_byte_that_is_not_utf_8_does_not_end_the_chat(errors, tmp_path, monkeypatch, capsys):
+    path, requests = tmp_path / "chat.json", []
+    monkeypatch.setattr("agent.model.client.chat_stream", echo_chat(requests))
+    monkeypatch.setattr("sys.stdin", TextIOWrapper(BytesIO(b"first\nthe caf\xe9\nthird\n/exit\n"), "utf-8", errors))
+    assert main(["--session", str(path)]) == 0
+    assert requests[-1] == ["first", "the caf\N{REPLACEMENT CHARACTER}", "third"]
+    assert len(JSONSession.load(path).get_items()) == 6 and not capsys.readouterr().err
+
+
+def test_an_answer_the_terminal_cannot_show_is_escaped_there_and_stored_whole(tmp_path, monkeypatch, capsys):
+    requests = []
+    def chat(messages, **kwargs):
+        requests.append(messages)
+        return json.dumps({"choices": [{"message": {"role": "assistant", "content": "Done \u2705 \ud83d"},
+                                        "finish_reason": "stop"}]})
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
+    monkeypatch.setattr("sys.stdin", StringIO("Do it\n/exit\n"))
+    monkeypatch.setattr("sys.stdout", terminal := TextIOWrapper(BytesIO(), "gbk"))
+    assert main(["--session-id", "a"]) == 0
+    terminal.flush()
+    # The check mark has no form in GBK. Half an emoji is never printed: it waits for its other half, and is stored as
+    # U+FFFD when the answer ends without one.
+    assert "Agent> Done \\u2705 \n" in terminal.buffer.getvalue().decode("gbk")
+    with SQLiteSession(tmp_path / "sessions.db", "a") as session:
+        assert session.get_items()[-1]["content"] == "Done \u2705 \ufffd" and len(requests) == 1
+    assert not capsys.readouterr().err
+
+
 @pytest.mark.skipif(sys.platform == "win32" or importlib.util.find_spec("readline") is None,
                     reason="needs a POSIX terminal with readline")
 def test_terminal_input_supports_line_editing(tmp_path):
@@ -692,7 +751,7 @@ def test_reasoning_tool_calls_and_answers_are_shown_as_they_arrive(terminal, mon
     assert chat == (f"You> Thinking> {thinking}\n"
                     '[tool 1] add({"a":2,"b":3})\n[tool 1] add -> 5\n'
                     f"Thinking> {done}\nAgent> It is 5.\n"
-                    "You> To return to this conversation, run: python -m agent --session-id t\n")
+                    f"You> {RETURN} t\n")
 
 
 def test_tool_results_are_labeled_for_their_calls(monkeypatch, capsys):
@@ -714,8 +773,7 @@ def test_a_stream_that_fails_midway_ends_its_line_before_the_error(monkeypatch, 
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
     assert main(["--session-id", "t"]) == 0
     output = capsys.readouterr()
-    assert output.out.endswith("You> Agent> It is\nYou> "
-                               "To return to this conversation, run: python -m agent --session-id t\n")
+    assert output.out.endswith(f"You> Agent> It is\nYou> {RETURN} t\n")
     assert "Error: HTTP 502: upstream died" in output.err
 
 
@@ -1174,6 +1232,24 @@ def test_auto_tool_search_loads_mcp_tools_upfront_while_they_fit(tmp_path, monke
     assert ('mcp__example__word_count' in offered[0]) is upfront and ('find_tools' in offered[0]) is not upfront
 
 
+@pytest.mark.parametrize('chosen, says', [
+    (None, 'within 10% of the 10,000-token window: upfront'),  # the default model, which the list holds
+    ('unlisted/model', 'the context window of unlisted/model is unknown, so auto searches')])
+def test_auto_tool_search_asks_for_the_window_of_the_model_the_chat_uses(tmp_path, monkeypatch, capsys, chosen, says):
+    if chosen is None:
+        monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    else:
+        monkeypatch.setenv("OPENROUTER_MODEL", chosen)
+    monkeypatch.setattr("agent.model.client.model_limits",
+                        lambda model, **_: ModelLimits(window=10_000) if model == DEFAULT_MODEL else ModelLimits())
+    server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)]}}}))
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main(["--mcp", str(config), "--mcp-tool-search", "auto"]) == 0  # neither --model nor --context-window
+    assert says in capsys.readouterr().out
+
+
 def test_mcp_servers_choose_how_their_tools_load_and_a_lazy_one_starts_on_its_first_call(tmp_path, monkeypatch,
                                                                                        capsys):
     server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
@@ -1286,6 +1362,18 @@ def test_a_form_an_mcp_server_asks_for_is_filled_in_here(tmp_path, monkeypatch, 
     out = capsys.readouterr().out
     assert "[fake] Who are you?" in out and "Answer it? [y/N] " in out and "  name (string): " in out
     assert "mcp__fake__needs_input -> hello Ada, state s1" in out
+
+
+@pytest.mark.parametrize("finish, stop", [("stop", "endTurn"), ("length", "maxTokens")])
+def test_an_mcp_server_hears_whether_the_answer_it_asked_for_was_cut(finish, stop, monkeypatch, capsys):
+    from agent.cli import _sampler
+    monkeypatch.setattr("agent.model.client.chat", lambda **kwargs: json.dumps({"model": "m", "choices": [
+        {"message": {"role": "assistant", "content": "The first half of"}, "finish_reason": finish}]}))
+    monkeypatch.setattr("sys.stdin", StringIO("y\n"))
+    answer = _sampler("m")("notes", {"maxTokens": 4, "messages": [
+        {"role": "user", "content": {"type": "text", "text": "Tell a story."}}]})
+    assert answer == {"role": "assistant", "content": {"type": "text", "text": "The first half of"}, "model": "m",
+                      "stopReason": stop}
 
 
 def test_an_mcp_server_uses_the_model_only_after_the_person_agrees(tmp_path, monkeypatch, capsys):

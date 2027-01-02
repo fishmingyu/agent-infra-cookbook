@@ -170,6 +170,40 @@ def test_nothing_is_kept_over_a_prompt_whose_held_out_tasks_were_never_scored(tm
     assert not candidate.accepted
 
 
+def losing_a(times):
+    """The fixture above, with the connection lost on the first `times` trials of task a."""
+    left = [times]
+
+    def build(task, trial):
+        def respond(messages, **kwargs):
+            if task.id == "a" and left[0]:
+                left[0] -= 1
+                raise APIConnectionError("lost")
+            return fixture(task, trial)(messages, **kwargs)
+        return respond
+    return build
+
+
+def test_a_task_that_lost_its_connection_runs_again_before_the_prompt_is_compared(tmp_path):
+    # The starting prompt passes a and fails b. With a's lost trial left out, its rate would read 0 of 1, and a rewrite
+    # that changes nothing would seem to raise it.
+    best = optimize(agent("a=A"), SEARCH, [], lineage=tmp_path / "l.jsonl", rounds=2, fixture=losing_a(1),
+                    client=proposer("a=A\nx=X", "a=A\nb=B"))
+    start, same, better = read_lineage(tmp_path / "l.jsonl")
+    assert start.scores["search"] == {"a": 1.0, "b": 0.0}
+    assert (same.accepted, same.reason) == (False, "search 0.50 → 0.50 did not rise")
+    assert best == better and better.reason == "search 0.50 → 1.00 rose; no held-out split"
+
+
+def test_nothing_is_kept_over_a_prompt_with_a_task_that_could_not_be_scored(tmp_path):
+    best = optimize(agent("a=A"), SEARCH, [], lineage=tmp_path / "l.jsonl", rounds=1, fixture=losing_a(2),
+                    client=proposer("a=A\nx=X"))
+    start, candidate = read_lineage(tmp_path / "l.jsonl")
+    assert best == start and start.scores["search"] == {"a": None, "b": 0.0}
+    assert candidate.scores["search"] == {"a": 1.0, "b": 0.0}
+    assert (candidate.accepted, candidate.reason) == (False, "the current prompt has no score for: a")
+
+
 def test_ids_continue_after_the_highest_in_the_lineage(tmp_path):
     lineage = tmp_path / "l.jsonl"
     optimize(agent(""), SEARCH, HELD_OUT, lineage=lineage, rounds=2, fixture=fixture, client=proposer("a=A", "x=X"))

@@ -15,8 +15,8 @@ from examples._offline import request_evidence_replies
 class ReadOnly(Hook):
     def before_request(self, request):
         lookup = Tool('lookup', 'Look up one record', {}, lambda: 'found')
-        return replace(request, model='routed-model', system='Use read-only tools.',
-                       tools=ToolRegistry([lookup]), params={'temperature': 0, 'max_tokens': 64})
+        return replace(request, system='Use read-only tools.', tools=ToolRegistry([lookup]),
+                       params={'temperature': 0, 'max_tokens': 64})
 
 
 def main():
@@ -47,7 +47,8 @@ def main():
                 admit=ledger.observer('parent', estimate=lambda body: 20, reserve_output=80))
             client = Client(base_url=f'http://127.0.0.1:{http.server_port}', api_key='offline',
                             max_retries=1, on_attempt=observe)
-            Agent(client=client, hooks=[ReadOnly()], compact_at=None).run('Read record 42.')
+            Agent(client=client, hooks=[ReadOnly()], route=lambda view: 'routed-model',
+                  compact_at=None).run('Read record 42.')
             reopened = RequestJournal(journal.path)
             attempts = reopened.attempts()
             body = reopened.reconstruct(attempts[-1]['id'])

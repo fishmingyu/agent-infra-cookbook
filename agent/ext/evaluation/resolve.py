@@ -168,25 +168,18 @@ class Resolver:
         self.current: ResolveTask | None = None  # the task of the trial in progress, set by prepare()
 
     def grade_patch(self, task: ResolveTask, patch: dict[str, str | None]) -> dict:
-        """Apply `patch` to a fresh snapshot, without its test files, add the task's test files and run them.
+        """Apply `patch` to a fresh snapshot, without its test files, add the task's test files and run them. As in
+        git, a directory goes with its last file.
 
         Returns the patch's paths, what the grader applied and dropped, each test's result, the tests that did not
         pass and whether the task is resolved."""
         fresh = self.scratch / "fresh"
-        _reset(fresh, task.files)
         applied = {path: text for path, text in patch.items() if not task.is_test(path)}
-        for path, text in applied.items():
-            target = fresh / path
-            if text is None:
-                target.unlink(missing_ok=True)
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(text.encode("utf-8", "surrogateescape"))
+        files = {**task.files, **applied}
+        _reset(fresh, {path: text for path, text in files.items() if text is not None})
         # The snapshot's test files stand in the fresh copy as they were, since no change to one is applied; the
         # hidden ones join them.
-        for path, text in task.hidden.items():
-            (fresh / path).parent.mkdir(parents=True, exist_ok=True)
-            (fresh / path).write_text(text, encoding="utf-8")
+        _write(fresh, task.hidden)
         tests = run_tests(fresh, self.sandbox, timeout=self.timeout)
         left = failing(task, tests)
         return {"applied": sorted(applied), "dropped": sorted(set(patch) - set(applied)), "tests": tests,
@@ -253,6 +246,18 @@ def _reset(directory: Path, files: dict[str, str]) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for item in directory.iterdir():
         shutil.rmtree(item) if path_kind(item) == "dir" else item.unlink()
+    _write(directory, files)
+
+
+def _write(directory: Path, files: dict[str, str]) -> None:
+    """Write `files` into `directory`, each in place of what stands in its way: a directory of its name, or a file
+    where its own directory goes."""
     for path, text in files.items():
-        (directory / path).parent.mkdir(parents=True, exist_ok=True)
-        (directory / path).write_text(text, encoding="utf-8")
+        file = directory / path
+        if path_kind(file) == "dir":
+            shutil.rmtree(file)
+        for above in file.parents:
+            if path_kind(above) == "file":
+                above.unlink()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(text.encode("utf-8", "surrogateescape"))  # as changes() reads them

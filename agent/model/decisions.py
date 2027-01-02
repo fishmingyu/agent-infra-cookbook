@@ -13,6 +13,7 @@ from typing import Callable, Iterable
 from urllib.parse import urlsplit
 from agent.errors import APIConnectionError, Cancelled, ConfigError, ExtractionError
 from agent.http import USER_AGENT, BoundedRequest, opener, translate_errors
+from agent.messages import strict_json
 from agent.model.attempts import AttemptObserver, observed_call, observer_series
 from agent.model.extract import check_error
 
@@ -166,15 +167,6 @@ def _answer(provider, q, item):
     return Answer(q.name, kind, value, probabilities, confidence)
 
 
-def _unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ExtractionError('duplicate JSON key in decision response')
-        result[key] = value
-    return result
-
-
 def parse_decision(text: str, provider: str, questions: Iterable[Question]) -> Decision:
     """Validate a complete native response or raise ExtractionError, retaining known usage in `error.partial`.
 
@@ -184,9 +176,9 @@ def parse_decision(text: str, provider: str, questions: Iterable[Question]) -> D
     if provider not in PROVIDERS:
         raise ValueError('unknown decision provider')
     try:
-        data = json.loads(text, object_pairs_hook=_unique_object)
-    except (ValueError, RecursionError):
-        raise ExtractionError('decision response must be valid JSON without excessive nesting') from None
+        data = strict_json(text, 'a decision response', finite=False)
+    except (ValueError, RecursionError) as error:
+        raise ExtractionError(f'invalid JSON: {error}') from None
     if not isinstance(data, dict):
         raise ExtractionError('decision response must be a JSON object')
     check_error(data, text)

@@ -10,7 +10,7 @@ from threading import Event
 
 import pytest
 
-from agent.ext.scheduling.tasks import Complete, DurableTasks, Failed, Wait, Workflow
+from agent.ext.scheduling.tasks import Complete, Continue, DurableTasks, Failed, Wait, Workflow
 from agent.ext.scheduling.scheduler import PhaseScheduler
 
 
@@ -104,8 +104,10 @@ def test_a_held_failure_cancels_owned_work_without_running_that_work(tmp_path):
 
 
 def test_fail_fast_wakeup_does_not_sleep_until_an_owned_siblings_deadline(tmp_path):
-    from agent.ext.scheduling.tasks import Continue
-    now = [100]
+    now, polled = [100], Event()
+    def sleep(task):
+        assert polled.wait(10)  # a phase that ended during poll() would free its slot for the next in the same call
+        return Continue('after', {}, until=1000)
     def open_tasks(cancel):
         def plan(task):
             with open_tasks(cancel) as tasks:
@@ -114,13 +116,15 @@ def test_fail_fast_wakeup_does_not_sleep_until_an_owned_siblings_deadline(tmp_pa
             return Wait('collect', {}, ('sleeping', 'failed'), 'failFast')
         return DurableTasks(tmp_path / 'tasks.sqlite', [Workflow('parent', 1, {'plan': plan,
             'collect': lambda task: Complete('joined')}), Workflow('child', 1, {
-            'sleep': lambda task: Continue('after', {}, until=1000), 'after': lambda task: Complete('late'),
+            'sleep': sleep, 'after': lambda task: Complete('late'),
             'fail': lambda task: Failed('known failure')})], clock=lambda: now[0])
     with open_tasks(Event()) as tasks:
         tasks.submit('parent', 'parent', 'plan', {})
     with PhaseScheduler(tmp_path / 'scheduler.sqlite', open_tasks, scope='root', workers=1) as scheduler:
         for _ in range(3):
+            polled.clear()
             assert len(scheduler.poll()) == 1
+            polled.set()
             assert all(row['error'] is None for row in scheduler.wait(10))
         assert scheduler.wake()['active'] and now[0] == 100
         assert len(scheduler.poll()) == 1
@@ -201,6 +205,86 @@ def test_cancelled_live_invocation_is_not_a_settled_dependency_until_it_returns(
             future.result(10)
         assert tasks.settled('child') and tasks.reconcile_dependencies() == ['parent']
         assert tasks.wait_record('parent')['receipt']['outcomes'][0]['status'] == 'cancelled'
+
+
+SLOW = Workflow('slow', 1, {'plan': lambda task: Continue('work', {}, until=1e12),
+                            'work': lambda task: Complete('unexpected')})
+WAITS = Workflow('waits', 1, {'start': lambda task: Wait('after', {}, ('slow',)),
+                              'after': lambda task: Complete('woke')})
+
+
+@pytest.mark.parametrize('order', [('slow', 'waiter'), ('waiter', 'slow')])
+def test_a_waiter_wakes_once_a_sleeping_task_is_cancelled_whichever_phase_ran_first(tmp_path, order):
+    with DurableTasks(tmp_path / 'tasks.sqlite', [SLOW, WAITS]) as tasks:
+        tasks.submit('slow', 'slow', 'plan', {})
+        tasks.submit('waiter', 'waits', 'start', {})
+        for task in order:  # the first wait upgrades the journal; a phase that returned before it has no end receipt
+            tasks.advance(task)
+        assert tasks.get('slow')['status'] == 'sleeping' and tasks.get('waiter')['status'] == 'waiting'
+        tasks.cancel('slow', tasks.get('slow')['revision'], actor='host', reason='not needed')
+        assert tasks.settled('slow') and tasks.reconcile_dependencies() == ['waiter']
+        assert tasks.advance('waiter')['result'] == 'woke'
+
+
+def test_a_phase_that_returned_before_the_first_wait_needs_no_recovery_by_the_schedulers_host(tmp_path):
+    open_tasks = lambda cancel: DurableTasks(tmp_path / 'tasks.sqlite', [SLOW, WAITS])
+    with PhaseScheduler(tmp_path / 'scheduler.sqlite', open_tasks, scope='lesson', workers=1) as scheduler:
+        for task, workflow, phase in (('slow', 'slow', 'plan'), ('waiter', 'waits', 'start')):
+            with open_tasks(Event()) as tasks:
+                tasks.submit(task, workflow, phase, {})
+            assert len(scheduler.poll()) == 1 and all(row['error'] is None for row in scheduler.wait(10))
+        scheduler.cancel('slow', 2, actor='host', reason='not needed')
+        assert scheduler.wake()['recovery'] == [] and scheduler.wake()['active']
+        assert [item['task'] for item in scheduler.poll()] == ['waiter']
+        assert all(row['error'] is None for row in scheduler.wait(10))
+        with open_tasks(Event()) as tasks:
+            assert tasks.get('waiter')['result'] == 'woke'
+
+
+@pytest.mark.parametrize('replay', [True, False])
+def test_a_stopped_phase_the_host_recovered_before_the_first_wait_has_ended(tmp_path, replay):
+    def stops(task):
+        raise RuntimeError('the worker stopped')
+    with DurableTasks(tmp_path / 'tasks.sqlite', [Workflow('slow', 1, {'plan': stops}, frozenset({'plan'})),
+                                                  WAITS]) as tasks:
+        tasks.submit('slow', 'slow', 'plan', {})
+        with pytest.raises(RuntimeError, match='the worker stopped'):
+            tasks.advance('slow')
+        tasks.recover('slow', 1, actor='host', reason='the worker was joined', allow_replay=replay)
+        tasks.submit('waiter', 'waits', 'start', {})
+        tasks.advance('waiter')
+        tasks.cancel('slow', 2, actor='host', reason='not needed')
+        assert tasks.settled('slow') and tasks.reconcile_dependencies() == ['waiter']
+
+
+def test_a_phase_whose_checkpoint_was_saved_has_ended_though_its_end_receipt_was_not(tmp_path):
+    with DurableTasks(tmp_path / 'tasks.sqlite', [SLOW, WAITS]) as tasks:
+        tasks.submit('slow', 'slow', 'plan', {})
+        tasks.submit('waiter', 'waits', 'start', {})
+        tasks.advance('waiter')
+        with sqlite3.connect(tmp_path / 'tasks.sqlite') as db:
+            db.execute("CREATE TRIGGER fail_end BEFORE INSERT ON phase_ends "
+                       "BEGIN SELECT RAISE(FAIL, 'fixture end write failure'); END")
+        with pytest.raises(sqlite3.IntegrityError, match='fixture end write failure'):
+            tasks.advance('slow')
+        assert tasks.get('slow')['status'] == 'sleeping' and tasks.invocation_end('slow', 1) is None
+        tasks.cancel('slow', 2, actor='host', reason='not needed')
+        assert tasks.settled('slow') and tasks.reconcile_dependencies() == ['waiter']
+
+
+def test_a_phase_cancelled_while_it_ran_before_the_first_wait_still_needs_the_hosts_join(tmp_path):
+    def cancelled(task):
+        tasks.cancel('slow', task['revision'], actor='host', reason='not needed')
+        return Complete('late')
+    with DurableTasks(tmp_path / 'tasks.sqlite', [Workflow('slow', 1, {'plan': cancelled}), WAITS]) as tasks:
+        tasks.submit('slow', 'slow', 'plan', {})
+        with pytest.raises(ValueError, match='stale task revision'):
+            tasks.advance('slow')
+        tasks.submit('waiter', 'waits', 'start', {})
+        tasks.advance('waiter')
+        assert not tasks.settled('slow') and tasks.reconcile_dependencies() == []  # no event says that it ended
+        tasks.joined('slow', 2, claim=1, invocation_id=None, actor='host', reason='its worker was joined')
+        assert tasks.settled('slow') and tasks.reconcile_dependencies() == ['waiter']
 
 
 def test_a_failed_cancelled_invocation_end_remains_visible_to_a_cold_host(tmp_path):

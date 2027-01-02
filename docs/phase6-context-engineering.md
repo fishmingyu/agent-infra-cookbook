@@ -95,8 +95,8 @@ The model is not a hook's to change. `Agent(route=...)` picks it before the
 request is built, such as a larger one once the conversation is long, so
 compaction plans for that model's window; see
 [Decide, assemble, then check](#decide-assemble-then-check). A hook that changes
-`request.model` still works, with a `DeprecationWarning`. The run records the
-model that answered each request.
+`request.model` still works, with a `DeprecationWarning` that names the hook. The
+run records the model that answered each request.
 
 Hooks run in the order given, each on what the one before returned. Session runs
 compact before the hooks run: compaction decides what the history becomes, and
@@ -335,7 +335,8 @@ match, before the next one streams.
 The check covers the keywords structured outputs use: `type`, `enum`, `const`,
 `properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
 into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
-checked. Reference chains are followed; a missing target or a reference-only
+checked. In place of a schema, `true` takes any value and `false` none.
+Reference chains are followed; a missing target or a reference-only
 cycle stops the run before it starts. Non-finite numbers are refused, and
 `enum` and `const` distinguish booleans from numbers inside containers too.
 

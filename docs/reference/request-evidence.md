@@ -66,8 +66,8 @@ shared spent: 80
 ```
 
 A local server returns a fully accounted HTTP 503 and then a valid response.
-The real retrying client captures the hook-selected model, read-only schema and
-parameters. Usage is authored fixture data, not a price or live-quality result.
+The real retrying client captures the routed model, and the hook's read-only schema
+and parameters. Usage is authored fixture data, not a price or live-quality result.
 
 ## Does a closed attempt mean a successful answer or a settled bill?
 

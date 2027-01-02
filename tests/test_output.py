@@ -1,12 +1,13 @@
 """Structured output: a final answer must be JSON matching a schema, and one that is not is sent back."""
 
 import json
+import re
 
 import pytest
 
 from agent import Agent, JSONSession, MaxTurnsExceeded, ToolRegistry, run_agent, stream_agent
 from agent.model.client import ScriptedClient
-from agent.model.output import parse_output, response_format
+from agent.model.output import check_schema, parse_output, response_format
 
 CONTACT = {"type": "object", "properties": {
     "name": {"type": "string"},
@@ -61,6 +62,24 @@ def test_definitions_are_followed_as_well_as_defs():
               "definitions": {"person": {"type": "object", "required": ["name"]}}}
     with pytest.raises(ValueError, match=r"\$.manager is missing name"):
         parse_output('{"manager": {}}', schema)
+
+
+@pytest.mark.parametrize("schema, text, problem", [
+    ({"properties": {"extra": True}}, '{"extra": [1]}', None),
+    ({"properties": {"legacy": False}}, '{"kept": 1}', None),
+    ({"properties": {"legacy": False}}, '{"legacy": 1}', "$.legacy is not allowed"),
+    ({"items": False}, "[]", None),
+    ({"items": False}, "[1]", "$[0] is not allowed"),
+    ({"anyOf": [{"type": "integer"}, True]}, '"any"', None),
+    ({"$ref": "#/$defs/any", "$defs": {"any": True}}, '"any"', None),
+])
+def test_true_takes_any_value_and_false_takes_none(schema, text, problem):
+    check_schema(schema)
+    if problem is None:
+        assert parse_output(text, schema) == json.loads(text)
+    else:
+        with pytest.raises(ValueError, match=re.escape(problem)):
+            parse_output(text, schema)
 
 
 def test_true_is_not_one():
@@ -159,6 +178,9 @@ CLOSED = {"type": "object", "properties": {
     ({**CLOSED, "properties": {**CLOSED["properties"], "name": {"type": "string", "minLength": 1}}}, False),
     ({**CLOSED, "properties": {**CLOSED["properties"], "name": {"allOf": [{"type": "object"}]}}}, False),
     ({"type": "object", "anyOf": [CLOSED]}, False),
+    # Nor does it take true or false where a schema goes: true lets any object through, an open one too.
+    ({**CLOSED, "properties": {**CLOSED["properties"], "name": True}}, False),
+    ({**CLOSED, "properties": {**CLOSED["properties"], "name": {"type": "array", "items": True}}}, False),
 ])
 def test_strict_mode_is_asked_for_only_when_every_object_is_closed_and_requires_all_its_properties(schema, strict):
     assert response_format(schema) == {"type": "json_schema",

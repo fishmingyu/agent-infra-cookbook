@@ -153,6 +153,21 @@ def test_a_stage_that_refuses_ends_the_cascade_and_the_later_stages_never_run(tm
     assert (crash.stage, crash.reason) == ("smoke", "exit 1")
 
 
+@pytest.mark.parametrize("printed", ["nan", "inf", "-inf"])
+def test_a_score_that_is_not_a_finite_number_refuses_the_candidate(tmp_path, printed):
+    evaluator = Evaluator(tmp_path / "runs", Sandbox(), "program.py", "{python} -I program.py")
+    stages = [Stage("full", {}, lambda result: float(result["stdout"]))]
+    seed = evaluator.evaluate(Candidate("c0", f"{START}\nx = 1\n{END}\nprint(x)\n"), stages)
+    client, _ = answering(diff("x = 1", f"x = '{printed}'"), diff("x = 1", "x = 2"))
+    search = Search(client, "scripted", seed, evaluator, stages, show, parents=1, lineage=tmp_path / "lineage.jsonl")
+    broken, better = search.run(steps=2)  # the second step still draws a parent, and from the seed
+    assert (broken.status, broken.stage, broken.reason) == ("refused", "full", f"scored {printed}, not a finite number")
+    assert better.parent == "c0" and search.archive.best() is better
+    # Kept out of the lineage too: JSON has no nan or infinity, so a strict reader would reject the line.
+    assert [json.loads(line, parse_constant=pytest.fail)["scores"]
+            for line in (tmp_path / "lineage.jsonl").read_text().splitlines()] == [{}, {"full": 2.0}]
+
+
 def test_a_candidate_that_changes_a_hidden_file_is_refused_even_without_a_sandbox(tmp_path):
     grader = tmp_path / "grader"
     grader.mkdir()

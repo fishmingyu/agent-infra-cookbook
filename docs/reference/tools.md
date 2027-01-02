@@ -25,6 +25,9 @@ errors become feedback messages, for example:
 {"role": "tool", "tool_call_id": "sum", "content": "{\"error\": {\"type\": \"ValueError\", \"message\": \"unknown tool: missing\"}}"}
 ```
 
+A handler that exits has failed in the same way, and the run goes on: a command's
+`main()` does so when `argparse` refuses the arguments the model wrote.
+
 Call structure and distinct IDs are validated before execution. Tool functions
 are responsible for their own timeouts and any effects they perform. A long tool
 can poll `agent.tools.cancel_requested()`, which reports whether the run
@@ -43,11 +46,14 @@ A registry narrows, grows and runs calls through these methods:
 - `registry.with_tools(extra_tools)` returns an independent registration map with
   the same executor and result limit. A subclass's `execute` policy still handles
   old and new calls, and extending a restricted view keeps its hidden tools
-  hidden. Names cannot replace existing registrations. The registry is
-  shallow-copied, keeping the host's executor state; a subclass with special copy
-  semantics can override `with_tools`. Guards, approval and normal result
-  observation still apply. Rebuilding a plain registry from a custom executor's
-  tool list would lose that executor's checks.
+  hidden. Names cannot replace existing registrations. Guards, approval and
+  normal result observation still apply.
+- `registry.holding(tools)` returns the same with `tools` in place of the
+  registered ones, for a hook that exchanges them, as `McpServers.update()` does.
+  Rebuilding a plain registry from a custom executor's tool list would lose that
+  executor's checks. The registry is shallow-copied, keeping the host's executor
+  state; a subclass with special copy semantics can override `holding`, which
+  `with_tools` calls.
 - `registry.resolve(call)` returns the call the loop runs in place of `call`: the
   call itself, unless a subclass resolves it to another with the same id, as tool
   search does for `call_tool`. It never raises; a call it cannot resolve stays as
@@ -77,7 +83,10 @@ that have none.
 `get_text(url, raw_html=True)` to retain markup. Neither mode runs JavaScript.
 Both use `urllib`, send no model API credentials, follow redirects, decode the
 response charset (UTF-8 by default), and use the errors in
-[errors.py](../../agent/errors.py).
+[errors.py](../../agent/errors.py). An address may be written as a browser shows
+it: spaces and characters outside ASCII in its path and query are sent
+percent-encoded, and what is escaped already stays as it is. A host name outside
+ASCII needs its `xn--` form.
 The default registered handlers set a 10-second timeout and 64,000-byte cap.
 
 The timeout limits each network wait, not the total download duration. The byte
@@ -87,7 +96,9 @@ Oversized text returns the available prefix with `[truncated at 64000 bytes]`
 If the wire limit is reached first, the decoded prefix can be shorter. A cut
 through a multibyte character drops only the incomplete trailing character.
 JSON responses still require complete data and raise on either size limit.
-HTTP error bodies are bounded and may be truncated.
+HTTP error bodies are bounded and may be truncated. A charset that is no text
+encoding raises `ExtractionError`: Python also has a `bz2` codec, which would
+decompress a page past the cap.
 
 Gzip and deflate are decoded within the same limits. For deliberately truncated
 text, the unread remainder and compression trailer cannot be validated. Otherwise

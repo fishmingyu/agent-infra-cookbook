@@ -6,6 +6,7 @@ An older server gets the session it assigned at `initialize`.
 """
 
 import base64
+import http.client
 import json
 import os
 import re
@@ -16,7 +17,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from agent.http import opener  # follows no redirects, so a token is never sent to another host
+from agent.errors import APIError
+from agent.http import opener  # raises APIError for a redirect, so a token is never sent to another host
 from agent.mcp.cache import fingerprint
 from agent.mcp.oauth import LOCAL_HOSTS, Challenge, OAuth, digest
 from agent.mcp.server import (CALL_TIMEOUT, CLOSE_WAIT, META, MODERN_VERSION, POLL, AuthorizationRequired, McpError,
@@ -293,7 +295,7 @@ class HttpServer(McpServer):
                 kind = error.headers.get_content_type() if error.headers is not None else ""
                 try:
                     body = error.read(HTTP_ERROR_READ) if kind in QUOTED_ERROR_TYPES else b""
-                except OSError:
+                except (OSError, http.client.HTTPException):
                     body = b""
             text = body.decode("utf-8", errors="replace").strip()[:HTTP_ERROR_KEPT]
             if error.code == 404 and "MCP-Session-Id" in headers:
@@ -315,7 +317,7 @@ class HttpServer(McpServer):
                 return None
             raise McpError(f"MCP server {self.name} answered HTTP {error.code}" + (f": {text}" if text else "")) \
                 from None
-        except (urllib.error.URLError, OSError) as error:
+        except (urllib.error.URLError, OSError, http.client.HTTPException, APIError) as error:
             raise McpError(f"cannot reach MCP server {self.name}: {getattr(error, 'reason', error)}") from error
         key = stream if stream is not None else (
             message["id"] if self.modern and message is not None and "id" in message else None)
@@ -343,7 +345,7 @@ class HttpServer(McpServer):
                 data = response.read()
             if data.strip():
                 self._dispatch_all(json.loads(data))
-        except (OSError, ValueError) as error:
+        except (OSError, http.client.HTTPException, ValueError, RecursionError) as error:
             raise McpError(f"MCP server {self.name} sent an unreadable answer: {error}") from error
         finally:
             if key is not None:
@@ -365,11 +367,6 @@ class HttpServer(McpServer):
                 if value is not None:
                     headers[f"Mcp-Param-{name}"] = _header_value(_header_text(value))
         return headers
-
-    def _dispatch_all(self, answer) -> None:
-        for item in answer if isinstance(answer, list) else [answer]:  # 2025-03-26 allowed batches
-            if isinstance(item, dict):
-                self._dispatch(item)
 
 
 def _mirrored(schema) -> dict[str, tuple[str, ...]]:
@@ -433,7 +430,7 @@ def _requested_version(message: dict | None) -> str | None:
 def _json_or_none(body: bytes):
     try:
         return json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: nested too deep to decode
         return None
 
 

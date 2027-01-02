@@ -279,6 +279,11 @@ The command of a [done check](verification.md) reads the workspace as well, so
 the check of an agent that writes to a layer has to
 [call `commit()` first](../phase28-done-check.md#an-answer-that-claims-nothing).
 
+[Checkpoints](#checkpoints) do not cover a layer. `before_write` runs before a
+write into one too, so `save` copies the workspace's file, which that write does
+not change. `restore` then puts the same file back and returns its path, and the
+tools still read the layer's copy. `discard()` drops what they wrote there.
+
 ## Example and tests
 
 [50_workspace.py](../../examples/50_workspace.py) runs the whole path offline,

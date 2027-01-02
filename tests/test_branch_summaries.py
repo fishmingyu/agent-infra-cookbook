@@ -106,6 +106,16 @@ def test_a_role_label_inside_a_branch_tool_result_cannot_start_a_line_of_the_han
         '[tool] 40: taxi 18.50']
 
 
+def test_an_earlier_request_that_utf_8_cannot_hold_joins_the_handoff_request_as_its_escape(tmp_path):
+    tree = journal(tmp_path)
+    main = tree.fork('main')
+    main.add_items([{'role': 'user', 'content': 'Find the caf\udce9'}, {'role': 'assistant', 'content': 'Baseline'}])
+    source, target = tree.fork('source', main.head), tree.fork('target', main.head)
+    source.add_items([{'role': 'assistant', 'content': 'Found it'}])
+    evidence = prepare(tree, source, target)['intent']['prompt'][1]['content']
+    assert json.loads(evidence.split('\n\n', 1)[0])['earlier_task_context'] == '[user] Find the caf\ufffd'
+
+
 def test_stale_target_keeps_paid_artifact_until_explicit_descendant_adoption(tmp_path):
     tree, _, source, target = setup(tmp_path)
     job = prepare(tree, source, target)

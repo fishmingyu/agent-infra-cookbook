@@ -61,8 +61,8 @@ class Budget(Hook):
     Raises TokenBudgetExceeded before a request that does not fit. Raises ConfigError when the budget cannot be
     enforced: a response without reported usage, or a route to a model missing from `windows`. A summary request
     is sent before hooks run, so it is counted once reported, not stopped in advance; one with no usage at all, as
-    when it is refused, counts for nothing. A recovery request, which
-    only finishes a recorded tool batch, is not checked.
+    when it is refused, counts for nothing. A recovery request, which only finishes a recorded tool batch, is not
+    checked. A request that fits leaves the numbers it was checked with in `Run.audit`, as a `budget` row.
     """
 
     def __init__(self, max_tokens: int, *, reserve_output: int = 256, choose=None, windows=None):
@@ -86,15 +86,7 @@ class Budget(Hook):
             name = "budget"
             order = 100
             def check(self, request, view):
-                spent = 0
-                for usage in (*view.usage, *view.compaction_usage):
-                    usage = usage or {}
-                    total = usage.get("total_tokens")
-                    if total is None and all(type(usage.get(k)) is int for k in ("prompt_tokens", "completion_tokens")):
-                        total = usage["prompt_tokens"] + usage["completion_tokens"]
-                    if type(total) is not int or total < 0:
-                        raise ConfigError("cannot enforce the token budget: a response reported no valid usage")
-                    spent += total
+                spent = _reported(view.usage, view.compaction_usage)
                 output = request.params.get("max_completion_tokens", request.params.get("max_tokens", budget.reserve))
                 if type(output) is not int or output < 1:
                     raise ValueError("output reservation must be a positive integer")
@@ -102,21 +94,16 @@ class Budget(Hook):
                 if spent + size + output > budget.max_tokens:
                     raise TokenBudgetExceeded(f"the next request could exceed the token budget: "
                                               f"{spent} reported, {size} input, {output} output")
+                self.checked = {"kind": "budget", "model": request.model, "reported_spent": spent,
+                                "estimated_input": size, "reserved_output": output}
+            def observe(self, event):  # a check has no Run to record on; the request it let through is observed next
+                return self.checked if event["type"] == "request" else None
         return Spending()
 
     def before_request(self, request):
         if request.recovery:
             return request
-        spent = 0
-        summaries = [usage for usage in getattr(request.run, 'compaction_usage', []) if usage is not None]
-        for usage in [*request.run.usage, *summaries]:
-            usage = usage or {}
-            total = usage.get('total_tokens')
-            if total is None and all(type(usage.get(k)) is int for k in ('prompt_tokens', 'completion_tokens')):
-                total = usage['prompt_tokens'] + usage['completion_tokens']
-            if type(total) is not int or total < 0:
-                raise ConfigError('cannot enforce the token budget: a response reported no valid usage')
-            spent += total
+        spent = _reported(request.run.usage, getattr(request.run, 'compaction_usage', ()))
         model = self.choose(request) if self.choose is not None else request.model
         if not isinstance(model, str) or not model or (self.windows and model not in self.windows):
             raise ConfigError('cannot enforce the token budget: the router chose an unconfigured model')
@@ -134,3 +121,18 @@ class Budget(Hook):
         request.run.audit.append({'kind': 'budget', 'model': model, 'reported_spent': spent,
                                   'estimated_input': size, 'reserved_output': output})
         return replace(request, model=model)
+
+
+def _reported(usage, summaries) -> int:
+    """The tokens a run's responses and summary requests reported, for both forms of Budget. A summary with no usage
+    at all counts for nothing; a response without one, or a count that is not valid, raises ConfigError."""
+    spent = 0
+    for entry in (*usage, *(entry for entry in summaries if entry is not None)):
+        entry = entry or {}
+        total = entry.get('total_tokens')
+        if total is None and all(type(entry.get(key)) is int for key in ('prompt_tokens', 'completion_tokens')):
+            total = entry['prompt_tokens'] + entry['completion_tokens']
+        if type(total) is not int or total < 0:
+            raise ConfigError('cannot enforce the token budget: a response reported no valid usage')
+        spent += total
+    return spent

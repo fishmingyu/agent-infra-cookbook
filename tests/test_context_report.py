@@ -760,7 +760,8 @@ def test_budget_scales_what_a_hook_adds_like_the_recheck_does():
         runtime.run("next", session=session, client=ScriptedClient(lambda **_: answers.pop(0)))
 
 
-def test_budget_ignores_a_summary_that_reported_no_usage():
+@pytest.mark.parametrize("form", ["hooks", "extensions"])
+def test_budget_ignores_a_summary_that_reported_no_usage(form):
     def respond(messages, **options):
         if is_summary(messages):
             return json.dumps({"choices": [{"message": {"role": "assistant", "content": None},
@@ -770,7 +771,7 @@ def test_budget_ignores_a_summary_that_reported_no_usage():
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 900}, {"role": "assistant", "content": "ok"}])
     result = Agent(model="m", tools=[], system_prompt="", context_window=1000, compact_at=0.5,
-                   hooks=[Budget(10**6)]).run("now", session=session, client=ScriptedClient(respond))
+                   **{form: [Budget(10**6)]}).run("now", session=session, client=ScriptedClient(respond))
     assert result.content == "ok" and result.compaction_usage and not any(result.compaction_usage)
 
 

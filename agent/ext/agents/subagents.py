@@ -27,10 +27,10 @@ from typing import Callable
 import uuid
 
 from agent.errors import APIError, AgentError, Cancelled
-from agent.messages import notice, truncate_middle
+from agent.messages import notice, truncate_middle, whole_characters
 from agent.context.session import JSONSession
 from agent.model.extract import content_text
-from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool, run_context
+from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool, cancel_requested, run_context
 
 NOTIFICATION = "[Subagent finished] "  # starts each notification the parent receives
 MAX_WAIT = 600  # seconds wait_agent may block
@@ -57,7 +57,7 @@ class _Question:
     child: str
     call: dict
     answered: threading.Event = field(default_factory=threading.Event)
-    answer: bool = False
+    answer: bool | str = False
 
 
 @dataclass
@@ -120,12 +120,13 @@ class Subagents:
     """
 
     def __init__(self, subagents: list[Subagent], *, max_running: int = 4, max_turns: int = 10,
-                 on_finish: Callable[[dict], None] | None = None, approve: Callable[[str, dict], bool] | None = None,
+                 on_finish: Callable[[dict], None] | None = None,
+                 approve: Callable[[str, dict], bool | str] | None = None,
                  on_ask: Callable[[str, dict], None] | None = None, **params):
         """`approve(id, call)` decides a child's call that needs approval, in the thread that calls `wait()`,
-        `finished()` or `ask_pending()`; `on_ask(id, call)`, from the child's thread, says one is waiting.
-        `on_finish(record)`, also from the child's thread, says a child stopped. `params` join every child's
-        run, such as `client` or `context`."""
+        `finished()` or `ask_pending()`: only True approves, and a string is the reason the child's model gets.
+        `on_ask(id, call)`, from the child's thread, says one is waiting. `on_finish(record)`, also from the
+        child's thread, says a child stopped. `params` join every child's run, such as `client` or `context`."""
         self._specs = {}
         for spec in subagents:
             if not spec.name or spec.name in self._specs:
@@ -206,11 +207,12 @@ class Subagents:
         return {"id": child.id, "status": "running"}
 
     def wait(self, id: str, timeout: float = 60) -> dict:
+        """The child's report, once it has stopped, `timeout` seconds have passed or the parent's run is cancelled."""
         if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 <= timeout <= MAX_WAIT:
             raise ValueError(f"timeout must be a number of seconds in [0, {MAX_WAIT}]")
         child = self._child(id)
         deadline = time.monotonic() + timeout
-        while True:  # answering the children's questions, which only this thread may ask
+        while not cancel_requested():  # answering the children's questions, which only this thread may ask
             self.ask_pending()
             remaining = deadline - time.monotonic()
             if not child.thread.is_alive() or remaining <= 0:
@@ -306,7 +308,7 @@ class Subagents:
                     return asked
                 question = self._questions.pop(0)
             try:
-                question.answer = self.approve(question.child, question.call) is True
+                question.answer = self.approve(question.child, question.call)
             finally:
                 question.answered.set()
             asked += 1
@@ -365,7 +367,7 @@ class Subagents:
                 status, answer, error = "completed", content_text(last["content"]), None
         except (APIError, AgentError) as failure:
             error, ran = f"{type(failure).__name__}: {failure}", failure.run
-        except Exception as failure:  # a bad configuration or a bug: report it rather than lose it
+        except BaseException as failure:  # a bad configuration, a bug, even an exit: report it, or no one hears
             error = f"{type(failure).__name__}: {failure}"
             ran = getattr(failure, "run", None)
         with self._lock:
@@ -455,15 +457,10 @@ def _notice(child: _Child) -> dict:
     report = child.report()
     for key in ("answer", "error"):
         if report.get(key) is not None:
-            report[key] = _fitted(_valid(report[key]))
+            report[key] = _fitted(whole_characters(report[key]))
     if report.get("unread"):
-        report["unread"] = [_fitted(_valid(text)) for text in report["unread"]]
+        report["unread"] = [_fitted(whole_characters(text)) for text in report["unread"]]
     return notice(NOTIFICATION + json.dumps(report, ensure_ascii=False))
-
-
-def _valid(text: str) -> str:
-    """`text` with each lone surrogate replaced by U+FFFD; a surrogate pair becomes its character."""
-    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
 def _fitted(text: str, limit: int = DEFAULT_MAX_RESULT_BYTES) -> str:

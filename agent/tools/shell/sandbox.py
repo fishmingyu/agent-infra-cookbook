@@ -847,5 +847,6 @@ def choose(name: str = "auto", *, docker_image: str = DEFAULT_DOCKER_IMAGE) -> S
         raise ValueError(f"unknown sandbox {name!r}; use auto or one of: {', '.join(backends)}")
     sandbox = backends[name]()
     if not sandbox.available():
-        raise ValueError(f"the {name} sandbox is not available here")
+        hint = "; run `docker version` to see why" if name == "docker" else ""
+        raise ValueError(f"the {name} sandbox is not available here{hint}")
     return sandbox

@@ -27,12 +27,12 @@ A call does, in order:
 1. Checks `tries`, `timeout` and `into`, and that every task has a branch.
 2. Makes the queue's worktree on a new branch at the commit `repo` has checked
    out, writes the file `merge-queue` into the worktree's git directory as its
-   mark, and runs the check there. When the check fails, cannot be run or is
-   stopped, the worktree and the branch are removed again and the call raises. When the worktree exists and
-   has the mark, it is reset to its branch's commit and its untracked files
-   are removed, except those git ignores. If `repo` has a commit checked out
-   that the queue's branch lacks, it is merged, checked, and committed when
-   the check passes.
+   mark, and runs the check there. When git or the check fails, cannot be run
+   or is stopped, the worktree and the branch are removed again and the call
+   raises. When the worktree exists and has the mark, it is reset to its
+   branch's commit and its untracked files are removed, except those git
+   ignores. If `repo` has a commit checked out that the queue's branch lacks,
+   it is merged, checked, and committed when the check passes.
 3. For each task, as soon as every task it is `after` is merged: `merged` when
    its own branch has no commit the queue's branch lacks; `failed` when its
    worktree holds changes that are not committed; otherwise up to `tries`
